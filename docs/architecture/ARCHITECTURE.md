@@ -1,0 +1,64 @@
+# Architecture
+
+One repository for development and ecosystem validation; independently installable NuGet and Umbraco Marketplace packages for distribution.
+
+## Layers
+
+| Layer | Projects | Role |
+| --- | --- | --- |
+| Platform | `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core` | Real Umbraco 18 validation host and host-only logic |
+| Shared | `UMBFY.Umbraco.Shared`, `@umbfy/umbraco-shared-backoffice` | Small reusable helpers. Not a design system |
+| Extensions | `src/Extensions/<Name>` | Independently buildable, packable, installable packages |
+
+There is no umbrella NuGet package for the ecosystem.
+
+## Host
+
+`UMBFY.Umbraco.Web` is the only runnable Umbraco application. It references Core, Shared, and every in-development extension so packages can be validated together against one site.
+
+Reusable package logic does not live in Web.
+
+## Extensions
+
+Each extension lives under `src/Extensions/<Name>`:
+
+```text
+src/Extensions/<Name>/
+  UMBFY.Umbraco.<Name>/     # packable Razor Class Library + Client
+  tests/
+  docs/
+  README.md
+  CHANGELOG.md
+  umbraco-marketplace.json
+```
+
+
+Public packages depend on `Umbraco.Cms.Core` and `Umbraco.Cms.Web.Common` with range `[17.0.0,19.0.0)`. They compile against Umbraco 17 APIs so they remain compatible with 17.x, and the range allows install on 18.x. The validation host runs Umbraco **18.1.1**.
+
+Backoffice UI is TypeScript + Lit + Vite. Umbraco/UUI packages stay external to the bundle. Consumers of the nupkg do not need Node.js.
+
+## Boundaries
+
+```text
+Web -> Core
+Web -> Shared
+Web -> Extensions
+Core -> Shared
+Extension -> Shared   (only when required)
+
+Extension -/-> Web
+Extension -/-> Core
+Extension -/-> Extension
+Shared -/-> Web
+Shared -/-> Extension
+Core -/-> Web
+```
+
+`tests/UMBFY.Umbraco.Architecture.Tests` fails the build if these rules are broken.
+
+## Identity example: Media Order
+
+- Marketplace: Media Order for Umbraco
+- NuGet / assembly / namespace: `UMBFY.Umbraco.MediaOrder`
+- Alias prefix: `Umbfy.MediaOrder`
+- Static assets: `/App_Plugins/UMBFY.MediaOrder/`
