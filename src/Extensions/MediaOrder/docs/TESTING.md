@@ -46,7 +46,7 @@ Run the Umbraco 17 compile check:
 dotnet test src/Extensions/MediaOrder/tests/UMBFY.Umbraco.MediaOrder.Umbraco17.Tests/UMBFY.Umbraco.MediaOrder.Umbraco17.Tests.csproj -c Release
 ```
 
-Run the 17 validation host (separate SQLite file `Umbraco_v17.sqlite.db`):
+Run the 17 validation host (fresh SQLite at `umbraco/Data/v17/Umbraco.sqlite.db`, not the v18 database):
 
 ```powershell
 .\scripts\Run-ValidationHost.ps1 -Channel 17

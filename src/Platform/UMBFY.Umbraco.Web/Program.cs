@@ -1,9 +1,15 @@
+using UMBFY.Umbraco.Web;
+
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-string channel = builder.Configuration["UMBFY_UMBRACO_CHANNEL"] ?? "18";
-if (channel is not ("17" or "18"))
+// Connection strings must follow the restored Umbraco binaries. An env-only switch
+// can boot 17 against the 18 SQLite file and fail on migrations.
+string channel = CompiledUmbracoChannel.Value;
+string? requested = builder.Configuration["UMBFY_UMBRACO_CHANNEL"];
+if (!string.IsNullOrWhiteSpace(requested) && requested != channel)
 {
-    throw new InvalidOperationException($"UMBFY_UMBRACO_CHANNEL must be 17 or 18, got '{channel}'.");
+    Console.WriteLine(
+        $"[UMBFY] UMBFY_UMBRACO_CHANNEL={requested} ignored; this build is Umbraco {channel}. Restore with -p:UmbracoChannel={requested}.");
 }
 
 builder.Configuration.AddJsonFile($"appsettings.Umbraco{channel}.json", optional: false, reloadOnChange: true);

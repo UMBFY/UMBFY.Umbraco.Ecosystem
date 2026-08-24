@@ -31,8 +31,15 @@ public sealed class ValidationHostConfigurationTests
     [Fact]
     public void ChannelSettings_UseSeparateSqliteFilesWithoutSecrets()
     {
-        AssertChannelSqlite("appsettings.Umbraco17.json", "Umbraco_v17.sqlite.db");
+        AssertChannelSqlite("appsettings.Umbraco17.json", "v17/Umbraco.sqlite.db");
         AssertChannelSqlite("appsettings.Umbraco18.json", "Umbraco_v18.sqlite.db");
+        AssertUpgradeUnattended("appsettings.Umbraco17.json", expected: false);
+    }
+
+    [Fact]
+    public void CompiledChannel_MatchesDefaultHostWhenTestsAreNotRetargeted()
+    {
+        Assert.Equal("18", UMBFY.Umbraco.Web.CompiledUmbracoChannel.Value);
     }
 
     [Fact]
@@ -52,6 +59,15 @@ public sealed class ValidationHostConfigurationTests
         Assert.Equal("Microsoft.Data.Sqlite", connectionStrings.GetProperty("umbracoDbDSN_ProviderName").GetString());
         Assert.DoesNotContain("Password=", connectionString, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("User ID=", connectionString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AssertUpgradeUnattended(string fileName, bool expected)
+    {
+        string path = Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", fileName);
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(
+            expected,
+            document.RootElement.GetProperty("Umbraco").GetProperty("CMS").GetProperty("Unattended").GetProperty("UpgradeUnattended").GetBoolean());
     }
 
     private static string FindRepoRoot()
