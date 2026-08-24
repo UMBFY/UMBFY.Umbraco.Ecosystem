@@ -16,10 +16,13 @@ $env:UMBFY_UMBRACO_CHANNEL = $Channel
 
 Write-Host "Validation host channel $Channel (restore/run with -p:$channelProperty)."
 
+$launchProfile = if ($Channel -eq '17') { 'UMBFY.Umbraco.Web (17)' } else { 'UMBFY.Umbraco.Web' }
+
 Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', $project, "-p:$channelProperty") -WorkingDirectory $repo
 Invoke-Native -FilePath 'dotnet' -ArgumentList @(
     'run',
     '--project', $project,
     '--property', $channelProperty,
+    '--launch-profile', $launchProfile,
     '--no-restore'
 ) -WorkingDirectory $repo
