@@ -43,6 +43,30 @@ public sealed class ValidationHostConfigurationTests
     }
 
     [Fact]
+    public void SqlitePath_CreatesChannelSubdirectoryForV17()
+    {
+        string temp = Path.Combine(Path.GetTempPath(), "umbfy-sqlite-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string? path = UMBFY.Umbraco.Web.UmbracoSqlitePath.ResolveFilePath(
+                temp,
+                "Data Source=|DataDirectory|/v17/Umbraco.sqlite.db;Cache=Shared");
+            Assert.Contains(Path.Combine("umbraco", "Data", "v17", "Umbraco.sqlite.db"), path);
+            UMBFY.Umbraco.Web.UmbracoSqlitePath.EnsureParentDirectory(
+                temp,
+                "Data Source=|DataDirectory|/v17/Umbraco.sqlite.db;Cache=Shared");
+            Assert.True(Directory.Exists(Path.Combine(temp, "umbraco", "Data", "v17")));
+        }
+        finally
+        {
+            if (Directory.Exists(temp))
+            {
+                Directory.Delete(temp, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void WebProject_IsTheUmbracoValidationHost()
     {
         Assert.Equal("UMBFY.Umbraco.Web", typeof(Program).Assembly.GetName().Name);

@@ -48,12 +48,12 @@ Equivalent:
 
 ```powershell
 dotnet restore UMBFY.Umbraco.Ecosystem.sln -p:UmbracoChannel=17
-dotnet run --project src/Platform/UMBFY.Umbraco.Web --property:UmbracoChannel=17 --no-restore
+dotnet run --project src/Platform/UMBFY.Umbraco.Web --property:UmbracoChannel=17 --launch-profile "UMBFY.Umbraco.Web (17)" --no-restore
 ```
 
-The host always uses the SQLite file for the **compiled** channel (`-p:UmbracoChannel=…`), so a 17 build cannot open the 18 database. Launch profiles still set `UMBFY_UMBRACO_CHANNEL`; F5 on `UMBFY.Umbraco.Web (17)` still needs a 17 restore first. Output is isolated under `bin/<channel>/` and `obj/<channel>/`.
+Do not use `dotnet run -p:UmbracoChannel=17` from the Web project folder: `-p` is `--project`, and the default launch profile is 18. Use `--property:UmbracoChannel=17` and the 17 launch profile, or `.\scripts\Run-ValidationHost.ps1 -Channel 17`.
 
-First v17 boot is a **new install** (unattended if user secrets are set). Do not copy `Umbraco_v18.sqlite.db`. If a previous v17 attempt left a half-migrated file, delete `src/Platform/UMBFY.Umbraco.Web/umbraco/Data/v17/` and run again.
+The host creates `umbraco/Data/v17/` if it is missing (SQLite cannot create that folder itself). First v17 boot is a **new install** (unattended if user secrets are set). Do not copy `Umbraco_v18.sqlite.db`. If a previous v17 attempt left a half-migrated file, delete `src/Platform/UMBFY.Umbraco.Web/umbraco/Data/v17/` and run again.
 
 Unattended install credentials must be supplied through user secrets or environment variables; they are not stored in the repository.
 

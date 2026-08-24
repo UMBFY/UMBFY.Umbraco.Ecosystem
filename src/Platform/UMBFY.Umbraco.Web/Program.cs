@@ -13,6 +13,9 @@ if (!string.IsNullOrWhiteSpace(requested) && requested != channel)
 }
 
 builder.Configuration.AddJsonFile($"appsettings.Umbraco{channel}.json", optional: false, reloadOnChange: true);
+UmbracoSqlitePath.EnsureParentDirectory(
+    builder.Environment.ContentRootPath,
+    builder.Configuration.GetConnectionString("umbracoDbDSN"));
 
 builder.CreateUmbracoBuilder()
     .AddBackOffice()
