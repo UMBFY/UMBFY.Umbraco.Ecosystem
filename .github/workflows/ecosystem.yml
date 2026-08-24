@@ -1,0 +1,41 @@
+name: Ecosystem
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+jobs:
+  ecosystem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Validate integrated ecosystem
+        run: |
+          npm ci
+          npm run lint
+          npm run check
+          npm test
+          npm run build
+          dotnet restore UMBFY.Umbraco.Ecosystem.sln
+          dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
+          dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
+          pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
+          pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
+
+      - name: Host projects present
+        run: |
+          test -f src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj
+          test -f src/Platform/UMBFY.Umbraco.Core/UMBFY.Umbraco.Core.csproj
+          test -f src/Shared/UMBFY.Umbraco.Shared/UMBFY.Umbraco.Shared.csproj
+          test -f src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/UMBFY.Umbraco.MediaOrder.csproj

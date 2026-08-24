@@ -1,0 +1,16 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "AuthorDetails": {
+    "Name": "UMBFY",
+    "Url": "https://github.com/UMBFY",
+    "Contributors": []
+  },
+  "Category": "Editor Tools",
+  "LicenseTypes": ["Free"],
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues",
+  "PackageType": "Package",
+  "Title": "Media Order for Umbraco",
+  "Description": "Adds newest-first ordering and Name, Upload Date, and File Size sorting to the Umbraco Media Library.",
+  "Tags": ["umbraco", "umbraco-marketplace", "media", "sorting", "backoffice", "editor-tools"],
+  "VersionDependencyMode": "SemVer"
+}
