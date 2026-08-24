@@ -73,7 +73,7 @@ Remove-Item -Recurse -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\v17 -Err
 
 v17 uses `|DataDirectory|/Umbraco_v17.sqlite.db` with `InstallMissingDatabase: true`. Do not copy `Umbraco_v18.sqlite.db`.
 
-If the browser still shows the installer after a failed empty-connection attempt, stop the host, delete the v17 SQLite files and `umbraco/Data/TEMP` as above, then run the script again with user secrets set.
+Connection strings live only in `appsettings.Umbraco17.json` / `appsettings.Umbraco18.json`. The Umbraco installer may still write into `appsettings.json` during a manual install — that is ignored on the next boot (channel DSN is forced last). Revert any installer-written `ConnectionStrings` in `appsettings.json` / `appsettings.Development.json` before committing. Prefer unattended install so you never open the database wizard.
 
 ## Client builds
 

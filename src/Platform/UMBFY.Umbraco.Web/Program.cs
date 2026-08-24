@@ -13,6 +13,8 @@ if (!string.IsNullOrWhiteSpace(requested) && requested != channel)
 }
 
 builder.Configuration.AddJsonFile($"appsettings.Umbraco{channel}.json", optional: false, reloadOnChange: true);
+// Re-apply channel DSN last so the installer cannot permanently win by writing appsettings.json.
+ChannelConnectionStrings.Apply(builder.Configuration, builder.Environment.ContentRootPath, channel);
 UmbracoSqlitePath.EnsureParentDirectory(
     builder.Environment.ContentRootPath,
     builder.Configuration.GetConnectionString("umbracoDbDSN"));
