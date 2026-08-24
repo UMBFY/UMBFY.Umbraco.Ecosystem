@@ -39,8 +39,7 @@ dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release
 # Umbraco 18 (default) — existing SQLite file Umbraco_v18.sqlite.db
 .\scripts\Run-ValidationHost.ps1
 
-# Umbraco 17 — new empty database at umbraco/Data/v17/Umbraco.sqlite.db
-# (never reuse or copy the v18 database; 17 cannot migrate an 18 schema)
+# Umbraco 17 — new SQLite file Umbraco_v17.sqlite.db (never the v18 file)
 .\scripts\Run-ValidationHost.ps1 -Channel 17
 ```
 
@@ -53,9 +52,28 @@ dotnet run --project src/Platform/UMBFY.Umbraco.Web --property:UmbracoChannel=17
 
 Do not use `dotnet run -p:UmbracoChannel=17` from the Web project folder: `-p` is `--project`, and the default launch profile is 18. Use `--property:UmbracoChannel=17` and the 17 launch profile, or `.\scripts\Run-ValidationHost.ps1 -Channel 17`.
 
-The host creates `umbraco/Data/v17/` if it is missing (SQLite cannot create that folder itself). First v17 boot is a **new install** (unattended if user secrets are set). Do not copy `Umbraco_v18.sqlite.db`. If a previous v17 attempt left a half-migrated file, delete `src/Platform/UMBFY.Umbraco.Web/umbraco/Data/v17/` and run again.
+### First-time Umbraco 17 install (recommended)
 
-Unattended install credentials must be supplied through user secrets or environment variables; they are not stored in the repository.
+Use **unattended install** with a pre-set SQLite connection string. Do **not** clear the connection string in the installer UI — an empty string fails with “Database configuration is invalid”.
+
+```powershell
+# from repo root
+dotnet user-secrets set "Umbraco:CMS:Unattended:InstallUnattended" "true" --project src/Platform/UMBFY.Umbraco.Web
+dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserName" "Administrator" --project src/Platform/UMBFY.Umbraco.Web
+dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserEmail" "admin@local.test" --project src/Platform/UMBFY.Umbraco.Web
+dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-only-password>" --project src/Platform/UMBFY.Umbraco.Web
+
+# clear any failed installer / half-created v17 DB (v18 file is left alone)
+Remove-Item -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\Umbraco_v17.sqlite.db* -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\TEMP -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\v17 -ErrorAction SilentlyContinue
+
+.\scripts\Run-ValidationHost.ps1 -Channel 17
+```
+
+v17 uses `|DataDirectory|/Umbraco_v17.sqlite.db` with `InstallMissingDatabase: true`. Do not copy `Umbraco_v18.sqlite.db`.
+
+If the browser still shows the installer after a failed empty-connection attempt, stop the host, delete the v17 SQLite files and `umbraco/Data/TEMP` as above, then run the script again with user secrets set.
 
 ## Client builds
 

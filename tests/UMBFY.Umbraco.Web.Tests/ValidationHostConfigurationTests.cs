@@ -31,9 +31,10 @@ public sealed class ValidationHostConfigurationTests
     [Fact]
     public void ChannelSettings_UseSeparateSqliteFilesWithoutSecrets()
     {
-        AssertChannelSqlite("appsettings.Umbraco17.json", "v17/Umbraco.sqlite.db");
+        AssertChannelSqlite("appsettings.Umbraco17.json", "Umbraco_v17.sqlite.db");
         AssertChannelSqlite("appsettings.Umbraco18.json", "Umbraco_v18.sqlite.db");
         AssertUpgradeUnattended("appsettings.Umbraco17.json", expected: false);
+        AssertInstallMissingDatabase("appsettings.Umbraco17.json", expected: true);
     }
 
     [Fact]
@@ -43,19 +44,19 @@ public sealed class ValidationHostConfigurationTests
     }
 
     [Fact]
-    public void SqlitePath_CreatesChannelSubdirectoryForV17()
+    public void SqlitePath_CreatesDataDirectoryWhenMissing()
     {
         string temp = Path.Combine(Path.GetTempPath(), "umbfy-sqlite-" + Guid.NewGuid().ToString("N"));
         try
         {
             string? path = UMBFY.Umbraco.Web.UmbracoSqlitePath.ResolveFilePath(
                 temp,
-                "Data Source=|DataDirectory|/v17/Umbraco.sqlite.db;Cache=Shared");
-            Assert.Contains(Path.Combine("umbraco", "Data", "v17", "Umbraco.sqlite.db"), path);
+                "Data Source=|DataDirectory|/Umbraco_v17.sqlite.db;Cache=Shared");
+            Assert.Contains(Path.Combine("umbraco", "Data", "Umbraco_v17.sqlite.db"), path);
             UMBFY.Umbraco.Web.UmbracoSqlitePath.EnsureParentDirectory(
                 temp,
-                "Data Source=|DataDirectory|/v17/Umbraco.sqlite.db;Cache=Shared");
-            Assert.True(Directory.Exists(Path.Combine(temp, "umbraco", "Data", "v17")));
+                "Data Source=|DataDirectory|/Umbraco_v17.sqlite.db;Cache=Shared");
+            Assert.True(Directory.Exists(Path.Combine(temp, "umbraco", "Data")));
         }
         finally
         {
@@ -92,6 +93,15 @@ public sealed class ValidationHostConfigurationTests
         Assert.Equal(
             expected,
             document.RootElement.GetProperty("Umbraco").GetProperty("CMS").GetProperty("Unattended").GetProperty("UpgradeUnattended").GetBoolean());
+    }
+
+    private static void AssertInstallMissingDatabase(string fileName, bool expected)
+    {
+        string path = Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", fileName);
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(
+            expected,
+            document.RootElement.GetProperty("Umbraco").GetProperty("CMS").GetProperty("Global").GetProperty("InstallMissingDatabase").GetBoolean());
     }
 
     private static string FindRepoRoot()
