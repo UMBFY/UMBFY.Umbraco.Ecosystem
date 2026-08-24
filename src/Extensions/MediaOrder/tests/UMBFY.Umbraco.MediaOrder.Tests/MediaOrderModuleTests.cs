@@ -82,6 +82,26 @@ public sealed class MediaOrderModuleTests
     }
 
     [Fact]
+    public void FileSize_SortsNumericallySoMegabytesLeadOnDescending()
+    {
+        string[] storedAsText = ["999", "1000000", "50", "10485760"];
+        IReadOnlyList<string> descending = MediaByteSize.Sort(storedAsText, value => value, descending: true);
+        Assert.Equal(["10485760", "1000000", "999", "50"], descending);
+
+        IReadOnlyList<string> ascending = MediaByteSize.Sort(storedAsText, value => value, descending: false);
+        Assert.Equal(["50", "999", "1000000", "10485760"], ascending);
+    }
+
+    [Fact]
+    public void FileSize_ParseTreatsMissingValuesAsLessThanAnyFile()
+    {
+        Assert.Equal(MediaByteSize.Missing, MediaByteSize.Parse(null));
+        Assert.Equal(MediaByteSize.Missing, MediaByteSize.Parse(""));
+        Assert.Equal(1_048_576, MediaByteSize.Parse("1048576"));
+        Assert.Equal(512, MediaByteSize.Parse(512));
+    }
+
+    [Fact]
     public void Decorator_UsesGetByIdsCompatibleWithUmbraco17And18()
     {
         // Umbraco 18 removed IMediaService.GetById(Guid); GetByIds(IEnumerable<Guid>) remains on both.

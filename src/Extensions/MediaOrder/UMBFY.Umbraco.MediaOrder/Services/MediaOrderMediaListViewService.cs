@@ -126,8 +126,33 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
         ListViewConfiguration listViewConfiguration = EnsureUmbracoBytesIncludeProperty(
             await ResolveListViewConfigurationAsync(dataTypeKey));
         IQuery<IMedia>? query = BuildNameFilter(filter);
-        bool isCustomField = orderBy.Equals(MediaOrderSortField.FileSize, StringComparison.OrdinalIgnoreCase);
-        Ordering ordering = Ordering.By(orderBy, orderDirection, culture: null, isCustomField: isCustomField);
+
+        if (orderBy.Equals(MediaOrderSortField.FileSize, StringComparison.OrdinalIgnoreCase))
+        {
+            IReadOnlyList<IMedia> loaded = LoadAllChildren(parentId, query);
+            bool descending = orderDirection == Direction.Descending;
+            IReadOnlyList<IMedia> sorted = MediaByteSize.Sort(
+                loaded,
+                media => media.GetValue(MediaOrderSortField.FileSize),
+                descending);
+
+            IEnumerable<IMedia> page = sorted.Skip(skip).Take(take);
+            List<IMedia> sizePage = await AuthorizeAsync(user, page);
+
+            return Attempt.SucceedWithStatus<ListViewPagedModel<IMedia>?, ContentCollectionOperationStatus>(
+                ContentCollectionOperationStatus.Success,
+                new ListViewPagedModel<IMedia>
+                {
+                    Items = new PagedModel<IMedia>
+                    {
+                        Items = sizePage,
+                        Total = sorted.Count,
+                    },
+                    ListViewConfiguration = listViewConfiguration,
+                });
+        }
+
+        Ordering ordering = Ordering.By(orderBy, orderDirection, culture: null, isCustomField: false);
 
         long pageIndex = take == 0 ? 0 : skip / take;
         IEnumerable<IMedia> items = _mediaService.GetPagedChildren(
@@ -139,16 +164,7 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
             ordering);
 
         // Per-item auth keeps compatibility with Umbraco 17.0.0 (no FilterAuthorizedAccessAsync).
-        List<IMedia> authorized = [];
-        foreach (IMedia media in items)
-        {
-            MediaAuthorizationStatus itemAuthorization =
-                await _mediaPermissionService.AuthorizeAccessAsync(user, media.Key);
-            if (itemAuthorization == MediaAuthorizationStatus.Success)
-            {
-                authorized.Add(media);
-            }
-        }
+        List<IMedia> authorized = await AuthorizeAsync(user, items);
 
         return Attempt.SucceedWithStatus<ListViewPagedModel<IMedia>?, ContentCollectionOperationStatus>(
             ContentCollectionOperationStatus.Success,
@@ -161,6 +177,46 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
                 },
                 ListViewConfiguration = listViewConfiguration,
             });
+    }
+
+    private IReadOnlyList<IMedia> LoadAllChildren(int parentId, IQuery<IMedia>? query)
+    {
+        const int batchSize = 250;
+        const int maxPages = 40;
+        List<IMedia> all = [];
+        long pageIndex = 0;
+        long totalRecords;
+
+        do
+        {
+            IEnumerable<IMedia> batch = _mediaService.GetPagedChildren(
+                parentId,
+                pageIndex,
+                batchSize,
+                out totalRecords,
+                query,
+                Ordering.By(MediaOrderSortField.Name, Direction.Ascending));
+            all.AddRange(batch);
+            pageIndex++;
+        } while (all.Count < totalRecords && pageIndex < maxPages);
+
+        return all;
+    }
+
+    private async Task<List<IMedia>> AuthorizeAsync(IUser user, IEnumerable<IMedia> items)
+    {
+        List<IMedia> authorized = [];
+        foreach (IMedia media in items)
+        {
+            MediaAuthorizationStatus itemAuthorization =
+                await _mediaPermissionService.AuthorizeAccessAsync(user, media.Key);
+            if (itemAuthorization == MediaAuthorizationStatus.Success)
+            {
+                authorized.Add(media);
+            }
+        }
+
+        return authorized;
     }
 
     private IQuery<IMedia>? BuildNameFilter(string? filter)

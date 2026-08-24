@@ -2,7 +2,9 @@
 
 ## 0.1.0 - 2026-08-24
 
-### Added
+### Fixed
+
+- File Size sort now uses numeric `umbracoBytes` (SQL stored the value as text, so megabyte files did not sort first or last).
 
 - Native Media library sort control for Name, Upload Date (`createDate`), and File Size (`umbracoBytes`).
 - Default sort: Upload Date descending so newly uploaded media appears first.

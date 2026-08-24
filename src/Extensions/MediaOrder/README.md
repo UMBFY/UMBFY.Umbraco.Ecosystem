@@ -29,7 +29,7 @@ Available fields:
 
 - Name (`name`, default ASC)
 - Upload Date (`createDate`, default DESC)
-- File Size (`umbracoBytes`, default DESC)
+- File Size (`umbracoBytes`, default DESC). Sorted by numeric bytes, not the displayed KB/MB/GB label.
 
 Changing sort resets pagination to page 1 via `setFilter({ orderBy, orderDirection, skip: 0 })` on `UMB_MEDIA_COLLECTION_CONTEXT`. After upload, the listing returns to **Upload Date descending** so newly uploaded images appear first.
 
