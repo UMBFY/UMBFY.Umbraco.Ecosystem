@@ -16,16 +16,14 @@ public sealed class ValidationHostConfigurationTests
     }
 
     [Fact]
-    public void DevelopmentSettings_UseLocalSqliteWithoutSecrets()
+    public void SharedAppSettings_DoNotDefineConnectionStrings()
     {
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "appsettings.Development.json")));
-        JsonElement connectionStrings = document.RootElement.GetProperty("ConnectionStrings");
-        string? connectionString = connectionStrings.GetProperty("umbracoDbDSN").GetString();
-        Assert.Contains("|DataDirectory|/", connectionString, StringComparison.Ordinal);
-        Assert.Contains(".sqlite.db", connectionString, StringComparison.Ordinal);
-        Assert.Equal("Microsoft.Data.Sqlite", connectionStrings.GetProperty("umbracoDbDSN_ProviderName").GetString());
-        Assert.DoesNotContain("Password=", connectionString, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("User ID=", connectionString, StringComparison.OrdinalIgnoreCase);
+        Assert.False(
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "appsettings.json")))
+                .RootElement.TryGetProperty("ConnectionStrings", out _));
+        Assert.False(
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "appsettings.Development.json")))
+                .RootElement.TryGetProperty("ConnectionStrings", out _));
     }
 
     [Fact]
