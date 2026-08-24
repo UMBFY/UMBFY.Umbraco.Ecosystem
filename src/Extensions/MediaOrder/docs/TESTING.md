@@ -37,13 +37,19 @@ Screenshots are written to `artifacts/visual-validation/MediaOrder`.
 
 | Matrix | Host / packages | Coverage |
 | --- | --- | --- |
-| Umbraco 18.x | `UMBFY.Umbraco.Web` validation host (`18.1.1`) | Boot, unit, integration, pack, Playwright |
-| Umbraco 17.x | Package dependency range `[17.0.0,19.0.0)` + client API compatibility against `@umbraco-cms/backoffice@17.6.2` | Compile, client tests, nuspec range validation |
+| Umbraco 18.x | `UMBFY.Umbraco.Web` validation host (`18.1.1`, default `-p:UmbracoChannel=18`) | Boot, unit, integration, pack, Playwright |
+| Umbraco 17.x | Same host retargeted with `-p:UmbracoChannel=17` (`17.6.2`) plus package range `[17.0.0,19.0.0)` and `@umbraco-cms/backoffice@17.6.2` | Restore+run 17 host, compile, client tests, nuspec range validation |
 
 Run the Umbraco 17 compile check:
 
 ```powershell
 dotnet test src/Extensions/MediaOrder/tests/UMBFY.Umbraco.MediaOrder.Umbraco17.Tests/UMBFY.Umbraco.MediaOrder.Umbraco17.Tests.csproj -c Release
+```
+
+Run the 17 validation host (separate SQLite file `Umbraco_v17.sqlite.db`):
+
+```powershell
+.\scripts\Run-ValidationHost.ps1 -Channel 17
 ```
 
 ## Manual acceptance checklist

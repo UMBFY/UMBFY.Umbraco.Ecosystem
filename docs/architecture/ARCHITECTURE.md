@@ -6,7 +6,7 @@ One repository for development and ecosystem validation; independently installab
 
 | Layer | Projects | Role |
 | --- | --- | --- |
-| Platform | `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core` | Real Umbraco 18 validation host and host-only logic |
+| Platform | `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core` | Real Umbraco validation host (18 by default, 17 via `-p:UmbracoChannel=17`) and host-only logic |
 | Shared | `UMBFY.Umbraco.Shared`, `@umbfy/umbraco-shared-backoffice` | Small reusable helpers. Not a design system |
 | Extensions | `src/Extensions/<Name>` | Independently buildable, packable, installable packages |
 
@@ -33,7 +33,7 @@ src/Extensions/<Name>/
 ```
 
 
-Public packages depend on `Umbraco.Cms.Core` and `Umbraco.Cms.Web.Common` with range `[17.0.0,19.0.0)`. They compile against Umbraco 17 APIs so they remain compatible with 17.x, and the range allows install on 18.x. The validation host runs Umbraco **18.1.1**.
+Public packages depend on `Umbraco.Cms.Core` and `Umbraco.Cms.Web.Common` with range `[17.0.0,19.0.0)`. They compile against Umbraco 17 APIs so they remain compatible with 17.x, and the range allows install on 18.x. The validation host defaults to Umbraco **18.1.1**. Restore/build with `-p:UmbracoChannel=17` to run the same host against **17.6.2** (separate SQLite file `Umbraco_v17.sqlite.db`).
 
 Backoffice UI is TypeScript + Lit + Vite. Umbraco/UUI packages stay external to the bundle. Consumers of the nupkg do not need Node.js.
 

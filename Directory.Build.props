@@ -29,10 +29,18 @@
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <UmbracoHostVersion>18.1.1</UmbracoHostVersion>
+    <!-- Restore/build with -p:UmbracoChannel=17 to retarget the host. Default is 18. Isolated bin/obj per channel. -->
+    <UmbracoChannel Condition="'$(UmbracoChannel)' == ''">18</UmbracoChannel>
+    <Umbraco17HostVersion>17.6.2</Umbraco17HostVersion>
+    <Umbraco18HostVersion>18.1.1</Umbraco18HostVersion>
+    <UmbracoHostVersion Condition="'$(UmbracoChannel)' == '17'">$(Umbraco17HostVersion)</UmbracoHostVersion>
+    <UmbracoHostVersion Condition="'$(UmbracoChannel)' != '17'">$(Umbraco18HostVersion)</UmbracoHostVersion>
     <UmbracoPackageMinVersion>17.0.0</UmbracoPackageMinVersion>
     <UmbracoPackageMaxExclusiveVersion>19.0.0</UmbracoPackageMaxExclusiveVersion>
     <UmbracoPackageVersionRange>[$(UmbracoPackageMinVersion),$(UmbracoPackageMaxExclusiveVersion))</UmbracoPackageVersionRange>
+    <BaseOutputPath>bin/$(UmbracoChannel)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>obj/$(UmbracoChannel)/</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
     <NuGetAuditMode>direct</NuGetAuditMode>
   </PropertyGroup>
 </Project>

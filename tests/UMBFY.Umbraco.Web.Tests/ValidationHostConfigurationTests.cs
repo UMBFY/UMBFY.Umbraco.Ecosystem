@@ -29,9 +29,29 @@ public sealed class ValidationHostConfigurationTests
     }
 
     [Fact]
+    public void ChannelSettings_UseSeparateSqliteFilesWithoutSecrets()
+    {
+        AssertChannelSqlite("appsettings.Umbraco17.json", "Umbraco_v17.sqlite.db");
+        AssertChannelSqlite("appsettings.Umbraco18.json", "Umbraco_v18.sqlite.db");
+    }
+
+    [Fact]
     public void WebProject_IsTheUmbracoValidationHost()
     {
         Assert.Equal("UMBFY.Umbraco.Web", typeof(Program).Assembly.GetName().Name);
+    }
+
+    private static void AssertChannelSqlite(string fileName, string databaseFile)
+    {
+        string path = Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", fileName);
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        JsonElement connectionStrings = document.RootElement.GetProperty("ConnectionStrings");
+        string? connectionString = connectionStrings.GetProperty("umbracoDbDSN").GetString();
+        Assert.Contains("|DataDirectory|/", connectionString, StringComparison.Ordinal);
+        Assert.Contains(databaseFile, connectionString, StringComparison.Ordinal);
+        Assert.Equal("Microsoft.Data.Sqlite", connectionStrings.GetProperty("umbracoDbDSN_ProviderName").GetString());
+        Assert.DoesNotContain("Password=", connectionString, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("User ID=", connectionString, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string FindRepoRoot()
