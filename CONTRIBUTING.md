@@ -13,7 +13,7 @@ Permanent branches: `main` and `develop`.
 - Completed work merges into `develop`.
 - Validate the full ecosystem from `develop`.
 - Only validated releases move from `develop` to `main`.
-- Public NuGet/Marketplace publishing originates from `main` / release tags.
+- Public NuGet/Marketplace publishing originates from `main` via package-scoped tags (`MediaOrder/vX.Y.Z`). See `docs/publishing/RELEASING.md`.
 
 Conventions:
 
@@ -36,6 +36,9 @@ Details: `docs/development/BRANCHING.md`.
 3. Run `.\scripts\Build-Ecosystem.ps1` and `.\scripts\Test-Ecosystem.ps1`.
 4. For package changes, run `.\scripts\Pack-Extension.ps1` and `.\scripts\Validate-Package.ps1`.
 5. Open a pull request into `develop`.
+6. After promotion to `main`, release with a tag such as `MediaOrder/vX.Y.Z` (CI publishes to nuget.org).
+
+Documentation lives under `docs/` (ecosystem overview + per-package guides).
 
 ## Dependency rules
 

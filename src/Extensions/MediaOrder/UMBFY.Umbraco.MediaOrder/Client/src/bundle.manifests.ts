@@ -1,4 +1,7 @@
-import { manifests as entrypoints } from "./entrypoints/manifest.js";
 import { manifests as mediaOrderManifests } from "./manifests.js";
 
-export const manifests: Array<UmbExtensionManifest> = [...entrypoints, ...mediaOrderManifests];
+/** Bundle manifests — currently empty since registration is done via entrypoint. */
+export const manifests: Array<UmbExtensionManifest> = [...mediaOrderManifests];
+
+/** Re-export entrypoint hooks so the same JS file serves both bundle and entrypoint. */
+export { onInit, onUnload } from "./entrypoints/entrypoint.js";

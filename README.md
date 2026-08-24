@@ -40,16 +40,22 @@ dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-
 
 ## Packages
 
-| Package | Marketplace title | Path |
-| --- | --- | --- |
-| `UMBFY.Umbraco.MediaOrder` | Media Order for Umbraco | `src/Extensions/MediaOrder` |
+| Package | Marketplace title | Path | Docs |
+| --- | --- | --- | --- |
+| `UMBFY.Umbraco.MediaOrder` | Media Order for Umbraco | `src/Extensions/MediaOrder` | [docs/packages/MediaOrder](docs/packages/MediaOrder/README.md) |
 
 ```powershell
 .\scripts\Pack-Extension.ps1 -Name MediaOrder
 .\scripts\Validate-Package.ps1 -Name MediaOrder
 ```
 
-Do not publish from feature branches. Public NuGet and Marketplace publishing originates from `main` / release tags.
+Do not publish from feature branches. Public NuGet publishing originates from `main` via package-scoped tags:
+
+```text
+MediaOrder/v0.1.0
+```
+
+See [docs/publishing/RELEASING.md](docs/publishing/RELEASING.md).
 
 ## Layout
 
@@ -57,8 +63,9 @@ Do not publish from feature branches. Public NuGet and Marketplace publishing or
 src/Platform     Validation host and host-only logic
 src/Shared       Shared .NET and backoffice helpers
 src/Extensions   Independently packable Umbraco packages
+docs             UMBFY Ecosystem / Enterprise documentation
 tests            Architecture, integration, and host tests
 scripts          Ecosystem build, test, pack, and scaffold tools
 ```
 
-See `docs/architecture/ARCHITECTURE.md` and `CONTRIBUTING.md`.
+Start with [docs/README.md](docs/README.md). Also see `docs/architecture/ARCHITECTURE.md` and `CONTRIBUTING.md`.

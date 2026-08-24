@@ -40,7 +40,7 @@ try {
         if (-not $meta.readme) { $failures.Add('README missing from package metadata') }
 
         $dependencies = @($meta.dependencies.group.dependency)
-        foreach ($packageId in @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common')) {
+        foreach ($packageId in @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common', 'Umbraco.Cms.Infrastructure')) {
             $dependency = $dependencies | Where-Object { $_.id -eq $packageId } | Select-Object -First 1
             if (-not $dependency) {
                 $failures.Add("$packageId dependency missing from nuspec")

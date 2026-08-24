@@ -9,6 +9,12 @@
       "alias": "Umbfy.MediaOrder.Bundle",
       "type": "bundle",
       "js": "/App_Plugins/UMBFY.MediaOrder/umbfy-media-order.js"
+    },
+    {
+      "name": "Media Order Entrypoint",
+      "alias": "Umbfy.MediaOrder.Entrypoint",
+      "type": "backofficeEntryPoint",
+      "js": "/App_Plugins/UMBFY.MediaOrder/umbfy-media-order.js"
     }
   ]
 }

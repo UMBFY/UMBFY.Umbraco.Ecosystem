@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = process.env.UMBFY_BACKOFFICE_URL ?? "https://localhost:44300/umbraco";
+const baseURL = process.env.UMBFY_BACKOFFICE_URL ?? "https://localhost:44372/umbraco";
 
 export default defineConfig({
   testDir: "./specs",

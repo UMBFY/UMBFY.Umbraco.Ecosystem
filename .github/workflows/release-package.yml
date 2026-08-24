@@ -1,0 +1,94 @@
+name: Release Package
+
+# Publishes an extension NuGet package to nuget.org when a package-scoped tag is pushed.
+# Tag format: <Extension>/v<MAJOR>.<MINOR>.<PATCH>
+# Example: MediaOrder/v0.1.0
+on:
+  push:
+    tags:
+      - '*/v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse release tag
+        id: tag
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^([A-Za-z0-9._-]+)/v([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?)$ ]]; then
+            echo "Tag '$TAG' must match <Extension>/vX.Y.Z"
+            exit 1
+          fi
+
+          NAME="${BASH_REMATCH[1]}"
+          VERSION="${BASH_REMATCH[2]}"
+          PACKAGE_ID="UMBFY.Umbraco.${NAME}"
+
+          if [[ ! -d "src/Extensions/${NAME}" ]]; then
+            echo "Extension folder src/Extensions/${NAME} was not found."
+            exit 1
+          fi
+
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "package_id=${PACKAGE_ID}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Releasing ${PACKAGE_ID} ${VERSION} from tag ${TAG}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Pack extension
+        run: pwsh ./scripts/Pack-Extension.ps1 -Name ${{ steps.tag.outputs.name }} -Version ${{ steps.tag.outputs.version }}
+
+      - name: Validate package
+        run: pwsh ./scripts/Validate-Package.ps1 -Name ${{ steps.tag.outputs.name }}
+
+      - name: Upload nupkg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.tag.outputs.package_id }}-${{ steps.tag.outputs.version }}
+          path: |
+            artifacts/packages/${{ steps.tag.outputs.name }}/*.nupkg
+            artifacts/packages/${{ steps.tag.outputs.name }}/*.snupkg
+
+      - name: Publish to nuget.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "Repository secret NUGET_API_KEY is required."
+            exit 1
+          fi
+          NUPKG=$(ls artifacts/packages/${{ steps.tag.outputs.name }}/UMBFY.Umbraco.${{ steps.tag.outputs.name }}.*.nupkg | grep -v symbols | grep -v '\.snupkg$' | head -n 1)
+          echo "Pushing $NUPKG"
+          dotnet nuget push "$NUPKG" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: ${{ steps.tag.outputs.package_id }} ${{ steps.tag.outputs.version }}
+          generate_release_notes: true
+          files: |
+            artifacts/packages/${{ steps.tag.outputs.name }}/*.nupkg
+            artifacts/packages/${{ steps.tag.outputs.name }}/*.snupkg

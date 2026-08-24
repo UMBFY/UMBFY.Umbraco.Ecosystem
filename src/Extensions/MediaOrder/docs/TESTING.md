@@ -50,8 +50,8 @@ dotnet test src/Extensions/MediaOrder/tests/UMBFY.Umbraco.MediaOrder.Umbraco17.T
 
 Exercise the Media library with the sort control visible:
 
-1. Default shows **Upload Date ↓**
+1. Default shows **Upload Date ↓** so newest media appears first
 2. Change to **Name ↑/↓**, **Upload Date ↑/↓**, **File Size ↑/↓**
-3. Upload media while **Name ↑** is active and confirm order follows active sort
+3. Upload one or more images — they appear at the beginning of the listing (Upload Date descending)
 4. Confirm pagination resets to page 1 on sort change
-5. Confirm search, folders, selection, bulk actions, list/grid, and upload still work
+5. Confirm search, folders, selection, bulk actions, list/grid, and Create still work

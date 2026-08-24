@@ -19,19 +19,28 @@ Consumers do not need Node.js.
 
 ## Usage
 
-Open **Media** in the backoffice. A compact control appears in the collection toolbar:
+Open **Media** in the backoffice. The toolbar layout is:
 
 ```text
-Sort by: [ Upload Date ▼ ] [ ↓ ]
+[ Create ] [ Search... ] [ Upload Date ▼ ] [ ↓ ] [ View ]
 ```
 
 Available fields:
 
-- Name
-- Upload Date (`createDate`)
-- File Size (`umbracoBytes`)
+- Name (`name`, default ASC)
+- Upload Date (`createDate`, default DESC)
+- File Size (`umbracoBytes`, default DESC)
 
-Changing sort resets pagination to page 1. Upload completion reloads the collection through Umbraco's native entity reload event while preserving the active sort.
+Changing sort resets pagination to page 1 via `setFilter({ orderBy, orderDirection, skip: 0 })` on `UMB_MEDIA_COLLECTION_CONTEXT`. After upload, the listing returns to **Upload Date descending** so newly uploaded images appear first.
+
+## User story coverage
+
+| Step | Behavior |
+| --- | --- |
+| Open Media | Sort control appears after search in the native Media toolbar |
+| Upload images | Listing reloads with **Upload Date ↓** so new files appear first |
+| Open Sort dropdown | **Name**, **Upload Date**, **File Size** |
+| Change sort / direction | Server-side reorder via collection API; pagination resets to page 1 |
 
 ## Configuration
 
@@ -81,14 +90,16 @@ Or:
 .\scripts\Pack-Extension.ps1 -Name MediaOrder
 ```
 
-## Testing
+## Documentation
 
-See [docs/TESTING.md](docs/TESTING.md).
+- Ecosystem guide: [docs/packages/MediaOrder](../../../docs/packages/MediaOrder/README.md)
+- Testing: [docs/TESTING.md](docs/TESTING.md)
+- Release tags: `MediaOrder/vX.Y.Z` — see [RELEASING.md](../../../docs/publishing/RELEASING.md)
 
 ## Known limitations
 
 - Sorting applies to the native `Umb.Collection.Media` collection only.
-- File size sorting relies on Umbraco's native media collection pipeline; the package ensures the built-in Media list view includes `umbracoBytes` so server-side ordering remains supported.
+- Upload Date (`createDate`) and File Size (`umbracoBytes`) are enabled by a package `IMediaListViewService` decorator so Media list-view columns are not mutated.
 - Playwright visual validation requires a running Umbraco site and credentials supplied through environment variables.
 
 ## Identity

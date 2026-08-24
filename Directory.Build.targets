@@ -1,6 +1,7 @@
 <Project>
   <ItemGroup Condition="'$(IsPackable)' == 'true'">
     <PackageReference Update="Umbraco.Cms.Core" VersionOverride="$(UmbracoPackageVersionRange)" />
+    <PackageReference Update="Umbraco.Cms.Infrastructure" VersionOverride="$(UmbracoPackageVersionRange)" />
     <PackageReference Update="Umbraco.Cms.Web.Common" VersionOverride="$(UmbracoPackageVersionRange)" />
   </ItemGroup>
 

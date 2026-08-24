@@ -6,6 +6,7 @@
   <ItemGroup>
     <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Core" Version="$(UmbracoHostVersion)" />
+    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Web.Common" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />

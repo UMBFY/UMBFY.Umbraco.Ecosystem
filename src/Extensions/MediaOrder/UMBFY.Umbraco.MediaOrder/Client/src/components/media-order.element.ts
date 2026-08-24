@@ -3,14 +3,22 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { UmbMediaCollectionFilterModel } from "@umbraco-cms/backoffice/media";
 import { loadMediaOrderConfiguration } from "../compatibility/configuration.js";
 import type { MediaOrderConfiguration, MediaSortDirection, MediaSortField } from "../sorting/media-sort.model.js";
+import { getSortOptionLabel } from "../sorting/media-sort.defaults.js";
 import {
   applyCollectionSort,
+  canSortByField,
+  createDefaultCapabilities,
+  createNewestFirstSortState,
   createSortState,
+  extractConfiguredAliases,
   isManagedSortApplied,
-  MEDIA_COLLECTION_CONTEXT,
   persistSortState,
+  recoverFromInvalidOrderBy,
   resolveInitialSortState,
   toggleSortDirection,
+  UMB_MEDIA_COLLECTION_CONTEXT,
+  type MediaCollectionContext,
+  type MediaSortCapabilities,
 } from "../sorting/media-sort.service.js";
 
 @customElement("umbfy-media-order-sort")
@@ -19,16 +27,99 @@ export class UmbFyMediaOrderSortElement extends UmbLitElement {
   private _configuration?: MediaOrderConfiguration;
 
   @state()
-  private _field: MediaSortField = "createDate";
+  private _field: MediaSortField = "name";
 
   @state()
-  private _direction: MediaSortDirection = "desc";
+  private _direction: MediaSortDirection = "asc";
 
   @state()
   private _ready = false;
 
-  #collectionContext?: typeof MEDIA_COLLECTION_CONTEXT.TYPE;
+  @state()
+  private _popoverOpen = false;
+
+  @state()
+  private _capabilities: MediaSortCapabilities = createDefaultCapabilities();
+
+  #collectionContext?: MediaCollectionContext;
   #initializedForContext = false;
+  #missingContextWarned = false;
+  #collectionErrorObserverAttached = false;
+  #repositionedInToolbar = false;
+  #dropzone?: Element;
+  #dropzoneObserver?: MutationObserver;
+
+  override firstUpdated() {
+    this.#repositionAfterSearchField();
+    this.#bindUploadRefresh();
+  }
+
+  #repositionAfterSearchField() {
+    if (this.#repositionedInToolbar) {
+      return;
+    }
+
+    const toolbar = this.closest("umb-collection-toolbar");
+    const searchSlot = toolbar?.querySelector("#slot");
+    if (!toolbar || !searchSlot) {
+      return;
+    }
+
+    // Native toolbar order is actions → search slot → view. Move sort after search.
+    searchSlot.insertAdjacentElement("afterend", this);
+    this.#repositionedInToolbar = true;
+  }
+
+  #bindUploadRefresh() {
+    const collection = this.closest("umb-media-collection");
+    if (!collection) {
+      return;
+    }
+
+    if (!this.#dropzoneObserver) {
+      this.#dropzoneObserver = new MutationObserver(() => this.#bindUploadRefresh());
+      this.#dropzoneObserver.observe(collection, { childList: true, subtree: true });
+    }
+
+    const dropzone = collection.querySelector("umb-dropzone-media");
+    if (!dropzone || dropzone === this.#dropzone) {
+      return;
+    }
+
+    this.#unbindDropzone();
+    this.#dropzone = dropzone;
+    dropzone.addEventListener("submitted", this.#onUploadRefresh);
+    dropzone.addEventListener("complete", this.#onUploadRefresh);
+  }
+
+  #unbindDropzone() {
+    this.#dropzone?.removeEventListener("submitted", this.#onUploadRefresh);
+    this.#dropzone?.removeEventListener("complete", this.#onUploadRefresh);
+    this.#dropzone = undefined;
+  }
+
+  #unbindUploadRefresh() {
+    this.#dropzoneObserver?.disconnect();
+    this.#dropzoneObserver = undefined;
+    this.#unbindDropzone();
+  }
+
+  #onUploadRefresh = () => {
+    if (!this.#collectionContext || !this._configuration) {
+      return;
+    }
+
+    const newestFirst = createNewestFirstSortState();
+    if (!applyCollectionSort(this.#collectionContext, newestFirst, this._capabilities)) {
+      this.#collectionContext.pagination.setCurrentPageNumber(1);
+      void this.#collectionContext.loadCollection?.();
+      return;
+    }
+
+    this._field = newestFirst.field;
+    this._direction = newestFirst.direction;
+    persistSortState(this._configuration, newestFirst, this._capabilities);
+  };
 
   constructor() {
     super();
@@ -38,69 +129,204 @@ export class UmbFyMediaOrderSortElement extends UmbLitElement {
       this.#tryInitializeSort();
     });
 
-    this.consumeContext(MEDIA_COLLECTION_CONTEXT, (context) => {
+    this.consumeContext(UMB_MEDIA_COLLECTION_CONTEXT, (context) => {
       if (!context) {
+        this.#collectionContext = undefined;
+        this.#initializedForContext = false;
+        this._ready = false;
+        this.#warnMissingContext();
         return;
       }
 
       this.#collectionContext = context;
       this.#initializedForContext = false;
-      this.#observeFilter(context);
+      this.#observeCollection(context);
       this.#tryInitializeSort();
+      this.#bindUploadRefresh();
     });
   }
 
-  #observeFilter(context: typeof MEDIA_COLLECTION_CONTEXT.TYPE) {
+  #warnMissingContext() {
+    if (this.#missingContextWarned) {
+      return;
+    }
+
+    this.#missingContextWarned = true;
+    console.warn(
+      "[UMBFY.MediaOrder] UMB_MEDIA_COLLECTION_CONTEXT was not available; sort control is hidden.",
+    );
+  }
+
+  #observeCollection(context: MediaCollectionContext) {
     this.observe(
       context.filter,
-      () => {
+      (filter) => {
+        const typed = filter as Partial<UmbMediaCollectionFilterModel>;
+        this.#refreshCapabilities(typed);
         if (!this.#initializedForContext) {
-          this.#tryInitializeSort();
+          this.#tryInitializeSort(typed);
+          return;
+        }
+
+        if (typed?.orderBy && canSortByField(typed.orderBy, this._capabilities)) {
+          this._field = typed.orderBy as MediaSortField;
+          this._direction = typed.orderDirection === "asc" ? "asc" : "desc";
         }
       },
       "_umbfyMediaOrderFilterObserver",
     );
+
+    this.observe(
+      context.userDefinedProperties,
+      (properties) => {
+        this.#refreshCapabilities(undefined, properties ?? []);
+      },
+      "_umbfyMediaOrderUserDefinedPropertiesObserver",
+    );
+
+    this.#attachCollectionErrorRecovery();
   }
 
-  #tryInitializeSort() {
+  #refreshCapabilities(
+    filter?: Partial<UmbMediaCollectionFilterModel>,
+    userDefinedProperties?: ReadonlyArray<{ alias: string }>,
+  ) {
+    this._capabilities = createDefaultCapabilities(
+      extractConfiguredAliases(filter, userDefinedProperties),
+    );
+  }
+
+  #attachCollectionErrorRecovery() {
+    if (this.#collectionErrorObserverAttached || typeof window === "undefined") {
+      return;
+    }
+
+    this.#collectionErrorObserverAttached = true;
+    window.addEventListener("unhandledrejection", this.#onUnhandledRejection);
+    this.#patchFetchForOrderByRecovery();
+  }
+
+  #originalFetch?: typeof window.fetch;
+
+  #patchFetchForOrderByRecovery() {
+    if (this.#originalFetch || typeof window.fetch !== "function") {
+      return;
+    }
+
+    this.#originalFetch = window.fetch.bind(window);
+    window.fetch = async (...args: Parameters<typeof fetch>) => {
+      const response = await this.#originalFetch!(...args);
+      const requestUrl = typeof args[0] === "string" ? args[0] : args[0] instanceof Request ? args[0].url : String(args[0]);
+      if (
+        response.status === 400 &&
+        /\/umbraco\/management\/api\/v1\/collection\/media/i.test(requestUrl)
+      ) {
+        try {
+          const clone = response.clone();
+          const body = await clone.text();
+          if (body.includes("OrderByNotPartOfCollectionConfiguration")) {
+            this.#recoverFromInvalidOrderBy();
+          }
+        } catch {
+          // Ignore body parse failures; collection UI may still surface the error.
+        }
+      }
+
+      return response;
+    };
+  }
+
+  #recoverFromInvalidOrderBy() {
+    if (!this.#collectionContext || !this._configuration) {
+      return;
+    }
+
+    console.warn(
+      "[UMBFY.MediaOrder] Recovering from OrderByNotPartOfCollectionConfiguration.",
+    );
+    const recovered = recoverFromInvalidOrderBy(
+      this.#collectionContext,
+      this._capabilities,
+      this._configuration,
+    );
+    this._capabilities = createDefaultCapabilities(
+      this._capabilities.configuredAliases,
+      [],
+    );
+    this._field = recovered.field;
+    this._direction = recovered.direction;
+  }
+
+  #onUnhandledRejection = (event: PromiseRejectionEvent) => {
+    const reason = String(event.reason ?? "");
+    if (!reason.includes("OrderByNotPartOfCollectionConfiguration")) {
+      return;
+    }
+
+    this.#recoverFromInvalidOrderBy();
+  };
+
+  override disconnectedCallback(): void {
+    window.removeEventListener("unhandledrejection", this.#onUnhandledRejection);
+    if (this.#originalFetch) {
+      window.fetch = this.#originalFetch;
+      this.#originalFetch = undefined;
+    }
+    this.#unbindUploadRefresh();
+    this.#collectionErrorObserverAttached = false;
+    super.disconnectedCallback();
+  }
+
+  #tryInitializeSort(currentFilter?: Partial<UmbMediaCollectionFilterModel>) {
     if (!this.#collectionContext || !this._configuration || this.#initializedForContext) {
       return;
     }
 
-    const currentFilter = this.#readCurrentFilter();
-    if (currentFilter && isManagedSortApplied(currentFilter)) {
-      this._field = currentFilter.orderBy as MediaSortField;
-      this._direction = currentFilter.orderDirection === "asc" ? "asc" : "desc";
+    const filter = currentFilter;
+    if (filter && isManagedSortApplied(filter, this._capabilities)) {
+      this._field = filter.orderBy as MediaSortField;
+      this._direction = filter.orderDirection === "asc" ? "asc" : "desc";
       this._ready = true;
       this.#initializedForContext = true;
       return;
     }
 
-    const initialState = resolveInitialSortState(this._configuration, currentFilter);
+    const initialState = resolveInitialSortState(this._configuration, this._capabilities, filter);
     this._field = initialState.field;
     this._direction = initialState.direction;
-    applyCollectionSort(this.#collectionContext, initialState);
-    persistSortState(this._configuration, initialState);
+
+    if (initialState.shouldApply) {
+      applyCollectionSort(this.#collectionContext, initialState, this._capabilities);
+      persistSortState(this._configuration, initialState, this._capabilities);
+    }
+
     this._ready = true;
     this.#initializedForContext = true;
   }
 
-  #readCurrentFilter(): Partial<UmbMediaCollectionFilterModel> | undefined {
-    const context = this.#collectionContext as unknown as {
-      filter?: Partial<UmbMediaCollectionFilterModel>;
-      _filter?: { getValue?: () => Partial<UmbMediaCollectionFilterModel> };
-    };
-
-    return context._filter?.getValue?.() ?? context.filter;
+  #onPopoverToggle(event: Event) {
+    const toggleEvent = event as ToggleEvent;
+    this._popoverOpen = toggleEvent.newState === "open";
   }
 
-  #handleFieldChange(event: Event) {
-    const select = event.target as HTMLSelectElement;
-    const field = select.value as MediaSortField;
-    this.#updateSort(createSortState(field, this._field === field ? this._direction : undefined));
+  #selectField(field: MediaSortField) {
+    if (!canSortByField(field, this._capabilities)) {
+      return;
+    }
+
+    this.#updateSort(createSortState(field));
+    this._popoverOpen = false;
+    const popover = this.shadowRoot?.getElementById("umbfy-media-order-field-popover") as
+      | (HTMLElement & { hidePopover?: () => void })
+      | null;
+    popover?.hidePopover?.();
   }
 
   #handleDirectionToggle() {
+    if (!canSortByField(this._field, this._capabilities)) {
+      return;
+    }
+
     this.#updateSort(createSortState(this._field, toggleSortDirection(this._direction)));
   }
 
@@ -109,10 +335,17 @@ export class UmbFyMediaOrderSortElement extends UmbLitElement {
       return;
     }
 
+    if (!applyCollectionSort(this.#collectionContext, state, this._capabilities)) {
+      return;
+    }
+
     this._field = state.field;
     this._direction = state.direction;
-    applyCollectionSort(this.#collectionContext, state);
-    persistSortState(this._configuration, state);
+    persistSortState(this._configuration, state, this._capabilities);
+  }
+
+  #isFieldEnabled(field: MediaSortField): boolean {
+    return canSortByField(field, this._capabilities);
   }
 
   override render() {
@@ -120,30 +353,52 @@ export class UmbFyMediaOrderSortElement extends UmbLitElement {
       return html``;
     }
 
-    const directionLabel = this._direction === "asc" ? "Ascending" : "Descending";
+    const fieldLabel = getSortOptionLabel(this._field);
+    const directionLabel = this._direction === "asc" ? "Sort ascending" : "Sort descending";
     const directionSymbol = this._direction === "asc" ? "↑" : "↓";
+    const fieldButtonLabel = `Sort media by ${fieldLabel}`;
 
     return html`
       <div class="sort-control" role="group" aria-label="Media sort options">
-        <label class="sort-label" for="umbfy-media-order-field">Sort by:</label>
-        <uui-select
-          id="umbfy-media-order-field"
-          label="Sort by"
-          .value=${this._field}
-          @change=${this.#handleFieldChange}
-        >
-          ${this._configuration.sortOptions.map(
-            (option) => html`
-              <uui-select-option .value=${option.field} label=${option.label}>
-                ${option.label}
-              </uui-select-option>
-            `,
-          )}
-        </uui-select>
         <uui-button
-          look="secondary"
-          label=${`Sort direction: ${directionLabel}`}
-          title=${`Sort direction: ${directionLabel}`}
+          id="umbfy-media-order-field"
+          look="outline"
+          color="default"
+          label=${fieldButtonLabel}
+          title=${fieldButtonLabel}
+          popovertarget="umbfy-media-order-field-popover"
+        >
+          ${fieldLabel}
+          <uui-symbol-expand .open=${this._popoverOpen}></uui-symbol-expand>
+        </uui-button>
+        <uui-popover-container
+          id="umbfy-media-order-field-popover"
+          placement="bottom-start"
+          @toggle=${this.#onPopoverToggle}
+        >
+          <umb-popover-layout>
+            ${this._configuration.sortOptions.map((option) => {
+              const enabled = this.#isFieldEnabled(option.field);
+              return html`
+                <uui-menu-item
+                  label=${option.label}
+                  ?active=${option.field === this._field}
+                  ?disabled=${!enabled}
+                  title=${enabled
+                    ? option.label
+                    : `${option.label} is unavailable for the current Media collection configuration`}
+                  @click-label=${() => this.#selectField(option.field)}
+                ></uui-menu-item>
+              `;
+            })}
+          </umb-popover-layout>
+        </uui-popover-container>
+        <uui-button
+          look="outline"
+          color="default"
+          label=${directionLabel}
+          title=${directionLabel}
+          ?disabled=${!this.#isFieldEnabled(this._field)}
           @click=${this.#handleDirectionToggle}
         >
           ${directionSymbol}
@@ -162,16 +417,7 @@ export class UmbFyMediaOrderSortElement extends UmbLitElement {
       display: inline-flex;
       align-items: center;
       gap: var(--uui-size-space-2);
-      flex-wrap: wrap;
-    }
-
-    .sort-label {
-      color: var(--uui-color-text-alt);
-      white-space: nowrap;
-    }
-
-    uui-select {
-      min-width: 9rem;
+      flex-shrink: 0;
     }
   `;
 }

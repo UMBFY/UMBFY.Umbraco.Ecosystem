@@ -6,11 +6,12 @@
 
 - Native Media library sort control for Name, Upload Date (`createDate`), and File Size (`umbracoBytes`).
 - Default sort: Upload Date descending so newly uploaded media appears first.
+- Upload completion re-applies Upload Date descending so new files stay at the top.
 - Server-side collection ordering through Umbraco's media collection filter API.
+- `IMediaListViewService` decorator for `createDate` / `umbracoBytes` without mutating Media list-view columns (uses `GetByIds` for Umbraco 17/18 parent resolution).
+- Capability layer + invalid localStorage recovery so unsupported `orderBy` never blanks Media.
 - Editor preference persistence via namespaced local storage (`umbfy.mediaOrder.field`, `umbfy.mediaOrder.direction`).
 - Strongly typed package options with startup validation.
-- Startup component that ensures the built-in Media list view includes required sort properties.
-- Management API configuration endpoint for backoffice defaults.
 - Client unit tests, .NET unit tests, Playwright visual validation scaffold, and package validation integration.
 
 ### Compatibility

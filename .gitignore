@@ -516,3 +516,4 @@ src/Extensions/**/wwwroot/App_Plugins/
 
 # OS
 .DS_Store
+/.cursor/*

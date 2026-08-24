@@ -16,7 +16,7 @@ Rules:
 - Completed work merges into `develop`.
 - Validate the full ecosystem from `develop`.
 - Only validated releases move from `develop` to `main`.
-- Public NuGet/Marketplace publishing only originates from `main` / release tags.
+- Public NuGet/Marketplace publishing only originates from `main` via package-scoped tags (`<Extension>/vX.Y.Z`), for example `MediaOrder/v0.1.0`. See [RELEASING.md](../publishing/RELEASING.md).
 
 Conventions:
 
