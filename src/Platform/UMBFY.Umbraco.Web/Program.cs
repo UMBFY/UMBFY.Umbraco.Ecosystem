@@ -1,5 +1,13 @@
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+string channel = builder.Configuration["UMBFY_UMBRACO_CHANNEL"] ?? "18";
+if (channel is not ("17" or "18"))
+{
+    throw new InvalidOperationException($"UMBFY_UMBRACO_CHANNEL must be 17 or 18, got '{channel}'.");
+}
+
+builder.Configuration.AddJsonFile($"appsettings.Umbraco{channel}.json", optional: false, reloadOnChange: true);
+
 builder.CreateUmbracoBuilder()
     .AddBackOffice()
     .AddWebsite()

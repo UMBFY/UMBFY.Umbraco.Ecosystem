@@ -4,7 +4,7 @@ One repository for development and ecosystem validation; independently installab
 
 This monorepo contains:
 
-- `UMBFY.Umbraco.Web` — the real Umbraco 18 validation host (packages still install on Umbraco 17)
+- `UMBFY.Umbraco.Web` — the real Umbraco validation host (18 by default; `-p:UmbracoChannel=17` for 17)
 - `UMBFY.Umbraco.Core` — host-only business logic
 - `UMBFY.Umbraco.Shared` — small shared .NET helpers
 - `@umbfy/umbraco-shared-backoffice` — small shared Lit/TypeScript helpers
@@ -26,7 +26,8 @@ npm run build
 dotnet restore
 dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release
 dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release
-dotnet run --project src/Platform/UMBFY.Umbraco.Web
+.\scripts\Run-ValidationHost.ps1
+.\scripts\Run-ValidationHost.ps1 -Channel 17
 ```
 
 Unattended install credentials belong in .NET user secrets, not in source:
