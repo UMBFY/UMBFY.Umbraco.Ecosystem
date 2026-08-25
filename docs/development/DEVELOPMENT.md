@@ -54,7 +54,7 @@ Do not use `dotnet run -p:UmbracoChannel=17` from the Web project folder: `-p` i
 
 ### First-time Umbraco 17 install (recommended)
 
-Use **unattended install** with a pre-set SQLite connection string. Do **not** clear the connection string in the installer UI — an empty string fails with “Database configuration is invalid”.
+SQLite paths are **hardcoded in C#** (`ChannelConnectionStrings`) so the installer cannot empty them. Do **not** use the database wizard and do **not** run `dotnet run -p:UmbracoChannel=17` (`-p` means `--project`).
 
 ```powershell
 # from repo root
@@ -66,14 +66,14 @@ dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-
 # clear any failed installer / half-created v17 DB (v18 file is left alone)
 Remove-Item -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\Umbraco_v17.sqlite.db* -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\TEMP -ErrorAction SilentlyContinue
-Remove-Item -Recurse -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\v17 -ErrorAction SilentlyContinue
 
+# always use the script (restore + correct launch profile)
 .\scripts\Run-ValidationHost.ps1 -Channel 17
 ```
 
-v17 uses `|DataDirectory|/Umbraco_v17.sqlite.db` with `InstallMissingDatabase: true`. Do not copy `Umbraco_v18.sqlite.db`.
+On boot you should see: `[UMBFY] Umbraco 17 → Umbraco_v17.sqlite.db`.
 
-Connection strings live only in `appsettings.Umbraco17.json` / `appsettings.Umbraco18.json`. The Umbraco installer may still write into `appsettings.json` during a manual install — that is ignored on the next boot (channel DSN is forced last). Revert any installer-written `ConnectionStrings` in `appsettings.json` / `appsettings.Development.json` before committing. Prefer unattended install so you never open the database wizard.
+If `appsettings.json` still has installer-written `ConnectionStrings`, delete that section (or `git checkout --` those files). Runtime ignores them; the code DSN always wins.
 
 ## Client builds
 
