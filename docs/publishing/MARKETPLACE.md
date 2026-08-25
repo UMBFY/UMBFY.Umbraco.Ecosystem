@@ -6,7 +6,69 @@ Required listing identity for Media Order:
 
 - Title: Media Order for Umbraco
 - NuGet: `UMBFY.Umbraco.MediaOrder`
+- NuGet tag: `umbraco-marketplace` (already on the package)
+- Umbraco dependency: `[17.0.0,19.0.0)` on `Umbraco.Cms.*` (one package for 17 and 18)
+- `VersionDependencyMode`: `SemVer` so Marketplace honours that range
 
-Listings declare SemVer dependency mode so NuGet's `[17.0.0,19.0.0)` range is treated as supporting Umbraco 17 and 18.
+## How listing works
 
-The Marketplace listing is produced from the NuGet package plus this metadata. Do not publish from `develop` or feature branches. Marketplace releases follow the same `main` + package-scoped tag rule as NuGet (`MediaOrder/vX.Y.Z`). See [RELEASING.md](RELEASING.md).
+1. Publish the nupkg to **nuget.org** (see [RELEASING.md](RELEASING.md)).
+2. Marketplace finds packages tagged `umbraco-marketplace` that depend on `Umbraco.Cms.*`.
+3. Extra metadata is loaded from `umbraco-marketplace.json` at the NuGet **PackageProjectUrl**.
+
+Media Order sets `PackageProjectUrl` to:
+
+```text
+https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder
+```
+
+so the Marketplace can read `src/Extensions/MediaOrder/umbraco-marketplace.json` on `main`.
+
+Do not publish from `develop` or feature branches. Marketplace releases follow the same `main` + package-scoped tag rule as NuGet (`MediaOrder/vX.Y.Z`).
+
+## Sync timing
+
+| Operation | Schedule |
+| --- | --- |
+| Scan NuGet for **new** tagged packages | Every 24 hours at 04:00 UTC |
+| Refresh known packages | Every 2 hours |
+| Download counts | Every 1 hour |
+
+Force a single-package sync (after the package exists on nuget.org):
+
+```http
+POST https://functions.marketplace.umbraco.com/api/InitiateSinglePackageSyncFunction
+Content-Type: application/json
+
+{"PackageId":"UMBFY.Umbraco.MediaOrder"}
+```
+
+Throttled to one request per package ID per minute.
+
+Validate before/after: [marketplace.umbraco.com/validate](https://marketplace.umbraco.com/validate).
+
+## Resources the package owner must provide
+
+Wire these before or right after the first NuGet release. Drop files into the repo (or send URLs) and we will update the listing metadata.
+
+| Resource | Required? | Notes |
+| --- | --- | --- |
+| **Trusted Publishing policy** | Yes (for CI NuGet) | nuget.org → Trusted Publishing, owned by your **organization**. Repo `UMBFY` / `UMBFY.Umbraco.Ecosystem`, workflow `release-package.yml`. No long-lived API key. |
+| **`NUGET_USER` GitHub secret** | Yes (for CI NuGet) | nuget.org **profile username** (not email) for the account tied to the policy. Not an API key. |
+| **Package icon** | Strongly recommended | PNG, ≥128×128 (256×256 preferred). Path: `src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/icon.png` — then enable `<PackageIcon>` in the csproj. |
+| **Screenshots** | Strongly recommended | 2–4 images of Media Library sort (name / upload date / file size). Host in-repo under `src/Extensions/MediaOrder/docs/marketplace/` (or any public HTTPS URL) and list them in `umbraco-marketplace.json` → `Screenshots`. |
+| **Author image** | Optional | Avatar/logo URL, e.g. `https://github.com/UMBFY.png`, in `AuthorDetails.ImageUrl`. |
+| **Author website** | Optional | Already points at `https://github.com/UMBFY`; replace with company site if preferred. |
+| **Documentation URL** | Optional | Public docs page if separate from the package README. |
+| **Demo / video** | Optional | YouTube/Vimeo embed URL → `VideoUrl`. |
+| **Release version** | Decide once | Ship first public as `0.1.0` (current) or bump to `1.0.0` before tagging. |
+
+## Checklist
+
+- [ ] Feature work merged `develop` → validated → `main`
+- [ ] Versions aligned (csproj / `umbraco-package.json` / Client `package.json` / CHANGELOG)
+- [ ] nuget.org Trusted Publishing policy (org-owned) + GitHub secret `NUGET_USER`
+- [ ] Tag `MediaOrder/vX.Y.Z` on `main` and push
+- [ ] Confirm nupkg on nuget.org
+- [ ] Icon + screenshots in package / marketplace JSON (when provided)
+- [ ] Run Marketplace validate + optional force sync

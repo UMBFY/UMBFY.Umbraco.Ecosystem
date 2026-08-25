@@ -31,7 +31,7 @@ dotnet pack src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/UMBFY.Umbraco.Med
 
 ## Publish to nuget.org
 
-### CI (preferred)
+### CI (preferred) — Trusted Publishing (no long-lived API key)
 
 Push a package-scoped tag from `main`:
 
@@ -42,9 +42,29 @@ MediaOrder/v0.1.0
 Workflow: `.github/workflows/release-package.yml`  
 Guide: [RELEASING.md](RELEASING.md)
 
-Required secret: `NUGET_API_KEY`.
+CI uses **NuGet Trusted Publishing**:
+
+1. Job requests a GitHub OIDC token (`permissions.id-token: write`).
+2. `NuGet/login@v1` exchanges it for a **temporary** nuget.org API key (~1 hour, single use).
+3. `dotnet nuget push` uses that short-lived key.
+
+**Required once on nuget.org** (organization owner):
+
+| Field | Value |
+| --- | --- |
+| Policy owner | Your nuget.org **organization** (recommended) |
+| Repository owner | `UMBFY` |
+| Repository | `UMBFY.Umbraco.Ecosystem` |
+| Workflow file | `release-package.yml` |
+| Environment | *(empty unless you add one in GitHub Actions)* |
+
+**Required once on GitHub**: repository secret `NUGET_USER` = nuget.org **profile username** (not email). This is not an API key.
+
+Docs: [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
 
 ### Local (optional)
+
+Local machines cannot use GitHub OIDC. Use a short-lived personal API key only for manual publishes:
 
 ```powershell
 $env:NUGET_API_KEY = '<your-key>'
