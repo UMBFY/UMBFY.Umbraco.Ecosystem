@@ -33,7 +33,7 @@ MediaOrder/v1.2.3
    - Repository: `UMBFY.Umbraco.Ecosystem`
    - Workflow file: `release-package.yml` (filename only)
    - Environment: leave empty unless the workflow uses a GitHub Environment
-   - Repository secret **`NUGET_USER`**: nuget.org **profile username** (not email) for the account tied to that policy
+   - Workflow login user is **`krishparmar`** (nuget.org profile username; not an API key)
 5. Optional: add a GitHub Environment named `nuget-publish` later if you want required reviewers before publish (then set the same Environment name on the Trusted Publishing policy and on the workflow job).
 
 ## Release steps
