@@ -68,7 +68,7 @@ Wire these before or right after the first NuGet release. Drop files into the re
 | --- | --- | --- |
 | **Public GitHub repo** (or public Project URL) | Yes (for Marketplace JSON) | Private repos 404 on `raw.githubusercontent.com`. Make the repo public, or host marketplace JSON elsewhere publicly. |
 | **Trusted Publishing policy** | Yes (for CI NuGet) | nuget.org → Trusted Publishing, owned by your **organization**. Repo `UMBFY` / `UMBFY.Umbraco.Ecosystem`, workflow `release-package.yml`. Login user: `krishparmar`. No long-lived API key. |
-| **Package icon** | Strongly recommended | PNG, ≥128×128 (256×256 preferred). Path: `src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/icon.png` — then enable `<PackageIcon>` in the csproj. |
+| **Package icon** | Done | `src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/icon.png` packed via `<PackageIcon>` (NuGet + Marketplace listing icon). Public copy: `docs/marketplace/package-icon.png`. |
 | **Screenshots** | Strongly recommended | 2–4 images of Media Library sort (name / upload date / file size). Host in-repo under `src/Extensions/MediaOrder/docs/marketplace/` (or any public HTTPS URL) and list them in `umbraco-marketplace.json` → `Screenshots`. |
 | **Author image** | Optional | Avatar/logo URL, e.g. `https://github.com/UMBFY.png`, in `AuthorDetails.ImageUrl`. |
 | **Author website** | Optional | Already points at `https://github.com/UMBFY`; replace with company site if preferred. |

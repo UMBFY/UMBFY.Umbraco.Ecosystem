@@ -38,6 +38,7 @@ try {
         if (-not $meta.repository.url) { $failures.Add('Repository URL missing') }
         if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
         if (-not $meta.readme) { $failures.Add('README missing from package metadata') }
+        if (-not $meta.icon) { $failures.Add('Package icon missing from nuspec metadata') }
 
         $dependencies = @($meta.dependencies.group.dependency)
         foreach ($packageId in @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common', 'Umbraco.Cms.Infrastructure')) {
