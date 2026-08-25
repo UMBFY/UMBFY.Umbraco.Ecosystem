@@ -10,8 +10,12 @@
     <Title>Media Order for Umbraco</Title>
     <Description>Adds newest-first ordering and Name, Upload Date, and File Size sorting to the Umbraco Media Library.</Description>
     <PackageTags>umbraco;umbraco-marketplace;media;sorting;backoffice;editor-tools;umbraco-v17;umbraco-v18</PackageTags>
+    <!-- Marketplace loads umbraco-marketplace.json from PackageProjectUrl (extension folder, not repo root). -->
+    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <!-- Optional: drop icon.png beside this csproj and uncomment once you have a 128×128+ PNG.
+    <PackageIcon>icon.png</PackageIcon> -->
     <PackageOutputPath>$(RepoRoot)artifacts/packages/MediaOrder/</PackageOutputPath>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>

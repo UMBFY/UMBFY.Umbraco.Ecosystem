@@ -3,14 +3,18 @@
   "AuthorDetails": {
     "Name": "UMBFY",
     "Url": "https://github.com/UMBFY",
+    "ImageUrl": "https://github.com/UMBFY.png",
+    "SyncContributorsFromRepository": true,
     "Contributors": []
   },
   "Category": "Editor Tools",
   "LicenseTypes": ["Free"],
   "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues",
+  "DocumentationUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder",
   "PackageType": "Package",
   "Title": "Media Order for Umbraco",
   "Description": "Adds newest-first ordering and Name, Upload Date, and File Size sorting to the Umbraco Media Library.",
   "Tags": ["umbraco", "umbraco-marketplace", "media", "sorting", "backoffice", "editor-tools"],
-  "VersionDependencyMode": "SemVer"
+  "VersionDependencyMode": "SemVer",
+  "Screenshots": []
 }
