@@ -58,7 +58,9 @@ CI uses **NuGet Trusted Publishing**:
 | Workflow file | `release-package.yml` |
 | Environment | *(empty unless you add one in GitHub Actions)* |
 
-**Required once on GitHub**: repository secret `NUGET_USER` = nuget.org **profile username** (not email). This is not an API key.
+Workflow login user is hardcoded as **`krishparmar`** (nuget.org profile username — not an API key). No `NUGET_API_KEY` or `NUGET_USER` secret is required for CI.
+
+When creating the Trusted Publishing policy, set **policy owner** to your nuget.org **organization** if packages should be org-owned; you can still create the policy while signed in as `krishparmar`.
 
 Docs: [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
 

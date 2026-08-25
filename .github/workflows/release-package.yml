@@ -75,8 +75,8 @@ jobs:
         uses: NuGet/login@v1
         id: nuget-login
         with:
-          # nuget.org profile username (not email). Prefer org account used for the Trusted Publishing policy.
-          user: ${{ secrets.NUGET_USER }}
+          # nuget.org profile username (not email). Policy owner may be the UMBFY org.
+          user: krishparmar
 
       - name: Publish to nuget.org
         env:
@@ -84,7 +84,7 @@ jobs:
         run: |
           if [ -z "$NUGET_API_KEY" ]; then
             echo "NuGet Trusted Publishing login did not return an API key."
-            echo "Confirm nuget.org Trusted Publishing policy + repository secret NUGET_USER."
+            echo "Confirm nuget.org Trusted Publishing policy for UMBFY/UMBFY.Umbraco.Ecosystem + workflow release-package.yml (user krishparmar)."
             exit 1
           fi
           NUPKG=$(ls artifacts/packages/${{ steps.tag.outputs.name }}/UMBFY.Umbraco.${{ steps.tag.outputs.name }}.*.nupkg | grep -v symbols | grep -v '\.snupkg$' | head -n 1)
