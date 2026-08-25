@@ -52,9 +52,36 @@ dotnet run --project src/Platform/UMBFY.Umbraco.Web --property:UmbracoChannel=17
 
 Do not use `dotnet run -p:UmbracoChannel=17` from the Web project folder: `-p` is `--project`, and the default launch profile is 18. Use `--property:UmbracoChannel=17` and the 17 launch profile, or `.\scripts\Run-ValidationHost.ps1 -Channel 17`.
 
+### Connection strings (SQLite or SQL Server)
+
+Edit the **channel** file only — not `appsettings.json` (the installer writes there and that is ignored on the next boot):
+
+| Channel | File |
+| --- | --- |
+| 17 | `src/Platform/UMBFY.Umbraco.Web/appsettings.Umbraco17.json` |
+| 18 | `src/Platform/UMBFY.Umbraco.Web/appsettings.Umbraco18.json` |
+
+SQLite (default):
+
+```json
+"ConnectionStrings": {
+  "umbracoDbDSN": "Data Source=|DataDirectory|/Umbraco_v17.sqlite.db;Cache=Shared;Foreign Keys=True;Pooling=True",
+  "umbracoDbDSN_ProviderName": "Microsoft.Data.Sqlite"
+}
+```
+
+SQL Server example:
+
+```json
+"ConnectionStrings": {
+  "umbracoDbDSN": "Server=localhost;Database=UmbracoV17;User Id=sa;Password=...;TrustServerCertificate=true",
+  "umbracoDbDSN_ProviderName": "Microsoft.Data.SqlClient"
+}
+```
+
 ### First-time Umbraco 17 install (recommended)
 
-SQLite paths are **hardcoded in C#** (`ChannelConnectionStrings`) so the installer cannot empty them. Do **not** use the database wizard and do **not** run `dotnet run -p:UmbracoChannel=17` (`-p` means `--project`).
+Use **unattended install**. Do **not** clear the connection string in the installer UI.
 
 ```powershell
 # from repo root
@@ -63,17 +90,16 @@ dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserName" "Administrat
 dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserEmail" "admin@local.test" --project src/Platform/UMBFY.Umbraco.Web
 dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-only-password>" --project src/Platform/UMBFY.Umbraco.Web
 
-# clear any failed installer / half-created v17 DB (v18 file is left alone)
+# if using default SQLite: clear any failed v17 DB (leave Umbraco_v18.sqlite.db alone)
 Remove-Item -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\Umbraco_v17.sqlite.db* -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\TEMP -ErrorAction SilentlyContinue
 
-# always use the script (restore + correct launch profile)
 .\scripts\Run-ValidationHost.ps1 -Channel 17
 ```
 
-On boot you should see: `[UMBFY] Umbraco 17 → Umbraco_v17.sqlite.db`.
+On boot you should see: `[UMBFY] Umbraco 17 using appsettings.Umbraco17.json`.
 
-If `appsettings.json` still has installer-written `ConnectionStrings`, delete that section (or `git checkout --` those files). Runtime ignores them; the code DSN always wins.
+If `appsettings.json` still has installer-written `ConnectionStrings`, delete that section (or `git checkout --` those files). Runtime always re-applies the channel file last.
 
 ## Client builds
 

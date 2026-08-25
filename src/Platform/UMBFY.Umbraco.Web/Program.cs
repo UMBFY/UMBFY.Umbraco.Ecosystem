@@ -3,8 +3,8 @@ using UMBFY.Umbraco.Web;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 // Umbraco package version is compile-time (UmbracoChannel MSBuild property).
-// Connection strings are also compile-time channel defaults in code — not editable JSON —
-// so the installer cannot wipe the DSN and break the next boot.
+// Connection strings come from appsettings.Umbraco{channel}.json and are re-applied last
+// so the installer cannot permanently overwrite them via appsettings.json.
 string channel = CompiledUmbracoChannel.Value;
 string? requested = builder.Configuration["UMBFY_UMBRACO_CHANNEL"];
 if (!string.IsNullOrWhiteSpace(requested) && requested != channel)
@@ -13,14 +13,14 @@ if (!string.IsNullOrWhiteSpace(requested) && requested != channel)
         $"[UMBFY] UMBFY_UMBRACO_CHANNEL={requested} ignored; this build is Umbraco {channel}. Use: .\\scripts\\Run-ValidationHost.ps1 -Channel {requested}");
 }
 
-builder.Configuration.AddJsonFile($"appsettings.Umbraco{channel}.json", optional: true, reloadOnChange: true);
-ChannelConnectionStrings.Apply(builder.Configuration, channel);
-UmbracoSqlitePath.EnsureParentDirectory(
-    builder.Environment.ContentRootPath,
-    builder.Configuration.GetConnectionString("umbracoDbDSN"));
+string channelSettings = $"appsettings.Umbraco{channel}.json";
+builder.Configuration.AddJsonFile(channelSettings, optional: false, reloadOnChange: true);
+ChannelConnectionStrings.Apply(builder.Configuration, builder.Environment.ContentRootPath, channel);
 
-Console.WriteLine(
-    $"[UMBFY] Umbraco {channel} → {ChannelConnectionStrings.DatabaseFileName(channel)}");
+string? connectionString = builder.Configuration.GetConnectionString("umbracoDbDSN");
+UmbracoSqlitePath.EnsureParentDirectory(builder.Environment.ContentRootPath, connectionString);
+
+Console.WriteLine($"[UMBFY] Umbraco {channel} using {channelSettings}");
 
 builder.CreateUmbracoBuilder()
     .AddBackOffice()

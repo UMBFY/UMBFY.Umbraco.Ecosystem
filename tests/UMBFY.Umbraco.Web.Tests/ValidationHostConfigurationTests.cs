@@ -24,27 +24,13 @@ public sealed class ValidationHostConfigurationTests
         Assert.False(
             JsonDocument.Parse(File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "appsettings.Development.json")))
                 .RootElement.TryGetProperty("ConnectionStrings", out _));
-        Assert.False(
-            JsonDocument.Parse(File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "appsettings.Umbraco17.json")))
-                .RootElement.TryGetProperty("ConnectionStrings", out _));
-        Assert.False(
-            JsonDocument.Parse(File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "appsettings.Umbraco18.json")))
-                .RootElement.TryGetProperty("ConnectionStrings", out _));
     }
 
     [Fact]
-    public void ChannelConnectionStrings_AreDefinedInCodePerChannel()
+    public void ChannelSettings_DefineConnectionStringsPerUmbracoVersion()
     {
-        Assert.Contains("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.ConnectionString("17"), StringComparison.Ordinal);
-        Assert.Contains("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.ConnectionString("18"), StringComparison.Ordinal);
-        Assert.Equal("Microsoft.Data.Sqlite", UMBFY.Umbraco.Web.ChannelConnectionStrings.ProviderName);
-        Assert.Equal("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DatabaseFileName("17"));
-        Assert.Equal("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DatabaseFileName("18"));
-    }
-
-    [Fact]
-    public void ChannelSettings_ConfigureInstallBehavior()
-    {
+        AssertChannelSqlite("appsettings.Umbraco17.json", "Umbraco_v17.sqlite.db");
+        AssertChannelSqlite("appsettings.Umbraco18.json", "Umbraco_v18.sqlite.db");
         AssertUpgradeUnattended("appsettings.Umbraco17.json", expected: false);
         AssertInstallMissingDatabase("appsettings.Umbraco17.json", expected: true);
     }
@@ -61,7 +47,7 @@ public sealed class ValidationHostConfigurationTests
         string temp = Path.Combine(Path.GetTempPath(), "umbfy-sqlite-" + Guid.NewGuid().ToString("N"));
         try
         {
-            string dsn = UMBFY.Umbraco.Web.ChannelConnectionStrings.ConnectionString("17");
+            const string dsn = "Data Source=|DataDirectory|/Umbraco_v17.sqlite.db;Cache=Shared";
             string? path = UMBFY.Umbraco.Web.UmbracoSqlitePath.ResolveFilePath(temp, dsn);
             Assert.Contains(Path.Combine("umbraco", "Data", "Umbraco_v17.sqlite.db"), path);
             UMBFY.Umbraco.Web.UmbracoSqlitePath.EnsureParentDirectory(temp, dsn);
@@ -80,6 +66,19 @@ public sealed class ValidationHostConfigurationTests
     public void WebProject_IsTheUmbracoValidationHost()
     {
         Assert.Equal("UMBFY.Umbraco.Web", typeof(Program).Assembly.GetName().Name);
+    }
+
+    private static void AssertChannelSqlite(string fileName, string databaseFile)
+    {
+        string path = Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", fileName);
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        JsonElement connectionStrings = document.RootElement.GetProperty("ConnectionStrings");
+        string? connectionString = connectionStrings.GetProperty("umbracoDbDSN").GetString();
+        Assert.Contains("|DataDirectory|/", connectionString, StringComparison.Ordinal);
+        Assert.Contains(databaseFile, connectionString, StringComparison.Ordinal);
+        Assert.Equal("Microsoft.Data.Sqlite", connectionStrings.GetProperty("umbracoDbDSN_ProviderName").GetString());
+        Assert.DoesNotContain("Password=", connectionString, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("User ID=", connectionString, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void AssertUpgradeUnattended(string fileName, bool expected)

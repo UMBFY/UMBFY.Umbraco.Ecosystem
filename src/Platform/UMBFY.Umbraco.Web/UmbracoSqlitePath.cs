@@ -9,6 +9,13 @@ internal static class UmbracoSqlitePath
             return null;
         }
 
+        // Only SQLite uses |DataDirectory| / *.sqlite.db — ignore SQL Server "Data Source=server".
+        if (!connectionString.Contains("|DataDirectory|", StringComparison.OrdinalIgnoreCase)
+            && !connectionString.Contains(".sqlite", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
         string? dataSource = connectionString
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .FirstOrDefault(part => part.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase));
