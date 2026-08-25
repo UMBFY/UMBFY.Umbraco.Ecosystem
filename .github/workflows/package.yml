@@ -1,0 +1,43 @@
+name: Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: Extension folder name (for example MediaOrder)
+        required: true
+        default: MediaOrder
+      version:
+        description: Optional SemVer override (for example 0.1.0). Leave empty to use the csproj Version.
+        required: false
+        default: ''
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: npm ci
+      - name: Pack extension
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            pwsh ./scripts/Pack-Extension.ps1 -Name ${{ inputs.extension }} -Version ${{ inputs.version }}
+          else
+            pwsh ./scripts/Pack-Extension.ps1 -Name ${{ inputs.extension }}
+          fi
+      - run: pwsh ./scripts/Validate-Package.ps1 -Name ${{ inputs.extension }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.extension }}-nupkg
+          path: artifacts/packages/${{ inputs.extension }}/*.nupkg

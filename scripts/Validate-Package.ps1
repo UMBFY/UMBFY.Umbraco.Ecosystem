@@ -1,0 +1,85 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [string]$Name
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+$repo = Get-RepoRoot
+$output = Join-Path $repo "artifacts/packages/$Name"
+$nupkg = Get-ChildItem $output -Filter "UMBFY.Umbraco.$Name*.nupkg" -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+
+if (-not $nupkg) {
+    throw "No package found for $Name in $output"
+}
+
+$extract = Join-Path ([System.IO.Path]::GetTempPath()) ("umbfy-nupkg-" + [Guid]::NewGuid().ToString('n'))
+New-Item -ItemType Directory -Path $extract | Out-Null
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::ExtractToDirectory($nupkg.FullName, $extract)
+
+try {
+    $failures = [System.Collections.Generic.List[string]]::new()
+    $nuspec = Get-ChildItem $extract -Filter '*.nuspec' | Select-Object -First 1
+    if (-not $nuspec) {
+        $failures.Add('Missing .nuspec')
+    }
+    else {
+        [xml]$spec = Get-Content $nuspec.FullName
+        $meta = $spec.package.metadata
+        if ($meta.id -ne "UMBFY.Umbraco.$Name") { $failures.Add("Package id is '$($meta.id)'") }
+        if ([string]::IsNullOrWhiteSpace($meta.authors) -or $meta.authors -notmatch 'UMBFY') { $failures.Add('Authors must include UMBFY') }
+        if (-not $meta.repository.url) { $failures.Add('Repository URL missing') }
+        if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
+        if (-not $meta.readme) { $failures.Add('README missing from package metadata') }
+
+        $dependencies = @($meta.dependencies.group.dependency)
+        foreach ($packageId in @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common', 'Umbraco.Cms.Infrastructure')) {
+            $dependency = $dependencies | Where-Object { $_.id -eq $packageId } | Select-Object -First 1
+            if (-not $dependency) {
+                $failures.Add("$packageId dependency missing from nuspec")
+            }
+            elseif ($dependency.version -notmatch '\[17\.0\.0,\s*19\.0\.0\)') {
+                $failures.Add("$packageId version is '$($dependency.version)', expected [17.0.0,19.0.0)")
+            }
+        }
+    }
+
+    if (-not (Get-ChildItem $extract -Filter 'README.md' -Recurse | Select-Object -First 1)) {
+        $failures.Add('README.md not packed')
+    }
+
+    $packageJson = Get-ChildItem $extract -Filter 'umbraco-package.json' -Recurse | Select-Object -First 1
+    if (-not $packageJson) {
+        $failures.Add('umbraco-package.json missing from nupkg')
+    }
+    else {
+        $json = Get-Content $packageJson.FullName -Raw | ConvertFrom-Json
+        if ($json.id -ne "UMBFY.Umbraco.$Name") { $failures.Add('umbraco-package.json id mismatch') }
+        $entry = $json.extensions[0]
+        $jsPath = $entry.js
+        if ([string]::IsNullOrWhiteSpace($jsPath)) { $jsPath = $entry.js }
+        if ($jsPath -notmatch '/App_Plugins/') { $failures.Add('js entry is not under /App_Plugins/') }
+    }
+
+    $js = Get-ChildItem $extract -Filter '*.js' -Recurse | Where-Object { $_.Name -like 'umbfy-*.js' }
+    if (-not $js) {
+        $failures.Add('Compiled JS entry point missing')
+    }
+
+    if ($failures.Count -gt 0) {
+        $failures | ForEach-Object { Write-Host "FAIL: $_" }
+        throw "Package validation failed for $Name ($($failures.Count) issues). File: $($nupkg.FullName)"
+    }
+
+    Write-Host "VALID: $($nupkg.FullName)"
+}
+finally {
+    Remove-Item $extract -Recurse -Force
+}

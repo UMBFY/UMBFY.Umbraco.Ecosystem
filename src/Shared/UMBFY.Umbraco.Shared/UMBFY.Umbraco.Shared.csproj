@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>UMBFY.Umbraco.Shared</RootNamespace>
+    <AssemblyName>UMBFY.Umbraco.Shared</AssemblyName>
+    <Description>Small shared abstractions and helpers for UMBFY Umbraco packages. Package-specific logic does not belong here.</Description>
+  </PropertyGroup>
+</Project>

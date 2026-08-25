@@ -1,0 +1,20 @@
+{
+  "id": "UMBFY.Umbraco.MediaOrder",
+  "name": "Media Order for Umbraco",
+  "version": "0.1.0",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "Media Order Bundle",
+      "alias": "Umbfy.MediaOrder.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.MediaOrder/umbfy-media-order.js"
+    },
+    {
+      "name": "Media Order Entrypoint",
+      "alias": "Umbfy.MediaOrder.Entrypoint",
+      "type": "backofficeEntryPoint",
+      "js": "/App_Plugins/UMBFY.MediaOrder/umbfy-media-order.js"
+    }
+  ]
+}

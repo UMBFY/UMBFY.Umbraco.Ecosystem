@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore UMBFY.Umbraco.Ecosystem.sln
+      - run: dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
+      - run: dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
+      - run: pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
+      - run: pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
