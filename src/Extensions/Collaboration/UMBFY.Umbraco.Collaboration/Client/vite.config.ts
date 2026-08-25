@@ -1,0 +1,19 @@
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  publicDir: "public",
+  build: {
+    lib: {
+      entry: "src/bundle.manifests.ts",
+      formats: ["es"],
+      fileName: "umbfy-collaboration",
+    },
+    outDir: "../wwwroot/App_Plugins/UMBFY.Collaboration",
+    emptyOutDir: true,
+    sourcemap: true,
+    copyPublicDir: true,
+    rollupOptions: {
+      external: [/^@umbraco/, /^@umbraco-cms/],
+    },
+  },
+});

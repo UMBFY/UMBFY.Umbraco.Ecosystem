@@ -1,0 +1,63 @@
+# UMBFY Collaboration testing
+
+## Test pyramid
+
+### Level 1 — affected project build/tests
+
+Run when changing Collaboration sources:
+
+```powershell
+npm run check --workspace @umbfy/umbraco-collaboration
+npm test --workspace @umbfy/umbraco-collaboration
+npm run build --workspace @umbfy/umbraco-collaboration
+
+dotnet build src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj -c Release
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests/UMBFY.Umbraco.Collaboration.Tests.csproj -c Release
+```
+
+### Level 2 — milestone tests + architecture/frontend/package
+
+```powershell
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.ArchitectureTests/UMBFY.Umbraco.Collaboration.ArchitectureTests.csproj -c Release
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests/UMBFY.Umbraco.Collaboration.IntegrationTests.csproj -c Release
+
+.\scripts\Pack-Extension.ps1 -Name Collaboration
+.\scripts\Validate-Package.ps1 -Name Collaboration
+```
+
+### Level 3 — full ecosystem + v17/v18 compatibility
+
+From repository root:
+
+```powershell
+npm ci
+npm run lint
+npm run check
+npm test
+npm run build
+
+dotnet restore UMBFY.Umbraco.Ecosystem.sln
+dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
+dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
+
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Umbraco17.Tests/UMBFY.Umbraco.Collaboration.Umbraco17.Tests.csproj -c Release
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests/UMBFY.Umbraco.Collaboration.Tests.csproj -c Release
+```
+
+| Matrix | Host / packages | Coverage |
+| --- | --- | --- |
+| Umbraco 18.x | `UMBFY.Umbraco.Web` validation host (`18.1.1`) | Boot, unit, integration, pack |
+| Umbraco 17.x | Package range `[17.0.0,19.0.0)` + `@umbraco-cms/backoffice@17.6.2` client compile | Compile, client tests, nuspec range, Umbraco17.Tests |
+
+### Level 4 — production/release acceptance
+
+COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
+
+## COL-00 minimum coverage
+
+- Domain value validation (resources, users, sessions, presence)
+- Resource identity parsing and key format
+- Dependency architecture (domain free of Umbraco/Web)
+- Package registration (composer discoverable)
+- Frontend manifest/header app unit test
+- NuGet pack contains App_Plugins assets

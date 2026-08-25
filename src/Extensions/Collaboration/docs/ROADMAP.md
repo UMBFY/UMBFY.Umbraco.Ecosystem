@@ -1,0 +1,198 @@
+# UMBFY Collaboration roadmap
+
+## Branching model
+
+```text
+develop
+   │
+   └── package/collaboration
+          │
+          ├── feature/collaboration-col-00-foundation
+          ├── feature/collaboration-col-01-realtime
+          ├── feature/collaboration-col-02-presence
+          └── ...
+```
+
+Every COL milestone: `feature/collaboration-col-XX-*` → PR → `package/collaboration`.
+
+Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `develop` → `main` after full ecosystem validation.
+
+---
+
+## COL-00 Foundation
+
+**Goal:** Establish dual-version package architecture, build pipeline, documentation, tests, NuGet packaging, and Umbraco 17/18 compatibility gates.
+
+**Scope:** Domain/contracts foundation, minimal header app proof, CI integration, architecture boundaries, pack/validate scripts.
+
+**Non-goals:** Realtime transport, presence runtime, editing awareness, conflict detection, distributed store, Team Pulse UX.
+
+**Exit gate:** Package builds, tests pass, `dotnet pack` + validation succeed, v17/v18 compatibility tests pass, minimal backoffice extension renders.
+
+---
+
+## COL-01 Realtime Runtime
+
+**Goal:** SignalR hub behind `ICollaborationRealtimeTransport` with authenticated connections.
+
+**Scope:** Hub, connection lifecycle, transport abstraction implementation, foundation integration tests.
+
+**Non-goals:** Presence persistence, resource tracking, conflict logic.
+
+**Exit gate:** Authenticated realtime connection established from backoffice; no anonymous endpoints.
+
+---
+
+## COL-02 Presence
+
+**Goal:** Ephemeral online presence for authenticated backoffice users.
+
+**Scope:** Heartbeats, `IPresenceStore`/`IPresenceService` implementations, idle coarse state.
+
+**Non-goals:** Resource-scoped presence, history/audit retention, Redis.
+
+**Exit gate:** Users see who is online; heartbeats are ephemeral only.
+
+---
+
+## COL-03 Resource Presence
+
+**Goal:** Resource-scoped presence using generic `CollaborationResource` identity.
+
+**Scope:** Viewing state per resource key (`content:<guid>`, etc.), resolver integration.
+
+**Non-goals:** Editing detection, notifications, conflict guard.
+
+**Exit gate:** Presence reflects current resource context without integer Umbraco ID coupling.
+
+---
+
+## COL-04 Editing Awareness
+
+**Goal:** Surface who is actively editing a resource.
+
+**Scope:** Editing activity state, non-blocking default behaviour.
+
+**Non-goals:** Locking, conflict resolution, publish/save notifications.
+
+**Exit gate:** Editors see editing awareness on open resources.
+
+---
+
+## COL-05 Change Notifications
+
+**Goal:** Notify collaborators of save/publish events on shared resources.
+
+**Scope:** Save/publish activity signals through realtime transport.
+
+**Non-goals:** Full activity history, comments, workflow integrations.
+
+**Exit gate:** Subscribed clients receive ephemeral change notifications.
+
+---
+
+## COL-06 Conflict Guard
+
+**Goal:** Prevent silent overwrite conflicts with awareness prompts.
+
+**Scope:** Conflict detection rules, guard UX hooks, non-blocking defaults.
+
+**Non-goals:** Hard locks, workflow engine integration.
+
+**Exit gate:** Concurrent edit scenarios surface conflict awareness before data loss.
+
+---
+
+## COL-07 Backoffice UX / Team Pulse
+
+**Goal:** Polished Team Pulse UI replacing COL-00 proof extension.
+
+**Scope:** Header/sidebar presence UI, resource indicators, design system alignment.
+
+**Non-goals:** Analytics dashboard, employee monitoring features.
+
+**Exit gate:** Production-quality collaboration UI accepted by milestone review.
+
+---
+
+## COL-08 Distributed Presence
+
+**Goal:** Multi-node presence via distributed store abstraction.
+
+**Scope:** Redis or equivalent backplane behind store abstraction.
+
+**Non-goals:** Cross-region failover, activity archival.
+
+**Exit gate:** Presence consistent across load-balanced Umbraco instances.
+
+---
+
+## COL-09 Security & Privacy
+
+**Goal:** Harden identity, authorization, and privacy defaults.
+
+**Scope:** Server-side identity only, scoped endpoints, privacy configuration, security tests.
+
+**Non-goals:** User history tracking, surveillance features.
+
+**Exit gate:** Security review checklist pass; no trust of client-supplied user IDs.
+
+---
+
+## COL-10 Activity
+
+**Goal:** Optional, opt-in activity retention where explicitly configured.
+
+**Scope:** Configurable retention policies, no default audit log.
+
+**Non-goals:** Mandatory surveillance, navigation history by default.
+
+**Exit gate:** Activity features disabled by default; opt-in documented.
+
+---
+
+## COL-11 Ecosystem Integration SDK
+
+**Goal:** Allow other UMBFY extensions to participate in collaboration events.
+
+**Scope:** Public integration contracts, documented hooks, sample integration.
+
+**Non-goals:** Forms/workflow deep integrations.
+
+**Exit gate:** Third extension can publish/subscribe via documented SDK surface.
+
+---
+
+## COL-12 Hardening
+
+**Goal:** Performance, resilience, and operational readiness.
+
+**Scope:** Load testing, failure modes, observability, rate limits.
+
+**Non-goals:** New product features.
+
+**Exit gate:** Hardening checklist and soak test pass.
+
+---
+
+## COL-13 Distribution
+
+**Goal:** Marketplace listing, NuGet release pipeline, documentation for consumers.
+
+**Scope:** Release automation, marketplace assets, install guides.
+
+**Non-goals:** Feature expansion.
+
+**Exit gate:** Package published to NuGet and Marketplace with verified install path.
+
+---
+
+## COL-14 Production Acceptance
+
+**Goal:** Final production gate before merging `package/collaboration` → `develop`.
+
+**Scope:** Full test pyramid, v17/v18 hosts, security/privacy sign-off, release notes.
+
+**Non-goals:** Post-release feature work.
+
+**Exit gate:** COL-14 acceptance checklist PASS; approval to merge into `develop`.

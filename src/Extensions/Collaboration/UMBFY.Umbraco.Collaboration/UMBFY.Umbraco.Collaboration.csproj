@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+    <RootNamespace>UMBFY.Umbraco.Collaboration</RootNamespace>
+    <AssemblyName>UMBFY.Umbraco.Collaboration</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <Version>0.1.0</Version>
+    <PackageId>UMBFY.Umbraco.Collaboration</PackageId>
+    <Title>UMBFY Collaboration for Umbraco</Title>
+    <Description>Real-time presence, editing awareness and conflict prevention for Umbraco teams.</Description>
+    <PackageTags>umbraco;umbraco-marketplace;collaboration;presence;realtime;backoffice;umbraco-v17;umbraco-v18</PackageTags>
+    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/Collaboration</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageOutputPath>$(RepoRoot)artifacts/packages/Collaboration/</PackageOutputPath>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ClientDir>$(MSBuildProjectDirectory)\Client</ClientDir>
+    <ClientOutDir>$(MSBuildProjectDirectory)\wwwroot\App_Plugins\UMBFY.Collaboration</ClientOutDir>
+    <ClientEntryJs>$(ClientOutDir)\umbfy-collaboration.js</ClientEntryJs>
+    <SkipClientBuild Condition="'$(SkipClientBuild)' == ''">false</SkipClientBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Cms.Core" />
+    <PackageReference Include="Umbraco.Cms.Infrastructure" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Remove="Client\**" />
+    <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" />
+    <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />
+    <ClientBuildInput Include="$(ClientDir)\src\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\public\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\package.json" />
+    <ClientBuildInput Include="$(ClientDir)\tsconfig.json" />
+    <ClientBuildInput Include="$(ClientDir)\vite.config.ts" />
+  </ItemGroup>
+
+  <Target Name="RestoreCollaborationNpm"
+          BeforeTargets="BuildCollaborationClient"
+          Condition="'$(SkipClientBuild)' != 'true' And !Exists('$(RepoRoot)node_modules')">
+    <Message Importance="high" Text="UMBFY.Collaboration: restoring npm dependencies..." />
+    <Exec Command="npm ci" WorkingDirectory="$(RepoRoot)" />
+  </Target>
+
+  <Target Name="BuildCollaborationClient"
+          BeforeTargets="ResolveStaticWebAssetsConfiguration;AssignTargetPaths;PrepareForBuild"
+          Condition="'$(SkipClientBuild)' != 'true'"
+          Inputs="@(ClientBuildInput)"
+          Outputs="$(ClientEntryJs)">
+    <Message Importance="high" Text="UMBFY.Collaboration: building App_Plugins into wwwroot..." />
+    <MakeDir Directories="$(ClientOutDir)" Condition="!Exists('$(ClientOutDir)')" />
+    <Exec Command="npm run build --workspace @umbfy/umbraco-collaboration" WorkingDirectory="$(RepoRoot)" />
+    <Error Text="Client build did not produce $(ClientEntryJs)." Condition="!Exists('$(ClientEntryJs)')" />
+  </Target>
+</Project>

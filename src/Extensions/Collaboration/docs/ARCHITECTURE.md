@@ -1,0 +1,78 @@
+# UMBFY Collaboration architecture
+
+## Product identity
+
+| Item | Value |
+| --- | --- |
+| Product | UMBFY Collaboration |
+| NuGet | `UMBFY.Umbraco.Collaboration` |
+| Namespace | `UMBFY.Umbraco.Collaboration` |
+| Alias prefix | `UMBFY.Collaboration.` |
+| App_Plugins | `/App_Plugins/UMBFY.Collaboration/` |
+
+Tagline: *Real-time presence, editing awareness and conflict prevention for Umbraco teams.*
+
+## Locked principles
+
+- **One product, one source codebase** — shared implementation compiled and tested against Umbraco 17 and 18.
+- **Umbraco 17 + 18 support** — NuGet range `[17.0.0,19.0.0)`; independent validation per major version.
+- **Resource-based collaboration model** — generic keys such as `content:<guid>`, not integer Umbraco IDs in domain logic.
+- **SignalR behind abstraction** — `ICollaborationRealtimeTransport`; no hub logic in domain.
+- **Distributed-store abstraction** — `IPresenceStore` isolates future Redis/backplane implementations.
+- **Non-blocking editing by default** — awareness over hard locks unless explicitly configured later.
+- **Privacy-first presence** — collaboration awareness, not employee monitoring.
+- **Load-balancer readiness** — ephemeral presence designed for horizontal scale (COL-08).
+- **Ecosystem integration capability** — extension SDK surface planned (COL-11).
+
+## Dependency boundaries
+
+```text
+Collaboration domain/contracts
+    must not depend on Platform/Web
+
+Collaboration package
+    must not depend on UMBFY Ecosystem application Web code
+
+Frontend
+    communicates through Collaboration contracts/API surface
+
+Umbraco-specific code
+    stays at infrastructure/integration edge (Composers, Umbraco/, Api/)
+```
+
+Version-specific API differences, if encountered, are isolated in a small compatibility layer — never scattered through business logic.
+
+## Security invariants
+
+- Never trust a user ID supplied by browser JavaScript.
+- Realtime identity must come from authenticated Umbraco identity.
+- Presence data is scoped to authenticated backoffice users.
+- No anonymous presence endpoint.
+- No user-history tracking by default.
+- Heartbeats are ephemeral and must not become an audit log.
+- No arbitrary resource access granted merely because presence exists.
+
+## Privacy foundation
+
+UMBFY Collaboration is a **collaboration-awareness product, not employee monitoring software.**
+
+Default future behaviour:
+
+| Data | Default |
+| --- | --- |
+| Active presence | Ephemeral |
+| Heartbeat history | Not persisted as audit data |
+| Navigation history | Not retained |
+| Idle state | Coarse |
+| Activity retention | Configurable/opt-in if introduced |
+
+## Realtime and presence (future)
+
+```text
+Backoffice UI
+    → Collaboration contracts
+    → ICollaborationRealtimeTransport (SignalR implementation)
+    → IPresenceStore (in-memory → distributed)
+```
+
+COL-00 registers null foundation implementations only.

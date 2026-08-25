@@ -31,3 +31,5 @@ jobs:
       - run: dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
       - run: pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
       - run: pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
+      - run: pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
+      - run: pwsh ./scripts/Validate-Package.ps1 -Name Collaboration

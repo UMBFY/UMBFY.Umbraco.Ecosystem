@@ -1,0 +1,20 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "AuthorDetails": {
+    "Name": "UMBFY",
+    "Url": "https://github.com/UMBFY",
+    "ImageUrl": "https://github.com/UMBFY.png",
+    "SyncContributorsFromRepository": true,
+    "Contributors": []
+  },
+  "Category": "Editor Tools",
+  "LicenseTypes": ["Free"],
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues",
+  "DocumentationUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/Collaboration",
+  "PackageType": "Package",
+  "Title": "UMBFY Collaboration for Umbraco",
+  "Description": "Real-time presence, editing awareness and conflict prevention for Umbraco teams.",
+  "Tags": ["umbraco", "umbraco-marketplace", "collaboration", "presence", "realtime", "backoffice"],
+  "VersionDependencyMode": "SemVer",
+  "Screenshots": []
+}

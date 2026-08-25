@@ -32,6 +32,8 @@ jobs:
           dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
           pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
           pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
+          pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
+          pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
 
       - name: Host projects present
         run: |
@@ -39,3 +41,4 @@ jobs:
           test -f src/Platform/UMBFY.Umbraco.Core/UMBFY.Umbraco.Core.csproj
           test -f src/Shared/UMBFY.Umbraco.Shared/UMBFY.Umbraco.Shared.csproj
           test -f src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/UMBFY.Umbraco.MediaOrder.csproj
+          test -f src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj
