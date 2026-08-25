@@ -2,10 +2,20 @@
   "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
   "AuthorDetails": {
     "Name": "UMBFY",
+    "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
     "Url": "https://github.com/UMBFY",
     "ImageUrl": "https://avatars.githubusercontent.com/u/300522069?s=400&u=e12e4016a227b795de68cd3dcf731657e97d2c55&v=4",
-    "SyncContributorsFromRepository": true,
-    "Contributors": []
+    "SyncContributorsFromRepository": false,
+    "Contributors": [
+      {
+        "Name": "krishparmar",
+        "Url": "https://www.nuget.org/profiles/krishparmar"
+      },
+      {
+        "Name": "UMBFY",
+        "Url": "https://github.com/UMBFY"
+      }
+    ]
   },
   "Category": "Editor Tools",
   "LicenseTypes": ["Free"],
