@@ -53,7 +53,8 @@ Wire these before or right after the first NuGet release. Drop files into the re
 
 | Resource | Required? | Notes |
 | --- | --- | --- |
-| **nuget.org API key** | Yes (for NuGet) | Create at nuget.org → API Keys (Push). Add as GitHub Actions secret `NUGET_API_KEY`. |
+| **Trusted Publishing policy** | Yes (for CI NuGet) | nuget.org → Trusted Publishing, owned by your **organization**. Repo `UMBFY` / `UMBFY.Umbraco.Ecosystem`, workflow `release-package.yml`. No long-lived API key. |
+| **`NUGET_USER` GitHub secret** | Yes (for CI NuGet) | nuget.org **profile username** (not email) for the account tied to the policy. Not an API key. |
 | **Package icon** | Strongly recommended | PNG, ≥128×128 (256×256 preferred). Path: `src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/icon.png` — then enable `<PackageIcon>` in the csproj. |
 | **Screenshots** | Strongly recommended | 2–4 images of Media Library sort (name / upload date / file size). Host in-repo under `src/Extensions/MediaOrder/docs/marketplace/` (or any public HTTPS URL) and list them in `umbraco-marketplace.json` → `Screenshots`. |
 | **Author image** | Optional | Avatar/logo URL, e.g. `https://github.com/UMBFY.png`, in `AuthorDetails.ImageUrl`. |
@@ -66,7 +67,7 @@ Wire these before or right after the first NuGet release. Drop files into the re
 
 - [ ] Feature work merged `develop` → validated → `main`
 - [ ] Versions aligned (csproj / `umbraco-package.json` / Client `package.json` / CHANGELOG)
-- [ ] `NUGET_API_KEY` secret set
+- [ ] nuget.org Trusted Publishing policy (org-owned) + GitHub secret `NUGET_USER`
 - [ ] Tag `MediaOrder/vX.Y.Z` on `main` and push
 - [ ] Confirm nupkg on nuget.org
 - [ ] Icon + screenshots in package / marketplace JSON (when provided)
