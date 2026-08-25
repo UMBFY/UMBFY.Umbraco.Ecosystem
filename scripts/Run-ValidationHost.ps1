@@ -14,7 +14,8 @@ $channelProperty = "UmbracoChannel=$Channel"
 
 $env:UMBFY_UMBRACO_CHANNEL = $Channel
 
-Write-Host "Validation host channel $Channel (restore/run with -p:$channelProperty)."
+Write-Host "Validation host channel $Channel (restore/run with --property:$channelProperty)."
+Write-Host "Do not use: dotnet run -p:UmbracoChannel=$Channel  (-p means --project)."
 
 $launchProfile = if ($Channel -eq '17') { 'UMBFY.Umbraco.Web (17)' } else { 'UMBFY.Umbraco.Web' }
 

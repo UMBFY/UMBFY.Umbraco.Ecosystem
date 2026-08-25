@@ -1,37 +1,31 @@
-using System.Text.Json;
-
 namespace UMBFY.Umbraco.Web;
 
+/// <summary>
+/// SQLite DSNs are defined in code so the Umbraco installer cannot empty or overwrite them
+/// via appsettings.json / channel JSON during a manual install.
+/// </summary>
 internal static class ChannelConnectionStrings
 {
-    public static void Apply(IConfigurationBuilder configuration, string contentRoot, string channel)
+    public const string ProviderName = "Microsoft.Data.Sqlite";
+
+    public static string DatabaseFileName(string channel) =>
+        channel == "17" ? "Umbraco_v17.sqlite.db" : "Umbraco_v18.sqlite.db";
+
+    public static string ConnectionString(string channel) =>
+        $"Data Source=|DataDirectory|/{DatabaseFileName(channel)};Cache=Shared;Foreign Keys=True;Pooling=True";
+
+    public static void Apply(IConfigurationBuilder configuration, string channel)
     {
-        string path = Path.Combine(contentRoot, $"appsettings.Umbraco{channel}.json");
-        if (!File.Exists(path))
+        if (channel is not ("17" or "18"))
         {
-            throw new FileNotFoundException($"Missing channel settings file for Umbraco {channel}.", path);
+            throw new ArgumentOutOfRangeException(nameof(channel), channel, "Channel must be 17 or 18.");
         }
 
-        using FileStream stream = File.OpenRead(path);
-        using JsonDocument document = JsonDocument.Parse(stream);
-        if (!document.RootElement.TryGetProperty("ConnectionStrings", out JsonElement connectionStrings))
-        {
-            throw new InvalidOperationException($"appsettings.Umbraco{channel}.json must define ConnectionStrings.");
-        }
-
-        string? dsn = connectionStrings.GetProperty("umbracoDbDSN").GetString();
-        string? provider = connectionStrings.GetProperty("umbracoDbDSN_ProviderName").GetString();
-        if (string.IsNullOrWhiteSpace(dsn) || string.IsNullOrWhiteSpace(provider))
-        {
-            throw new InvalidOperationException(
-                $"appsettings.Umbraco{channel}.json must define umbracoDbDSN and umbracoDbDSN_ProviderName.");
-        }
-
-        // Last wins over installer writes into appsettings.json / Development.json.
+        // Always last: wins over installer writes and empty channel JSON values.
         configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:umbracoDbDSN"] = dsn,
-            ["ConnectionStrings:umbracoDbDSN_ProviderName"] = provider,
+            ["ConnectionStrings:umbracoDbDSN"] = ConnectionString(channel),
+            ["ConnectionStrings:umbracoDbDSN_ProviderName"] = ProviderName,
         });
     }
 }
