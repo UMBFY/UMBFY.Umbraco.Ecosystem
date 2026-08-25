@@ -22,7 +22,20 @@ Media Order sets `PackageProjectUrl` to:
 https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder
 ```
 
-so the Marketplace can read `src/Extensions/MediaOrder/umbraco-marketplace.json` on `main`.
+Marketplace then requests (in order):
+
+1. `…/umbraco-marketplace-umbfy.umbraco.mediaorder.json` (package-specific)
+2. `…/umbraco-marketplace.json` (fallback)
+
+Both files live under `src/Extensions/MediaOrder/` on `main`.
+
+### Public GitHub access is required
+
+Umbraco Marketplace fetches those files with an **unauthenticated** HTTP GET to `raw.githubusercontent.com`. If the repository is **private**, GitHub returns **404** and validation fails with “package owner data file could not be retrieved” — even when the files exist on `main`.
+
+**Fix:** make `UMBFY/UMBFY.Umbraco.Ecosystem` **public** (Settings → General → Danger Zone → Change visibility), then re-run [marketplace validate](https://marketplace.umbraco.com/validate). No NuGet republish is required for owner JSON once `PackageProjectUrl` already points at this folder.
+
+Alternative: keep the code private and host the JSON on any **public** HTTPS URL, then set that URL as `PackageProjectUrl` in a new package version.
 
 Do not publish from `develop` or feature branches. Marketplace releases follow the same `main` + package-scoped tag rule as NuGet (`MediaOrder/vX.Y.Z`).
 
@@ -53,8 +66,9 @@ Wire these before or right after the first NuGet release. Drop files into the re
 
 | Resource | Required? | Notes |
 | --- | --- | --- |
+| **Public GitHub repo** (or public Project URL) | Yes (for Marketplace JSON) | Private repos 404 on `raw.githubusercontent.com`. Make the repo public, or host marketplace JSON elsewhere publicly. |
 | **Trusted Publishing policy** | Yes (for CI NuGet) | nuget.org → Trusted Publishing, owned by your **organization**. Repo `UMBFY` / `UMBFY.Umbraco.Ecosystem`, workflow `release-package.yml`. Login user: `krishparmar`. No long-lived API key. |
-| **Package icon** | Strongly recommended | PNG, ≥128×128 (256×256 preferred). Path: `src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/icon.png` — then enable `<PackageIcon>` in the csproj. |
+| **Package icon** | Done | `src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/icon.png` packed via `<PackageIcon>` (NuGet + Marketplace listing icon). Public copy: `docs/marketplace/package-icon.png`. |
 | **Screenshots** | Strongly recommended | 2–4 images of Media Library sort (name / upload date / file size). Host in-repo under `src/Extensions/MediaOrder/docs/marketplace/` (or any public HTTPS URL) and list them in `umbraco-marketplace.json` → `Screenshots`. |
 | **Author image** | Optional | Avatar/logo URL, e.g. `https://github.com/UMBFY.png`, in `AuthorDetails.ImageUrl`. |
 | **Author website** | Optional | Already points at `https://github.com/UMBFY`; replace with company site if preferred. |
@@ -69,5 +83,7 @@ Wire these before or right after the first NuGet release. Drop files into the re
 - [ ] nuget.org Trusted Publishing policy (org-owned; workflow user `krishparmar`)
 - [ ] Tag `MediaOrder/vX.Y.Z` on `main` and push
 - [ ] Confirm nupkg on nuget.org
+- [ ] GitHub repo is **public** (or PackageProjectUrl is another public host)
+- [ ] Marketplace validate can fetch `umbraco-marketplace.json` (no 404)
 - [ ] Icon + screenshots in package / marketplace JSON (when provided)
 - [ ] Run Marketplace validate + optional force sync
