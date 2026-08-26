@@ -1,12 +1,13 @@
 export const HEADER_APP_ALIAS = "UMBFY.Collaboration.HeaderApp";
+export const HEADER_APP_WEIGHT = 850;
 
 export const manifests: Array<UmbExtensionManifest> = [
   {
     type: "headerApp",
     alias: HEADER_APP_ALIAS,
-    name: "Collaboration",
+    name: "UMBFY Collaboration",
     element: () => import("./components/collaboration-header-app.element.js"),
-    weight: 50,
+    weight: HEADER_APP_WEIGHT,
   },
   {
     type: "workspaceContext",

@@ -41,6 +41,7 @@ export class CollaborationConflictGuard {
  */
 export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
   #unsub?: () => void;
+  #reloadUnsub?: () => void;
   #workspace?: CollaborationConflictWorkspaceLike;
   #peek?: (message: string, color?: "warning" | "danger") => void;
   #lastPeekedKey?: string;
@@ -70,11 +71,33 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
     this.#unsub = collaborationRealtimeClient.onConflictStateChange((conflict) => {
       this.#onConflict(conflict);
     });
+
+    this.#reloadUnsub = collaborationRealtimeClient.registerReloadHandler(async () => {
+      const conflict = collaborationRealtimeClient.currentConflict;
+      const dirty =
+        typeof this.#workspace?.getHasUnpersistedChanges === "function"
+          ? Boolean(this.#workspace.getHasUnpersistedChanges())
+          : Boolean(conflict?.hasUnsavedChanges);
+
+      if (dirty) {
+        const confirmed = window.confirm(
+          "Reload the latest version? Your unsaved changes may be lost.",
+        );
+        if (!confirmed) {
+          return true; // handled — user cancelled
+        }
+        return this.reloadLatest({ confirmDestructive: true });
+      }
+
+      return this.reloadLatest({ confirmDestructive: true });
+    });
   }
 
   override hostDisconnected(): void {
     this.#unsub?.();
     this.#unsub = undefined;
+    this.#reloadUnsub?.();
+    this.#reloadUnsub = undefined;
     this.#workspace = undefined;
     super.hostDisconnected();
   }
@@ -127,7 +150,7 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
       return;
     }
     this.#lastPeekedKey = key;
-    this.#peek(message, conflict?.state === "ConflictRisk" ? "danger" : "warning");
+    this.#peek?.(message, conflict?.state === "ConflictRisk" ? "danger" : "warning");
   }
 }
 

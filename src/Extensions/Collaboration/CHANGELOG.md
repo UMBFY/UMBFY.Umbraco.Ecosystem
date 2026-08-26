@@ -4,6 +4,9 @@
 
 ### Added
 
+- COL-07 Team Pulse UX: native Header App (`icon-users` + count badge) and popover Team Pulse.
+- Current-resource-first collaborator awareness with Editing / Unsaved / Away hierarchy.
+- Conflict Review latest / Dismiss actions in Team Pulse (dismiss does not clear baseline).
 - COL-06 session-scoped Conflict Guard with opaque `ResourceRevision` tokens.
 - `IConflictDetectionService` + Umbraco `VersionId` revision resolver (content/media).
 - Conflict states `None` / `RemoteChangeAvailable` / `ConflictRisk`; baseline captured on resource entry.

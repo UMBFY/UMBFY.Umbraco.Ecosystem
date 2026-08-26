@@ -9,7 +9,7 @@ import {
 } from "./collaboration-realtime.client.js";
 
 /**
- * Shows ephemeral save/publish awareness peeks.
+ * Shows ephemeral save/publish awareness peeks via native Umbraco notifications.
  * Does not auto-reload and does not clear COL-04 dirty/editing state.
  */
 export class CollaborationChangeNotificationController extends UmbControllerBase {

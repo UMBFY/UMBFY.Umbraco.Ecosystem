@@ -1,17 +1,36 @@
-import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
-import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import {
+  css,
+  customElement,
+  html,
+  nothing,
+  state,
+} from "@umbraco-cms/backoffice/external/lit";
+import { UmbHeaderAppButtonElement } from "@umbraco-cms/backoffice/components";
+import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { CollaborationConflictGuard } from "../services/collaboration-conflict.service.js";
 import { CollaborationEditingContextService } from "../services/collaboration-editing-context.service.js";
 import {
   collaborationRealtimeClient,
   type CollaborationConflictInfo,
+  type CollaborationTransportClientState,
   type PresenceLocationMap,
   type PresenceUser,
   type ResourceCollaborator,
 } from "../services/collaboration-realtime.client.js";
+import {
+  buildTeamPulseViewModel,
+  COLLABORATION_HEADER_ICON,
+  formatOnlineCount,
+  initialsFor,
+  type TeamPulseAttention,
+  type TeamPulseUserRow,
+  type TeamPulseViewModel,
+} from "../services/collaboration-team-pulse.model.js";
+
+const POPOVER_ID = "umbfy-collaboration-team-pulse";
 
 @customElement("umbfy-collaboration-header-app")
-export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
+export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElement {
   @state()
   private _users: PresenceUser[] = [];
 
@@ -19,32 +38,55 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
   private _locations: PresenceLocationMap = new Map();
 
   @state()
-  private _warning?: string;
+  private _collaborators: readonly ResourceCollaborator[] = [];
+
+  @state()
+  private _transport: CollaborationTransportClientState = "Disconnected";
+
+  @state()
+  private _presenceReady = false;
+
+  @state()
+  private _resourceKey?: string;
+
+  @state()
+  private _resourceLabel?: string;
 
   @state()
   private _conflict?: CollaborationConflictInfo;
 
   @state()
-  private _open = false;
+  private _editingWarning?: string;
 
   #unsubs: Array<() => void> = [];
 
   connectedCallback(): void {
     super.connectedCallback();
     this.#unsubs.push(
+      collaborationRealtimeClient.onStateChange((state) => {
+        this._transport = state;
+        this._presenceReady = collaborationRealtimeClient.presenceHydrated;
+      }),
       collaborationRealtimeClient.onPresenceUsersChange((users) => {
         this._users = users;
+        this._presenceReady = collaborationRealtimeClient.presenceHydrated;
       }),
       collaborationRealtimeClient.onPresenceLocationsChange((locations) => {
         this._locations = new Map(locations);
       }),
       collaborationRealtimeClient.onCurrentResourceAwarenessChange((collaborators) => {
-        this._warning = CollaborationEditingContextService.buildWarningMessage(
+        this._collaborators = collaborators;
+        this._resourceKey = collaborationRealtimeClient.currentResourceKey;
+        this._resourceLabel = collaborationRealtimeClient.currentResourceLabel;
+        this._editingWarning = CollaborationEditingContextService.buildWarningMessage(
           collaborators as ResourceCollaborator[],
         );
       }),
       collaborationRealtimeClient.onConflictStateChange((conflict) => {
         this._conflict = conflict;
+        this._resourceKey = collaborationRealtimeClient.currentResourceKey;
+        this._resourceLabel =
+          conflict?.displayName || collaborationRealtimeClient.currentResourceLabel;
       }),
     );
   }
@@ -57,160 +99,442 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
     super.disconnectedCallback();
   }
 
-  #toggleList = (): void => {
-    this._open = !this._open;
-  };
+  get #viewModel(): TeamPulseViewModel {
+    return buildTeamPulseViewModel({
+      users: this._users,
+      locations: this._locations,
+      collaborators: this._collaborators,
+      transportState: this._transport,
+      presenceReady: this._presenceReady,
+      currentResourceKey: this._resourceKey,
+      currentResourceLabel: this._resourceLabel,
+      conflict: this._conflict,
+      conflictMessage: CollaborationConflictGuard.buildMessage(this._conflict),
+      currentResourceWarning: this._editingWarning,
+    });
+  }
 
   #dismissConflict = (): void => {
     collaborationRealtimeClient.dismissConflictUi();
   };
 
-  #conflictMessage(): string | undefined {
-    return CollaborationConflictGuard.buildMessage(this._conflict);
-  }
+  #reviewLatest = async (): Promise<void> => {
+    await collaborationRealtimeClient.requestReloadLatest();
+  };
 
   render() {
-    const count = this._users.length;
-    const conflictMessage = this.#conflictMessage();
-    const title = conflictMessage ?? this._warning ?? "Online collaborators";
+    const model = this.#viewModel;
     return html`
-      <button
-        type="button"
-        class="trigger"
-        title=${title}
-        @click=${this.#toggleList}
-        aria-expanded=${this._open ? "true" : "false"}>
-        👥 ${count}${conflictMessage ? " ⚠" : ""}
-      </button>
-      ${this._open
-        ? html`
-            <div class="panel" role="dialog" aria-label="Online collaborators">
-              <div class="heading">Online</div>
-              ${conflictMessage
-                ? html`<div class="conflict" role="alert">
-                    <div>${conflictMessage}</div>
-                    <button type="button" class="dismiss" @click=${this.#dismissConflict}>
-                      Dismiss
-                    </button>
-                  </div>`
-                : null}
-              ${this._warning
-                ? html`<div class="warning" role="status">${this._warning}</div>`
-                : null}
-              ${count === 0
-                ? html`<div class="empty">No one else is online</div>`
-                : html`
-                    <ul class="list">
-                      ${this._users.map((user) => {
-                        const location = this._locations.get(user.userKey);
-                        return html`<li title=${user.status}>
-                          <span class="name">${user.displayName}</span>
-                          ${location
-                            ? html`<span class="location">${location}</span>`
-                            : null}
-                        </li>`;
-                      })}
-                    </ul>
-                  `}
-            </div>
-          `
-        : null}
+      <uui-button
+        look="primary"
+        compact
+        popovertarget=${POPOVER_ID}
+        label=${model.accessibleLabel}
+        class=${this.#buttonClass(model.attention)}>
+        <span class="trigger-inner">
+          <uui-icon name=${COLLABORATION_HEADER_ICON}></uui-icon>
+          ${this.#renderBadge(model)}
+          ${this.#renderAttentionDot(model.attention)}
+        </span>
+      </uui-button>
+      <uui-popover-container id=${POPOVER_ID} placement="bottom-end">
+        <umb-popover-layout>
+          ${this.#renderTeamPulse(model)}
+        </umb-popover-layout>
+      </uui-popover-container>
     `;
   }
 
-  static styles = css`
-    :host {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
+  #buttonClass(attention: TeamPulseAttention): string {
+    if (attention === "unavailable" || attention === "reconnecting") {
+      return "state-degraded";
     }
+    return "";
+  }
 
-    .trigger {
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      font-size: var(--uui-font-size-3);
-      cursor: pointer;
-      white-space: nowrap;
-      padding: 0.15rem 0.35rem;
+  #renderBadge(model: TeamPulseViewModel) {
+    if (!model.presenceReady || model.transportState === "Connecting") {
+      return html`<uui-loader-circle class="loader"></uui-loader-circle>`;
     }
+    return html`
+          <uui-badge
+            class=${model.attention === "conflict"
+              ? "badge-conflict"
+              : model.attention === "remote"
+                ? "badge-remote"
+                : ""}
+            >${model.onlineCountLabel}</uui-badge
+          >
+    `;
+  }
 
-    .panel {
-      position: absolute;
-      top: calc(100% + 0.35rem);
-      right: 0;
-      min-width: 10rem;
-      max-width: 16rem;
-      padding: 0.5rem 0.65rem;
-      background: var(--uui-color-surface, #fff);
-      color: var(--uui-color-text, #1b1b1b);
-      border: 1px solid var(--uui-color-border, #d8d8d8);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      z-index: 20;
+  #renderAttentionDot(attention: TeamPulseAttention) {
+    if (attention !== "conflict" && attention !== "remote") {
+      return nothing;
     }
+    return html`<span
+      class="attention-dot ${attention === "conflict" ? "danger" : "warning"}"
+      aria-hidden="true"></span>`;
+  }
 
-    .heading {
-      font-weight: 600;
-      margin-bottom: 0.35rem;
-    }
+  #renderTeamPulse(model: TeamPulseViewModel) {
+    return html`
+      <div class="pulse" role="dialog" aria-label="Team Pulse">
+        <header class="pulse-header">
+          <div class="pulse-title">Team Pulse</div>
+          <div class="pulse-count">
+            ${model.presenceReady
+              ? html`${formatOnlineCount(model.onlineCount)} online`
+              : html`Connecting…`}
+          </div>
+        </header>
 
-    .warning,
-    .conflict {
-      margin-bottom: 0.45rem;
-      font-size: var(--uui-font-size-2, 0.85rem);
-      opacity: 0.9;
-    }
+        ${model.conflictMessage
+          ? html`
+              <section class="conflict" role="alert">
+                <div class="conflict-row">
+                  <uui-icon name="icon-alert"></uui-icon>
+                  <div>
+                    <div class="conflict-title">${model.conflictMessage}</div>
+                    <div class="conflict-copy">
+                      ${model.conflict?.state === "ConflictRisk"
+                        ? "Your unsaved changes are still here."
+                        : "Reload when you are ready to see the latest version."}
+                    </div>
+                  </div>
+                </div>
+                <div class="conflict-actions">
+                  <uui-button
+                    look="primary"
+                    color=${model.conflict?.state === "ConflictRisk"
+                      ? "warning"
+                      : "default"}
+                    label="Review latest"
+                    @click=${this.#reviewLatest}
+                    >Review latest</uui-button
+                  >
+                  <uui-button look="secondary" label="Dismiss" @click=${this.#dismissConflict}
+                    >Dismiss</uui-button
+                  >
+                </div>
+              </section>
+            `
+          : nothing}
 
-    .conflict {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
+        ${this._editingWarning && !model.conflictMessage
+          ? html`<div class="inline-warning" role="status">${this._editingWarning}</div>`
+          : nothing}
 
-    .dismiss {
-      align-self: flex-start;
-      border: 1px solid var(--uui-color-border, #d8d8d8);
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      font-size: var(--uui-font-size-2, 0.85rem);
-      cursor: pointer;
-      padding: 0.15rem 0.4rem;
-    }
+        <uui-scroll-container class="pulse-scroll">
+          <section class="section">
+            <div class="section-label">Current resource</div>
+            ${model.currentResourceKey
+              ? html`
+                  <div class="resource-name">
+                    ${model.currentResourceLabel || model.currentResourceKey}
+                  </div>
+                  ${model.currentResourceRows.length > 0
+                    ? html`<ul class="rows">
+                        ${model.currentResourceRows.map((row) => this.#renderRow(row))}
+                      </ul>`
+                    : html`<div class="empty">${model.emptyResourceMessage}</div>`}
+                `
+              : html`<div class="empty">${model.emptyResourceMessage}</div>`}
+          </section>
 
-    .list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
+          <uui-divider></uui-divider>
 
-    .list li {
-      padding: 0.25rem 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.05rem;
-    }
+          <section class="section">
+            <div class="section-label">Team</div>
+            ${!model.presenceReady
+              ? html`<div class="empty">Loading collaborators…</div>`
+              : model.teamRows.length > 0
+                ? html`<ul class="rows">
+                    ${model.teamRows.map((row) => this.#renderRow(row, true))}
+                  </ul>`
+                : html`<div class="empty">${model.emptyTeamMessage}</div>`}
+          </section>
+        </uui-scroll-container>
 
-    .name {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+        ${model.connectionMessage
+          ? html`<footer class="connection" role="status">${model.connectionMessage}</footer>`
+          : nothing}
+      </div>
+    `;
+  }
 
-    .location {
-      opacity: 0.7;
-      font-size: var(--uui-font-size-2, 0.85rem);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+  #renderRow(row: TeamPulseUserRow, showExtra = false) {
+    const emphasis =
+      row.hasUnsavedChanges || row.activity === "UnsavedChanges"
+        ? "unsaved"
+        : row.activity === "Editing"
+          ? "editing"
+          : row.status === "Away"
+            ? "away"
+            : "viewing";
 
-    .empty {
-      opacity: 0.7;
-      font-size: var(--uui-font-size-2, 0.85rem);
-    }
-  `;
+    return html`
+      <li class="row ${emphasis}">
+        <span class="avatar" aria-hidden="true">${initialsFor(row.displayName)}</span>
+        <span class="meta">
+          <span class="name">${row.displayName}</span>
+          <span class="detail">${row.primaryLine}</span>
+          ${showExtra && row.secondaryCount > 0
+            ? html`<span class="extra">+${row.secondaryCount} other location${row.secondaryCount === 1 ? "" : "s"}</span>`
+            : nothing}
+        </span>
+        <uui-tag
+          look=${emphasis === "unsaved"
+            ? "danger"
+            : emphasis === "editing"
+              ? "primary"
+              : "default"}
+          class="tag"
+          >${row.hasUnsavedChanges || row.activity === "UnsavedChanges"
+            ? "Unsaved"
+            : row.activity === "Editing"
+              ? "Editing"
+              : row.status === "Away"
+                ? "Away"
+                : "Viewing"}</uui-tag
+        >
+      </li>
+    `;
+  }
+
+  static override styles = [
+    ...UmbHeaderAppButtonElement.styles,
+    UmbTextStyles,
+    css`
+      :host {
+        display: inline-flex;
+        align-items: center;
+      }
+
+      uui-button {
+        font-size: 18px;
+        --uui-button-background-color: var(--umb-header-app-button-background-color, transparent);
+        --uui-button-background-color-hover: var(
+          --umb-header-app-button-background-color-hover,
+          var(--uui-color-emphasis)
+        );
+      }
+
+      .state-degraded {
+        opacity: 0.72;
+      }
+
+      .trigger-inner {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.15rem;
+      }
+
+      .loader {
+        width: 0.85rem;
+        height: 0.85rem;
+        margin-left: 0.15rem;
+      }
+
+      uui-badge {
+        position: absolute;
+        top: -0.45rem;
+        right: -0.7rem;
+        font-size: 0.65rem;
+        min-width: 1.1rem;
+        pointer-events: none;
+      }
+
+      .badge-conflict {
+        --uui-badge-background: var(--uui-color-danger);
+      }
+
+      .badge-remote {
+        --uui-badge-background: var(--uui-color-warning);
+      }
+
+      .attention-dot {
+        position: absolute;
+        bottom: -0.1rem;
+        right: -0.15rem;
+        width: 0.4rem;
+        height: 0.4rem;
+        border-radius: 50%;
+        background: var(--uui-color-warning);
+      }
+
+      .attention-dot.danger {
+        background: var(--uui-color-danger);
+      }
+
+      umb-popover-layout {
+        width: min(400px, 92vw);
+      }
+
+      .pulse {
+        display: flex;
+        flex-direction: column;
+        max-height: min(70vh, 560px);
+        color: var(--uui-color-text);
+        background: var(--uui-color-surface);
+      }
+
+      .pulse-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+        padding: var(--uui-size-space-4) var(--uui-size-space-5);
+        border-bottom: 1px solid var(--uui-color-border);
+      }
+
+      .pulse-title {
+        font-weight: 600;
+        font-size: var(--uui-type-default-size);
+      }
+
+      .pulse-count {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+        white-space: nowrap;
+      }
+
+      .pulse-scroll {
+        padding: var(--uui-size-space-4) var(--uui-size-space-5);
+        max-height: 26rem;
+      }
+
+      .section {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-2);
+      }
+
+      .section-label {
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-size: 0.7rem;
+        color: var(--uui-color-text-alt);
+        font-weight: 600;
+      }
+
+      .resource-name {
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .rows {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-2);
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: var(--uui-size-space-3);
+        align-items: center;
+        min-width: 0;
+      }
+
+      .avatar {
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.7rem;
+        font-weight: 600;
+        background: var(--uui-color-surface-alt);
+        color: var(--uui-color-text);
+      }
+
+      .meta {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        gap: 0.1rem;
+      }
+
+      .name,
+      .detail,
+      .extra {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .name {
+        font-weight: 600;
+      }
+
+      .detail,
+      .extra,
+      .empty,
+      .conflict-copy,
+      .inline-warning,
+      .connection {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+      }
+
+      .row.away .name,
+      .row.away .detail {
+        opacity: 0.75;
+      }
+
+      .tag {
+        justify-self: end;
+      }
+
+      .conflict {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-3);
+        padding: var(--uui-size-space-4) var(--uui-size-space-5);
+        border-bottom: 1px solid var(--uui-color-border);
+        background: color-mix(in srgb, var(--uui-color-warning) 12%, transparent);
+      }
+
+      .conflict-row {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: var(--uui-size-space-3);
+        align-items: start;
+      }
+
+      .conflict-title {
+        font-weight: 600;
+      }
+
+      .conflict-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-2);
+      }
+
+      .inline-warning {
+        padding: var(--uui-size-space-3) var(--uui-size-space-5);
+        border-bottom: 1px solid var(--uui-color-border);
+      }
+
+      .connection {
+        padding: var(--uui-size-space-3) var(--uui-size-space-5);
+        border-top: 1px solid var(--uui-color-border);
+      }
+
+      uui-divider {
+        margin: var(--uui-size-space-4) 0;
+      }
+    `,
+  ];
 }
 
 export default UmbfyCollaborationHeaderAppElement;
