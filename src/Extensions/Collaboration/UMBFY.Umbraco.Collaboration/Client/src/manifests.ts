@@ -56,4 +56,28 @@ export const manifests: Array<UmbExtensionManifest> = [
       },
     ],
   },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.ConflictWorkspaceContext.Document",
+    name: "UMBFY Collaboration Document Conflict Guard",
+    api: () => import("./services/collaboration-conflict.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "document",
+      },
+    ],
+  },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.ConflictWorkspaceContext.Media",
+    name: "UMBFY Collaboration Media Conflict Guard",
+    api: () => import("./services/collaboration-conflict.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "media",
+      },
+    ],
+  },
 ];

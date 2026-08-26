@@ -235,6 +235,8 @@ public sealed class SetResourceAck
     public bool IgnoredClaimedUserKey { get; set; }
 
     public ResourcePresenceSnapshotDto? Snapshot { get; set; }
+
+    public ConflictStateDto? Conflict { get; set; }
 }
 
 public sealed class SetActivityRequest
@@ -358,6 +360,8 @@ public sealed class SetActivityAck
     public bool IgnoredClaimedUserKey { get; set; }
 
     public ResourceAwarenessSnapshotDto? Snapshot { get; set; }
+
+    public ConflictStateDto? Conflict { get; set; }
 }
 
 public sealed class ChangeNotificationActorDto
@@ -383,6 +387,9 @@ public sealed class ChangeNotificationDto
 
     public string? Culture { get; set; }
 
+    /// <summary>Opaque revision token only — never content values.</summary>
+    public string? Revision { get; set; }
+
     public static ChangeNotificationDto From(Contracts.CollaborationChangeNotification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
@@ -399,6 +406,48 @@ public sealed class ChangeNotificationDto
             },
             OccurredAt = notification.OccurredAt,
             Culture = notification.Culture,
+            Revision = notification.Revision,
         };
     }
+}
+
+public sealed class ConflictStateDto
+{
+    public string State { get; set; } = ConflictState.None.ToString();
+
+    public bool DetectionAvailable { get; set; }
+
+    public ResourcePresenceDto? Resource { get; set; }
+
+    public string? BaselineRevision { get; set; }
+
+    public string? LatestRevision { get; set; }
+
+    public bool HasUnsavedChanges { get; set; }
+
+    public DateTimeOffset ServerUtc { get; set; }
+
+    public static ConflictStateDto From(Contracts.SessionConflictState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return new ConflictStateDto
+        {
+            State = state.State.ToString(),
+            DetectionAvailable = state.DetectionAvailable,
+            Resource = state.Resource is null ? null : ResourcePresenceSnapshotDto.ToResourceDto(state.Resource),
+            BaselineRevision = state.BaselineRevision,
+            LatestRevision = state.LatestRevision,
+            HasUnsavedChanges = state.HasUnsavedChanges,
+            ServerUtc = state.ServerUtc,
+        };
+    }
+}
+
+public sealed class ConflictStateAck
+{
+    public bool Accepted { get; set; }
+
+    public string? Error { get; set; }
+
+    public ConflictStateDto? State { get; set; }
 }

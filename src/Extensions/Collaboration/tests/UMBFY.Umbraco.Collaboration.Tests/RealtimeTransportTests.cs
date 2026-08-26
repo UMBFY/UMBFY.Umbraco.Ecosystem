@@ -124,6 +124,7 @@ public sealed class CollaborationHubSecurityMetadataTests
         Assert.Equal(
             [
                 "ClearCurrentResource",
+                "GetConflictState",
                 "GetPresenceSnapshot",
                 "GetResourceAwareness",
                 "GetResourcePresenceSnapshot",
@@ -131,6 +132,7 @@ public sealed class CollaborationHubSecurityMetadataTests
                 "OnConnectedAsync",
                 "OnDisconnectedAsync",
                 "Ping",
+                "RefreshBaseline",
                 "SetActivity",
                 "SetCurrentResource",
             ],

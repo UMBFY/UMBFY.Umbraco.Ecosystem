@@ -43,7 +43,13 @@ public sealed class CollaborationContentSavedNotificationHandler
 
                 CollaborationResource resource = new(CollaborationResourceType.Content, content.Key.ToString("D"));
                 await _changes
-                    .PublishAsync(resource, CollaborationChangeType.Saved, content.Name, actor, cancellationToken: cancellationToken)
+                    .PublishAsync(
+                        resource,
+                        CollaborationChangeType.Saved,
+                        content.Name,
+                        actor,
+                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersionId(content.VersionId),
+                        cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
             }
         }
@@ -90,6 +96,7 @@ public sealed class CollaborationContentPublishedNotificationHandler
                         CollaborationChangeType.Published,
                         content.Name,
                         actor,
+                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersionId(content.VersionId),
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -132,7 +139,13 @@ public sealed class CollaborationMediaSavedNotificationHandler
 
                 CollaborationResource resource = new(CollaborationResourceType.Media, media.Key.ToString("D"));
                 await _changes
-                    .PublishAsync(resource, CollaborationChangeType.Saved, media.Name, actor, cancellationToken: cancellationToken)
+                    .PublishAsync(
+                        resource,
+                        CollaborationChangeType.Saved,
+                        media.Name,
+                        actor,
+                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersionId(media.VersionId),
+                        cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
             }
         }

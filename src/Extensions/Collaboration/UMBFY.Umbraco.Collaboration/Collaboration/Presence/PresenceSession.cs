@@ -66,6 +66,18 @@ public sealed class PresenceSession
 
     public bool HasUnsavedChanges => ResourceActivity == ResourceActivity.UnsavedChanges;
 
+    /// <summary>Server-owned baseline revision for this session's current resource (COL-06).</summary>
+    public ResourceRevision? BaselineRevision { get; private set; }
+
+    /// <summary>False when revision resolution failed for this session resource.</summary>
+    public bool ConflictDetectionAvailable { get; private set; }
+
+    /// <summary>Per-session conflict awareness (COL-06).</summary>
+    public ConflictState ConflictState { get; private set; } = ConflictState.None;
+
+    /// <summary>Latest server revision observed during conflict evaluation (ephemeral, not authoritative history).</summary>
+    public ResourceRevision? LastKnownLatestRevision { get; private set; }
+
     public void TouchSeen(DateTimeOffset seenAt)
     {
         if (seenAt == default)
@@ -113,6 +125,7 @@ public sealed class PresenceSession
         if (!sameResource)
         {
             ResourceActivity = ResourceActivity.Viewing;
+            ClearConflictContext();
         }
     }
 
@@ -129,5 +142,65 @@ public sealed class PresenceSession
         }
 
         ResourceActivity = activity;
+    }
+
+    public void ClearConflictContext()
+    {
+        BaselineRevision = null;
+        LastKnownLatestRevision = null;
+        ConflictDetectionAvailable = false;
+        ConflictState = ConflictState.None;
+    }
+
+    public void CaptureBaseline(ResourceRevision revision)
+    {
+        ArgumentNullException.ThrowIfNull(revision);
+        BaselineRevision = revision;
+        LastKnownLatestRevision = revision;
+        ConflictDetectionAvailable = true;
+        ConflictState = ConflictState.None;
+    }
+
+    public void MarkConflictDetectionUnavailable()
+    {
+        BaselineRevision = null;
+        LastKnownLatestRevision = null;
+        ConflictDetectionAvailable = false;
+        ConflictState = ConflictState.None;
+    }
+
+    /// <summary>
+    /// Evaluates stale state against an authoritative latest revision.
+    /// Does not advance the baseline. Equality only — no ordering.
+    /// </summary>
+    public ConflictState ApplyConflictEvaluation(ResourceRevision? latestRevision)
+    {
+        if (latestRevision is null)
+        {
+            ConflictDetectionAvailable = false;
+            ConflictState = ConflictState.None;
+            LastKnownLatestRevision = null;
+            return ConflictState;
+        }
+
+        LastKnownLatestRevision = latestRevision;
+
+        if (!ConflictDetectionAvailable || BaselineRevision is null)
+        {
+            ConflictDetectionAvailable = false;
+            ConflictState = ConflictState.None;
+            return ConflictState;
+        }
+
+        if (BaselineRevision.Equals(latestRevision))
+        {
+            ConflictState = ConflictState.None;
+            return ConflictState;
+        }
+
+        ConflictState = HasUnsavedChanges
+            ? ConflictState.ConflictRisk
+            : ConflictState.RemoteChangeAvailable;
+        return ConflictState;
     }
 }

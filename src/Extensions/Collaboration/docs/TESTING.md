@@ -53,6 +53,19 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-06 minimum coverage
+
+- Server captures current revision on resource entry; client cannot choose baseline
+- Opaque `ResourceRevision` equality; invalid revision not fabricated; content + media resolution
+- Clean remote change → RemoteChangeAvailable; dirty → ConflictRisk; baseline match → None
+- Multiple remote changes stay stale against latest; refresh re-resolves latest (no false clear on older event)
+- Multi-tab independence; refreshing one tab does not clear another
+- Own-save advances only explicitly refreshed session (no session guessing)
+- COL-04 dirty recalculation; COL-05 Saved/Published evaluate conflict; self-toast exclusion does not suppress same-user other-tab ConflictRisk
+- Dismiss UI does not clear baseline; navigation/disconnect/expiry clear conflict; no history
+- Fake client revision/clear rejected; no content values; domain Conflicts free of SignalR/Umbraco
+- Frontend: clean/dirty warnings, dismiss keeps stale state, no auto-reload, dedupe, disposal
+
 ## COL-05 minimum coverage
 
 - ContentSaved → Saved; ContentPublished → Published; MediaSaved → Saved

@@ -192,3 +192,59 @@ public sealed class NullChangeNotificationPublisher : IChangeNotificationPublish
         CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 }
+
+public sealed class SignalRConflictChangePublisher : IConflictChangePublisher
+{
+    public const string ConflictStateChangedMethod = "ConflictStateChanged";
+
+    private readonly IHubContext<CollaborationHub> _hubContext;
+
+    public SignalRConflictChangePublisher(IHubContext<CollaborationHub> hubContext)
+    {
+        _hubContext = hubContext ?? throw new ArgumentNullException(nameof(hubContext));
+    }
+
+    public Task PublishToConnectionAsync(
+        string connectionId,
+        SessionConflictState state,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(connectionId))
+        {
+            return Task.CompletedTask;
+        }
+
+        ArgumentNullException.ThrowIfNull(state);
+        ConflictStateDto dto = ConflictStateDto.From(state);
+        return _hubContext.Clients.Client(connectionId)
+            .SendAsync(ConflictStateChangedMethod, dto, cancellationToken);
+    }
+
+    public async Task PublishChangesAsync(
+        IReadOnlyList<SessionConflictChange> changes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        foreach (SessionConflictChange change in changes)
+        {
+            await PublishToConnectionAsync(change.ConnectionId, change.State, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+}
+
+public sealed class NullConflictChangePublisher : IConflictChangePublisher
+{
+    public Task PublishToConnectionAsync(
+        string connectionId,
+        SessionConflictState state,
+        CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task PublishChangesAsync(
+        IReadOnlyList<SessionConflictChange> changes,
+        CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+}

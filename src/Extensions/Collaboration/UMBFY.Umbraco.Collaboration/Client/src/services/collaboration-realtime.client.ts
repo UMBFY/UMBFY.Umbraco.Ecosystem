@@ -79,10 +79,31 @@ export interface CollaborationChangeNotification {
   actorDisplayName: string;
   occurredAt: string;
   culture?: string;
+  revision?: string;
 }
 
 export type ChangeNotificationListener = (
   notification: CollaborationChangeNotification,
+) => void;
+
+export type CollaborationConflictState =
+  | "None"
+  | "RemoteChangeAvailable"
+  | "ConflictRisk";
+
+export interface CollaborationConflictInfo {
+  state: CollaborationConflictState;
+  detectionAvailable: boolean;
+  resourceKey?: string;
+  displayName?: string;
+  baselineRevision?: string;
+  latestRevision?: string;
+  hasUnsavedChanges: boolean;
+  serverUtc?: string;
+}
+
+export type ConflictStateListener = (
+  conflict: CollaborationConflictInfo | undefined,
 ) => void;
 
 export const COLLABORATION_HUB_PATH = "/umbraco/collaborationHub";
@@ -174,6 +195,17 @@ interface ChangeNotificationDto {
   };
   occurredAt: string;
   culture?: string;
+  revision?: string;
+}
+
+interface ConflictStateDto {
+  state: string;
+  detectionAvailable: boolean;
+  resource?: ResourcePresenceDto;
+  baselineRevision?: string;
+  latestRevision?: string;
+  hasUnsavedChanges: boolean;
+  serverUtc: string;
 }
 
 /**
@@ -189,6 +221,10 @@ export class CollaborationRealtimeClient {
   #locationListeners = new Set<PresenceLocationsListener>();
   #awarenessListeners = new Set<ResourceAwarenessListener>();
   #changeListeners = new Set<ChangeNotificationListener>();
+  #conflictListeners = new Set<ConflictStateListener>();
+  #currentConflict?: CollaborationConflictInfo;
+  /** UI-only dismiss; does not clear server baseline/stale state. */
+  #conflictUiDismissed = false;
   #disposed = false;
   #heartbeatTimer?: ReturnType<typeof setInterval>;
   #users = new Map<string, PresenceUser>();
@@ -246,6 +282,12 @@ export class CollaborationRealtimeClient {
     return () => this.#changeListeners.delete(listener);
   }
 
+  onConflictStateChange(listener: ConflictStateListener): () => void {
+    this.#conflictListeners.add(listener);
+    listener(this.visibleConflict);
+    return () => this.#conflictListeners.delete(listener);
+  }
+
   get presenceLocations(): PresenceLocationMap {
     return this.#locations;
   }
@@ -256,6 +298,70 @@ export class CollaborationRealtimeClient {
 
   get currentResourceCollaborators(): readonly ResourceCollaborator[] {
     return this.#currentResourceCollaborators;
+  }
+
+  get currentConflict(): CollaborationConflictInfo | undefined {
+    return this.#currentConflict;
+  }
+
+  /** Conflict shown in UI (respects local dismiss until state escalates/changes). */
+  get visibleConflict(): CollaborationConflictInfo | undefined {
+    if (!this.#currentConflict || this.#conflictUiDismissed) {
+      return undefined;
+    }
+    if (
+      this.#currentConflict.state === "None" &&
+      this.#currentConflict.detectionAvailable
+    ) {
+      return undefined;
+    }
+    return this.#currentConflict;
+  }
+
+  /** Dismisses conflict UI only — underlying stale baseline remains. */
+  dismissConflictUi(): void {
+    this.#conflictUiDismissed = true;
+    this.#notifyConflict();
+  }
+
+  async refreshBaseline(): Promise<CollaborationConflictInfo | undefined> {
+    const connection = this.#connection;
+    if (!connection || connection.state !== HubConnectionState.Connected) {
+      return undefined;
+    }
+
+    try {
+      const ack = await connection.invoke<{
+        accepted?: boolean;
+        state?: ConflictStateDto;
+      }>("RefreshBaseline");
+      if (ack?.state) {
+        this.#applyConflictState(ack.state);
+      }
+      return this.#currentConflict;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async getConflictState(): Promise<CollaborationConflictInfo | undefined> {
+    const connection = this.#connection;
+    if (!connection || connection.state !== HubConnectionState.Connected) {
+      return this.#currentConflict;
+    }
+
+    try {
+      const ack = await connection.invoke<{
+        accepted?: boolean;
+        state?: ConflictStateDto;
+      }>("GetConflictState");
+      if (ack?.state) {
+        this.#applyConflictState(ack.state);
+      }
+      return this.#currentConflict;
+    } catch {
+      return this.#currentConflict;
+    }
   }
 
   async setCurrentResource(claim: {
@@ -284,8 +390,16 @@ export class CollaborationRealtimeClient {
       if (ack?.accepted !== false) {
         this.#currentResourceKey = key;
         this.#currentResourceActivity = "Viewing";
+        this.#conflictUiDismissed = false;
         if (ack?.snapshot) {
           this.#applyResourceSnapshot(ack.snapshot);
+        }
+        const conflictAck = ack as { conflict?: ConflictStateDto };
+        if (conflictAck.conflict) {
+          this.#applyConflictState(conflictAck.conflict);
+        } else {
+          this.#currentConflict = undefined;
+          this.#notifyConflict();
         }
       }
     } catch {
@@ -299,7 +413,10 @@ export class CollaborationRealtimeClient {
     this.#currentResourceKey = undefined;
     this.#currentResourceActivity = "Viewing";
     this.#currentResourceCollaborators = [];
+    this.#currentConflict = undefined;
+    this.#conflictUiDismissed = false;
     this.#notifyAwareness();
+    this.#notifyConflict();
     if (!hadResource || !connection || connection.state !== HubConnectionState.Connected) {
       return;
     }
@@ -334,6 +451,10 @@ export class CollaborationRealtimeClient {
         this.#currentResourceActivity = activity;
         if (ack?.snapshot) {
           this.#applyAwarenessSnapshot(ack.snapshot);
+        }
+        const conflictAck = ack as { conflict?: ConflictStateDto };
+        if (conflictAck.conflict) {
+          this.#applyConflictState(conflictAck.conflict);
         }
       }
     } catch {
@@ -394,9 +515,12 @@ export class CollaborationRealtimeClient {
     this.#currentResourceKey = undefined;
     this.#currentResourceActivity = "Viewing";
     this.#currentResourceCollaborators = [];
+    this.#currentConflict = undefined;
+    this.#conflictUiDismissed = false;
     this.#notifyPresence();
     this.#notifyLocations();
     this.#notifyAwareness();
+    this.#notifyConflict();
     this.#setState("Disconnected");
     if (connection) {
       try {
@@ -414,6 +538,7 @@ export class CollaborationRealtimeClient {
     this.#locationListeners.clear();
     this.#awarenessListeners.clear();
     this.#changeListeners.clear();
+    this.#conflictListeners.clear();
     await this.stop();
   }
 
@@ -429,11 +554,14 @@ export class CollaborationRealtimeClient {
     this.#locationListeners.clear();
     this.#awarenessListeners.clear();
     this.#changeListeners.clear();
+    this.#conflictListeners.clear();
     this.#users.clear();
     this.#locations.clear();
     this.#currentResourceKey = undefined;
     this.#currentResourceActivity = "Viewing";
     this.#currentResourceCollaborators = [];
+    this.#currentConflict = undefined;
+    this.#conflictUiDismissed = false;
     this.#lastActivityAt = Date.now();
     this.#activityThrottleUntil = 0;
     this.#setState("Disconnected");
@@ -451,6 +579,34 @@ export class CollaborationRealtimeClient {
 
   markLocalActivityForTests(at = Date.now()): void {
     this.#lastActivityAt = at;
+  }
+
+  /** Test helper to inject a server conflict state without SignalR. */
+  applyConflictStateForTests(dto: {
+    state: string;
+    detectionAvailable: boolean;
+    hasUnsavedChanges?: boolean;
+    baselineRevision?: string;
+    latestRevision?: string;
+    resourceKey?: string;
+    displayName?: string;
+  }): void {
+    this.#applyConflictState({
+      state: dto.state,
+      detectionAvailable: dto.detectionAvailable,
+      hasUnsavedChanges: Boolean(dto.hasUnsavedChanges),
+      baselineRevision: dto.baselineRevision,
+      latestRevision: dto.latestRevision,
+      resource: dto.resourceKey
+        ? {
+            resourceKey: dto.resourceKey,
+            resourceType: "content",
+            resourceId: "00000000-0000-0000-0000-000000000001",
+            displayName: dto.displayName || dto.resourceKey,
+          }
+        : undefined,
+      serverUtc: new Date().toISOString(),
+    });
   }
 
   async #connect(options: {
@@ -490,6 +646,9 @@ export class CollaborationRealtimeClient {
     connection.on("ChangeNotificationReceived", (dto: ChangeNotificationDto) => {
       this.#applyChangeNotification(dto);
     });
+    connection.on("ConflictStateChanged", (dto: ConflictStateDto) => {
+      this.#applyConflictState(dto);
+    });
 
     connection.onreconnecting(() => {
       this.#stopHeartbeat();
@@ -507,9 +666,12 @@ export class CollaborationRealtimeClient {
         this.#currentResourceKey = undefined;
         this.#currentResourceActivity = "Viewing";
         this.#currentResourceCollaborators = [];
+        this.#currentConflict = undefined;
+        this.#conflictUiDismissed = false;
         this.#notifyPresence();
         this.#notifyLocations();
         this.#notifyAwareness();
+        this.#notifyConflict();
         this.#setState("Disconnected");
       }
     });
@@ -766,6 +928,27 @@ export class CollaborationRealtimeClient {
     }
   }
 
+  #applyConflictState(dto: ConflictStateDto): void {
+    const mapped = mapConflictState(dto);
+    const previous = this.#currentConflict;
+    this.#currentConflict = mapped;
+
+    // Re-show UI when state escalates or latest revision advances after a dismiss.
+    if (
+      this.#conflictUiDismissed &&
+      mapped &&
+      (mapped.state === "ConflictRisk" ||
+        mapped.state !== previous?.state ||
+        mapped.latestRevision !== previous?.latestRevision)
+    ) {
+      if (mapped.state !== "None" || !mapped.detectionAvailable) {
+        this.#conflictUiDismissed = false;
+      }
+    }
+
+    this.#notifyConflict();
+  }
+
   #notifyPresence(): void {
     const users = this.onlineUsers;
     for (const listener of this.#presenceListeners) {
@@ -782,6 +965,13 @@ export class CollaborationRealtimeClient {
   #notifyAwareness(): void {
     for (const listener of this.#awarenessListeners) {
       listener(this.#currentResourceCollaborators);
+    }
+  }
+
+  #notifyConflict(): void {
+    const visible = this.visibleConflict;
+    for (const listener of this.#conflictListeners) {
+      listener(visible);
     }
   }
 
@@ -873,6 +1063,31 @@ function mapChangeNotification(
     actorDisplayName: dto.actor?.displayName || "System",
     occurredAt: dto.occurredAt,
     culture: dto.culture,
+    revision: dto.revision,
+  };
+}
+
+function mapConflictState(dto: ConflictStateDto): CollaborationConflictInfo | undefined {
+  if (!dto) {
+    return undefined;
+  }
+
+  const state =
+    dto.state === "ConflictRisk"
+      ? "ConflictRisk"
+      : dto.state === "RemoteChangeAvailable"
+        ? "RemoteChangeAvailable"
+        : "None";
+
+  return {
+    state,
+    detectionAvailable: Boolean(dto.detectionAvailable),
+    resourceKey: dto.resource?.resourceKey,
+    displayName: dto.resource?.displayName || dto.resource?.resourceKey,
+    baselineRevision: dto.baselineRevision,
+    latestRevision: dto.latestRevision,
+    hasUnsavedChanges: Boolean(dto.hasUnsavedChanges),
+    serverUtc: dto.serverUtc,
   };
 }
 
@@ -881,6 +1096,24 @@ export function formatChangeNotificationMessage(
 ): string {
   const verb = notification.changeType === "Published" ? "published" : "saved";
   return `${notification.displayName} was ${verb} by ${notification.actorDisplayName}.`;
+}
+
+export function formatConflictMessage(
+  conflict: CollaborationConflictInfo,
+): string | undefined {
+  if (!conflict.detectionAvailable) {
+    return "Unable to verify the latest version of this page.";
+  }
+
+  if (conflict.state === "ConflictRisk") {
+    return "This page changed while you were editing. Your unsaved changes are still here.";
+  }
+
+  if (conflict.state === "RemoteChangeAvailable") {
+    return "A newer version of this page is available.";
+  }
+
+  return undefined;
 }
 
 /** Cross-tab dedupe so one user-facing toast is shown per event id. */

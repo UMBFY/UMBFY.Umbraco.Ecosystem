@@ -40,13 +40,15 @@ public sealed record CollaborationChangeNotification(
     CollaborationChangeType ChangeType,
     CollaborationChangeActor Actor,
     DateTimeOffset OccurredAt,
-    string? Culture = null);
+    string? Culture = null,
+    string? Revision = null);
 
 public interface IChangeNotificationService
 {
     /// <summary>
     /// Builds and delivers a change notification to active same-resource collaborators,
-    /// excluding the actor user. Never throws to callers for delivery failures.
+    /// excluding the actor user. Also evaluates session conflict state for ALL sessions
+    /// on the resource (including the actor's other tabs). Never throws to callers for delivery failures.
     /// </summary>
     Task PublishAsync(
         CollaborationResource resource,
@@ -54,6 +56,7 @@ public interface IChangeNotificationService
         string? displayName,
         CollaborationChangeActor actor,
         string? culture = null,
+        ResourceRevision? revision = null,
         CancellationToken cancellationToken = default);
 }
 

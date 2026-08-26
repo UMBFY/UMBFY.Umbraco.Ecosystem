@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.Collaboration.Changes;
 using UMBFY.Umbraco.Collaboration.Configuration;
+using UMBFY.Umbraco.Collaboration.Conflicts;
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Notifications;
 using UMBFY.Umbraco.Collaboration.Presence;
@@ -48,12 +49,15 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
         builder.Services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
         builder.Services.AddSingleton<IChangeNotificationCoalescer, ChangeNotificationCoalescer>();
+        builder.Services.AddSingleton<ICollaborationResourceRevisionResolver, UmbracoCollaborationResourceRevisionResolver>();
+        builder.Services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
         builder.Services.AddSingleton<IChangeNotificationService, ChangeNotificationService>();
         builder.Services.AddSingleton<ICollaborationChangeActorResolver, UmbracoCollaborationChangeActorResolver>();
         builder.Services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
         builder.Services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
         builder.Services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
         builder.Services.AddSingleton<IChangeNotificationPublisher, SignalRChangeNotificationPublisher>();
+        builder.Services.AddSingleton<IConflictChangePublisher, SignalRConflictChangePublisher>();
         builder.Services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
         builder.Services.AddSingleton<CollaborationHubRoutes>();
         builder.Services.AddHostedService<PresenceCleanupHostedService>();

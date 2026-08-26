@@ -188,8 +188,19 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
     if (this.#activity === activity) {
       return;
     }
+    const previous = this.#activity;
     this.#activity = activity;
     await collaborationRealtimeClient.setActivity(activity);
+
+    // After a successful own save the workspace typically becomes clean.
+    // Without reliable server session correlation, only this tab may advance baseline.
+    if (
+      previous === "UnsavedChanges" &&
+      activity !== "UnsavedChanges" &&
+      collaborationRealtimeClient.currentConflict
+    ) {
+      await collaborationRealtimeClient.refreshBaseline();
+    }
   }
 }
 

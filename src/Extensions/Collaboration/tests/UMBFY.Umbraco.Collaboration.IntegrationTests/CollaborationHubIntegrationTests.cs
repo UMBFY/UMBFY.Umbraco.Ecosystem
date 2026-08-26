@@ -10,9 +10,12 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Collaboration.Configuration;
+using UMBFY.Umbraco.Collaboration.Conflicts;
 using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Domain;
 using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Realtime;
+using UMBFY.Umbraco.Collaboration.Resources;
 using UMBFY.Umbraco.Collaboration.Services;
 using Xunit;
 
@@ -305,9 +308,12 @@ public sealed class CollaborationHubIntegrationTests
                         services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
                         services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
                         services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
+                        services.AddSingleton<ICollaborationResourceRevisionResolver, FixedRevisionResolver>();
+                        services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
                         services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
                         services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
                         services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
+                        services.AddSingleton<IConflictChangePublisher, SignalRConflictChangePublisher>();
                         services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
                         services.AddAuthentication(options =>
                             {
@@ -403,5 +409,13 @@ public sealed class CollaborationHubIntegrationTests
             AuthenticationTicket ticket = new(principal, "Test");
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
+    }
+
+    private sealed class FixedRevisionResolver : ICollaborationResourceRevisionResolver
+    {
+        public Task<ResourceRevision?> TryResolveAsync(
+            CollaborationResource resource,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(ResourceRevision.TryCreate("125"));
     }
 }
