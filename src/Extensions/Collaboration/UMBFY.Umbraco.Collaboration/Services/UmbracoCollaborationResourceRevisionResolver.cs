@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Domain;
 using UMBFY.Umbraco.Collaboration.Resources;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 
 namespace UMBFY.Umbraco.Collaboration.Services;
@@ -12,8 +13,8 @@ namespace UMBFY.Umbraco.Collaboration.Services;
 /// </summary>
 public sealed class UmbracoCollaborationResourceRevisionResolver : ICollaborationResourceRevisionResolver
 {
-    private readonly IContentService _contentService;
-    private readonly IMediaService _mediaService;
+    private readonly IContentServiceBase<IContent> _contentService;
+    private readonly IContentServiceBase<IMedia> _mediaService;
     private readonly ILogger<UmbracoCollaborationResourceRevisionResolver> _logger;
 
     public UmbracoCollaborationResourceRevisionResolver(
@@ -21,8 +22,10 @@ public sealed class UmbracoCollaborationResourceRevisionResolver : ICollaboratio
         IMediaService mediaService,
         ILogger<UmbracoCollaborationResourceRevisionResolver> logger)
     {
-        _contentService = contentService ?? throw new ArgumentNullException(nameof(contentService));
-        _mediaService = mediaService ?? throw new ArgumentNullException(nameof(mediaService));
+        ArgumentNullException.ThrowIfNull(contentService);
+        ArgumentNullException.ThrowIfNull(mediaService);
+        _contentService = (IContentServiceBase<IContent>)(object)contentService;
+        _mediaService = (IContentServiceBase<IMedia>)(object)mediaService;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -42,8 +45,8 @@ public sealed class UmbracoCollaborationResourceRevisionResolver : ICollaboratio
         {
             int? versionId = resource.Type switch
             {
-                CollaborationResourceType.Content => UmbracoResourceEntityLookup.GetContentByKey(_contentService, key)?.VersionId,
-                CollaborationResourceType.Media => UmbracoResourceEntityLookup.GetMediaByKey(_mediaService, key)?.VersionId,
+                CollaborationResourceType.Content => _contentService.GetById(key)?.VersionId,
+                CollaborationResourceType.Media => _mediaService.GetById(key)?.VersionId,
                 _ => null,
             };
 
