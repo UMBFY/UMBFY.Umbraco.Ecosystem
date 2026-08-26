@@ -138,4 +138,31 @@ describe("Team Pulse model", () => {
     expect(model.presenceStatusLabel).toBe("Connecting…");
     expect(model.emptyTeamMessage).toBeUndefined();
   });
+
+  it("filters Team Pulse to a single resource when focusResourceKey is set", () => {
+    const model = buildTeamPulseViewModel({
+      users,
+      locations: new Map([["s", "About Us · Editing"]]),
+      collaborators: [],
+      transportState: "Connected",
+      presenceReady: true,
+      focusResourceKey: "content:about",
+      focusResourceLabel: "About Us",
+      focusCollaborators: [
+        {
+          userKey: "s",
+          displayName: "Sarah",
+          status: "Online",
+          activity: "Editing",
+          hasUnsavedChanges: false,
+          sessionCount: 1,
+        },
+      ],
+    });
+    expect(model.isResourceFiltered).toBe(true);
+    expect(model.currentResourceLabel).toBe("About Us");
+    expect(model.currentResourceRows).toHaveLength(1);
+    expect(model.teamRows).toHaveLength(0);
+    expect(model.presenceStatusLabel).toBe("About Us");
+  });
 });
