@@ -20,7 +20,6 @@ import {
 import {
   buildTeamPulseViewModel,
   COLLABORATION_HEADER_ICON,
-  formatOnlineCount,
   initialsFor,
   type TeamPulseAttention,
   type TeamPulseUserRow,
@@ -153,8 +152,11 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   }
 
   #renderBadge(model: TeamPulseViewModel) {
-    if (!model.presenceReady || model.transportState === "Connecting") {
+    if (model.isInitializing) {
       return html`<uui-loader-circle class="loader"></uui-loader-circle>`;
+    }
+    if (!model.presenceReady) {
+      return nothing;
     }
     return html`
           <uui-badge
@@ -183,9 +185,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         <header class="pulse-header">
           <div class="pulse-title">Team Pulse</div>
           <div class="pulse-count">
-            ${model.presenceReady
-              ? html`${formatOnlineCount(model.onlineCount)} online`
-              : html`Connecting…`}
+            ${model.presenceStatusLabel}
           </div>
         </header>
 
@@ -246,7 +246,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
 
           <section class="section">
             <div class="section-label">Team</div>
-            ${!model.presenceReady
+            ${model.isInitializing
               ? html`<div class="empty">Loading collaborators…</div>`
               : model.teamRows.length > 0
                 ? html`<ul class="rows">
@@ -294,9 +294,11 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
             ? "Unsaved"
             : row.activity === "Editing"
               ? "Editing"
-              : row.status === "Away"
-                ? "Away"
-                : "Viewing"}</uui-tag
+              : row.activity === "Viewing"
+                ? "Viewing"
+                : row.status === "Away"
+                  ? "Away"
+                  : "Online"}</uui-tag
         >
       </li>
     `;

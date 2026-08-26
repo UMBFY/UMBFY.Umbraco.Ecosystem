@@ -39,6 +39,10 @@ export interface TeamPulseViewModel {
   accessibleLabel: string;
   transportState: CollaborationTransportClientState;
   presenceReady: boolean;
+  /** Compact header status: count, Connecting…, or Unavailable. */
+  presenceStatusLabel: string;
+  /** True while waiting on the first presence snapshot. */
+  isInitializing: boolean;
   currentResourceKey?: string;
   currentResourceLabel?: string;
   currentResourceRows: TeamPulseUserRow[];
@@ -222,15 +226,28 @@ export function buildTeamPulseViewModel(input: {
   let emptyTeamMessage: string | undefined;
   let emptyResourceMessage: string | undefined;
   let connectionMessage: string | undefined;
+  let presenceStatusLabel: string | undefined;
 
-  if (!input.presenceReady || input.transportState === "Connecting") {
+  const initializing =
+    !input.presenceReady &&
+    (input.transportState === "Connecting" ||
+      input.transportState === "Reconnecting");
+
+  if (initializing) {
+    presenceStatusLabel = "Connecting…";
     connectionMessage = undefined;
-  } else if (input.transportState === "Reconnecting") {
-    connectionMessage = "Reconnecting to Collaboration…";
-  } else if (input.transportState === "Disconnected") {
+  } else if (!input.presenceReady || input.transportState === "Disconnected") {
+    presenceStatusLabel = "Unavailable";
+    emptyTeamMessage = "Collaboration is temporarily unavailable.";
     connectionMessage = "Collaboration is temporarily unavailable.";
-  } else if (onlineCount === 0) {
-    emptyTeamMessage = "You're the only editor here right now.";
+  } else if (input.transportState === "Reconnecting") {
+    presenceStatusLabel = formatOnlineCount(onlineCount) + " online";
+    connectionMessage = "Reconnecting to Collaboration…";
+  } else {
+    presenceStatusLabel = formatOnlineCount(onlineCount) + " online";
+    if (onlineCount === 0) {
+      emptyTeamMessage = "You're the only editor here right now.";
+    }
   }
 
   if (!input.currentResourceKey) {
@@ -255,6 +272,8 @@ export function buildTeamPulseViewModel(input: {
     accessibleLabel,
     transportState: input.transportState,
     presenceReady: input.presenceReady,
+    presenceStatusLabel: presenceStatusLabel ?? formatOnlineCount(onlineCount) + " online",
+    isInitializing: initializing,
     currentResourceKey: input.currentResourceKey,
     currentResourceLabel: input.currentResourceLabel,
     currentResourceRows,

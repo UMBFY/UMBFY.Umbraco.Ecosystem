@@ -106,5 +106,36 @@ describe("Team Pulse model", () => {
     expect(model.emptyTeamMessage).toContain("only editor");
     expect(model.emptyResourceMessage).toContain("Open Content or Media");
     expect(model.accessibleLabel).toContain("0 users online");
+    expect(model.presenceStatusLabel).toBe("0 online");
+    expect(model.isInitializing).toBe(false);
+  });
+
+  it("does not stay on Connecting when transport is unavailable", () => {
+    const model = buildTeamPulseViewModel({
+      users: [],
+      locations: new Map(),
+      collaborators: [],
+      transportState: "Disconnected",
+      presenceReady: false,
+      currentResourceKey: undefined,
+    });
+    expect(model.isInitializing).toBe(false);
+    expect(model.presenceStatusLabel).toBe("Unavailable");
+    expect(model.emptyTeamMessage).toContain("temporarily unavailable");
+    expect(model.attention).toBe("unavailable");
+  });
+
+  it("shows initializing only while connecting before first snapshot", () => {
+    const model = buildTeamPulseViewModel({
+      users: [],
+      locations: new Map(),
+      collaborators: [],
+      transportState: "Connecting",
+      presenceReady: false,
+      currentResourceKey: undefined,
+    });
+    expect(model.isInitializing).toBe(true);
+    expect(model.presenceStatusLabel).toBe("Connecting…");
+    expect(model.emptyTeamMessage).toBeUndefined();
   });
 });

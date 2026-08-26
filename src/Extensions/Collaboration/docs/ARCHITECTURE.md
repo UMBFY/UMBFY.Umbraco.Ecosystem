@@ -169,3 +169,4 @@ Header App (UmbHeaderAppButtonElement + icon-users)
 - Team Pulse popover: Current resource collaborators, then Team list; conflict Review latest / Dismiss (dismiss does not clear baseline).
 - Change peeks remain on native `UMB_NOTIFICATION_CONTEXT`.
 - Consumes existing COL-01..06 client services — no duplicate stores.
+- U18 resource GUID lookup uses `IContentServiceBase<T>.GetById(Guid)` (U18 removed Guid overloads from `IContentService`/`IMediaService`).

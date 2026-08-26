@@ -1198,7 +1198,8 @@ export const collaborationRealtimeClient = new CollaborationRealtimeClient();
  * Host controller that starts/stops the shared transport when backoffice auth changes.
  */
 export class CollaborationRealtimeController extends UmbControllerBase {
-  #started = false;
+  #retryTimer?: ReturnType<typeof setTimeout>;
+  #retryAttempt = 0;
 
   constructor(host: UmbControllerHost) {
     super(host);
@@ -1217,9 +1218,29 @@ export class CollaborationRealtimeController extends UmbControllerBase {
   }
 
   hostDisconnected(): void {
+    this.#clearRetry();
     void collaborationRealtimeClient.stop();
-    this.#started = false;
     super.hostDisconnected();
+  }
+
+  #clearRetry(): void {
+    if (this.#retryTimer !== undefined) {
+      clearTimeout(this.#retryTimer);
+      this.#retryTimer = undefined;
+    }
+  }
+
+  #scheduleRetry(
+    auth: { getLatestToken: () => Promise<string> },
+    server: { getServerUrl: () => string | undefined },
+  ): void {
+    this.#clearRetry();
+    const delayMs = Math.min(30_000, 2_000 * 2 ** this.#retryAttempt);
+    this.#retryAttempt += 1;
+    this.#retryTimer = setTimeout(() => {
+      this.#retryTimer = undefined;
+      void this.#onAuthorizedChanged(true, auth, server);
+    }, delayMs);
   }
 
   async #onAuthorizedChanged(
@@ -1228,19 +1249,34 @@ export class CollaborationRealtimeController extends UmbControllerBase {
     server: { getServerUrl: () => string | undefined },
   ): Promise<void> {
     if (!isAuthorized) {
+      this.#clearRetry();
+      this.#retryAttempt = 0;
       await collaborationRealtimeClient.stop();
       return;
     }
 
-    if (this.#started && collaborationRealtimeClient.state === "Connected") {
+    if (
+      collaborationRealtimeClient.state === "Connected" ||
+      collaborationRealtimeClient.state === "Connecting" ||
+      collaborationRealtimeClient.isStarting
+    ) {
       return;
     }
 
-    this.#started = true;
     const serverUrl = server.getServerUrl() || window.location.origin;
     await collaborationRealtimeClient.start({
       serverUrl,
       accessTokenFactory: () => auth.getLatestToken(),
     });
+
+    const stateAfterStart = collaborationRealtimeClient.state as CollaborationTransportClientState;
+    if (stateAfterStart === "Connected") {
+      this.#clearRetry();
+      this.#retryAttempt = 0;
+      return;
+    }
+
+    // Initial connect can fail (token race / transient network). Keep Umbraco usable and retry quietly.
+    this.#scheduleRetry(auth, server);
   }
 }
