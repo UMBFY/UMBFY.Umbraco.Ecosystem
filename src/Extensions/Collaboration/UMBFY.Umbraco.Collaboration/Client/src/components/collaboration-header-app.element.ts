@@ -26,6 +26,9 @@ import {
   type TeamPulseViewModel,
 } from "../services/collaboration-team-pulse.model.js";
 import { normalizeResourceKey } from "../services/collaboration-resource-presence.index.js";
+import {
+  COLLABORATION_HEADER_TRIGGER_CLASS,
+} from "./collaboration-header-app.styles.js";
 
 const POPOVER_ID = "umbfy-collaboration-team-pulse";
 
@@ -89,6 +92,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         this._resourceLabel = collaborationRealtimeClient.currentResourceLabel;
         this._editingWarning = CollaborationEditingContextService.buildWarningMessage(
           collaborators as ResourceCollaborator[],
+          collaborationRealtimeClient.authenticatedUserKey,
         );
         this.#syncFocusCollaborators();
       }),
@@ -130,6 +134,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
       conflict: this._conflict,
       conflictMessage: CollaborationConflictGuard.buildMessage(this._conflict),
       currentResourceWarning: this._editingWarning,
+      selfUserKey: collaborationRealtimeClient.authenticatedUserKey,
       focusResourceKey: this._focusResourceKey,
       focusResourceLabel: this._focusResourceLabel,
       focusCollaborators: this._focusCollaborators,
@@ -169,7 +174,9 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
       popover.showPopover();
       return;
     }
-    const button = this.shadowRoot?.querySelector("uui-button");
+    const button = this.shadowRoot?.querySelector(
+      `uui-button.${COLLABORATION_HEADER_TRIGGER_CLASS}`,
+    );
     button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   };
 
@@ -197,7 +204,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         compact
         popovertarget=${POPOVER_ID}
         label=${model.accessibleLabel}
-        class=${this.#buttonClass(model.attention)}
+        class=${`${COLLABORATION_HEADER_TRIGGER_CLASS} ${this.#buttonClass(model.attention)}`.trim()}
         @click=${this.#onHeaderTriggerClick}>
         <span class="trigger-inner">
           <uui-icon name=${COLLABORATION_HEADER_ICON}></uui-icon>
@@ -387,7 +394,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         align-items: center;
       }
 
-      uui-button {
+      .header-trigger {
         font-size: 18px;
         --uui-button-background-color: var(--umb-header-app-button-background-color, transparent);
         --uui-button-background-color-hover: var(
