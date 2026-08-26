@@ -90,6 +90,95 @@ public sealed class DistributedPresenceIntegrationTests
     }
 
     [Fact]
+    public async Task Cross_Node_Conflict_State_Is_Visible_Via_Shared_Store()
+    {
+        string prefix = $"umbfy:collaboration:it:{Guid.NewGuid():N}:";
+        await using ConnectionMultiplexer multiplexer = await ConnectRedisAsync();
+        SharedRedisConnection redis = new(multiplexer, prefix);
+
+        await using DistributedNode nodeA = await DistributedNode.StartAsync(redis, SarahKey, "Sarah");
+        await using DistributedNode nodeB = await DistributedNode.StartAsync(redis, JohnKey, "John");
+
+        await using HubConnection sarah = nodeA.CreateClient();
+        await sarah.StartAsync();
+
+        Guid contentId = Guid.Parse("bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee");
+        await sarah.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = contentId.ToString("D"),
+            });
+        await sarah.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "UnsavedChanges" });
+
+        IPresenceStore storeA = nodeA.Services.GetRequiredService<IPresenceStore>();
+        IPresenceStore storeB = nodeB.Services.GetRequiredService<IPresenceStore>();
+        PresenceSession? sarahSession = (await storeA.GetSessionsForUserAsync(SarahKey.ToString("D"))).Single();
+        sarahSession.ApplyConflictEvaluation(ResourceRevision.Create("99"));
+        await storeA.UpsertSessionAsync(sarahSession);
+
+        PresenceSession? observed = await storeB.FindByConnectionIdAsync(sarahSession.ConnectionId);
+        Assert.NotNull(observed);
+        Assert.Equal(ConflictState.ConflictRisk, observed.ConflictState);
+        Assert.Equal("1", observed.BaselineRevision?.Value);
+        Assert.Equal("99", observed.LastKnownLatestRevision?.Value);
+
+        await CleanupPrefixAsync(multiplexer, prefix);
+    }
+
+    [Fact]
+    public async Task Cross_Node_Expiry_Removes_Crashed_Node_Session()
+    {
+        string prefix = $"umbfy:collaboration:it:{Guid.NewGuid():N}:";
+        await using ConnectionMultiplexer multiplexer = await ConnectRedisAsync();
+        SharedRedisConnection redis = new(multiplexer, prefix);
+
+        PresenceOptions shortLived = new()
+        {
+            HeartbeatInterval = TimeSpan.FromSeconds(1),
+            AwayAfter = TimeSpan.FromSeconds(2),
+            SessionExpiresAfter = TimeSpan.FromSeconds(3),
+            CleanupInterval = TimeSpan.FromSeconds(1),
+        };
+
+        RedisPresenceStore nodeA = new(redis, Options.Create(shortLived), NullLogger<RedisPresenceStore>.Instance);
+        RedisPresenceStore nodeB = new(redis, Options.Create(shortLived), NullLogger<RedisPresenceStore>.Instance);
+
+        DateTimeOffset now = DateTimeOffset.Parse("2026-08-26T12:00:00Z");
+        PresenceSession sarah = new(
+            Guid.NewGuid().ToString("N"),
+            new CollaborationUser(SarahKey.ToString("D"), "Sarah"),
+            "conn-sarah",
+            now.AddSeconds(-30),
+            now.AddSeconds(-30),
+            now.AddSeconds(-30),
+            isActive: true);
+        PresenceSession john = new(
+            Guid.NewGuid().ToString("N"),
+            new CollaborationUser(JohnKey.ToString("D"), "John"),
+            "conn-john",
+            now,
+            now,
+            now,
+            isActive: true);
+
+        await nodeA.UpsertSessionAsync(sarah);
+        await nodeB.UpsertSessionAsync(john);
+
+        Assert.NotNull(await nodeB.FindByConnectionIdAsync("conn-sarah"));
+
+        IReadOnlyList<PresenceSession> removed = await nodeB.RemoveExpiredAsync(now, shortLived.SessionExpiresAfter);
+        Assert.Contains(removed, s => s.ConnectionId == "conn-sarah");
+        Assert.Null(await nodeB.FindByConnectionIdAsync("conn-sarah"));
+        Assert.NotNull(await nodeA.FindByConnectionIdAsync("conn-john"));
+
+        await CleanupPrefixAsync(multiplexer, prefix);
+    }
+
+    [Fact]
     public void Duplicate_Change_EventId_Is_Suppressed_By_Publisher()
     {
         BoundedEventIdDedupe dedupe = new(TimeSpan.FromMinutes(1));

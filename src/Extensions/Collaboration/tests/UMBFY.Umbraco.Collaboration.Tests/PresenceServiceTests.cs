@@ -308,8 +308,20 @@ public sealed class PresenceArchitectureSurfaceTests
     [Fact]
     public void InMemoryPresenceStore_Is_Not_Coupled_To_Redis()
     {
+        // Assembly may reference StackExchange.Redis for RedisPresenceStore (COL-08);
+        // InMemoryPresenceStore itself must not take Redis types on its surface.
         Assert.DoesNotContain(
-            typeof(InMemoryPresenceStore).Assembly.GetReferencedAssemblies().Select(a => a.Name),
+            typeof(InMemoryPresenceStore)
+                .GetMethods()
+                .SelectMany(m => m.GetParameters().Select(p => p.ParameterType.FullName)
+                    .Append(m.ReturnType.FullName)),
             name => name is not null && name.Contains("Redis", StringComparison.OrdinalIgnoreCase));
+
+        Assert.Equal(
+            "UMBFY.Umbraco.Collaboration.Presence",
+            typeof(InMemoryPresenceStore).Namespace);
+        Assert.Equal(
+            "UMBFY.Umbraco.Collaboration.Infrastructure",
+            typeof(Infrastructure.RedisPresenceStore).Namespace);
     }
 }
