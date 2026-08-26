@@ -115,4 +115,25 @@ describe("CollaborationConflictGuard", () => {
     );
     expect(a).toBe(b);
   });
+
+  it("quietly refreshes baseline for ConflictRisk when workspace is already clean", () => {
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "ConflictRisk",
+        workspaceDirty: false,
+      }),
+    ).toBe(true);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "ConflictRisk",
+        workspaceDirty: true,
+      }),
+    ).toBe(false);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "RemoteChangeAvailable",
+        workspaceDirty: false,
+      }),
+    ).toBe(false);
+  });
 });

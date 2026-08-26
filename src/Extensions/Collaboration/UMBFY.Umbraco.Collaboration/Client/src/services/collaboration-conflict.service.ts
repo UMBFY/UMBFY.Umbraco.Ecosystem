@@ -29,6 +29,17 @@ export class CollaborationConflictGuard {
   }
 
   /**
+   * Own-save race: ContentSaved evaluates ConflictRisk while this tab still reported
+   * UnsavedChanges. Once the workspace is clean, refresh baseline instead of warning.
+   */
+  static shouldQuietlyRefreshBaseline(options: {
+    state: CollaborationConflictInfo["state"] | undefined;
+    workspaceDirty: boolean;
+  }): boolean {
+    return options.state === "ConflictRisk" && !options.workspaceDirty;
+  }
+
+  /**
    * Save interception via undocumented DOM/monkey-patch is intentionally unsupported.
    * Persistent conflict warning remains the supported COL-06 pre-save awareness path.
    */
@@ -45,6 +56,10 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
   #workspace?: CollaborationConflictWorkspaceLike;
   #peek?: (message: string, color?: "warning" | "danger") => void;
   #lastPeekedKey?: string;
+  #conflictRiskTimer?: ReturnType<typeof setTimeout>;
+
+  /** Delay before surfacing ConflictRisk — own-save races clear dirty within this window. */
+  static readonly conflictRiskSettleMs = 600;
 
   constructor(host: UmbControllerHost) {
     super(host);
@@ -94,12 +109,27 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
   }
 
   override hostDisconnected(): void {
+    this.#clearConflictRiskTimer();
     this.#unsub?.();
     this.#unsub = undefined;
     this.#reloadUnsub?.();
     this.#reloadUnsub = undefined;
     this.#workspace = undefined;
     super.hostDisconnected();
+  }
+
+  #isWorkspaceDirty(): boolean {
+    if (typeof this.#workspace?.getHasUnpersistedChanges === "function") {
+      return Boolean(this.#workspace.getHasUnpersistedChanges());
+    }
+    return Boolean(collaborationRealtimeClient.currentConflict?.hasUnsavedChanges);
+  }
+
+  #clearConflictRiskTimer(): void {
+    if (this.#conflictRiskTimer !== undefined) {
+      clearTimeout(this.#conflictRiskTimer);
+      this.#conflictRiskTimer = undefined;
+    }
   }
 
   async reloadLatest(options?: { confirmDestructive?: boolean }): Promise<boolean> {
@@ -129,28 +159,69 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
 
   /** After a successful own save when workspace is clean — advances this session only. */
   async confirmSuccessfulSave(): Promise<void> {
-    const dirty =
-      typeof this.#workspace?.getHasUnpersistedChanges === "function"
-        ? Boolean(this.#workspace.getHasUnpersistedChanges())
-        : true;
-    if (dirty) {
+    if (this.#isWorkspaceDirty()) {
       return;
     }
     await collaborationRealtimeClient.refreshBaseline();
   }
 
   #onConflict(conflict: CollaborationConflictInfo | undefined): void {
+    this.#clearConflictRiskTimer();
+
+    if (!conflict || conflict.state === "None") {
+      return;
+    }
+
+    // Own-save race: ContentSaved evaluates while this tab still reports UnsavedChanges,
+    // producing ConflictRisk against the revision we just wrote. Once the workspace is clean,
+    // advance baseline quietly — do not toast "changed while you were editing".
+    if (conflict.state === "ConflictRisk") {
+      this.#conflictRiskTimer = setTimeout(() => {
+        this.#conflictRiskTimer = undefined;
+        void this.#settleConflictRisk();
+      }, CollaborationConflictWorkspaceContext.conflictRiskSettleMs);
+      return;
+    }
+
+    this.#presentConflict(conflict);
+  }
+
+  async #settleConflictRisk(): Promise<void> {
+    const conflict = collaborationRealtimeClient.currentConflict;
+    if (!conflict || conflict.state !== "ConflictRisk") {
+      return;
+    }
+
+    if (!this.#isWorkspaceDirty()) {
+      await collaborationRealtimeClient.refreshBaseline();
+      return;
+    }
+
+    this.#presentConflict(conflict);
+  }
+
+  #presentConflict(conflict: CollaborationConflictInfo): void {
+    if (
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: conflict.state,
+        workspaceDirty: this.#isWorkspaceDirty(),
+      })
+    ) {
+      void collaborationRealtimeClient.refreshBaseline();
+      return;
+    }
+
     const message = CollaborationConflictGuard.buildMessage(conflict);
     if (!message || !this.#peek) {
       return;
     }
 
-    const key = `${conflict?.resourceKey}:${conflict?.state}:${conflict?.latestRevision}`;
+    const key = `${conflict.resourceKey}:${conflict.state}:${conflict.latestRevision}`;
     if (this.#lastPeekedKey === key) {
       return;
     }
     this.#lastPeekedKey = key;
-    this.#peek?.(message, conflict?.state === "ConflictRisk" ? "danger" : "warning");
+    this.#peek(message, conflict.state === "ConflictRisk" ? "danger" : "warning");
   }
 }
 

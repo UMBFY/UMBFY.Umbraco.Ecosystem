@@ -8,6 +8,7 @@
 - Current-resource-first collaborator awareness with Editing / Unsaved / Away hierarchy.
 - Conflict Review latest / Dismiss actions in Team Pulse (dismiss does not clear baseline).
 - Quiet reconnect after failed initial hub connect; unavailable vs connecting status copy.
+- Own-save ConflictRisk toast race: settle + RefreshBaseline when workspace is already clean (no false “changed while you were editing” on save).
 - Umbraco 18 resource lookup via `IContentServiceBase<T>.GetById(Guid)` (avoids MissingMethodException).
 - Central resource presence index + `requestOpenTeamPulse({ resourceKey })` for filtered Team Pulse (future tree-ready).
 - Live Content/Media **tree** presence indicators deferred: no stable public U17+U18 decoration API without replacing official `treeItem` or DOM patching (see ARCHITECTURE.md).
