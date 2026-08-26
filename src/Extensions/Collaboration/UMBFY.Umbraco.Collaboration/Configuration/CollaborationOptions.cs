@@ -9,4 +9,6 @@ public sealed class CollaborationOptions
     public PresenceOptions Presence { get; init; } = new();
 
     public DistributedCollaborationOptions Distributed { get; init; } = new();
+
+    public CollaborationPrivacyOptions Privacy { get; init; } = new();
 }

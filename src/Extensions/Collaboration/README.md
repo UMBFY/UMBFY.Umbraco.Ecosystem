@@ -56,6 +56,23 @@ Uses `InMemoryPresenceStore` and local SignalR (no Redis).
 
 Or set `Distributed:ConnectionString` directly (do not commit secrets). Enables `RedisPresenceStore` and the SignalR Redis backplane. Sticky sessions are optional when the backplane is enabled.
 
+### Privacy (COL-09)
+
+```json
+{
+  "UMBFY": {
+    "Collaboration": {
+      "Privacy": {
+        "ShowResourceNames": true,
+        "ShowEditingState": true
+      }
+    }
+  }
+}
+```
+
+These switches never bypass Umbraco content/media permissions. Display names never fall back to email.
+
 ## COL-01 status
 
 Authenticated realtime transport is available at `/umbraco/collaborationHub`.

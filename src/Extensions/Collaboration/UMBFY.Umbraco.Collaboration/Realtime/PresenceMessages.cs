@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Resources;
 
@@ -70,7 +71,7 @@ public sealed class PresenceUserDto
         return new PresenceUserDto
         {
             UserKey = presence.UserKey,
-            DisplayName = presence.DisplayName,
+            DisplayName = CollaborationDisplayName.Sanitize(presence.DisplayName),
             Status = presence.Status.ToString(),
             LastSeenAt = presence.LastSeenAt,
             LastActiveAt = presence.LastActiveAt,
@@ -167,31 +168,41 @@ public sealed class ResourcePresenceSnapshotDto
 
     public DateTimeOffset ServerUtc { get; set; }
 
-    public static ResourcePresenceSnapshotDto From(Contracts.ResourcePresenceSnapshot snapshot)
+    public static ResourcePresenceSnapshotDto From(
+        Contracts.ResourcePresenceSnapshot snapshot,
+        CollaborationPrivacyOptions? privacy = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        privacy ??= new CollaborationPrivacyOptions();
         return new ResourcePresenceSnapshotDto
         {
-            Resource = ToResourceDto(snapshot.Resource),
+            Resource = ToResourceDto(snapshot.Resource, privacy),
             Users = snapshot.Users.Select(ToUserDto).ToArray(),
             ServerUtc = snapshot.ServerUtc,
         };
     }
 
-    internal static ResourcePresenceDto ToResourceDto(ResolvedResourcePresence resource) =>
-        new()
+    internal static ResourcePresenceDto ToResourceDto(
+        ResolvedResourcePresence resource,
+        CollaborationPrivacyOptions? privacy = null)
+    {
+        privacy ??= new CollaborationPrivacyOptions();
+        return new()
         {
             ResourceKey = resource.ResourceKey,
             ResourceType = resource.Resource.Type.ToString().ToLowerInvariant(),
             ResourceId = resource.Resource.Identifier,
-            DisplayName = resource.SafeLabel,
+            DisplayName = privacy.ShowResourceNames
+                ? resource.SafeLabel
+                : resource.Resource.Type.ToString(),
         };
+    }
 
     internal static ResourcePresenceUserDto ToUserDto(Contracts.ResourcePresenceUser user) =>
         new()
         {
             UserKey = user.User.Id,
-            DisplayName = user.User.DisplayName,
+            DisplayName = CollaborationDisplayName.Sanitize(user.User.DisplayName),
             SessionCount = user.SessionCount,
         };
 }
@@ -206,17 +217,20 @@ public sealed class ResourcePresenceChangeDto
 
     public ResourcePresenceUserDto[] UsersOnResource { get; set; } = [];
 
-    public static ResourcePresenceChangeDto From(Contracts.ResourcePresenceChange change)
+    public static ResourcePresenceChangeDto From(
+        Contracts.ResourcePresenceChange change,
+        CollaborationPrivacyOptions? privacy = null)
     {
         ArgumentNullException.ThrowIfNull(change);
+        privacy ??= new CollaborationPrivacyOptions();
         return new ResourcePresenceChangeDto
         {
             ChangeType = change.Kind.ToString(),
-            Resource = ResourcePresenceSnapshotDto.ToResourceDto(change.Resource),
+            Resource = ResourcePresenceSnapshotDto.ToResourceDto(change.Resource, privacy),
             User = new ResourcePresenceUserDto
             {
                 UserKey = change.User.Id,
-                DisplayName = change.User.DisplayName,
+                DisplayName = CollaborationDisplayName.Sanitize(change.User.DisplayName),
                 SessionCount = 0,
             },
             UsersOnResource = change.UsersOnResource.Select(ResourcePresenceSnapshotDto.ToUserDto).ToArray(),
@@ -286,16 +300,24 @@ public sealed class ResourceCollaboratorDto
 
     public int SessionCount { get; set; }
 
-    public static ResourceCollaboratorDto From(Contracts.ResourceCollaborator collaborator) =>
-        new()
+    public static ResourceCollaboratorDto From(
+        Contracts.ResourceCollaborator collaborator,
+        CollaborationPrivacyOptions? privacy = null)
+    {
+        privacy ??= new CollaborationPrivacyOptions();
+        string activity = privacy.ShowEditingState
+            ? collaborator.Activity.ToString()
+            : ResourceActivity.Viewing.ToString();
+        return new()
         {
             UserKey = collaborator.User.Id,
-            DisplayName = collaborator.User.DisplayName,
+            DisplayName = CollaborationDisplayName.Sanitize(collaborator.User.DisplayName),
             Status = collaborator.Status,
-            Activity = collaborator.Activity.ToString(),
-            HasUnsavedChanges = collaborator.HasUnsavedChanges,
+            Activity = activity,
+            HasUnsavedChanges = privacy.ShowEditingState && collaborator.HasUnsavedChanges,
             SessionCount = collaborator.SessionCount,
         };
+    }
 }
 
 public sealed class ResourceAwarenessSnapshotDto
@@ -306,13 +328,16 @@ public sealed class ResourceAwarenessSnapshotDto
 
     public DateTimeOffset ServerUtc { get; set; }
 
-    public static ResourceAwarenessSnapshotDto From(Contracts.ResourceAwarenessSnapshot snapshot)
+    public static ResourceAwarenessSnapshotDto From(
+        Contracts.ResourceAwarenessSnapshot snapshot,
+        CollaborationPrivacyOptions? privacy = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        privacy ??= new CollaborationPrivacyOptions();
         return new ResourceAwarenessSnapshotDto
         {
-            Resource = ResourcePresenceSnapshotDto.ToResourceDto(snapshot.Resource),
-            Collaborators = snapshot.Collaborators.Select(ResourceCollaboratorDto.From).ToArray(),
+            Resource = ResourcePresenceSnapshotDto.ToResourceDto(snapshot.Resource, privacy),
+            Collaborators = snapshot.Collaborators.Select(c => ResourceCollaboratorDto.From(c, privacy)).ToArray(),
             ServerUtc = snapshot.ServerUtc,
         };
     }
@@ -328,23 +353,27 @@ public sealed class ResourceActivityChangeDto
 
     public ResourceCollaboratorDto[] Collaborators { get; set; } = [];
 
-    public static ResourceActivityChangeDto From(Contracts.ResourceActivityChange change)
+    public static ResourceActivityChangeDto From(
+        Contracts.ResourceActivityChange change,
+        CollaborationPrivacyOptions? privacy = null)
     {
         ArgumentNullException.ThrowIfNull(change);
+        privacy ??= new CollaborationPrivacyOptions();
+        ResourceActivity activity = privacy.ShowEditingState ? change.Activity : ResourceActivity.Viewing;
         return new ResourceActivityChangeDto
         {
             ChangeType = change.Kind.ToString(),
-            Resource = ResourcePresenceSnapshotDto.ToResourceDto(change.Resource),
+            Resource = ResourcePresenceSnapshotDto.ToResourceDto(change.Resource, privacy),
             User = new ResourceCollaboratorDto
             {
                 UserKey = change.User.Id,
-                DisplayName = change.User.DisplayName,
+                DisplayName = CollaborationDisplayName.Sanitize(change.User.DisplayName),
                 Status = "Online",
-                Activity = change.Activity.ToString(),
-                HasUnsavedChanges = change.HasUnsavedChanges,
+                Activity = activity.ToString(),
+                HasUnsavedChanges = privacy.ShowEditingState && change.HasUnsavedChanges,
                 SessionCount = 0,
             },
-            Collaborators = change.Collaborators.Select(ResourceCollaboratorDto.From).ToArray(),
+            Collaborators = change.Collaborators.Select(c => ResourceCollaboratorDto.From(c, privacy)).ToArray(),
         };
     }
 }
@@ -390,19 +419,22 @@ public sealed class ChangeNotificationDto
     /// <summary>Opaque revision token only — never content values.</summary>
     public string? Revision { get; set; }
 
-    public static ChangeNotificationDto From(Contracts.CollaborationChangeNotification notification)
+    public static ChangeNotificationDto From(
+        Contracts.CollaborationChangeNotification notification,
+        CollaborationPrivacyOptions? privacy = null)
     {
         ArgumentNullException.ThrowIfNull(notification);
+        privacy ??= new CollaborationPrivacyOptions();
         return new ChangeNotificationDto
         {
             EventId = notification.EventId,
-            Resource = ResourcePresenceSnapshotDto.ToResourceDto(notification.Resource),
+            Resource = ResourcePresenceSnapshotDto.ToResourceDto(notification.Resource, privacy),
             ChangeType = notification.ChangeType.ToString(),
             Actor = new ChangeNotificationActorDto
             {
                 Kind = notification.Actor.Kind.ToString(),
                 ActorKey = notification.Actor.ActorKey,
-                DisplayName = notification.Actor.DisplayName,
+                DisplayName = CollaborationDisplayName.Sanitize(notification.Actor.DisplayName),
             },
             OccurredAt = notification.OccurredAt,
             Culture = notification.Culture,

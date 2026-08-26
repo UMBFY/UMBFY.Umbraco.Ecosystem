@@ -59,6 +59,7 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICollaborationModule, CollaborationModule>();
         builder.Services.AddSingleton<ICollaborationResourceDisplayNameLookup, UmbracoCollaborationResourceDisplayNameLookup>();
+        builder.Services.AddSingleton<ICollaborationResourceAuthorizationService, UmbracoCollaborationResourceAuthorizationService>();
         builder.Services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
         builder.Services.AddSingleton<ICollaborationSessionService, CollaborationSessionService>();
         CollaborationDistributedRegistration.AddCollaborationPresenceStore(builder.Services, builder.Config);
@@ -70,6 +71,7 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
         builder.Services.AddSingleton<IChangeNotificationService, ChangeNotificationService>();
         builder.Services.AddSingleton<ICollaborationChangeActorResolver, UmbracoCollaborationChangeActorResolver>();
+        builder.Services.AddSingleton<ICollaborationHubThrottle, CollaborationHubThrottle>();
         builder.Services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
         builder.Services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
         builder.Services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
@@ -80,6 +82,10 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddHostedService<PresenceCleanupHostedService>();
         CollaborationHubRoutes.RegisterPipelineFilter(builder.Services);
         CollaborationDistributedRegistration.AddCollaborationSignalR(builder.Services, builder.Config);
+
+        builder.Services
+            .AddOptions<CollaborationPrivacyOptions>()
+            .Bind(builder.Config.GetSection(CollaborationPrivacyOptions.SectionName));
 
         builder.AddNotificationAsyncHandler<ContentSavedNotification, CollaborationContentSavedNotificationHandler>();
         builder.AddNotificationAsyncHandler<ContentPublishedNotification, CollaborationContentPublishedNotificationHandler>();

@@ -99,7 +99,7 @@ session CurrentResource (per connection)
 
 - Canonical identity: `content:<guid>` / `media:<guid>` (GUID normalized). Display name is metadata only.
 - Client claims are validated/normalized by `ICollaborationResourceResolver`; claimed display names are ignored.
-- Optional Umbraco display-name lookup loads names only (no property values). Resource presence does not grant access; deeper visibility rules belong to COL-09.
+- Optional Umbraco display-name lookup loads names only (no property values). Resource presence requires Umbraco browse access (COL-09).
 - Multiple tabs keep independent session resources while user-level presence remains aggregated.
 - Session disconnect/expiry clears attached resource presence (no second expiry system).
 
@@ -137,7 +137,27 @@ Umbraco ContentSaved / ContentPublished / MediaSaved
 - Culture/variant labels omitted in COL-05 (U17/U18 notification culture APIs differ); resource-level awareness only.
 - Incoming remote change does not clear COL-04 dirty state or auto-reload.
 - Handler/publisher failures are logged and never fail Umbraco save/publish.
-- Deeper resource visibility hardening remains COL-09.
+- Resource change/editing broadcasts target only sessions currently on that resource (not `Clients.All`).
+- Resource visibility uses `ICollaborationResourceAuthorizationService` (Umbraco content/media permissions) — COL-09.
+
+## COL-09 Security & Privacy
+
+```text
+authenticated Backoffice principal
+    → server-derived UserKey / safe DisplayName
+    → ICollaborationResourceAuthorizationService (Umbraco permissions)
+    → resource-scoped hub ops + scoped SignalR recipients
+```
+
+- Hub requires `BackOfficeAccess`; every method re-resolves identity from the principal; client UserKey/actor/session claims are ignored.
+- Content/media enter and snapshots call `IContentPermissionService` / `IMediaPermissionService` (browse). Unauthorized forged GUIDs return denial without disclosing names/presence.
+- Resource presence/editing events are delivered only to connections currently on that resource (no global resource metadata broadcast).
+- Privacy options (`UMBFY:Collaboration:Privacy`): `ShowResourceNames`, `ShowEditingState` — cannot bypass Umbraco permissions.
+- Display names never fall back to email; neutral label is `Backoffice user`.
+- Lightweight per-connection hub throttle (heartbeat/resource/activity/snapshots).
+- Collaboration remains awareness-only: ephemeral presence, no navigation history, no editing-duration analytics, no productivity metrics.
+- Permission revocation is eventual: sessions already on a resource may briefly retain association until clear/disconnect/next authorized enter/snapshot; meaningful ops re-check access. Heartbeats do not re-poll permissions.
+- Redis remains infrastructure-only (TTL keys, no secrets/content in values, connection strings not logged).
 
 ## COL-06 Conflict Guard
 

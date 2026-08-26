@@ -4,6 +4,9 @@
 
 ### Added
 
+- COL-09 security & privacy: `ICollaborationResourceAuthorizationService` (Umbraco content/media browse).
+- Resource enter/snapshots deny unauthorized GUIDs without disclosure; resource events scoped to on-resource sessions.
+- Privacy options `ShowResourceNames` / `ShowEditingState`; email-safe display names; hub throttle.
 - COL-08 distributed presence: `RedisPresenceStore` behind `IPresenceStore` with TTL-bound namespaced keys.
 - `UMBFY:Collaboration:Distributed` options (`Enabled`, connection string / ConnectionStrings indirection, key prefix).
 - Official ASP.NET Core SignalR Redis backplane when distributed mode is enabled.

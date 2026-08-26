@@ -53,6 +53,19 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-09 minimum coverage
+
+- Anonymous hub rejected; authenticated BackOfficeAccess required on all hub methods
+- Claimed UserKey/actor ignored; session ownership is server connection id only
+- Content/media enter + snapshots require Umbraco browse permission; forged GUID discloses nothing
+- Resource presence/editing events only to sessions on that resource (not Clients.All)
+- DTO audit: no connection/session ids, claims, email, IP, Redis keys, property values
+- Display names never fall back to email; privacy ShowResourceNames/ShowEditingState honored
+- Input bounds centralized; hub throttle blocks abusive bursts without breaking normal heartbeat
+- Client cannot fabricate save/publish; RefreshBaseline is own-session only
+- Redis: namespaced TTL keys, no secrets in values/logs; outage does not bypass authorization
+- No navigation history / editing-duration / analytics retention
+
 ## COL-08 minimum coverage
 
 Requires Redis at `127.0.0.1:6379` (CI starts a `redis:7-alpine` service container; locally `redis-server` or Docker).

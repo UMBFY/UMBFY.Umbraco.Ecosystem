@@ -303,13 +303,16 @@ public sealed class CollaborationHubIntegrationTests
                         services.AddRouting();
                         services.AddSingleton(TimeProvider.System);
                         services.AddSingleton<IOptions<PresenceOptions>>(Options.Create(new PresenceOptions()));
+                        services.AddSingleton<IOptions<CollaborationPrivacyOptions>>(Options.Create(new CollaborationPrivacyOptions()));
                         services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
                         services.AddSingleton<IPresenceService, PresenceService>();
                         services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
+                        services.AddSingleton<ICollaborationResourceAuthorizationService, AllowAllResourceAuthorization>();
                         services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
                         services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
                         services.AddSingleton<ICollaborationResourceRevisionResolver, FixedRevisionResolver>();
                         services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
+                        services.AddSingleton<ICollaborationHubThrottle, NullCollaborationHubThrottle>();
                         services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
                         services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
                         services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
@@ -409,6 +412,15 @@ public sealed class CollaborationHubIntegrationTests
             AuthenticationTicket ticket = new(principal, "Test");
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
+    }
+
+    private sealed class AllowAllResourceAuthorization : ICollaborationResourceAuthorizationService
+    {
+        public Task<bool> CanAccessAsync(
+            string userKey,
+            CollaborationResource resource,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
     }
 
     private sealed class FixedRevisionResolver : ICollaborationResourceRevisionResolver
