@@ -66,13 +66,16 @@ Default future behaviour:
 | Idle state | Coarse |
 | Activity retention | Configurable/opt-in if introduced |
 
-## Realtime and presence (future)
+## Realtime and presence
 
 ```text
 Backoffice UI
-    → Collaboration contracts
-    → ICollaborationRealtimeTransport (SignalR implementation)
-    → IPresenceStore (in-memory → distributed)
+    → authenticated SignalR connection (`/umbraco/collaborationHub`)
+    → CollaborationHub (Authorize: BackOfficeAccess)
+    → ICollaborationRealtimeTransport
+    → future COL-02 Presence runtime
 ```
 
-COL-00 registers null foundation implementations only.
+COL-01 registers `SignalRCollaborationRealtimeTransport` and maps the authenticated hub.
+
+Identity is always derived from the authenticated Umbraco backoffice principal (`sub` claim). Client-claimed user identifiers are ignored.

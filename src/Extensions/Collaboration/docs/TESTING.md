@@ -53,6 +53,17 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-01 minimum coverage
+
+- Anonymous hub connection rejected
+- Authenticated hub connection accepted
+- Server-derived identity (`sub` claim); impersonation ignored
+- Transport connect/disconnect lifecycle + cancellation
+- Bounded ping message validation
+- Domain/contracts free of SignalR
+- Client start/stop/dispose + duplicate init protection
+- NuGet pack contains App_Plugins assets
+
 ## COL-00 minimum coverage
 
 - Domain value validation (resources, users, sessions, presence)

@@ -17,11 +17,13 @@ dotnet add package UMBFY.Umbraco.Collaboration
 
 Consumers do not need Node.js.
 
-## COL-00 status
+## COL-01 status
 
-This release establishes the dual-version package foundation only. Realtime collaboration behaviour arrives in later milestones (COL-01+).
+Authenticated realtime transport is available at `/umbraco/collaborationHub`.
+Presence semantics arrive in COL-02.
 
-The backoffice shows a minimal **Collaboration** header app to prove package assets load end-to-end.
+The backoffice header app shows transport status:
+`Disconnected` / `Connecting` / `Connected` / `Reconnecting`.
 
 ## Development
 

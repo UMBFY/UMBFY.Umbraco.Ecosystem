@@ -7,4 +7,5 @@ public static class CollaborationConstants
     public const string AliasPrefix = "UMBFY.Collaboration.";
     public const string StaticAssetsPath = "/App_Plugins/UMBFY.Collaboration/";
     public const string OptionsSectionName = "UMBFY:Collaboration";
+    public const string HubPath = "/umbraco/collaborationHub";
 }
