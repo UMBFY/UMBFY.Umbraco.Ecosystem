@@ -137,11 +137,13 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Goal:** Harden identity, authorization, and privacy defaults.
 
-**Scope:** Server-side identity only, scoped endpoints, privacy configuration, security tests.
+**Scope:** Server-side identity only, Umbraco resource permission checks, scoped realtime recipients, privacy configuration, security tests.
 
-**Non-goals:** User history tracking, surveillance features.
+**Non-goals:** User history tracking, surveillance features, second permission system.
 
-**Exit gate:** Security review checklist pass; no trust of client-supplied user IDs.
+**Status:** Implemented on `feature/collaboration-col-09-security-privacy`.
+
+**Exit gate:** Security review checklist pass; no trust of client-supplied user IDs; inaccessible resources disclose nothing.
 
 ---
 

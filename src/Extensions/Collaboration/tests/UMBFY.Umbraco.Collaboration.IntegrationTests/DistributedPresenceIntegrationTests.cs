@@ -60,6 +60,15 @@ public sealed class DistributedPresenceIntegrationTests
         Assert.Contains(snapshot.Users, u => u.UserKey == JohnKey.ToString("D"));
 
         Guid contentId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        SetResourceAck johnEnter = await john.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = contentId.ToString("D"),
+            });
+        Assert.True(johnEnter.Accepted);
+
         SetResourceAck enter = await sarah.InvokeAsync<SetResourceAck>(
             "SetCurrentResource",
             new SetResourceRequest
@@ -284,6 +293,7 @@ public sealed class DistributedPresenceIntegrationTests
                         services.AddRouting();
                         services.AddSingleton(TimeProvider.System);
                         services.AddSingleton<IOptions<PresenceOptions>>(Options.Create(presence));
+                        services.AddSingleton<IOptions<CollaborationPrivacyOptions>>(Options.Create(new CollaborationPrivacyOptions()));
                         services.AddSingleton<ICollaborationRedisConnection>(redis);
                         services.AddSingleton<IPresenceStore>(sp =>
                             new RedisPresenceStore(
@@ -292,10 +302,12 @@ public sealed class DistributedPresenceIntegrationTests
                                 NullLogger<RedisPresenceStore>.Instance));
                         services.AddSingleton<IPresenceService, PresenceService>();
                         services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
+                        services.AddSingleton<ICollaborationResourceAuthorizationService, AllowAllResourceAuthorization>();
                         services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
                         services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
                         services.AddSingleton<ICollaborationResourceRevisionResolver, FixedRevisionResolver>();
                         services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
+                        services.AddSingleton<ICollaborationHubThrottle, NullCollaborationHubThrottle>();
                         services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
                         services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
                         services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
@@ -356,6 +368,15 @@ public sealed class DistributedPresenceIntegrationTests
             await _host.StopAsync();
             _host.Dispose();
         }
+    }
+
+    private sealed class AllowAllResourceAuthorization : ICollaborationResourceAuthorizationService
+    {
+        public Task<bool> CanAccessAsync(
+            string userKey,
+            CollaborationResource resource,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
     }
 
     private sealed class FixedRevisionResolver : ICollaborationResourceRevisionResolver

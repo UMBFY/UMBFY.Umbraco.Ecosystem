@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Infrastructure;
 using UMBFY.Umbraco.Collaboration.Presence;
@@ -50,10 +52,17 @@ public sealed class SignalRResourcePresenceChangePublisher : IResourcePresenceCh
     public const string ResourcePresenceSnapshotMethod = "ResourcePresenceSnapshot";
 
     private readonly IHubContext<CollaborationHub> _hubContext;
+    private readonly IPresenceStore _store;
+    private readonly IOptions<CollaborationPrivacyOptions> _privacy;
 
-    public SignalRResourcePresenceChangePublisher(IHubContext<CollaborationHub> hubContext)
+    public SignalRResourcePresenceChangePublisher(
+        IHubContext<CollaborationHub> hubContext,
+        IPresenceStore store,
+        IOptions<CollaborationPrivacyOptions> privacy)
     {
         _hubContext = hubContext ?? throw new ArgumentNullException(nameof(hubContext));
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _privacy = privacy ?? throw new ArgumentNullException(nameof(privacy));
     }
 
     public Task PublishSnapshotAsync(
@@ -66,18 +75,31 @@ public sealed class SignalRResourcePresenceChangePublisher : IResourcePresenceCh
         cancellationToken.ThrowIfCancellationRequested();
 
         return _hubContext.Clients.Client(connectionId)
-            .SendAsync(ResourcePresenceSnapshotMethod, ResourcePresenceSnapshotDto.From(snapshot), cancellationToken);
+            .SendAsync(
+                ResourcePresenceSnapshotMethod,
+                ResourcePresenceSnapshotDto.From(snapshot, _privacy.Value),
+                cancellationToken);
     }
 
-    public Task PublishChangeAsync(ResourcePresenceChange change, CancellationToken cancellationToken = default)
+    public async Task PublishChangeAsync(ResourcePresenceChange change, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
         cancellationToken.ThrowIfCancellationRequested();
 
-        return _hubContext.Clients.All.SendAsync(
-            ResourcePresenceChangedMethod,
-            ResourcePresenceChangeDto.From(change),
-            cancellationToken);
+        string[] connectionIds = await CollaborationRealtimeRecipients
+            .GetResourceConnectionIdsAsync(_store, change.Resource.ResourceKey, cancellationToken)
+            .ConfigureAwait(false);
+        if (connectionIds.Length == 0)
+        {
+            return;
+        }
+
+        await _hubContext.Clients.Clients(connectionIds)
+            .SendAsync(
+                ResourcePresenceChangedMethod,
+                ResourcePresenceChangeDto.From(change, _privacy.Value),
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 }
 
@@ -111,10 +133,17 @@ public sealed class SignalREditingAwarenessChangePublisher : IEditingAwarenessCh
     public const string ResourceAwarenessSnapshotMethod = "ResourceAwarenessSnapshot";
 
     private readonly IHubContext<CollaborationHub> _hubContext;
+    private readonly IPresenceStore _store;
+    private readonly IOptions<CollaborationPrivacyOptions> _privacy;
 
-    public SignalREditingAwarenessChangePublisher(IHubContext<CollaborationHub> hubContext)
+    public SignalREditingAwarenessChangePublisher(
+        IHubContext<CollaborationHub> hubContext,
+        IPresenceStore store,
+        IOptions<CollaborationPrivacyOptions> privacy)
     {
         _hubContext = hubContext ?? throw new ArgumentNullException(nameof(hubContext));
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _privacy = privacy ?? throw new ArgumentNullException(nameof(privacy));
     }
 
     public Task PublishSnapshotAsync(
@@ -126,19 +155,42 @@ public sealed class SignalREditingAwarenessChangePublisher : IEditingAwarenessCh
         ArgumentNullException.ThrowIfNull(snapshot);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (!_privacy.Value.ShowEditingState)
+        {
+            return Task.CompletedTask;
+        }
+
         return _hubContext.Clients.Client(connectionId)
-            .SendAsync(ResourceAwarenessSnapshotMethod, ResourceAwarenessSnapshotDto.From(snapshot), cancellationToken);
+            .SendAsync(
+                ResourceAwarenessSnapshotMethod,
+                ResourceAwarenessSnapshotDto.From(snapshot, _privacy.Value),
+                cancellationToken);
     }
 
-    public Task PublishChangeAsync(ResourceActivityChange change, CancellationToken cancellationToken = default)
+    public async Task PublishChangeAsync(ResourceActivityChange change, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
         cancellationToken.ThrowIfCancellationRequested();
 
-        return _hubContext.Clients.All.SendAsync(
-            ResourceActivityChangedMethod,
-            ResourceActivityChangeDto.From(change),
-            cancellationToken);
+        if (!_privacy.Value.ShowEditingState)
+        {
+            return;
+        }
+
+        string[] connectionIds = await CollaborationRealtimeRecipients
+            .GetResourceConnectionIdsAsync(_store, change.Resource.ResourceKey, cancellationToken)
+            .ConfigureAwait(false);
+        if (connectionIds.Length == 0)
+        {
+            return;
+        }
+
+        await _hubContext.Clients.Clients(connectionIds)
+            .SendAsync(
+                ResourceActivityChangedMethod,
+                ResourceActivityChangeDto.From(change, _privacy.Value),
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 }
 
@@ -160,10 +212,14 @@ public sealed class SignalRChangeNotificationPublisher : IChangeNotificationPubl
 
     private readonly IHubContext<CollaborationHub> _hubContext;
     private readonly BoundedEventIdDedupe _eventDedupe = new(TimeSpan.FromMinutes(2));
+    private readonly IOptions<CollaborationPrivacyOptions> _privacy;
 
-    public SignalRChangeNotificationPublisher(IHubContext<CollaborationHub> hubContext)
+    public SignalRChangeNotificationPublisher(
+        IHubContext<CollaborationHub> hubContext,
+        IOptions<CollaborationPrivacyOptions> privacy)
     {
         _hubContext = hubContext ?? throw new ArgumentNullException(nameof(hubContext));
+        _privacy = privacy ?? throw new ArgumentNullException(nameof(privacy));
     }
 
     public Task PublishToConnectionsAsync(
@@ -185,7 +241,7 @@ public sealed class SignalRChangeNotificationPublisher : IChangeNotificationPubl
             return Task.CompletedTask;
         }
 
-        ChangeNotificationDto dto = ChangeNotificationDto.From(notification);
+        ChangeNotificationDto dto = ChangeNotificationDto.From(notification, _privacy.Value);
         return _hubContext.Clients.Clients(connectionIds)
             .SendAsync(ChangeNotificationReceivedMethod, dto, cancellationToken);
     }

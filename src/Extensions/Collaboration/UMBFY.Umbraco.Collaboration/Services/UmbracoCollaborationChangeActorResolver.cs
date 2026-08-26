@@ -40,14 +40,9 @@ public sealed class UmbracoCollaborationChangeActorResolver : ICollaborationChan
             }
 
             string key = user.Key.ToString("D");
-            string displayName = string.IsNullOrWhiteSpace(user.Name)
-                ? (string.IsNullOrWhiteSpace(user.Username) ? "Backoffice user" : user.Username.Trim())
-                : user.Name.Trim();
-
-            if (displayName.Length > 200)
-            {
-                displayName = displayName[..200];
-            }
+            // Never fall back to username/email — those are not safe collaborator labels.
+            string displayName = CollaborationDisplayName.Sanitize(
+                string.IsNullOrWhiteSpace(user.Name) ? null : user.Name);
 
             return CollaborationChangeActor.FromUser(new CollaborationUser(key, displayName));
         }

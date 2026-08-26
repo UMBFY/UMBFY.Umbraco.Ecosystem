@@ -31,8 +31,8 @@ public static class CollaborationHubIdentity
             return false;
         }
 
-        string? displayName = user.FindFirstValue(ClaimTypes.GivenName)
-            ?? user.FindFirstValue(ClaimTypes.Name);
+        string? displayName = CollaborationDisplayName.Sanitize(
+            user.FindFirstValue(ClaimTypes.GivenName) ?? user.FindFirstValue(ClaimTypes.Name));
 
         context = new CollaborationConnectionContext(
             connectionId,
