@@ -25,6 +25,7 @@ import {
   type TeamPulseUserRow,
   type TeamPulseViewModel,
 } from "../services/collaboration-team-pulse.model.js";
+import { normalizeResourceKey } from "../services/collaboration-resource-presence.index.js";
 
 const POPOVER_ID = "umbfy-collaboration-team-pulse";
 
@@ -57,6 +58,15 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   @state()
   private _editingWarning?: string;
 
+  @state()
+  private _focusResourceKey?: string;
+
+  @state()
+  private _focusResourceLabel?: string;
+
+  @state()
+  private _focusCollaborators: readonly ResourceCollaborator[] = [];
+
   #unsubs: Array<() => void> = [];
 
   connectedCallback(): void {
@@ -80,12 +90,22 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         this._editingWarning = CollaborationEditingContextService.buildWarningMessage(
           collaborators as ResourceCollaborator[],
         );
+        this.#syncFocusCollaborators();
       }),
       collaborationRealtimeClient.onConflictStateChange((conflict) => {
         this._conflict = conflict;
         this._resourceKey = collaborationRealtimeClient.currentResourceKey;
         this._resourceLabel =
           conflict?.displayName || collaborationRealtimeClient.currentResourceLabel;
+      }),
+      collaborationRealtimeClient.onResourcePresenceIndexChange(() => {
+        this.#syncFocusCollaborators();
+      }),
+      collaborationRealtimeClient.onTeamPulseOpenRequest((request) => {
+        this._focusResourceKey = request.resourceKey;
+        this._focusResourceLabel = request.displayName;
+        this.#syncFocusCollaborators();
+        this.#openPopover();
       }),
     );
   }
@@ -110,8 +130,56 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
       conflict: this._conflict,
       conflictMessage: CollaborationConflictGuard.buildMessage(this._conflict),
       currentResourceWarning: this._editingWarning,
+      focusResourceKey: this._focusResourceKey,
+      focusResourceLabel: this._focusResourceLabel,
+      focusCollaborators: this._focusCollaborators,
     });
   }
+
+  #syncFocusCollaborators = (): void => {
+    if (!this._focusResourceKey) {
+      this._focusCollaborators = [];
+      return;
+    }
+    const key = this._focusResourceKey;
+    if (
+      this._resourceKey &&
+      this._resourceKey.toLowerCase() === key.toLowerCase()
+    ) {
+      this._focusCollaborators = this._collaborators;
+      this._focusResourceLabel =
+        this._resourceLabel || this._focusResourceLabel || key;
+      return;
+    }
+    this._focusCollaborators =
+      collaborationRealtimeClient.getResourceCollaborators(key);
+    const bucket = collaborationRealtimeClient.resourcePresenceIndex.get(
+      normalizeResourceKey(key),
+    );
+    if (bucket?.displayName) {
+      this._focusResourceLabel = bucket.displayName;
+    }
+  };
+
+  #openPopover = (): void => {
+    const popover = this.shadowRoot?.getElementById(POPOVER_ID) as
+      | (HTMLElement & { showPopover?: () => void })
+      | null;
+    if (popover && typeof popover.showPopover === "function") {
+      popover.showPopover();
+      return;
+    }
+    const button = this.shadowRoot?.querySelector("uui-button");
+    button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  };
+
+  #onHeaderTriggerClick = (): void => {
+    // Global header open: current resource + team (clear any tree/resource filter).
+    this._focusResourceKey = undefined;
+    this._focusResourceLabel = undefined;
+    this._focusCollaborators = [];
+    collaborationRealtimeClient.clearTeamPulseFocus();
+  };
 
   #dismissConflict = (): void => {
     collaborationRealtimeClient.dismissConflictUi();
@@ -129,7 +197,8 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         compact
         popovertarget=${POPOVER_ID}
         label=${model.accessibleLabel}
-        class=${this.#buttonClass(model.attention)}>
+        class=${this.#buttonClass(model.attention)}
+        @click=${this.#onHeaderTriggerClick}>
         <span class="trigger-inner">
           <uui-icon name=${COLLABORATION_HEADER_ICON}></uui-icon>
           ${this.#renderBadge(model)}
@@ -221,13 +290,15 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
             `
           : nothing}
 
-        ${this._editingWarning && !model.conflictMessage
+        ${this._editingWarning && !model.conflictMessage && !model.isResourceFiltered
           ? html`<div class="inline-warning" role="status">${this._editingWarning}</div>`
           : nothing}
 
         <uui-scroll-container class="pulse-scroll">
           <section class="section">
-            <div class="section-label">Current resource</div>
+            <div class="section-label">
+              ${model.isResourceFiltered ? "Resource" : "Current resource"}
+            </div>
             ${model.currentResourceKey
               ? html`
                   <div class="resource-name">
@@ -242,18 +313,21 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
               : html`<div class="empty">${model.emptyResourceMessage}</div>`}
           </section>
 
-          <uui-divider></uui-divider>
-
-          <section class="section">
-            <div class="section-label">Team</div>
-            ${model.isInitializing
-              ? html`<div class="empty">Loading collaborators…</div>`
-              : model.teamRows.length > 0
-                ? html`<ul class="rows">
-                    ${model.teamRows.map((row) => this.#renderRow(row, true))}
-                  </ul>`
-                : html`<div class="empty">${model.emptyTeamMessage}</div>`}
-          </section>
+          ${model.isResourceFiltered
+            ? nothing
+            : html`
+                <uui-divider></uui-divider>
+                <section class="section">
+                  <div class="section-label">Team</div>
+                  ${model.isInitializing
+                    ? html`<div class="empty">Loading collaborators…</div>`
+                    : model.teamRows.length > 0
+                      ? html`<ul class="rows">
+                          ${model.teamRows.map((row) => this.#renderRow(row, true))}
+                        </ul>`
+                      : html`<div class="empty">${model.emptyTeamMessage}</div>`}
+                </section>
+              `}
         </uui-scroll-container>
 
         ${model.connectionMessage

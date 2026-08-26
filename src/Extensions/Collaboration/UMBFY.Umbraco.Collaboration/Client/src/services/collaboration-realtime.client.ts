@@ -8,6 +8,13 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_SERVER_CONTEXT } from "@umbraco-cms/backoffice/server";
+import {
+  collaboratorsFromBucket,
+  createEmptyResourcePresenceIndex,
+  normalizeResourceKey,
+  upsertResourceUsers,
+  type ResourcePresenceIndex,
+} from "./collaboration-resource-presence.index.js";
 
 export type CollaborationTransportClientState =
   | "Disconnected"
@@ -105,6 +112,16 @@ export interface CollaborationConflictInfo {
 export type ConflictStateListener = (
   conflict: CollaborationConflictInfo | undefined,
 ) => void;
+
+export type ResourcePresenceIndexListener = (index: ResourcePresenceIndex) => void;
+
+export interface TeamPulseOpenRequest {
+  /** Optional resource filter (`content:<guid>` / `media:<guid>`). */
+  resourceKey?: string;
+  displayName?: string;
+}
+
+export type TeamPulseOpenListener = (request: TeamPulseOpenRequest) => void;
 
 export const COLLABORATION_HUB_PATH = "/umbraco/collaborationHub";
 
@@ -222,6 +239,8 @@ export class CollaborationRealtimeClient {
   #awarenessListeners = new Set<ResourceAwarenessListener>();
   #changeListeners = new Set<ChangeNotificationListener>();
   #conflictListeners = new Set<ConflictStateListener>();
+  #resourcePresenceListeners = new Set<ResourcePresenceIndexListener>();
+  #teamPulseOpenListeners = new Set<TeamPulseOpenListener>();
   #currentConflict?: CollaborationConflictInfo;
   /** UI-only dismiss; does not clear server baseline/stale state. */
   #conflictUiDismissed = false;
@@ -232,6 +251,9 @@ export class CollaborationRealtimeClient {
   #users = new Map<string, PresenceUser>();
   /** userKey → resource display label for minimal header list */
   #locations = new Map<string, string>();
+  /** resourceKey → unique collaborators (central map for Team Pulse filter / future tree). */
+  #resourcePresenceIndex: ResourcePresenceIndex = createEmptyResourcePresenceIndex();
+  #teamPulseFocusKey?: string;
   #currentResourceKey?: string;
   #currentResourceLabel?: string;
   #currentResourceActivity: ResourceActivity = "Viewing";
@@ -289,6 +311,50 @@ export class CollaborationRealtimeClient {
     this.#conflictListeners.add(listener);
     listener(this.visibleConflict);
     return () => this.#conflictListeners.delete(listener);
+  }
+
+  onResourcePresenceIndexChange(listener: ResourcePresenceIndexListener): () => void {
+    this.#resourcePresenceListeners.add(listener);
+    listener(this.#resourcePresenceIndex);
+    return () => this.#resourcePresenceListeners.delete(listener);
+  }
+
+  /**
+   * Opens Team Pulse (Header App). Pass a resource key to show that resource only.
+   * Intended for future tree indicators / programmatic focus — not DOM tree patching.
+   */
+  requestOpenTeamPulse(request: TeamPulseOpenRequest = {}): void {
+    this.#teamPulseFocusKey = request.resourceKey
+      ? normalizeResourceKey(request.resourceKey)
+      : undefined;
+    for (const listener of this.#teamPulseOpenListeners) {
+      listener({
+        resourceKey: request.resourceKey,
+        displayName: request.displayName,
+      });
+    }
+  }
+
+  onTeamPulseOpenRequest(listener: TeamPulseOpenListener): () => void {
+    this.#teamPulseOpenListeners.add(listener);
+    return () => this.#teamPulseOpenListeners.delete(listener);
+  }
+
+  clearTeamPulseFocus(): void {
+    this.#teamPulseFocusKey = undefined;
+  }
+
+  get teamPulseFocusKey(): string | undefined {
+    return this.#teamPulseFocusKey;
+  }
+
+  get resourcePresenceIndex(): ResourcePresenceIndex {
+    return this.#resourcePresenceIndex;
+  }
+
+  getResourceCollaborators(resourceKey: string): readonly ResourceCollaborator[] {
+    const bucket = this.#resourcePresenceIndex.get(normalizeResourceKey(resourceKey));
+    return collaboratorsFromBucket(bucket);
   }
 
   get presenceLocations(): PresenceLocationMap {
@@ -553,6 +619,8 @@ export class CollaborationRealtimeClient {
     this.#connection = undefined;
     this.#users.clear();
     this.#locations.clear();
+    this.#resourcePresenceIndex = createEmptyResourcePresenceIndex();
+    this.#teamPulseFocusKey = undefined;
     this.#currentResourceKey = undefined;
     this.#currentResourceLabel = undefined;
     this.#currentResourceActivity = "Viewing";
@@ -562,6 +630,7 @@ export class CollaborationRealtimeClient {
     this.#presenceHydrated = false;
     this.#notifyPresence();
     this.#notifyLocations();
+    this.#notifyResourcePresence();
     this.#notifyAwareness();
     this.#notifyConflict();
     this.#setState("Disconnected");
@@ -582,6 +651,8 @@ export class CollaborationRealtimeClient {
     this.#awarenessListeners.clear();
     this.#changeListeners.clear();
     this.#conflictListeners.clear();
+    this.#resourcePresenceListeners.clear();
+    this.#teamPulseOpenListeners.clear();
     this.#reloadHandlers.clear();
     await this.stop();
   }
@@ -599,9 +670,13 @@ export class CollaborationRealtimeClient {
     this.#awarenessListeners.clear();
     this.#changeListeners.clear();
     this.#conflictListeners.clear();
+    this.#resourcePresenceListeners.clear();
+    this.#teamPulseOpenListeners.clear();
     this.#reloadHandlers.clear();
     this.#users.clear();
     this.#locations.clear();
+    this.#resourcePresenceIndex = createEmptyResourcePresenceIndex();
+    this.#teamPulseFocusKey = undefined;
     this.#currentResourceKey = undefined;
     this.#currentResourceLabel = undefined;
     this.#currentResourceActivity = "Viewing";
@@ -710,6 +785,8 @@ export class CollaborationRealtimeClient {
         this.#stopHeartbeat();
         this.#users.clear();
         this.#locations.clear();
+        this.#resourcePresenceIndex = createEmptyResourcePresenceIndex();
+        this.#teamPulseFocusKey = undefined;
         this.#currentResourceKey = undefined;
         this.#currentResourceActivity = "Viewing";
         this.#currentResourceCollaborators = [];
@@ -718,6 +795,7 @@ export class CollaborationRealtimeClient {
         this.#presenceHydrated = false;
         this.#notifyPresence();
         this.#notifyLocations();
+        this.#notifyResourcePresence();
         this.#notifyAwareness();
         this.#notifyConflict();
         this.#setState("Disconnected");
@@ -870,7 +948,18 @@ export class CollaborationRealtimeClient {
         this.#locations.set(user.userKey, formatLocation(label, "Viewing"));
       }
     }
+    this.#resourcePresenceIndex = upsertResourceUsers(
+      this.#resourcePresenceIndex,
+      snapshot.resource,
+      (snapshot.users ?? []).map((u) => ({
+        userKey: u.userKey,
+        displayName: u.displayName,
+        sessionCount: u.sessionCount,
+        activity: "Viewing" as const,
+      })),
+    );
     this.#notifyLocations();
+    this.#notifyResourcePresence();
   }
 
   #applyResourceChange(change: ResourcePresenceChangeDto): void {
@@ -893,7 +982,18 @@ export class CollaborationRealtimeClient {
     } else {
       this.#locations.set(change.user.userKey, formatLocation(label, "Viewing"));
     }
+    this.#resourcePresenceIndex = upsertResourceUsers(
+      this.#resourcePresenceIndex,
+      change.resource,
+      (change.usersOnResource ?? []).map((u) => ({
+        userKey: u.userKey,
+        displayName: u.displayName,
+        sessionCount: u.sessionCount,
+        activity: "Viewing" as const,
+      })),
+    );
     this.#notifyLocations();
+    this.#notifyResourcePresence();
   }
 
   #applyAwarenessSnapshot(snapshot: ResourceAwarenessSnapshotDto): void {
@@ -913,6 +1013,12 @@ export class CollaborationRealtimeClient {
       );
     }
 
+    this.#resourcePresenceIndex = upsertResourceUsers(
+      this.#resourcePresenceIndex,
+      snapshot.resource,
+      collaborators,
+    );
+
     if (
       this.#currentResourceKey &&
       snapshot.resource.resourceKey.toLowerCase() === this.#currentResourceKey.toLowerCase()
@@ -923,6 +1029,7 @@ export class CollaborationRealtimeClient {
     }
 
     this.#notifyLocations();
+    this.#notifyResourcePresence();
   }
 
   #applyActivityChange(change: ResourceActivityChangeDto): void {
@@ -963,6 +1070,12 @@ export class CollaborationRealtimeClient {
       }
     }
 
+    this.#resourcePresenceIndex = upsertResourceUsers(
+      this.#resourcePresenceIndex,
+      change.resource,
+      collaborators,
+    );
+
     if (
       this.#currentResourceKey &&
       change.resource.resourceKey.toLowerCase() === this.#currentResourceKey.toLowerCase()
@@ -972,6 +1085,7 @@ export class CollaborationRealtimeClient {
     }
 
     this.#notifyLocations();
+    this.#notifyResourcePresence();
   }
 
   #applyChangeNotification(dto: ChangeNotificationDto): void {
@@ -1016,6 +1130,12 @@ export class CollaborationRealtimeClient {
   #notifyLocations(): void {
     for (const listener of this.#locationListeners) {
       listener(this.#locations);
+    }
+  }
+
+  #notifyResourcePresence(): void {
+    for (const listener of this.#resourcePresenceListeners) {
+      listener(this.#resourcePresenceIndex);
     }
   }
 

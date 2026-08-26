@@ -59,9 +59,12 @@ COL-14 gate: full ecosystem regression, both Umbraco major versions, security/pr
 - Unique online user count badge; initializing loader before first snapshot
 - Team Pulse via `uui-popover-container` / `umb-popover-layout` (focus/Escape owned by Umbraco)
 - Current resource section first; team list aggregates multi-location without session ids
+- Team Pulse accepts optional `focusResourceKey` / `requestOpenTeamPulse` (same surface; no second dialog)
+- Central `resourcePresenceIndex` unique-user-per-resource helpers (tabs do not inflate counts)
 - Conflict Review latest / Dismiss; dismiss does not clear ConflictRisk/baseline
 - Change notifications use native notification peeks
 - Transport degraded states subtle; Umbraco remains usable when Collaboration disconnects
+- **Live tree presence:** deferred — no DOM/treeItem replacement; document limitation in ARCHITECTURE.md
 - Frontend check/test/build; U17+U18 visual Header App / Team Pulse proof when host available
 
 ## COL-06 minimum coverage

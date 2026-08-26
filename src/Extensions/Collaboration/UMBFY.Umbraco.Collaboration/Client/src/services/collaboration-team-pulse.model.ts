@@ -43,6 +43,8 @@ export interface TeamPulseViewModel {
   presenceStatusLabel: string;
   /** True while waiting on the first presence snapshot. */
   isInitializing: boolean;
+  /** When set, Team Pulse is filtered to one resource (future tree indicator click). */
+  isResourceFiltered: boolean;
   currentResourceKey?: string;
   currentResourceLabel?: string;
   currentResourceRows: TeamPulseUserRow[];
@@ -205,6 +207,10 @@ export function buildTeamPulseViewModel(input: {
   conflictMessage?: string;
   currentResourceWarning?: string;
   selfUserKey?: string;
+  /** Filter Team Pulse to this resource key (`content:<guid>` / `media:<guid>`). */
+  focusResourceKey?: string;
+  focusResourceLabel?: string;
+  focusCollaborators?: readonly ResourceCollaborator[];
 }): TeamPulseViewModel {
   const onlineUsers = input.users.filter(
     (u) => u.status === "Online" || u.status === "Away",
@@ -217,11 +223,24 @@ export function buildTeamPulseViewModel(input: {
     currentResourceWarning: Boolean(input.currentResourceWarning),
   });
 
-  const currentResourceRows = input.currentResourceKey
-    ? buildCurrentResourceRows(input.collaborators, input.selfUserKey)
+  const isResourceFiltered = Boolean(input.focusResourceKey);
+  const resourceKey = isResourceFiltered
+    ? input.focusResourceKey
+    : input.currentResourceKey;
+  const resourceLabel = isResourceFiltered
+    ? input.focusResourceLabel || input.focusResourceKey
+    : input.currentResourceLabel;
+  const resourceCollaborators = isResourceFiltered
+    ? (input.focusCollaborators ?? [])
+    : input.collaborators;
+
+  const currentResourceRows = resourceKey
+    ? buildCurrentResourceRows(resourceCollaborators, input.selfUserKey)
     : [];
 
-  const teamRows = buildTeamRows(onlineUsers, input.locations);
+  const teamRows = isResourceFiltered
+    ? []
+    : buildTeamRows(onlineUsers, input.locations);
 
   let emptyTeamMessage: string | undefined;
   let emptyResourceMessage: string | undefined;
@@ -243,6 +262,8 @@ export function buildTeamPulseViewModel(input: {
   } else if (input.transportState === "Reconnecting") {
     presenceStatusLabel = formatOnlineCount(onlineCount) + " online";
     connectionMessage = "Reconnecting to Collaboration…";
+  } else if (isResourceFiltered) {
+    presenceStatusLabel = resourceLabel || "Resource";
   } else {
     presenceStatusLabel = formatOnlineCount(onlineCount) + " online";
     if (onlineCount === 0) {
@@ -250,10 +271,12 @@ export function buildTeamPulseViewModel(input: {
     }
   }
 
-  if (!input.currentResourceKey) {
+  if (!resourceKey) {
     emptyResourceMessage = "Open Content or Media to see who's working there.";
   } else if (currentResourceRows.length === 0) {
-    emptyResourceMessage = "No one else is on this page right now.";
+    emptyResourceMessage = isResourceFiltered
+      ? "No collaborators on this item right now."
+      : "No one else is on this page right now.";
   }
 
   const accessibleLabel =
@@ -263,7 +286,9 @@ export function buildTeamPulseViewModel(input: {
         ? "Collaboration — reconnecting"
         : attention === "conflict"
           ? `Collaboration — ${onlineCountLabel} online, conflict risk`
-          : `Collaboration — ${onlineCountLabel} users online`;
+          : isResourceFiltered
+            ? `Collaboration — ${resourceLabel || "resource"}`
+            : `Collaboration — ${onlineCountLabel} users online`;
 
   return {
     onlineCount,
@@ -274,8 +299,9 @@ export function buildTeamPulseViewModel(input: {
     presenceReady: input.presenceReady,
     presenceStatusLabel: presenceStatusLabel ?? formatOnlineCount(onlineCount) + " online",
     isInitializing: initializing,
-    currentResourceKey: input.currentResourceKey,
-    currentResourceLabel: input.currentResourceLabel,
+    isResourceFiltered,
+    currentResourceKey: resourceKey,
+    currentResourceLabel: resourceLabel,
     currentResourceRows,
     teamRows,
     conflict: input.conflict,

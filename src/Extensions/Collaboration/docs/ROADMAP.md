@@ -113,9 +113,9 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Scope:** Header/sidebar presence UI, resource indicators, design system alignment.
 
-**Non-goals:** Analytics dashboard, employee monitoring features.
+**Non-goals:** Analytics dashboard, employee monitoring features; **Live Content/Media tree node decoration** (deferred — no stable public U17+U18 tree decoration API; see ARCHITECTURE.md).
 
-**Status:** Implemented on `feature/collaboration-col-07-team-pulse-ux`.
+**Status:** Implemented on `feature/collaboration-col-07-team-pulse-ux` (Header App + Team Pulse + workspace awareness). Tree Presence is the first UX follow-up when Umbraco adds a supported decoration surface.
 
 ---
 

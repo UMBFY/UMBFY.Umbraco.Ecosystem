@@ -9,6 +9,8 @@
 - Conflict Review latest / Dismiss actions in Team Pulse (dismiss does not clear baseline).
 - Quiet reconnect after failed initial hub connect; unavailable vs connecting status copy.
 - Umbraco 18 resource lookup via `IContentServiceBase<T>.GetById(Guid)` (avoids MissingMethodException).
+- Central resource presence index + `requestOpenTeamPulse({ resourceKey })` for filtered Team Pulse (future tree-ready).
+- Live Content/Media **tree** presence indicators deferred: no stable public U17+U18 decoration API without replacing official `treeItem` or DOM patching (see ARCHITECTURE.md).
 - COL-06 session-scoped Conflict Guard with opaque `ResourceRevision` tokens.
 - `IConflictDetectionService` + Umbraco `VersionId` revision resolver (content/media).
 - Conflict states `None` / `RemoteChangeAvailable` / `ConflictRisk`; baseline captured on resource entry.

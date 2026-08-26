@@ -170,3 +170,20 @@ Header App (UmbHeaderAppButtonElement + icon-users)
 - Change peeks remain on native `UMB_NOTIFICATION_CONTEXT`.
 - Consumes existing COL-01..06 client services — no duplicate stores.
 - U18 resource GUID lookup uses `IContentServiceBase<T>.GetById(Guid)` (U18 removed Guid overloads from `IContentService`/`IMediaService`).
+- Central `resourcePresenceIndex` (unique users per `content|media:<guid>`) feeds Team Pulse resource filter and is ready for a future tree indicator.
+- `requestOpenTeamPulse({ resourceKey })` opens the same Team Pulse surface filtered to one resource.
+
+### Live Tree Presence — DEFERRED (U17.6.2 + U18.1.1)
+
+Inspected public backoffice extension surfaces on both majors. **No stable, supported, cross-version API can decorate Content/Media tree rows with a live interactive presence indicator** without replacing or monkey-patching Umbraco’s tree items.
+
+| Candidate | U17 | U18 | Why insufficient for COL-07 tree UX |
+| --- | --- | --- | --- |
+| `treeItem` (`forEntityTypes`) | yes | yes | Resolver takes **first** matching manifest only (`umb-tree-item` TODO). A package `treeItem` for `document`/`media` **replaces** `Umb.TreeItem.Document` / Media — not decoration. Would require forking the whole official item (navigation, draft, collections, flags). |
+| `entitySign` + server `flags` | yes | yes | Driven by **static server entity flags** (e.g. pending changes), rendered as small **icon overlays** with `pointer-events: none`. Not live SignalR state, not a count beside the label, not clickable to open Team Pulse, not keyboard-activatable as a separate control. |
+| `entityAction` / `treeAction` | yes | yes | Actions menus / tree chrome — not an inline presence badge beside the node label. |
+| DOM injection / MutationObserver | n/a | n/a | **Forbidden** for COL-07. |
+
+**Production UX for COL-07 remains:** Header App + Team Pulse + workspace resource/editing/conflict awareness.
+
+**Follow-up:** ship Live Tree Presence when Umbraco exposes a supported tree-item decoration/slot (or multi-`treeItem` composition) on both supported majors — consuming `resourcePresenceIndex` + `requestOpenTeamPulse` without DOM patching.
