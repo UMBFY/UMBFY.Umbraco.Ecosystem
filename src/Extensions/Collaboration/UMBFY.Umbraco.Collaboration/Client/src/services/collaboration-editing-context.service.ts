@@ -328,7 +328,7 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
         this.#warnedForResourceKey = undefined;
         this.#latestData = undefined;
         this.#latestPersisted = undefined;
-        this.#latestIsNew = undefined;
+        // Keep last known isNew — workspace may not re-emit on sibling navigation.
         this.#tracker.reset(next);
         void this.#setActivity("Viewing");
       }
