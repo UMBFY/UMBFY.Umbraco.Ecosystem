@@ -65,6 +65,26 @@ export type ResourceAwarenessListener = (
   collaborators: readonly ResourceCollaborator[],
 ) => void;
 
+export type CollaborationChangeType = "Saved" | "Published";
+
+export interface CollaborationChangeNotification {
+  eventId: string;
+  resourceKey: string;
+  resourceType: string;
+  resourceId: string;
+  displayName: string;
+  changeType: CollaborationChangeType;
+  actorKind: "User" | "System";
+  actorKey?: string;
+  actorDisplayName: string;
+  occurredAt: string;
+  culture?: string;
+}
+
+export type ChangeNotificationListener = (
+  notification: CollaborationChangeNotification,
+) => void;
+
 export const COLLABORATION_HUB_PATH = "/umbraco/collaborationHub";
 
 /** Matches server PresenceOptions.HeartbeatInterval default. */
@@ -143,6 +163,19 @@ interface ResourceActivityChangeDto {
   collaborators: ResourceCollaboratorDto[];
 }
 
+interface ChangeNotificationDto {
+  eventId: string;
+  resource: ResourcePresenceDto;
+  changeType: string;
+  actor: {
+    kind: string;
+    actorKey?: string;
+    displayName: string;
+  };
+  occurredAt: string;
+  culture?: string;
+}
+
 /**
  * Shared transport client. Prevents duplicate connections from repeated
  * initialization while allowing explicit start/stop and disposal.
@@ -155,6 +188,7 @@ export class CollaborationRealtimeClient {
   #presenceListeners = new Set<PresenceUsersListener>();
   #locationListeners = new Set<PresenceLocationsListener>();
   #awarenessListeners = new Set<ResourceAwarenessListener>();
+  #changeListeners = new Set<ChangeNotificationListener>();
   #disposed = false;
   #heartbeatTimer?: ReturnType<typeof setInterval>;
   #users = new Map<string, PresenceUser>();
@@ -205,6 +239,11 @@ export class CollaborationRealtimeClient {
     this.#awarenessListeners.add(listener);
     listener(this.#currentResourceCollaborators);
     return () => this.#awarenessListeners.delete(listener);
+  }
+
+  onChangeNotification(listener: ChangeNotificationListener): () => void {
+    this.#changeListeners.add(listener);
+    return () => this.#changeListeners.delete(listener);
   }
 
   get presenceLocations(): PresenceLocationMap {
@@ -374,6 +413,7 @@ export class CollaborationRealtimeClient {
     this.#presenceListeners.clear();
     this.#locationListeners.clear();
     this.#awarenessListeners.clear();
+    this.#changeListeners.clear();
     await this.stop();
   }
 
@@ -388,6 +428,7 @@ export class CollaborationRealtimeClient {
     this.#presenceListeners.clear();
     this.#locationListeners.clear();
     this.#awarenessListeners.clear();
+    this.#changeListeners.clear();
     this.#users.clear();
     this.#locations.clear();
     this.#currentResourceKey = undefined;
@@ -445,6 +486,9 @@ export class CollaborationRealtimeClient {
     });
     connection.on("ResourceAwarenessSnapshot", (snapshot: ResourceAwarenessSnapshotDto) => {
       this.#applyAwarenessSnapshot(snapshot);
+    });
+    connection.on("ChangeNotificationReceived", (dto: ChangeNotificationDto) => {
+      this.#applyChangeNotification(dto);
     });
 
     connection.onreconnecting(() => {
@@ -711,6 +755,17 @@ export class CollaborationRealtimeClient {
     this.#notifyLocations();
   }
 
+  #applyChangeNotification(dto: ChangeNotificationDto): void {
+    const mapped = mapChangeNotification(dto);
+    if (!mapped) {
+      return;
+    }
+
+    for (const listener of this.#changeListeners) {
+      listener(mapped);
+    }
+  }
+
   #notifyPresence(): void {
     const users = this.onlineUsers;
     for (const listener of this.#presenceListeners) {
@@ -791,6 +846,59 @@ function formatLocation(label: string, activity: ResourceActivity): string {
         ? "Editing"
         : "Viewing";
   return `${label} · ${activityLabel}`;
+}
+
+function mapChangeNotification(
+  dto: ChangeNotificationDto,
+): CollaborationChangeNotification | undefined {
+  if (!dto?.eventId || !dto.resource?.resourceKey) {
+    return undefined;
+  }
+
+  const changeType =
+    dto.changeType === "Published" ? "Published" : dto.changeType === "Saved" ? "Saved" : undefined;
+  if (!changeType) {
+    return undefined;
+  }
+
+  return {
+    eventId: dto.eventId,
+    resourceKey: dto.resource.resourceKey,
+    resourceType: dto.resource.resourceType,
+    resourceId: dto.resource.resourceId,
+    displayName: dto.resource.displayName || dto.resource.resourceKey,
+    changeType,
+    actorKind: dto.actor?.kind === "User" ? "User" : "System",
+    actorKey: dto.actor?.actorKey,
+    actorDisplayName: dto.actor?.displayName || "System",
+    occurredAt: dto.occurredAt,
+    culture: dto.culture,
+  };
+}
+
+export function formatChangeNotificationMessage(
+  notification: CollaborationChangeNotification,
+): string {
+  const verb = notification.changeType === "Published" ? "published" : "saved";
+  return `${notification.displayName} was ${verb} by ${notification.actorDisplayName}.`;
+}
+
+/** Cross-tab dedupe so one user-facing toast is shown per event id. */
+export function claimChangeNotificationPresentation(eventId: string): boolean {
+  if (typeof localStorage === "undefined") {
+    return true;
+  }
+
+  const key = `umbfy.collaboration.change.${eventId}`;
+  try {
+    if (localStorage.getItem(key)) {
+      return false;
+    }
+    localStorage.setItem(key, String(Date.now()));
+    return true;
+  } catch {
+    return true;
+  }
 }
 
 export const collaborationRealtimeClient = new CollaborationRealtimeClient();

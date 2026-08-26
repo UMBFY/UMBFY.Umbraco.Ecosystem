@@ -152,3 +152,43 @@ public sealed class NullEditingAwarenessChangePublisher : IEditingAwarenessChang
     public Task PublishChangeAsync(ResourceActivityChange change, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 }
+
+public sealed class SignalRChangeNotificationPublisher : IChangeNotificationPublisher
+{
+    public const string ChangeNotificationReceivedMethod = "ChangeNotificationReceived";
+
+    private readonly IHubContext<CollaborationHub> _hubContext;
+
+    public SignalRChangeNotificationPublisher(IHubContext<CollaborationHub> hubContext)
+    {
+        _hubContext = hubContext ?? throw new ArgumentNullException(nameof(hubContext));
+    }
+
+    public Task PublishToConnectionsAsync(
+        IReadOnlyList<string> connectionIds,
+        CollaborationChangeNotification notification,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connectionIds);
+        ArgumentNullException.ThrowIfNull(notification);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (connectionIds.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        ChangeNotificationDto dto = ChangeNotificationDto.From(notification);
+        return _hubContext.Clients.Clients(connectionIds)
+            .SendAsync(ChangeNotificationReceivedMethod, dto, cancellationToken);
+    }
+}
+
+public sealed class NullChangeNotificationPublisher : IChangeNotificationPublisher
+{
+    public Task PublishToConnectionsAsync(
+        IReadOnlyList<string> connectionIds,
+        CollaborationChangeNotification notification,
+        CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+}

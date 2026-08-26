@@ -91,6 +91,8 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Exit gate:** Subscribed clients receive ephemeral change notifications.
 
+**Status:** Implemented on `feature/collaboration-col-05-change-notifications`.
+
 ---
 
 ## COL-06 Conflict Guard
