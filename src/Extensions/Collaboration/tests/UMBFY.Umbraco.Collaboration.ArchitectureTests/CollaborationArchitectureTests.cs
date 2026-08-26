@@ -54,8 +54,25 @@ public sealed class CollaborationArchitectureTests
             .ResideInNamespace("UMBFY.Umbraco.Collaboration.Contracts")
             .Or()
             .ResideInNamespace("UMBFY.Umbraco.Collaboration.Changes")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Conflicts")
             .ShouldNot()
             .HaveDependencyOnAny("Microsoft.AspNetCore.SignalR", "Microsoft.AspNetCore.Http.Connections")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Conflicts_MustNotDependOnUmbraco()
+    {
+        TestResult result = Types.InAssembly(typeof(CollaborationResource).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Conflicts")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Domain")
+            .ShouldNot()
+            .HaveDependencyOnAny("Umbraco.Cms", "UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
@@ -69,6 +86,8 @@ public sealed class CollaborationArchitectureTests
             .ResideInNamespace("UMBFY.Umbraco.Collaboration.Presence")
             .Or()
             .ResideInNamespace("UMBFY.Umbraco.Collaboration.Contracts")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Conflicts")
             .ShouldNot()
             .HaveDependencyOnAny("StackExchange.Redis", "Microsoft.Extensions.Caching.StackExchangeRedis")
             .GetResult();

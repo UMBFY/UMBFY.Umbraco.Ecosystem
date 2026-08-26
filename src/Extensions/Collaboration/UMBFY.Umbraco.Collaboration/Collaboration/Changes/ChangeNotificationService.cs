@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Domain;
 using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Resources;
 
@@ -14,6 +15,8 @@ public sealed class ChangeNotificationService : IChangeNotificationService
     private readonly IPresenceStore _store;
     private readonly IChangeNotificationPublisher _publisher;
     private readonly IChangeNotificationCoalescer _coalescer;
+    private readonly IConflictDetectionService _conflicts;
+    private readonly IConflictChangePublisher _conflictPublisher;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ChangeNotificationService> _logger;
@@ -22,6 +25,8 @@ public sealed class ChangeNotificationService : IChangeNotificationService
         IPresenceStore store,
         IChangeNotificationPublisher publisher,
         IChangeNotificationCoalescer coalescer,
+        IConflictDetectionService conflicts,
+        IConflictChangePublisher conflictPublisher,
         IHttpContextAccessor httpContextAccessor,
         ILogger<ChangeNotificationService> logger,
         TimeProvider? timeProvider = null)
@@ -29,6 +34,8 @@ public sealed class ChangeNotificationService : IChangeNotificationService
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
         _coalescer = coalescer ?? throw new ArgumentNullException(nameof(coalescer));
+        _conflicts = conflicts ?? throw new ArgumentNullException(nameof(conflicts));
+        _conflictPublisher = conflictPublisher ?? throw new ArgumentNullException(nameof(conflictPublisher));
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -40,6 +47,7 @@ public sealed class ChangeNotificationService : IChangeNotificationService
         string? displayName,
         CollaborationChangeActor actor,
         string? culture = null,
+        ResourceRevision? revision = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(resource);
@@ -56,7 +64,7 @@ public sealed class ChangeNotificationService : IChangeNotificationService
         if (changeType == CollaborationChangeType.Published)
         {
             _coalescer.NotePublished(resolved.ResourceKey);
-            await DeliverAsync(resolved, changeType, actor, culture, cancellationToken).ConfigureAwait(false);
+            await DeliverAsync(resolved, changeType, actor, culture, revision, cancellationToken).ConfigureAwait(false);
             await _coalescer.FlushDeferredAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -66,6 +74,7 @@ public sealed class ChangeNotificationService : IChangeNotificationService
         if (_httpContextAccessor.HttpContext is not null)
         {
             string resourceKey = resolved.ResourceKey;
+            ResourceRevision? capturedRevision = revision;
             _coalescer.ScheduleSaved(ct =>
             {
                 if (_coalescer.WasPublishedInRequest(resourceKey))
@@ -73,12 +82,18 @@ public sealed class ChangeNotificationService : IChangeNotificationService
                     return Task.CompletedTask;
                 }
 
-                return DeliverAsync(resolved, CollaborationChangeType.Saved, actor, culture, ct);
+                return DeliverAsync(
+                    resolved,
+                    CollaborationChangeType.Saved,
+                    actor,
+                    culture,
+                    capturedRevision,
+                    ct);
             });
             return;
         }
 
-        await DeliverAsync(resolved, CollaborationChangeType.Saved, actor, culture, cancellationToken)
+        await DeliverAsync(resolved, CollaborationChangeType.Saved, actor, culture, revision, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -87,10 +102,22 @@ public sealed class ChangeNotificationService : IChangeNotificationService
         CollaborationChangeType changeType,
         CollaborationChangeActor actor,
         string? culture,
+        ResourceRevision? revision,
         CancellationToken cancellationToken)
     {
         try
         {
+            // Conflict evaluation includes the actor's other tabs even when toast is suppressed.
+            IReadOnlyList<SessionConflictChange> conflictChanges = await _conflicts
+                .EvaluateRemoteChangeAsync(resource.Resource, revision, cancellationToken)
+                .ConfigureAwait(false);
+            if (conflictChanges.Count > 0)
+            {
+                await _conflictPublisher
+                    .PublishChangesAsync(conflictChanges, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
             IReadOnlyList<PresenceSession> sessions = await _store
                 .GetSessionsForResourceAsync(resource.ResourceKey, cancellationToken)
                 .ConfigureAwait(false);
@@ -113,7 +140,8 @@ public sealed class ChangeNotificationService : IChangeNotificationService
                 ChangeType: changeType,
                 Actor: actor,
                 OccurredAt: _timeProvider.GetUtcNow(),
-                Culture: string.IsNullOrWhiteSpace(culture) ? null : culture.Trim());
+                Culture: string.IsNullOrWhiteSpace(culture) ? null : culture.Trim(),
+                Revision: revision?.Value);
 
             await _publisher
                 .PublishToConnectionsAsync(connectionIds, notification, cancellationToken)

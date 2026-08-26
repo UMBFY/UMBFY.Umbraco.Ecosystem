@@ -1,8 +1,10 @@
 import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { CollaborationConflictGuard } from "../services/collaboration-conflict.service.js";
 import { CollaborationEditingContextService } from "../services/collaboration-editing-context.service.js";
 import {
   collaborationRealtimeClient,
+  type CollaborationConflictInfo,
   type PresenceLocationMap,
   type PresenceUser,
   type ResourceCollaborator,
@@ -18,6 +20,9 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
 
   @state()
   private _warning?: string;
+
+  @state()
+  private _conflict?: CollaborationConflictInfo;
 
   @state()
   private _open = false;
@@ -38,6 +43,9 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
           collaborators as ResourceCollaborator[],
         );
       }),
+      collaborationRealtimeClient.onConflictStateChange((conflict) => {
+        this._conflict = conflict;
+      }),
     );
   }
 
@@ -53,21 +61,39 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
     this._open = !this._open;
   };
 
+  #dismissConflict = (): void => {
+    collaborationRealtimeClient.dismissConflictUi();
+  };
+
+  #conflictMessage(): string | undefined {
+    return CollaborationConflictGuard.buildMessage(this._conflict);
+  }
+
   render() {
     const count = this._users.length;
+    const conflictMessage = this.#conflictMessage();
+    const title = conflictMessage ?? this._warning ?? "Online collaborators";
     return html`
       <button
         type="button"
         class="trigger"
-        title=${this._warning ?? "Online collaborators"}
+        title=${title}
         @click=${this.#toggleList}
         aria-expanded=${this._open ? "true" : "false"}>
-        👥 ${count}
+        👥 ${count}${conflictMessage ? " ⚠" : ""}
       </button>
       ${this._open
         ? html`
             <div class="panel" role="dialog" aria-label="Online collaborators">
               <div class="heading">Online</div>
+              ${conflictMessage
+                ? html`<div class="conflict" role="alert">
+                    <div>${conflictMessage}</div>
+                    <button type="button" class="dismiss" @click=${this.#dismissConflict}>
+                      Dismiss
+                    </button>
+                  </div>`
+                : null}
               ${this._warning
                 ? html`<div class="warning" role="status">${this._warning}</div>`
                 : null}
@@ -129,10 +155,28 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
       margin-bottom: 0.35rem;
     }
 
-    .warning {
+    .warning,
+    .conflict {
       margin-bottom: 0.45rem;
       font-size: var(--uui-font-size-2, 0.85rem);
       opacity: 0.9;
+    }
+
+    .conflict {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .dismiss {
+      align-self: flex-start;
+      border: 1px solid var(--uui-color-border, #d8d8d8);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: var(--uui-font-size-2, 0.85rem);
+      cursor: pointer;
+      padding: 0.15rem 0.4rem;
     }
 
     .list {

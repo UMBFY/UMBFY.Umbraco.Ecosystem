@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Collaboration.Changes;
 using UMBFY.Umbraco.Collaboration.Configuration;
+using UMBFY.Umbraco.Collaboration.Conflicts;
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Domain;
 using UMBFY.Umbraco.Collaboration.Presence;
@@ -25,7 +26,9 @@ public sealed class ChangeNotificationServiceTests
         RecordingPublisher Publisher,
         ChangeNotificationCoalescer Coalescer,
         HttpContextAccessor Http,
-        DefaultHttpContext HttpContext) CreateSut(bool withHttpContext)
+        DefaultHttpContext HttpContext,
+        ConflictDetectionService Conflicts,
+        MutableRevisionResolver Revisions) CreateSut(bool withHttpContext)
     {
         PresenceOptions options = new();
         ManualTimeProvider time = new(Start);
@@ -41,15 +44,24 @@ public sealed class ChangeNotificationServiceTests
             http.HttpContext = httpContext;
         }
 
+        MutableRevisionResolver revisions = new("125");
+        ConflictDetectionService conflicts = new(
+            store,
+            revisions,
+            NullLogger<ConflictDetectionService>.Instance,
+            time);
+        RecordingConflictPublisher conflictPublisher = new();
         ChangeNotificationCoalescer coalescer = new(http, NullLogger<ChangeNotificationCoalescer>.Instance);
         ChangeNotificationService changes = new(
             store,
             publisher,
             coalescer,
+            conflicts,
+            conflictPublisher,
             http,
             NullLogger<ChangeNotificationService>.Instance,
             time);
-        return (presence, resources, changes, publisher, coalescer, http, httpContext);
+        return (presence, resources, changes, publisher, coalescer, http, httpContext, conflicts, revisions);
     }
 
     private static CollaborationConnectionContext Conn(string connectionId, string userKey, string name) =>
@@ -75,7 +87,7 @@ public sealed class ChangeNotificationServiceTests
     [Fact]
     public async Task Content_Saved_Notifies_Relevant_Collaborators_Only_And_Excludes_Actor()
     {
-        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _) = CreateSut(withHttpContext: false);
+        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _, _, _) = CreateSut(withHttpContext: false);
         await presence.RegisterSessionAsync(Conn("sarah", "u-sarah", "Sarah"));
         await presence.RegisterSessionAsync(Conn("ahmed", "u-ahmed", "Ahmed"));
         await presence.RegisterSessionAsync(Conn("john", "u-john", "John"));
@@ -100,7 +112,7 @@ public sealed class ChangeNotificationServiceTests
     [Fact]
     public async Task Content_Published_Suppresses_Paired_Saved_On_Http_Request()
     {
-        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, DefaultHttpContext httpContext) =
+        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, DefaultHttpContext httpContext, _, _) =
             CreateSut(withHttpContext: true);
         await presence.RegisterSessionAsync(Conn("sarah", "u-sarah", "Sarah"));
         await resources.SetSessionResourceAsync("sarah", ContentClaim());
@@ -116,7 +128,7 @@ public sealed class ChangeNotificationServiceTests
     [Fact]
     public async Task Explicit_Save_Emits_Saved_Once()
     {
-        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _) =
+        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _, _, _) =
             CreateSut(withHttpContext: false);
         await presence.RegisterSessionAsync(Conn("sarah", "u-sarah", "Sarah"));
         await resources.SetSessionResourceAsync("sarah", ContentClaim());
@@ -131,7 +143,7 @@ public sealed class ChangeNotificationServiceTests
     [Fact]
     public async Task Media_Saved_Uses_Media_Resource_Key()
     {
-        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _) =
+        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _, _, _) =
             CreateSut(withHttpContext: false);
         await presence.RegisterSessionAsync(Conn("sarah", "u-sarah", "Sarah"));
         await resources.SetSessionResourceAsync("sarah", MediaClaim());
@@ -150,7 +162,7 @@ public sealed class ChangeNotificationServiceTests
     [Fact]
     public async Task System_Actor_Does_Not_Throw_And_Is_Not_Fabricated_As_User()
     {
-        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _) =
+        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _, _, _) =
             CreateSut(withHttpContext: false);
         await presence.RegisterSessionAsync(Conn("sarah", "u-sarah", "Sarah"));
         await resources.SetSessionResourceAsync("sarah", ContentClaim());
@@ -171,7 +183,7 @@ public sealed class ChangeNotificationServiceTests
     [Fact]
     public async Task Actor_Other_Tabs_Are_Excluded_From_Self_Notification()
     {
-        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _) =
+        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _, _, _) =
             CreateSut(withHttpContext: false);
         await presence.RegisterSessionAsync(Conn("john-a", "u-john", "John"));
         await presence.RegisterSessionAsync(Conn("john-b", "u-john", "John"));
@@ -188,7 +200,7 @@ public sealed class ChangeNotificationServiceTests
     [Fact]
     public async Task Recipient_With_Two_Tabs_Receives_Same_Event_On_Both_Connections()
     {
-        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _) =
+        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, _, _, _, _) =
             CreateSut(withHttpContext: false);
         await presence.RegisterSessionAsync(Conn("sarah-a", "u-sarah", "Sarah"));
         await presence.RegisterSessionAsync(Conn("sarah-b", "u-sarah", "Sarah"));
@@ -207,7 +219,7 @@ public sealed class ChangeNotificationServiceTests
     [Fact]
     public async Task Collaborator_With_UnsavedChanges_Still_Receives_Remote_Change()
     {
-        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, HttpContextAccessor _, DefaultHttpContext _) =
+        (PresenceService presence, ResourcePresenceService resources, ChangeNotificationService changes, RecordingPublisher publisher, _, HttpContextAccessor _, DefaultHttpContext _, _, _) =
             CreateSut(withHttpContext: false);
         InMemoryPresenceStore store = new();
         // Re-create with access to store for activity assertion
@@ -220,7 +232,9 @@ public sealed class ChangeNotificationServiceTests
         publisher = new();
         HttpContextAccessor http = new();
         ChangeNotificationCoalescer coalescer = new(http, NullLogger<ChangeNotificationCoalescer>.Instance);
-        changes = new(store, publisher, coalescer, http, NullLogger<ChangeNotificationService>.Instance, time);
+        MutableRevisionResolver revisions = new("125");
+        ConflictDetectionService conflicts = new(store, revisions, NullLogger<ConflictDetectionService>.Instance, time);
+        changes = new(store, publisher, coalescer, conflicts, new RecordingConflictPublisher(), http, NullLogger<ChangeNotificationService>.Instance, time);
 
         await presence.RegisterSessionAsync(Conn("sarah", "u-sarah", "Sarah"));
         await resources.SetSessionResourceAsync("sarah", ContentClaim());
@@ -246,10 +260,18 @@ public sealed class ChangeNotificationServiceTests
         ResourcePresenceService resources = new(store, resolver, time);
         HttpContextAccessor http = new();
         ChangeNotificationCoalescer coalescer = new(http, NullLogger<ChangeNotificationCoalescer>.Instance);
+        MutableRevisionResolver revisions = new("125");
+        ConflictDetectionService conflicts = new(
+            store,
+            revisions,
+            NullLogger<ConflictDetectionService>.Instance,
+            time);
         ChangeNotificationService changes = new(
             store,
             new ThrowingPublisher(),
             coalescer,
+            conflicts,
+            new RecordingConflictPublisher(),
             http,
             NullLogger<ChangeNotificationService>.Instance,
             time);
@@ -318,5 +340,39 @@ public sealed class ChangeNotificationServiceTests
             CollaborationChangeNotification notification,
             CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("boom");
+    }
+
+    private sealed class RecordingConflictPublisher : IConflictChangePublisher
+    {
+        public List<SessionConflictChange> Changes { get; } = new();
+
+        public Task PublishToConnectionAsync(
+            string connectionId,
+            SessionConflictState state,
+            CancellationToken cancellationToken = default)
+        {
+            Changes.Add(new SessionConflictChange(connectionId, state));
+            return Task.CompletedTask;
+        }
+
+        public Task PublishChangesAsync(
+            IReadOnlyList<SessionConflictChange> changes,
+            CancellationToken cancellationToken = default)
+        {
+            Changes.AddRange(changes);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class MutableRevisionResolver : ICollaborationResourceRevisionResolver
+    {
+        public MutableRevisionResolver(string initial) => Current = ResourceRevision.Create(initial);
+
+        public ResourceRevision? Current { get; set; }
+
+        public Task<ResourceRevision?> TryResolveAsync(
+            CollaborationResource resource,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Current);
     }
 }

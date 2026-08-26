@@ -138,3 +138,20 @@ Umbraco ContentSaved / ContentPublished / MediaSaved
 - Incoming remote change does not clear COL-04 dirty state or auto-reload.
 - Handler/publisher failures are logged and never fail Umbraco save/publish.
 - Deeper resource visibility hardening remains COL-09.
+
+## COL-06 Conflict Guard
+
+```text
+session BaselineRevision + ConflictState
+    → IConflictDetectionService
+    → ICollaborationResourceRevisionResolver (Umbraco VersionId adapter)
+    → ConflictStateChanged (per connection)
+```
+
+- Opaque `ResourceRevision` tokens (equality only). Server captures baseline on resource entry; browser cannot forge baseline/revision.
+- States: `None` | `RemoteChangeAvailable` | `ConflictRisk`. Session-scoped (multi-tab independent).
+- COL-05 Saved/Published evaluate conflict for **all** same-resource sessions, including the actor’s other tabs (self-toast exclusion must not hide cross-tab stale risk).
+- Own-save baseline advance requires explicit `RefreshBaseline` for the owning connection (no guessing which tab saved).
+- Dismiss UI does not clear baseline/stale state. No auto-reload of dirty editors; workspace `reload()` + server re-resolve on explicit refresh.
+- Non-blocking by default — no hard locks, no automatic save cancellation, no DOM/monkey-patch save interception.
+- U17/U18: no supported cross-version save-action intercept; persistent pre-save conflict warning is the COL-06 guard. Ephemeral only (no SQL/history).

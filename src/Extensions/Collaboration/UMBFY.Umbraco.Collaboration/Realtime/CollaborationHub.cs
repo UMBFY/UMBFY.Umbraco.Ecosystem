@@ -17,9 +17,11 @@ public sealed class CollaborationHub : Hub
     private readonly IPresenceService _presenceService;
     private readonly IResourcePresenceService _resourcePresenceService;
     private readonly IEditingAwarenessService _editingAwarenessService;
+    private readonly IConflictDetectionService _conflictDetectionService;
     private readonly IPresenceChangePublisher _presencePublisher;
     private readonly IResourcePresenceChangePublisher _resourcePublisher;
     private readonly IEditingAwarenessChangePublisher _editingPublisher;
+    private readonly IConflictChangePublisher _conflictPublisher;
     private readonly ICollaborationResourceResolver _resourceResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<CollaborationHub> _logger;
@@ -29,9 +31,11 @@ public sealed class CollaborationHub : Hub
         IPresenceService presenceService,
         IResourcePresenceService resourcePresenceService,
         IEditingAwarenessService editingAwarenessService,
+        IConflictDetectionService conflictDetectionService,
         IPresenceChangePublisher presencePublisher,
         IResourcePresenceChangePublisher resourcePublisher,
         IEditingAwarenessChangePublisher editingPublisher,
+        IConflictChangePublisher conflictPublisher,
         ICollaborationResourceResolver resourceResolver,
         ILogger<CollaborationHub> logger,
         TimeProvider? timeProvider = null)
@@ -40,9 +44,11 @@ public sealed class CollaborationHub : Hub
         _presenceService = presenceService;
         _resourcePresenceService = resourcePresenceService;
         _editingAwarenessService = editingAwarenessService;
+        _conflictDetectionService = conflictDetectionService;
         _presencePublisher = presencePublisher;
         _resourcePublisher = resourcePublisher;
         _editingPublisher = editingPublisher;
+        _conflictPublisher = conflictPublisher;
         _resourceResolver = resourceResolver;
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -95,6 +101,10 @@ public sealed class CollaborationHub : Hub
             {
                 await _editingPublisher.PublishChangeAsync(change, CancellationToken.None).ConfigureAwait(false);
             }
+
+            await _conflictDetectionService
+                .ClearSessionConflictAsync(context.ConnectionId, CancellationToken.None)
+                .ConfigureAwait(false);
 
             ResourcePresenceMutationResult resourceClear = await _resourcePresenceService
                 .ClearSessionResourceAsync(context.ConnectionId, CancellationToken.None)
@@ -268,7 +278,8 @@ public sealed class CollaborationHub : Hub
             await _resourcePublisher.PublishChangeAsync(change, Context.ConnectionAborted).ConfigureAwait(false);
         }
 
-        if (result.Snapshot is not null)
+        ConflictStateDto? conflictDto = null;
+        if (result.Accepted && result.Snapshot is not null)
         {
             await _resourcePublisher
                 .PublishSnapshotAsync(context.ConnectionId, result.Snapshot, Context.ConnectionAborted)
@@ -280,6 +291,17 @@ public sealed class CollaborationHub : Hub
             await _editingPublisher
                 .PublishSnapshotAsync(context.ConnectionId, awareness, Context.ConnectionAborted)
                 .ConfigureAwait(false);
+
+            ConflictMutationResult conflict = await _conflictDetectionService
+                .CaptureBaselineAsync(context.ConnectionId, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+            if (conflict.State is not null)
+            {
+                conflictDto = ConflictStateDto.From(conflict.State);
+                await _conflictPublisher
+                    .PublishToConnectionAsync(context.ConnectionId, conflict.State, Context.ConnectionAborted)
+                    .ConfigureAwait(false);
+            }
         }
 
         return new SetResourceAck
@@ -289,6 +311,7 @@ public sealed class CollaborationHub : Hub
             Changed = result.Changes.Count > 0,
             IgnoredClaimedUserKey = ignoredClaim,
             Snapshot = result.Snapshot is null ? null : ResourcePresenceSnapshotDto.From(result.Snapshot),
+            Conflict = conflictDto,
         };
     }
 
@@ -302,6 +325,10 @@ public sealed class CollaborationHub : Hub
 
         IReadOnlyList<ResourceActivityChange> activityLeave =
             _editingAwarenessService.PreviewLeaveChanges(context.ConnectionId);
+
+        await _conflictDetectionService
+            .ClearSessionConflictAsync(context.ConnectionId, Context.ConnectionAborted)
+            .ConfigureAwait(false);
 
         ResourcePresenceMutationResult result = await _resourcePresenceService
             .ClearSessionResourceAsync(context.ConnectionId, Context.ConnectionAborted)
@@ -399,6 +426,25 @@ public sealed class CollaborationHub : Hub
                 .ConfigureAwait(false);
         }
 
+        ConflictStateDto? conflictDto = null;
+        if (result.Accepted)
+        {
+            ConflictMutationResult conflict = await _conflictDetectionService
+                .RecalculateForSessionAsync(context.ConnectionId, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+            if (conflict.Change is not null)
+            {
+                await _conflictPublisher
+                    .PublishToConnectionAsync(context.ConnectionId, conflict.Change.State, Context.ConnectionAborted)
+                    .ConfigureAwait(false);
+            }
+
+            if (conflict.State is not null)
+            {
+                conflictDto = ConflictStateDto.From(conflict.State);
+            }
+        }
+
         return new SetActivityAck
         {
             Accepted = result.Accepted,
@@ -406,6 +452,7 @@ public sealed class CollaborationHub : Hub
             Changed = result.Change is not null,
             IgnoredClaimedUserKey = ignoredClaim,
             Snapshot = result.Snapshot is null ? null : ResourceAwarenessSnapshotDto.From(result.Snapshot),
+            Conflict = conflictDto,
         };
     }
 
@@ -427,5 +474,55 @@ public sealed class CollaborationHub : Hub
             .ConfigureAwait(false);
 
         return ResourceAwarenessSnapshotDto.From(snapshot);
+    }
+
+    public async Task<ConflictStateAck> GetConflictState()
+    {
+        if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
+            || context is null)
+        {
+            throw new HubException("Authenticated backoffice identity is required.");
+        }
+
+        SessionConflictState? state = await _conflictDetectionService
+            .GetConflictStateAsync(context.ConnectionId, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        return new ConflictStateAck
+        {
+            Accepted = state is not null,
+            State = state is null ? null : ConflictStateDto.From(state),
+        };
+    }
+
+    /// <summary>
+    /// Explicit safe refresh / own-save confirmation for this session only.
+    /// Server re-resolves latest revision; client cannot supply a revision token.
+    /// </summary>
+    public async Task<ConflictStateAck> RefreshBaseline()
+    {
+        if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
+            || context is null)
+        {
+            throw new HubException("Authenticated backoffice identity is required.");
+        }
+
+        ConflictMutationResult result = await _conflictDetectionService
+            .RefreshBaselineAsync(context.ConnectionId, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        if (result.State is not null)
+        {
+            await _conflictPublisher
+                .PublishToConnectionAsync(context.ConnectionId, result.State, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        return new ConflictStateAck
+        {
+            Accepted = result.Accepted,
+            Error = result.Error,
+            State = result.State is null ? null : ConflictStateDto.From(result.State),
+        };
     }
 }

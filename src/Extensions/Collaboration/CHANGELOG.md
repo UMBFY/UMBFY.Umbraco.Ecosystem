@@ -4,6 +4,12 @@
 
 ### Added
 
+- COL-06 session-scoped Conflict Guard with opaque `ResourceRevision` tokens.
+- `IConflictDetectionService` + Umbraco `VersionId` revision resolver (content/media).
+- Conflict states `None` / `RemoteChangeAvailable` / `ConflictRisk`; baseline captured on resource entry.
+- COL-05 change events evaluate conflict for all same-resource sessions (including actor other tabs).
+- Explicit `RefreshBaseline` hub method; dismiss UI does not clear stale baseline.
+- Persistent conflict warning UX; no hard locking / default save cancellation / DOM save interception.
 - COL-05 ephemeral content/media save and content publish change notifications.
 - `IChangeNotificationService` with resource-scoped delivery, actor exclusion, and Saved/Published coalescing.
 - Umbraco post-success notification handlers; server-resolved actors; no client spoof endpoints.

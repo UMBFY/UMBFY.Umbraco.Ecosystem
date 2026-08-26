@@ -103,7 +103,7 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Non-goals:** Hard locks, workflow engine integration.
 
-**Exit gate:** Concurrent edit scenarios surface conflict awareness before data loss.
+**Status:** Implemented on `feature/collaboration-col-06-conflict-guard`.
 
 ---
 
