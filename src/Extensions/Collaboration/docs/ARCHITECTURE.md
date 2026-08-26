@@ -102,3 +102,19 @@ session CurrentResource (per connection)
 - Optional Umbraco display-name lookup loads names only (no property values). Resource presence does not grant access; deeper visibility rules belong to COL-09.
 - Multiple tabs keep independent session resources while user-level presence remains aggregated.
 - Session disconnect/expiry clears attached resource presence (no second expiry system).
+
+## COL-04 Editing Awareness
+
+```text
+session ResourceActivity (Viewing | Editing | UnsavedChanges)
+    → IEditingAwarenessService
+    → ResourceActivityChanged / ResourceAwarenessSnapshot
+```
+
+- Resource presence and editing awareness are separate: opening an editor defaults to **Viewing**.
+- Activity is stored **per session** (multi-tab independence). User-facing DTOs aggregate with precedence `UnsavedChanges > Editing > Viewing`.
+- Client activity claims are hints only; identity remains server-derived; property/content values are never transmitted.
+- Frontend `CollaborationEditingContextService` uses supported entity-detail `getHasUnpersistedChanges()` — no DOM scraping or per-keystroke SignalR.
+- Meaningful transitions only (duplicate state is idempotent). Disconnect/navigation/expiry clear awareness through the existing session lifecycle.
+- Same-resource warning is informational and non-blocking (no locks, save blocking, or conflict prevention — those are COL-06).
+- Save/publish notifications are **not** implemented here (COL-05).

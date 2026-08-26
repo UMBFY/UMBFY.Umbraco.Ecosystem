@@ -42,8 +42,10 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
         builder.Services.AddSingleton<IPresenceService, PresenceService>();
         builder.Services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
+        builder.Services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
         builder.Services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
         builder.Services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
+        builder.Services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
         builder.Services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
         builder.Services.AddSingleton<CollaborationHubRoutes>();
         builder.Services.AddHostedService<PresenceCleanupHostedService>();

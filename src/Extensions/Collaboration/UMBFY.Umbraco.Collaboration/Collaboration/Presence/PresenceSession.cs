@@ -61,6 +61,11 @@ public sealed class PresenceSession
     /// <summary>Per-session resource context (COL-03). Not a user-level CurrentResource.</summary>
     public ResolvedResourcePresence? CurrentResource { get; private set; }
 
+    /// <summary>Per-session resource activity (COL-04).</summary>
+    public ResourceActivity ResourceActivity { get; private set; } = ResourceActivity.Viewing;
+
+    public bool HasUnsavedChanges => ResourceActivity == ResourceActivity.UnsavedChanges;
+
     public void TouchSeen(DateTimeOffset seenAt)
     {
         if (seenAt == default)
@@ -98,6 +103,31 @@ public sealed class PresenceSession
 
     public void SetCurrentResource(ResolvedResourcePresence? resource)
     {
+        bool sameResource = CurrentResource is not null
+            && resource is not null
+            && string.Equals(CurrentResource.ResourceKey, resource.ResourceKey, StringComparison.OrdinalIgnoreCase);
+
         CurrentResource = resource;
+        // Entering a different resource (or clearing) resets editing awareness for this session.
+        // Same-resource metadata refresh must not wipe UnsavedChanges/Editing.
+        if (!sameResource)
+        {
+            ResourceActivity = ResourceActivity.Viewing;
+        }
+    }
+
+    public void SetResourceActivity(ResourceActivity activity)
+    {
+        if (CurrentResource is null)
+        {
+            throw new InvalidOperationException("Cannot set resource activity without a current resource.");
+        }
+
+        if (!Enum.IsDefined(activity))
+        {
+            throw new ArgumentOutOfRangeException(nameof(activity));
+        }
+
+        ResourceActivity = activity;
     }
 }

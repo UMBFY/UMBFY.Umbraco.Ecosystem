@@ -32,4 +32,28 @@ export const manifests: Array<UmbExtensionManifest> = [
       },
     ],
   },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.EditingWorkspaceContext.Document",
+    name: "UMBFY Collaboration Document Editing Awareness",
+    api: () => import("./services/collaboration-editing-context.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "document",
+      },
+    ],
+  },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.EditingWorkspaceContext.Media",
+    name: "UMBFY Collaboration Media Editing Awareness",
+    api: () => import("./services/collaboration-editing-context.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "media",
+      },
+    ],
+  },
 ];

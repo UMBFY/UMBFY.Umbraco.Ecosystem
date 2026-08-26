@@ -45,10 +45,25 @@ export interface ResourcePresenceInfo {
   displayName: string;
 }
 
+export type ResourceActivity = "Viewing" | "Editing" | "UnsavedChanges";
+
+export interface ResourceCollaborator {
+  userKey: string;
+  displayName: string;
+  status: string;
+  activity: ResourceActivity;
+  hasUnsavedChanges: boolean;
+  sessionCount: number;
+}
+
 /** Per online user, optional current resource label(s) for minimal header UX. */
 export type PresenceLocationMap = ReadonlyMap<string, string>;
 
 export type PresenceLocationsListener = (locations: PresenceLocationMap) => void;
+
+export type ResourceAwarenessListener = (
+  collaborators: readonly ResourceCollaborator[],
+) => void;
 
 export const COLLABORATION_HUB_PATH = "/umbraco/collaborationHub";
 
@@ -106,6 +121,28 @@ interface ResourcePresenceChangeDto {
   usersOnResource: ResourcePresenceUserDto[];
 }
 
+interface ResourceCollaboratorDto {
+  userKey: string;
+  displayName: string;
+  status: string;
+  activity: string;
+  hasUnsavedChanges: boolean;
+  sessionCount: number;
+}
+
+interface ResourceAwarenessSnapshotDto {
+  resource: ResourcePresenceDto;
+  collaborators: ResourceCollaboratorDto[];
+  serverUtc: string;
+}
+
+interface ResourceActivityChangeDto {
+  changeType: string;
+  resource: ResourcePresenceDto;
+  user: ResourceCollaboratorDto;
+  collaborators: ResourceCollaboratorDto[];
+}
+
 /**
  * Shared transport client. Prevents duplicate connections from repeated
  * initialization while allowing explicit start/stop and disposal.
@@ -117,12 +154,15 @@ export class CollaborationRealtimeClient {
   #listeners = new Set<CollaborationTransportStateListener>();
   #presenceListeners = new Set<PresenceUsersListener>();
   #locationListeners = new Set<PresenceLocationsListener>();
+  #awarenessListeners = new Set<ResourceAwarenessListener>();
   #disposed = false;
   #heartbeatTimer?: ReturnType<typeof setInterval>;
   #users = new Map<string, PresenceUser>();
   /** userKey → resource display label for minimal header list */
   #locations = new Map<string, string>();
   #currentResourceKey?: string;
+  #currentResourceActivity: ResourceActivity = "Viewing";
+  #currentResourceCollaborators: ResourceCollaborator[] = [];
   #lastActivityAt = Date.now();
   #activityCleanup?: () => void;
   #activityThrottleUntil = 0;
@@ -159,8 +199,24 @@ export class CollaborationRealtimeClient {
     return () => this.#locationListeners.delete(listener);
   }
 
+  onCurrentResourceAwarenessChange(
+    listener: ResourceAwarenessListener,
+  ): () => void {
+    this.#awarenessListeners.add(listener);
+    listener(this.#currentResourceCollaborators);
+    return () => this.#awarenessListeners.delete(listener);
+  }
+
   get presenceLocations(): PresenceLocationMap {
     return this.#locations;
+  }
+
+  get currentResourceKey(): string | undefined {
+    return this.#currentResourceKey;
+  }
+
+  get currentResourceCollaborators(): readonly ResourceCollaborator[] {
+    return this.#currentResourceCollaborators;
   }
 
   async setCurrentResource(claim: {
@@ -188,6 +244,7 @@ export class CollaborationRealtimeClient {
 
       if (ack?.accepted !== false) {
         this.#currentResourceKey = key;
+        this.#currentResourceActivity = "Viewing";
         if (ack?.snapshot) {
           this.#applyResourceSnapshot(ack.snapshot);
         }
@@ -201,6 +258,9 @@ export class CollaborationRealtimeClient {
     const connection = this.#connection;
     const hadResource = this.#currentResourceKey !== undefined;
     this.#currentResourceKey = undefined;
+    this.#currentResourceActivity = "Viewing";
+    this.#currentResourceCollaborators = [];
+    this.#notifyAwareness();
     if (!hadResource || !connection || connection.state !== HubConnectionState.Connected) {
       return;
     }
@@ -209,6 +269,36 @@ export class CollaborationRealtimeClient {
       await connection.invoke("ClearCurrentResource");
     } catch {
       // ignore
+    }
+  }
+
+  async setActivity(activity: ResourceActivity): Promise<void> {
+    const connection = this.#connection;
+    if (!connection || connection.state !== HubConnectionState.Connected) {
+      return;
+    }
+    if (!this.#currentResourceKey) {
+      return;
+    }
+    if (this.#currentResourceActivity === activity) {
+      return;
+    }
+
+    try {
+      const ack = await connection.invoke<{
+        accepted?: boolean;
+        changed?: boolean;
+        snapshot?: ResourceAwarenessSnapshotDto;
+      }>("SetActivity", { activity });
+
+      if (ack?.accepted !== false) {
+        this.#currentResourceActivity = activity;
+        if (ack?.snapshot) {
+          this.#applyAwarenessSnapshot(ack.snapshot);
+        }
+      }
+    } catch {
+      // Transient failures are recovered on next workspace evaluation.
     }
   }
 
@@ -263,8 +353,11 @@ export class CollaborationRealtimeClient {
     this.#users.clear();
     this.#locations.clear();
     this.#currentResourceKey = undefined;
+    this.#currentResourceActivity = "Viewing";
+    this.#currentResourceCollaborators = [];
     this.#notifyPresence();
     this.#notifyLocations();
+    this.#notifyAwareness();
     this.#setState("Disconnected");
     if (connection) {
       try {
@@ -280,6 +373,7 @@ export class CollaborationRealtimeClient {
     this.#listeners.clear();
     this.#presenceListeners.clear();
     this.#locationListeners.clear();
+    this.#awarenessListeners.clear();
     await this.stop();
   }
 
@@ -293,9 +387,12 @@ export class CollaborationRealtimeClient {
     this.#listeners.clear();
     this.#presenceListeners.clear();
     this.#locationListeners.clear();
+    this.#awarenessListeners.clear();
     this.#users.clear();
     this.#locations.clear();
     this.#currentResourceKey = undefined;
+    this.#currentResourceActivity = "Viewing";
+    this.#currentResourceCollaborators = [];
     this.#lastActivityAt = Date.now();
     this.#activityThrottleUntil = 0;
     this.#setState("Disconnected");
@@ -343,6 +440,12 @@ export class CollaborationRealtimeClient {
     connection.on("ResourcePresenceSnapshot", (snapshot: ResourcePresenceSnapshotDto) => {
       this.#applyResourceSnapshot(snapshot);
     });
+    connection.on("ResourceActivityChanged", (change: ResourceActivityChangeDto) => {
+      this.#applyActivityChange(change);
+    });
+    connection.on("ResourceAwarenessSnapshot", (snapshot: ResourceAwarenessSnapshotDto) => {
+      this.#applyAwarenessSnapshot(snapshot);
+    });
 
     connection.onreconnecting(() => {
       this.#stopHeartbeat();
@@ -358,8 +461,11 @@ export class CollaborationRealtimeClient {
         this.#users.clear();
         this.#locations.clear();
         this.#currentResourceKey = undefined;
+        this.#currentResourceActivity = "Viewing";
+        this.#currentResourceCollaborators = [];
         this.#notifyPresence();
         this.#notifyLocations();
+        this.#notifyAwareness();
         this.#setState("Disconnected");
       }
     });
@@ -499,7 +605,7 @@ export class CollaborationRealtimeClient {
     const label = snapshot.resource.displayName || snapshot.resource.resourceKey;
     for (const user of snapshot.users ?? []) {
       if (user?.userKey) {
-        this.#locations.set(user.userKey, label);
+        this.#locations.set(user.userKey, formatLocation(label, "Viewing"));
       }
     }
     this.#notifyLocations();
@@ -517,13 +623,91 @@ export class CollaborationRealtimeClient {
       );
       if (!stillPresent) {
         // Only clear when the user left this label; another resource may remain.
-        if (this.#locations.get(change.user.userKey) === label) {
+        const current = this.#locations.get(change.user.userKey);
+        if (current?.startsWith(label)) {
           this.#locations.delete(change.user.userKey);
         }
       }
     } else {
-      this.#locations.set(change.user.userKey, label);
+      this.#locations.set(change.user.userKey, formatLocation(label, "Viewing"));
     }
+    this.#notifyLocations();
+  }
+
+  #applyAwarenessSnapshot(snapshot: ResourceAwarenessSnapshotDto): void {
+    if (!snapshot?.resource) {
+      return;
+    }
+
+    const label = snapshot.resource.displayName || snapshot.resource.resourceKey;
+    const collaborators = (snapshot.collaborators ?? [])
+      .map(mapCollaborator)
+      .filter((c): c is ResourceCollaborator => c !== undefined);
+
+    for (const collaborator of collaborators) {
+      this.#locations.set(
+        collaborator.userKey,
+        formatLocation(label, collaborator.activity),
+      );
+    }
+
+    if (
+      this.#currentResourceKey &&
+      snapshot.resource.resourceKey.toLowerCase() === this.#currentResourceKey.toLowerCase()
+    ) {
+      this.#currentResourceCollaborators = collaborators;
+      this.#notifyAwareness();
+    }
+
+    this.#notifyLocations();
+  }
+
+  #applyActivityChange(change: ResourceActivityChangeDto): void {
+    if (!change?.resource || !change.user) {
+      return;
+    }
+
+    const label = change.resource.displayName || change.resource.resourceKey;
+    const collaborators = (change.collaborators ?? [])
+      .map(mapCollaborator)
+      .filter((c): c is ResourceCollaborator => c !== undefined);
+
+    if (change.changeType === "ActivityCleared") {
+      const stillPresent = collaborators.some((c) => c.userKey === change.user.userKey);
+      if (!stillPresent) {
+        const current = this.#locations.get(change.user.userKey);
+        if (current?.startsWith(label)) {
+          this.#locations.delete(change.user.userKey);
+        }
+      } else {
+        for (const collaborator of collaborators) {
+          this.#locations.set(
+            collaborator.userKey,
+            formatLocation(label, collaborator.activity),
+          );
+        }
+      }
+    } else {
+      const mapped = mapCollaborator(change.user);
+      if (mapped) {
+        this.#locations.set(mapped.userKey, formatLocation(label, mapped.activity));
+      }
+      for (const collaborator of collaborators) {
+        this.#locations.set(
+          collaborator.userKey,
+          formatLocation(label, collaborator.activity),
+        );
+      }
+    }
+
+    if (
+      this.#currentResourceKey &&
+      change.resource.resourceKey.toLowerCase() === this.#currentResourceKey.toLowerCase()
+    ) {
+      this.#currentResourceCollaborators = collaborators;
+      this.#notifyAwareness();
+    }
+
     this.#notifyLocations();
   }
 
@@ -537,6 +721,12 @@ export class CollaborationRealtimeClient {
   #notifyLocations(): void {
     for (const listener of this.#locationListeners) {
       listener(this.#locations);
+    }
+  }
+
+  #notifyAwareness(): void {
+    for (const listener of this.#awarenessListeners) {
+      listener(this.#currentResourceCollaborators);
     }
   }
 
@@ -564,11 +754,43 @@ function mapPresenceUser(dto: PresenceUserDto): PresenceUser | undefined {
   };
 }
 
+function mapCollaborator(dto: ResourceCollaboratorDto): ResourceCollaborator | undefined {
+  if (!dto?.userKey) {
+    return undefined;
+  }
+
+  return {
+    userKey: dto.userKey,
+    displayName: dto.displayName || "Backoffice user",
+    status: dto.status || "Online",
+    activity: normalizeActivity(dto.activity),
+    hasUnsavedChanges: Boolean(dto.hasUnsavedChanges),
+    sessionCount: dto.sessionCount ?? 0,
+  };
+}
+
 function normalizeStatus(status: string): UserPresenceStatus {
   if (status === "Away" || status === "Offline" || status === "Online") {
     return status;
   }
   return "Online";
+}
+
+function normalizeActivity(activity: string): ResourceActivity {
+  if (activity === "Editing" || activity === "UnsavedChanges" || activity === "Viewing") {
+    return activity;
+  }
+  return "Viewing";
+}
+
+function formatLocation(label: string, activity: ResourceActivity): string {
+  const activityLabel =
+    activity === "UnsavedChanges"
+      ? "Unsaved changes"
+      : activity === "Editing"
+        ? "Editing"
+        : "Viewing";
+  return `${label} · ${activityLabel}`;
 }
 
 export const collaborationRealtimeClient = new CollaborationRealtimeClient();

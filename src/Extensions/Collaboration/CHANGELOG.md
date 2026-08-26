@@ -4,6 +4,9 @@
 
 ### Added
 
+- COL-04 per-session editing awareness (`Viewing` / `Editing` / `UnsavedChanges`).
+- `IEditingAwarenessService` with strongest-state user aggregation and bounded realtime events.
+- Frontend editing context using supported Umbraco dirty-state APIs; non-blocking same-resource warning.
 - COL-03 resource-scoped presence for content/media GUID identities.
 - Per-session `CurrentResource` with multi-tab independence and user-level aggregation.
 - `IResourcePresenceService`, resource resolver validation, and scoped realtime enter/leave events.

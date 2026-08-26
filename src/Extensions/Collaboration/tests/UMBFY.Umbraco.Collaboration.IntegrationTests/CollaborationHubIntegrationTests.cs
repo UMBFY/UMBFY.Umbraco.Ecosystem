@@ -208,6 +208,72 @@ public sealed class CollaborationHubIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(ack.Error));
     }
 
+    [Fact]
+    public async Task SetActivity_Requires_Resource_Ignores_Impersonation_And_Does_Not_Spam()
+    {
+        Guid contentId = Guid.Parse("15f00000-0000-0000-0000-000000000001");
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(authenticate: true);
+        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+
+        int activityChanges = 0;
+        connection.On<ResourceActivityChangeDto>("ResourceActivityChanged", _ => Interlocked.Increment(ref activityChanges));
+
+        await connection.StartAsync();
+
+        SetActivityAck rejected = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "Editing" });
+        Assert.False(rejected.Accepted);
+
+        await connection.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = contentId.ToString("D"),
+            });
+
+        SetActivityAck editing = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest
+            {
+                Activity = "Editing",
+                ClaimedUserKey = Guid.NewGuid().ToString("D"),
+            });
+        Assert.True(editing.Accepted);
+        Assert.True(editing.IgnoredClaimedUserKey);
+        Assert.True(editing.Changed);
+        Assert.NotNull(editing.Snapshot);
+        Assert.Contains(
+            editing.Snapshot!.Collaborators,
+            c => c.UserKey == AuthenticatedUserKey.ToString("D") && c.Activity == "Editing");
+
+        SetActivityAck duplicate = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "Editing" });
+        Assert.True(duplicate.Accepted);
+        Assert.False(duplicate.Changed);
+
+        SetActivityAck unsaved = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "UnsavedChanges" });
+        Assert.True(unsaved.Accepted);
+        Assert.True(unsaved.Changed);
+
+        ResourceAwarenessSnapshotDto awareness = await connection.InvokeAsync<ResourceAwarenessSnapshotDto>(
+            "GetResourceAwareness",
+            $"content:{contentId:D}");
+        Assert.Contains(awareness.Collaborators, c => c.Activity == "UnsavedChanges" && c.HasUnsavedChanges);
+
+        SetActivityAck invalid = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "Saving" });
+        Assert.False(invalid.Accepted);
+
+        await Task.Delay(50);
+        Assert.True(Volatile.Read(ref activityChanges) >= 2);
+    }
+
     private sealed class CollaborationHubTestHost : IAsyncDisposable
     {
         private readonly IHost _host;
@@ -238,8 +304,10 @@ public sealed class CollaborationHubIntegrationTests
                         services.AddSingleton<IPresenceService, PresenceService>();
                         services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
                         services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
+                        services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
                         services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
                         services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
+                        services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
                         services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
                         services.AddAuthentication(options =>
                             {

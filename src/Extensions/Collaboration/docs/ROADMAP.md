@@ -77,6 +77,8 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Exit gate:** Editors see editing awareness on open resources.
 
+**Status:** Implemented on `feature/collaboration-col-04-editing-awareness`.
+
 ---
 
 ## COL-05 Change Notifications
