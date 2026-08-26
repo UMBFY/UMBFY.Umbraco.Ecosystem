@@ -55,6 +55,8 @@ COL-14 gate: full ecosystem regression, both Umbraco major versions, security/pr
 
 ## COL-08 minimum coverage
 
+Requires Redis at `127.0.0.1:6379` (CI starts a `redis:7-alpine` service container; locally `redis-server` or Docker).
+
 - `RedisPresenceStore` register/get/heartbeat/resource/activity/conflict/remove; duplicate remove safe
 - Redis TTL grace + logical `LastSeenAt` expiry; crashed-node sessions disappear without permanent ghosts
 - Multi-tab same user; closing one tab keeps the other; aggregation correct
