@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Realtime;
 using UMBFY.Umbraco.Collaboration.Services;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -20,6 +21,9 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<ICollaborationSessionService, CollaborationSessionService>();
         builder.Services.AddSingleton<IPresenceStore, NullPresenceStore>();
         builder.Services.AddSingleton<IPresenceService, NullPresenceService>();
-        builder.Services.AddSingleton<ICollaborationRealtimeTransport, NullCollaborationRealtimeTransport>();
+        builder.Services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
+        builder.Services.AddSingleton<CollaborationHubRoutes>();
+        CollaborationHubRoutes.RegisterPipelineFilter(builder.Services);
+        builder.Services.AddSignalR();
     }
 }

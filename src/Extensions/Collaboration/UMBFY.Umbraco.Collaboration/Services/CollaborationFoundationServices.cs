@@ -49,4 +49,12 @@ public sealed class NullPresenceService : IPresenceService
 public sealed class NullCollaborationRealtimeTransport : ICollaborationRealtimeTransport
 {
     public bool IsConnected => false;
+
+    public int ActiveConnectionCount => 0;
+
+    public Task OnConnectedAsync(CollaborationConnectionContext context, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task OnDisconnectedAsync(CollaborationConnectionContext context, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 }

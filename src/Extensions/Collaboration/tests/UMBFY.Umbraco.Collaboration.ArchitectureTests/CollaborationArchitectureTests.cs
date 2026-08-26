@@ -38,6 +38,27 @@ public sealed class CollaborationArchitectureTests
         Assert.True(result.IsSuccessful, Format(result));
     }
 
+    [Fact]
+    public void DomainAndContracts_MustNotDependOnSignalR()
+    {
+        TestResult result = Types.InAssembly(typeof(CollaborationResource).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Resources")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Domain")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Presence")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Sessions")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Contracts")
+            .ShouldNot()
+            .HaveDependencyOnAny("Microsoft.AspNetCore.SignalR", "Microsoft.AspNetCore.Http.Connections")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

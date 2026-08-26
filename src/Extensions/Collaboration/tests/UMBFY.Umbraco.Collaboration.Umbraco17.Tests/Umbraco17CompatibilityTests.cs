@@ -18,9 +18,10 @@ public sealed class Umbraco17CompatibilityTests
     }
 
     [Fact]
-    public void CollaborationComposer_IsRegisteredByPackage()
+    public void CollaborationComposer_RegistersRealtimeRuntime()
     {
         Assert.True(typeof(CollaborationComposer).IsSealed);
         Assert.Contains(typeof(IComposer), typeof(CollaborationComposer).GetInterfaces());
+        Assert.Equal("/umbraco/collaborationHub", CollaborationConstants.HubPath);
     }
 }
