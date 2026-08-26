@@ -52,6 +52,8 @@ public sealed class CollaborationArchitectureTests
             .ResideInNamespace("UMBFY.Umbraco.Collaboration.Sessions")
             .Or()
             .ResideInNamespace("UMBFY.Umbraco.Collaboration.Contracts")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Changes")
             .ShouldNot()
             .HaveDependencyOnAny("Microsoft.AspNetCore.SignalR", "Microsoft.AspNetCore.Http.Connections")
             .GetResult();

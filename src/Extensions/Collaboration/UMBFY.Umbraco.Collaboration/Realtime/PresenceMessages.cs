@@ -359,3 +359,46 @@ public sealed class SetActivityAck
 
     public ResourceAwarenessSnapshotDto? Snapshot { get; set; }
 }
+
+public sealed class ChangeNotificationActorDto
+{
+    public string Kind { get; set; } = "System";
+
+    public string? ActorKey { get; set; }
+
+    public string DisplayName { get; set; } = "System";
+}
+
+public sealed class ChangeNotificationDto
+{
+    public string EventId { get; set; } = string.Empty;
+
+    public ResourcePresenceDto Resource { get; set; } = new();
+
+    public string ChangeType { get; set; } = string.Empty;
+
+    public ChangeNotificationActorDto Actor { get; set; } = new();
+
+    public DateTimeOffset OccurredAt { get; set; }
+
+    public string? Culture { get; set; }
+
+    public static ChangeNotificationDto From(Contracts.CollaborationChangeNotification notification)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        return new ChangeNotificationDto
+        {
+            EventId = notification.EventId,
+            Resource = ResourcePresenceSnapshotDto.ToResourceDto(notification.Resource),
+            ChangeType = notification.ChangeType.ToString(),
+            Actor = new ChangeNotificationActorDto
+            {
+                Kind = notification.Actor.Kind.ToString(),
+                ActorKey = notification.Actor.ActorKey,
+                DisplayName = notification.Actor.DisplayName,
+            },
+            OccurredAt = notification.OccurredAt,
+            Culture = notification.Culture,
+        };
+    }
+}

@@ -4,6 +4,10 @@
 
 ### Added
 
+- COL-05 ephemeral content/media save and content publish change notifications.
+- `IChangeNotificationService` with resource-scoped delivery, actor exclusion, and Saved/Published coalescing.
+- Umbraco post-success notification handlers; server-resolved actors; no client spoof endpoints.
+- Frontend change peek with cross-tab EventId dedupe (no auto-reload).
 - COL-04 per-session editing awareness (`Viewing` / `Editing` / `UnsavedChanges`).
 - `IEditingAwarenessService` with strongest-state user aggregation and bounded realtime events.
 - Frontend editing context using supported Umbraco dirty-state APIs; non-blocking same-resource warning.

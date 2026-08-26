@@ -53,6 +53,18 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-05 minimum coverage
+
+- ContentSaved → Saved; ContentPublished → Published; MediaSaved → Saved
+- GUID resource keys; safe display name; server-resolved actor (System when absent)
+- Recipients scoped to same-resource collaborators; actor excluded; unrelated resources silent
+- HTTP Save+Publish coalesces to Published only (no Saved+Published toast pair)
+- Multi-tab recipients share EventId; frontend cross-tab dedupe for one user-facing peek
+- Remote change does not clear UnsavedChanges / does not auto-reload
+- Publisher failure isolated; no client-callable fake change hub methods
+- DTO omits connection/session/content values; no SQL/history
+- Domain/Changes free of SignalR; Umbraco handlers stay integration-side
+
 ## COL-04 minimum coverage
 
 - Entering resource defaults to Viewing; Viewing → Editing → UnsavedChanges transitions

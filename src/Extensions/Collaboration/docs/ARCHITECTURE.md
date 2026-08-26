@@ -118,3 +118,23 @@ session ResourceActivity (Viewing | Editing | UnsavedChanges)
 - Meaningful transitions only (duplicate state is idempotent). Disconnect/navigation/expiry clear awareness through the existing session lifecycle.
 - Same-resource warning is informational and non-blocking (no locks, save blocking, or conflict prevention — those are COL-06).
 - Save/publish notifications are **not** implemented here (COL-05).
+
+## COL-05 Change Notifications
+
+```text
+Umbraco ContentSaved / ContentPublished / MediaSaved
+    → notification handlers (integration)
+    → IChangeNotificationService
+    → resource-scoped SignalR ChangeNotificationReceived
+    → ephemeral backoffice peek
+```
+
+- Post-success Umbraco notifications only (never pre-operation).
+- Actor from `IBackOfficeSecurityAccessor` (System when absent). Never from browser/session spoofing.
+- Recipients: active COL-03 sessions on the same resource; actor user excluded across tabs.
+- HTTP requests defer Saved until response completion so Publish suppresses paired Saved.
+- No client-callable hub publish methods. No property values. No persistence/history.
+- Culture/variant labels omitted in COL-05 (U17/U18 notification culture APIs differ); resource-level awareness only.
+- Incoming remote change does not clear COL-04 dirty state or auto-reload.
+- Handler/publisher failures are logged and never fail Umbraco save/publish.
+- Deeper resource visibility hardening remains COL-09.
