@@ -125,11 +125,13 @@ public sealed class CollaborationHubSecurityMetadataTests
             [
                 "ClearCurrentResource",
                 "GetPresenceSnapshot",
+                "GetResourceAwareness",
                 "GetResourcePresenceSnapshot",
                 "Heartbeat",
                 "OnConnectedAsync",
                 "OnDisconnectedAsync",
                 "Ping",
+                "SetActivity",
                 "SetCurrentResource",
             ],
             publicMethods);

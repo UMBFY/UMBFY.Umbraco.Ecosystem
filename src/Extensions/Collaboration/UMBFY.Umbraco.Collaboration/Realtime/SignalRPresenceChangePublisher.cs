@@ -103,3 +103,52 @@ public sealed class NullResourcePresenceChangePublisher : IResourcePresenceChang
     public Task PublishChangeAsync(ResourcePresenceChange change, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 }
+
+public sealed class SignalREditingAwarenessChangePublisher : IEditingAwarenessChangePublisher
+{
+    public const string ResourceActivityChangedMethod = "ResourceActivityChanged";
+    public const string ResourceAwarenessSnapshotMethod = "ResourceAwarenessSnapshot";
+
+    private readonly IHubContext<CollaborationHub> _hubContext;
+
+    public SignalREditingAwarenessChangePublisher(IHubContext<CollaborationHub> hubContext)
+    {
+        _hubContext = hubContext ?? throw new ArgumentNullException(nameof(hubContext));
+    }
+
+    public Task PublishSnapshotAsync(
+        string connectionId,
+        ResourceAwarenessSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionId);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return _hubContext.Clients.Client(connectionId)
+            .SendAsync(ResourceAwarenessSnapshotMethod, ResourceAwarenessSnapshotDto.From(snapshot), cancellationToken);
+    }
+
+    public Task PublishChangeAsync(ResourceActivityChange change, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return _hubContext.Clients.All.SendAsync(
+            ResourceActivityChangedMethod,
+            ResourceActivityChangeDto.From(change),
+            cancellationToken);
+    }
+}
+
+public sealed class NullEditingAwarenessChangePublisher : IEditingAwarenessChangePublisher
+{
+    public Task PublishSnapshotAsync(
+        string connectionId,
+        ResourceAwarenessSnapshot snapshot,
+        CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task PublishChangeAsync(ResourceActivityChange change, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+}

@@ -8,7 +8,7 @@ describe("Collaboration manifests", () => {
     expect(manifests.some((m) => m.type === "headerApp" && m.alias === HEADER_APP_ALIAS)).toBe(
       true,
     );
-    expect(manifests.filter((m) => m.type === "workspaceContext")).toHaveLength(2);
+    expect(manifests.filter((m) => m.type === "workspaceContext")).toHaveLength(4);
     expect(manifests.every((m) => m.alias.startsWith("UMBFY.Collaboration."))).toBe(true);
   });
 });

@@ -53,6 +53,19 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-04 minimum coverage
+
+- Entering resource defaults to Viewing; Viewing → Editing → UnsavedChanges transitions
+- Duplicate activity update idempotent (no broadcast spam)
+- Per-session state; same-user multi-tab independence; strongest-state aggregation
+- Closing strongest tab falls back to remaining session; navigation/disconnect/expiry clear awareness
+- Multi-user isolation; concurrent activity updates safe
+- Client cannot update another user/session; invalid activity rejected; resource required
+- DTO omits connection/session ids and content/property values
+- Initial awareness snapshot + meaningful `ResourceActivityChanged` only
+- Domain/Presence free of SignalR/Redis; Umbraco dirty detection stays frontend-side
+- Non-blocking same-resource warning; no save/publish notification or conflict lock behaviour
+
 ## COL-03 minimum coverage
 
 - Valid content/media GUID identity; invalid/unsupported rejected

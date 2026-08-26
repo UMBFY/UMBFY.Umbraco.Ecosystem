@@ -8,29 +8,35 @@ namespace UMBFY.Umbraco.Collaboration.Presence;
 
 /// <summary>
 /// Periodically expires stale presence sessions without requiring inbound traffic.
-/// Resource presence attached to expired sessions is cleared via the same lifecycle.
+/// Resource presence and editing awareness clear via the same session lifecycle.
 /// </summary>
 public sealed class PresenceCleanupHostedService : BackgroundService
 {
     private readonly IPresenceService _presenceService;
     private readonly IResourcePresenceService _resourcePresenceService;
+    private readonly IEditingAwarenessService _editingAwarenessService;
     private readonly IPresenceChangePublisher _publisher;
     private readonly IResourcePresenceChangePublisher _resourcePublisher;
+    private readonly IEditingAwarenessChangePublisher _editingPublisher;
     private readonly PresenceOptions _options;
     private readonly ILogger<PresenceCleanupHostedService> _logger;
 
     public PresenceCleanupHostedService(
         IPresenceService presenceService,
         IResourcePresenceService resourcePresenceService,
+        IEditingAwarenessService editingAwarenessService,
         IPresenceChangePublisher publisher,
         IResourcePresenceChangePublisher resourcePublisher,
+        IEditingAwarenessChangePublisher editingPublisher,
         IOptions<PresenceOptions> options,
         ILogger<PresenceCleanupHostedService> logger)
     {
         _presenceService = presenceService ?? throw new ArgumentNullException(nameof(presenceService));
         _resourcePresenceService = resourcePresenceService ?? throw new ArgumentNullException(nameof(resourcePresenceService));
+        _editingAwarenessService = editingAwarenessService ?? throw new ArgumentNullException(nameof(editingAwarenessService));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
         _resourcePublisher = resourcePublisher ?? throw new ArgumentNullException(nameof(resourcePublisher));
+        _editingPublisher = editingPublisher ?? throw new ArgumentNullException(nameof(editingPublisher));
         ArgumentNullException.ThrowIfNull(options);
         _options = options.Value;
         _options.Validate();
@@ -74,12 +80,13 @@ public sealed class PresenceCleanupHostedService : BackgroundService
             await _resourcePublisher.PublishChangeAsync(change, cancellationToken).ConfigureAwait(false);
         }
 
-        if (expiry.Changes.Count > 0 || resourceChanges.Count > 0)
+        IReadOnlyList<ResourceActivityChange> activityChanges =
+            _editingAwarenessService.CreateActivityClearChanges(expiry.RemovedSessions);
+
+        foreach (ResourceActivityChange change in activityChanges)
         {
-            _logger.LogDebug(
-                "Presence cleanup published {UserChanges} user and {ResourceChanges} resource change(s).",
-                expiry.Changes.Count,
-                resourceChanges.Count);
+            cancellationToken.ThrowIfCancellationRequested();
+            await _editingPublisher.PublishChangeAsync(change, cancellationToken).ConfigureAwait(false);
         }
     }
 }

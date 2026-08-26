@@ -236,3 +236,126 @@ public sealed class SetResourceAck
 
     public ResourcePresenceSnapshotDto? Snapshot { get; set; }
 }
+
+public sealed class SetActivityRequest
+{
+    public string? Activity { get; init; }
+
+    public string? ClaimedUserKey { get; init; }
+
+    public static void Validate(SetActivityRequest? request)
+    {
+        if (request is null)
+        {
+            throw new ArgumentNullException(nameof(request));
+        }
+
+        if (request.ClaimedUserKey is { Length: > 128 })
+        {
+            throw new ArgumentOutOfRangeException(nameof(request.ClaimedUserKey));
+        }
+
+        if (request.Activity is { Length: > 32 })
+        {
+            throw new ArgumentOutOfRangeException(nameof(request.Activity));
+        }
+    }
+
+    public bool TryParseActivity(out ResourceActivity activity)
+    {
+        activity = ResourceActivity.Viewing;
+        return !string.IsNullOrWhiteSpace(Activity)
+            && Enum.TryParse(Activity.Trim(), ignoreCase: true, out activity)
+            && activity is ResourceActivity.Viewing or ResourceActivity.Editing or ResourceActivity.UnsavedChanges;
+    }
+}
+
+public sealed class ResourceCollaboratorDto
+{
+    public string UserKey { get; set; } = string.Empty;
+
+    public string DisplayName { get; set; } = string.Empty;
+
+    public string Status { get; set; } = string.Empty;
+
+    public string Activity { get; set; } = string.Empty;
+
+    public bool HasUnsavedChanges { get; set; }
+
+    public int SessionCount { get; set; }
+
+    public static ResourceCollaboratorDto From(Contracts.ResourceCollaborator collaborator) =>
+        new()
+        {
+            UserKey = collaborator.User.Id,
+            DisplayName = collaborator.User.DisplayName,
+            Status = collaborator.Status,
+            Activity = collaborator.Activity.ToString(),
+            HasUnsavedChanges = collaborator.HasUnsavedChanges,
+            SessionCount = collaborator.SessionCount,
+        };
+}
+
+public sealed class ResourceAwarenessSnapshotDto
+{
+    public ResourcePresenceDto Resource { get; set; } = new();
+
+    public ResourceCollaboratorDto[] Collaborators { get; set; } = [];
+
+    public DateTimeOffset ServerUtc { get; set; }
+
+    public static ResourceAwarenessSnapshotDto From(Contracts.ResourceAwarenessSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return new ResourceAwarenessSnapshotDto
+        {
+            Resource = ResourcePresenceSnapshotDto.ToResourceDto(snapshot.Resource),
+            Collaborators = snapshot.Collaborators.Select(ResourceCollaboratorDto.From).ToArray(),
+            ServerUtc = snapshot.ServerUtc,
+        };
+    }
+}
+
+public sealed class ResourceActivityChangeDto
+{
+    public string ChangeType { get; set; } = string.Empty;
+
+    public ResourcePresenceDto Resource { get; set; } = new();
+
+    public ResourceCollaboratorDto User { get; set; } = new();
+
+    public ResourceCollaboratorDto[] Collaborators { get; set; } = [];
+
+    public static ResourceActivityChangeDto From(Contracts.ResourceActivityChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return new ResourceActivityChangeDto
+        {
+            ChangeType = change.Kind.ToString(),
+            Resource = ResourcePresenceSnapshotDto.ToResourceDto(change.Resource),
+            User = new ResourceCollaboratorDto
+            {
+                UserKey = change.User.Id,
+                DisplayName = change.User.DisplayName,
+                Status = "Online",
+                Activity = change.Activity.ToString(),
+                HasUnsavedChanges = change.HasUnsavedChanges,
+                SessionCount = 0,
+            },
+            Collaborators = change.Collaborators.Select(ResourceCollaboratorDto.From).ToArray(),
+        };
+    }
+}
+
+public sealed class SetActivityAck
+{
+    public bool Accepted { get; set; }
+
+    public string? Error { get; set; }
+
+    public bool Changed { get; set; }
+
+    public bool IgnoredClaimedUserKey { get; set; }
+
+    public ResourceAwarenessSnapshotDto? Snapshot { get; set; }
+}

@@ -1,9 +1,11 @@
 import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { CollaborationEditingContextService } from "../services/collaboration-editing-context.service.js";
 import {
   collaborationRealtimeClient,
   type PresenceLocationMap,
   type PresenceUser,
+  type ResourceCollaborator,
 } from "../services/collaboration-realtime.client.js";
 
 @customElement("umbfy-collaboration-header-app")
@@ -13,6 +15,9 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
 
   @state()
   private _locations: PresenceLocationMap = new Map();
+
+  @state()
+  private _warning?: string;
 
   @state()
   private _open = false;
@@ -27,6 +32,11 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
       }),
       collaborationRealtimeClient.onPresenceLocationsChange((locations) => {
         this._locations = new Map(locations);
+      }),
+      collaborationRealtimeClient.onCurrentResourceAwarenessChange((collaborators) => {
+        this._warning = CollaborationEditingContextService.buildWarningMessage(
+          collaborators as ResourceCollaborator[],
+        );
       }),
     );
   }
@@ -49,7 +59,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
       <button
         type="button"
         class="trigger"
-        title="Online collaborators"
+        title=${this._warning ?? "Online collaborators"}
         @click=${this.#toggleList}
         aria-expanded=${this._open ? "true" : "false"}>
         👥 ${count}
@@ -58,6 +68,9 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
         ? html`
             <div class="panel" role="dialog" aria-label="Online collaborators">
               <div class="heading">Online</div>
+              ${this._warning
+                ? html`<div class="warning" role="status">${this._warning}</div>`
+                : null}
               ${count === 0
                 ? html`<div class="empty">No one else is online</div>`
                 : html`
@@ -114,6 +127,12 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
     .heading {
       font-weight: 600;
       margin-bottom: 0.35rem;
+    }
+
+    .warning {
+      margin-bottom: 0.45rem;
+      font-size: var(--uui-font-size-2, 0.85rem);
+      opacity: 0.9;
     }
 
     .list {

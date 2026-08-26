@@ -16,8 +16,10 @@ public sealed class CollaborationHub : Hub
     private readonly ICollaborationRealtimeTransport _transport;
     private readonly IPresenceService _presenceService;
     private readonly IResourcePresenceService _resourcePresenceService;
+    private readonly IEditingAwarenessService _editingAwarenessService;
     private readonly IPresenceChangePublisher _presencePublisher;
     private readonly IResourcePresenceChangePublisher _resourcePublisher;
+    private readonly IEditingAwarenessChangePublisher _editingPublisher;
     private readonly ICollaborationResourceResolver _resourceResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<CollaborationHub> _logger;
@@ -26,8 +28,10 @@ public sealed class CollaborationHub : Hub
         ICollaborationRealtimeTransport transport,
         IPresenceService presenceService,
         IResourcePresenceService resourcePresenceService,
+        IEditingAwarenessService editingAwarenessService,
         IPresenceChangePublisher presencePublisher,
         IResourcePresenceChangePublisher resourcePublisher,
+        IEditingAwarenessChangePublisher editingPublisher,
         ICollaborationResourceResolver resourceResolver,
         ILogger<CollaborationHub> logger,
         TimeProvider? timeProvider = null)
@@ -35,8 +39,10 @@ public sealed class CollaborationHub : Hub
         _transport = transport;
         _presenceService = presenceService;
         _resourcePresenceService = resourcePresenceService;
+        _editingAwarenessService = editingAwarenessService;
         _presencePublisher = presencePublisher;
         _resourcePublisher = resourcePublisher;
+        _editingPublisher = editingPublisher;
         _resourceResolver = resourceResolver;
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -82,6 +88,13 @@ public sealed class CollaborationHub : Hub
             && context is not null)
         {
             await _transport.OnDisconnectedAsync(context, CancellationToken.None).ConfigureAwait(false);
+
+            IReadOnlyList<ResourceActivityChange> activityLeave =
+                _editingAwarenessService.PreviewLeaveChanges(context.ConnectionId);
+            foreach (ResourceActivityChange change in activityLeave)
+            {
+                await _editingPublisher.PublishChangeAsync(change, CancellationToken.None).ConfigureAwait(false);
+            }
 
             ResourcePresenceMutationResult resourceClear = await _resourcePresenceService
                 .ClearSessionResourceAsync(context.ConnectionId, CancellationToken.None)
@@ -220,6 +233,13 @@ public sealed class CollaborationHub : Hub
         bool ignoredClaim = !string.IsNullOrWhiteSpace(request.ClaimedUserKey)
             && !string.Equals(request.ClaimedUserKey.Trim(), context.UserKey, StringComparison.OrdinalIgnoreCase);
 
+        ResourceResolutionResult resolution = _resourceResolver.ResolveClaim(request.ToClaim());
+        string? nextResourceKey = resolution.Success ? resolution.Resource?.ResourceKey : null;
+
+        IReadOnlyList<ResourceActivityChange> activityLeave = nextResourceKey is null
+            ? Array.Empty<ResourceActivityChange>()
+            : _editingAwarenessService.PreviewResourceTransition(context.ConnectionId, nextResourceKey);
+
         ResourcePresenceMutationResult result = await _resourcePresenceService
             .SetSessionResourceAsync(context.ConnectionId, request.ToClaim(), Context.ConnectionAborted)
             .ConfigureAwait(false);
@@ -227,9 +247,20 @@ public sealed class CollaborationHub : Hub
         if (!result.SessionFound)
         {
             await _presenceService.RegisterSessionAsync(context, Context.ConnectionAborted).ConfigureAwait(false);
+            activityLeave = nextResourceKey is null
+                ? Array.Empty<ResourceActivityChange>()
+                : _editingAwarenessService.PreviewResourceTransition(context.ConnectionId, nextResourceKey);
             result = await _resourcePresenceService
                 .SetSessionResourceAsync(context.ConnectionId, request.ToClaim(), Context.ConnectionAborted)
                 .ConfigureAwait(false);
+        }
+
+        if (result.Accepted)
+        {
+            foreach (ResourceActivityChange change in activityLeave)
+            {
+                await _editingPublisher.PublishChangeAsync(change, Context.ConnectionAborted).ConfigureAwait(false);
+            }
         }
 
         foreach (ResourcePresenceChange change in result.Changes)
@@ -241,6 +272,13 @@ public sealed class CollaborationHub : Hub
         {
             await _resourcePublisher
                 .PublishSnapshotAsync(context.ConnectionId, result.Snapshot, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+
+            ResourceAwarenessSnapshot awareness = await _editingAwarenessService
+                .GetResourceAwarenessAsync(result.Snapshot.Resource.ResourceKey, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+            await _editingPublisher
+                .PublishSnapshotAsync(context.ConnectionId, awareness, Context.ConnectionAborted)
                 .ConfigureAwait(false);
         }
 
@@ -262,9 +300,17 @@ public sealed class CollaborationHub : Hub
             throw new HubException("Authenticated backoffice identity is required.");
         }
 
+        IReadOnlyList<ResourceActivityChange> activityLeave =
+            _editingAwarenessService.PreviewLeaveChanges(context.ConnectionId);
+
         ResourcePresenceMutationResult result = await _resourcePresenceService
             .ClearSessionResourceAsync(context.ConnectionId, Context.ConnectionAborted)
             .ConfigureAwait(false);
+
+        foreach (ResourceActivityChange change in activityLeave)
+        {
+            await _editingPublisher.PublishChangeAsync(change, Context.ConnectionAborted).ConfigureAwait(false);
+        }
 
         foreach (ResourcePresenceChange change in result.Changes)
         {
@@ -296,5 +342,90 @@ public sealed class CollaborationHub : Hub
             .ConfigureAwait(false);
 
         return ResourcePresenceSnapshotDto.From(snapshot);
+    }
+
+    public async Task<SetActivityAck> SetActivity(SetActivityRequest? request)
+    {
+        request ??= new SetActivityRequest();
+        SetActivityRequest.Validate(request);
+
+        if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
+            || context is null)
+        {
+            throw new HubException("Authenticated backoffice identity is required.");
+        }
+
+        bool ignoredClaim = !string.IsNullOrWhiteSpace(request.ClaimedUserKey)
+            && !string.Equals(request.ClaimedUserKey.Trim(), context.UserKey, StringComparison.OrdinalIgnoreCase);
+
+        if (ignoredClaim)
+        {
+            _logger.LogWarning(
+                "Ignoring client-claimed user key on Collaboration SetActivity for connection {ConnectionId}.",
+                Context.ConnectionId);
+        }
+
+        if (!request.TryParseActivity(out ResourceActivity activity))
+        {
+            return new SetActivityAck
+            {
+                Accepted = false,
+                Error = "Invalid activity.",
+                IgnoredClaimedUserKey = ignoredClaim,
+            };
+        }
+
+        EditingAwarenessMutationResult result = await _editingAwarenessService
+            .SetActivityAsync(context.ConnectionId, activity, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        if (!result.SessionFound)
+        {
+            await _presenceService.RegisterSessionAsync(context, Context.ConnectionAborted).ConfigureAwait(false);
+            result = await _editingAwarenessService
+                .SetActivityAsync(context.ConnectionId, activity, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        if (result.Change is not null)
+        {
+            await _editingPublisher.PublishChangeAsync(result.Change, Context.ConnectionAborted).ConfigureAwait(false);
+        }
+
+        if (result.Snapshot is not null)
+        {
+            await _editingPublisher
+                .PublishSnapshotAsync(context.ConnectionId, result.Snapshot, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        return new SetActivityAck
+        {
+            Accepted = result.Accepted,
+            Error = result.Error,
+            Changed = result.Change is not null,
+            IgnoredClaimedUserKey = ignoredClaim,
+            Snapshot = result.Snapshot is null ? null : ResourceAwarenessSnapshotDto.From(result.Snapshot),
+        };
+    }
+
+    public async Task<ResourceAwarenessSnapshotDto> GetResourceAwareness(string resourceKey)
+    {
+        if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? _)
+            || string.IsNullOrWhiteSpace(resourceKey))
+        {
+            throw new HubException("Authenticated backoffice identity and resource key are required.");
+        }
+
+        if (!_resourceResolver.TryResolve(resourceKey, out CollaborationResource _))
+        {
+            throw new HubException("Invalid resource key.");
+        }
+
+        ResourceAwarenessSnapshot snapshot = await _editingAwarenessService
+            .GetResourceAwarenessAsync(resourceKey.Trim(), Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        return ResourceAwarenessSnapshotDto.From(snapshot);
     }
 }
