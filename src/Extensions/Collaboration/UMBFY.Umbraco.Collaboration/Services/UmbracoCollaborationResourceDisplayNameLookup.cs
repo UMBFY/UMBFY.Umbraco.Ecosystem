@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.Collaboration.Resources;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 
 namespace UMBFY.Umbraco.Collaboration.Services;
@@ -10,19 +11,23 @@ namespace UMBFY.Umbraco.Collaboration.Services;
 /// </summary>
 public sealed class UmbracoCollaborationResourceDisplayNameLookup : ICollaborationResourceDisplayNameLookup
 {
-    private readonly IContentService _contentService;
-    private readonly IMediaService _mediaService;
+    // Store as IContentServiceBase so GetById(Guid) never binds to the U18-removed
+    // IContentService / IMediaService overloads (MissingMethodException at runtime).
+    private readonly IContentServiceBase<IContent> _contentService;
+    private readonly IContentServiceBase<IMedia> _mediaService;
 
     public UmbracoCollaborationResourceDisplayNameLookup(IContentService contentService, IMediaService mediaService)
     {
-        _contentService = contentService ?? throw new ArgumentNullException(nameof(contentService));
-        _mediaService = mediaService ?? throw new ArgumentNullException(nameof(mediaService));
+        ArgumentNullException.ThrowIfNull(contentService);
+        ArgumentNullException.ThrowIfNull(mediaService);
+        _contentService = (IContentServiceBase<IContent>)(object)contentService;
+        _mediaService = (IContentServiceBase<IMedia>)(object)mediaService;
     }
 
     public string? TryGetDisplayName(CollaborationResource resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
-        if (!Guid.TryParse(resource.Identifier, out Guid key))
+        if (!Guid.TryParse(resource.Identifier, out Guid key) || key == Guid.Empty)
         {
             return null;
         }
@@ -31,13 +36,14 @@ public sealed class UmbracoCollaborationResourceDisplayNameLookup : ICollaborati
         {
             return resource.Type switch
             {
-                CollaborationResourceType.Content => UmbracoResourceEntityLookup.GetContentByKey(_contentService, key)?.Name,
-                CollaborationResourceType.Media => UmbracoResourceEntityLookup.GetMediaByKey(_mediaService, key)?.Name,
+                CollaborationResourceType.Content => _contentService.GetById(key)?.Name,
+                CollaborationResourceType.Media => _mediaService.GetById(key)?.Name,
                 _ => null,
             };
         }
-        catch
+        catch (Exception)
         {
+            // Never fail hub/resource presence because display-name lookup failed.
             return null;
         }
     }
