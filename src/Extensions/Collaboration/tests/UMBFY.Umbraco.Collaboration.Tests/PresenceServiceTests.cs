@@ -146,9 +146,9 @@ public sealed class PresenceServiceTests
         await service.RegisterSessionAsync(Conn("c1", "user-1", "Sarah"));
 
         time.Advance(options.SessionExpiresAfter + TimeSpan.FromSeconds(1));
-        IReadOnlyList<PresenceChange> changes = await service.ExpireStaleSessionsAsync();
+        PresenceExpiryResult expiry = await service.ExpireStaleSessionsAsync();
 
-        Assert.Contains(changes, c => c.Kind == PresenceChangeKind.UserOffline && c.Presence.UserKey == "user-1");
+        Assert.Contains(expiry.Changes, c => c.Kind == PresenceChangeKind.UserOffline && c.Presence.UserKey == "user-1");
         Assert.Empty(await service.GetOnlineUsersAsync());
     }
 
@@ -212,7 +212,7 @@ public sealed class PresenceServiceTests
         await service.HeartbeatAsync("c1", isActive: true);
         time.Advance(options.AwayAfter + TimeSpan.FromSeconds(1));
 
-        IReadOnlyList<PresenceChange> changes = await service.ExpireStaleSessionsAsync();
+        IReadOnlyList<PresenceChange> changes = (await service.ExpireStaleSessionsAsync()).Changes;
         Assert.Contains(changes, c => c.Kind == PresenceChangeKind.UserAway);
         UserPresence? presence = await service.GetUserPresenceAsync("user-1");
         Assert.Equal(UserPresenceState.Away, presence?.Status);

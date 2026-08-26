@@ -8,22 +8,29 @@ namespace UMBFY.Umbraco.Collaboration.Presence;
 
 /// <summary>
 /// Periodically expires stale presence sessions without requiring inbound traffic.
+/// Resource presence attached to expired sessions is cleared via the same lifecycle.
 /// </summary>
 public sealed class PresenceCleanupHostedService : BackgroundService
 {
     private readonly IPresenceService _presenceService;
+    private readonly IResourcePresenceService _resourcePresenceService;
     private readonly IPresenceChangePublisher _publisher;
+    private readonly IResourcePresenceChangePublisher _resourcePublisher;
     private readonly PresenceOptions _options;
     private readonly ILogger<PresenceCleanupHostedService> _logger;
 
     public PresenceCleanupHostedService(
         IPresenceService presenceService,
+        IResourcePresenceService resourcePresenceService,
         IPresenceChangePublisher publisher,
+        IResourcePresenceChangePublisher resourcePublisher,
         IOptions<PresenceOptions> options,
         ILogger<PresenceCleanupHostedService> logger)
     {
         _presenceService = presenceService ?? throw new ArgumentNullException(nameof(presenceService));
+        _resourcePresenceService = resourcePresenceService ?? throw new ArgumentNullException(nameof(resourcePresenceService));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
+        _resourcePublisher = resourcePublisher ?? throw new ArgumentNullException(nameof(resourcePublisher));
         ArgumentNullException.ThrowIfNull(options);
         _options = options.Value;
         _options.Validate();
@@ -48,19 +55,31 @@ public sealed class PresenceCleanupHostedService : BackgroundService
 
     internal async Task RunCleanupAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyList<PresenceChange> changes = await _presenceService
+        PresenceExpiryResult expiry = await _presenceService
             .ExpireStaleSessionsAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        foreach (PresenceChange change in changes)
+        foreach (PresenceChange change in expiry.Changes)
         {
             cancellationToken.ThrowIfCancellationRequested();
             await _publisher.PublishChangeAsync(change, cancellationToken).ConfigureAwait(false);
         }
 
-        if (changes.Count > 0)
+        IReadOnlyList<ResourcePresenceChange> resourceChanges =
+            _resourcePresenceService.CreateLeaveChanges(expiry.RemovedSessions);
+
+        foreach (ResourcePresenceChange change in resourceChanges)
         {
-            _logger.LogDebug("Presence cleanup published {ChangeCount} state change(s).", changes.Count);
+            cancellationToken.ThrowIfCancellationRequested();
+            await _resourcePublisher.PublishChangeAsync(change, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (expiry.Changes.Count > 0 || resourceChanges.Count > 0)
+        {
+            _logger.LogDebug(
+                "Presence cleanup published {UserChanges} user and {ResourceChanges} resource change(s).",
+                expiry.Changes.Count,
+                resourceChanges.Count);
         }
     }
 }

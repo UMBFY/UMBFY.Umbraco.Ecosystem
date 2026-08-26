@@ -13,6 +13,7 @@ using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Realtime;
+using UMBFY.Umbraco.Collaboration.Services;
 using Xunit;
 
 namespace UMBFY.Umbraco.Collaboration.IntegrationTests;
@@ -140,6 +141,73 @@ public sealed class CollaborationHubIntegrationTests
         Assert.Equal(2, self.ActiveSessionCount);
     }
 
+    [Fact]
+    public async Task SetCurrentResource_Returns_Snapshot_And_Ignores_Impersonation_And_DisplayName()
+    {
+        Guid contentId = Guid.Parse("15f00000-0000-0000-0000-000000000001");
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(authenticate: true);
+        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+
+        int resourceChanges = 0;
+        connection.On<ResourcePresenceChangeDto>("ResourcePresenceChanged", _ => Interlocked.Increment(ref resourceChanges));
+
+        await connection.StartAsync();
+
+        SetResourceAck ack = await connection.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = contentId.ToString("D"),
+                ClaimedDisplayName = "Injected",
+                ClaimedUserKey = Guid.NewGuid().ToString("D"),
+            });
+
+        Assert.True(ack.Accepted);
+        Assert.True(ack.IgnoredClaimedUserKey);
+        Assert.NotNull(ack.Snapshot);
+        Assert.Equal($"content:{contentId:D}", ack.Snapshot.Resource.ResourceKey);
+        Assert.Equal("Content", ack.Snapshot.Resource.DisplayName);
+        Assert.Contains(ack.Snapshot.Users, u => u.UserKey == AuthenticatedUserKey.ToString("D"));
+
+        SetResourceAck duplicate = await connection.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = contentId.ToString("D"),
+            });
+        Assert.True(duplicate.Accepted);
+        Assert.False(duplicate.Changed);
+
+        ResourcePresenceSnapshotDto snapshot = await connection.InvokeAsync<ResourcePresenceSnapshotDto>(
+            "GetResourcePresenceSnapshot",
+            $"content:{contentId:D}");
+        Assert.Single(snapshot.Users);
+
+        await Task.Delay(50);
+        Assert.True(Volatile.Read(ref resourceChanges) >= 1);
+    }
+
+    [Fact]
+    public async Task Invalid_Resource_Claim_Is_Rejected()
+    {
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(authenticate: true);
+        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+        await connection.StartAsync();
+
+        SetResourceAck ack = await connection.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = "not-a-guid",
+            });
+
+        Assert.False(ack.Accepted);
+        Assert.False(string.IsNullOrWhiteSpace(ack.Error));
+    }
+
     private sealed class CollaborationHubTestHost : IAsyncDisposable
     {
         private readonly IHost _host;
@@ -168,7 +236,10 @@ public sealed class CollaborationHubIntegrationTests
                         services.AddSingleton<IOptions<PresenceOptions>>(Options.Create(new PresenceOptions()));
                         services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
                         services.AddSingleton<IPresenceService, PresenceService>();
+                        services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
+                        services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
                         services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
+                        services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
                         services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
                         services.AddAuthentication(options =>
                             {

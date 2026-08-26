@@ -32,6 +32,24 @@ export interface PresenceUser {
 
 export type PresenceUsersListener = (users: PresenceUser[]) => void;
 
+export interface ResourcePresenceUser {
+  userKey: string;
+  displayName: string;
+  sessionCount: number;
+}
+
+export interface ResourcePresenceInfo {
+  resourceKey: string;
+  resourceType: string;
+  resourceId: string;
+  displayName: string;
+}
+
+/** Per online user, optional current resource label(s) for minimal header UX. */
+export type PresenceLocationMap = ReadonlyMap<string, string>;
+
+export type PresenceLocationsListener = (locations: PresenceLocationMap) => void;
+
 export const COLLABORATION_HUB_PATH = "/umbraco/collaborationHub";
 
 /** Matches server PresenceOptions.HeartbeatInterval default. */
@@ -62,6 +80,32 @@ interface PresenceSnapshotDto {
   serverUtc: string;
 }
 
+interface ResourcePresenceUserDto {
+  userKey: string;
+  displayName: string;
+  sessionCount: number;
+}
+
+interface ResourcePresenceDto {
+  resourceKey: string;
+  resourceType: string;
+  resourceId: string;
+  displayName: string;
+}
+
+interface ResourcePresenceSnapshotDto {
+  resource: ResourcePresenceDto;
+  users: ResourcePresenceUserDto[];
+  serverUtc: string;
+}
+
+interface ResourcePresenceChangeDto {
+  changeType: string;
+  resource: ResourcePresenceDto;
+  user: ResourcePresenceUserDto;
+  usersOnResource: ResourcePresenceUserDto[];
+}
+
 /**
  * Shared transport client. Prevents duplicate connections from repeated
  * initialization while allowing explicit start/stop and disposal.
@@ -72,9 +116,13 @@ export class CollaborationRealtimeClient {
   #state: CollaborationTransportClientState = "Disconnected";
   #listeners = new Set<CollaborationTransportStateListener>();
   #presenceListeners = new Set<PresenceUsersListener>();
+  #locationListeners = new Set<PresenceLocationsListener>();
   #disposed = false;
   #heartbeatTimer?: ReturnType<typeof setInterval>;
   #users = new Map<string, PresenceUser>();
+  /** userKey → resource display label for minimal header list */
+  #locations = new Map<string, string>();
+  #currentResourceKey?: string;
   #lastActivityAt = Date.now();
   #activityCleanup?: () => void;
   #activityThrottleUntil = 0;
@@ -103,6 +151,83 @@ export class CollaborationRealtimeClient {
     this.#presenceListeners.add(listener);
     listener(this.onlineUsers);
     return () => this.#presenceListeners.delete(listener);
+  }
+
+  onPresenceLocationsChange(listener: PresenceLocationsListener): () => void {
+    this.#locationListeners.add(listener);
+    listener(this.#locations);
+    return () => this.#locationListeners.delete(listener);
+  }
+
+  get presenceLocations(): PresenceLocationMap {
+    return this.#locations;
+  }
+
+  async setCurrentResource(claim: {
+    resourceType: string;
+    resourceId: string;
+  }): Promise<void> {
+    const connection = this.#connection;
+    if (!connection || connection.state !== HubConnectionState.Connected) {
+      return;
+    }
+
+    const key = `${claim.resourceType}:${claim.resourceId}`;
+    if (this.#currentResourceKey === key) {
+      return;
+    }
+
+    try {
+      const ack = await connection.invoke<{
+        accepted?: boolean;
+        snapshot?: ResourcePresenceSnapshotDto;
+      }>("SetCurrentResource", {
+        resourceType: claim.resourceType,
+        resourceId: claim.resourceId,
+      });
+
+      if (ack?.accepted !== false) {
+        this.#currentResourceKey = key;
+        if (ack?.snapshot) {
+          this.#applyResourceSnapshot(ack.snapshot);
+        }
+      }
+    } catch {
+      // Transient failures are recovered on next navigation/heartbeat.
+    }
+  }
+
+  async clearCurrentResource(): Promise<void> {
+    const connection = this.#connection;
+    const hadResource = this.#currentResourceKey !== undefined;
+    this.#currentResourceKey = undefined;
+    if (!hadResource || !connection || connection.state !== HubConnectionState.Connected) {
+      return;
+    }
+
+    try {
+      await connection.invoke("ClearCurrentResource");
+    } catch {
+      // ignore
+    }
+  }
+
+  async getResourcePresenceSnapshot(
+    resourceKey: string,
+  ): Promise<ResourcePresenceSnapshotDto | undefined> {
+    const connection = this.#connection;
+    if (!connection || connection.state !== HubConnectionState.Connected) {
+      return undefined;
+    }
+
+    try {
+      return await connection.invoke<ResourcePresenceSnapshotDto>(
+        "GetResourcePresenceSnapshot",
+        resourceKey,
+      );
+    } catch {
+      return undefined;
+    }
   }
 
   async start(options: {
@@ -136,7 +261,10 @@ export class CollaborationRealtimeClient {
     const connection = this.#connection;
     this.#connection = undefined;
     this.#users.clear();
+    this.#locations.clear();
+    this.#currentResourceKey = undefined;
     this.#notifyPresence();
+    this.#notifyLocations();
     this.#setState("Disconnected");
     if (connection) {
       try {
@@ -151,6 +279,7 @@ export class CollaborationRealtimeClient {
     this.#disposed = true;
     this.#listeners.clear();
     this.#presenceListeners.clear();
+    this.#locationListeners.clear();
     await this.stop();
   }
 
@@ -163,7 +292,10 @@ export class CollaborationRealtimeClient {
     this.#startPromise = undefined;
     this.#listeners.clear();
     this.#presenceListeners.clear();
+    this.#locationListeners.clear();
     this.#users.clear();
+    this.#locations.clear();
+    this.#currentResourceKey = undefined;
     this.#lastActivityAt = Date.now();
     this.#activityThrottleUntil = 0;
     this.#setState("Disconnected");
@@ -205,6 +337,12 @@ export class CollaborationRealtimeClient {
     connection.on("PresenceChanged", (change: PresenceChangeDto) => {
       this.#applyChange(change);
     });
+    connection.on("ResourcePresenceChanged", (change: ResourcePresenceChangeDto) => {
+      this.#applyResourceChange(change);
+    });
+    connection.on("ResourcePresenceSnapshot", (snapshot: ResourcePresenceSnapshotDto) => {
+      this.#applyResourceSnapshot(snapshot);
+    });
 
     connection.onreconnecting(() => {
       this.#stopHeartbeat();
@@ -218,7 +356,10 @@ export class CollaborationRealtimeClient {
         this.#connection = undefined;
         this.#stopHeartbeat();
         this.#users.clear();
+        this.#locations.clear();
+        this.#currentResourceKey = undefined;
         this.#notifyPresence();
+        this.#notifyLocations();
         this.#setState("Disconnected");
       }
     });
@@ -343,16 +484,59 @@ export class CollaborationRealtimeClient {
 
     if (change.changeType === "UserOffline" || mapped.status === "Offline") {
       this.#users.delete(mapped.userKey);
+      this.#locations.delete(mapped.userKey);
+      this.#notifyLocations();
     } else {
       this.#users.set(mapped.userKey, mapped);
     }
     this.#notifyPresence();
   }
 
+  #applyResourceSnapshot(snapshot: ResourcePresenceSnapshotDto): void {
+    if (!snapshot?.resource) {
+      return;
+    }
+    const label = snapshot.resource.displayName || snapshot.resource.resourceKey;
+    for (const user of snapshot.users ?? []) {
+      if (user?.userKey) {
+        this.#locations.set(user.userKey, label);
+      }
+    }
+    this.#notifyLocations();
+  }
+
+  #applyResourceChange(change: ResourcePresenceChangeDto): void {
+    if (!change?.resource || !change.user) {
+      return;
+    }
+
+    const label = change.resource.displayName || change.resource.resourceKey;
+    if (change.changeType === "UserLeftResource") {
+      const stillPresent = (change.usersOnResource ?? []).some(
+        (u) => u.userKey === change.user.userKey,
+      );
+      if (!stillPresent) {
+        // Only clear when the user left this label; another resource may remain.
+        if (this.#locations.get(change.user.userKey) === label) {
+          this.#locations.delete(change.user.userKey);
+        }
+      }
+    } else {
+      this.#locations.set(change.user.userKey, label);
+    }
+    this.#notifyLocations();
+  }
+
   #notifyPresence(): void {
     const users = this.onlineUsers;
     for (const listener of this.#presenceListeners) {
       listener(users);
+    }
+  }
+
+  #notifyLocations(): void {
+    for (const listener of this.#locationListeners) {
+      listener(this.#locations);
     }
   }
 

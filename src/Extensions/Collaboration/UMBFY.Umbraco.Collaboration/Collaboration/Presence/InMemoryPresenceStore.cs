@@ -14,11 +14,34 @@ public sealed class InMemoryPresenceStore : IPresenceStore
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _connectionsByUser =
         new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _connectionsByResource =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Tracks the last indexed resource key per connection so in-place session mutations
+    /// still reindex correctly when the same <see cref="PresenceSession"/> instance is upserted.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, string> _indexedResourceByConnection =
+        new(StringComparer.Ordinal);
+
     public Task<PresenceStatus?> GetAsync(PresenceContext context, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
-        // Resource-scoped presence is COL-03.
-        return Task.FromResult<PresenceStatus?>(null);
+
+        if (context.Status.Resource is null)
+        {
+            return Task.FromResult<PresenceStatus?>(null);
+        }
+
+        // Resource-scoped status projection for COL-00/COL-03 compatibility surface.
+        if (!_connectionsByResource.TryGetValue(context.Status.Resource.Key, out ConcurrentDictionary<string, byte>? connections)
+            || connections.IsEmpty)
+        {
+            return Task.FromResult<PresenceStatus?>(null);
+        }
+
+        return Task.FromResult<PresenceStatus?>(context.Status);
     }
 
     public Task UpsertSessionAsync(PresenceSession session, CancellationToken cancellationToken = default)
@@ -28,21 +51,25 @@ public sealed class InMemoryPresenceStore : IPresenceStore
 
         _byConnection.AddOrUpdate(
             session.ConnectionId,
-            session,
-            (_, existing) =>
+            addValueFactory: conn =>
             {
-                // Preserve original session id/connected-at when reconnecting the same connection id mid-lifecycle.
+                AttachUserIndex(session.UserKey, conn);
+                ReindexResource(conn, previousIndexedKey: null, session.CurrentResource?.ResourceKey);
+                return session;
+            },
+            updateValueFactory: (conn, existing) =>
+            {
                 if (!string.Equals(existing.UserKey, session.UserKey, StringComparison.OrdinalIgnoreCase))
                 {
-                    DetachUserIndex(existing.UserKey, existing.ConnectionId);
-                    AttachUserIndex(session.UserKey, session.ConnectionId);
-                    return session;
+                    DetachUserIndex(existing.UserKey, conn);
+                    AttachUserIndex(session.UserKey, conn);
                 }
 
+                _indexedResourceByConnection.TryGetValue(conn, out string? previousIndexedKey);
+                ReindexResource(conn, previousIndexedKey, session.CurrentResource?.ResourceKey);
                 return session;
             });
 
-        AttachUserIndex(session.UserKey, session.ConnectionId);
         return Task.CompletedTask;
     }
 
@@ -83,6 +110,35 @@ public sealed class InMemoryPresenceStore : IPresenceStore
         return Task.FromResult<IReadOnlyList<PresenceSession>>(sessions);
     }
 
+    public Task<IReadOnlyList<PresenceSession>> GetSessionsForResourceAsync(
+        string resourceKey,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(resourceKey))
+        {
+            return Task.FromResult<IReadOnlyList<PresenceSession>>(Array.Empty<PresenceSession>());
+        }
+
+        if (!_connectionsByResource.TryGetValue(resourceKey, out ConcurrentDictionary<string, byte>? connections))
+        {
+            return Task.FromResult<IReadOnlyList<PresenceSession>>(Array.Empty<PresenceSession>());
+        }
+
+        List<PresenceSession> sessions = new();
+        foreach (string connectionId in connections.Keys)
+        {
+            if (_byConnection.TryGetValue(connectionId, out PresenceSession? session)
+                && session.CurrentResource is not null
+                && string.Equals(session.CurrentResource.ResourceKey, resourceKey, StringComparison.OrdinalIgnoreCase))
+            {
+                sessions.Add(session);
+            }
+        }
+
+        return Task.FromResult<IReadOnlyList<PresenceSession>>(sessions);
+    }
+
     public Task<IReadOnlyList<PresenceSession>> GetAllSessionsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -103,6 +159,8 @@ public sealed class InMemoryPresenceStore : IPresenceStore
         }
 
         DetachUserIndex(session.UserKey, connectionId);
+        _indexedResourceByConnection.TryRemove(connectionId, out string? indexedKey);
+        DetachResourceIndex(indexedKey ?? session.CurrentResource?.ResourceKey, connectionId);
         return Task.FromResult<PresenceSession?>(session);
     }
 
@@ -131,6 +189,8 @@ public sealed class InMemoryPresenceStore : IPresenceStore
             if (_byConnection.TryRemove(pair.Key, out PresenceSession? session))
             {
                 DetachUserIndex(session.UserKey, session.ConnectionId);
+                _indexedResourceByConnection.TryRemove(session.ConnectionId, out string? indexedKey);
+                DetachResourceIndex(indexedKey ?? session.CurrentResource?.ResourceKey, session.ConnectionId);
                 removed.Add(session);
             }
         }
@@ -157,6 +217,61 @@ public sealed class InMemoryPresenceStore : IPresenceStore
         if (connections.IsEmpty)
         {
             _connectionsByUser.TryRemove(userKey, out _);
+        }
+    }
+
+    private void ReindexResource(string connectionId, string? previousIndexedKey, string? newResourceKey)
+    {
+        if (string.Equals(previousIndexedKey, newResourceKey, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.IsNullOrWhiteSpace(newResourceKey))
+            {
+                _indexedResourceByConnection[connectionId] = newResourceKey;
+            }
+
+            return;
+        }
+
+        DetachResourceIndex(previousIndexedKey, connectionId);
+        if (string.IsNullOrWhiteSpace(newResourceKey))
+        {
+            _indexedResourceByConnection.TryRemove(connectionId, out _);
+            return;
+        }
+
+        AttachResourceIndex(newResourceKey, connectionId);
+        _indexedResourceByConnection[connectionId] = newResourceKey;
+    }
+
+    private void AttachResourceIndex(string? resourceKey, string connectionId)
+    {
+        if (string.IsNullOrWhiteSpace(resourceKey))
+        {
+            return;
+        }
+
+        ConcurrentDictionary<string, byte> connections = _connectionsByResource.GetOrAdd(
+            resourceKey,
+            static _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal));
+        connections[connectionId] = 0;
+    }
+
+    private void DetachResourceIndex(string? resourceKey, string connectionId)
+    {
+        if (string.IsNullOrWhiteSpace(resourceKey))
+        {
+            return;
+        }
+
+        if (!_connectionsByResource.TryGetValue(resourceKey, out ConcurrentDictionary<string, byte>? connections))
+        {
+            return;
+        }
+
+        connections.TryRemove(connectionId, out _);
+        if (connections.IsEmpty)
+        {
+            _connectionsByResource.TryRemove(resourceKey, out _);
         }
     }
 }

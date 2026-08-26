@@ -3,10 +3,12 @@ import { manifests as bundleManifests } from "./bundle.manifests.js";
 import { HEADER_APP_ALIAS, manifests } from "./manifests.js";
 
 describe("Collaboration manifests", () => {
-  it("exports a header app proof extension", () => {
-    expect(bundleManifests).toHaveLength(1);
-    expect(manifests[0]?.type).toBe("headerApp");
-    expect(manifests[0]?.alias).toBe(HEADER_APP_ALIAS);
-    expect(manifests[0]?.alias.startsWith("UMBFY.Collaboration.")).toBe(true);
+  it("exports header app and workspace resource trackers", () => {
+    expect(bundleManifests.length).toBeGreaterThanOrEqual(1);
+    expect(manifests.some((m) => m.type === "headerApp" && m.alias === HEADER_APP_ALIAS)).toBe(
+      true,
+    );
+    expect(manifests.filter((m) => m.type === "workspaceContext")).toHaveLength(2);
+    expect(manifests.every((m) => m.alias.startsWith("UMBFY.Collaboration."))).toBe(true);
   });
 });

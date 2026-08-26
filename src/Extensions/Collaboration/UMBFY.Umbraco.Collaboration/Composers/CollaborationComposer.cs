@@ -36,11 +36,14 @@ public sealed class CollaborationComposer : IComposer
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICollaborationModule, CollaborationModule>();
+        builder.Services.AddSingleton<ICollaborationResourceDisplayNameLookup, UmbracoCollaborationResourceDisplayNameLookup>();
         builder.Services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
         builder.Services.AddSingleton<ICollaborationSessionService, CollaborationSessionService>();
         builder.Services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
         builder.Services.AddSingleton<IPresenceService, PresenceService>();
+        builder.Services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
         builder.Services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
+        builder.Services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
         builder.Services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
         builder.Services.AddSingleton<CollaborationHubRoutes>();
         builder.Services.AddHostedService<PresenceCleanupHostedService>();

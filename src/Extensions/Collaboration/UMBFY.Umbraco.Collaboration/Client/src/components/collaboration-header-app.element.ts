@@ -2,6 +2,7 @@ import { css, customElement, html, state } from "@umbraco-cms/backoffice/externa
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import {
   collaborationRealtimeClient,
+  type PresenceLocationMap,
   type PresenceUser,
 } from "../services/collaboration-realtime.client.js";
 
@@ -11,20 +12,30 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
   private _users: PresenceUser[] = [];
 
   @state()
+  private _locations: PresenceLocationMap = new Map();
+
+  @state()
   private _open = false;
 
-  #unsubscribe?: () => void;
+  #unsubs: Array<() => void> = [];
 
   connectedCallback(): void {
     super.connectedCallback();
-    this.#unsubscribe = collaborationRealtimeClient.onPresenceUsersChange((users) => {
-      this._users = users;
-    });
+    this.#unsubs.push(
+      collaborationRealtimeClient.onPresenceUsersChange((users) => {
+        this._users = users;
+      }),
+      collaborationRealtimeClient.onPresenceLocationsChange((locations) => {
+        this._locations = new Map(locations);
+      }),
+    );
   }
 
   disconnectedCallback(): void {
-    this.#unsubscribe?.();
-    this.#unsubscribe = undefined;
+    for (const unsub of this.#unsubs) {
+      unsub();
+    }
+    this.#unsubs = [];
     super.disconnectedCallback();
   }
 
@@ -51,9 +62,15 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
                 ? html`<div class="empty">No one else is online</div>`
                 : html`
                     <ul class="list">
-                      ${this._users.map(
-                        (user) => html`<li title=${user.status}>${user.displayName}</li>`,
-                      )}
+                      ${this._users.map((user) => {
+                        const location = this._locations.get(user.userKey);
+                        return html`<li title=${user.status}>
+                          <span class="name">${user.displayName}</span>
+                          ${location
+                            ? html`<span class="location">${location}</span>`
+                            : null}
+                        </li>`;
+                      })}
                     </ul>
                   `}
             </div>
@@ -106,7 +123,21 @@ export class UmbfyCollaborationHeaderAppElement extends UmbLitElement {
     }
 
     .list li {
-      padding: 0.15rem 0;
+      padding: 0.25rem 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.05rem;
+    }
+
+    .name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .location {
+      opacity: 0.7;
+      font-size: var(--uui-font-size-2, 0.85rem);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;

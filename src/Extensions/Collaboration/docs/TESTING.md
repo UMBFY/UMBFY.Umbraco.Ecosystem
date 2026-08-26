@@ -53,6 +53,17 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-03 minimum coverage
+
+- Valid content/media GUID identity; invalid/unsupported rejected
+- Display name not part of canonical key; claimed names ignored
+- Per-session resource enter/change/clear; disconnect/expiry clear resource
+- Multi-tab different resources; same resource user-deduped; session count may be >1
+- Multi-user isolation; concurrent updates safe
+- Initial resource snapshot + meaningful enter/leave only
+- Domain/Presence free of SignalR/Redis; Umbraco lookup stays in Services
+- Frontend workspace entity context → resource claim; header optional location label
+
 ## COL-02 minimum coverage
 
 - Anonymous hub connection rejected; presence uses authenticated identity only

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Presence;
+using UMBFY.Umbraco.Collaboration.Resources;
 
 namespace UMBFY.Umbraco.Collaboration.Realtime;
 
@@ -14,20 +15,29 @@ public sealed class CollaborationHub : Hub
 {
     private readonly ICollaborationRealtimeTransport _transport;
     private readonly IPresenceService _presenceService;
+    private readonly IResourcePresenceService _resourcePresenceService;
     private readonly IPresenceChangePublisher _presencePublisher;
+    private readonly IResourcePresenceChangePublisher _resourcePublisher;
+    private readonly ICollaborationResourceResolver _resourceResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<CollaborationHub> _logger;
 
     public CollaborationHub(
         ICollaborationRealtimeTransport transport,
         IPresenceService presenceService,
+        IResourcePresenceService resourcePresenceService,
         IPresenceChangePublisher presencePublisher,
+        IResourcePresenceChangePublisher resourcePublisher,
+        ICollaborationResourceResolver resourceResolver,
         ILogger<CollaborationHub> logger,
         TimeProvider? timeProvider = null)
     {
         _transport = transport;
         _presenceService = presenceService;
+        _resourcePresenceService = resourcePresenceService;
         _presencePublisher = presencePublisher;
+        _resourcePublisher = resourcePublisher;
+        _resourceResolver = resourceResolver;
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -73,6 +83,14 @@ public sealed class CollaborationHub : Hub
         {
             await _transport.OnDisconnectedAsync(context, CancellationToken.None).ConfigureAwait(false);
 
+            ResourcePresenceMutationResult resourceClear = await _resourcePresenceService
+                .ClearSessionResourceAsync(context.ConnectionId, CancellationToken.None)
+                .ConfigureAwait(false);
+            foreach (ResourcePresenceChange change in resourceClear.Changes)
+            {
+                await _resourcePublisher.PublishChangeAsync(change, CancellationToken.None).ConfigureAwait(false);
+            }
+
             PresenceMutationResult disconnect = await _presenceService
                 .DisconnectSessionAsync(context.ConnectionId, CancellationToken.None)
                 .ConfigureAwait(false);
@@ -88,9 +106,6 @@ public sealed class CollaborationHub : Hub
         await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Transport health ping. Client-claimed identity is never authoritative.
-    /// </summary>
     public Task<TransportPingAck> Ping(TransportPingRequest? request)
     {
         request ??= new TransportPingRequest();
@@ -122,9 +137,6 @@ public sealed class CollaborationHub : Hub
         });
     }
 
-    /// <summary>
-    /// Bounded presence heartbeat. Identity is server-derived; claimed keys are ignored.
-    /// </summary>
     public async Task<PresenceHeartbeatAck> Heartbeat(PresenceHeartbeatRequest? request)
     {
         request ??= new PresenceHeartbeatRequest();
@@ -152,7 +164,6 @@ public sealed class CollaborationHub : Hub
 
         if (!result.SessionFound)
         {
-            // Abrupt reconnect race: re-register then heartbeat.
             await _presenceService.RegisterSessionAsync(context, Context.ConnectionAborted).ConfigureAwait(false);
             result = await _presenceService
                 .HeartbeatAsync(context.ConnectionId, request.IsActive, Context.ConnectionAborted)
@@ -176,9 +187,6 @@ public sealed class CollaborationHub : Hub
         };
     }
 
-    /// <summary>
-    /// Returns the current active presence snapshot for the calling connection.
-    /// </summary>
     public async Task<PresenceSnapshotDto> GetPresenceSnapshot()
     {
         if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
@@ -196,5 +204,97 @@ public sealed class CollaborationHub : Hub
             Users = users.Select(PresenceUserDto.From).ToArray(),
             ServerUtc = _timeProvider.GetUtcNow(),
         };
+    }
+
+    public async Task<SetResourceAck> SetCurrentResource(SetResourceRequest? request)
+    {
+        request ??= new SetResourceRequest();
+        SetResourceRequest.Validate(request);
+
+        if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
+            || context is null)
+        {
+            throw new HubException("Authenticated backoffice identity is required.");
+        }
+
+        bool ignoredClaim = !string.IsNullOrWhiteSpace(request.ClaimedUserKey)
+            && !string.Equals(request.ClaimedUserKey.Trim(), context.UserKey, StringComparison.OrdinalIgnoreCase);
+
+        ResourcePresenceMutationResult result = await _resourcePresenceService
+            .SetSessionResourceAsync(context.ConnectionId, request.ToClaim(), Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        if (!result.SessionFound)
+        {
+            await _presenceService.RegisterSessionAsync(context, Context.ConnectionAborted).ConfigureAwait(false);
+            result = await _resourcePresenceService
+                .SetSessionResourceAsync(context.ConnectionId, request.ToClaim(), Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        foreach (ResourcePresenceChange change in result.Changes)
+        {
+            await _resourcePublisher.PublishChangeAsync(change, Context.ConnectionAborted).ConfigureAwait(false);
+        }
+
+        if (result.Snapshot is not null)
+        {
+            await _resourcePublisher
+                .PublishSnapshotAsync(context.ConnectionId, result.Snapshot, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        return new SetResourceAck
+        {
+            Accepted = result.Accepted,
+            Error = result.Error,
+            Changed = result.Changes.Count > 0,
+            IgnoredClaimedUserKey = ignoredClaim,
+            Snapshot = result.Snapshot is null ? null : ResourcePresenceSnapshotDto.From(result.Snapshot),
+        };
+    }
+
+    public async Task<SetResourceAck> ClearCurrentResource()
+    {
+        if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
+            || context is null)
+        {
+            throw new HubException("Authenticated backoffice identity is required.");
+        }
+
+        ResourcePresenceMutationResult result = await _resourcePresenceService
+            .ClearSessionResourceAsync(context.ConnectionId, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        foreach (ResourcePresenceChange change in result.Changes)
+        {
+            await _resourcePublisher.PublishChangeAsync(change, Context.ConnectionAborted).ConfigureAwait(false);
+        }
+
+        return new SetResourceAck
+        {
+            Accepted = result.Accepted || result.SessionFound,
+            Changed = result.Changes.Count > 0,
+        };
+    }
+
+    public async Task<ResourcePresenceSnapshotDto> GetResourcePresenceSnapshot(string resourceKey)
+    {
+        if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? _)
+            || string.IsNullOrWhiteSpace(resourceKey))
+        {
+            throw new HubException("Authenticated backoffice identity and resource key are required.");
+        }
+
+        if (!_resourceResolver.TryResolve(resourceKey, out CollaborationResource _))
+        {
+            throw new HubException("Invalid resource key.");
+        }
+
+        ResourcePresenceSnapshot snapshot = await _resourcePresenceService
+            .GetResourcePresenceSnapshotAsync(resourceKey.Trim(), Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        return ResourcePresenceSnapshotDto.From(snapshot);
     }
 }
