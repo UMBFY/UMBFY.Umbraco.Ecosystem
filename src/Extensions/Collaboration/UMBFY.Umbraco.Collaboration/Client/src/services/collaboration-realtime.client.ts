@@ -19,7 +19,48 @@ export type CollaborationTransportStateListener = (
   state: CollaborationTransportClientState,
 ) => void;
 
+export type UserPresenceStatus = "Online" | "Away" | "Offline";
+
+export interface PresenceUser {
+  userKey: string;
+  displayName: string;
+  status: UserPresenceStatus;
+  lastSeenAt: string;
+  lastActiveAt: string;
+  activeSessionCount: number;
+}
+
+export type PresenceUsersListener = (users: PresenceUser[]) => void;
+
 export const COLLABORATION_HUB_PATH = "/umbraco/collaborationHub";
+
+/** Matches server PresenceOptions.HeartbeatInterval default. */
+export const PRESENCE_HEARTBEAT_INTERVAL_MS = 20_000;
+
+/** Local coarse activity window before treating the tab as inactive. */
+export const PRESENCE_LOCAL_AWAY_AFTER_MS = 60_000;
+
+/** Minimum gap between local activity signal updates. */
+export const PRESENCE_ACTIVITY_THROTTLE_MS = 5_000;
+
+interface PresenceUserDto {
+  userKey: string;
+  displayName: string;
+  status: string;
+  lastSeenAt: string;
+  lastActiveAt: string;
+  activeSessionCount: number;
+}
+
+interface PresenceChangeDto {
+  changeType: string;
+  user: PresenceUserDto;
+}
+
+interface PresenceSnapshotDto {
+  users: PresenceUserDto[];
+  serverUtc: string;
+}
 
 /**
  * Shared transport client. Prevents duplicate connections from repeated
@@ -30,16 +71,38 @@ export class CollaborationRealtimeClient {
   #startPromise?: Promise<void>;
   #state: CollaborationTransportClientState = "Disconnected";
   #listeners = new Set<CollaborationTransportStateListener>();
+  #presenceListeners = new Set<PresenceUsersListener>();
   #disposed = false;
+  #heartbeatTimer?: ReturnType<typeof setInterval>;
+  #users = new Map<string, PresenceUser>();
+  #lastActivityAt = Date.now();
+  #activityCleanup?: () => void;
+  #activityThrottleUntil = 0;
 
   get state(): CollaborationTransportClientState {
     return this.#state;
+  }
+
+  get onlineUsers(): PresenceUser[] {
+    return [...this.#users.values()]
+      .filter((u) => u.status === "Online" || u.status === "Away")
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }
+
+  get onlineUserCount(): number {
+    return this.onlineUsers.length;
   }
 
   onStateChange(listener: CollaborationTransportStateListener): () => void {
     this.#listeners.add(listener);
     listener(this.#state);
     return () => this.#listeners.delete(listener);
+  }
+
+  onPresenceUsersChange(listener: PresenceUsersListener): () => void {
+    this.#presenceListeners.add(listener);
+    listener(this.onlineUsers);
+    return () => this.#presenceListeners.delete(listener);
   }
 
   async start(options: {
@@ -68,8 +131,12 @@ export class CollaborationRealtimeClient {
 
   async stop(): Promise<void> {
     this.#startPromise = undefined;
+    this.#stopHeartbeat();
+    this.#detachActivityListeners();
     const connection = this.#connection;
     this.#connection = undefined;
+    this.#users.clear();
+    this.#notifyPresence();
     this.#setState("Disconnected");
     if (connection) {
       try {
@@ -83,21 +150,37 @@ export class CollaborationRealtimeClient {
   async dispose(): Promise<void> {
     this.#disposed = true;
     this.#listeners.clear();
+    this.#presenceListeners.clear();
     await this.stop();
   }
 
   /** Test helper to restore a fresh client instance state. */
   resetForTests(): void {
+    this.#stopHeartbeat();
+    this.#detachActivityListeners();
     this.#disposed = false;
     this.#connection = undefined;
     this.#startPromise = undefined;
     this.#listeners.clear();
+    this.#presenceListeners.clear();
+    this.#users.clear();
+    this.#lastActivityAt = Date.now();
+    this.#activityThrottleUntil = 0;
     this.#setState("Disconnected");
   }
 
   /** Exposes in-flight start promise for duplicate-init tests. */
   get isStarting(): boolean {
     return this.#startPromise !== undefined;
+  }
+
+  /** Whether the heartbeat loop is running (test helper). */
+  get isHeartbeatRunning(): boolean {
+    return this.#heartbeatTimer !== undefined;
+  }
+
+  markLocalActivityForTests(at = Date.now()): void {
+    this.#lastActivityAt = at;
   }
 
   async #connect(options: {
@@ -116,16 +199,32 @@ export class CollaborationRealtimeClient {
       .configureLogging(LogLevel.Warning)
       .build();
 
-    connection.onreconnecting(() => this.#setState("Reconnecting"));
-    connection.onreconnected(() => this.#setState("Connected"));
+    connection.on("PresenceSnapshot", (users: PresenceUserDto[]) => {
+      this.#applySnapshot(users);
+    });
+    connection.on("PresenceChanged", (change: PresenceChangeDto) => {
+      this.#applyChange(change);
+    });
+
+    connection.onreconnecting(() => {
+      this.#stopHeartbeat();
+      this.#setState("Reconnecting");
+    });
+    connection.onreconnected(() => {
+      void this.#onConnected(connection);
+    });
     connection.onclose(() => {
       if (this.#connection === connection) {
         this.#connection = undefined;
+        this.#stopHeartbeat();
+        this.#users.clear();
+        this.#notifyPresence();
         this.#setState("Disconnected");
       }
     });
 
     this.#connection = connection;
+    this.#attachActivityListeners();
 
     try {
       await connection.start();
@@ -133,12 +232,127 @@ export class CollaborationRealtimeClient {
         await connection.stop();
         return;
       }
-      this.#setState("Connected");
+      await this.#onConnected(connection);
     } catch {
       if (this.#connection === connection) {
         this.#connection = undefined;
       }
+      this.#stopHeartbeat();
       this.#setState("Disconnected");
+    }
+  }
+
+  async #onConnected(connection: HubConnection): Promise<void> {
+    this.#setState("Connected");
+    try {
+      const snapshot = await connection.invoke<PresenceSnapshotDto>("GetPresenceSnapshot");
+      this.#applySnapshot(snapshot?.users ?? []);
+    } catch {
+      // Snapshot failure must not tear down the transport; heartbeats may still recover.
+    }
+    this.#startHeartbeat(connection);
+  }
+
+  #startHeartbeat(connection: HubConnection): void {
+    this.#stopHeartbeat();
+    const tick = () => {
+      void this.#sendHeartbeat(connection);
+    };
+    tick();
+    this.#heartbeatTimer = setInterval(tick, PRESENCE_HEARTBEAT_INTERVAL_MS);
+  }
+
+  #stopHeartbeat(): void {
+    if (this.#heartbeatTimer !== undefined) {
+      clearInterval(this.#heartbeatTimer);
+      this.#heartbeatTimer = undefined;
+    }
+  }
+
+  async #sendHeartbeat(connection: HubConnection): Promise<void> {
+    if (this.#disposed || this.#connection !== connection) {
+      return;
+    }
+    if (connection.state !== HubConnectionState.Connected) {
+      return;
+    }
+
+    const isActive =
+      document.visibilityState !== "hidden" &&
+      Date.now() - this.#lastActivityAt < PRESENCE_LOCAL_AWAY_AFTER_MS;
+
+    try {
+      await connection.invoke("Heartbeat", { isActive });
+    } catch {
+      // Transient heartbeat failures are recovered by reconnect / next tick.
+    }
+  }
+
+  #attachActivityListeners(): void {
+    if (this.#activityCleanup || typeof window === "undefined") {
+      return;
+    }
+
+    const onActivity = () => {
+      const now = Date.now();
+      if (now < this.#activityThrottleUntil) {
+        return;
+      }
+      this.#activityThrottleUntil = now + PRESENCE_ACTIVITY_THROTTLE_MS;
+      this.#lastActivityAt = now;
+    };
+
+    const windowEvents = ["pointerdown", "keydown", "focus"] as const;
+    for (const eventName of windowEvents) {
+      window.addEventListener(eventName, onActivity, { passive: true });
+    }
+    document.addEventListener("visibilitychange", onActivity);
+
+    this.#activityCleanup = () => {
+      for (const eventName of windowEvents) {
+        window.removeEventListener(eventName, onActivity);
+      }
+      document.removeEventListener("visibilitychange", onActivity);
+    };
+  }
+
+  #detachActivityListeners(): void {
+    this.#activityCleanup?.();
+    this.#activityCleanup = undefined;
+  }
+
+  #applySnapshot(users: PresenceUserDto[]): void {
+    this.#users.clear();
+    for (const dto of users ?? []) {
+      const mapped = mapPresenceUser(dto);
+      if (mapped && mapped.status !== "Offline") {
+        this.#users.set(mapped.userKey, mapped);
+      }
+    }
+    this.#notifyPresence();
+  }
+
+  #applyChange(change: PresenceChangeDto): void {
+    if (!change?.user) {
+      return;
+    }
+    const mapped = mapPresenceUser(change.user);
+    if (!mapped) {
+      return;
+    }
+
+    if (change.changeType === "UserOffline" || mapped.status === "Offline") {
+      this.#users.delete(mapped.userKey);
+    } else {
+      this.#users.set(mapped.userKey, mapped);
+    }
+    this.#notifyPresence();
+  }
+
+  #notifyPresence(): void {
+    const users = this.onlineUsers;
+    for (const listener of this.#presenceListeners) {
+      listener(users);
     }
   }
 
@@ -148,6 +362,29 @@ export class CollaborationRealtimeClient {
       listener(state);
     }
   }
+}
+
+function mapPresenceUser(dto: PresenceUserDto): PresenceUser | undefined {
+  if (!dto?.userKey) {
+    return undefined;
+  }
+
+  const status = normalizeStatus(dto.status);
+  return {
+    userKey: dto.userKey,
+    displayName: dto.displayName || "Backoffice user",
+    status,
+    lastSeenAt: dto.lastSeenAt,
+    lastActiveAt: dto.lastActiveAt,
+    activeSessionCount: dto.activeSessionCount ?? 0,
+  };
+}
+
+function normalizeStatus(status: string): UserPresenceStatus {
+  if (status === "Away" || status === "Offline" || status === "Online") {
+    return status;
+  }
+  return "Online";
 }
 
 export const collaborationRealtimeClient = new CollaborationRealtimeClient();

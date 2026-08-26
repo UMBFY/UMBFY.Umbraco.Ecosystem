@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Realtime;
 using Xunit;
 
@@ -65,13 +67,77 @@ public sealed class CollaborationHubIntegrationTests
 
         await connection.StopAsync();
 
-        // OnDisconnectedAsync is asynchronous relative to StopAsync completion.
         for (int attempt = 0; attempt < 50 && transport.ActiveConnectionCount != 0; attempt++)
         {
             await Task.Delay(20);
         }
 
         Assert.Equal(0, transport.ActiveConnectionCount);
+    }
+
+    [Fact]
+    public async Task Authenticated_Connection_Registers_Presence_And_Returns_Snapshot()
+    {
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(authenticate: true);
+        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+
+        TaskCompletionSource<PresenceUserDto[]> snapshotTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        connection.On<PresenceUserDto[]>("PresenceSnapshot", users => snapshotTcs.TrySetResult(users));
+
+        await connection.StartAsync();
+
+        PresenceUserDto[] pushed = await snapshotTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Contains(pushed, u => u.UserKey == AuthenticatedUserKey.ToString("D"));
+
+        PresenceSnapshotDto snapshot = await connection.InvokeAsync<PresenceSnapshotDto>("GetPresenceSnapshot");
+        Assert.Contains(snapshot.Users, u => u.UserKey == AuthenticatedUserKey.ToString("D") && u.Status == "Online");
+    }
+
+    [Fact]
+    public async Task Heartbeat_Ignores_Claimed_UserKey_And_Does_Not_Spam_Unchanged_Broadcasts()
+    {
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(authenticate: true);
+        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+
+        int changeCount = 0;
+        connection.On<PresenceChangeDto>("PresenceChanged", _ => Interlocked.Increment(ref changeCount));
+
+        await connection.StartAsync();
+        await Task.Delay(50);
+        int afterConnect = Volatile.Read(ref changeCount);
+
+        PresenceHeartbeatAck ack = await connection.InvokeAsync<PresenceHeartbeatAck>(
+            "Heartbeat",
+            new PresenceHeartbeatRequest
+            {
+                IsActive = true,
+                ClaimedUserKey = Guid.NewGuid().ToString("D"),
+            });
+
+        Assert.Equal(AuthenticatedUserKey.ToString("D"), ack.UserKey);
+        Assert.True(ack.IgnoredClaimedUserKey);
+        Assert.False(ack.Changed);
+        Assert.Equal("Online", ack.Status);
+
+        await connection.InvokeAsync<PresenceHeartbeatAck>("Heartbeat", new PresenceHeartbeatRequest { IsActive = true });
+        await Task.Delay(50);
+
+        Assert.Equal(afterConnect, Volatile.Read(ref changeCount));
+    }
+
+    [Fact]
+    public async Task Second_Connection_Same_User_Aggregates_Sessions()
+    {
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(authenticate: true);
+        await using HubConnection first = host.CreateClientConnection(includeAccessToken: true);
+        await using HubConnection second = host.CreateClientConnection(includeAccessToken: true);
+
+        await first.StartAsync();
+        await second.StartAsync();
+
+        PresenceSnapshotDto snapshot = await first.InvokeAsync<PresenceSnapshotDto>("GetPresenceSnapshot");
+        PresenceUserDto self = Assert.Single(snapshot.Users, u => u.UserKey == AuthenticatedUserKey.ToString("D"));
+        Assert.Equal(2, self.ActiveSessionCount);
     }
 
     private sealed class CollaborationHubTestHost : IAsyncDisposable
@@ -98,6 +164,11 @@ public sealed class CollaborationHubIntegrationTests
                     {
                         services.AddLogging();
                         services.AddRouting();
+                        services.AddSingleton(TimeProvider.System);
+                        services.AddSingleton<IOptions<PresenceOptions>>(Options.Create(new PresenceOptions()));
+                        services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
+                        services.AddSingleton<IPresenceService, PresenceService>();
+                        services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
                         services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
                         services.AddAuthentication(options =>
                             {

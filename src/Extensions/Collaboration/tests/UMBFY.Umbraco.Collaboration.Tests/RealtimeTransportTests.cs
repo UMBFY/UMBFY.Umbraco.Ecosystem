@@ -121,7 +121,9 @@ public sealed class CollaborationHubSecurityMetadataTests
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(["OnConnectedAsync", "OnDisconnectedAsync", "Ping"], publicMethods);
+        Assert.Equal(
+            ["GetPresenceSnapshot", "Heartbeat", "OnConnectedAsync", "OnDisconnectedAsync", "Ping"],
+            publicMethods);
     }
 
     [Fact]

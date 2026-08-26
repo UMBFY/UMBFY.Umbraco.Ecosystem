@@ -1,6 +1,5 @@
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Domain;
-using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Resources;
 using UMBFY.Umbraco.Collaboration.Sessions;
 
@@ -32,18 +31,6 @@ public sealed class CollaborationSessionService : ICollaborationSessionService
 {
     public CollaborationSession CreateSession(CollaborationUser user) =>
         new(Guid.NewGuid().ToString("N"), user, DateTimeOffset.UtcNow);
-}
-
-public sealed class NullPresenceStore : IPresenceStore
-{
-    public Task<PresenceStatus?> GetAsync(PresenceContext context, CancellationToken cancellationToken = default) =>
-        Task.FromResult<PresenceStatus?>(null);
-}
-
-public sealed class NullPresenceService : IPresenceService
-{
-    public Task<PresenceStatus?> GetCurrentAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<PresenceStatus?>(null);
 }
 
 public sealed class NullCollaborationRealtimeTransport : ICollaborationRealtimeTransport

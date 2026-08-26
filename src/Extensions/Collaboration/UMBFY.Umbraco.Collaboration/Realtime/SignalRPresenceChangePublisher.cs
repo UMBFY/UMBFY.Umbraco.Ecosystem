@@ -1,0 +1,59 @@
+using Microsoft.AspNetCore.SignalR;
+using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Presence;
+
+namespace UMBFY.Umbraco.Collaboration.Realtime;
+
+/// <summary>
+/// SignalR adapter for presence snapshots and meaningful state changes.
+/// </summary>
+public sealed class SignalRPresenceChangePublisher : IPresenceChangePublisher
+{
+    public const string PresenceChangedMethod = "PresenceChanged";
+    public const string PresenceSnapshotMethod = "PresenceSnapshot";
+
+    private readonly IHubContext<CollaborationHub> _hubContext;
+
+    public SignalRPresenceChangePublisher(IHubContext<CollaborationHub> hubContext)
+    {
+        _hubContext = hubContext ?? throw new ArgumentNullException(nameof(hubContext));
+    }
+
+    public Task PublishSnapshotAsync(
+        string connectionId,
+        IReadOnlyList<UserPresence> snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionId);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        PresenceUserDto[] dto = snapshot.Select(PresenceUserDto.From).ToArray();
+        return _hubContext.Clients.Client(connectionId)
+            .SendAsync(PresenceSnapshotMethod, dto, cancellationToken);
+    }
+
+    public Task PublishChangeAsync(PresenceChange change, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        PresenceChangeDto dto = PresenceChangeDto.From(change);
+        return _hubContext.Clients.All.SendAsync(PresenceChangedMethod, dto, cancellationToken);
+    }
+}
+
+/// <summary>
+/// No-op publisher for hosts/tests that do not need realtime fan-out.
+/// </summary>
+public sealed class NullPresenceChangePublisher : IPresenceChangePublisher
+{
+    public Task PublishSnapshotAsync(
+        string connectionId,
+        IReadOnlyList<UserPresence> snapshot,
+        CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task PublishChangeAsync(PresenceChange change, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+}

@@ -59,6 +59,21 @@ public sealed class CollaborationArchitectureTests
         Assert.True(result.IsSuccessful, Format(result));
     }
 
+    [Fact]
+    public void Presence_MustNotDependOnRedis()
+    {
+        TestResult result = Types.InAssembly(typeof(CollaborationResource).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Presence")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Contracts")
+            .ShouldNot()
+            .HaveDependencyOnAny("StackExchange.Redis", "Microsoft.Extensions.Caching.StackExchangeRedis")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

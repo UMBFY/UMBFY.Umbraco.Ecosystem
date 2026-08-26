@@ -53,6 +53,19 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-02 minimum coverage
+
+- Anonymous hub connection rejected; presence uses authenticated identity only
+- Browser cannot claim another user on heartbeat
+- First connection → Online; multi-tab aggregation; last tab → offline/removed
+- Duplicate disconnect idempotent; reconnect without ghost sessions
+- Heartbeat extends TTL without broadcast spam; stale expiry via `TimeProvider`
+- Away threshold + activity restore; cleanup detects Away without client traffic
+- Concurrent register/disconnect/heartbeat safety
+- Initial presence snapshot + meaningful `PresenceChanged` only
+- Domain/Presence free of SignalR and Redis; no Platform/Web leak
+- Header online count; client heartbeat stops on dispose
+
 ## COL-01 minimum coverage
 
 - Anonymous hub connection rejected
