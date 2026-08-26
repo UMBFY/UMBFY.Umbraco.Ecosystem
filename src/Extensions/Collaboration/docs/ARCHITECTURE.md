@@ -73,9 +73,20 @@ Backoffice UI
     → authenticated SignalR connection (`/umbraco/collaborationHub`)
     → CollaborationHub (Authorize: BackOfficeAccess)
     → ICollaborationRealtimeTransport
-    → future COL-02 Presence runtime
+    → IPresenceService / IPresenceStore (ephemeral, in-memory for COL-02)
 ```
 
 COL-01 registers `SignalRCollaborationRealtimeTransport` and maps the authenticated hub.
 
 Identity is always derived from the authenticated Umbraco backoffice principal (`sub` claim). Client-claimed user identifiers are ignored.
+
+### COL-02 user presence
+
+User-level states (`Online` / `Away` / `Offline`) are separate from transport states (`Connecting` / `Connected` / `Reconnecting` / `Disconnected`).
+
+- Sessions are keyed by SignalR connection id internally; multiple tabs aggregate to one `UserPresence`.
+- Heartbeats refresh session TTL; coarse `isActive` drives Online vs Away.
+- Stale sessions expire via `PresenceCleanupHostedService` (do not rely only on `OnDisconnectedAsync`).
+- Clients receive an initial snapshot plus meaningful `PresenceChanged` events only (not every heartbeat).
+- Public DTOs omit connection ids, session ids, and auth claims.
+- `IPresenceStore` remains Redis-ready for COL-08; default is `InMemoryPresenceStore`.

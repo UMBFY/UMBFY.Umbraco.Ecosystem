@@ -1,13 +1,15 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   collaborationRealtimeClient,
   COLLABORATION_HUB_PATH,
+  PRESENCE_HEARTBEAT_INTERVAL_MS,
 } from "./collaboration-realtime.client.js";
 
 describe("Collaboration realtime client", () => {
   afterEach(async () => {
     await collaborationRealtimeClient.stop();
     collaborationRealtimeClient.resetForTests();
+    vi.useRealTimers();
   });
 
   it("exposes the Collaboration hub path", () => {
@@ -25,6 +27,17 @@ describe("Collaboration realtime client", () => {
     unsubscribe();
   });
 
+  it("notifies presence listeners with an empty list initially", () => {
+    const snapshots: number[] = [];
+    const unsubscribe = collaborationRealtimeClient.onPresenceUsersChange((users) => {
+      snapshots.push(users.length);
+    });
+
+    expect(collaborationRealtimeClient.onlineUserCount).toBe(0);
+    expect(snapshots).toEqual([0]);
+    unsubscribe();
+  });
+
   it("deduplicates concurrent start attempts against an unreachable hub", async () => {
     const first = collaborationRealtimeClient.start({
       serverUrl: "https://127.0.0.1:9",
@@ -38,11 +51,13 @@ describe("Collaboration realtime client", () => {
     const results = await Promise.allSettled([first, second]);
     expect(results).toHaveLength(2);
     expect(collaborationRealtimeClient.state).toBe("Disconnected");
+    expect(collaborationRealtimeClient.isHeartbeatRunning).toBe(false);
   });
 
-  it("stop returns to Disconnected without throwing", async () => {
+  it("stop returns to Disconnected without throwing and clears heartbeat", async () => {
     await expect(collaborationRealtimeClient.stop()).resolves.toBeUndefined();
     expect(collaborationRealtimeClient.state).toBe("Disconnected");
+    expect(collaborationRealtimeClient.isHeartbeatRunning).toBe(false);
   });
 
   it("dispose prevents further starts", async () => {
@@ -53,5 +68,9 @@ describe("Collaboration realtime client", () => {
         accessTokenFactory: () => "token",
       }),
     ).rejects.toThrow(/disposed/i);
+  });
+
+  it("exposes a bounded heartbeat interval constant", () => {
+    expect(PRESENCE_HEARTBEAT_INTERVAL_MS).toBe(20_000);
   });
 });

@@ -4,12 +4,16 @@
 
 ### Added
 
+- COL-02 authenticated ephemeral user presence (`Online` / `Away` / `Offline`).
+- `InMemoryPresenceStore` + `PresenceService` with multi-tab session aggregation.
+- Bounded presence heartbeat, injectable `TimeProvider`, and background stale-session cleanup.
+- Initial presence snapshot and meaningful `PresenceChanged` broadcasts only.
+- Header app online collaborator count with a minimal development presence list.
 - COL-01 authenticated SignalR realtime runtime behind `ICollaborationRealtimeTransport`.
 - `CollaborationHub` at `/umbraco/collaborationHub` with `BackOfficeAccess` authorization.
 - Server-derived Umbraco user identity; client-claimed identifiers are ignored.
 - Bounded transport ping/ack contracts and connection lifecycle tracking.
 - Backoffice realtime client with start/stop/reconnect and duplicate-init protection.
-- Header app transport status (Disconnected / Connecting / Connected / Reconnecting).
 
 ### Compatibility
 
