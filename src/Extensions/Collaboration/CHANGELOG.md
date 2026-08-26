@@ -4,6 +4,10 @@
 
 ### Added
 
+- COL-08 distributed presence: `RedisPresenceStore` behind `IPresenceStore` with TTL-bound namespaced keys.
+- `UMBFY:Collaboration:Distributed` options (`Enabled`, connection string / ConnectionStrings indirection, key prefix).
+- Official ASP.NET Core SignalR Redis backplane when distributed mode is enabled.
+- Bounded EventId dedupe on change notification publish; Redis outage degrades Collaboration only.
 - COL-07 Team Pulse UX: native Header App (`icon-users` + count badge) and popover Team Pulse.
 - Current-resource-first collaborator awareness with Editing / Unsaved / Away hierarchy.
 - Conflict Review latest / Dismiss actions in Team Pulse (dismiss does not clear baseline).

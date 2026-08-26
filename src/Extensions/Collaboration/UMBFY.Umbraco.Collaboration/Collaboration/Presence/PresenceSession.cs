@@ -203,4 +203,39 @@ public sealed class PresenceSession
             : ConflictState.RemoteChangeAvailable;
         return ConflictState;
     }
+
+    /// <summary>
+    /// Restores ephemeral conflict/activity fields when hydrating from a distributed store.
+    /// Does not invent revisions — callers must supply previously captured tokens only.
+    /// </summary>
+    public void RestoreDistributedState(
+        ResourceActivity activity,
+        ResourceRevision? baselineRevision,
+        ResourceRevision? lastKnownLatestRevision,
+        bool conflictDetectionAvailable,
+        ConflictState conflictState)
+    {
+        if (CurrentResource is null)
+        {
+            ResourceActivity = ResourceActivity.Viewing;
+            ClearConflictContext();
+            return;
+        }
+
+        if (!Enum.IsDefined(activity))
+        {
+            throw new ArgumentOutOfRangeException(nameof(activity));
+        }
+
+        if (!Enum.IsDefined(conflictState))
+        {
+            throw new ArgumentOutOfRangeException(nameof(conflictState));
+        }
+
+        ResourceActivity = activity;
+        BaselineRevision = baselineRevision;
+        LastKnownLatestRevision = lastKnownLatestRevision;
+        ConflictDetectionAvailable = conflictDetectionAvailable && baselineRevision is not null;
+        ConflictState = ConflictDetectionAvailable ? conflictState : ConflictState.None;
+    }
 }

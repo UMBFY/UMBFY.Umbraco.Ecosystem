@@ -53,6 +53,21 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-08 minimum coverage
+
+Requires Redis at `127.0.0.1:6379` (CI starts a `redis:7-alpine` service container; locally `redis-server` or Docker).
+
+- `RedisPresenceStore` register/get/heartbeat/resource/activity/conflict/remove; duplicate remove safe
+- Redis TTL grace + logical `LastSeenAt` expiry; crashed-node sessions disappear without permanent ghosts
+- Multi-tab same user; closing one tab keeps the other; aggregation correct
+- Two store instances / two hub nodes share Redis: Online, resource, Editing propagate
+- SignalR Redis backplane delivers cross-node activity events; EventId dedupe suppresses spam
+- Redis unavailable: store degrades without throwing; content save/publish handlers remain isolated
+- Ownership: cannot overwrite another userKey on the same connection id
+- No sensitive/history values in Redis payloads; domain Presence free of Redis
+- InMemory path unchanged when `Distributed:Enabled=false`
+- Manual two-node acceptance: shared DB + Redis, sticky optional with Redis backplane
+
 ## COL-07 minimum coverage
 
 - Header App uses native `UmbHeaderAppButtonElement` + `icon-users` (no emoji / absolute panel)

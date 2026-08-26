@@ -4,7 +4,7 @@ namespace UMBFY.Umbraco.Collaboration.Contracts;
 
 /// <summary>
 /// Ephemeral presence session store. Implementations must be thread-safe.
-/// Redis/distributed stores are reserved for COL-08.
+/// In-memory for single-node; Redis for load-balanced multi-node (COL-08).
 /// </summary>
 public interface IPresenceStore
 {

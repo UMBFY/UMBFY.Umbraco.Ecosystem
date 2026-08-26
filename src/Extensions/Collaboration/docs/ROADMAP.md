@@ -123,11 +123,13 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Goal:** Multi-node presence via distributed store abstraction.
 
-**Scope:** Redis or equivalent backplane behind store abstraction.
+**Scope:** Redis presence store + official SignalR Redis backplane behind existing abstractions.
 
-**Non-goals:** Cross-region failover, activity archival.
+**Non-goals:** Cross-region failover, activity archival, Live Tree Presence.
 
-**Exit gate:** Presence consistent across load-balanced Umbraco instances.
+**Status:** Implemented on `feature/collaboration-col-08-distributed-presence`.
+
+**Exit gate:** Presence, editing, change, and conflict awareness consistent across load-balanced Umbraco instances; single-node in-memory path retained.
 
 ---
 

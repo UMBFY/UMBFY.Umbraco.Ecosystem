@@ -187,3 +187,23 @@ Inspected public backoffice extension surfaces on both majors. **No stable, supp
 **Production UX for COL-07 remains:** Header App + Team Pulse + workspace resource/editing/conflict awareness.
 
 **Follow-up:** ship Live Tree Presence when Umbraco exposes a supported tree-item decoration/slot (or multi-`treeItem` composition) on both supported majors — consuming `resourcePresenceIndex` + `requestOpenTeamPulse` without DOM patching.
+
+## COL-08 Distributed Presence
+
+```text
+IPresenceStore
+    ├─ InMemoryPresenceStore   (Distributed:Enabled = false — single-node/dev)
+    └─ RedisPresenceStore      (Distributed:Enabled = true — multi-node)
+
+SignalR
+    └─ AddStackExchangeRedis backplane when distributed is enabled
+```
+
+- Configuration section: `UMBFY:Collaboration:Distributed` (`Enabled`, `ConnectionString` or `ConnectionStrings` indirection via `ConnectionStringName`, `KeyPrefix` / `InstanceName`).
+- Redis keys are namespaced and TTL-bound (`session` / `user` / `resource` indexes). No content values, claims, email, IP, or history.
+- Session ownership: upsert rejects userKey mutation for an existing connection id.
+- Logical expiry remains `LastSeenAt` + cleanup hosted service (any node); Redis TTL is a grace safety net so crashed nodes cannot leave permanent ghosts.
+- Domain/Presence/Contracts/Conflicts/Changes stay Redis-free; Redis types live under `Infrastructure` (+ composer wiring).
+- Redis outage: Collaboration degrades (empty/unavailable presence); Umbraco save/publish handlers still swallow Collaboration failures.
+- EventId dedupe: bounded publisher-side set + existing frontend cross-tab EventId dedupe.
+- Sticky sessions are **not** required when the Redis SignalR backplane is enabled (WebSockets may still benefit from sticky routing at the load balancer, but presence/events converge via Redis).
