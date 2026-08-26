@@ -88,11 +88,30 @@ public sealed class CollaborationArchitectureTests
             .ResideInNamespace("UMBFY.Umbraco.Collaboration.Contracts")
             .Or()
             .ResideInNamespace("UMBFY.Umbraco.Collaboration.Conflicts")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Changes")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.Collaboration.Domain")
             .ShouldNot()
             .HaveDependencyOnAny("StackExchange.Redis", "Microsoft.Extensions.Caching.StackExchangeRedis")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Infrastructure_MayHostRedis_ButNotLeakIntoPresenceNamespace()
+    {
+        TestResult redisTypesOnlyInInfrastructure = Types.InAssembly(typeof(CollaborationConstants).Assembly)
+            .That()
+            .HaveDependencyOn("StackExchange.Redis")
+            .Should()
+            .ResideInNamespaceStartingWith("UMBFY.Umbraco.Collaboration.Infrastructure")
+            .Or()
+            .ResideInNamespaceStartingWith("UMBFY.Umbraco.Collaboration.Composers")
+            .GetResult();
+
+        Assert.True(redisTypesOnlyInInfrastructure.IsSuccessful, Format(redisTypesOnlyInInfrastructure));
     }
 
     private static string Format(TestResult result)

@@ -17,6 +17,45 @@ dotnet add package UMBFY.Umbraco.Collaboration
 
 Consumers do not need Node.js.
 
+## Configuration
+
+### Single-node / local development (default)
+
+```json
+{
+  "UMBFY": {
+    "Collaboration": {
+      "Distributed": {
+        "Enabled": false
+      }
+    }
+  }
+}
+```
+
+Uses `InMemoryPresenceStore` and local SignalR (no Redis).
+
+### Multi-node / load-balanced
+
+```json
+{
+  "ConnectionStrings": {
+    "UMBFY.Collaboration": "localhost:6379"
+  },
+  "UMBFY": {
+    "Collaboration": {
+      "Distributed": {
+        "Enabled": true,
+        "ConnectionStringName": "UMBFY.Collaboration",
+        "KeyPrefix": "umbfy:collaboration:"
+      }
+    }
+  }
+}
+```
+
+Or set `Distributed:ConnectionString` directly (do not commit secrets). Enables `RedisPresenceStore` and the SignalR Redis backplane. Sticky sessions are optional when the backplane is enabled.
+
 ## COL-01 status
 
 Authenticated realtime transport is available at `/umbraco/collaborationHub`.

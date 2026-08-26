@@ -38,13 +38,30 @@ public sealed class CollaborationComposer : IComposer
             }, "UMBFY Collaboration presence timing options are invalid.")
             .ValidateOnStart();
 
+        builder.Services
+            .AddOptions<DistributedCollaborationOptions>()
+            .Bind(builder.Config.GetSection(DistributedCollaborationOptions.SectionName))
+            .Validate(options =>
+            {
+                try
+                {
+                    options.Validate();
+                    return true;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }, "UMBFY Collaboration distributed options are invalid.")
+            .ValidateOnStart();
+
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICollaborationModule, CollaborationModule>();
         builder.Services.AddSingleton<ICollaborationResourceDisplayNameLookup, UmbracoCollaborationResourceDisplayNameLookup>();
         builder.Services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
         builder.Services.AddSingleton<ICollaborationSessionService, CollaborationSessionService>();
-        builder.Services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
+        CollaborationDistributedRegistration.AddCollaborationPresenceStore(builder.Services, builder.Config);
         builder.Services.AddSingleton<IPresenceService, PresenceService>();
         builder.Services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
         builder.Services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
@@ -62,7 +79,7 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<CollaborationHubRoutes>();
         builder.Services.AddHostedService<PresenceCleanupHostedService>();
         CollaborationHubRoutes.RegisterPipelineFilter(builder.Services);
-        builder.Services.AddSignalR();
+        CollaborationDistributedRegistration.AddCollaborationSignalR(builder.Services, builder.Config);
 
         builder.AddNotificationAsyncHandler<ContentSavedNotification, CollaborationContentSavedNotificationHandler>();
         builder.AddNotificationAsyncHandler<ContentPublishedNotification, CollaborationContentPublishedNotificationHandler>();

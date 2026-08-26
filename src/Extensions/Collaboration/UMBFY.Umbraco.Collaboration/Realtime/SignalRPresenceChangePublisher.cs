@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Infrastructure;
 using UMBFY.Umbraco.Collaboration.Presence;
 
 namespace UMBFY.Umbraco.Collaboration.Realtime;
@@ -158,6 +159,7 @@ public sealed class SignalRChangeNotificationPublisher : IChangeNotificationPubl
     public const string ChangeNotificationReceivedMethod = "ChangeNotificationReceived";
 
     private readonly IHubContext<CollaborationHub> _hubContext;
+    private readonly BoundedEventIdDedupe _eventDedupe = new(TimeSpan.FromMinutes(2));
 
     public SignalRChangeNotificationPublisher(IHubContext<CollaborationHub> hubContext)
     {
@@ -174,6 +176,11 @@ public sealed class SignalRChangeNotificationPublisher : IChangeNotificationPubl
         cancellationToken.ThrowIfCancellationRequested();
 
         if (connectionIds.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!_eventDedupe.TryObserve(notification.EventId))
         {
             return Task.CompletedTask;
         }

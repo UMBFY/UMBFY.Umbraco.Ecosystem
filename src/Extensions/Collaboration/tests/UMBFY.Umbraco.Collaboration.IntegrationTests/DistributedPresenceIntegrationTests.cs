@@ -1,0 +1,326 @@
+using System.Collections.Concurrent;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using StackExchange.Redis;
+using UMBFY.Umbraco.Collaboration.Configuration;
+using UMBFY.Umbraco.Collaboration.Conflicts;
+using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Domain;
+using UMBFY.Umbraco.Collaboration.Infrastructure;
+using UMBFY.Umbraco.Collaboration.Presence;
+using UMBFY.Umbraco.Collaboration.Realtime;
+using UMBFY.Umbraco.Collaboration.Resources;
+using UMBFY.Umbraco.Collaboration.Services;
+using Xunit;
+
+namespace UMBFY.Umbraco.Collaboration.IntegrationTests;
+
+/// <summary>
+/// Two-node SignalR + Redis presence proof for COL-08.
+/// Requires Redis at 127.0.0.1:6379.
+/// </summary>
+public sealed class DistributedPresenceIntegrationTests
+{
+    private static readonly Guid SarahKey = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid JohnKey = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    [Fact]
+    public async Task Cross_Node_Presence_And_Editing_Events_Propagate()
+    {
+        string prefix = $"umbfy:collaboration:it:{Guid.NewGuid():N}:";
+        await using ConnectionMultiplexer multiplexer = await ConnectRedisAsync();
+        SharedRedisConnection redis = new(multiplexer, prefix);
+
+        await using DistributedNode nodeA = await DistributedNode.StartAsync(redis, SarahKey, "Sarah");
+        await using DistributedNode nodeB = await DistributedNode.StartAsync(redis, JohnKey, "John");
+
+        await using HubConnection sarah = nodeA.CreateClient();
+        await using HubConnection john = nodeB.CreateClient();
+
+        ConcurrentQueue<ResourceActivityChangeDto> johnActivity = new();
+        john.On<ResourceActivityChangeDto>(
+            SignalREditingAwarenessChangePublisher.ResourceActivityChangedMethod,
+            johnActivity.Enqueue);
+
+        await sarah.StartAsync();
+        await john.StartAsync();
+
+        PresenceSnapshotDto snapshot = await john.InvokeAsync<PresenceSnapshotDto>("GetPresenceSnapshot");
+        Assert.Contains(snapshot.Users, u => u.UserKey == SarahKey.ToString("D"));
+        Assert.Contains(snapshot.Users, u => u.UserKey == JohnKey.ToString("D"));
+
+        Guid contentId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        SetResourceAck enter = await sarah.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = contentId.ToString("D"),
+            });
+        Assert.True(enter.Accepted);
+
+        SetActivityAck editing = await sarah.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "Editing" });
+        Assert.True(editing.Accepted);
+        Assert.True(editing.Changed);
+
+        await WaitUntilAsync(() => johnActivity.Any(c =>
+            c.Resource.ResourceKey == $"content:{contentId:D}"
+            && c.User.UserKey == SarahKey.ToString("D")
+            && c.User.Activity == "Editing"));
+
+        IPresenceStore storeB = nodeB.Services.GetRequiredService<IPresenceStore>();
+        IReadOnlyList<PresenceSession> onResource =
+            await storeB.GetSessionsForResourceAsync($"content:{contentId:D}");
+        Assert.Contains(onResource, s => s.UserKey == SarahKey.ToString("D"));
+        Assert.Contains(onResource, s => s.ResourceActivity == ResourceActivity.Editing);
+
+        await CleanupPrefixAsync(multiplexer, prefix);
+    }
+
+    [Fact]
+    public void Duplicate_Change_EventId_Is_Suppressed_By_Publisher()
+    {
+        BoundedEventIdDedupe dedupe = new(TimeSpan.FromMinutes(1));
+        Assert.True(dedupe.TryObserve("same-event"));
+        Assert.False(dedupe.TryObserve("same-event"));
+    }
+
+    private static async Task<ConnectionMultiplexer> ConnectRedisAsync()
+    {
+        try
+        {
+            ConnectionMultiplexer multiplexer = await ConnectionMultiplexer.ConnectAsync(
+                "127.0.0.1:6379,abortConnect=false");
+            await multiplexer.GetDatabase().PingAsync();
+            return multiplexer;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("COL-08 integration tests require Redis at 127.0.0.1:6379.", ex);
+        }
+    }
+
+    private static async Task CleanupPrefixAsync(ConnectionMultiplexer multiplexer, string prefix)
+    {
+        IServer server = multiplexer.GetServer(multiplexer.GetEndPoints().First());
+        await foreach (RedisKey key in server.KeysAsync(pattern: prefix + "*"))
+        {
+            await multiplexer.GetDatabase().KeyDeleteAsync(key);
+        }
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 8000)
+    {
+        using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(25));
+        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddMilliseconds(timeoutMs);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            _ = await timer.WaitForNextTickAsync();
+        }
+
+        Assert.Fail("Timed out waiting for cross-node SignalR event.");
+    }
+
+    private sealed class SharedRedisConnection : ICollaborationRedisConnection
+    {
+        private readonly IConnectionMultiplexer _multiplexer;
+
+        public SharedRedisConnection(IConnectionMultiplexer multiplexer, string keyPrefix)
+        {
+            _multiplexer = multiplexer;
+            KeyPrefix = keyPrefix;
+            NodeId = "it-node-" + Guid.NewGuid().ToString("N")[..8];
+        }
+
+        public bool IsDistributedEnabled => true;
+        public string KeyPrefix { get; }
+        public string NodeId { get; }
+        public IDatabase? TryGetDatabase() => _multiplexer.GetDatabase();
+        public IConnectionMultiplexer? TryGetMultiplexer() => _multiplexer;
+    }
+
+    private sealed class DistributedNode : IAsyncDisposable
+    {
+        private readonly IHost _host;
+        private readonly TestServer _server;
+        private readonly Guid _userKey;
+
+        private DistributedNode(IHost host, TestServer server, Guid userKey)
+        {
+            _host = host;
+            _server = server;
+            _userKey = userKey;
+            Services = host.Services;
+        }
+
+        public IServiceProvider Services { get; }
+
+        public static async Task<DistributedNode> StartAsync(
+            SharedRedisConnection redis,
+            Guid userKey,
+            string displayName)
+        {
+            PresenceOptions presence = new()
+            {
+                HeartbeatInterval = TimeSpan.FromSeconds(20),
+                AwayAfter = TimeSpan.FromSeconds(60),
+                SessionExpiresAfter = TimeSpan.FromSeconds(90),
+                CleanupInterval = TimeSpan.FromSeconds(15),
+            };
+
+            IHostBuilder builder = new HostBuilder()
+                .ConfigureWebHost(webBuilder =>
+                {
+                    webBuilder.UseTestServer();
+                    webBuilder.ConfigureServices(services =>
+                    {
+                        services.AddLogging();
+                        services.AddRouting();
+                        services.AddSingleton(TimeProvider.System);
+                        services.AddSingleton<IOptions<PresenceOptions>>(Options.Create(presence));
+                        services.AddSingleton<ICollaborationRedisConnection>(redis);
+                        services.AddSingleton<IPresenceStore>(sp =>
+                            new RedisPresenceStore(
+                                sp.GetRequiredService<ICollaborationRedisConnection>(),
+                                sp.GetRequiredService<IOptions<PresenceOptions>>(),
+                                NullLogger<RedisPresenceStore>.Instance));
+                        services.AddSingleton<IPresenceService, PresenceService>();
+                        services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
+                        services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
+                        services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
+                        services.AddSingleton<ICollaborationResourceRevisionResolver, FixedRevisionResolver>();
+                        services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
+                        services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
+                        services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
+                        services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
+                        services.AddSingleton<IConflictChangePublisher, SignalRConflictChangePublisher>();
+                        services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
+                        services.AddSingleton(new TestAuthOptions
+                        {
+                            Authenticate = true,
+                            UserKey = userKey,
+                            DisplayName = displayName,
+                        });
+                        services.AddAuthentication(options =>
+                            {
+                                options.DefaultAuthenticateScheme = "Test";
+                                options.DefaultChallengeScheme = "Test";
+                            })
+                            .AddScheme<AuthenticationSchemeOptions, MultiUserTestAuthHandler>("Test", _ => { });
+                        services.AddAuthorization(options =>
+                        {
+                            options.AddPolicy("BackOfficeAccess", policy => policy.RequireAuthenticatedUser());
+                        });
+
+                        services.AddSignalR().AddStackExchangeRedis("127.0.0.1:6379,abortConnect=false", options =>
+                        {
+                            options.Configuration.AbortOnConnectFail = false;
+                            options.Configuration.ChannelPrefix = RedisChannel.Literal(redis.KeyPrefix + "signalr:");
+                        });
+                    });
+
+                    webBuilder.Configure(app =>
+                    {
+                        app.UseRouting();
+                        app.UseAuthentication();
+                        app.UseAuthorization();
+                        app.UseEndpoints(endpoints =>
+                        {
+                            endpoints.MapHub<CollaborationHub>(CollaborationConstants.HubPath);
+                        });
+                    });
+                });
+
+            IHost host = await builder.StartAsync();
+            return new DistributedNode(host, host.GetTestServer(), userKey);
+        }
+
+        public HubConnection CreateClient() =>
+            new HubConnectionBuilder()
+                .WithUrl(new Uri(_server.BaseAddress!, CollaborationConstants.HubPath.TrimStart('/')), options =>
+                {
+                    options.HttpMessageHandlerFactory = _ => _server.CreateHandler();
+                    options.AccessTokenProvider = () => Task.FromResult<string?>("test-token");
+                    options.Headers["X-Test-User"] = _userKey.ToString("D");
+                })
+                .Build();
+
+        public async ValueTask DisposeAsync()
+        {
+            await _host.StopAsync();
+            _host.Dispose();
+        }
+    }
+
+    private sealed class FixedRevisionResolver : ICollaborationResourceRevisionResolver
+    {
+        public Task<ResourceRevision?> TryResolveAsync(
+            CollaborationResource resource,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(ResourceRevision.TryCreate("1"));
+    }
+
+    private sealed class TestAuthOptions
+    {
+        public bool Authenticate { get; set; }
+        public Guid UserKey { get; set; }
+        public string DisplayName { get; set; } = "User";
+    }
+
+    private sealed class MultiUserTestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+    {
+        private readonly TestAuthOptions _options;
+
+        public MultiUserTestAuthHandler(
+            IOptionsMonitor<AuthenticationSchemeOptions> options,
+            ILoggerFactory logger,
+            UrlEncoder encoder,
+            TestAuthOptions testOptions)
+            : base(options, logger, encoder)
+        {
+            _options = testOptions;
+        }
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            if (!_options.Authenticate)
+            {
+                return Task.FromResult(AuthenticateResult.Fail("Not authenticated."));
+            }
+
+            Guid userKey = _options.UserKey;
+            if (Request.Headers.TryGetValue("X-Test-User", out Microsoft.Extensions.Primitives.StringValues header)
+                && Guid.TryParse(header.ToString(), out Guid headerUser))
+            {
+                userKey = headerUser;
+            }
+
+            ClaimsIdentity identity = new(
+                [
+                    new Claim("sub", userKey.ToString("D")),
+                    new Claim(ClaimTypes.Name, _options.DisplayName),
+                ],
+                Scheme.Name);
+            ClaimsPrincipal principal = new(identity);
+            return Task.FromResult(
+                AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+        }
+    }
+}

@@ -7,4 +7,6 @@ public sealed class CollaborationOptions
     public bool Enabled { get; init; } = true;
 
     public PresenceOptions Presence { get; init; } = new();
+
+    public DistributedCollaborationOptions Distributed { get; init; } = new();
 }
