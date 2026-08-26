@@ -261,9 +261,22 @@ export class CollaborationRealtimeClient {
   #lastActivityAt = Date.now();
   #activityCleanup?: () => void;
   #activityThrottleUntil = 0;
+  /**
+   * Server-derived authenticated user key (from Heartbeat ack).
+   * Never taken from client-claimed identity or display name.
+   */
+  #authenticatedUserKey?: string;
 
   get state(): CollaborationTransportClientState {
     return this.#state;
+  }
+
+  /**
+   * Authoritative current user key from Collaboration hub identity.
+   * Used to exclude self from collaborator editing warnings.
+   */
+  get authenticatedUserKey(): string | undefined {
+    return this.#authenticatedUserKey;
   }
 
   get onlineUsers(): PresenceUser[] {
@@ -628,6 +641,7 @@ export class CollaborationRealtimeClient {
     this.#currentConflict = undefined;
     this.#conflictUiDismissed = false;
     this.#presenceHydrated = false;
+    this.#authenticatedUserKey = undefined;
     this.#notifyPresence();
     this.#notifyLocations();
     this.#notifyResourcePresence();
@@ -684,9 +698,15 @@ export class CollaborationRealtimeClient {
     this.#currentConflict = undefined;
     this.#conflictUiDismissed = false;
     this.#presenceHydrated = false;
+    this.#authenticatedUserKey = undefined;
     this.#lastActivityAt = Date.now();
     this.#activityThrottleUntil = 0;
     this.#setState("Disconnected");
+  }
+
+  /** Test helper: seed server-derived identity without SignalR. */
+  setAuthenticatedUserKeyForTests(userKey: string | undefined): void {
+    this.#authenticatedUserKey = userKey;
   }
 
   /** Exposes in-flight start promise for duplicate-init tests. */
@@ -793,6 +813,7 @@ export class CollaborationRealtimeClient {
         this.#currentConflict = undefined;
         this.#conflictUiDismissed = false;
         this.#presenceHydrated = false;
+        this.#authenticatedUserKey = undefined;
         this.#notifyPresence();
         this.#notifyLocations();
         this.#notifyResourcePresence();
@@ -863,7 +884,14 @@ export class CollaborationRealtimeClient {
       Date.now() - this.#lastActivityAt < PRESENCE_LOCAL_AWAY_AFTER_MS;
 
     try {
-      await connection.invoke("Heartbeat", { isActive });
+      const ack = await connection.invoke<{
+        userKey?: string;
+        UserKey?: string;
+      }>("Heartbeat", { isActive });
+      const userKey = ack?.userKey || ack?.UserKey;
+      if (userKey) {
+        this.#authenticatedUserKey = userKey;
+      }
     } catch {
       // Transient heartbeat failures are recovered by reconnect / next tick.
     }

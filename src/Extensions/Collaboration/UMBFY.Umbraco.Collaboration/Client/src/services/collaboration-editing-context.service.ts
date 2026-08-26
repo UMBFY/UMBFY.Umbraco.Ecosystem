@@ -19,8 +19,107 @@ export type CollaborationEditingWorkspaceLike = {
       cb: (value: unknown) => void,
     ) => { unsubscribe?: () => void } | (() => void);
   };
+  isNew?: {
+    subscribe?: (
+      cb: (value: unknown) => void,
+    ) => { unsubscribe?: () => void } | (() => void);
+  };
+  unique?: {
+    subscribe?: (
+      cb: (value: unknown) => void,
+    ) => { unsubscribe?: () => void } | (() => void);
+  };
   getHasUnpersistedChanges?: () => boolean;
+  getData?: () => unknown;
+  getPersistedData?: () => unknown;
+  getUnique?: () => string | undefined | null;
 };
+
+/**
+ * Deterministic dirty-tracking lifecycle for Collaboration editing awareness.
+ * Separates workspace hydration from genuine user edits — no timeouts.
+ */
+export class CollaborationEditingDirtyTracker {
+  #armed = false;
+  #hadUnpersistedChanges = false;
+  #resourceKey?: string;
+  #isNew?: boolean;
+
+  get armed(): boolean {
+    return this.#armed;
+  }
+
+  get hadUnpersistedChanges(): boolean {
+    return this.#hadUnpersistedChanges;
+  }
+
+  get resourceKey(): string | undefined {
+    return this.#resourceKey;
+  }
+
+  /** Full reset for attach / navigation / detach. */
+  reset(resourceKey?: string): void {
+    this.#armed = false;
+    this.#hadUnpersistedChanges = false;
+    this.#resourceKey = resourceKey;
+    this.#isNew = undefined;
+  }
+
+  /**
+   * Evaluate workspace dirty state against arming rules.
+   * Existing resources arm only after a clean persisted baseline.
+   * Transient dirty during hydration never becomes UnsavedChanges.
+   */
+  evaluate(input: {
+    resourceKey?: string;
+    isNew?: boolean;
+    hasData: boolean;
+    hasPersistedData: boolean;
+    hasUnpersistedChanges: boolean;
+  }): ResourceActivity {
+    if (input.resourceKey !== this.#resourceKey) {
+      this.reset(input.resourceKey);
+    }
+
+    if (input.isNew !== undefined) {
+      this.#isNew = input.isNew;
+    }
+
+    if (!this.#armed) {
+      if (this.#isNew === false) {
+        // Existing resource: wait for trustworthy clean persisted baseline.
+        if (
+          input.hasData &&
+          input.hasPersistedData &&
+          !input.hasUnpersistedChanges
+        ) {
+          this.#armed = true;
+        }
+        return "Viewing";
+      }
+
+      if (this.#isNew === true) {
+        // Create scaffold: arm once current data exists (may already be dirty).
+        if (!input.hasData) {
+          return "Viewing";
+        }
+        this.#armed = true;
+      } else {
+        // isNew still unknown — stay unarmed through hydration.
+        return "Viewing";
+      }
+    }
+
+    if (input.hasUnpersistedChanges) {
+      this.#hadUnpersistedChanges = true;
+    }
+
+    return CollaborationEditingContextService.deriveActivity({
+      hasUnpersistedChanges: input.hasUnpersistedChanges,
+      hadUnpersistedChanges: this.#hadUnpersistedChanges,
+    });
+  }
+}
 
 /**
  * Maps Umbraco workspace dirty state into Collaboration resource activity.
@@ -89,12 +188,18 @@ export class CollaborationEditingContextService {
  */
 export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
   #activity: ResourceActivity = "Viewing";
-  #hadUnpersistedChanges = false;
+  #tracker = new CollaborationEditingDirtyTracker();
   #warnedForResourceKey?: string;
   #dataUnsub?: () => void;
   #persistedUnsub?: () => void;
+  #isNewUnsub?: () => void;
+  #uniqueUnsub?: () => void;
   #awarenessUnsub?: () => void;
   #notificationPeek?: (message: string) => void;
+  #latestData?: unknown;
+  #latestPersisted?: unknown;
+  #latestIsNew?: boolean;
+  #latestUnique?: string;
 
   constructor(host: UmbControllerHost) {
     super(host);
@@ -102,6 +207,7 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
     this.consumeContext(UMB_ENTITY_DETAIL_WORKSPACE_CONTEXT, (workspace) => {
       this.#detachWorkspaceObservables();
       if (!workspace) {
+        this.#tracker.reset();
         void this.#setActivity("Viewing");
         return;
       }
@@ -133,6 +239,7 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
     this.#awarenessUnsub?.();
     this.#awarenessUnsub = undefined;
     this.#detachWorkspaceObservables();
+    this.#tracker.reset();
     void this.#setActivity("Viewing");
     super.hostDisconnected();
   }
@@ -143,7 +250,10 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
       return;
     }
 
-    const message = CollaborationEditingContextService.buildWarningMessage(collaborators);
+    const message = CollaborationEditingContextService.buildWarningMessage(
+      collaborators,
+      collaborationRealtimeClient.authenticatedUserKey,
+    );
     if (!message) {
       return;
     }
@@ -153,34 +263,95 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
   }
 
   #bindWorkspace(workspace: CollaborationEditingWorkspaceLike): void {
+    this.#latestData = undefined;
+    this.#latestPersisted = undefined;
+    this.#latestIsNew = undefined;
+    this.#latestUnique = undefined;
+    this.#tracker.reset();
+    void this.#setActivity("Viewing");
+
     const evaluate = () => {
       const dirty =
         typeof workspace.getHasUnpersistedChanges === "function"
           ? Boolean(workspace.getHasUnpersistedChanges())
           : false;
 
-      if (dirty) {
-        this.#hadUnpersistedChanges = true;
-      }
+      const hasData =
+        this.#latestData !== undefined && this.#latestData !== null
+          ? true
+          : typeof workspace.getData === "function"
+            ? workspace.getData() != null
+            : false;
 
-      const next = CollaborationEditingContextService.deriveActivity({
+      const hasPersistedData =
+        this.#latestPersisted !== undefined && this.#latestPersisted !== null
+          ? true
+          : typeof workspace.getPersistedData === "function"
+            ? workspace.getPersistedData() != null
+            : false;
+
+      const unique =
+        this.#latestUnique ??
+        (typeof workspace.getUnique === "function"
+          ? (workspace.getUnique() ?? undefined)
+          : undefined);
+
+      const resourceKey = unique ? String(unique) : undefined;
+
+      const next = this.#tracker.evaluate({
+        resourceKey,
+        isNew: this.#latestIsNew,
+        hasData,
+        hasPersistedData,
         hasUnpersistedChanges: dirty,
-        hadUnpersistedChanges: this.#hadUnpersistedChanges,
       });
       void this.#setActivity(next);
     };
 
-    this.#dataUnsub = subscribeObservable(workspace.data, evaluate);
-    this.#persistedUnsub = subscribeObservable(workspace.persistedData, evaluate);
+    this.#dataUnsub = subscribeObservable(workspace.data, (value) => {
+      this.#latestData = value;
+      evaluate();
+    });
+    this.#persistedUnsub = subscribeObservable(workspace.persistedData, (value) => {
+      this.#latestPersisted = value;
+      evaluate();
+    });
+    this.#isNewUnsub = subscribeObservable(workspace.isNew, (value) => {
+      this.#latestIsNew = typeof value === "boolean" ? value : undefined;
+      evaluate();
+    });
+    this.#uniqueUnsub = subscribeObservable(workspace.unique, (value) => {
+      const next =
+        value === undefined || value === null ? undefined : String(value);
+      if (next !== this.#latestUnique) {
+        // Resource navigation within a reused workspace must not leak dirty state.
+        this.#warnedForResourceKey = undefined;
+        this.#latestData = undefined;
+        this.#latestPersisted = undefined;
+        this.#latestIsNew = undefined;
+        this.#tracker.reset(next);
+        void this.#setActivity("Viewing");
+      }
+      this.#latestUnique = next;
+      evaluate();
+    });
     evaluate();
   }
 
   #detachWorkspaceObservables(): void {
     this.#dataUnsub?.();
     this.#persistedUnsub?.();
+    this.#isNewUnsub?.();
+    this.#uniqueUnsub?.();
     this.#dataUnsub = undefined;
     this.#persistedUnsub = undefined;
-    this.#hadUnpersistedChanges = false;
+    this.#isNewUnsub = undefined;
+    this.#uniqueUnsub = undefined;
+    this.#latestData = undefined;
+    this.#latestPersisted = undefined;
+    this.#latestIsNew = undefined;
+    this.#latestUnique = undefined;
+    this.#tracker.reset();
     this.#warnedForResourceKey = undefined;
   }
 
@@ -209,13 +380,13 @@ function subscribeObservable(
         ) => { unsubscribe?: () => void } | (() => void);
       }
     | undefined,
-  callback: () => void,
+  callback: (value: unknown) => void,
 ): (() => void) | undefined {
   if (!observable || typeof observable.subscribe !== "function") {
     return undefined;
   }
 
-  const subscription = observable.subscribe(() => callback());
+  const subscription = observable.subscribe((value) => callback(value));
   if (typeof subscription === "function") {
     return subscription;
   }
