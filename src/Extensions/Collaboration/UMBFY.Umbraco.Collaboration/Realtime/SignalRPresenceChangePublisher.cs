@@ -43,9 +43,43 @@ public sealed class SignalRPresenceChangePublisher : IPresenceChangePublisher
     }
 }
 
-/// <summary>
-/// No-op publisher for hosts/tests that do not need realtime fan-out.
-/// </summary>
+public sealed class SignalRResourcePresenceChangePublisher : IResourcePresenceChangePublisher
+{
+    public const string ResourcePresenceChangedMethod = "ResourcePresenceChanged";
+    public const string ResourcePresenceSnapshotMethod = "ResourcePresenceSnapshot";
+
+    private readonly IHubContext<CollaborationHub> _hubContext;
+
+    public SignalRResourcePresenceChangePublisher(IHubContext<CollaborationHub> hubContext)
+    {
+        _hubContext = hubContext ?? throw new ArgumentNullException(nameof(hubContext));
+    }
+
+    public Task PublishSnapshotAsync(
+        string connectionId,
+        ResourcePresenceSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionId);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return _hubContext.Clients.Client(connectionId)
+            .SendAsync(ResourcePresenceSnapshotMethod, ResourcePresenceSnapshotDto.From(snapshot), cancellationToken);
+    }
+
+    public Task PublishChangeAsync(ResourcePresenceChange change, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return _hubContext.Clients.All.SendAsync(
+            ResourcePresenceChangedMethod,
+            ResourcePresenceChangeDto.From(change),
+            cancellationToken);
+    }
+}
+
 public sealed class NullPresenceChangePublisher : IPresenceChangePublisher
 {
     public Task PublishSnapshotAsync(
@@ -55,5 +89,17 @@ public sealed class NullPresenceChangePublisher : IPresenceChangePublisher
         Task.CompletedTask;
 
     public Task PublishChangeAsync(PresenceChange change, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+}
+
+public sealed class NullResourcePresenceChangePublisher : IResourcePresenceChangePublisher
+{
+    public Task PublishSnapshotAsync(
+        string connectionId,
+        ResourcePresenceSnapshot snapshot,
+        CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task PublishChangeAsync(ResourcePresenceChange change, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 }

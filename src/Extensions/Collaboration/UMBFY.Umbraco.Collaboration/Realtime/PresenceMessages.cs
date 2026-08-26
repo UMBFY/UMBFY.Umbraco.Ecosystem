@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.Collaboration.Presence;
+using UMBFY.Umbraco.Collaboration.Resources;
 
 namespace UMBFY.Umbraco.Collaboration.Realtime;
 
@@ -100,4 +101,138 @@ public sealed class PresenceSnapshotDto
     public PresenceUserDto[] Users { get; set; } = [];
 
     public DateTimeOffset ServerUtc { get; set; }
+}
+
+public sealed class SetResourceRequest
+{
+    public string? ResourceType { get; init; }
+
+    public string? ResourceId { get; init; }
+
+    /// <summary>Ignored for identity and UI labels.</summary>
+    public string? ClaimedDisplayName { get; init; }
+
+    /// <summary>Ignored for authorization.</summary>
+    public string? ClaimedUserKey { get; init; }
+
+    public ResourcePresenceClaim ToClaim() =>
+        new()
+        {
+            ResourceType = ResourceType,
+            ResourceId = ResourceId,
+            ClaimedDisplayName = ClaimedDisplayName,
+        };
+
+    public static void Validate(SetResourceRequest? request)
+    {
+        if (request is null)
+        {
+            throw new ArgumentNullException(nameof(request));
+        }
+
+        if (request.ClaimedUserKey is { Length: > 128 })
+        {
+            throw new ArgumentOutOfRangeException(nameof(request.ClaimedUserKey));
+        }
+
+        ResourcePresenceClaim.ValidateBounds(request.ToClaim());
+    }
+}
+
+public sealed class ResourcePresenceUserDto
+{
+    public string UserKey { get; set; } = string.Empty;
+
+    public string DisplayName { get; set; } = string.Empty;
+
+    public int SessionCount { get; set; }
+}
+
+public sealed class ResourcePresenceDto
+{
+    public string ResourceKey { get; set; } = string.Empty;
+
+    public string ResourceType { get; set; } = string.Empty;
+
+    public string ResourceId { get; set; } = string.Empty;
+
+    public string DisplayName { get; set; } = string.Empty;
+}
+
+public sealed class ResourcePresenceSnapshotDto
+{
+    public ResourcePresenceDto Resource { get; set; } = new();
+
+    public ResourcePresenceUserDto[] Users { get; set; } = [];
+
+    public DateTimeOffset ServerUtc { get; set; }
+
+    public static ResourcePresenceSnapshotDto From(Contracts.ResourcePresenceSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return new ResourcePresenceSnapshotDto
+        {
+            Resource = ToResourceDto(snapshot.Resource),
+            Users = snapshot.Users.Select(ToUserDto).ToArray(),
+            ServerUtc = snapshot.ServerUtc,
+        };
+    }
+
+    internal static ResourcePresenceDto ToResourceDto(ResolvedResourcePresence resource) =>
+        new()
+        {
+            ResourceKey = resource.ResourceKey,
+            ResourceType = resource.Resource.Type.ToString().ToLowerInvariant(),
+            ResourceId = resource.Resource.Identifier,
+            DisplayName = resource.SafeLabel,
+        };
+
+    internal static ResourcePresenceUserDto ToUserDto(Contracts.ResourcePresenceUser user) =>
+        new()
+        {
+            UserKey = user.User.Id,
+            DisplayName = user.User.DisplayName,
+            SessionCount = user.SessionCount,
+        };
+}
+
+public sealed class ResourcePresenceChangeDto
+{
+    public string ChangeType { get; set; } = string.Empty;
+
+    public ResourcePresenceDto Resource { get; set; } = new();
+
+    public ResourcePresenceUserDto User { get; set; } = new();
+
+    public ResourcePresenceUserDto[] UsersOnResource { get; set; } = [];
+
+    public static ResourcePresenceChangeDto From(Contracts.ResourcePresenceChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return new ResourcePresenceChangeDto
+        {
+            ChangeType = change.Kind.ToString(),
+            Resource = ResourcePresenceSnapshotDto.ToResourceDto(change.Resource),
+            User = new ResourcePresenceUserDto
+            {
+                UserKey = change.User.Id,
+                DisplayName = change.User.DisplayName,
+                SessionCount = 0,
+            },
+            UsersOnResource = change.UsersOnResource.Select(ResourcePresenceSnapshotDto.ToUserDto).ToArray(),
+        };
+    }
+}
+
+public sealed class SetResourceAck
+{
+    public bool Accepted { get; set; }
+
+    public string? Error { get; set; }
+
+    public bool Changed { get; set; }
+
+    public bool IgnoredClaimedUserKey { get; set; }
+
+    public ResourcePresenceSnapshotDto? Snapshot { get; set; }
 }

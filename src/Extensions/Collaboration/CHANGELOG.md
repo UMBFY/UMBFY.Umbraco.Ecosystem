@@ -4,6 +4,10 @@
 
 ### Added
 
+- COL-03 resource-scoped presence for content/media GUID identities.
+- Per-session `CurrentResource` with multi-tab independence and user-level aggregation.
+- `IResourcePresenceService`, resource resolver validation, and scoped realtime enter/leave events.
+- Workspace-context frontend tracker and minimal header location labels.
 - COL-02 authenticated ephemeral user presence (`Online` / `Away` / `Offline`).
 - `InMemoryPresenceStore` + `PresenceService` with multi-tab session aggregation.
 - Bounded presence heartbeat, injectable `TimeProvider`, and background stale-session cleanup.

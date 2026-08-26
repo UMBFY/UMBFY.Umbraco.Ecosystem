@@ -31,7 +31,7 @@ public interface IPresenceService
 
     Task<UserPresence?> GetUserPresenceAsync(string userKey, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<PresenceChange>> ExpireStaleSessionsAsync(CancellationToken cancellationToken = default);
+    Task<PresenceExpiryResult> ExpireStaleSessionsAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -53,3 +53,10 @@ public sealed record PresenceMutationResult(
     public static PresenceMutationResult Offline(PresenceChange change) =>
         new(change.Presence, change, true);
 }
+
+/// <summary>
+/// Stale-session expiry outcome including removed sessions for resource leave fan-out (COL-03).
+/// </summary>
+public sealed record PresenceExpiryResult(
+    IReadOnlyList<PresenceChange> Changes,
+    IReadOnlyList<PresenceSession> RemovedSessions);

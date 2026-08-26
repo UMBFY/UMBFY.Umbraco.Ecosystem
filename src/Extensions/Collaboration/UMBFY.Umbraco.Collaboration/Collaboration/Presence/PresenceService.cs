@@ -212,15 +212,16 @@ public sealed class PresenceService : IPresenceService
         return Aggregate(sessions, now);
     }
 
-    public Task<IReadOnlyList<PresenceChange>> ExpireStaleSessionsAsync(CancellationToken cancellationToken = default)
+    public Task<PresenceExpiryResult> ExpireStaleSessionsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         DateTimeOffset now = _timeProvider.GetUtcNow();
         List<PresenceChange> changes = new();
+        IReadOnlyList<PresenceSession> expired;
 
         lock (_mutationGate)
         {
-            IReadOnlyList<PresenceSession> expired = _store
+            expired = _store
                 .RemoveExpiredAsync(now, _options.SessionExpiresAfter, cancellationToken)
                 .GetAwaiter()
                 .GetResult();
@@ -277,7 +278,7 @@ public sealed class PresenceService : IPresenceService
             }
         }
 
-        return Task.FromResult<IReadOnlyList<PresenceChange>>(changes);
+        return Task.FromResult(new PresenceExpiryResult(changes, expired));
     }
 
     private UserPresence? Aggregate(IReadOnlyList<PresenceSession> sessions, DateTimeOffset utcNow)

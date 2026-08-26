@@ -17,6 +17,8 @@ public interface IPresenceStore
 
     Task<IReadOnlyList<PresenceSession>> GetSessionsForUserAsync(string userKey, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<PresenceSession>> GetSessionsForResourceAsync(string resourceKey, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PresenceSession>> GetAllSessionsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

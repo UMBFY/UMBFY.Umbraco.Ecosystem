@@ -1,31 +1,8 @@
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Domain;
-using UMBFY.Umbraco.Collaboration.Resources;
 using UMBFY.Umbraco.Collaboration.Sessions;
 
 namespace UMBFY.Umbraco.Collaboration.Services;
-
-public sealed class CollaborationResourceResolver : ICollaborationResourceResolver
-{
-    public bool TryResolve(string key, out CollaborationResource resource)
-    {
-        resource = default!;
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            return false;
-        }
-
-        try
-        {
-            resource = CollaborationResource.Parse(key);
-            return true;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-    }
-}
 
 public sealed class CollaborationSessionService : ICollaborationSessionService
 {

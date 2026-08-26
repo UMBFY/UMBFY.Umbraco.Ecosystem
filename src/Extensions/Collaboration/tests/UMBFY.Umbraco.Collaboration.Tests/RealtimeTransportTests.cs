@@ -122,7 +122,16 @@ public sealed class CollaborationHubSecurityMetadataTests
             .ToArray();
 
         Assert.Equal(
-            ["GetPresenceSnapshot", "Heartbeat", "OnConnectedAsync", "OnDisconnectedAsync", "Ping"],
+            [
+                "ClearCurrentResource",
+                "GetPresenceSnapshot",
+                "GetResourcePresenceSnapshot",
+                "Heartbeat",
+                "OnConnectedAsync",
+                "OnDisconnectedAsync",
+                "Ping",
+                "SetCurrentResource",
+            ],
             publicMethods);
     }
 

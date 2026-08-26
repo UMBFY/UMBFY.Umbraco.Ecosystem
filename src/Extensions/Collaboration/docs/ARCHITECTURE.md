@@ -89,4 +89,16 @@ User-level states (`Online` / `Away` / `Offline`) are separate from transport st
 - Stale sessions expire via `PresenceCleanupHostedService` (do not rely only on `OnDisconnectedAsync`).
 - Clients receive an initial snapshot plus meaningful `PresenceChanged` events only (not every heartbeat).
 - Public DTOs omit connection ids, session ids, and auth claims.
-- `IPresenceStore` remains Redis-ready for COL-08; default is `InMemoryPresenceStore`.
+## COL-03 Resource Presence
+
+```text
+session CurrentResource (per connection)
+    → IResourcePresenceService
+    → scoped ResourcePresenceChanged / ResourcePresenceSnapshot
+```
+
+- Canonical identity: `content:<guid>` / `media:<guid>` (GUID normalized). Display name is metadata only.
+- Client claims are validated/normalized by `ICollaborationResourceResolver`; claimed display names are ignored.
+- Optional Umbraco display-name lookup loads names only (no property values). Resource presence does not grant access; deeper visibility rules belong to COL-09.
+- Multiple tabs keep independent session resources while user-level presence remains aggregated.
+- Session disconnect/expiry clears attached resource presence (no second expiry system).

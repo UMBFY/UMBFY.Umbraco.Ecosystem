@@ -58,6 +58,9 @@ public sealed class PresenceSession
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Per-session resource context (COL-03). Not a user-level CurrentResource.</summary>
+    public ResolvedResourcePresence? CurrentResource { get; private set; }
+
     public void TouchSeen(DateTimeOffset seenAt)
     {
         if (seenAt == default)
@@ -91,5 +94,10 @@ public sealed class PresenceSession
     {
         IsActive = false;
         TouchSeen(seenAt);
+    }
+
+    public void SetCurrentResource(ResolvedResourcePresence? resource)
+    {
+        CurrentResource = resource;
     }
 }
