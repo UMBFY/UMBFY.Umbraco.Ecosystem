@@ -42,8 +42,8 @@ public sealed class UmbracoCollaborationResourceRevisionResolver : ICollaboratio
         {
             int? versionId = resource.Type switch
             {
-                CollaborationResourceType.Content => _contentService.GetById(key)?.VersionId,
-                CollaborationResourceType.Media => _mediaService.GetById(key)?.VersionId,
+                CollaborationResourceType.Content => UmbracoResourceEntityLookup.GetContentByKey(_contentService, key)?.VersionId,
+                CollaborationResourceType.Media => UmbracoResourceEntityLookup.GetMediaByKey(_mediaService, key)?.VersionId,
                 _ => null,
             };
 

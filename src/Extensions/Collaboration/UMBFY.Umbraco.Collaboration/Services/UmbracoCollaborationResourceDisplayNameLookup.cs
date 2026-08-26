@@ -31,8 +31,8 @@ public sealed class UmbracoCollaborationResourceDisplayNameLookup : ICollaborati
         {
             return resource.Type switch
             {
-                CollaborationResourceType.Content => _contentService.GetById(key)?.Name,
-                CollaborationResourceType.Media => _mediaService.GetById(key)?.Name,
+                CollaborationResourceType.Content => UmbracoResourceEntityLookup.GetContentByKey(_contentService, key)?.Name,
+                CollaborationResourceType.Media => UmbracoResourceEntityLookup.GetMediaByKey(_mediaService, key)?.Name,
                 _ => null,
             };
         }

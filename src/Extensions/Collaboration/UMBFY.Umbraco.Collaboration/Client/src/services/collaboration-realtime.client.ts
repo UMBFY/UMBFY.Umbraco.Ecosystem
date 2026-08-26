@@ -225,12 +225,15 @@ export class CollaborationRealtimeClient {
   #currentConflict?: CollaborationConflictInfo;
   /** UI-only dismiss; does not clear server baseline/stale state. */
   #conflictUiDismissed = false;
+  #presenceHydrated = false;
+  #reloadHandlers = new Set<() => Promise<boolean>>();
   #disposed = false;
   #heartbeatTimer?: ReturnType<typeof setInterval>;
   #users = new Map<string, PresenceUser>();
   /** userKey → resource display label for minimal header list */
   #locations = new Map<string, string>();
   #currentResourceKey?: string;
+  #currentResourceLabel?: string;
   #currentResourceActivity: ResourceActivity = "Viewing";
   #currentResourceCollaborators: ResourceCollaborator[] = [];
   #lastActivityAt = Date.now();
@@ -296,12 +299,21 @@ export class CollaborationRealtimeClient {
     return this.#currentResourceKey;
   }
 
+  get currentResourceLabel(): string | undefined {
+    return this.#currentResourceLabel;
+  }
+
   get currentResourceCollaborators(): readonly ResourceCollaborator[] {
     return this.#currentResourceCollaborators;
   }
 
   get currentConflict(): CollaborationConflictInfo | undefined {
     return this.#currentConflict;
+  }
+
+  /** True after the first successful presence snapshot for this connection. */
+  get presenceHydrated(): boolean {
+    return this.#presenceHydrated;
   }
 
   /** Conflict shown in UI (respects local dismiss until state escalates/changes). */
@@ -322,6 +334,33 @@ export class CollaborationRealtimeClient {
   dismissConflictUi(): void {
     this.#conflictUiDismissed = true;
     this.#notifyConflict();
+  }
+
+  /**
+   * Workspace contexts register a supported reload handler.
+   * Header Team Pulse can request reload without DOM hacks.
+   */
+  registerReloadHandler(handler: () => Promise<boolean>): () => void {
+    this.#reloadHandlers.add(handler);
+    return () => this.#reloadHandlers.delete(handler);
+  }
+
+  async requestReloadLatest(options?: {
+    confirmDestructive?: boolean;
+  }): Promise<boolean> {
+    for (const handler of this.#reloadHandlers) {
+      const handled = await handler();
+      if (handled) {
+        return true;
+      }
+    }
+
+    // No workspace adapter available — only re-resolve baseline awareness.
+    if (options?.confirmDestructive === false) {
+      return false;
+    }
+    await this.refreshBaseline();
+    return true;
   }
 
   async refreshBaseline(): Promise<CollaborationConflictInfo | undefined> {
@@ -389,6 +428,7 @@ export class CollaborationRealtimeClient {
 
       if (ack?.accepted !== false) {
         this.#currentResourceKey = key;
+        this.#currentResourceLabel = undefined;
         this.#currentResourceActivity = "Viewing";
         this.#conflictUiDismissed = false;
         if (ack?.snapshot) {
@@ -411,6 +451,7 @@ export class CollaborationRealtimeClient {
     const connection = this.#connection;
     const hadResource = this.#currentResourceKey !== undefined;
     this.#currentResourceKey = undefined;
+    this.#currentResourceLabel = undefined;
     this.#currentResourceActivity = "Viewing";
     this.#currentResourceCollaborators = [];
     this.#currentConflict = undefined;
@@ -513,10 +554,12 @@ export class CollaborationRealtimeClient {
     this.#users.clear();
     this.#locations.clear();
     this.#currentResourceKey = undefined;
+    this.#currentResourceLabel = undefined;
     this.#currentResourceActivity = "Viewing";
     this.#currentResourceCollaborators = [];
     this.#currentConflict = undefined;
     this.#conflictUiDismissed = false;
+    this.#presenceHydrated = false;
     this.#notifyPresence();
     this.#notifyLocations();
     this.#notifyAwareness();
@@ -539,6 +582,7 @@ export class CollaborationRealtimeClient {
     this.#awarenessListeners.clear();
     this.#changeListeners.clear();
     this.#conflictListeners.clear();
+    this.#reloadHandlers.clear();
     await this.stop();
   }
 
@@ -555,13 +599,16 @@ export class CollaborationRealtimeClient {
     this.#awarenessListeners.clear();
     this.#changeListeners.clear();
     this.#conflictListeners.clear();
+    this.#reloadHandlers.clear();
     this.#users.clear();
     this.#locations.clear();
     this.#currentResourceKey = undefined;
+    this.#currentResourceLabel = undefined;
     this.#currentResourceActivity = "Viewing";
     this.#currentResourceCollaborators = [];
     this.#currentConflict = undefined;
     this.#conflictUiDismissed = false;
+    this.#presenceHydrated = false;
     this.#lastActivityAt = Date.now();
     this.#activityThrottleUntil = 0;
     this.#setState("Disconnected");
@@ -668,6 +715,7 @@ export class CollaborationRealtimeClient {
         this.#currentResourceCollaborators = [];
         this.#currentConflict = undefined;
         this.#conflictUiDismissed = false;
+        this.#presenceHydrated = false;
         this.#notifyPresence();
         this.#notifyLocations();
         this.#notifyAwareness();
@@ -700,8 +748,10 @@ export class CollaborationRealtimeClient {
     try {
       const snapshot = await connection.invoke<PresenceSnapshotDto>("GetPresenceSnapshot");
       this.#applySnapshot(snapshot?.users ?? []);
+      this.#presenceHydrated = true;
     } catch {
       // Snapshot failure must not tear down the transport; heartbeats may still recover.
+      this.#presenceHydrated = true;
     }
     this.#startHeartbeat(connection);
   }
@@ -809,6 +859,12 @@ export class CollaborationRealtimeClient {
       return;
     }
     const label = snapshot.resource.displayName || snapshot.resource.resourceKey;
+    if (
+      this.#currentResourceKey &&
+      snapshot.resource.resourceKey.toLowerCase() === this.#currentResourceKey.toLowerCase()
+    ) {
+      this.#currentResourceLabel = label;
+    }
     for (const user of snapshot.users ?? []) {
       if (user?.userKey) {
         this.#locations.set(user.userKey, formatLocation(label, "Viewing"));
@@ -861,6 +917,7 @@ export class CollaborationRealtimeClient {
       this.#currentResourceKey &&
       snapshot.resource.resourceKey.toLowerCase() === this.#currentResourceKey.toLowerCase()
     ) {
+      this.#currentResourceLabel = label;
       this.#currentResourceCollaborators = collaborators;
       this.#notifyAwareness();
     }
@@ -1095,7 +1152,8 @@ export function formatChangeNotificationMessage(
   notification: CollaborationChangeNotification,
 ): string {
   const verb = notification.changeType === "Published" ? "published" : "saved";
-  return `${notification.displayName} was ${verb} by ${notification.actorDisplayName}.`;
+  const name = notification.displayName || "This page";
+  return `${notification.actorDisplayName} ${verb} “${name}”.`;
 }
 
 export function formatConflictMessage(
@@ -1140,7 +1198,8 @@ export const collaborationRealtimeClient = new CollaborationRealtimeClient();
  * Host controller that starts/stops the shared transport when backoffice auth changes.
  */
 export class CollaborationRealtimeController extends UmbControllerBase {
-  #started = false;
+  #retryTimer?: ReturnType<typeof setTimeout>;
+  #retryAttempt = 0;
 
   constructor(host: UmbControllerHost) {
     super(host);
@@ -1159,9 +1218,29 @@ export class CollaborationRealtimeController extends UmbControllerBase {
   }
 
   hostDisconnected(): void {
+    this.#clearRetry();
     void collaborationRealtimeClient.stop();
-    this.#started = false;
     super.hostDisconnected();
+  }
+
+  #clearRetry(): void {
+    if (this.#retryTimer !== undefined) {
+      clearTimeout(this.#retryTimer);
+      this.#retryTimer = undefined;
+    }
+  }
+
+  #scheduleRetry(
+    auth: { getLatestToken: () => Promise<string> },
+    server: { getServerUrl: () => string | undefined },
+  ): void {
+    this.#clearRetry();
+    const delayMs = Math.min(30_000, 2_000 * 2 ** this.#retryAttempt);
+    this.#retryAttempt += 1;
+    this.#retryTimer = setTimeout(() => {
+      this.#retryTimer = undefined;
+      void this.#onAuthorizedChanged(true, auth, server);
+    }, delayMs);
   }
 
   async #onAuthorizedChanged(
@@ -1170,19 +1249,34 @@ export class CollaborationRealtimeController extends UmbControllerBase {
     server: { getServerUrl: () => string | undefined },
   ): Promise<void> {
     if (!isAuthorized) {
+      this.#clearRetry();
+      this.#retryAttempt = 0;
       await collaborationRealtimeClient.stop();
       return;
     }
 
-    if (this.#started && collaborationRealtimeClient.state === "Connected") {
+    if (
+      collaborationRealtimeClient.state === "Connected" ||
+      collaborationRealtimeClient.state === "Connecting" ||
+      collaborationRealtimeClient.isStarting
+    ) {
       return;
     }
 
-    this.#started = true;
     const serverUrl = server.getServerUrl() || window.location.origin;
     await collaborationRealtimeClient.start({
       serverUrl,
       accessTokenFactory: () => auth.getLatestToken(),
     });
+
+    const stateAfterStart = collaborationRealtimeClient.state as CollaborationTransportClientState;
+    if (stateAfterStart === "Connected") {
+      this.#clearRetry();
+      this.#retryAttempt = 0;
+      return;
+    }
+
+    // Initial connect can fail (token race / transient network). Keep Umbraco usable and retry quietly.
+    this.#scheduleRetry(auth, server);
   }
 }

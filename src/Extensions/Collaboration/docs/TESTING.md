@@ -53,6 +53,17 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-07 minimum coverage
+
+- Header App uses native `UmbHeaderAppButtonElement` + `icon-users` (no emoji / absolute panel)
+- Unique online user count badge; initializing loader before first snapshot
+- Team Pulse via `uui-popover-container` / `umb-popover-layout` (focus/Escape owned by Umbraco)
+- Current resource section first; team list aggregates multi-location without session ids
+- Conflict Review latest / Dismiss; dismiss does not clear ConflictRisk/baseline
+- Change notifications use native notification peeks
+- Transport degraded states subtle; Umbraco remains usable when Collaboration disconnects
+- Frontend check/test/build; U17+U18 visual Header App / Team Pulse proof when host available
+
 ## COL-06 minimum coverage
 
 - Server captures current revision on resource entry; client cannot choose baseline

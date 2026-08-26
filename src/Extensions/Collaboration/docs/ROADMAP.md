@@ -115,7 +115,7 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Non-goals:** Analytics dashboard, employee monitoring features.
 
-**Exit gate:** Production-quality collaboration UI accepted by milestone review.
+**Status:** Implemented on `feature/collaboration-col-07-team-pulse-ux`.
 
 ---
 

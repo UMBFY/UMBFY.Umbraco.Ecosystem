@@ -155,3 +155,18 @@ session BaselineRevision + ConflictState
 - Dismiss UI does not clear baseline/stale state. No auto-reload of dirty editors; workspace `reload()` + server re-resolve on explicit refresh.
 - Non-blocking by default — no hard locks, no automatic save cancellation, no DOM/monkey-patch save interception.
 - U17/U18: no supported cross-version save-action intercept; persistent pre-save conflict warning is the COL-06 guard. Ephemeral only (no SQL/history).
+
+## COL-07 Backoffice UX / Team Pulse
+
+```text
+Header App (UmbHeaderAppButtonElement + icon-users)
+    → uui-popover-container / umb-popover-layout
+    → Team Pulse (current resource first, then team)
+```
+
+- Replaces COL-00..06 development header (emoji + absolute panel) with native Umbraco Header App + UUI.
+- Compact header: `icon-users` + online count badge; attention indicators for remote/conflict/reconnect without transport spam.
+- Team Pulse popover: Current resource collaborators, then Team list; conflict Review latest / Dismiss (dismiss does not clear baseline).
+- Change peeks remain on native `UMB_NOTIFICATION_CONTEXT`.
+- Consumes existing COL-01..06 client services — no duplicate stores.
+- U18 resource GUID lookup uses `IContentServiceBase<T>.GetById(Guid)` (U18 removed Guid overloads from `IContentService`/`IMediaService`).

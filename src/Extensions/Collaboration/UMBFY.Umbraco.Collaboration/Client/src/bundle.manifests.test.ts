@@ -8,6 +8,8 @@ describe("Collaboration manifests", () => {
     expect(manifests.some((m) => m.type === "headerApp" && m.alias === HEADER_APP_ALIAS)).toBe(
       true,
     );
+    const header = manifests.find((m) => m.alias === HEADER_APP_ALIAS);
+    expect(header?.weight).toBe(850);
     expect(manifests.filter((m) => m.type === "workspaceContext")).toHaveLength(6);
     expect(manifests.every((m) => m.alias.startsWith("UMBFY.Collaboration."))).toBe(true);
   });

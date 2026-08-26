@@ -20,10 +20,10 @@ describe("Collaboration change notification formatting", () => {
       occurredAt: new Date().toISOString(),
     };
 
-    expect(formatChangeNotificationMessage(base)).toBe("About Us was saved by John.");
+    expect(formatChangeNotificationMessage(base)).toBe('John saved “About Us”.');
     expect(
       formatChangeNotificationMessage({ ...base, changeType: "Published" }),
-    ).toBe("About Us was published by John.");
+    ).toBe('John published “About Us”.');
   });
 
   describe("cross-tab dedupe", () => {
