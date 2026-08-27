@@ -13,6 +13,11 @@ public interface ICollaborationRealtimeTransport
     Task OnConnectedAsync(CollaborationConnectionContext context, CancellationToken cancellationToken = default);
 
     Task OnDisconnectedAsync(CollaborationConnectionContext context, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes a tracked connection by id. Used when hub disconnect runs without a resolvable principal.
+    /// </summary>
+    bool TryUnregister(string connectionId);
 }
 
 /// <summary>

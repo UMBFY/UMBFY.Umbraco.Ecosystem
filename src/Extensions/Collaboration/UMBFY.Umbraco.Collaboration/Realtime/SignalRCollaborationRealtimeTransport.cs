@@ -26,8 +26,18 @@ public sealed class SignalRCollaborationRealtimeTransport : ICollaborationRealti
     {
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
-        _connections.TryRemove(context.ConnectionId, out _);
+        TryUnregister(context.ConnectionId);
         return Task.CompletedTask;
+    }
+
+    public bool TryUnregister(string connectionId)
+    {
+        if (string.IsNullOrWhiteSpace(connectionId))
+        {
+            return false;
+        }
+
+        return _connections.TryRemove(connectionId, out _);
     }
 
     public bool TryGetConnection(string connectionId, out CollaborationConnectionContext? context) =>

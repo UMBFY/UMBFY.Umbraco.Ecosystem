@@ -21,4 +21,6 @@ public sealed class NullCollaborationRealtimeTransport : ICollaborationRealtimeT
 
     public Task OnDisconnectedAsync(CollaborationConnectionContext context, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
+
+    public bool TryUnregister(string connectionId) => false;
 }

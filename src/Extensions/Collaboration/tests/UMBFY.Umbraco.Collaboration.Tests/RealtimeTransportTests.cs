@@ -90,6 +90,31 @@ public sealed class SignalRTransportLifecycleTests
     }
 
     [Fact]
+    public async Task Transport_TryUnregister_RemovesByConnectionIdWithoutContext()
+    {
+        SignalRCollaborationRealtimeTransport transport = new();
+        CollaborationConnectionContext context = new("c-leak", Guid.NewGuid().ToString("D"), "Editor");
+        await transport.OnConnectedAsync(context);
+        Assert.True(transport.TryUnregister("c-leak"));
+        Assert.Equal(0, transport.ActiveConnectionCount);
+        Assert.False(transport.TryUnregister("c-leak"));
+    }
+
+    [Fact]
+    public async Task Transport_TryUnregister_DoesNotLeakAcrossCycles()
+    {
+        SignalRCollaborationRealtimeTransport transport = new();
+        for (int cycle = 0; cycle < 50; cycle++)
+        {
+            string connectionId = $"c-{cycle}";
+            await transport.OnConnectedAsync(new CollaborationConnectionContext(connectionId, Guid.NewGuid().ToString("D"), "Editor"));
+            Assert.Equal(1, transport.ActiveConnectionCount);
+            Assert.True(transport.TryUnregister(connectionId));
+            Assert.Equal(0, transport.ActiveConnectionCount);
+        }
+    }
+
+    [Fact]
     public async Task Transport_PropagatesCancellation()
     {
         SignalRCollaborationRealtimeTransport transport = new();

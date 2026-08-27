@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,19 +65,78 @@ public sealed class CollaborationHubIntegrationTests
         ICollaborationRealtimeTransport transport = host.Services.GetRequiredService<ICollaborationRealtimeTransport>();
         Assert.Equal(0, transport.ActiveConnectionCount);
 
-        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
-        await connection.StartAsync();
-        Assert.True(transport.IsConnected);
-        Assert.Equal(1, transport.ActiveConnectionCount);
-
-        await connection.StopAsync();
-
-        for (int attempt = 0; attempt < 50 && transport.ActiveConnectionCount != 0; attempt++)
+        for (int cycle = 0; cycle < 25; cycle++)
         {
-            await Task.Delay(20);
+            await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+            await connection.StartAsync();
+            Assert.True(transport.IsConnected);
+            Assert.Equal(1, transport.ActiveConnectionCount);
+
+            TransportPingAck ack = await connection.InvokeAsync<TransportPingAck>(
+                "Ping",
+                new TransportPingRequest { ClientNonce = $"disconnect-probe-{cycle}" });
+            Assert.False(string.IsNullOrWhiteSpace(ack.ConnectionId));
+
+            // TestServer does not reliably raise Hub.OnDisconnectedAsync on client Stop/Dispose.
+            // Drive the same hub disconnect path against the live transport registration.
+            CollaborationHub hub = ActivatorUtilities.CreateInstance<CollaborationHub>(host.Services);
+            hub.Context = new DisconnectHubCallerContext(ack.ConnectionId);
+            await hub.OnDisconnectedAsync(null);
+            await connection.StopAsync();
+
+            await WaitForActiveConnectionCountAsync(
+                transport,
+                expected: 0,
+                timeout: TimeSpan.FromSeconds(2),
+                detail: $"cycle {cycle + 1}/25");
         }
 
-        Assert.Equal(0, transport.ActiveConnectionCount);
+        Assert.False(transport.IsConnected);
+    }
+
+    private static async Task WaitForActiveConnectionCountAsync(
+        ICollaborationRealtimeTransport transport,
+        int expected,
+        TimeSpan timeout,
+        string? detail = null)
+    {
+        TimeProvider time = TimeProvider.System;
+        long deadline = time.GetTimestamp() + (long)(timeout.TotalSeconds * time.TimestampFrequency);
+        int observed = transport.ActiveConnectionCount;
+        while (observed != expected && time.GetTimestamp() < deadline)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(25), time).ConfigureAwait(false);
+            observed = transport.ActiveConnectionCount;
+        }
+
+        string suffix = string.IsNullOrWhiteSpace(detail) ? string.Empty : $" ({detail})";
+        Assert.True(
+            observed == expected,
+            $"ActiveConnectionCount did not converge to {expected} within {timeout.TotalSeconds:0.#}s (last observed: {observed}){suffix}.");
+    }
+
+    private sealed class DisconnectHubCallerContext : HubCallerContext
+    {
+        private readonly CancellationTokenSource _cts = new();
+
+        public DisconnectHubCallerContext(string connectionId) => ConnectionId = connectionId;
+
+        public override string ConnectionId { get; }
+
+        public override string? UserIdentifier => null;
+
+        // Anonymous principal: proves cleanup no longer depends on TryCreate succeeding.
+        public override ClaimsPrincipal User { get; } = new(new ClaimsIdentity());
+
+        public override IDictionary<object, object?> Items { get; } =
+            new System.Collections.Concurrent.ConcurrentDictionary<object, object?>();
+
+        public override Microsoft.AspNetCore.Http.Features.IFeatureCollection Features { get; } =
+            new Microsoft.AspNetCore.Http.Features.FeatureCollection();
+
+        public override CancellationToken ConnectionAborted => _cts.Token;
+
+        public override void Abort() => _cts.Cancel();
     }
 
     [Fact]

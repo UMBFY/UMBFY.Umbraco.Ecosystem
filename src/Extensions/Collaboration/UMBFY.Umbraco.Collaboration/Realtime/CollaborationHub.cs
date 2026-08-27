@@ -107,40 +107,45 @@ public sealed class CollaborationHub : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        if (CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
+        // Always unregister by connection id. On client StopAsync / network drop, Context.User may
+        // no longer resolve through CollaborationHubIdentity.TryCreate, which previously leaked
+        // ActiveConnectionCount and session cleanup.
+        string connectionId = Context.ConnectionId;
+        if (!_transport.TryUnregister(connectionId)
+            && CollaborationHubIdentity.TryCreate(Context.User, connectionId, out CollaborationConnectionContext? context)
             && context is not null)
         {
             await _transport.OnDisconnectedAsync(context, CancellationToken.None).ConfigureAwait(false);
+        }
 
-            IReadOnlyList<ResourceActivityChange> activityLeave =
-                _editingAwarenessService.PreviewLeaveChanges(context.ConnectionId);
-            foreach (ResourceActivityChange change in activityLeave)
-            {
-                await _editingPublisher.PublishChangeAsync(change, CancellationToken.None).ConfigureAwait(false);
-            }
+        IReadOnlyList<ResourceActivityChange> activityLeave =
+            _editingAwarenessService.PreviewLeaveChanges(connectionId);
+        foreach (ResourceActivityChange change in activityLeave)
+        {
+            await _editingPublisher.PublishChangeAsync(change, CancellationToken.None).ConfigureAwait(false);
+        }
 
-            await _conflictDetectionService
-                .ClearSessionConflictAsync(context.ConnectionId, CancellationToken.None)
+        await _conflictDetectionService
+            .ClearSessionConflictAsync(connectionId, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        ResourcePresenceMutationResult resourceClear = await _resourcePresenceService
+            .ClearSessionResourceAsync(connectionId, CancellationToken.None)
+            .ConfigureAwait(false);
+        foreach (ResourcePresenceChange change in resourceClear.Changes)
+        {
+            await _resourcePublisher.PublishChangeAsync(change, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        PresenceMutationResult disconnect = await _presenceService
+            .DisconnectSessionAsync(connectionId, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        if (disconnect.Change is not null)
+        {
+            await _presencePublisher
+                .PublishChangeAsync(disconnect.Change, CancellationToken.None)
                 .ConfigureAwait(false);
-
-            ResourcePresenceMutationResult resourceClear = await _resourcePresenceService
-                .ClearSessionResourceAsync(context.ConnectionId, CancellationToken.None)
-                .ConfigureAwait(false);
-            foreach (ResourcePresenceChange change in resourceClear.Changes)
-            {
-                await _resourcePublisher.PublishChangeAsync(change, CancellationToken.None).ConfigureAwait(false);
-            }
-
-            PresenceMutationResult disconnect = await _presenceService
-                .DisconnectSessionAsync(context.ConnectionId, CancellationToken.None)
-                .ConfigureAwait(false);
-
-            if (disconnect.Change is not null)
-            {
-                await _presencePublisher
-                    .PublishChangeAsync(disconnect.Change, CancellationToken.None)
-                    .ConfigureAwait(false);
-            }
         }
 
         await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
