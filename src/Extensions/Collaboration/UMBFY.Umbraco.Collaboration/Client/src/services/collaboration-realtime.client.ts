@@ -266,6 +266,10 @@ export class CollaborationRealtimeClient {
    * Never taken from client-claimed identity or display name.
    */
   #authenticatedUserKey?: string;
+  /** Monotonic claim generation so stale SetCurrentResource responses cannot overwrite newer navigation. */
+  #resourceClaimGeneration = 0;
+  /** Monotonic activity generation so stale SetActivity responses cannot overwrite newer activity. */
+  #activityClaimGeneration = 0;
 
   get state(): CollaborationTransportClientState {
     return this.#state;
@@ -378,6 +382,10 @@ export class CollaborationRealtimeClient {
     return this.#currentResourceKey;
   }
 
+  get currentResourceActivity(): ResourceActivity {
+    return this.#currentResourceActivity;
+  }
+
   get currentResourceLabel(): string | undefined {
     return this.#currentResourceLabel;
   }
@@ -482,17 +490,26 @@ export class CollaborationRealtimeClient {
     }
   }
 
-  async setCurrentResource(claim: {
-    resourceType: string;
-    resourceId: string;
-  }): Promise<void> {
+  async setCurrentResource(
+    claim: {
+      resourceType: string;
+      resourceId: string;
+    },
+    options?: { force?: boolean },
+  ): Promise<void> {
+    const key = `${claim.resourceType}:${claim.resourceId}`;
+    const generation = ++this.#resourceClaimGeneration;
     const connection = this.#connection;
     if (!connection || connection.state !== HubConnectionState.Connected) {
+      // Remember intent so reconnect can restore resource presence.
+      this.#currentResourceKey = key;
+      this.#currentResourceLabel = undefined;
+      this.#currentResourceActivity = "Viewing";
+      this.#conflictUiDismissed = false;
       return;
     }
 
-    const key = `${claim.resourceType}:${claim.resourceId}`;
-    if (this.#currentResourceKey === key) {
+    if (!options?.force && this.#currentResourceKey === key) {
       return;
     }
 
@@ -504,6 +521,10 @@ export class CollaborationRealtimeClient {
         resourceType: claim.resourceType,
         resourceId: claim.resourceId,
       });
+
+      if (generation !== this.#resourceClaimGeneration) {
+        return;
+      }
 
       if (ack?.accepted !== false) {
         this.#currentResourceKey = key;
@@ -522,7 +543,7 @@ export class CollaborationRealtimeClient {
         }
       }
     } catch {
-      // Transient failures are recovered on next navigation/heartbeat.
+      // Transient failures are recovered on next navigation/heartbeat/reconnect.
     }
   }
 
@@ -548,17 +569,25 @@ export class CollaborationRealtimeClient {
     }
   }
 
-  async setActivity(activity: ResourceActivity): Promise<void> {
+  async setActivity(
+    activity: ResourceActivity,
+    options?: { force?: boolean },
+  ): Promise<void> {
     const connection = this.#connection;
     if (!connection || connection.state !== HubConnectionState.Connected) {
+      if (this.#currentResourceKey) {
+        this.#currentResourceActivity = activity;
+      }
       return;
     }
     if (!this.#currentResourceKey) {
       return;
     }
-    if (this.#currentResourceActivity === activity) {
+    if (!options?.force && this.#currentResourceActivity === activity) {
       return;
     }
+
+    const generation = ++this.#activityClaimGeneration;
 
     try {
       const ack = await connection.invoke<{
@@ -566,6 +595,10 @@ export class CollaborationRealtimeClient {
         changed?: boolean;
         snapshot?: ResourceAwarenessSnapshotDto;
       }>("SetActivity", { activity });
+
+      if (generation !== this.#activityClaimGeneration) {
+        return;
+      }
 
       if (ack?.accepted !== false) {
         this.#currentResourceActivity = activity;
@@ -701,7 +734,46 @@ export class CollaborationRealtimeClient {
     this.#authenticatedUserKey = undefined;
     this.#lastActivityAt = Date.now();
     this.#activityThrottleUntil = 0;
+    this.#resourceClaimGeneration = 0;
+    this.#activityClaimGeneration = 0;
     this.#setState("Disconnected");
+  }
+
+  /** Test helper: seed local resource/activity as if already claimed. */
+  seedCurrentResourceForTests(
+    resourceKey: string,
+    activity: ResourceActivity = "Viewing",
+  ): void {
+    this.#currentResourceKey = resourceKey;
+    this.#currentResourceActivity = activity;
+    this.#currentResourceLabel = undefined;
+    this.#currentResourceCollaborators = [];
+  }
+
+  /**
+   * Test helper: attach a mock hub connection without negotiating SignalR.
+   * Connection must expose `state` and `invoke` like HubConnection.
+   */
+  attachConnectionForTests(connection: {
+    state: HubConnectionState | string | number;
+    invoke: (...args: unknown[]) => Promise<unknown>;
+  }): void {
+    this.#connection = connection as unknown as HubConnection;
+    this.#setState("Connected");
+  }
+
+  /** Test helper: run reconnect restore path against the attached mock connection. */
+  async restoreResourceAfterReconnectForTests(): Promise<void> {
+    const connection = this.#connection;
+    if (!connection) {
+      return;
+    }
+    await this.#restoreResourceAfterReconnect(connection);
+  }
+
+  /** Test helper: expose claim generation counters for race / reconnect proofs. */
+  get resourceClaimGenerationForTests(): number {
+    return this.#resourceClaimGeneration;
   }
 
   /** Test helper: seed server-derived identity without SignalR. */
@@ -853,6 +925,45 @@ export class CollaborationRealtimeClient {
       this.#presenceHydrated = true;
     }
     this.#startHeartbeat(connection);
+    await this.#restoreResourceAfterReconnect(connection);
+  }
+
+  /**
+   * After SignalR reconnect the hub connection id changes and OnConnectedAsync
+   * registers a fresh session without resource/activity. Re-claim the last known
+   * resource so collaborators and conflict state converge without navigation.
+   */
+  async #restoreResourceAfterReconnect(connection: HubConnection): Promise<void> {
+    if (this.#disposed || this.#connection !== connection) {
+      return;
+    }
+
+    const key = this.#currentResourceKey;
+    if (!key) {
+      return;
+    }
+
+    const separator = key.indexOf(":");
+    if (separator <= 0 || separator >= key.length - 1) {
+      return;
+    }
+
+    const resourceType = key.slice(0, separator);
+    const resourceId = key.slice(separator + 1);
+    const activity = this.#currentResourceActivity;
+
+    await this.setCurrentResource({ resourceType, resourceId }, { force: true });
+    if (
+      this.#disposed ||
+      this.#connection !== connection ||
+      this.#currentResourceKey !== key
+    ) {
+      return;
+    }
+
+    if (activity !== "Viewing") {
+      await this.setActivity(activity, { force: true });
+    }
   }
 
   #startHeartbeat(connection: HubConnection): void {

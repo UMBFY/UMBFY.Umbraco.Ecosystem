@@ -34,6 +34,8 @@ public sealed class CollaborationRedisConnection : ICollaborationRedisConnection
     private ConnectionMultiplexer? _multiplexer;
     private bool _connectAttempted;
     private bool _unavailableLogged;
+    private DateTimeOffset _nextConnectAttemptUtc = DateTimeOffset.MinValue;
+    private int _connectFailureCount;
 
     public CollaborationRedisConnection(
         IOptions<DistributedCollaborationOptions> options,
@@ -93,15 +95,17 @@ public sealed class CollaborationRedisConnection : ICollaborationRedisConnection
                 return _multiplexer.IsConnected ? _multiplexer : null;
             }
 
-            if (_connectAttempted && _multiplexer is null)
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            if (_connectAttempted && now < _nextConnectAttemptUtc)
             {
-                // Previous connect failed — retry lazily.
+                return null;
             }
 
             _connectAttempted = true;
             string? connectionString = ResolveConnectionString();
             if (string.IsNullOrWhiteSpace(connectionString))
             {
+                ScheduleBackoff(now);
                 LogUnavailable(null);
                 return null;
             }
@@ -114,6 +118,8 @@ public sealed class CollaborationRedisConnection : ICollaborationRedisConnection
                 config.ConnectTimeout = 5000;
                 // Do not log connection string (may contain credentials).
                 _multiplexer = ConnectionMultiplexer.Connect(config);
+                _connectFailureCount = 0;
+                _nextConnectAttemptUtc = DateTimeOffset.MinValue;
                 _unavailableLogged = false;
                 _logger.LogInformation(
                     "UMBFY Collaboration Redis connection established for distributed presence (prefix {KeyPrefix}).",
@@ -122,6 +128,7 @@ public sealed class CollaborationRedisConnection : ICollaborationRedisConnection
             }
             catch (Exception ex) when (IsRedisFailure(ex))
             {
+                ScheduleBackoff(now);
                 LogUnavailable(ex);
                 return null;
             }
@@ -154,6 +161,14 @@ public sealed class CollaborationRedisConnection : ICollaborationRedisConnection
         }
 
         return null;
+    }
+
+    private void ScheduleBackoff(DateTimeOffset now)
+    {
+        _connectFailureCount = Math.Min(_connectFailureCount + 1, 6);
+        // 1s, 2s, 4s, 8s, 16s, 32s — avoids hot retry loops on persistent outage.
+        int seconds = 1 << (_connectFailureCount - 1);
+        _nextConnectAttemptUtc = now.AddSeconds(seconds);
     }
 
     private void LogUnavailable(Exception? ex)

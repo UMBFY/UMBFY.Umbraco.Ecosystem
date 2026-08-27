@@ -177,7 +177,9 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Scope:** Load testing, failure modes, observability, rate limits.
 
-**Non-goals:** New product features.
+**Status:** Implemented on `feature/collaboration-col-12-hardening` — CI-fast hardening suite + optional extended soak (`COLLABORATION_COL12_EXTENDED=1`). Reconnect restores resource/activity; navigation races use claim generation; Redis connect uses bounded backoff.
+
+**Non-goals:** New product features (COL-10/11 deferred).
 
 **Exit gate:** Hardening checklist and soak test pass.
 
