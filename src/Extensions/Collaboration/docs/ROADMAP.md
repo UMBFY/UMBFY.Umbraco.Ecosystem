@@ -207,6 +207,6 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Non-goals:** New product features; public NuGet.org / Marketplace publish (human-approved only after PASS).
 
-**Status:** In progress on `feature/collaboration-col-14-production-acceptance` (final V1 certification; supersedes prior 0.1.0 RC acceptance).
+**Status:** Implemented on `feature/collaboration-col-14-production-acceptance` — COL-14 gates PASS for artifact `1.0.0-rc.1`; publish requires human approval.
 
 **Exit gate:** COL-14 acceptance checklist PASS; human approval required before publish.
