@@ -1561,12 +1561,15 @@ export class CollaborationRealtimeController extends UmbControllerBase {
     }
 
     // Re-check after the token await — another observer may have started us.
+    // Cast: prior early-returns narrow the getter; state may have changed during await.
+    const stateAfterToken =
+      collaborationRealtimeClient.state as CollaborationTransportClientState;
     if (
-      collaborationRealtimeClient.state === "Connected" ||
-      collaborationRealtimeClient.state === "Connecting" ||
+      stateAfterToken === "Connected" ||
+      stateAfterToken === "Connecting" ||
       collaborationRealtimeClient.isStarting
     ) {
-      if (collaborationRealtimeClient.state !== "Connected") {
+      if (stateAfterToken !== "Connected") {
         this.#scheduleRetry(auth, server);
       } else {
         this.#clearRetry();
