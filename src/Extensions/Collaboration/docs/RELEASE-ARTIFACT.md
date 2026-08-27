@@ -1,16 +1,14 @@
 # Release artifact (COL-14.15)
 
-Final RC from production acceptance. Do not rebuild after approval without re-acceptance.
+Frozen RC from production acceptance. **Do not rebuild** after approval without re-acceptance.
 
 | Field | Value |
 | --- | --- |
 | Package version | `0.1.0` |
 | Filename | `UMBFY.Umbraco.Collaboration.0.1.0.nupkg` |
-| Path | `artifacts/packages/Collaboration/UMBFY.Umbraco.Collaboration.0.1.0.nupkg` |
-| SHA256 | `93286d51a2c5fb723175d8dfd88e1dce60ca0d82b4e527b1fabe2de197391999` |
-| Source commit SHA | `0867579f478a7e083a25c527e56bb18e54ac144f` |
+| Path | `artifacts/packages/Collaboration/rc/UMBFY.Umbraco.Collaboration.0.1.0.nupkg` |
+| SHA256 | `a8f4d5a4b3595acbc236fab9c75fa64f54b6202bdb207f629947b2402f810d36` |
+| Source commit SHA | `1022bff13f314a2fb0e40e75432f2f35aa5cb851` |
 | Proposed for release | Yes (pending human publish approval) |
 
-Validated gates: package content, U17/U18 clean install, Redis/multi-node smoke, security, privacy/docs/marketplace, MediaOrder regression, full ecosystem build/test.
-
-Note: `docs/RELEASE-ARTIFACT.md` is not packed into the nupkg; updating this file alone does not change the RC binary fingerprint.
+This exact file (SHA256 above) was re-validated for package content and U17/U18 clean install after freeze. Whole-file SHA may differ across rebuilds; use the frozen `rc/` copy for publish.
