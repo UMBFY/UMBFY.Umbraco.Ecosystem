@@ -33,7 +33,7 @@ Details: `docs/development/BRANCHING.md`.
 
 1. Branch from `develop`.
 2. Implement in the owning extension or shared project only.
-3. Run `.\scripts\Build-Ecosystem.ps1` and `.\scripts\Test-Ecosystem.ps1`.
+3. Run `.\scripts\Build-Ecosystem.ps1` and `.\scripts\Test-Ecosystem.ps1`. Use `.\scripts\Run-ValidationHost.ps1` (add `-Channel 17` for Umbraco 17).
 4. For package changes, run `.\scripts\Pack-Extension.ps1` and `.\scripts\Validate-Package.ps1`.
 5. Open a pull request into `develop`.
 6. After promotion to `main`, release with a tag such as `MediaOrder/vX.Y.Z` (CI publishes to nuget.org).
