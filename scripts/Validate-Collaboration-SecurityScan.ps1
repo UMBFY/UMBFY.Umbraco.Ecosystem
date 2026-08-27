@@ -91,6 +91,7 @@ $requiredDocs = @(
     'docs/rollback.md',
     'docs/support.md',
     'docs/RELEASE-NOTES-v0.1.0.md',
+    'docs/RELEASE-NOTES-v1.0.0-rc.1.md',
     'docs/PRODUCTION-ACCEPTANCE.md',
     'docs/HUMAN-RELEASE-CHECKLIST.md',
     'docs/RELEASE-ARTIFACT.md'
