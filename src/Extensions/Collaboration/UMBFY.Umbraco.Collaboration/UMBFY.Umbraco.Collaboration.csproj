@@ -6,15 +6,29 @@
     <AssemblyName>UMBFY.Umbraco.Collaboration</AssemblyName>
     <IsPackable>true</IsPackable>
     <Version>0.1.0</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <Company>UMBFY</Company>
+    <Authors>UMBFY</Authors>
+    <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.Collaboration</PackageId>
     <Title>UMBFY Collaboration for Umbraco</Title>
-    <Description>Real-time presence, editing awareness and conflict prevention for Umbraco teams.</Description>
-    <PackageTags>umbraco;umbraco-marketplace;collaboration;presence;realtime;backoffice;umbraco-v17;umbraco-v18</PackageTags>
+    <Description>UMBFY Collaboration adds real-time presence, editing awareness, change notifications, and conflict prevention to the Umbraco backoffice for Umbraco CMS 17.x and 18.x. Redis is optional for multi-node hosts.</Description>
+    <PackageTags>umbraco;umbraco-marketplace;collaboration;presence;realtime;backoffice;umbraco-v17;umbraco-v18;UMBFY</PackageTags>
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/Collaboration</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/Collaboration/</PackageOutputPath>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <ClientDir>$(MSBuildProjectDirectory)\Client</ClientDir>
@@ -33,11 +47,12 @@
 
   <ItemGroup>
     <Content Remove="Client\**" />
-    <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" />
+    <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" Pack="false" />
     <None Include="icon.png" Pack="true" PackagePath="\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
     <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />
+    <!-- Production package ships compiled App_Plugins only; keep Client tooling out of the nupkg. -->
     <ClientBuildInput Include="$(ClientDir)\src\**\*.*" />
     <ClientBuildInput Include="$(ClientDir)\public\**\*.*" />
     <ClientBuildInput Include="$(ClientDir)\package.json" />

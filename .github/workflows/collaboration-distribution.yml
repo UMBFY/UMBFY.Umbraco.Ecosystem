@@ -1,0 +1,142 @@
+name: Collaboration Distribution
+
+on:
+  pull_request:
+    branches: [package/collaboration]
+    paths:
+      - 'src/Extensions/Collaboration/**'
+      - 'scripts/Pack-Extension.ps1'
+      - 'scripts/Validate-Package.ps1'
+      - 'scripts/Validate-Collaboration-*.ps1'
+      - '.github/workflows/collaboration-distribution.yml'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'package.json'
+      - 'package-lock.json'
+  push:
+    branches: [package/collaboration, feature/collaboration-col-13-distribution]
+  workflow_dispatch:
+
+concurrency:
+  group: collaboration-distribution-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run check --workspace @umbfy/umbraco-collaboration
+      - run: npm test --workspace @umbfy/umbraco-collaboration
+      - run: npm run build --workspace @umbfy/umbraco-collaboration
+
+  dotnet:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: npm ci
+      - run: dotnet restore UMBFY.Umbraco.Ecosystem.sln
+      - run: dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
+      - name: Unit + architecture + integration
+        run: |
+          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests/UMBFY.Umbraco.Collaboration.Tests.csproj -c Release --no-build
+          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.ArchitectureTests/UMBFY.Umbraco.Collaboration.ArchitectureTests.csproj -c Release --no-build
+          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests/UMBFY.Umbraco.Collaboration.IntegrationTests.csproj -c Release --no-build
+          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Umbraco17.Tests/UMBFY.Umbraco.Collaboration.Umbraco17.Tests.csproj -c Release --no-build
+
+  pack-and-validate:
+    runs-on: ubuntu-latest
+    needs: [frontend, dotnet]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: npm ci
+      - name: Pack Collaboration RC
+        run: pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
+        env:
+          CI: true
+      - name: Validate package metadata + content
+        run: |
+          pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
+          pwsh ./scripts/Validate-Collaboration-PackageContent.ps1
+          pwsh ./scripts/Validate-Collaboration-SecurityScan.ps1
+      - name: Clean install U17 + U18 (NuGet, not project ref)
+        run: pwsh ./scripts/Validate-Collaboration-CleanInstall.ps1
+      - name: Reproducible pack
+        run: pwsh ./scripts/Validate-Collaboration-ReproduciblePack.ps1 -Version 0.1.0
+        env:
+          CI: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UMBFY.Umbraco.Collaboration-rc
+          path: |
+            artifacts/packages/Collaboration/*.nupkg
+            artifacts/packages/Collaboration/*.snupkg
+
+  ecosystem-regression:
+    runs-on: ubuntu-latest
+    needs: [pack-and-validate]
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Ecosystem regression (MediaOrder + Collaboration pack)
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+          dotnet restore UMBFY.Umbraco.Ecosystem.sln
+          dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
+          dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
+          pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
+          pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
+          pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
+          pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
+        env:
+          CI: true

@@ -187,13 +187,15 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 ## COL-13 Distribution
 
-**Goal:** Marketplace listing, NuGet release pipeline, documentation for consumers.
+**Goal:** Prove UMBFY Collaboration can be safely distributed as a production NuGet / Umbraco Marketplace package for Umbraco 17.x and 18.x (no public publish in this milestone).
 
-**Scope:** Release automation, marketplace assets, install guides.
+**Scope:** Package content validation, NuGet metadata, U17/U18 clean install from generated nupkg, static assets, optional Redis docs, configuration reference, upgrade N/A evidence, uninstall docs, consumer docs, CHANGELOG, Marketplace metadata validation, security scan, CI distribution matrix, reproducible pack, local/CI release candidate.
 
-**Non-goals:** Feature expansion.
+**Non-goals:** New product features; public NuGet.org / Marketplace publish (COL-14).
 
-**Exit gate:** Package published to NuGet and Marketplace with verified install path.
+**Status:** Implemented on `feature/collaboration-col-13-distribution`.
+
+**Exit gate:** All COL-13 distribution gates PASS; RC nupkg validated as customer install; no public publish.
 
 ---
 

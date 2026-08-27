@@ -1,6 +1,8 @@
 # UMBFY Collaboration for Umbraco
 
-Real-time presence, editing awareness and conflict prevention for Umbraco teams.
+Real-time presence, editing awareness, change notifications, and conflict prevention for Umbraco teams.
+
+Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.Collaboration` · License: MIT
 
 ## Supported Umbraco versions
 
@@ -15,7 +17,7 @@ NuGet dependency range: `[17.0.0,19.0.0)`.
 dotnet add package UMBFY.Umbraco.Collaboration
 ```
 
-Consumers do not need Node.js.
+Consumers do not need Node.js. See [docs/installation.md](docs/installation.md).
 
 ## Configuration
 
@@ -33,14 +35,14 @@ Consumers do not need Node.js.
 }
 ```
 
-Uses `InMemoryPresenceStore` and local SignalR (no Redis).
+Uses in-memory presence and local SignalR (no Redis). Full reference: [docs/configuration.md](docs/configuration.md).
 
 ### Multi-node / load-balanced
 
 ```json
 {
   "ConnectionStrings": {
-    "UMBFY.Collaboration": "localhost:6379"
+    "UMBFY.Collaboration": "YOUR_REDIS_CONNECTION"
   },
   "UMBFY": {
     "Collaboration": {
@@ -54,9 +56,9 @@ Uses `InMemoryPresenceStore` and local SignalR (no Redis).
 }
 ```
 
-Or set `Distributed:ConnectionString` directly (do not commit secrets). Enables `RedisPresenceStore` and the SignalR Redis backplane. Sticky sessions are optional when the backplane is enabled.
+Do not commit secrets. Details: [docs/redis.md](docs/redis.md), [docs/multi-node.md](docs/multi-node.md).
 
-### Privacy (COL-09)
+### Privacy
 
 ```json
 {
@@ -71,46 +73,49 @@ Or set `Distributed:ConnectionString` directly (do not commit secrets). Enables 
 }
 ```
 
-These switches never bypass Umbraco content/media permissions. Display names never fall back to email.
+These switches never bypass Umbraco permissions. Display names never fall back to email. See [docs/privacy-security.md](docs/privacy-security.md).
 
-## COL-01 status
+## User guide
 
-Authenticated realtime transport is available at `/umbraco/collaborationHub`.
-Presence semantics arrive in COL-02.
+Editors: [docs/user-guide.md](docs/user-guide.md) (online users, resource awareness, editing indicators, notifications, multi-tab, reconnect, privacy, what is not retained).
 
-The backoffice header app shows transport status:
-`Disconnected` / `Connecting` / `Connected` / `Reconnecting`.
+## Documentation
 
-## Development
+| Doc | Audience |
+| --- | --- |
+| [Installation](docs/installation.md) | Admins |
+| [Configuration](docs/configuration.md) | Admins |
+| [User guide](docs/user-guide.md) | Editors |
+| [Redis](docs/redis.md) | Admins |
+| [Multi-node](docs/multi-node.md) | Admins |
+| [Privacy & security](docs/privacy-security.md) | Admins / security |
+| [Troubleshooting](docs/troubleshooting.md) | Admins |
+| [Compatibility](docs/compatibility.md) | Admins |
+| [Upgrade](docs/upgrade.md) | Admins |
+| [Uninstall](docs/uninstall.md) | Admins |
+| [Changelog](CHANGELOG.md) | Everyone |
+| [Architecture](docs/ARCHITECTURE.md) | Contributors |
+| [Testing](docs/TESTING.md) | Contributors |
+| [Roadmap](docs/ROADMAP.md) | Contributors |
 
-Client assets are built into the RCL `wwwroot` folder (served as `/App_Plugins/UMBFY.Collaboration/`).
+## Development (contributors)
 
 ```powershell
 npm ci
 npm run build --workspace @umbfy/umbraco-collaboration
 
 dotnet build src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj -c Release
-dotnet pack src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj -c Release
-```
-
-Or:
-
-```powershell
 .\scripts\Pack-Extension.ps1 -Name Collaboration
-.\scripts\Validate-Package.ps1 -Name Collaboration
+.\scripts\Validate-Collaboration-Distribution.ps1 -SkipPack
 ```
-
-## Documentation
-
-- Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md)
-- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Testing: [docs/TESTING.md](docs/TESTING.md)
 
 ## Identity
 
 | | |
 | --- | --- |
 | NuGet | `UMBFY.Umbraco.Collaboration` |
+| Publisher | UMBFY |
 | Alias prefix | `UMBFY.Collaboration.` |
 | npm workspace | `@umbfy/umbraco-collaboration` |
 | Static assets | `/App_Plugins/UMBFY.Collaboration/` |
+| Hub | `/umbraco/collaborationHub` |

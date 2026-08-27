@@ -10,7 +10,8 @@ export default defineConfig({
     },
     outDir: "../wwwroot/App_Plugins/UMBFY.Collaboration",
     emptyOutDir: true,
-    sourcemap: true,
+    // Production NuGet must not ship source maps (COL-13 package content gate).
+    sourcemap: false,
     copyPublicDir: true,
     rollupOptions: {
       external: [/^@umbraco/, /^@umbraco-cms/],
