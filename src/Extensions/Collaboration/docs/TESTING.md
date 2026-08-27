@@ -53,6 +53,19 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
 
+## COL-12 minimum coverage
+
+- Session lifecycle: register → heartbeat → resource/activity → leave/disconnect/expiry; duplicate disconnect/cleanup idempotent; reconnect without ghost sessions
+- Multi-tab: unique user count; independent resources/activity; closing one tab keeps user online
+- Rapid navigation ends on latest resource; stale responses suppressed (client claim generation)
+- ~50 reconnect cycles: single session per user; client force-reclaims resource/activity
+- Redis outage degrades without throwing; bounded connect backoff; no secret logging
+- Redis concurrency (~50 ops) and multi-node expiry/restart converge without corrupt indexes
+- Save/publish bursts (≤100) isolated; EventId dedupe bounded + TTL; publisher failure swallowed
+- User load CI-fast: 10/25/50; optional extended soak (100 users) via `COLLABORATION_COL12_EXTENDED=1`
+- Authorization/privacy invariants from COL-09 remain; Umbraco Content/Media path isolated from Collaboration failures
+- Harness: `tests/.../Hardening/HardeningLoadHarness.cs` (no new test framework)
+
 ## COL-09 minimum coverage
 
 - Anonymous hub rejected; authenticated BackOfficeAccess required on all hub methods

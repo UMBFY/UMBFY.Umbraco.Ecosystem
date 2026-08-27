@@ -12,6 +12,14 @@
 
 Tagline: *Real-time presence, editing awareness and conflict prevention for Umbraco teams.*
 
+## COL-12 production hardening
+
+- Session lifecycle + multi-tab aggregation remain connection-scoped; stale sessions expire via cleanup/TTL (no permanent ghosts).
+- SignalR automatic reconnect re-registers presence via hub `OnConnectedAsync`; the client **force-reclaims** the last known resource/activity so collaborators converge without navigation.
+- Rapid workspace navigation uses monotonic claim generations so stale `SetCurrentResource` / `SetActivity` responses cannot overwrite the latest intent.
+- Redis outage degrades Collaboration only (bounded connect backoff, no hot retry loop, connection strings never logged); Umbraco save/publish handlers stay isolated.
+- Load harness (`HardeningLoadHarness`) parameterizes Users / SessionsPerUser / NodeCount / ReconnectCycles / EventCount for CI-fast and optional extended soak.
+
 ## Locked principles
 
 - **One product, one source codebase** — shared implementation compiled and tested against Umbraco 17 and 18.

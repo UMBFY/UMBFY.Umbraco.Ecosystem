@@ -1,0 +1,44 @@
+name: Collaboration COL-12 Extended Soak
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly Sunday 04:00 UTC — optional heavy soak only.
+    - cron: "0 4 * * 0"
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build --workspace @umbfy/umbraco-collaboration
+
+      - name: COL-12 extended soak
+        env:
+          COLLABORATION_COL12_EXTENDED: "1"
+        run: >
+          dotnet test
+          src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests/UMBFY.Umbraco.Collaboration.Tests.csproj
+          -c Release
+          --filter FullyQualifiedName~ProductionHardening

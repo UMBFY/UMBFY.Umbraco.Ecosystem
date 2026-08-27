@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0 - 2026-08-27
+
+### Fixed
+
+- COL-12: SignalR reconnect force-reclaims last resource/activity (no same-key no-op after connection id change).
+- COL-12: rapid navigation ignores stale SetCurrentResource/SetActivity responses via claim generation.
+- COL-12: Redis connect uses bounded exponential backoff (no hot retry loop); unavailable warning logged once.
+
+### Added
+
+- COL-12 production hardening suite + reusable `HardeningLoadHarness` (Users/SessionsPerUser/NodeCount/ReconnectCycles/EventCount).
+- CI-fast concurrency/reconnect/Redis/lifecycle proofs; optional extended soak via `COLLABORATION_COL12_EXTENDED=1`.
+
 ## 0.1.0 - 2026-08-26
 
 ### Added
