@@ -100,13 +100,61 @@ app.Run();
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostDir
 
     # Static web assets from NuGet install must resolve under App_Plugins.
-    $swaProps = Get-ChildItem -Path (Join-Path $hostDir 'obj') -Recurse -Filter '*StaticWebAssets*' -ErrorAction SilentlyContinue
-    $swaText = ($swaProps | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
-    if ($swaText -notmatch 'App_Plugins/UMBFY\.Collaboration/umbfy-collaboration\.js') {
+    $swaFiles = @(Get-ChildItem -Path (Join-Path $hostDir 'obj') -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'staticwebassets*.json' -or $_.Extension -eq '.props' -and $_.Name -match 'StaticWebAssets|staticwebassets' })
+    if ($swaFiles.Count -eq 0) {
+        throw "$($Scenario.Name): no static web asset manifests found after NuGet install"
+    }
+    $swaText = (@($swaFiles | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue }) -join "`n")
+    if ($swaText -notmatch 'App_Plugins[/\\]UMBFY\.Collaboration[/\\]umbfy-collaboration\.js') {
         throw "$($Scenario.Name): static web assets missing umbfy-collaboration.js after NuGet install"
     }
-    if ($swaText -notmatch 'App_Plugins/UMBFY\.Collaboration/umbraco-package\.json') {
+    if ($swaText -notmatch 'App_Plugins[/\\]UMBFY\.Collaboration[/\\]umbraco-package\.json') {
         throw "$($Scenario.Name): static web assets missing umbraco-package.json after NuGet install"
+    }
+
+    # Boot smoke (no Redis): package identity endpoint must respond.
+    $urls = "http://127.0.0.1:$((Get-Random -Minimum 51000 -Maximum 58000))"
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'dotnet'
+    $psi.Arguments = "run --project CleanHost.csproj -c Release --no-build --urls $urls"
+    $psi.WorkingDirectory = $hostDir
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.UseShellExecute = $false
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    try {
+        $ready = $false
+        for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 250
+            try {
+                $health = Invoke-WebRequest -Uri "$urls/health" -UseBasicParsing -TimeoutSec 2
+                if ($health.StatusCode -eq 200) { $ready = $true; break }
+            }
+            catch { }
+            if ($proc.HasExited) { break }
+        }
+        if (-not $ready) {
+            throw "$($Scenario.Name): host failed to boot for smoke check"
+        }
+        $identity = Invoke-RestMethod -Uri "$urls/collaboration/identity" -TimeoutSec 5
+        if ($identity.packageId -ne 'UMBFY.Umbraco.Collaboration' -and $identity.PackageId -ne 'UMBFY.Umbraco.Collaboration') {
+            # System.Text.Json camelCase vs Pascal
+            $raw = Invoke-WebRequest -Uri "$urls/collaboration/identity" -UseBasicParsing -TimeoutSec 5
+            if ($raw.Content -notmatch 'UMBFY\.Umbraco\.Collaboration') {
+                throw "$($Scenario.Name): collaboration identity endpoint missing package id"
+            }
+        }
+        if ((Invoke-WebRequest -Uri "$urls/collaboration/identity" -UseBasicParsing -TimeoutSec 5).Content -notmatch 'collaborationHub') {
+            throw "$($Scenario.Name): hub path missing from identity endpoint"
+        }
+        Write-Host "$($Scenario.Name): boot smoke PASS (no Redis)"
+    }
+    finally {
+        if (-not $proc.HasExited) {
+            $proc.Kill($true)
+            $proc.WaitForExit(5000) | Out-Null
+        }
     }
 
     # Uninstall path: remove PackageReference, clean, rebuild without Collaboration.
@@ -138,8 +186,9 @@ app.Run();
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', 'CleanHost.csproj') -WorkingDirectory $hostDir
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostDir
 
-    $assetsAfter = Get-ChildItem -Path (Join-Path $hostDir 'obj') -Recurse -Filter '*StaticWebAssets*' -ErrorAction SilentlyContinue
-    $afterText = ($assetsAfter | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
+    $assetsAfter = @(Get-ChildItem -Path (Join-Path $hostDir 'obj') -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'staticwebassets*.json' })
+    $afterText = (@($assetsAfter | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue }) -join "`n")
     if ($afterText -match 'UMBFY\.Collaboration') {
         throw "$($Scenario.Name): Collaboration assets still present after uninstall/clean"
     }

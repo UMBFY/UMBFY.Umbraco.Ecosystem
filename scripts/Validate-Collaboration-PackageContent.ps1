@@ -154,11 +154,9 @@ try {
                 $failures.Add("js entry not under App_Plugins: $js")
             }
         }
-        if (($jsEntries | Select-Object -Unique).Count -ne $jsEntries.Count) {
-            # Duplicate paths OK for bundle+entrypoint pointing at same file; reject duplicate aliases.
-        }
         $aliases = @($json.extensions | ForEach-Object { $_.alias })
-        if (($aliases | Select-Object -Unique).Count -ne $aliases.Count) {
+        $uniqueAliases = @($aliases | Select-Object -Unique)
+        if ($uniqueAliases.Count -ne $aliases.Count) {
             $failures.Add('Duplicate extension aliases in umbraco-package.json')
         }
     }
