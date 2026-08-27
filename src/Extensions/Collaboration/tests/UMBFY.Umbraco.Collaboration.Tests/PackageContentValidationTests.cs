@@ -49,8 +49,8 @@ public sealed class PackageContentValidationTests
         Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", xml, StringComparison.Ordinal);
         Assert.Contains("<RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>", xml, StringComparison.Ordinal);
         Assert.Contains("<RepositoryType>git</RepositoryType>", xml, StringComparison.Ordinal);
-        Assert.Contains("<AssemblyVersion>0.1.0.0</AssemblyVersion>", xml, StringComparison.Ordinal);
-        Assert.Contains("<FileVersion>0.1.0.0</FileVersion>", xml, StringComparison.Ordinal);
+        Assert.Contains("<AssemblyVersion>1.0.0.0</AssemblyVersion>", xml, StringComparison.Ordinal);
+        Assert.Contains("<FileVersion>1.0.0.0</FileVersion>", xml, StringComparison.Ordinal);
         Assert.Contains("PublishRepositoryUrl", xml, StringComparison.Ordinal);
         Assert.Contains("umbraco-marketplace", xml, StringComparison.Ordinal);
     }

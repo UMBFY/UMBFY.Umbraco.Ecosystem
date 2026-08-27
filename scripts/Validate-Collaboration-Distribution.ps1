@@ -38,7 +38,7 @@ if (-not $SkipCleanInstall) {
 
 if (-not $SkipReproduciblePack) {
     $reproVersion = $Version
-    if (-not $reproVersion) { $reproVersion = '0.1.0' }
+    if (-not $reproVersion) { $reproVersion = '1.0.0-rc.1' }
     Invoke-Native -FilePath 'pwsh' -ArgumentList @(
         '-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-ReproduciblePack.ps1'),
         '-Version', $reproVersion

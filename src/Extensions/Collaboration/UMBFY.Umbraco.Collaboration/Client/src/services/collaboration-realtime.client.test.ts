@@ -43,15 +43,33 @@ describe("Collaboration realtime client", () => {
       serverUrl: "https://127.0.0.1:9",
       accessTokenFactory: () => "token",
     });
+    // Regression: teardown must not clear the in-flight gate (post-login race → stuck unavailable).
+    expect(collaborationRealtimeClient.isStarting).toBe(true);
     const second = collaborationRealtimeClient.start({
       serverUrl: "https://127.0.0.1:9",
       accessTokenFactory: () => "token",
     });
+    expect(second).toBe(first);
 
     const results = await Promise.allSettled([first, second]);
     expect(results).toHaveLength(2);
     expect(collaborationRealtimeClient.state).toBe("Disconnected");
     expect(collaborationRealtimeClient.isHeartbeatRunning).toBe(false);
+  });
+
+  it("keeps one shared start promise across many concurrent callers", async () => {
+    const starts = Array.from({ length: 8 }, () =>
+      collaborationRealtimeClient.start({
+        serverUrl: "https://127.0.0.1:9",
+        accessTokenFactory: () => "token",
+      }),
+    );
+    const [head, ...rest] = starts;
+    for (const p of rest) {
+      expect(p).toBe(head);
+    }
+    await Promise.allSettled(starts);
+    expect(collaborationRealtimeClient.state).toBe("Disconnected");
   });
 
   it("stop returns to Disconnected without throwing and clears heartbeat", async () => {

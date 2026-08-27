@@ -16,7 +16,7 @@ param(
     [switch]$SkipFrontend,
 
     [Parameter()]
-    [string]$Version = '0.1.0'
+    [string]$Version = '1.0.0-rc.1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,7 +112,7 @@ Invoke-Gate '14.7-14.13-docs-privacy-config' {
         'docs/redis.md', 'docs/multi-node.md', 'docs/privacy-security.md',
         'docs/troubleshooting.md', 'docs/compatibility.md', 'docs/upgrade.md',
         'docs/uninstall.md', 'docs/rollback.md', 'docs/support.md',
-        'docs/RELEASE-NOTES-v0.1.0.md', 'docs/HUMAN-RELEASE-CHECKLIST.md',
+        'docs/RELEASE-NOTES-v0.1.0.md', 'docs/RELEASE-NOTES-v1.0.0-rc.1.md', 'docs/HUMAN-RELEASE-CHECKLIST.md',
         'docs/PRODUCTION-ACCEPTANCE.md', 'docs/RELEASE-ARTIFACT.md',
         'umbraco-marketplace.json'
     )

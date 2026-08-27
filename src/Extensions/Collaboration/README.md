@@ -95,6 +95,7 @@ Editors: [docs/user-guide.md](docs/user-guide.md) (online users, resource awaren
 | [Uninstall](docs/uninstall.md) | Admins |
 | [Rollback](docs/rollback.md) | Admins |
 | [Support](docs/support.md) | Everyone |
+| [Release notes 1.0.0-rc.1](docs/RELEASE-NOTES-v1.0.0-rc.1.md) | Everyone |
 | [Release notes 0.1.0](docs/RELEASE-NOTES-v0.1.0.md) | Everyone |
 | [Changelog](CHANGELOG.md) | Everyone |
 | [Architecture](docs/ARCHITECTURE.md) | Contributors |
