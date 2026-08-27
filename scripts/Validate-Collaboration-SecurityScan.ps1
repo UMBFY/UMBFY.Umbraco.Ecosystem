@@ -87,7 +87,13 @@ $requiredDocs = @(
     'docs/troubleshooting.md',
     'docs/compatibility.md',
     'docs/upgrade.md',
-    'docs/uninstall.md'
+    'docs/uninstall.md',
+    'docs/rollback.md',
+    'docs/support.md',
+    'docs/RELEASE-NOTES-v0.1.0.md',
+    'docs/PRODUCTION-ACCEPTANCE.md',
+    'docs/HUMAN-RELEASE-CHECKLIST.md',
+    'docs/RELEASE-ARTIFACT.md'
 )
 foreach ($doc in $requiredDocs) {
     if (-not (Test-Path (Join-Path $root $doc))) {

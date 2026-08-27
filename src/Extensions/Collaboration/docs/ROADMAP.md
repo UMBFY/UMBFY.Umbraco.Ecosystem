@@ -203,8 +203,10 @@ Only after **COL-14 PASS** may `package/collaboration` → `develop`, then `deve
 
 **Goal:** Final production gate before merging `package/collaboration` → `develop`.
 
-**Scope:** Full test pyramid, v17/v18 hosts, security/privacy sign-off, release notes.
+**Scope:** Full test pyramid, v17/v18 clean-install hosts, Redis/multi-node release smoke, security/privacy sign-off, docs/marketplace/rollback/support, release notes, final RC artifact. See [PRODUCTION-ACCEPTANCE.md](PRODUCTION-ACCEPTANCE.md).
 
-**Non-goals:** Post-release feature work.
+**Non-goals:** New product features; public NuGet.org / Marketplace publish (human-approved only after PASS).
 
-**Exit gate:** COL-14 acceptance checklist PASS; approval to merge into `develop`.
+**Status:** Implemented on `feature/collaboration-col-14-production-acceptance` — all COL-14 gates PASS; publish requires human approval.
+
+**Exit gate:** COL-14 acceptance checklist PASS; human approval required before publish.

@@ -56,7 +56,11 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 
 ### Level 4 — production/release acceptance
 
-COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
+COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [PRODUCTION-ACCEPTANCE.md](PRODUCTION-ACCEPTANCE.md) and [ROADMAP.md](ROADMAP.md).
+
+```powershell
+.\scripts\Validate-Collaboration-ProductionAcceptance.ps1
+```
 
 ## COL-13 distribution coverage
 

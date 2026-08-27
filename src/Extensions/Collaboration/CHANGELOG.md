@@ -4,6 +4,7 @@
 
 ### Added
 
+- COL-14 production acceptance: release baseline, U17/U18 customer-install gates, Redis/multi-node smoke, security/privacy/docs/marketplace sign-off, rollback/support baseline, human release checklist, and final RC artifact record.
 - COL-13 distribution readiness: production NuGet metadata, package content validation, U17/U18 clean-install proofs, reproducible pack checks, and consumer documentation set.
 - Optional Redis remains off by default; multi-node guidance documented for administrators.
 
