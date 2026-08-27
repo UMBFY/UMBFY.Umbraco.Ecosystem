@@ -93,9 +93,13 @@ Editors: [docs/user-guide.md](docs/user-guide.md) (online users, resource awaren
 | [Compatibility](docs/compatibility.md) | Admins |
 | [Upgrade](docs/upgrade.md) | Admins |
 | [Uninstall](docs/uninstall.md) | Admins |
+| [Rollback](docs/rollback.md) | Admins |
+| [Support](docs/support.md) | Everyone |
+| [Release notes 0.1.0](docs/RELEASE-NOTES-v0.1.0.md) | Everyone |
 | [Changelog](CHANGELOG.md) | Everyone |
 | [Architecture](docs/ARCHITECTURE.md) | Contributors |
 | [Testing](docs/TESTING.md) | Contributors |
+| [Production acceptance](docs/PRODUCTION-ACCEPTANCE.md) | Contributors / release |
 | [Roadmap](docs/ROADMAP.md) | Contributors |
 
 ## Development (contributors)

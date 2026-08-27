@@ -16,7 +16,10 @@ on:
       - 'package.json'
       - 'package-lock.json'
   push:
-    branches: [package/collaboration, feature/collaboration-col-13-distribution]
+    branches:
+      - package/collaboration
+      - feature/collaboration-col-13-distribution
+      - feature/collaboration-col-14-production-acceptance
   workflow_dispatch:
 
 concurrency:
@@ -106,6 +109,14 @@ jobs:
         run: pwsh ./scripts/Validate-Collaboration-ReproduciblePack.ps1 -Version 0.1.0
         env:
           CI: true
+      - name: COL-14 docs/privacy/config/marketplace gate
+        run: |
+          pwsh ./scripts/Validate-Collaboration-SecurityScan.ps1
+          Test-Path src/Extensions/Collaboration/docs/PRODUCTION-ACCEPTANCE.md
+          Test-Path src/Extensions/Collaboration/docs/rollback.md
+          Test-Path src/Extensions/Collaboration/docs/support.md
+          Test-Path src/Extensions/Collaboration/docs/HUMAN-RELEASE-CHECKLIST.md
+        shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
           name: UMBFY.Umbraco.Collaboration-rc

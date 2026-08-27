@@ -1,0 +1,50 @@
+name: Bug report
+description: Report a Collaboration package defect
+title: "[bug] "
+labels: ["bug", "collaboration"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Do not include secrets, Redis passwords, or personal data.
+  - type: input
+    id: package-version
+    attributes:
+      label: Package version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: umbraco-version
+    attributes:
+      label: Umbraco CMS version
+      placeholder: "18.1.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: redis
+    attributes:
+      label: Redis / distributed mode
+      options:
+        - Disabled (default)
+        - Enabled
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
