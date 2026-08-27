@@ -4,11 +4,11 @@ Frozen RC from production acceptance. **Do not rebuild** after approval without 
 
 | Field | Value |
 | --- | --- |
-| Package version | `0.1.0` |
-| Filename | `UMBFY.Umbraco.Collaboration.0.1.0.nupkg` |
-| Path | `artifacts/packages/Collaboration/rc/UMBFY.Umbraco.Collaboration.0.1.0.nupkg` |
-| SHA256 | `a8f4d5a4b3595acbc236fab9c75fa64f54b6202bdb207f629947b2402f810d36` |
-| Source commit SHA | `1022bff13f314a2fb0e40e75432f2f35aa5cb851` |
-| Proposed for release | Yes (pending human publish approval) |
+| Package version | `1.0.0-rc.1` |
+| Filename | `UMBFY.Umbraco.Collaboration.1.0.0-rc.1.nupkg` |
+| Path | `artifacts/packages/Collaboration/rc/UMBFY.Umbraco.Collaboration.1.0.0-rc.1.nupkg` |
+| SHA256 | _(set after freeze)_ |
+| Source commit SHA | _(set after freeze)_ |
+| Proposed for release | Pending acceptance |
 
-This exact file (SHA256 above) was re-validated for package content and U17/U18 clean install after freeze. Whole-file SHA may differ across rebuilds; use the frozen `rc/` copy for publish.
+Prior 0.1.0 RC remains historical; V1 certification uses **1.0.0-rc.1** only.

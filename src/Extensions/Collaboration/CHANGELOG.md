@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-rc.1 - 2026-08-27
+
+### Added
+
+- COL-14 final V1 production acceptance for artifact `1.0.0-rc.1` (U17/U18 clean-install gates, package certification, release record).
+
+### Fixed
+
+- Post-login Collaboration “unavailable until refresh”: shared SignalR start promise survives connect teardown; auth wait + quiet retry while Connecting so late token / duplicate observers cannot leave the client stuck Disconnected.
+
 ## 0.1.0 - 2026-08-27
 
 ### Added

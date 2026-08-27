@@ -633,32 +633,46 @@ export class CollaborationRealtimeClient {
     }
   }
 
-  async start(options: {
+  start(options: {
     serverUrl: string;
     accessTokenFactory: () => string | Promise<string>;
   }): Promise<void> {
     if (this.#disposed) {
-      throw new Error("Collaboration realtime client has been disposed.");
+      return Promise.reject(
+        new Error("Collaboration realtime client has been disposed."),
+      );
     }
 
     if (this.#connection?.state === HubConnectionState.Connected) {
-      return;
+      return Promise.resolve();
     }
 
     if (this.#startPromise) {
       return this.#startPromise;
     }
 
-    this.#startPromise = this.#connect(options);
-    try {
-      await this.#startPromise;
-    } finally {
-      this.#startPromise = undefined;
-    }
+    // Assign the shared promise synchronously before any await so concurrent
+    // start() callers (duplicate auth observers) always dedupe to one connect.
+    const inflight = this.#connect(options).finally(() => {
+      if (this.#startPromise === inflight) {
+        this.#startPromise = undefined;
+      }
+    });
+    this.#startPromise = inflight;
+    return inflight;
   }
 
   async stop(): Promise<void> {
+    // External stop cancels any in-flight start so a later start() can run.
     this.#startPromise = undefined;
+    await this.#teardownConnection();
+  }
+
+  /**
+   * Tears down hub state without clearing `#startPromise`.
+   * Used by `#connect` so concurrent start() callers still share one attempt.
+   */
+  async #teardownConnection(): Promise<void> {
     this.#stopHeartbeat();
     this.#detachActivityListeners();
     const connection = this.#connection;
@@ -827,7 +841,9 @@ export class CollaborationRealtimeClient {
     serverUrl: string;
     accessTokenFactory: () => string | Promise<string>;
   }): Promise<void> {
-    await this.stop();
+    // Do not call stop() here — it clears `#startPromise` and allows a second
+    // concurrent connect (post-login auth race → stuck "unavailable" until refresh).
+    await this.#teardownConnection();
     this.#setState("Connecting");
 
     const hubUrl = `${options.serverUrl.replace(/\/$/, "")}${COLLABORATION_HUB_PATH}`;
@@ -1494,7 +1510,8 @@ export class CollaborationRealtimeController extends UmbControllerBase {
     server: { getServerUrl: () => string | undefined },
   ): void {
     this.#clearRetry();
-    const delayMs = Math.min(30_000, 2_000 * 2 ** this.#retryAttempt);
+    // Fast first retries for post-login token race (500ms, 1s, 2s, … cap 30s).
+    const delayMs = Math.min(30_000, 500 * 2 ** this.#retryAttempt);
     this.#retryAttempt += 1;
     this.#retryTimer = setTimeout(() => {
       this.#retryTimer = undefined;
@@ -1514,11 +1531,47 @@ export class CollaborationRealtimeController extends UmbControllerBase {
       return;
     }
 
+    if (collaborationRealtimeClient.state === "Connected") {
+      this.#clearRetry();
+      this.#retryAttempt = 0;
+      return;
+    }
+
+    // In-flight connect may be abandoned by a concurrent attempt or fail after
+    // this caller returned. Keep a quiet retry armed so we never stay
+    // Disconnected until a full page refresh.
+    if (
+      collaborationRealtimeClient.state === "Connecting" ||
+      collaborationRealtimeClient.isStarting
+    ) {
+      this.#scheduleRetry(auth, server);
+      return;
+    }
+
+    // Wait for a usable token before negotiating SignalR (avoids first-load 401).
+    try {
+      const token = await auth.getLatestToken();
+      if (!token || !String(token).trim()) {
+        this.#scheduleRetry(auth, server);
+        return;
+      }
+    } catch {
+      this.#scheduleRetry(auth, server);
+      return;
+    }
+
+    // Re-check after the token await — another observer may have started us.
     if (
       collaborationRealtimeClient.state === "Connected" ||
       collaborationRealtimeClient.state === "Connecting" ||
       collaborationRealtimeClient.isStarting
     ) {
+      if (collaborationRealtimeClient.state !== "Connected") {
+        this.#scheduleRetry(auth, server);
+      } else {
+        this.#clearRetry();
+        this.#retryAttempt = 0;
+      }
       return;
     }
 
