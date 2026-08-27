@@ -69,8 +69,14 @@ public sealed class CollaborationHubIntegrationTests
         {
             await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
             await connection.StartAsync();
+
+            // StartAsync can complete before Hub.OnConnectedAsync finishes transport registration.
+            await WaitForActiveConnectionCountAsync(
+                transport,
+                expected: 1,
+                timeout: TimeSpan.FromSeconds(2),
+                detail: $"connect cycle {cycle + 1}/25");
             Assert.True(transport.IsConnected);
-            Assert.Equal(1, transport.ActiveConnectionCount);
 
             TransportPingAck ack = await connection.InvokeAsync<TransportPingAck>(
                 "Ping",
@@ -88,7 +94,7 @@ public sealed class CollaborationHubIntegrationTests
                 transport,
                 expected: 0,
                 timeout: TimeSpan.FromSeconds(2),
-                detail: $"cycle {cycle + 1}/25");
+                detail: $"disconnect cycle {cycle + 1}/25");
         }
 
         Assert.False(transport.IsConnected);
