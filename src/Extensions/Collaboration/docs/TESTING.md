@@ -23,6 +23,11 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Integ
 
 .\scripts\Pack-Extension.ps1 -Name Collaboration
 .\scripts\Validate-Package.ps1 -Name Collaboration
+.\scripts\Validate-Collaboration-PackageContent.ps1
+.\scripts\Validate-Collaboration-CleanInstall.ps1
+.\scripts\Validate-Collaboration-SecurityScan.ps1
+.\scripts\Validate-Collaboration-ReproduciblePack.ps1
+.\scripts\Validate-Collaboration-Distribution.ps1
 ```
 
 ### Level 3 — full ecosystem + v17/v18 compatibility
@@ -52,6 +57,17 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 ### Level 4 — production/release acceptance
 
 COL-14 gate: full ecosystem regression, both Umbraco major versions, security/privacy checklist, marketplace/NuGet validation. See [ROADMAP.md](ROADMAP.md).
+
+## COL-13 distribution coverage
+
+- Package content deny-list (no Client/bin/obj/tests/source maps/secrets)
+- NuGet metadata Marketplace-ready (id/title/authors/license/repo/icon/readme)
+- Clean install from generated nupkg against Umbraco 17.x and 18.x hosts
+- Static web assets resolve after NuGet install; disappear after uninstall/clean
+- Reproducible pack entry/metadata comparison
+- Security + marketplace JSON + consumer docs scan
+- Upgrade gate documented NOT APPLICABLE until a prior public distributable exists
+- CI workflow `.github/workflows/collaboration-distribution.yml`
 
 ## COL-12 minimum coverage
 

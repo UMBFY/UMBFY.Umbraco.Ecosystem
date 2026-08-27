@@ -73,6 +73,24 @@ try {
         $failures.Add('Compiled JS entry point missing')
     }
 
+    if ($Name -eq 'Collaboration') {
+        $maps = @(Get-ChildItem $extract -Recurse -Filter '*.map' -ErrorAction SilentlyContinue)
+        if ($maps.Count -gt 0) {
+            $failures.Add("Collaboration package must not include source maps ($($maps.Count) found)")
+        }
+        if (-not (Get-ChildItem $extract -Filter 'icon.png' -Recurse | Select-Object -First 1)) {
+            $failures.Add('Collaboration PackageIcon (icon.png) missing from nupkg')
+        }
+        $forbidden = @(Get-ChildItem $extract -Recurse -File | Where-Object {
+                $_.FullName -match '[\\/](bin|obj|tests?|node_modules)[\\/]' -or
+                $_.Name -match '\.(cs|ts|tsx|pdb)$' -or
+                $_.Name -eq '.env'
+            })
+        foreach ($bad in $forbidden) {
+            $failures.Add("Collaboration forbidden entry: $($bad.FullName.Substring($extract.Length))")
+        }
+    }
+
     if ($failures.Count -gt 0) {
         $failures | ForEach-Object { Write-Host "FAIL: $_" }
         throw "Package validation failed for $Name ($($failures.Count) issues). File: $($nupkg.FullName)"

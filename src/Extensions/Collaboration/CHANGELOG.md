@@ -2,11 +2,23 @@
 
 ## 0.1.0 - 2026-08-27
 
+### Added
+
+- COL-13 distribution readiness: production NuGet metadata, package content validation, U17/U18 clean-install proofs, reproducible pack checks, and consumer documentation set.
+- Optional Redis remains off by default; multi-node guidance documented for administrators.
+
 ### Fixed
 
 - COL-12: SignalR reconnect force-reclaims last resource/activity (no same-key no-op after connection id change).
 - COL-12: rapid navigation ignores stale SetCurrentResource/SetActivity responses via claim generation.
 - COL-12: Redis connect uses bounded exponential backoff (no hot retry loop); unavailable warning logged once.
+
+### Changed
+
+- Production package no longer ships JavaScript source maps.
+- README and Marketplace metadata productionized for Umbraco 17.x / 18.x consumers.
+
+## 0.1.0 - 2026-08-27 (hardening)
 
 ### Added
 
