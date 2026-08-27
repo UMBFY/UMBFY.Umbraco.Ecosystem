@@ -52,9 +52,42 @@ dotnet run --project src/Platform/UMBFY.Umbraco.Web --property:UmbracoChannel=17
 
 Do not use `dotnet run -p:UmbracoChannel=17` from the Web project folder: `-p` is `--project`, and the default launch profile is 18. Use `--property:UmbracoChannel=17` and the 17 launch profile, or `.\scripts\Run-ValidationHost.ps1 -Channel 17`.
 
-### First-time Umbraco 17 install (recommended)
+### Database connection strings
 
-SQLite paths are **hardcoded in C#** (`ChannelConnectionStrings`) so the installer cannot empty them. Do **not** use the database wizard and do **not** run `dotnet run -p:UmbracoChannel=17` (`-p` means `--project`).
+Connection strings are **configurable per channel**. If none is supplied, the host falls back to built-in SQLite files (`Umbraco_v17.sqlite.db` / `Umbraco_v18.sqlite.db`).
+
+Configure in any of these (later sources win):
+
+1. **`appsettings.Umbraco17.local.json`** / **`appsettings.Umbraco18.local.json`** (gitignored — recommended for local SQL Server)
+2. **User secrets**
+3. **Environment variables**
+
+Copy the example for Umbraco 17 SQL Server:
+
+```powershell
+Copy-Item src\Platform\UMBFY.Umbraco.Web\appsettings.Umbraco17.local.json.example `
+  src\Platform\UMBFY.Umbraco.Web\appsettings.Umbraco17.local.json
+# edit Server/Database/User Id/Password
+```
+
+Or use user secrets:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:umbracoDbDSN" "Server=...;Database=...;..." --project src/Platform/UMBFY.Umbraco.Web
+dotnet user-secrets set "ConnectionStrings:umbracoDbDSN_ProviderName" "Microsoft.Data.SqlClient" --project src/Platform/UMBFY.Umbraco.Web
+dotnet user-secrets set "Umbraco:CMS:Global:InstallMissingDatabase" "false" --project src/Platform/UMBFY.Umbraco.Web
+```
+
+For an **existing SQL Server database**, set `InstallMissingDatabase` to `false` so Umbraco does not attempt to create a new database.
+
+On boot:
+
+- SQLite: `[UMBFY] Umbraco 17 → Umbraco_v17.sqlite.db`
+- SQL Server: `[UMBFY] Umbraco 17 → configured database (Microsoft.Data.SqlClient)`
+
+### First-time Umbraco 17 install (SQLite)
+
+If you are **not** using your own SQL Server database, use unattended install with SQLite defaults. Do **not** use the database wizard and do **not** run `dotnet run -p:UmbracoChannel=17` (`-p` means `--project`).
 
 ```powershell
 # from repo root
@@ -71,9 +104,9 @@ Remove-Item -Recurse -Force src\Platform\UMBFY.Umbraco.Web\umbraco\Data\TEMP -Er
 .\scripts\Run-ValidationHost.ps1 -Channel 17
 ```
 
-On boot you should see: `[UMBFY] Umbraco 17 → Umbraco_v17.sqlite.db`.
+On boot you should see: `[UMBFY] Umbraco 17 → Umbraco_v17.sqlite.db` (or `configured database` when using SQL Server).
 
-If `appsettings.json` still has installer-written `ConnectionStrings`, delete that section (or `git checkout --` those files). Runtime ignores them; the code DSN always wins.
+If `appsettings.json` still has installer-written `ConnectionStrings`, delete that section (or `git checkout --` those files). Prefer channel-specific `*.local.json` or user secrets instead.
 
 ## Client builds
 

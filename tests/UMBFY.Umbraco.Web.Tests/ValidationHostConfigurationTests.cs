@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace UMBFY.Umbraco.Web.Tests;
@@ -35,11 +36,47 @@ public sealed class ValidationHostConfigurationTests
     [Fact]
     public void ChannelConnectionStrings_AreDefinedInCodePerChannel()
     {
-        Assert.Contains("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.ConnectionString("17"), StringComparison.Ordinal);
-        Assert.Contains("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.ConnectionString("18"), StringComparison.Ordinal);
-        Assert.Equal("Microsoft.Data.Sqlite", UMBFY.Umbraco.Web.ChannelConnectionStrings.ProviderName);
-        Assert.Equal("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DatabaseFileName("17"));
-        Assert.Equal("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DatabaseFileName("18"));
+        Assert.Contains("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17"), StringComparison.Ordinal);
+        Assert.Contains("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("18"), StringComparison.Ordinal);
+        Assert.Equal("Microsoft.Data.Sqlite", UMBFY.Umbraco.Web.ChannelConnectionStrings.SqliteProviderName);
+        Assert.Equal("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("17"));
+        Assert.Equal("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("18"));
+    }
+
+    [Fact]
+    public void EnsureDefaults_AppliesSqliteWhenConnectionStringMissing()
+    {
+        ConfigurationBuilder builder = new();
+        UMBFY.Umbraco.Web.ChannelConnectionStrings.EnsureDefaults(builder.Build(), builder, "17");
+        IConfiguration configuration = builder.Build();
+        Assert.Contains("Umbraco_v17.sqlite.db", configuration.GetConnectionString("umbracoDbDSN"), StringComparison.Ordinal);
+        Assert.Equal("Microsoft.Data.Sqlite", configuration["ConnectionStrings:umbracoDbDSN_ProviderName"]);
+    }
+
+    [Fact]
+    public void EnsureDefaults_DoesNotOverwriteConfiguredConnectionString()
+    {
+        ConfigurationBuilder builder = new();
+        builder.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:umbracoDbDSN"] = "Server=localhost;Database=Umbraco17;TrustServerCertificate=True",
+            ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.SqlClient",
+        });
+        UMBFY.Umbraco.Web.ChannelConnectionStrings.EnsureDefaults(builder.Build(), builder, "17");
+        IConfiguration configuration = builder.Build();
+        Assert.Contains("Server=localhost", configuration.GetConnectionString("umbracoDbDSN"), StringComparison.Ordinal);
+        Assert.Equal("Microsoft.Data.SqlClient", configuration["ConnectionStrings:umbracoDbDSN_ProviderName"]);
+    }
+
+    [Fact]
+    public void IsSqlite_DetectsSqlServerProvider()
+    {
+        Assert.False(UMBFY.Umbraco.Web.ChannelConnectionStrings.IsSqlite(
+            "Server=localhost;Database=Umbraco17;",
+            "Microsoft.Data.SqlClient"));
+        Assert.True(UMBFY.Umbraco.Web.ChannelConnectionStrings.IsSqlite(
+            UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17"),
+            "Microsoft.Data.Sqlite"));
     }
 
     [Fact]
@@ -61,7 +98,7 @@ public sealed class ValidationHostConfigurationTests
         string temp = Path.Combine(Path.GetTempPath(), "umbfy-sqlite-" + Guid.NewGuid().ToString("N"));
         try
         {
-            string dsn = UMBFY.Umbraco.Web.ChannelConnectionStrings.ConnectionString("17");
+            string dsn = UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17");
             string? path = UMBFY.Umbraco.Web.UmbracoSqlitePath.ResolveFilePath(temp, dsn);
             Assert.Contains(Path.Combine("umbraco", "Data", "Umbraco_v17.sqlite.db"), path);
             UMBFY.Umbraco.Web.UmbracoSqlitePath.EnsureParentDirectory(temp, dsn);
