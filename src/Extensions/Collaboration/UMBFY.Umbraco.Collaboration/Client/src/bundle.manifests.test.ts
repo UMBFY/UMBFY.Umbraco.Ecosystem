@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import { manifests as bundleManifests } from "./bundle.manifests.js";
+import { HEADER_APP_ALIAS, manifests } from "./manifests.js";
+
+describe("Collaboration manifests", () => {
+  it("exports header app and workspace resource trackers", () => {
+    expect(bundleManifests.length).toBeGreaterThanOrEqual(1);
+    expect(manifests.some((m) => m.type === "headerApp" && m.alias === HEADER_APP_ALIAS)).toBe(
+      true,
+    );
+    const header = manifests.find((m) => m.alias === HEADER_APP_ALIAS);
+    expect(header?.weight).toBe(850);
+    expect(manifests.filter((m) => m.type === "workspaceContext")).toHaveLength(6);
+    expect(manifests.every((m) => m.alias.startsWith("UMBFY.Collaboration."))).toBe(true);
+  });
+});

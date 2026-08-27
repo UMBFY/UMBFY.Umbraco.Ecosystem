@@ -8,6 +8,17 @@ on:
 jobs:
   ecosystem:
     runs-on: ubuntu-latest
+    # COL-08 RedisPresenceStore + distributed SignalR integration tests need Redis.
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +43,8 @@ jobs:
           dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
           pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
           pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
+          pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
+          pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
 
       - name: Host projects present
         run: |
@@ -39,3 +52,4 @@ jobs:
           test -f src/Platform/UMBFY.Umbraco.Core/UMBFY.Umbraco.Core.csproj
           test -f src/Shared/UMBFY.Umbraco.Shared/UMBFY.Umbraco.Shared.csproj
           test -f src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/UMBFY.Umbraco.MediaOrder.csproj
+          test -f src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj

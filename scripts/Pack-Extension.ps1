@@ -26,7 +26,7 @@ if ($Version) {
 Invoke-Native -FilePath 'dotnet' -ArgumentList $buildArgs -WorkingDirectory $repo
 
 if ($tests.Count -gt 0) {
-    Invoke-Native -FilePath 'dotnet' -ArgumentList @('test', $tests[0].FullName, '-c', 'Release', '--no-build') -WorkingDirectory $repo
+    Invoke-Native -FilePath 'dotnet' -ArgumentList @('test', $tests[0].FullName, '-c', 'Release') -WorkingDirectory $repo
 }
 
 $output = Join-Path $repo "artifacts/packages/$Name"

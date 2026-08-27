@@ -1,0 +1,20 @@
+{
+  "id": "UMBFY.Umbraco.Collaboration",
+  "name": "UMBFY Collaboration for Umbraco",
+  "version": "0.1.0",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "Collaboration Bundle",
+      "alias": "UMBFY.Collaboration.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.Collaboration/umbfy-collaboration.js"
+    },
+    {
+      "name": "Collaboration Entrypoint",
+      "alias": "UMBFY.Collaboration.Entrypoint",
+      "type": "backofficeEntryPoint",
+      "js": "/App_Plugins/UMBFY.Collaboration/umbfy-collaboration.js"
+    }
+  ]
+}

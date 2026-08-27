@@ -14,6 +14,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "build:media-order": "npm run build --workspace @umbfy/umbraco-media-order",
+    "build:collaboration": "npm run build --workspace @umbfy/umbraco-collaboration",
     "check": "npm run check --workspaces --if-present",
     "typecheck": "npm run check --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

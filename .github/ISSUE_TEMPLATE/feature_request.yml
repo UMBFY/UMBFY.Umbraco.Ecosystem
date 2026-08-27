@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a Collaboration enhancement
+title: "[feature] "
+labels: ["enhancement", "collaboration"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        Note: Collaboration remains awareness-only by design. Activity history / analytics are out of scope unless explicitly accepted in a future milestone.

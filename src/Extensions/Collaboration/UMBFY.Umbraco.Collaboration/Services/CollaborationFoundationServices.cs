@@ -1,0 +1,26 @@
+using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Domain;
+using UMBFY.Umbraco.Collaboration.Sessions;
+
+namespace UMBFY.Umbraco.Collaboration.Services;
+
+public sealed class CollaborationSessionService : ICollaborationSessionService
+{
+    public CollaborationSession CreateSession(CollaborationUser user) =>
+        new(Guid.NewGuid().ToString("N"), user, DateTimeOffset.UtcNow);
+}
+
+public sealed class NullCollaborationRealtimeTransport : ICollaborationRealtimeTransport
+{
+    public bool IsConnected => false;
+
+    public int ActiveConnectionCount => 0;
+
+    public Task OnConnectedAsync(CollaborationConnectionContext context, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task OnDisconnectedAsync(CollaborationConnectionContext context, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public bool TryUnregister(string connectionId) => false;
+}

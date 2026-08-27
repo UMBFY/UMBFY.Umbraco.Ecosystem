@@ -1,0 +1,14 @@
+{
+  "$schema": "appsettings-schema.json",
+  "ConnectionStrings": {
+    "umbracoDbDSN": "Server=YOUR_SERVER;Database=YOUR_UMBRACO17_DB;User Id=YOUR_USER;Password=YOUR_PASSWORD;TrustServerCertificate=True",
+    "umbracoDbDSN_ProviderName": "Microsoft.Data.SqlClient"
+  },
+  "Umbraco": {
+    "CMS": {
+      "Global": {
+        "InstallMissingDatabase": false
+      }
+    }
+  }
+}

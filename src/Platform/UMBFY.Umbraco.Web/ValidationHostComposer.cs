@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.Core;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
@@ -15,13 +16,19 @@ public sealed class ValidationHostComposer : IComposer
 
 public sealed class ValidationHostMarker
 {
-    public ValidationHostMarker(EcosystemDescriptor ecosystem, IMediaOrderModule mediaOrder)
+    public ValidationHostMarker(
+        EcosystemDescriptor ecosystem,
+        IMediaOrderModule mediaOrder,
+        ICollaborationModule collaboration)
     {
         HostName = Ensure.NotEmpty(ecosystem.Name, nameof(ecosystem.Name));
         MediaOrderPackageId = Ensure.NotEmpty(mediaOrder.PackageId, nameof(mediaOrder.PackageId));
+        CollaborationPackageId = Ensure.NotEmpty(collaboration.PackageId, nameof(collaboration.PackageId));
     }
 
     public string HostName { get; }
 
     public string MediaOrderPackageId { get; }
+
+    public string CollaborationPackageId { get; }
 }
