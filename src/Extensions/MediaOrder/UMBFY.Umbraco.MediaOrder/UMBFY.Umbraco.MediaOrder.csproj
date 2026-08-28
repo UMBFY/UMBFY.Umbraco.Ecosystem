@@ -14,8 +14,7 @@
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
-    <!-- Optional: drop icon.png beside this csproj and uncomment once you have a 128×128+ PNG.
-    <PackageIcon>icon.png</PackageIcon> -->
+    <PackageIcon>icon.png</PackageIcon>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/MediaOrder/</PackageOutputPath>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -34,6 +33,7 @@
   <ItemGroup>
     <Content Remove="Client\**" />
     <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" />
+    <None Include="icon.png" Pack="true" PackagePath="\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
     <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />

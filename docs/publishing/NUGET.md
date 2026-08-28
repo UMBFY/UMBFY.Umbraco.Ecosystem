@@ -75,6 +75,7 @@ $env:NUGET_API_KEY = '<your-key>'
 
 ## Package contract
 
+- Authors (all packages): `krishparmar`, `UMBFY` — set once in `Directory.Build.props`.
 - Consumers install the nupkg into Umbraco 17 or 18 sites and do **not** need Node.js.
 - Nuspec dependencies are `[17.0.0,19.0.0)` for `Umbraco.Cms.Core`, `Umbraco.Cms.Web.Common`, and `Umbraco.Cms.Infrastructure`.
 - Marketplace listings use `VersionDependencyMode: SemVer` so that range is honoured.

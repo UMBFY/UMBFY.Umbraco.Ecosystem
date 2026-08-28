@@ -2,7 +2,7 @@
   <PropertyGroup>
     <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
     <Company>UMBFY</Company>
-    <Authors>UMBFY</Authors>
+    <Authors>krishparmar;UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
     <LangVersion>latest</LangVersion>

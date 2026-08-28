@@ -26,6 +26,13 @@ if ($Version) {
 Invoke-Native -FilePath 'dotnet' -ArgumentList $buildArgs -WorkingDirectory $repo
 
 if ($tests.Count -gt 0) {
+    # Build the test project explicitly: packing only builds the extension csproj,
+    # so --no-build here left no test DLL and failed CI with "argument ...dll is invalid".
+    $testBuildArgs = @('build', $tests[0].FullName, '-c', 'Release')
+    if ($Version) {
+        $testBuildArgs += "-p:Version=$Version"
+    }
+    Invoke-Native -FilePath 'dotnet' -ArgumentList $testBuildArgs -WorkingDirectory $repo
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('test', $tests[0].FullName, '-c', 'Release') -WorkingDirectory $repo
 }
 

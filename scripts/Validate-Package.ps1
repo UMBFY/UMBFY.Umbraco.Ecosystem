@@ -35,9 +35,11 @@ try {
         $meta = $spec.package.metadata
         if ($meta.id -ne "UMBFY.Umbraco.$Name") { $failures.Add("Package id is '$($meta.id)'") }
         if ([string]::IsNullOrWhiteSpace($meta.authors) -or $meta.authors -notmatch 'UMBFY') { $failures.Add('Authors must include UMBFY') }
+        if ($meta.authors -notmatch 'krishparmar') { $failures.Add('Authors must include krishparmar') }
         if (-not $meta.repository.url) { $failures.Add('Repository URL missing') }
         if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
         if (-not $meta.readme) { $failures.Add('README missing from package metadata') }
+        if (-not $meta.icon) { $failures.Add('Package icon missing from nuspec metadata') }
 
         $dependencies = @($meta.dependencies.group.dependency)
         foreach ($packageId in @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common', 'Umbraco.Cms.Infrastructure')) {
