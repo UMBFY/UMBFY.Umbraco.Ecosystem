@@ -35,7 +35,8 @@ try {
         $meta = $spec.package.metadata
         if ($meta.id -ne "UMBFY.Umbraco.$Name") { $failures.Add("Package id is '$($meta.id)'") }
         if ([string]::IsNullOrWhiteSpace($meta.authors) -or $meta.authors -notmatch 'UMBFY') { $failures.Add('Authors must include UMBFY') }
-        if ($meta.authors -notmatch 'krishparmar') { $failures.Add('Authors must include krishparmar') }
+        # Collaboration brand author is UMBFY only; other packages still require krishparmar + UMBFY.
+        if ($Name -ne 'Collaboration' -and $meta.authors -notmatch 'krishparmar') { $failures.Add('Authors must include krishparmar') }
         if (-not $meta.repository.url) { $failures.Add('Repository URL missing') }
         if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
         if (-not $meta.readme) { $failures.Add('README missing from package metadata') }

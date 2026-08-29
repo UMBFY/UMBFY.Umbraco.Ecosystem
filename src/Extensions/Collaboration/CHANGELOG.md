@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 - 2026-08-29
+
+### Added
+
+- Final V1 release of UMBFY Collaboration for Umbraco CMS 17.x and 18.x.
+- Real-time presence, Team Pulse, and Content/Media resource awareness.
+- Viewing / Editing / UnsavedChanges editing indicators.
+- Save and publish change notifications.
+- Conflict Guard for session-scoped remote-change awareness.
+- Optional Redis multi-node support (off by default).
+- Security and privacy hardening for authorized resource access and display controls.
+
+### Fixed
+
+- Includes RC stabilization: post-login / first-load SignalR race no longer leaves Collaboration “unavailable until refresh”.
+
 ## 1.0.0-rc.1 - 2026-08-27
 
 ### Added
