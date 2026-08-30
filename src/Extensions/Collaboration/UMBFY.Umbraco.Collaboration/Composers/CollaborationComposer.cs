@@ -1,0 +1,94 @@
+using Microsoft.Extensions.DependencyInjection;
+using UMBFY.Umbraco.Collaboration.Changes;
+using UMBFY.Umbraco.Collaboration.Configuration;
+using UMBFY.Umbraco.Collaboration.Conflicts;
+using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.Notifications;
+using UMBFY.Umbraco.Collaboration.Presence;
+using UMBFY.Umbraco.Collaboration.Realtime;
+using UMBFY.Umbraco.Collaboration.Services;
+using Umbraco.Cms.Core.Composing;
+using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
+
+namespace UMBFY.Umbraco.Collaboration.Composers;
+
+public sealed class CollaborationComposer : IComposer
+{
+    public void Compose(IUmbracoBuilder builder)
+    {
+        builder.Services
+            .AddOptions<CollaborationOptions>()
+            .Bind(builder.Config.GetSection(CollaborationOptions.SectionName));
+
+        builder.Services
+            .AddOptions<PresenceOptions>()
+            .Bind(builder.Config.GetSection(PresenceOptions.SectionName))
+            .Validate(options =>
+            {
+                try
+                {
+                    options.Validate();
+                    return true;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }, "UMBFY Collaboration presence timing options are invalid.")
+            .ValidateOnStart();
+
+        builder.Services
+            .AddOptions<DistributedCollaborationOptions>()
+            .Bind(builder.Config.GetSection(DistributedCollaborationOptions.SectionName))
+            .Validate(options =>
+            {
+                try
+                {
+                    options.Validate();
+                    return true;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }, "UMBFY Collaboration distributed options are invalid.")
+            .ValidateOnStart();
+
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<ICollaborationModule, CollaborationModule>();
+        builder.Services.AddSingleton<ICollaborationResourceDisplayNameLookup, UmbracoCollaborationResourceDisplayNameLookup>();
+        builder.Services.AddSingleton<ICollaborationResourceAuthorizationService, UmbracoCollaborationResourceAuthorizationService>();
+        builder.Services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
+        builder.Services.AddSingleton<ICollaborationSessionService, CollaborationSessionService>();
+        CollaborationDistributedRegistration.AddCollaborationPresenceStore(builder.Services, builder.Config);
+        builder.Services.AddSingleton<IPresenceService, PresenceService>();
+        builder.Services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
+        builder.Services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
+        builder.Services.AddSingleton<IChangeNotificationCoalescer, ChangeNotificationCoalescer>();
+        builder.Services.AddSingleton<ICollaborationResourceRevisionResolver, UmbracoCollaborationResourceRevisionResolver>();
+        builder.Services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
+        builder.Services.AddSingleton<IChangeNotificationService, ChangeNotificationService>();
+        builder.Services.AddSingleton<ICollaborationChangeActorResolver, UmbracoCollaborationChangeActorResolver>();
+        builder.Services.AddSingleton<ICollaborationHubThrottle, CollaborationHubThrottle>();
+        builder.Services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
+        builder.Services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
+        builder.Services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();
+        builder.Services.AddSingleton<IChangeNotificationPublisher, SignalRChangeNotificationPublisher>();
+        builder.Services.AddSingleton<IConflictChangePublisher, SignalRConflictChangePublisher>();
+        builder.Services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
+        builder.Services.AddSingleton<CollaborationHubRoutes>();
+        builder.Services.AddHostedService<PresenceCleanupHostedService>();
+        CollaborationHubRoutes.RegisterPipelineFilter(builder.Services);
+        CollaborationDistributedRegistration.AddCollaborationSignalR(builder.Services, builder.Config);
+
+        builder.Services
+            .AddOptions<CollaborationPrivacyOptions>()
+            .Bind(builder.Config.GetSection(CollaborationPrivacyOptions.SectionName));
+
+        builder.AddNotificationAsyncHandler<ContentSavedNotification, CollaborationContentSavedNotificationHandler>();
+        builder.AddNotificationAsyncHandler<ContentPublishedNotification, CollaborationContentPublishedNotificationHandler>();
+        builder.AddNotificationAsyncHandler<MediaSavedNotification, CollaborationMediaSavedNotificationHandler>();
+    }
+}

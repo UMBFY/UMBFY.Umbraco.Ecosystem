@@ -1,0 +1,121 @@
+# Changelog
+
+## 1.0.0 - 2026-08-29
+
+### Added
+
+- Final V1 release of UMBFY Collaboration for Umbraco CMS 17.x and 18.x.
+- Real-time presence, Team Pulse, and Content/Media resource awareness.
+- Viewing / Editing / UnsavedChanges editing indicators.
+- Save and publish change notifications.
+- Conflict Guard for session-scoped remote-change awareness.
+- Optional Redis multi-node support (off by default).
+- Security and privacy hardening for authorized resource access and display controls.
+
+### Fixed
+
+- Includes RC stabilization: post-login / first-load SignalR race no longer leaves Collaboration “unavailable until refresh”.
+
+## 1.0.0-rc.1 - 2026-08-27
+
+### Added
+
+- COL-14 final V1 production acceptance for artifact `1.0.0-rc.1` (U17/U18 clean-install gates, package certification, release record).
+
+### Fixed
+
+- Post-login Collaboration “unavailable until refresh”: shared SignalR start promise survives connect teardown; auth wait + quiet retry while Connecting so late token / duplicate observers cannot leave the client stuck Disconnected.
+
+## 0.1.0 - 2026-08-27
+
+### Added
+
+- COL-14 production acceptance: release baseline, U17/U18 customer-install gates, Redis/multi-node smoke, security/privacy/docs/marketplace sign-off, rollback/support baseline, human release checklist, and final RC artifact record.
+- COL-13 distribution readiness: production NuGet metadata, package content validation, U17/U18 clean-install proofs, reproducible pack checks, and consumer documentation set.
+- Optional Redis remains off by default; multi-node guidance documented for administrators.
+
+### Fixed
+
+- COL-12: SignalR reconnect force-reclaims last resource/activity (no same-key no-op after connection id change).
+- COL-12: rapid navigation ignores stale SetCurrentResource/SetActivity responses via claim generation.
+- COL-12: Redis connect uses bounded exponential backoff (no hot retry loop); unavailable warning logged once.
+
+### Changed
+
+- Production package no longer ships JavaScript source maps.
+- README and Marketplace metadata productionized for Umbraco 17.x / 18.x consumers.
+
+## 0.1.0 - 2026-08-27 (hardening)
+
+### Added
+
+- COL-12 production hardening suite + reusable `HardeningLoadHarness` (Users/SessionsPerUser/NodeCount/ReconnectCycles/EventCount).
+- CI-fast concurrency/reconnect/Redis/lifecycle proofs; optional extended soak via `COLLABORATION_COL12_EXTENDED=1`.
+
+## 0.1.0 - 2026-08-26
+
+### Added
+
+- COL-09 security & privacy: `ICollaborationResourceAuthorizationService` (Umbraco content/media browse).
+- Resource enter/snapshots deny unauthorized GUIDs without disclosure; resource events scoped to on-resource sessions.
+- Privacy options `ShowResourceNames` / `ShowEditingState`; email-safe display names; hub throttle.
+- COL-08 distributed presence: `RedisPresenceStore` behind `IPresenceStore` with TTL-bound namespaced keys.
+- `UMBFY:Collaboration:Distributed` options (`Enabled`, connection string / ConnectionStrings indirection, key prefix).
+- Official ASP.NET Core SignalR Redis backplane when distributed mode is enabled.
+- Bounded EventId dedupe on change notification publish; Redis outage degrades Collaboration only.
+- COL-07 Team Pulse UX: native Header App (`icon-users` + count badge) and popover Team Pulse.
+- Current-resource-first collaborator awareness with Editing / Unsaved / Away hierarchy.
+- Conflict Review latest / Dismiss actions in Team Pulse (dismiss does not clear baseline).
+- Quiet reconnect after failed initial hub connect; unavailable vs connecting status copy.
+- Own-save ConflictRisk toast race: settle + RefreshBaseline when workspace is already clean (no false “changed while you were editing” on save).
+- Umbraco 18 resource lookup via `IContentServiceBase<T>.GetById(Guid)` (avoids MissingMethodException).
+- Display-name/revision resolvers keep `IContentServiceBase<T>` fields so hub `SetCurrentResource` cannot bind the removed `IContentService.GetById(Guid)`.
+- Central resource presence index + `requestOpenTeamPulse({ resourceKey })` for filtered Team Pulse (future tree-ready).
+- Live Content/Media **tree** presence indicators deferred: no stable public U17+U18 decoration API without replacing official `treeItem` or DOM patching (see ARCHITECTURE.md).
+- COL-06 session-scoped Conflict Guard with opaque `ResourceRevision` tokens.
+- `IConflictDetectionService` + Umbraco `VersionId` revision resolver (content/media).
+- Conflict states `None` / `RemoteChangeAvailable` / `ConflictRisk`; baseline captured on resource entry.
+- COL-05 change events evaluate conflict for all same-resource sessions (including actor other tabs).
+- Explicit `RefreshBaseline` hub method; dismiss UI does not clear stale baseline.
+- Persistent conflict warning UX; no hard locking / default save cancellation / DOM save interception.
+- COL-05 ephemeral content/media save and content publish change notifications.
+- `IChangeNotificationService` with resource-scoped delivery, actor exclusion, and Saved/Published coalescing.
+- Umbraco post-success notification handlers; server-resolved actors; no client spoof endpoints.
+- Frontend change peek with cross-tab EventId dedupe (no auto-reload).
+- COL-04 per-session editing awareness (`Viewing` / `Editing` / `UnsavedChanges`).
+- `IEditingAwarenessService` with strongest-state user aggregation and bounded realtime events.
+- Frontend editing context using supported Umbraco dirty-state APIs; non-blocking same-resource warning.
+- COL-03 resource-scoped presence for content/media GUID identities.
+- Per-session `CurrentResource` with multi-tab independence and user-level aggregation.
+- `IResourcePresenceService`, resource resolver validation, and scoped realtime enter/leave events.
+- Workspace-context frontend tracker and minimal header location labels.
+- COL-02 authenticated ephemeral user presence (`Online` / `Away` / `Offline`).
+- `InMemoryPresenceStore` + `PresenceService` with multi-tab session aggregation.
+- Bounded presence heartbeat, injectable `TimeProvider`, and background stale-session cleanup.
+- Initial presence snapshot and meaningful `PresenceChanged` broadcasts only.
+- Header app online collaborator count with a minimal development presence list.
+- COL-01 authenticated SignalR realtime runtime behind `ICollaborationRealtimeTransport`.
+- `CollaborationHub` at `/umbraco/collaborationHub` with `BackOfficeAccess` authorization.
+- Server-derived Umbraco user identity; client-claimed identifiers are ignored.
+- Bounded transport ping/ack contracts and connection lifecycle tracking.
+- Backoffice realtime client with start/stop/reconnect and duplicate-init protection.
+
+### Compatibility
+
+- Targets Umbraco 17.x and 18.x (`[17.0.0,19.0.0)`).
+
+## 0.1.0-col00 - 2026-08-25
+
+### Added
+
+- COL-00 dual-version package foundation for Umbraco 17.x and 18.x.
+- Domain models for collaboration resources, sessions, and presence.
+- Minimal service contracts for presence, sessions, resource resolution, and realtime transport abstraction.
+- Umbraco composer registration with null foundation implementations.
+- Backoffice header app proof extension (`👥 Collaboration`).
+- Unit, architecture, integration, and Umbraco 17/18 compatibility test projects.
+- NuGet packaging, marketplace metadata, and documentation source of truth.
+
+### Compatibility
+
+- Targets Umbraco 17.x and 18.x (`[17.0.0,19.0.0)`).

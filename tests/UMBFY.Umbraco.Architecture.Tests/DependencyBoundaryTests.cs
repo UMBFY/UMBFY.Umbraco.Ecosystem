@@ -1,4 +1,5 @@
 using NetArchTest.Rules;
+using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.Core;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
@@ -11,12 +12,18 @@ public sealed class DependencyBoundaryTests
     [Fact]
     public void Extensions_MustNotDependOnWebOrCore()
     {
-        TestResult result = Types.InAssembly(typeof(MediaOrderConstants).Assembly)
+        TestResult mediaOrder = Types.InAssembly(typeof(MediaOrderConstants).Assembly)
             .ShouldNot()
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
-        Assert.True(result.IsSuccessful, Format(result));
+        TestResult collaboration = Types.InAssembly(typeof(CollaborationConstants).Assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
+            .GetResult();
+
+        Assert.True(mediaOrder.IsSuccessful, Format(mediaOrder));
+        Assert.True(collaboration.IsSuccessful, Format(collaboration));
     }
 
     [Fact]
@@ -52,7 +59,7 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
-    public void Web_ReferencesCoreSharedAndMediaOrder()
+    public void Web_ReferencesCoreSharedAndExtensions()
     {
         string[] referenced = typeof(Program).Assembly.GetReferencedAssemblies()
             .Select(name => name.Name)
@@ -63,6 +70,7 @@ public sealed class DependencyBoundaryTests
         Assert.Contains("UMBFY.Umbraco.Core", referenced);
         Assert.Contains("UMBFY.Umbraco.Shared", referenced);
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
+        Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
     }
 
     [Fact]
@@ -75,6 +83,18 @@ public sealed class DependencyBoundaryTests
             .ToArray();
 
         Assert.DoesNotContain(referenced, name => name != "UMBFY.Umbraco.Shared");
+    }
+
+    [Fact]
+    public void Collaboration_DoesNotReferenceOtherExtensionAssemblies()
+    {
+        string[] referenced = typeof(CollaborationConstants).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal)
+                           && name != "UMBFY.Umbraco.Collaboration")
+            .ToArray();
+
+        Assert.Empty(referenced);
     }
 
     private static string Format(TestResult result)

@@ -6,7 +6,7 @@
 
 | Layer | Path | Role |
 | --- | --- | --- |
-| Validation host | `src/Platform/UMBFY.Umbraco.Web` | Real Umbraco 18 site used to exercise packages together |
+| Validation host | `src/Platform/UMBFY.Umbraco.Web` | Real Umbraco site used to exercise packages together (18 by default; 17 via `-p:UmbracoChannel=17`) |
 | Host logic | `src/Platform/UMBFY.Umbraco.Core` | Host-only business logic (packages must not depend on this) |
 | Shared helpers | `src/Shared` | Small shared .NET / TypeScript helpers used by more than one package |
 | Extensions | `src/Extensions/<Name>` | Independently packable Razor Class Library packages |

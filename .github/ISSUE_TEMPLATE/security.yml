@@ -1,0 +1,44 @@
+name: Security
+description: Security or privacy concern for Collaboration (no secrets)
+title: "[security] "
+labels: ["security", "collaboration"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do **not** paste Redis connection strings, API keys, tokens, emails, or personal data.
+  - type: input
+    id: package-version
+    attributes:
+      label: Package version
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suspected severity
+      options:
+        - Low
+        - Medium
+        - High
+        - Critical
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary (no secrets)
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: High-level reproduction
+    validations:
+      required: true

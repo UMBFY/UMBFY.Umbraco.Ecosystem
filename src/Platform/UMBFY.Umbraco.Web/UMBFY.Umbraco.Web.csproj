@@ -28,6 +28,14 @@
     <ProjectReference Include="..\UMBFY.Umbraco.Core\UMBFY.Umbraco.Core.csproj" />
     <ProjectReference Include="..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
     <ProjectReference Include="..\..\Extensions\MediaOrder\UMBFY.Umbraco.MediaOrder\UMBFY.Umbraco.MediaOrder.csproj" />
+    <ProjectReference Include="..\..\Extensions\Collaboration\UMBFY.Umbraco.Collaboration\UMBFY.Umbraco.Collaboration.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>UmbracoChannel</_Parameter1>
+      <_Parameter2>$(UmbracoChannel)</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>

@@ -35,7 +35,8 @@ try {
         $meta = $spec.package.metadata
         if ($meta.id -ne "UMBFY.Umbraco.$Name") { $failures.Add("Package id is '$($meta.id)'") }
         if ([string]::IsNullOrWhiteSpace($meta.authors) -or $meta.authors -notmatch 'UMBFY') { $failures.Add('Authors must include UMBFY') }
-        if ($meta.authors -notmatch 'krishparmar') { $failures.Add('Authors must include krishparmar') }
+        # Collaboration brand author is UMBFY only; other packages still require krishparmar + UMBFY.
+        if ($Name -ne 'Collaboration' -and $meta.authors -notmatch 'krishparmar') { $failures.Add('Authors must include krishparmar') }
         if (-not $meta.repository.url) { $failures.Add('Repository URL missing') }
         if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
         if (-not $meta.readme) { $failures.Add('README missing from package metadata') }
@@ -73,6 +74,24 @@ try {
     $js = Get-ChildItem $extract -Filter '*.js' -Recurse | Where-Object { $_.Name -like 'umbfy-*.js' }
     if (-not $js) {
         $failures.Add('Compiled JS entry point missing')
+    }
+
+    if ($Name -eq 'Collaboration') {
+        $maps = @(Get-ChildItem $extract -Recurse -Filter '*.map' -ErrorAction SilentlyContinue)
+        if ($maps.Count -gt 0) {
+            $failures.Add("Collaboration package must not include source maps ($($maps.Count) found)")
+        }
+        if (-not (Get-ChildItem $extract -Filter 'icon.png' -Recurse | Select-Object -First 1)) {
+            $failures.Add('Collaboration PackageIcon (icon.png) missing from nupkg')
+        }
+        $forbidden = @(Get-ChildItem $extract -Recurse -File | Where-Object {
+                $_.FullName -match '[\\/](bin|obj|tests?|node_modules)[\\/]' -or
+                $_.Name -match '\.(cs|ts|tsx|pdb)$' -or
+                $_.Name -eq '.env'
+            })
+        foreach ($bad in $forbidden) {
+            $failures.Add("Collaboration forbidden entry: $($bad.FullName.Substring($extract.Length))")
+        }
     }
 
     if ($failures.Count -gt 0) {

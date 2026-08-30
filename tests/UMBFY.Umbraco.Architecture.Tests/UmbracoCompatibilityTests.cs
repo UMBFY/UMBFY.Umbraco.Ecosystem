@@ -13,10 +13,13 @@ public sealed class UmbracoCompatibilityTests
             .Elements()
             .Where(element => element.Name.LocalName == "PropertyGroup")
             .SelectMany(group => group.Elements())
-            .Where(element => element.Name.LocalName is "UmbracoHostVersion" or "UmbracoPackageMinVersion" or "UmbracoPackageMaxExclusiveVersion")
+            .Where(element => element.Name.LocalName is "UmbracoChannel" or "Umbraco17HostVersion" or "Umbraco18HostVersion"
+                or "UmbracoPackageMinVersion" or "UmbracoPackageMaxExclusiveVersion")
             .ToDictionary(element => element.Name.LocalName, element => element.Value.Trim(), StringComparer.Ordinal);
 
-        Assert.Equal("18.1.1", properties["UmbracoHostVersion"]);
+        Assert.Equal("18", properties["UmbracoChannel"]);
+        Assert.Equal("17.6.2", properties["Umbraco17HostVersion"]);
+        Assert.Equal("18.1.1", properties["Umbraco18HostVersion"]);
         Assert.Equal("17.0.0", properties["UmbracoPackageMinVersion"]);
         Assert.Equal("19.0.0", properties["UmbracoPackageMaxExclusiveVersion"]);
     }

@@ -1,0 +1,84 @@
+export const HEADER_APP_ALIAS = "UMBFY.Collaboration.HeaderApp";
+export const HEADER_APP_WEIGHT = 850;
+
+export const manifests: Array<UmbExtensionManifest> = [
+  {
+    type: "headerApp",
+    alias: HEADER_APP_ALIAS,
+    name: "UMBFY Collaboration",
+    element: () => import("./components/collaboration-header-app.element.js"),
+    weight: HEADER_APP_WEIGHT,
+  },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.ResourceWorkspaceContext.Document",
+    name: "UMBFY Collaboration Document Resource Presence",
+    api: () => import("./services/collaboration-resource-context.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "document",
+      },
+    ],
+  },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.ResourceWorkspaceContext.Media",
+    name: "UMBFY Collaboration Media Resource Presence",
+    api: () => import("./services/collaboration-resource-context.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "media",
+      },
+    ],
+  },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.EditingWorkspaceContext.Document",
+    name: "UMBFY Collaboration Document Editing Awareness",
+    api: () => import("./services/collaboration-editing-context.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "document",
+      },
+    ],
+  },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.EditingWorkspaceContext.Media",
+    name: "UMBFY Collaboration Media Editing Awareness",
+    api: () => import("./services/collaboration-editing-context.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "media",
+      },
+    ],
+  },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.ConflictWorkspaceContext.Document",
+    name: "UMBFY Collaboration Document Conflict Guard",
+    api: () => import("./services/collaboration-conflict.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "document",
+      },
+    ],
+  },
+  {
+    type: "workspaceContext",
+    alias: "UMBFY.Collaboration.ConflictWorkspaceContext.Media",
+    name: "UMBFY Collaboration Media Conflict Guard",
+    api: () => import("./services/collaboration-conflict.service.js"),
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceEntityType",
+        match: "media",
+      },
+    ],
+  },
+];

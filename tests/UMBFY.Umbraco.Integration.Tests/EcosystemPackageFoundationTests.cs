@@ -1,4 +1,6 @@
 using System.Text.Json;
+using UMBFY.Umbraco.Collaboration;
+using UMBFY.Umbraco.Collaboration.Composers;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.MediaOrder.Composers;
 using Umbraco.Cms.Core.Composing;
@@ -19,11 +21,24 @@ public sealed class EcosystemPackageFoundationTests
     }
 
     [Fact]
-    public void WebHost_LoadsMediaOrderAssembly()
+    public void CollaborationComposer_IsDiscoverableFromThePackageAssembly()
     {
-        Assert.Contains(
-            typeof(Program).Assembly.GetReferencedAssemblies(),
-            name => name.Name == "UMBFY.Umbraco.MediaOrder");
+        Type[] composers = typeof(CollaborationComposer).Assembly.GetTypes()
+            .Where(type => typeof(IComposer).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false })
+            .ToArray();
+
+        Assert.Contains(typeof(CollaborationComposer), composers);
+    }
+
+    [Fact]
+    public void WebHost_LoadsExtensionAssemblies()
+    {
+        string[] referenced = typeof(Program).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .ToArray();
+
+        Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
+        Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
     }
 
     [Fact]
@@ -36,14 +51,22 @@ public sealed class EcosystemPackageFoundationTests
     }
 
     [Fact]
-    public void MediaOrderPackageJson_UsesRequiredStaticAssetPath()
+    public void CollaborationMarketplaceMetadata_MatchesPackageIdentity()
+    {
+        string path = Path.Combine(RepoRoot.Find(), "src", "Extensions", "Collaboration", "umbraco-marketplace.json");
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(CollaborationConstants.PackageTitle, document.RootElement.GetProperty("Title").GetString());
+    }
+
+    [Fact]
+    public void CollaborationPackageJson_UsesRequiredStaticAssetPath()
     {
         string path = Path.Combine(
             RepoRoot.Find(),
             "src",
             "Extensions",
-            "MediaOrder",
-            "UMBFY.Umbraco.MediaOrder",
+            "Collaboration",
+            "UMBFY.Umbraco.Collaboration",
             "Client",
             "public",
             "umbraco-package.json");
@@ -51,8 +74,8 @@ public sealed class EcosystemPackageFoundationTests
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
         JsonElement bundle = document.RootElement.GetProperty("extensions")[0];
         Assert.Equal("bundle", bundle.GetProperty("type").GetString());
-        Assert.Equal("/App_Plugins/UMBFY.MediaOrder/umbfy-media-order.js", bundle.GetProperty("js").GetString());
-        Assert.Equal(MediaOrderConstants.PackageId, document.RootElement.GetProperty("id").GetString());
+        Assert.Equal("/App_Plugins/UMBFY.Collaboration/umbfy-collaboration.js", bundle.GetProperty("js").GetString());
+        Assert.Equal(CollaborationConstants.PackageId, document.RootElement.GetProperty("id").GetString());
     }
 }
 
