@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [string]$Name
+    [string]$Name,
+
+    [Parameter()]
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,13 +13,28 @@ Set-StrictMode -Version Latest
 
 $repo = Get-RepoRoot
 $output = Join-Path $repo "artifacts/packages/$Name"
-$nupkg = Get-ChildItem $output -Filter "UMBFY.Umbraco.$Name*.nupkg" -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
+$expectedPackageId = "UMBFY.Umbraco.$Name"
 
-if (-not $nupkg) {
-    throw "No package found for $Name in $output"
+if ($Version) {
+    $expectedName = "$expectedPackageId.$Version.nupkg"
+    $exact = Join-Path $output $expectedName
+    if (-not (Test-Path -LiteralPath $exact)) {
+        throw "Exact package not found: $exact"
+    }
+    $nupkg = Get-Item -LiteralPath $exact
+}
+else {
+    $candidates = @(Get-ChildItem $output -Filter "$expectedPackageId*.nupkg" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' })
+
+    if ($candidates.Count -eq 0) {
+        throw "No package found for $Name in $output"
+    }
+    if ($candidates.Count -ne 1) {
+        $names = ($candidates | ForEach-Object { $_.Name }) -join ', '
+        throw "Expected exactly one primary nupkg for $Name when -Version is omitted, found $($candidates.Count): $names"
+    }
+    $nupkg = $candidates[0]
 }
 
 $extract = Join-Path ([System.IO.Path]::GetTempPath()) ("umbfy-nupkg-" + [Guid]::NewGuid().ToString('n'))
@@ -33,7 +51,10 @@ try {
     else {
         [xml]$spec = Get-Content $nuspec.FullName
         $meta = $spec.package.metadata
-        if ($meta.id -ne "UMBFY.Umbraco.$Name") { $failures.Add("Package id is '$($meta.id)'") }
+        if ($meta.id -ne $expectedPackageId) { $failures.Add("Package id is '$($meta.id)'") }
+        if ($Version -and $meta.version -ne $Version) {
+            $failures.Add("Package version is '$($meta.version)', expected '$Version'")
+        }
         if ([string]::IsNullOrWhiteSpace($meta.authors) -or $meta.authors -notmatch 'UMBFY') { $failures.Add('Authors must include UMBFY') }
         # Collaboration brand author is UMBFY only; other packages still require krishparmar + UMBFY.
         if ($Name -ne 'Collaboration' -and $meta.authors -notmatch 'krishparmar') { $failures.Add('Authors must include krishparmar') }
@@ -64,7 +85,7 @@ try {
     }
     else {
         $json = Get-Content $packageJson.FullName -Raw | ConvertFrom-Json
-        if ($json.id -ne "UMBFY.Umbraco.$Name") { $failures.Add('umbraco-package.json id mismatch') }
+        if ($json.id -ne $expectedPackageId) { $failures.Add('umbraco-package.json id mismatch') }
         $entry = $json.extensions[0]
         $jsPath = $entry.js
         if ([string]::IsNullOrWhiteSpace($jsPath)) { $jsPath = $entry.js }

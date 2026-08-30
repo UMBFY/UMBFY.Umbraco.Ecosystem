@@ -37,6 +37,10 @@ if ($tests.Count -gt 0) {
 }
 
 $output = Join-Path $repo "artifacts/packages/$Name"
+# Always start from a clean package output so stale nupkgs cannot be selected or published.
+if (Test-Path $output) {
+    Remove-Item -LiteralPath $output -Recurse -Force
+}
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
 $packArgs = @('pack', $project.FullName, '-c', 'Release', '--no-build', '-o', $output)
@@ -45,17 +49,28 @@ if ($Version) {
 }
 Invoke-Native -FilePath 'dotnet' -ArgumentList $packArgs -WorkingDirectory $repo
 
-$nupkg = Get-ChildItem $output -Filter '*.nupkg' |
-    Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
+$primary = @(Get-ChildItem $output -Filter '*.nupkg' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' })
 
-if (-not $nupkg) {
-    throw "No nupkg was produced for $Name."
+if ($primary.Count -eq 0) {
+    throw "No primary nupkg was produced for $Name in $output."
+}
+if ($primary.Count -ne 1) {
+    $names = ($primary | ForEach-Object { $_.Name }) -join ', '
+    throw "Expected exactly one primary nupkg for $Name, found $($primary.Count): $names"
 }
 
-if ($Version -and $nupkg.Name -notlike "*$Version*") {
-    throw "Expected package version '$Version' but got '$($nupkg.Name)'."
+$nupkg = $primary[0]
+$expectedPackageId = "UMBFY.Umbraco.$Name"
+
+if ($Version) {
+    $expectedName = "$expectedPackageId.$Version.nupkg"
+    if ($nupkg.Name -ne $expectedName) {
+        throw "Expected package file '$expectedName' but got '$($nupkg.Name)'."
+    }
+}
+elseif ($nupkg.Name -notlike "$expectedPackageId.*.nupkg") {
+    throw "Expected package id prefix '$expectedPackageId' but got '$($nupkg.Name)'."
 }
 
 Write-Host "PACKAGE: $($nupkg.FullName)"
