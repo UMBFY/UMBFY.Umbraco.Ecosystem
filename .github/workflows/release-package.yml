@@ -2,8 +2,11 @@ name: Release Package
 
 # Publishes an extension NuGet package to nuget.org when a package-scoped tag is pushed.
 # Auth: NuGet Trusted Publishing (GitHub OIDC → short-lived API key). No NUGET_API_KEY secret.
-# Tag format: <Extension>/v<MAJOR>.<MINOR>.<PATCH>
-# Example: MediaOrder/v0.1.0
+#
+# Canonical tag format: <Extension>/v<MAJOR>.<MINOR>.<PATCH>[ -<pre-release> ]
+# Examples: MediaOrder/v0.1.0 | Collaboration/v1.0.0 | Collaboration/v1.1.0-rc.1 | ContentGuard/v1.0.0
+#
+# Do not use legacy shapes such as collaboration-v1.0.0 — recreate as Collaboration/v1.0.0.
 on:
   push:
     tags:
@@ -12,6 +15,11 @@ on:
 permissions:
   contents: write
   id-token: write
+
+env:
+  # nuget.org profile username for Trusted Publishing login (not an API key).
+  # Override via repository variable NUGET_USERNAME when needed.
+  NUGET_ORG_USERNAME: krishparmar
 
 jobs:
   release:
@@ -23,35 +31,111 @@ jobs:
         id: tag
         shell: bash
         run: |
+          set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^([A-Za-z0-9._-]+)/v([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?)$ ]]; then
-            echo "Tag '$TAG' must match <Extension>/vX.Y.Z"
+
+          # Reject malformed tags (including legacy collaboration-v1.0.0).
+          if [[ ! "$TAG" =~ ^([A-Za-z][A-Za-z0-9._-]*)/v([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?)$ ]]; then
+            echo "Tag '$TAG' must match <Extension>/vX.Y.Z (optional SemVer pre-release suffix)."
+            echo "Example: Collaboration/v1.0.0"
             exit 1
           fi
 
           NAME="${BASH_REMATCH[1]}"
           VERSION="${BASH_REMATCH[2]}"
-          PACKAGE_ID="UMBFY.Umbraco.${NAME}"
+          EXPECTED_PACKAGE_ID="UMBFY.Umbraco.${NAME}"
+          EXTENSION_DIR="src/Extensions/${NAME}"
 
-          if [[ ! -d "src/Extensions/${NAME}" ]]; then
-            echo "Extension folder src/Extensions/${NAME} was not found."
+          if [[ ! -d "$EXTENSION_DIR" ]]; then
+            echo "Extension folder ${EXTENSION_DIR} was not found."
             exit 1
           fi
 
-          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "package_id=${PACKAGE_ID}" >> "$GITHUB_OUTPUT"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Releasing ${PACKAGE_ID} ${VERSION} from tag ${TAG}"
+          mapfile -t PROJECTS < <(find "$EXTENSION_DIR" -type f -name "UMBFY.Umbraco.${NAME}.csproj" ! -path '*/tests/*' ! -path '*/Tests/*' | sort)
+          if [[ ${#PROJECTS[@]} -ne 1 ]]; then
+            echo "Expected exactly one packable project UMBFY.Umbraco.${NAME}.csproj under ${EXTENSION_DIR}, found ${#PROJECTS[@]}."
+            exit 1
+          fi
+          PROJECT_PATH="${PROJECTS[0]}"
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
+          # Pre-release when SemVer has a hyphen suffix (e.g. 1.0.0-rc.1).
+          IS_PRERELEASE=false
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE=true
+          fi
+
+          {
+            echo "name=${NAME}"
+            echo "version=${VERSION}"
+            echo "package_id=${EXPECTED_PACKAGE_ID}"
+            echo "tag=${TAG}"
+            echo "project_path=${PROJECT_PATH}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "nupkg_name=${EXPECTED_PACKAGE_ID}.${VERSION}.nupkg"
+            echo "snupkg_name=${EXPECTED_PACKAGE_ID}.${VERSION}.snupkg"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Parsed tag ${TAG} → ${EXPECTED_PACKAGE_ID} ${VERSION} (project: ${PROJECT_PATH}, prerelease: ${IS_PRERELEASE})"
 
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+
+      - name: Verify extension package metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          NAME='${{ steps.tag.outputs.name }}'
+          VERSION='${{ steps.tag.outputs.version }}'
+          EXPECTED_PACKAGE_ID='${{ steps.tag.outputs.package_id }}'
+          PROJECT_PATH='${{ steps.tag.outputs.project_path }}'
+
+          # Fail closed: PackageId / IsPackable must match convention; tag is version authority.
+          PACKAGE_ID=$(dotnet msbuild "$PROJECT_PATH" -getProperty:PackageId -nologo -v:q | tr -d '\r' | tail -n 1)
+          IS_PACKABLE=$(dotnet msbuild "$PROJECT_PATH" -getProperty:IsPackable -nologo -v:q | tr -d '\r' | tail -n 1)
+          DECLARED_VERSION=$(dotnet msbuild "$PROJECT_PATH" -getProperty:Version -nologo -v:q | tr -d '\r' | tail -n 1)
+
+          if [[ -z "$PACKAGE_ID" || "$PACKAGE_ID" == *"error"* ]]; then
+            echo "Could not resolve PackageId from ${PROJECT_PATH}"
+            exit 1
+          fi
+          if [[ "$PACKAGE_ID" != "$EXPECTED_PACKAGE_ID" ]]; then
+            echo "PackageId mismatch: expected '${EXPECTED_PACKAGE_ID}', got '${PACKAGE_ID}'."
+            exit 1
+          fi
+          IS_PACKABLE_NORM="$(printf '%s' "$IS_PACKABLE" | tr '[:upper:]' '[:lower:]')"
+          if [[ "$IS_PACKABLE_NORM" != "true" ]]; then
+            echo "Project ${PROJECT_PATH} must have IsPackable=true (got '${IS_PACKABLE}')."
+            exit 1
+          fi
+
+          # Tag version is authoritative at pack time (-p:Version). Declared Version should match for releases;
+          # allow override when they differ but record it explicitly (MediaOrder historically shipped tag overrides).
+          if [[ -n "$DECLARED_VERSION" && "$DECLARED_VERSION" != "$VERSION" ]]; then
+            echo "::warning::csproj Version '${DECLARED_VERSION}' differs from tag version '${VERSION}'. Tag version will be used for this release."
+          fi
+
+          echo "package_id=${PACKAGE_ID}" >> "$GITHUB_OUTPUT"
+          echo "Verified PackageId=${PACKAGE_ID}, IsPackable=${IS_PACKABLE}, declared Version=${DECLARED_VERSION}, release Version=${VERSION}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Ensure npm >= 11
+        shell: bash
+        run: |
+          set -euo pipefail
+          CURRENT="$(npm -v)"
+          MAJOR="${CURRENT%%.*}"
+          if [[ "$MAJOR" -lt 11 ]]; then
+            echo "npm ${CURRENT} < 11; installing npm@11"
+            npm install -g npm@11
+          fi
+          echo "node $(node -v)"
+          echo "npm $(npm -v)"
 
       - name: Install dependencies
         run: npm ci
@@ -60,46 +144,147 @@ jobs:
         run: pwsh ./scripts/Pack-Extension.ps1 -Name ${{ steps.tag.outputs.name }} -Version ${{ steps.tag.outputs.version }}
 
       - name: Validate package
-        run: pwsh ./scripts/Validate-Package.ps1 -Name ${{ steps.tag.outputs.name }}
+        run: pwsh ./scripts/Validate-Package.ps1 -Name ${{ steps.tag.outputs.name }} -Version ${{ steps.tag.outputs.version }}
+
+      - name: Select exact package artifacts
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          NAME='${{ steps.tag.outputs.name }}'
+          VERSION='${{ steps.tag.outputs.version }}'
+          PACKAGE_ID='${{ steps.tag.outputs.package_id }}'
+          OUT="artifacts/packages/${NAME}"
+          EXPECTED_NUPKG="${PACKAGE_ID}.${VERSION}.nupkg"
+          EXPECTED_SNUPKG="${PACKAGE_ID}.${VERSION}.snupkg"
+          NUPKG_PATH="${OUT}/${EXPECTED_NUPKG}"
+          SNUPKG_PATH="${OUT}/${EXPECTED_SNUPKG}"
+
+          if [[ ! -d "$OUT" ]]; then
+            echo "Package output folder ${OUT} does not exist."
+            exit 1
+          fi
+
+          # Primary packages only (exclude .snupkg and *.symbols.nupkg).
+          mapfile -t PRIMARY < <(find "$OUT" -maxdepth 1 -type f -name '*.nupkg' ! -name '*.symbols.nupkg' | sort)
+          if [[ ${#PRIMARY[@]} -eq 0 ]]; then
+            echo "No primary nupkg found in ${OUT}."
+            exit 1
+          fi
+          if [[ ${#PRIMARY[@]} -ne 1 ]]; then
+            echo "Expected exactly one primary nupkg in ${OUT}, found ${#PRIMARY[@]}:"
+            printf '  %s\n' "${PRIMARY[@]}"
+            exit 1
+          fi
+          if [[ "$(basename "${PRIMARY[0]}")" != "$EXPECTED_NUPKG" ]]; then
+            echo "nupkg filename mismatch: expected '${EXPECTED_NUPKG}', got '$(basename "${PRIMARY[0]}")'."
+            exit 1
+          fi
+          if [[ ! -f "$NUPKG_PATH" ]]; then
+            echo "Exact nupkg missing: ${NUPKG_PATH}"
+            exit 1
+          fi
+
+          HAS_SNUPKG=false
+          if [[ -f "$SNUPKG_PATH" ]]; then
+            HAS_SNUPKG=true
+          fi
+
+          {
+            echo "nupkg=${NUPKG_PATH}"
+            echo "snupkg=${SNUPKG_PATH}"
+            echo "has_snupkg=${HAS_SNUPKG}"
+            echo "nupkg_name=${EXPECTED_NUPKG}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Selected primary package: ${NUPKG_PATH}"
+          if [[ "$HAS_SNUPKG" == "true" ]]; then
+            echo "Matching symbol package present: ${SNUPKG_PATH}"
+          else
+            echo "No matching .snupkg for this version (optional)."
+          fi
 
       - name: Upload nupkg artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.tag.outputs.package_id }}-${{ steps.tag.outputs.version }}
-          path: |
-            artifacts/packages/${{ steps.tag.outputs.name }}/*.nupkg
-            artifacts/packages/${{ steps.tag.outputs.name }}/*.snupkg
+          path: artifacts/packages/${{ steps.tag.outputs.name }}/
+
+      - name: Resolve release notes
+        id: notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          NAME='${{ steps.tag.outputs.name }}'
+          VERSION='${{ steps.tag.outputs.version }}'
+          NOTES="src/Extensions/${NAME}/docs/RELEASE-NOTES-v${VERSION}.md"
+          if [[ -f "$NOTES" ]]; then
+            echo "use_file=true" >> "$GITHUB_OUTPUT"
+            echo "path=${NOTES}" >> "$GITHUB_OUTPUT"
+            echo "Using package-specific release notes: ${NOTES}"
+          else
+            echo "use_file=false" >> "$GITHUB_OUTPUT"
+            echo "path=" >> "$GITHUB_OUTPUT"
+            echo "No package-specific release notes at ${NOTES}; will generate GitHub release notes."
+          fi
 
       # Exchange GitHub OIDC token for a temporary nuget.org API key (Trusted Publishing).
       - name: NuGet login (OIDC)
         uses: NuGet/login@v1
         id: nuget-login
         with:
-          # nuget.org profile username (not email). Policy owner may be the UMBFY org.
-          user: krishparmar
+          user: ${{ vars.NUGET_USERNAME || env.NUGET_ORG_USERNAME }}
 
       - name: Publish to nuget.org
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          NUPKG: ${{ steps.package.outputs.nupkg }}
+          EXPECTED_NAME: ${{ steps.package.outputs.nupkg_name }}
         run: |
+          set -euo pipefail
           if [ -z "$NUGET_API_KEY" ]; then
             echo "NuGet Trusted Publishing login did not return an API key."
-            echo "Confirm nuget.org Trusted Publishing policy for UMBFY/UMBFY.Umbraco.Ecosystem + workflow release-package.yml (user krishparmar)."
+            echo "Confirm nuget.org Trusted Publishing policy for UMBFY/UMBFY.Umbraco.Ecosystem + workflow release-package.yml (user ${{ env.NUGET_ORG_USERNAME }})."
             exit 1
           fi
-          NUPKG=$(ls artifacts/packages/${{ steps.tag.outputs.name }}/UMBFY.Umbraco.${{ steps.tag.outputs.name }}.*.nupkg | grep -v symbols | grep -v '\.snupkg$' | head -n 1)
-          echo "Pushing $NUPKG"
+          if [ ! -f "$NUPKG" ]; then
+            echo "Refusing to publish: exact nupkg missing at ${NUPKG}"
+            exit 1
+          fi
+          if [ "$(basename "$NUPKG")" != "$EXPECTED_NAME" ]; then
+            echo "Refusing to publish: basename '$(basename "$NUPKG")' != expected '${EXPECTED_NAME}'."
+            exit 1
+          fi
+
+          echo "Pre-publish checks PASS for ${NUPKG}"
+          echo "Pushing ${NUPKG}"
+          # When a matching .snupkg sits next to the nupkg, dotnet nuget push includes it automatically.
           dotnet nuget push "$NUPKG" \
             --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
+
+      - name: Stage GitHub Release assets
+        id: assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="${RUNNER_TEMP}/release-assets"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          cp -f "${{ steps.package.outputs.nupkg }}" "$STAGE/"
+          if [[ '${{ steps.package.outputs.has_snupkg }}' == 'true' ]]; then
+            cp -f "${{ steps.package.outputs.snupkg }}" "$STAGE/"
+          fi
+          echo "dir=${STAGE}" >> "$GITHUB_OUTPUT"
+          ls -la "$STAGE"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: ${{ steps.tag.outputs.package_id }} ${{ steps.tag.outputs.version }}
-          generate_release_notes: true
-          files: |
-            artifacts/packages/${{ steps.tag.outputs.name }}/*.nupkg
-            artifacts/packages/${{ steps.tag.outputs.name }}/*.snupkg
+          prerelease: ${{ steps.tag.outputs.is_prerelease == 'true' }}
+          body_path: ${{ steps.notes.outputs.use_file == 'true' && steps.notes.outputs.path || '' }}
+          generate_release_notes: ${{ steps.notes.outputs.use_file != 'true' }}
+          files: ${{ steps.assets.outputs.dir }}/*
