@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
     <ProjectReference Include="..\..\Extensions\MediaOrder\UMBFY.Umbraco.MediaOrder\UMBFY.Umbraco.MediaOrder.csproj" />
     <ProjectReference Include="..\..\Extensions\Collaboration\UMBFY.Umbraco.Collaboration\UMBFY.Umbraco.Collaboration.csproj" />
+    <ProjectReference Include="..\..\Extensions\ContentGuard\UMBFY.Umbraco.ContentGuard\UMBFY.Umbraco.ContentGuard.csproj" />
   </ItemGroup>
 
   <ItemGroup>

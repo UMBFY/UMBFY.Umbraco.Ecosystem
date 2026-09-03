@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+    <RootNamespace>UMBFY.Umbraco.ContentGuard</RootNamespace>
+    <AssemblyName>UMBFY.Umbraco.ContentGuard</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <Version>0.1.0</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <Company>UMBFY</Company>
+    <Authors>UMBFY</Authors>
+    <Copyright>Copyright © UMBFY</Copyright>
+    <PackageId>UMBFY.Umbraco.ContentGuard</PackageId>
+    <Title>UMBFY Content Guard for Umbraco</Title>
+    <Description>Know what depends on your content before you publish, change, unpublish, or delete it. Content Guard adds dependency tracking, safe delete, and publish guards to the Umbraco backoffice for Umbraco CMS 17.x and 18.x.</Description>
+    <PackageTags>umbraco;umbraco-marketplace;content-guard;dependencies;safe-delete;publish-guard;backoffice;umbraco-v17;umbraco-v18;UMBFY</PackageTags>
+    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentGuard</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageOutputPath>$(RepoRoot)artifacts/packages/ContentGuard/</PackageOutputPath>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ClientDir>$(MSBuildProjectDirectory)\Client</ClientDir>
+    <ClientOutDir>$(MSBuildProjectDirectory)\wwwroot\App_Plugins\UMBFY.ContentGuard</ClientOutDir>
+    <ClientEntryJs>$(ClientOutDir)\umbfy-content-guard.js</ClientEntryJs>
+    <SkipClientBuild Condition="'$(SkipClientBuild)' == ''">false</SkipClientBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Cms.Core" />
+    <PackageReference Include="Umbraco.Cms.Infrastructure" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Remove="Client\**" />
+    <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" Pack="false" />
+    <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />
+    <ClientBuildInput Include="$(ClientDir)\src\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\public\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\package.json" />
+    <ClientBuildInput Include="$(ClientDir)\tsconfig.json" />
+    <ClientBuildInput Include="$(ClientDir)\vite.config.ts" />
+  </ItemGroup>
+
+  <Target Name="RestoreContentGuardNpm"
+          BeforeTargets="BuildContentGuardClient"
+          Condition="'$(SkipClientBuild)' != 'true' And !Exists('$(RepoRoot)node_modules')">
+    <Message Importance="high" Text="UMBFY.ContentGuard: restoring npm dependencies..." />
+    <Exec Command="npm ci" WorkingDirectory="$(RepoRoot)" />
+  </Target>
+
+  <Target Name="BuildContentGuardClient"
+          BeforeTargets="ResolveStaticWebAssetsConfiguration;AssignTargetPaths;PrepareForBuild"
+          Condition="'$(SkipClientBuild)' != 'true'"
+          Inputs="@(ClientBuildInput)"
+          Outputs="$(ClientEntryJs)">
+    <Message Importance="high" Text="UMBFY.ContentGuard: building App_Plugins into wwwroot..." />
+    <MakeDir Directories="$(ClientOutDir)" Condition="!Exists('$(ClientOutDir)')" />
+    <Exec Command="npm run build --workspace @umbfy/umbraco-content-guard" WorkingDirectory="$(RepoRoot)" />
+    <Error Text="Client build did not produce $(ClientEntryJs)." Condition="!Exists('$(ClientEntryJs)')" />
+  </Target>
+</Project>
