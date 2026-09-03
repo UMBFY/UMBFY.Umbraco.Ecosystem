@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.ContentGuard.Configuration;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 
@@ -15,5 +17,14 @@ public sealed class ContentGuardComposer : IComposer
             .ValidateOnStart();
 
         builder.Services.AddSingleton<IContentGuardModule, ContentGuardModule>();
+
+        builder.Services.AddSingleton<TraversalLimits>();
+        builder.Services.AddSingleton<IContentDependencyScanner, ContentPickerScanner>();
+        builder.Services.AddSingleton<IContentDependencyScanner, MultiNodeTreePickerScanner>();
+        builder.Services.AddSingleton<IContentDependencyScanner, MediaPickerScanner>();
+        builder.Services.AddSingleton<IContentDependencyScanner, BlockListScanner>();
+        builder.Services.AddSingleton<IContentDependencyScanner, BlockGridScanner>();
+        builder.Services.AddSingleton<IContentDependencyScanner, RichTextScanner>();
+        builder.Services.AddSingleton<IDependencyEngine, DependencyEngine>();
     }
 }

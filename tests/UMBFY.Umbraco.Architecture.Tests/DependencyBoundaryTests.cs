@@ -1,5 +1,6 @@
 using NetArchTest.Rules;
 using UMBFY.Umbraco.Collaboration;
+using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.Core;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
@@ -22,8 +23,14 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
+        TestResult contentGuard = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
+            .GetResult();
+
         Assert.True(mediaOrder.IsSuccessful, Format(mediaOrder));
         Assert.True(collaboration.IsSuccessful, Format(collaboration));
+        Assert.True(contentGuard.IsSuccessful, Format(contentGuard));
     }
 
     [Fact]
@@ -34,7 +41,8 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny(
                 "UMBFY.Umbraco.Web",
                 "UMBFY.Umbraco.Core",
-                "UMBFY.Umbraco.MediaOrder")
+                "UMBFY.Umbraco.MediaOrder",
+                "UMBFY.Umbraco.ContentGuard")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
@@ -71,6 +79,7 @@ public sealed class DependencyBoundaryTests
         Assert.Contains("UMBFY.Umbraco.Shared", referenced);
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
+        Assert.Contains("UMBFY.Umbraco.ContentGuard", referenced);
     }
 
     [Fact]
@@ -83,6 +92,50 @@ public sealed class DependencyBoundaryTests
             .ToArray();
 
         Assert.DoesNotContain(referenced, name => name != "UMBFY.Umbraco.Shared");
+    }
+
+    [Fact]
+    public void ContentGuard_DoesNotReferenceOtherExtensionAssemblies()
+    {
+        string[] referenced = typeof(ContentGuardConstants).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal)
+                           && name != "UMBFY.Umbraco.ContentGuard")
+            .ToArray();
+
+        Assert.Empty(referenced);
+    }
+
+    [Fact]
+    public void ContentGuard_DomainModel_DoesNotDependOnBackofficeOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.ContentGuard.Dependencies.Model")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "Umbraco.Cms.Infrastructure",
+                "Umbraco.Cms.Web.Common",
+                "UMBFY.Umbraco.Web")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void ContentGuard_Engine_DoesNotDependOnPersistenceOrIndexing()
+    {
+        TestResult result = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.ContentGuard.Dependencies.Engine")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "Umbraco.Cms.Infrastructure.Persistence",
+                "Umbraco.Cms.Infrastructure.Examine",
+                "Microsoft.EntityFrameworkCore")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
     }
 
     [Fact]

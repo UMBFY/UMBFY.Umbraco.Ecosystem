@@ -1,4 +1,6 @@
 using UMBFY.Umbraco.ContentGuard.Composers;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using Umbraco.Cms.Core.Composing;
 using Xunit;
 
@@ -19,5 +21,23 @@ public sealed class Umbraco17CompatibilityTests
     {
         Assert.True(typeof(ContentGuardComposer).IsSealed);
         Assert.Contains(typeof(IComposer), typeof(ContentGuardComposer).GetInterfaces());
+    }
+
+    [Fact]
+    public void DependencyEngine_IsSealed()
+    {
+        Assert.True(typeof(DependencyEngine).IsSealed);
+        Assert.Contains(typeof(IDependencyEngine), typeof(DependencyEngine).GetInterfaces());
+    }
+
+    [Fact]
+    public void BuiltInScanners_AreSealed()
+    {
+        Assert.True(typeof(ContentPickerScanner).IsSealed);
+        Assert.True(typeof(MultiNodeTreePickerScanner).IsSealed);
+        Assert.True(typeof(MediaPickerScanner).IsSealed);
+        Assert.True(typeof(BlockListScanner).IsSealed);
+        Assert.True(typeof(BlockGridScanner).IsSealed);
+        Assert.True(typeof(RichTextScanner).IsSealed);
     }
 }
