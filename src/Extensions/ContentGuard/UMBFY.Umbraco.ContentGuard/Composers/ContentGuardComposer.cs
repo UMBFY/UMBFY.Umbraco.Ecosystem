@@ -19,6 +19,7 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IContentGuardModule, ContentGuardModule>();
 
         builder.Services.AddSingleton<TraversalLimits>();
+        builder.Services.AddSingleton<IElementPropertySchema, UmbracoElementPropertySchema>();
         builder.Services.AddSingleton<IContentDependencyScanner, ContentPickerScanner>();
         builder.Services.AddSingleton<IContentDependencyScanner, MultiNodeTreePickerScanner>();
         builder.Services.AddSingleton<IContentDependencyScanner, MediaPickerScanner>();

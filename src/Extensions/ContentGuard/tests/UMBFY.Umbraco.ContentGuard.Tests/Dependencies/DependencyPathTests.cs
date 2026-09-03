@@ -24,7 +24,7 @@ public sealed class DependencyPathTests
     {
         var path = DependencyPath.Empty
             .Append("blocks")
-            .Append(new DependencyPathSegment("hero", index: 0))
+            .Append(new DependencyPathSegment("hero", Index: 0))
             .Append("cta");
 
         Assert.Equal("blocks.hero[0].cta", path.ToString());

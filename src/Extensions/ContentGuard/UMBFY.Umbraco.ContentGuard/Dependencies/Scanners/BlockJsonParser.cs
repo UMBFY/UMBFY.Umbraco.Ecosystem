@@ -3,7 +3,7 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 
 namespace UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 
-internal static class BlockJsonParser
+public static class BlockJsonParser
 {
     /// <summary>
     /// Parses Umbraco's block value JSON format (shared between BlockList and BlockGrid).
@@ -52,7 +52,7 @@ internal static class BlockJsonParser
                 continue;
             }
 
-            var elementPath = basePath.Append(new DependencyPathSegment(contentTypeAlias, index: index));
+            var elementPath = basePath.Append(new DependencyPathSegment(contentTypeAlias, Index: index));
             var propertyValues = ExtractPropertyValues(item);
 
             if (propertyValues.Count > 0)

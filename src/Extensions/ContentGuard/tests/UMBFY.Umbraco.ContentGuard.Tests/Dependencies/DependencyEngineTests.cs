@@ -16,7 +16,7 @@ public sealed class DependencyEngineTests
     private static readonly Guid MediaTarget = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
 
     private static DependencyEngine CreateEngine(
-        FakeContentTypeService? contentTypeService = null,
+        TestElementPropertySchema? schema = null,
         TraversalLimits? limits = null,
         params IContentDependencyScanner[] extraScanners)
     {
@@ -33,19 +33,28 @@ public sealed class DependencyEngineTests
 
         return new DependencyEngine(
             scanners,
-            contentTypeService ?? new FakeContentTypeService(),
+            schema ?? new TestElementPropertySchema(),
             NullLogger<DependencyEngine>.Instance,
             limits);
     }
+
+    private static DependencyScanRequest Request(params DependencyScanProperty[] properties) =>
+        new(SourceKey, properties);
+
+    private static DependencyScanProperty Property(
+        string alias,
+        string editorAlias,
+        object? value,
+        string? culture = null,
+        bool variesByCulture = false) =>
+        new(alias, editorAlias, [new DependencyScanValue(culture, value)], variesByCulture);
 
     [Fact]
     public void NoDependencyProperties_ReturnsEmptyResult()
     {
         var engine = CreateEngine();
-        var content = new FakeContent(SourceKey)
-            .WithProperty("title", "Umbraco.TextBox", "Hello World");
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(Request(
+            Property("title", "Umbraco.TextBox", "Hello World")));
 
         Assert.Empty(result.Dependencies);
         Assert.False(result.Truncated);
@@ -56,10 +65,8 @@ public sealed class DependencyEngineTests
     public void ContentPicker_ReturnsOneDependency()
     {
         var engine = CreateEngine();
-        var content = new FakeContent(SourceKey)
-            .WithProperty("linkedPage", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString());
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(Request(
+            Property("linkedPage", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString())));
 
         Assert.Single(result.Dependencies);
         var dep = result.Dependencies[0];
@@ -74,13 +81,10 @@ public sealed class DependencyEngineTests
     public void MultiNodeTreePicker_ReturnsMultipleDependencies()
     {
         var engine = CreateEngine();
-        var value = $"{TargetA},{TargetB}";
-        var content = new FakeContent(SourceKey)
-            .WithProperty("related", Constants.PropertyEditors.Aliases.MultiNodeTreePicker, value);
+        var result = engine.Analyze(Request(
+            Property("related", Constants.PropertyEditors.Aliases.MultiNodeTreePicker, $"{TargetA},{TargetB}")));
 
-        var result = engine.AnalyzeContent(content);
-
-        Assert.Equal(2, result.Dependencies.Count);
+        Assert.Equal(2, result.Dependencies.Length);
         Assert.Contains(result.Dependencies, d => d.Target.Key == TargetA);
         Assert.Contains(result.Dependencies, d => d.Target.Key == TargetB);
     }
@@ -90,10 +94,8 @@ public sealed class DependencyEngineTests
     {
         var engine = CreateEngine();
         var json = JsonSerializer.Serialize(new[] { new { mediaKey = MediaTarget.ToString() } });
-        var content = new FakeContent(SourceKey)
-            .WithProperty("heroImage", Constants.PropertyEditors.Aliases.MediaPicker3, json);
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(Request(
+            Property("heroImage", Constants.PropertyEditors.Aliases.MediaPicker3, json)));
 
         Assert.Single(result.Dependencies);
         var dep = result.Dependencies[0];
@@ -105,8 +107,8 @@ public sealed class DependencyEngineTests
     [Fact]
     public void NestedBlockList_DiscoversDependency()
     {
-        var cts = new FakeContentTypeService()
-            .WithElementType("heroBlock", ("cta", Constants.PropertyEditors.Aliases.ContentPicker));
+        var schema = new TestElementPropertySchema()
+            .With("heroBlock", "cta", Constants.PropertyEditors.Aliases.ContentPicker);
 
         var blockJson = JsonSerializer.Serialize(new
         {
@@ -121,11 +123,9 @@ public sealed class DependencyEngineTests
             }
         });
 
-        var engine = CreateEngine(cts);
-        var content = new FakeContent(SourceKey)
-            .WithProperty("blocks", Constants.PropertyEditors.Aliases.BlockList, blockJson);
-
-        var result = engine.AnalyzeContent(content);
+        var engine = CreateEngine(schema);
+        var result = engine.Analyze(Request(
+            Property("blocks", Constants.PropertyEditors.Aliases.BlockList, blockJson)));
 
         Assert.Single(result.Dependencies);
         Assert.Equal(TargetA, result.Dependencies[0].Target.Key);
@@ -135,9 +135,9 @@ public sealed class DependencyEngineTests
     [Fact]
     public void DeeperNestedBlock_PreservesPath()
     {
-        var cts = new FakeContentTypeService()
-            .WithElementType("outerBlock", ("inner", Constants.PropertyEditors.Aliases.BlockList))
-            .WithElementType("innerBlock", ("link", Constants.PropertyEditors.Aliases.ContentPicker));
+        var schema = new TestElementPropertySchema()
+            .With("outerBlock", "inner", Constants.PropertyEditors.Aliases.BlockList)
+            .With("innerBlock", "link", Constants.PropertyEditors.Aliases.ContentPicker);
 
         var innerBlockJson = JsonSerializer.Serialize(new
         {
@@ -165,11 +165,9 @@ public sealed class DependencyEngineTests
             }
         });
 
-        var engine = CreateEngine(cts);
-        var content = new FakeContent(SourceKey)
-            .WithProperty("blocks", Constants.PropertyEditors.Aliases.BlockList, outerBlockJson);
-
-        var result = engine.AnalyzeContent(content);
+        var engine = CreateEngine(schema);
+        var result = engine.Analyze(Request(
+            Property("blocks", Constants.PropertyEditors.Aliases.BlockList, outerBlockJson)));
 
         Assert.Single(result.Dependencies);
         var path = result.Dependencies[0].Path.ToString();
@@ -182,13 +180,11 @@ public sealed class DependencyEngineTests
     public void SameTargetDifferentPaths_RetainsBothDependencies()
     {
         var engine = CreateEngine();
-        var content = new FakeContent(SourceKey)
-            .WithProperty("heroCta", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString())
-            .WithProperty("footerCta", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString());
+        var result = engine.Analyze(Request(
+            Property("heroCta", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString()),
+            Property("footerCta", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString())));
 
-        var result = engine.AnalyzeContent(content);
-
-        Assert.Equal(2, result.Dependencies.Count);
+        Assert.Equal(2, result.Dependencies.Length);
         Assert.All(result.Dependencies, d => Assert.Equal(TargetA, d.Target.Key));
         var paths = result.Dependencies.Select(d => d.Path.ToString()).ToList();
         Assert.Contains("heroCta", paths[0]);
@@ -198,8 +194,8 @@ public sealed class DependencyEngineTests
     [Fact]
     public void ExactDuplicateReference_IsDeduplicated()
     {
-        var cts = new FakeContentTypeService()
-            .WithElementType("dupBlock", ("link", Constants.PropertyEditors.Aliases.ContentPicker));
+        var schema = new TestElementPropertySchema()
+            .With("dupBlock", "link", Constants.PropertyEditors.Aliases.ContentPicker);
 
         var blockJson = JsonSerializer.Serialize(new
         {
@@ -220,24 +216,26 @@ public sealed class DependencyEngineTests
             }
         });
 
-        var engine = CreateEngine(cts);
-        var content = new FakeContent(SourceKey)
-            .WithProperty("blocks", Constants.PropertyEditors.Aliases.BlockList, blockJson);
+        var engine = CreateEngine(schema);
+        var result = engine.Analyze(Request(
+            Property("blocks", Constants.PropertyEditors.Aliases.BlockList, blockJson)));
 
-        var result = engine.AnalyzeContent(content);
-
-        Assert.Equal(2, result.Dependencies.Count);
+        Assert.Equal(2, result.Dependencies.Length);
     }
 
     [Fact]
     public void CultureVariantValues_PreserveCulture()
     {
         var engine = CreateEngine();
-        var content = new FakeContent(SourceKey)
-            .WithProperty("cta", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString(),
-                culture: "en-US", variesByCulture: true);
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(new DependencyScanRequest(
+            SourceKey,
+            [
+                new DependencyScanProperty(
+                    "cta",
+                    Constants.PropertyEditors.Aliases.ContentPicker,
+                    [new DependencyScanValue("en-US", TargetA.ToString())],
+                    VariesByCulture: true)
+            ]));
 
         Assert.Single(result.Dependencies);
         Assert.Equal("en-US", result.Dependencies[0].Source.Culture);
@@ -247,10 +245,8 @@ public sealed class DependencyEngineTests
     public void InvariantProperty_HasNullCulture()
     {
         var engine = CreateEngine();
-        var content = new FakeContent(SourceKey)
-            .WithProperty("cta", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString());
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(Request(
+            Property("cta", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString())));
 
         Assert.Single(result.Dependencies);
         Assert.Null(result.Dependencies[0].Source.Culture);
@@ -260,10 +256,9 @@ public sealed class DependencyEngineTests
     public void DepthLimit_EnforcedAndTruncated()
     {
         var limits = new TraversalLimits { MaxDepth = 1 };
-
-        var cts = new FakeContentTypeService()
-            .WithElementType("deepBlock", ("nested", Constants.PropertyEditors.Aliases.BlockList))
-            .WithElementType("leafBlock", ("link", Constants.PropertyEditors.Aliases.ContentPicker));
+        var schema = new TestElementPropertySchema()
+            .With("deepBlock", "nested", Constants.PropertyEditors.Aliases.BlockList)
+            .With("leafBlock", "link", Constants.PropertyEditors.Aliases.ContentPicker);
 
         var leafJson = JsonSerializer.Serialize(new
         {
@@ -291,11 +286,9 @@ public sealed class DependencyEngineTests
             }
         });
 
-        var engine = CreateEngine(cts, limits);
-        var content = new FakeContent(SourceKey)
-            .WithProperty("blocks", Constants.PropertyEditors.Aliases.BlockList, deepJson);
-
-        var result = engine.AnalyzeContent(content);
+        var engine = CreateEngine(schema, limits);
+        var result = engine.Analyze(Request(
+            Property("blocks", Constants.PropertyEditors.Aliases.BlockList, deepJson)));
 
         Assert.Empty(result.Dependencies);
     }
@@ -305,14 +298,10 @@ public sealed class DependencyEngineTests
     {
         var limits = new TraversalLimits { MaxDependencies = 2 };
         var engine = CreateEngine(limits: limits);
+        var result = engine.Analyze(Request(
+            Property("related", Constants.PropertyEditors.Aliases.MultiNodeTreePicker, $"{TargetA},{TargetB},{Guid.NewGuid()}")));
 
-        var value = $"{TargetA},{TargetB},{Guid.NewGuid()}";
-        var content = new FakeContent(SourceKey)
-            .WithProperty("related", Constants.PropertyEditors.Aliases.MultiNodeTreePicker, value);
-
-        var result = engine.AnalyzeContent(content);
-
-        Assert.Equal(2, result.Dependencies.Count);
+        Assert.Equal(2, result.Dependencies.Length);
         Assert.True(result.Truncated);
     }
 
@@ -320,9 +309,9 @@ public sealed class DependencyEngineTests
     public void ElementVisitLimit_Enforced()
     {
         var limits = new TraversalLimits { MaxElementsVisited = 1 };
-        var cts = new FakeContentTypeService()
-            .WithElementType("block1", ("link", Constants.PropertyEditors.Aliases.ContentPicker))
-            .WithElementType("block2", ("link", Constants.PropertyEditors.Aliases.ContentPicker));
+        var schema = new TestElementPropertySchema()
+            .With("block1", "link", Constants.PropertyEditors.Aliases.ContentPicker)
+            .With("block2", "link", Constants.PropertyEditors.Aliases.ContentPicker);
 
         var blockJson = JsonSerializer.Serialize(new
         {
@@ -343,11 +332,9 @@ public sealed class DependencyEngineTests
             }
         });
 
-        var engine = CreateEngine(cts, limits);
-        var content = new FakeContent(SourceKey)
-            .WithProperty("blocks", Constants.PropertyEditors.Aliases.BlockList, blockJson);
-
-        var result = engine.AnalyzeContent(content);
+        var engine = CreateEngine(schema, limits);
+        var result = engine.Analyze(Request(
+            Property("blocks", Constants.PropertyEditors.Aliases.BlockList, blockJson)));
 
         Assert.Single(result.Dependencies);
         Assert.True(result.Truncated);
@@ -357,10 +344,8 @@ public sealed class DependencyEngineTests
     public void MalformedValue_NoFabricatedDependency()
     {
         var engine = CreateEngine();
-        var content = new FakeContent(SourceKey)
-            .WithProperty("cta", Constants.PropertyEditors.Aliases.ContentPicker, "not-a-guid-and-not-a-udi");
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(Request(
+            Property("cta", Constants.PropertyEditors.Aliases.ContentPicker, "not-a-guid-and-not-a-udi")));
 
         Assert.Empty(result.Dependencies);
     }
@@ -369,10 +354,8 @@ public sealed class DependencyEngineTests
     public void NullValue_NoFabricatedDependency()
     {
         var engine = CreateEngine();
-        var content = new FakeContent(SourceKey)
-            .WithProperty("cta", Constants.PropertyEditors.Aliases.ContentPicker, null);
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(Request(
+            Property("cta", Constants.PropertyEditors.Aliases.ContentPicker, null)));
 
         Assert.Empty(result.Dependencies);
     }
@@ -382,12 +365,9 @@ public sealed class DependencyEngineTests
     {
         var failingScanner = new FailingScanner();
         var engine = CreateEngine(extraScanners: failingScanner);
-
-        var content = new FakeContent(SourceKey)
-            .WithProperty("cta", "Custom.Failing.Editor", "some-value")
-            .WithProperty("link", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString());
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(Request(
+            Property("cta", "Custom.Failing.Editor", "some-value"),
+            Property("link", Constants.PropertyEditors.Aliases.ContentPicker, TargetA.ToString())));
 
         Assert.Single(result.Dependencies);
         Assert.Single(result.Diagnostics);
@@ -399,11 +379,8 @@ public sealed class DependencyEngineTests
     {
         var customScanner = new CustomTestScanner(TargetB);
         var engine = CreateEngine(extraScanners: customScanner);
-
-        var content = new FakeContent(SourceKey)
-            .WithProperty("custom", "Custom.Test.Editor", "any-value");
-
-        var result = engine.AnalyzeContent(content);
+        var result = engine.Analyze(Request(
+            Property("custom", "Custom.Test.Editor", "any-value")));
 
         Assert.Single(result.Dependencies);
         Assert.Equal(TargetB, result.Dependencies[0].Target.Key);
@@ -413,8 +390,8 @@ public sealed class DependencyEngineTests
     [Fact]
     public void BlockGrid_DiscoversDependency()
     {
-        var cts = new FakeContentTypeService()
-            .WithElementType("gridBlock", ("image", Constants.PropertyEditors.Aliases.MediaPicker3));
+        var schema = new TestElementPropertySchema()
+            .With("gridBlock", "image", Constants.PropertyEditors.Aliases.MediaPicker3);
 
         var mediaJson = JsonSerializer.Serialize(new[] { new { mediaKey = MediaTarget.ToString() } });
         var gridJson = JsonSerializer.Serialize(new
@@ -430,11 +407,9 @@ public sealed class DependencyEngineTests
             }
         });
 
-        var engine = CreateEngine(cts);
-        var content = new FakeContent(SourceKey)
-            .WithProperty("grid", Constants.PropertyEditors.Aliases.BlockGrid, gridJson);
-
-        var result = engine.AnalyzeContent(content);
+        var engine = CreateEngine(schema);
+        var result = engine.Analyze(Request(
+            Property("grid", Constants.PropertyEditors.Aliases.BlockGrid, gridJson)));
 
         Assert.Single(result.Dependencies);
         Assert.Equal(MediaTarget, result.Dependencies[0].Target.Key);

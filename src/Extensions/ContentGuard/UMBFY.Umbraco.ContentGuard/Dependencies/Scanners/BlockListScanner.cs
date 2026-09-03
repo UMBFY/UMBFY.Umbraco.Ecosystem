@@ -1,4 +1,3 @@
-using System.Text.Json;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 using Umbraco.Cms.Core;
 

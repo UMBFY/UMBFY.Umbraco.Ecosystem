@@ -1,41 +1,42 @@
-using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Core.Services;
 
 namespace UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 
 public sealed class DependencyEngine : IDependencyEngine
 {
     private readonly IReadOnlyList<IContentDependencyScanner> _scanners;
-    private readonly IContentTypeService _contentTypeService;
+    private readonly IElementPropertySchema _elementPropertySchema;
     private readonly ILogger<DependencyEngine> _logger;
     private readonly TraversalLimits _limits;
 
     public DependencyEngine(
         IEnumerable<IContentDependencyScanner> scanners,
-        IContentTypeService contentTypeService,
+        IElementPropertySchema elementPropertySchema,
         ILogger<DependencyEngine> logger,
         TraversalLimits? limits = null)
     {
         _scanners = scanners.ToList();
-        _contentTypeService = contentTypeService;
+        _elementPropertySchema = elementPropertySchema;
         _logger = logger;
         _limits = limits ?? new TraversalLimits();
     }
 
-    public DependencyResult AnalyzeContent(IContent content)
+    public DependencyResult AnalyzeContent(IContent content) =>
+        Analyze(ContentPropertyMapper.Map(content));
+
+    public DependencyResult Analyze(DependencyScanRequest request)
     {
         var state = new TraversalState(_limits);
-        ScanProperties(content.Key, content.Properties, null, DependencyPath.Empty, state, depth: 0);
-        return state.BuildResult(content.Key);
+        ScanRequestProperties(request.ContentKey, request.Properties, null, DependencyPath.Empty, state, depth: 0);
+        return state.BuildResult(request.ContentKey);
     }
 
-    private void ScanProperties(
+    private void ScanRequestProperties(
         Guid contentKey,
-        IEnumerable<IProperty> properties,
+        IReadOnlyList<DependencyScanProperty> properties,
         string? culture,
         DependencyPath basePath,
         TraversalState state,
@@ -49,9 +50,7 @@ public sealed class DependencyEngine : IDependencyEngine
             if (state.Truncated)
                 return;
 
-            var editorAlias = property.PropertyType.PropertyEditorAlias;
             var propertyPath = basePath.Append(property.Alias);
-
             var cultures = GetCultures(property, culture);
 
             foreach (var c in cultures)
@@ -59,12 +58,14 @@ public sealed class DependencyEngine : IDependencyEngine
                 if (state.Truncated)
                     return;
 
-                var value = property.GetValue(c, segment: null);
+                var value = property.Values
+                    .FirstOrDefault(v => v.Culture == c)?.Value;
+
                 if (value is null)
                     continue;
 
                 var context = new PropertyScanContext(
-                    contentKey, property.Alias, editorAlias, value, c, null, propertyPath);
+                    contentKey, property.Alias, property.PropertyEditorAlias, value, c, null, propertyPath);
 
                 ScanProperty(context, state, depth);
             }
@@ -125,10 +126,6 @@ public sealed class DependencyEngine : IDependencyEngine
             if (state.Truncated || !state.IncrementVisited())
                 return;
 
-            var contentType = _contentTypeService.Get(element.ContentTypeAlias);
-            if (contentType is null)
-                continue;
-
             foreach (var (alias, value) in element.PropertyValues)
             {
                 if (state.Truncated)
@@ -137,22 +134,22 @@ public sealed class DependencyEngine : IDependencyEngine
                 if (value is null)
                     continue;
 
-                var propertyType = contentType.CompositionPropertyTypes.FirstOrDefault(p => p.Alias == alias);
-                if (propertyType is null)
+                var editorAlias = _elementPropertySchema.GetPropertyEditorAlias(element.ContentTypeAlias, alias);
+                if (editorAlias is null)
                     continue;
 
                 var path = element.Path.Append(alias);
                 var ctx = new PropertyScanContext(
-                    contentKey, alias, propertyType.PropertyEditorAlias, value, culture, null, path);
+                    contentKey, alias, editorAlias, value, culture, null, path);
 
                 ScanProperty(ctx, state, depth);
             }
         }
     }
 
-    private static IReadOnlyList<string?> GetCultures(IProperty property, string? parentCulture)
+    private static IReadOnlyList<string?> GetCultures(DependencyScanProperty property, string? parentCulture)
     {
-        if (!property.PropertyType.VariesByCulture())
+        if (!property.VariesByCulture)
             return [parentCulture];
 
         var cultures = property.Values

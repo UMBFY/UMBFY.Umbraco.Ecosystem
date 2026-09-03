@@ -20,7 +20,7 @@ public sealed class MediaPickerScanner : IContentDependencyScanner
         var results = new List<ContentDependency>(items.Count);
         for (var i = 0; i < items.Count; i++)
         {
-            var path = context.CurrentPath.Append(new DependencyPathSegment("item", index: i));
+            var path = context.CurrentPath.Append(new DependencyPathSegment("item", Index: i));
             results.Add(new ContentDependency(
                 new DependencySource(context.ContentKey, context.PropertyAlias, context.Culture, context.Segment),
                 new DependencyTarget(items[i], DependencyTargetKind.Media),
