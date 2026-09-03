@@ -1,9 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.ContentGuard.Configuration;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Notifications;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 
 namespace UMBFY.Umbraco.ContentGuard.Composers;
 
@@ -27,5 +31,15 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IContentDependencyScanner, BlockGridScanner>();
         builder.Services.AddSingleton<IContentDependencyScanner, RichTextScanner>();
         builder.Services.AddSingleton<IDependencyEngine, DependencyEngine>();
+
+        builder.Services.AddSingleton<IDependencyIndexStore, NPocoDependencyIndexStore>();
+        builder.Services.AddSingleton<IDependencyIndexContentEnumerator, UmbracoDependencyIndexContentEnumerator>();
+        builder.Services.AddSingleton<IDependencyIndex, DependencyIndex>();
+
+        builder.AddNotificationAsyncHandler<ContentSavedNotification, ContentGuardContentSavedIndexHandler>();
+        builder.AddNotificationAsyncHandler<MediaSavedNotification, ContentGuardMediaSavedIndexHandler>();
+        builder.AddNotificationAsyncHandler<ContentMovedToRecycleBinNotification, ContentGuardContentMovedToRecycleBinIndexHandler>();
+        builder.AddNotificationAsyncHandler<ContentDeletedNotification, ContentGuardContentDeletedIndexHandler>();
+        builder.AddNotificationAsyncHandler<MediaDeletedNotification, ContentGuardMediaDeletedIndexHandler>();
     }
 }
