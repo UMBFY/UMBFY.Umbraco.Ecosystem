@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "gates": [
+    {
+      "name": "umbraco-ecosystem",
+      "command": "./scripts/Test-ProductGates.ps1"
+    }
+  ]
+}
