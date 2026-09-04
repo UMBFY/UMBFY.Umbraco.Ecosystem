@@ -39,6 +39,15 @@ public interface IDependencyIndexStore
         Guid targetKey,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Paged forward scan of all indexed edges in deterministic order.
+    /// Used by Content Health; does not scan Umbraco content repositories.
+    /// </summary>
+    Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
     Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default);
 
     Task SetMetaAsync(string key, string? value, CancellationToken cancellationToken = default);

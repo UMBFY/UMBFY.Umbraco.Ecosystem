@@ -6,6 +6,7 @@ Know what depends on your content before you publish, change, unpublish, or dele
 
 ## Features
 
+- **Content Health** — authorization-aware dashboard of dependency integrity findings (CG-06)
 - **Publish Guard** — block or confirm publishing when outbound dependencies are missing, trashed, or unpublished (CG-05)
 - **Safe Delete** — prevent accidental deletion/recycling of referenced content and media (CG-04)
 - **Where Used** — see which content or media references the active item (CG-03)
@@ -15,7 +16,6 @@ Know what depends on your content before you publish, change, unpublish, or dele
 ## Features (Planned)
 
 - **Multilingual Guard** — ensure translation consistency across variants
-- **Content Health** — monitor broken references and orphaned content
 - **Dependency Explorer** — visualise content relationships
 
 ## Where Used
@@ -37,6 +37,10 @@ Unauthorized references still participate in enforcement but are never disclosed
 Publishing is evaluated against outbound indexed dependencies and target state (missing, trashed, unpublished content references). The same policy modes as Safe Delete apply, configured independently under `PublishGuard`. Confirmation tickets are operation-bound so a Safe Delete confirmation cannot authorize publish.
 
 Server-side enforcement hooks `ContentPublishingNotification` and `ContentSendingToPublishNotification`. Scheduled publishing enters the ContentService publish pipeline via `PerformScheduledPublish`, which raises the same cancelable `ContentPublishingNotification` (no separate scheduled-publish notification exists in Umbraco 17/18). Culture lists are not exposed on that notification, so lifecycle evaluation uses all outbound indexed edges (fail-safe).
+
+## Content Health
+
+The Content Guard dashboard surfaces authorization-filtered dependency integrity findings from the CG-02 index using the CG-05 finding evaluator (missing, trashed, unpublished content references, unavailable media, unresolvable edges). Summary counts include only visible issues. Restricted findings may set `HasRestrictedFindings` without disclosing identity or hidden totals. An unhealthy or rebuilding index returns an indeterminate health status rather than a false healthy empty state.
 
 ## Compatibility
 

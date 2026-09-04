@@ -8,6 +8,7 @@ public sealed class DependencyIndexDiagnostics
     public DateTimeOffset? LastSuccessfulIndexUtc { get; init; }
     public string SchemaVersion { get; init; } = ContentGuardIndexConstants.SchemaVersion;
     public bool IsHealthy { get; init; } = true;
+    public bool IsRebuilding { get; init; }
     public string? LastError { get; init; }
 }
 

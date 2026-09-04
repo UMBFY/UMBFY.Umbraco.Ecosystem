@@ -203,6 +203,36 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
         return Task.FromResult<IReadOnlyList<Guid>>(keys);
     }
 
+    public Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (skip < 0)
+            throw new ArgumentOutOfRangeException(nameof(skip));
+        if (take < 1)
+            throw new ArgumentOutOfRangeException(nameof(take));
+
+        using var scope = _scopeProvider.CreateScope();
+        var db = scope.Database;
+        var total = db.ExecuteScalar<int>($"SELECT COUNT(*) FROM {ContentGuardIndexConstants.DependencyTableName}");
+        var sql = new Sql(
+            $"""
+             SELECT * FROM {ContentGuardIndexConstants.DependencyTableName}
+             ORDER BY sourceKey ASC, culture ASC, sourcePropertyAlias ASC, path ASC, edgeKey ASC
+             """);
+        var rows = db.SkipTake<DependencyEdgeDto>(skip, take, sql);
+        scope.Complete();
+        return Task.FromResult(new PagedDependencyEdges
+        {
+            Items = rows.Select(FromDto).ToList(),
+            Total = total,
+            Skip = skip,
+            Take = take,
+        });
+    }
+
     public Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -215,6 +245,10 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
         var lastSuccess = GetMeta(db, ContentGuardIndexConstants.MetaLastSuccessUtc);
         var lastError = GetMeta(db, ContentGuardIndexConstants.MetaLastError);
         var schema = GetMeta(db, ContentGuardIndexConstants.MetaSchemaVersion) ?? ContentGuardIndexConstants.SchemaVersion;
+        var rebuilding = string.Equals(
+            GetMeta(db, ContentGuardIndexConstants.MetaRebuildInProgress),
+            "1",
+            StringComparison.Ordinal);
 
         scope.Complete();
         return Task.FromResult(new DependencyIndexDiagnostics
@@ -224,7 +258,8 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
             LastRebuildCompletedUtc = ParseOffset(lastRebuild),
             LastSuccessfulIndexUtc = ParseOffset(lastSuccess),
             SchemaVersion = schema,
-            IsHealthy = string.IsNullOrEmpty(lastError),
+            IsHealthy = string.IsNullOrEmpty(lastError) && !rebuilding,
+            IsRebuilding = rebuilding,
             LastError = lastError,
         });
     }

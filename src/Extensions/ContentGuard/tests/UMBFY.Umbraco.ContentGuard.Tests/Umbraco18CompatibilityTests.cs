@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.ContentGuard.Api;
+using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
@@ -73,6 +74,14 @@ public sealed class Umbraco18CompatibilityTests
         Assert.True(typeof(PublishGuardService).IsSealed);
         Assert.True(typeof(PublishGuardController).IsSealed);
         Assert.True(typeof(PublishGuardContentPublishingHandler).IsSealed);
+    }
+
+    [Fact]
+    public void ContentHealth_IsRegisteredInSharedComposer()
+    {
+        Assert.Contains(typeof(IContentHealthService), typeof(ContentHealthService).GetInterfaces());
+        Assert.True(typeof(ContentHealthService).IsSealed);
+        Assert.True(typeof(ContentHealthController).IsSealed);
     }
 
     [Fact]
