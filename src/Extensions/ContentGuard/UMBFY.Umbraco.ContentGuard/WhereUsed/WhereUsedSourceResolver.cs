@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 
@@ -13,17 +12,20 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
     private readonly IMediaService _mediaService;
     private readonly IContentTypeService _contentTypeService;
     private readonly IMediaTypeService _mediaTypeService;
+    private readonly IContentCultureStateAccessor _cultureState;
 
     public WhereUsedSourceResolver(
         IContentService contentService,
         IMediaService mediaService,
         IContentTypeService contentTypeService,
-        IMediaTypeService mediaTypeService)
+        IMediaTypeService mediaTypeService,
+        IContentCultureStateAccessor cultureState)
     {
         _contentService = contentService;
         _mediaService = mediaService;
         _contentTypeService = contentTypeService;
         _mediaTypeService = mediaTypeService;
+        _cultureState = cultureState;
     }
 
     public Task<IReadOnlyDictionary<Guid, WhereUsedSourceMetadata>> ResolveAsync(
@@ -63,8 +65,8 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
                     ClassifyContent(content),
                     BuildPropertyNames(contentType),
                     variesByCulture,
-                    variesByCulture ? ToCultureSet(content.AvailableCultures) : null,
-                    variesByCulture ? ToCultureSet(content.PublishedCultures) : null);
+                    variesByCulture ? _cultureState.GetAvailableCultures(content) : null,
+                    variesByCulture ? _cultureState.GetPublishedCultures(content) : null);
                 continue;
             }
 
@@ -145,13 +147,6 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
         IReadOnlySet<string>? availableCultures = null,
         IReadOnlySet<string>? publishedCultures = null) =>
         new(key, kind, name, typeAlias, state, propertyNames, variesByCulture, availableCultures, publishedCultures);
-
-    private static IReadOnlySet<string> ToCultureSet(IEnumerable<string>? cultures) =>
-        cultures is null
-            ? ImmutableHashSet<string>.Empty
-            : cultures
-                .Where(c => !string.IsNullOrWhiteSpace(c))
-                .ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
 
     private static WhereUsedSourceState ClassifyContent(IContent content)
     {

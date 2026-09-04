@@ -50,6 +50,7 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IDependencyIndex, DependencyIndex>();
 
         builder.Services.AddSingleton<IWhereUsedAuthorizationService, WhereUsedAuthorizationService>();
+        builder.Services.AddSingleton<IContentCultureStateAccessor, UmbracoContentCultureStateAccessor>();
         builder.Services.AddSingleton<IWhereUsedSourceResolver, WhereUsedSourceResolver>();
         builder.Services.AddSingleton<IWhereUsedService, WhereUsedService>();
 

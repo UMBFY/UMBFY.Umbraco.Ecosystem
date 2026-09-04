@@ -28,7 +28,11 @@ public sealed class SafeDeleteServiceTests
     [Fact]
     public async Task UnreferencedContent_IsSafe_AndCanProceed()
     {
-        var sut = CreateService(new InMemoryDependencyIndexStore());
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(
+            ContentGuardIndexConstants.MetaLastRebuildUtc,
+            DateTimeOffset.UtcNow.ToString("O"));
+        var sut = CreateService(store);
         var result = await sut.EvaluateAsync(Target, DependencyTargetKind.Content, FakeUser.Instance);
         Assert.Equal(ContentGuardDecisionKind.Safe, result.Decision);
         Assert.Equal("About", result.TargetDisplayName);

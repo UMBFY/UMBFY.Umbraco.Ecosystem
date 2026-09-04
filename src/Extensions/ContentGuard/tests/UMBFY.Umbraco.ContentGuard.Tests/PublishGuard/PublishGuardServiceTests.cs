@@ -168,7 +168,11 @@ public sealed class PublishGuardServiceTests
     [Fact]
     public async Task ZeroDependencies_IsSafe()
     {
-        var sut = CreateService(new InMemoryDependencyIndexStore());
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(
+            ContentGuardIndexConstants.MetaLastRebuildUtc,
+            DateTimeOffset.UtcNow.ToString("O"));
+        var sut = CreateService(store);
         var result = await sut.EvaluateAsync(Source, null, FakeUser.Instance);
         Assert.Equal(ContentGuardDecisionKind.Safe, result.Decision);
         Assert.True(await sut.CanProceedWithPublishAsync(Source, null, FakeUser.Instance));

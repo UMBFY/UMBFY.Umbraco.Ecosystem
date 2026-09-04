@@ -285,7 +285,7 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
 
         var edgeCount = db.ExecuteScalar<int>($"SELECT COUNT(*) FROM {ContentGuardIndexConstants.DependencyTableName}");
         var sourceCount = db.ExecuteScalar<int>($"SELECT COUNT(DISTINCT sourceKey) FROM {ContentGuardIndexConstants.DependencyTableName}");
-        var lastRebuild = GetMeta(db, ContentGuardIndexConstants.MetaLastRebuildUtc);
+            var lastRebuild = GetMeta(db, ContentGuardIndexConstants.MetaLastRebuildUtc);
         var lastSuccess = GetMeta(db, ContentGuardIndexConstants.MetaLastSuccessUtc);
         var lastError = GetMeta(db, ContentGuardIndexConstants.MetaLastError);
         var schema = GetMeta(db, ContentGuardIndexConstants.MetaSchemaVersion) ?? ContentGuardIndexConstants.SchemaVersion;
@@ -293,6 +293,7 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
             GetMeta(db, ContentGuardIndexConstants.MetaRebuildInProgress),
             "1",
             StringComparison.Ordinal);
+        var initialized = !string.IsNullOrEmpty(lastRebuild) || !string.IsNullOrEmpty(lastSuccess);
 
         scope.Complete();
         return Task.FromResult(new DependencyIndexDiagnostics
@@ -302,7 +303,7 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
             LastRebuildCompletedUtc = ParseOffset(lastRebuild),
             LastSuccessfulIndexUtc = ParseOffset(lastSuccess),
             SchemaVersion = schema,
-            IsHealthy = string.IsNullOrEmpty(lastError) && !rebuilding,
+            IsHealthy = string.IsNullOrEmpty(lastError) && !rebuilding && initialized,
             IsRebuilding = rebuilding,
             LastError = lastError,
         });

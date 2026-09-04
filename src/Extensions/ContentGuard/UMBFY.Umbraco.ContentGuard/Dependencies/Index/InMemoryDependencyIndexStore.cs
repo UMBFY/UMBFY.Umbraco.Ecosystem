@@ -197,6 +197,9 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
                 _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaRebuildInProgress),
                 "1",
                 StringComparison.Ordinal);
+            var lastRebuild = _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaLastRebuildUtc);
+            var lastSuccess = _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaLastSuccessUtc);
+            var initialized = !string.IsNullOrEmpty(lastRebuild) || !string.IsNullOrEmpty(lastSuccess);
             return Task.FromResult(new DependencyIndexDiagnostics
             {
                 EdgeCount = edges,
@@ -206,7 +209,8 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
                 SchemaVersion = _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaSchemaVersion)
                     ?? ContentGuardIndexConstants.SchemaVersion,
                 IsHealthy = string.IsNullOrEmpty(_meta.GetValueOrDefault(ContentGuardIndexConstants.MetaLastError))
-                    && !rebuilding,
+                    && !rebuilding
+                    && initialized,
                 IsRebuilding = rebuilding,
                 LastError = _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaLastError),
             });
