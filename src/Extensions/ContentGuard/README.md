@@ -1,26 +1,54 @@
-# UMBFY Content Guard for Umbraco
+# UMBFY Content Guard
 
-Know what depends on your content before you publish, change, unpublish, or delete it.
+Protect your Umbraco content relationships before they break.
 
-**Content Guard** adds dependency tracking, safe delete, publish guards, content health monitoring, and dependency impact intelligence to the Umbraco backoffice.
+UMBFY Content Guard helps editors and administrators understand where content is referenced, prevent unsafe deletion and publishing, monitor dependency health, validate multilingual references, and analyze downstream impact.
 
 ## Features
 
-- **Dependency Intelligence** — inbound/outbound impact projection with bounded traversal and deterministic risk (CG-08)
-- **Content Health** — authorization-aware dashboard of dependency integrity findings (CG-06)
-- **Multilingual Validation** — culture/variant-aware dependency integrity for Publish Guard and Content Health (CG-07)
-- **Publish Guard** — block or confirm publishing when outbound dependencies are missing, trashed, or unpublished (CG-05)
-- **Safe Delete** — prevent accidental deletion/recycling of referenced content and media (CG-04)
-- **Where Used** — see which content or media references the active item (CG-03)
-- **Dependency Index** — durable reverse lookup of content dependencies (CG-02)
-- **Dependency Engine** — scanner-based discovery for pickers, blocks, and structured rich text (CG-01)
+### Where Used
 
-## Compatibility
+See which content and media items reference the current item.
 
-| Umbraco | Supported |
-|---------|-----------|
-| 17.x    | ✅        |
-| 18.x    | ✅        |
+### Safe Delete
+
+Prevent accidental deletion of referenced content and media.
+
+### Publish Guard
+
+Detect invalid, missing, trashed, unpublished, or unhealthy dependencies before content is published.
+
+### Content Health
+
+Review site-wide dependency integrity from a centralized dashboard.
+
+### Multilingual Validation
+
+Validate dependency integrity across cultures and language fallback rules.
+
+### Dependency Impact
+
+Understand what could be affected if content changes, moves, unpublishes, or is removed.
+
+### Reference Coverage
+
+Content Guard detects references from supported Umbraco editors including:
+
+- Content Picker
+- Multi URL Picker
+- Rich Text Editor internal links
+- Block Grid nested references
+- Media references
+- Nested supported editors
+
+## Security
+
+Results are authorization-aware. Restricted content can still affect protection decisions without exposing details the current user is not permitted to view.
+
+## Supported Versions
+
+- Umbraco 17
+- Umbraco 18
 
 ## Installation
 
@@ -68,74 +96,31 @@ Defaults are safe for production. Invalid policy values, TTL outside 30–3600 s
 - `RequireConfirmation` — require a single-use, fingerprint-bound confirmation ticket
 - `Block` — refuse the operation while protected conditions remain
 
-## Feature guides
+## Documentation
+
+- Package source and guides: [Content Guard in UMBFY.Umbraco.Ecosystem](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentGuard)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
 
 ### Where Used
 
-Open a content or media item and select the **Where Used** workspace view. Results come from the dependency index (not a full tree scan), are filtered by browse permissions, and include property path, culture, and publish state.
+Open a content or media item and select the **Where Used** workspace view.
 
-### Dependency Intelligence (Impact)
+### Dependency Impact
 
-Open **Impact** on a content or media item to see inbound dependents and outbound dependencies. Default depth is 1; depth 2 is optional with a hard maximum of 2. Results are authorization-safe, findings-enriched, and risk-classified (`Low` / `Medium` / `High` / `Indeterminate`). Truncation and unhealthy index states are explicit.
+Open **Impact** on a content or media item to inspect inbound and outbound relationships.
 
-### Safe Delete
+### Safe Delete / Publish Guard
 
-Trash and permanent delete are evaluated against inbound indexed references. Unauthorized references still affect policy without revealing identity.
-
-### Publish Guard
-
-Publishing is evaluated against outbound indexed dependencies and target state (including multilingual culture findings when enabled). Confirmation tickets are operation-bound — a Safe Delete ticket cannot authorize publish.
+Trash, permanent delete, and publish flows are evaluated against the dependency index according to configured policy.
 
 ### Content Health
 
-The Content Guard dashboard lists authorization-filtered integrity findings. Restricted findings may set a coarse flag without disclosing identity or hidden totals. Unhealthy/rebuilding indexes return indeterminate status.
+Open the **Content Guard** section to review authorization-filtered integrity findings.
 
-### Multilingual Validation
+## Support / Feedback
 
-Culture-variant edges are validated against target culture availability/publication and optional language fallback chains. Invariant properties/targets do not produce per-culture false positives.
-
-## Operations
-
-### Index health
-
-| Status | Meaning |
-|--------|---------|
-| Healthy | Index is usable for queries and guards |
-| Rebuilding | A rebuild is in progress — treat results as indeterminate |
-| Unhealthy | Last rebuild/index operation reported failures |
-| Unavailable | Diagnostics/store could not be read |
-
-Failed or cancelled rebuilds never advertise Healthy. An interrupted rebuild flag left after process restart is cleared and marked unhealthy (`RebuildInterrupted`) so the index cannot appear “rebuilding forever”.
-
-### Rebuild behavior
-
-- Rebuilds are serialized (one at a time)
-- Source failures are isolated; other sources continue
-- Cancellation clears the in-progress flag and records `RebuildCancelled`
-- Partial failures record `RebuildIncomplete` and keep the index unhealthy until a clean rebuild succeeds
-
-### Troubleshooting
-
-| Symptom | Likely cause | Action |
-|---------|--------------|--------|
-| Guards/health show Indeterminate | Index unhealthy/rebuilding/unavailable | Inspect diagnostics; run a clean rebuild |
-| Impact risk Indeterminate with truncation | Relationship cap reached | Narrow filters/direction; investigate highly connected hubs |
-| Confirmation rejected (409) | Expired, replayed, wrong user/operation, or stale fingerprint | Re-evaluate and confirm again |
-| Empty Where Used / Impact but restricted banner | Unauthorized related items exist | Expected — no identity leak |
-
-Logs use structured categories (rebuild started/completed/failed/cancelled, guard evaluation failures, impact truncation). Restricted names, paths, property values, and confirmation ticket contents are not logged.
-
-## Security semantics
-
-- All Management APIs require backoffice authentication
-- Unauthorized roots do not reveal whether an item exists
-- Restricted relationship identities (keys, names, paths, cultures, counts) are never disclosed
-- Coarse booleans such as `HasRestrictedDependencies` / `HasRestrictedFindings` / `HasRestrictedImpact` may still influence policy/risk
-- Confirmation tickets are single-use, user-bound, operation-bound, fingerprint-bound, and TTL-limited
-
-## Support
-
-Issues and contributions: [UMBFY.Umbraco.Ecosystem](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem).
+- Issues: [UMBFY.Umbraco.Ecosystem issues](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues)
+- Repository: [UMBFY.Umbraco.Ecosystem](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem)
 
 ## License
 
