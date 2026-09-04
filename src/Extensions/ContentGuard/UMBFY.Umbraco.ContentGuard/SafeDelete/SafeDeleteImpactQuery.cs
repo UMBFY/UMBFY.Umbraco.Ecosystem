@@ -26,6 +26,9 @@ public sealed class SafeDeleteImpact
     public required ContentGuardIndexTrust IndexTrust { get; init; }
     public required string Fingerprint { get; init; }
 
+    /// <summary>Editor-facing root name when resolvable; never a raw GUID fallback.</summary>
+    public string? TargetDisplayName { get; init; }
+
     /// <summary>Total inbound edges including unauthorized sources. Never expose to clients.</summary>
     public required int TotalDependencyCount { get; init; }
 
@@ -71,6 +74,9 @@ public sealed class SafeDeleteImpactQuery : ISafeDeleteImpactQuery
                 ? ContentGuardIndexTrust.Trusted
                 : ContentGuardIndexTrust.Unhealthy;
 
+            var targetDisplayName = await ResolveTargetDisplayNameAsync(targetKey, cancellationToken)
+                .ConfigureAwait(false);
+
             var edges = await _index.GetDependentsOfAsync(targetKey, cancellationToken).ConfigureAwait(false);
             var fingerprint = ComputeFingerprint(edges);
             var total = edges.Count;
@@ -83,6 +89,7 @@ public sealed class SafeDeleteImpactQuery : ISafeDeleteImpactQuery
                     TargetKind = targetKind,
                     IndexTrust = trust,
                     Fingerprint = fingerprint,
+                    TargetDisplayName = targetDisplayName,
                     TotalDependencyCount = 0,
                     VisibleDependencyTotal = 0,
                     HasRestrictedDependencies = false,
@@ -134,6 +141,7 @@ public sealed class SafeDeleteImpactQuery : ISafeDeleteImpactQuery
                 TargetKind = targetKind,
                 IndexTrust = trust,
                 Fingerprint = fingerprint,
+                TargetDisplayName = targetDisplayName,
                 TotalDependencyCount = total,
                 VisibleDependencyTotal = visibleItems.Count,
                 HasRestrictedDependencies = hasRestricted,
@@ -157,6 +165,7 @@ public sealed class SafeDeleteImpactQuery : ISafeDeleteImpactQuery
                 TargetKind = targetKind,
                 IndexTrust = ContentGuardIndexTrust.Failed,
                 Fingerprint = "failed",
+                TargetDisplayName = null,
                 TotalDependencyCount = 0,
                 VisibleDependencyTotal = 0,
                 HasRestrictedDependencies = false,
@@ -164,6 +173,20 @@ public sealed class SafeDeleteImpactQuery : ISafeDeleteImpactQuery
                 FailureDetail = "Dependency index lookup failed.",
             };
         }
+    }
+
+    private async Task<string?> ResolveTargetDisplayNameAsync(
+        Guid targetKey,
+        CancellationToken cancellationToken)
+    {
+        var metadata = await _sourceResolver.ResolveAsync([targetKey], cancellationToken).ConfigureAwait(false);
+        if (!metadata.TryGetValue(targetKey, out var meta))
+            return null;
+
+        if (meta.State == WhereUsedSourceState.Missing)
+            return null;
+
+        return string.IsNullOrWhiteSpace(meta.Name) ? null : meta.Name.Trim();
     }
 
     internal static string ComputeFingerprint(IReadOnlyList<IndexedDependencyEdge> edges)

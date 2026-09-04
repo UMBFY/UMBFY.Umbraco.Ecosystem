@@ -35,6 +35,7 @@ public sealed class Umbraco18CompatibilityTests
     {
         Assert.Contains(typeof(IContentDependencyScanner), typeof(ContentPickerScanner).GetInterfaces());
         Assert.Contains(typeof(IContentDependencyScanner), typeof(MultiNodeTreePickerScanner).GetInterfaces());
+        Assert.Contains(typeof(IContentDependencyScanner), typeof(MultiUrlPickerScanner).GetInterfaces());
         Assert.Contains(typeof(IContentDependencyScanner), typeof(MediaPickerScanner).GetInterfaces());
         Assert.Contains(typeof(IContentDependencyScanner), typeof(BlockListScanner).GetInterfaces());
         Assert.Contains(typeof(IContentDependencyScanner), typeof(BlockGridScanner).GetInterfaces());

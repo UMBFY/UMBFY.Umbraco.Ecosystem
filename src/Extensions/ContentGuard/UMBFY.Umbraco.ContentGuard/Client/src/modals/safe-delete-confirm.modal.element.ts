@@ -12,6 +12,7 @@ import type {
   SafeDeleteConfirmModalData,
   SafeDeleteConfirmModalValue,
 } from "./safe-delete-confirm-modal.token.js";
+import { resolveEditorDisplayName } from "../ui/display-name.js";
 
 @customElement("umbfy-content-guard-safe-delete-confirm-modal")
 export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseElement<
@@ -118,7 +119,10 @@ export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseEleme
   }
 
   override render() {
-    const name = this.data?.itemName ?? this.data?.unique ?? "";
+    const name = resolveEditorDisplayName(
+      [this._evaluation?.targetDisplayName, this.data?.itemName],
+      this.localize.term("contentGuard_displayName_thisItem"),
+    );
     const decision = this._evaluation?.decision;
 
     return html`

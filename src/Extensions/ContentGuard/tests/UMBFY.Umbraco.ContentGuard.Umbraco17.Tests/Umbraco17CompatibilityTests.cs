@@ -45,6 +45,7 @@ public sealed class Umbraco17CompatibilityTests
     {
         Assert.True(typeof(ContentPickerScanner).IsSealed);
         Assert.True(typeof(MultiNodeTreePickerScanner).IsSealed);
+        Assert.True(typeof(MultiUrlPickerScanner).IsSealed);
         Assert.True(typeof(MediaPickerScanner).IsSealed);
         Assert.True(typeof(BlockListScanner).IsSealed);
         Assert.True(typeof(BlockGridScanner).IsSealed);

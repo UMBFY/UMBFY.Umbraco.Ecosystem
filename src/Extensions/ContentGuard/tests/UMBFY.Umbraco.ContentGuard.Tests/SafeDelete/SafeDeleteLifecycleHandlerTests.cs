@@ -209,6 +209,7 @@ public sealed class SafeDeleteApiMappingTests
         Assert.DoesNotContain("TotalDependencyCount", props);
         Assert.Contains("VisibleDependencyTotal", props);
         Assert.Contains("HasRestrictedDependencies", props);
+        Assert.Contains("TargetDisplayName", props);
     }
 }
 

@@ -166,6 +166,7 @@ public sealed class SafeDeleteController : ManagementApiControllerBase
             Decision = FormatDecision(target.Decision),
             Reason = target.Reason.ToString(),
             Fingerprint = target.Fingerprint,
+            TargetDisplayName = target.TargetDisplayName,
             VisibleDependencyTotal = target.VisibleDependencyTotal,
             HasRestrictedDependencies = target.HasRestrictedDependencies,
             // Never include TotalDependencyCount — prevents hidden-count disclosure.

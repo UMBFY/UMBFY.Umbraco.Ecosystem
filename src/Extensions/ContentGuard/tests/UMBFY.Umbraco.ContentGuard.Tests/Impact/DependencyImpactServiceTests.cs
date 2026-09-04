@@ -23,25 +23,25 @@ public sealed class DependencyImpactRiskClassifierTests
     [Fact]
     public void Low_WhenNoInboundAndHealthy()
     {
-        Assert.Equal(
-            ImpactRiskLevel.Low,
-            _sut.Classify(Ctx(inbound: 0, publishedInbound: 0, unhealthy: 0, cultures: 1)));
+        var result = _sut.Classify(Ctx(inbound: 0, publishedInbound: 0, unhealthy: 0, cultures: 1));
+        Assert.Equal(ImpactRiskLevel.Low, result.Level);
+        Assert.Equal(ImpactRiskReason.LowNoSignificantInbound, result.Reason);
     }
 
     [Fact]
     public void Medium_WhenDirectInboundExists()
     {
-        Assert.Equal(
-            ImpactRiskLevel.Medium,
-            _sut.Classify(Ctx(inbound: 2, publishedInbound: 0, unhealthy: 0, cultures: 1)));
+        var result = _sut.Classify(Ctx(inbound: 2, publishedInbound: 0, unhealthy: 0, cultures: 1));
+        Assert.Equal(ImpactRiskLevel.Medium, result.Level);
+        Assert.Equal(ImpactRiskReason.MediumReferencedByContent, result.Reason);
     }
 
     [Fact]
     public void High_WhenPublishedDirectInbound()
     {
-        Assert.Equal(
-            ImpactRiskLevel.High,
-            _sut.Classify(Ctx(inbound: 1, publishedInbound: 1, unhealthy: 0, cultures: 1)));
+        var result = _sut.Classify(Ctx(inbound: 1, publishedInbound: 1, unhealthy: 0, cultures: 1));
+        Assert.Equal(ImpactRiskLevel.High, result.Level);
+        Assert.Equal(ImpactRiskReason.HighReferencedByPublishedContent, result.Reason);
     }
 
     [Fact]
@@ -49,10 +49,10 @@ public sealed class DependencyImpactRiskClassifierTests
     {
         Assert.Equal(
             ImpactRiskLevel.Indeterminate,
-            _sut.Classify(Ctx(inbound: 0, publishedInbound: 0, unhealthy: 0, cultures: 0, index: ImpactIndexStatus.Unhealthy)));
+            _sut.Classify(Ctx(inbound: 0, publishedInbound: 0, unhealthy: 0, cultures: 0, index: ImpactIndexStatus.Unhealthy)).Level);
         Assert.Equal(
-            ImpactRiskLevel.Indeterminate,
-            _sut.Classify(Ctx(inbound: 0, publishedInbound: 0, unhealthy: 0, cultures: 0, truncated: true)));
+            ImpactRiskReason.IndeterminateTruncated,
+            _sut.Classify(Ctx(inbound: 0, publishedInbound: 0, unhealthy: 0, cultures: 0, truncated: true)).Reason);
     }
 
     private static DependencyImpactRiskContext Ctx(

@@ -4,7 +4,7 @@ namespace UMBFY.Umbraco.ContentGuard.Impact;
 
 public interface IDependencyImpactRiskClassifier
 {
-    ImpactRiskLevel Classify(DependencyImpactRiskContext context);
+    DependencyImpactRiskClassification Classify(DependencyImpactRiskContext context);
 }
 
 public sealed class DependencyImpactRiskContext
@@ -19,33 +19,112 @@ public sealed class DependencyImpactRiskContext
     public required bool HasRestrictedPublishedInbound { get; init; }
 }
 
+public sealed class DependencyImpactRiskClassification
+{
+    public required ImpactRiskLevel Level { get; init; }
+    public required ImpactRiskReason Reason { get; init; }
+}
+
+/// <summary>Deterministic risk reason codes for editor-facing explanations.</summary>
+public enum ImpactRiskReason
+{
+    LowNoSignificantInbound = 0,
+    MediumReferencedByContent = 1,
+    MediumRestrictedImpact = 2,
+    MediumMultipleCultures = 3,
+    HighReferencedByPublishedContent = 4,
+    HighUnhealthyRelationships = 5,
+    HighRestrictedPublishedInbound = 6,
+    IndeterminateIndex = 7,
+    IndeterminateTruncated = 8,
+}
+
 /// <summary>
 /// Deterministic, non-AI risk rules for Dependency Intelligence.
 /// </summary>
 public sealed class DependencyImpactRiskClassifier : IDependencyImpactRiskClassifier
 {
-    public ImpactRiskLevel Classify(DependencyImpactRiskContext context)
+    public DependencyImpactRiskClassification Classify(DependencyImpactRiskContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (context.IndexStatus != ImpactIndexStatus.Healthy || context.IsTruncated)
-            return ImpactRiskLevel.Indeterminate;
-
-        if (context.UnhealthyVisibleCount > 0
-            || context.HasRestrictedPublishedInbound
-            || context.PublishedDirectInboundVisibleCount > 0)
+        if (context.IndexStatus != ImpactIndexStatus.Healthy)
         {
-            return ImpactRiskLevel.High;
+            return new DependencyImpactRiskClassification
+            {
+                Level = ImpactRiskLevel.Indeterminate,
+                Reason = ImpactRiskReason.IndeterminateIndex,
+            };
         }
 
-        if (context.DirectInboundVisibleCount > 0
-            || context.CulturesAffectedCount > 1
-            || context.HasRestrictedImpact)
+        if (context.IsTruncated)
         {
-            return ImpactRiskLevel.Medium;
+            return new DependencyImpactRiskClassification
+            {
+                Level = ImpactRiskLevel.Indeterminate,
+                Reason = ImpactRiskReason.IndeterminateTruncated,
+            };
         }
 
-        return ImpactRiskLevel.Low;
+        if (context.UnhealthyVisibleCount > 0)
+        {
+            return new DependencyImpactRiskClassification
+            {
+                Level = ImpactRiskLevel.High,
+                Reason = ImpactRiskReason.HighUnhealthyRelationships,
+            };
+        }
+
+        if (context.HasRestrictedPublishedInbound)
+        {
+            return new DependencyImpactRiskClassification
+            {
+                Level = ImpactRiskLevel.High,
+                Reason = ImpactRiskReason.HighRestrictedPublishedInbound,
+            };
+        }
+
+        if (context.PublishedDirectInboundVisibleCount > 0)
+        {
+            return new DependencyImpactRiskClassification
+            {
+                Level = ImpactRiskLevel.High,
+                Reason = ImpactRiskReason.HighReferencedByPublishedContent,
+            };
+        }
+
+        if (context.DirectInboundVisibleCount > 0)
+        {
+            return new DependencyImpactRiskClassification
+            {
+                Level = ImpactRiskLevel.Medium,
+                Reason = ImpactRiskReason.MediumReferencedByContent,
+            };
+        }
+
+        if (context.HasRestrictedImpact)
+        {
+            return new DependencyImpactRiskClassification
+            {
+                Level = ImpactRiskLevel.Medium,
+                Reason = ImpactRiskReason.MediumRestrictedImpact,
+            };
+        }
+
+        if (context.CulturesAffectedCount > 1)
+        {
+            return new DependencyImpactRiskClassification
+            {
+                Level = ImpactRiskLevel.Medium,
+                Reason = ImpactRiskReason.MediumMultipleCultures,
+            };
+        }
+
+        return new DependencyImpactRiskClassification
+        {
+            Level = ImpactRiskLevel.Low,
+            Reason = ImpactRiskReason.LowNoSignificantInbound,
+        };
     }
 }
 

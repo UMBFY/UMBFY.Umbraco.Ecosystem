@@ -110,6 +110,7 @@ public sealed class DependencyImpactController : ManagementApiControllerBase
             Status = FormatStatus(result.Status),
             IndexStatus = FormatIndex(result.IndexStatus),
             Risk = FormatRisk(result.Risk),
+            RiskReason = FormatRiskReason(result.RiskReason),
             RootKey = result.RootKey,
             RootKind = result.RootKind == DependencyTargetKind.Media ? "media" : "content",
             RootName = result.RootName,
@@ -123,6 +124,7 @@ public sealed class DependencyImpactController : ManagementApiControllerBase
                 MediaRelationshipCount = result.Summary.MediaRelationshipCount,
                 CulturesAffected = result.Summary.CulturesAffected.ToList(),
                 HighestVisibleRisk = FormatRisk(result.Summary.HighestVisibleRisk),
+                RiskReason = FormatRiskReason(result.Summary.RiskReason),
                 HasRestrictedImpact = result.Summary.HasRestrictedImpact,
                 IsTruncated = result.Summary.IsTruncated,
             },
@@ -190,6 +192,21 @@ public sealed class DependencyImpactController : ManagementApiControllerBase
             ImpactRiskLevel.High => "high",
             ImpactRiskLevel.Indeterminate => "indeterminate",
             _ => "indeterminate",
+        };
+
+    private static string FormatRiskReason(ImpactRiskReason reason) =>
+        reason switch
+        {
+            ImpactRiskReason.LowNoSignificantInbound => "lowNoSignificantInbound",
+            ImpactRiskReason.MediumReferencedByContent => "mediumReferencedByContent",
+            ImpactRiskReason.MediumRestrictedImpact => "mediumRestrictedImpact",
+            ImpactRiskReason.MediumMultipleCultures => "mediumMultipleCultures",
+            ImpactRiskReason.HighReferencedByPublishedContent => "highReferencedByPublishedContent",
+            ImpactRiskReason.HighUnhealthyRelationships => "highUnhealthyRelationships",
+            ImpactRiskReason.HighRestrictedPublishedInbound => "highRestrictedPublishedInbound",
+            ImpactRiskReason.IndeterminateIndex => "indeterminateIndex",
+            ImpactRiskReason.IndeterminateTruncated => "indeterminateTruncated",
+            _ => "indeterminateIndex",
         };
 
     private static string FormatHealth(ImpactRelationshipHealth health) =>

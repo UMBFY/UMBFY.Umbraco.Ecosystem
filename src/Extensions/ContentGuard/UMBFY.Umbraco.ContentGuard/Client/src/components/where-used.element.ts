@@ -20,6 +20,10 @@ import type {
   WhereUsedSourceKind,
 } from "../api/where-used.api.js";
 import { fetchWhereUsed } from "../api/where-used.api.js";
+import { resolveEditorDisplayName } from "../ui/display-name.js";
+import "../ui/umbfy-status-badge.element.js";
+import "../ui/umbfy-empty-state.element.js";
+import "../ui/umbfy-relationship-row.element.js";
 
 const PAGE_SIZE = 25;
 
@@ -198,13 +202,14 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
 
   #renderBody() {
     if (this._loading && !this._response) {
-      return html`<p>${this.localize.term("contentGuard_whereUsed_loading")}</p>`;
+      return html`<uui-loader-bar></uui-loader-bar>
+        <p>${this.localize.term("contentGuard_whereUsed_loading")}</p>`;
     }
 
     if (this._error) {
-      return html`<uui-box>
-        <p>${this.localize.term("contentGuard_whereUsed_error")}</p>
-      </uui-box>`;
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_whereUsed_error")}
+      ></umbfy-empty-state>`;
     }
 
     if (!this._response) {
@@ -243,10 +248,10 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
 
   #renderEmpty() {
     return html`
-      <uui-box>
-        <p><strong>${this.localize.term("contentGuard_whereUsed_emptyTitle")}</strong></p>
-        <p>${this.localize.term("contentGuard_whereUsed_emptyDetail")}</p>
-      </uui-box>
+      <umbfy-empty-state
+        .title=${this.localize.term("contentGuard_whereUsed_emptyTitle")}
+        .detail=${this.localize.term("contentGuard_whereUsed_emptyDetail")}
+      ></umbfy-empty-state>
     `;
   }
 
@@ -254,47 +259,49 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
     const propertyLabel = item.propertyName
       ? `${item.propertyName} (${item.propertyAlias})`
       : item.propertyAlias;
+    const displayName = resolveEditorDisplayName(
+      [item.sourceName, this.#stateLabel("Missing")],
+      this.localize.term("contentGuard_displayName_thisItem"),
+    );
+
+    const meta = [
+      {
+        label: this.localize.term("contentGuard_whereUsed_property"),
+        value: propertyLabel,
+      },
+      {
+        label: this.localize.term("contentGuard_whereUsed_dependencyType"),
+        value: item.dependencyType,
+      },
+    ];
+    if (item.culture) {
+      meta.push({
+        label: this.localize.term("contentGuard_whereUsed_culture"),
+        value: item.culture,
+      });
+    }
+    if (item.segment) {
+      meta.push({
+        label: this.localize.term("contentGuard_whereUsed_segment"),
+        value: item.segment,
+      });
+    }
 
     return html`
-      <uui-box class="item">
-        <div class="item-header">
-          <uui-tag .color=${this.#stateColor(item.publishedState)}
-            >${this.#stateLabel(item.publishedState)}</uui-tag
-          >
-          <strong class="name">${item.sourceName || this.#stateLabel("Missing")}</strong>
-          ${item.canNavigate
-            ? html`<uui-button
-                look="secondary"
-                label=${this.localize.term("contentGuard_whereUsed_open")}
-                @click=${() => this.#openSource(item)}
-                >${this.localize.term("contentGuard_whereUsed_open")}</uui-button
-              >`
-            : nothing}
-        </div>
-        <div class="meta">
-          ${item.culture
-            ? html`<span
-                >${this.localize.term("contentGuard_whereUsed_culture")}:
-                ${item.culture}</span
-              >`
-            : nothing}
-          ${item.segment
-            ? html`<span
-                >${this.localize.term("contentGuard_whereUsed_segment")}:
-                ${item.segment}</span
-              >`
-            : nothing}
-          <span
-            >${this.localize.term("contentGuard_whereUsed_property")}:
-            ${propertyLabel}</span
-          >
-          <span
-            >${this.localize.term("contentGuard_whereUsed_dependencyType")}:
-            ${item.dependencyType}</span
-          >
-        </div>
-        <p class="path">${item.dependencyPathDisplay || item.dependencyPath}</p>
-      </uui-box>
+      <umbfy-relationship-row
+        .name=${displayName}
+        .path=${item.dependencyPathDisplay || item.dependencyPath || ""}
+        .openLabel=${this.localize.term("contentGuard_whereUsed_open")}
+        .canOpen=${item.canNavigate}
+        .badges=${[
+          {
+            label: this.#stateLabel(item.publishedState),
+            color: this.#stateColor(item.publishedState),
+          },
+        ]}
+        .meta=${meta}
+        @umbfy-open=${() => this.#openSource(item)}
+      ></umbfy-relationship-row>
     `;
   }
 
@@ -309,6 +316,7 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
       <div class="pagination">
         <uui-button
           look="secondary"
+          label=${this.localize.term("contentGuard_whereUsed_previous")}
           ?disabled=${response.skip === 0 || this._loading}
           @click=${() => this.#previous()}
           >${this.localize.term("contentGuard_whereUsed_previous")}</uui-button
@@ -323,6 +331,7 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
         >
         <uui-button
           look="secondary"
+          label=${this.localize.term("contentGuard_whereUsed_next")}
           ?disabled=${response.skip + PAGE_SIZE >= response.total || this._loading}
           @click=${() => this.#next()}
           >${this.localize.term("contentGuard_whereUsed_next")}</uui-button
@@ -357,34 +366,11 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
       gap: var(--uui-size-space-3);
     }
 
-    .item-header {
-      display: flex;
-      align-items: center;
-      gap: var(--uui-size-space-3);
-      flex-wrap: wrap;
-      margin-bottom: var(--uui-size-space-2);
-    }
-
-    .name {
-      flex: 1;
-    }
-
-    .meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-4);
-      color: var(--uui-color-text-alt);
-      font-size: var(--uui-type-small-size);
-    }
-
-    .path {
-      margin: var(--uui-size-space-2) 0 0;
-    }
-
     .pagination {
       display: flex;
       align-items: center;
       gap: var(--uui-size-space-3);
+      flex-wrap: wrap;
     }
   `;
 }

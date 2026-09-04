@@ -13,6 +13,7 @@ export interface SafeDeleteTargetDto {
   decision: SafeDeleteDecision;
   reason: string;
   fingerprint: string;
+  targetDisplayName?: string | null;
   visibleDependencyTotal: number;
   hasRestrictedDependencies: boolean;
   visibleItems: WhereUsedItemDto[];

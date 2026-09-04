@@ -29,6 +29,7 @@ public sealed class DependencyIndexTests
             [
                 new ContentPickerScanner(),
                 new MultiNodeTreePickerScanner(),
+                new MultiUrlPickerScanner(),
                 new MediaPickerScanner(),
                 new BlockListScanner(),
                 new BlockGridScanner(),

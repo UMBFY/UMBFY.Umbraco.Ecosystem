@@ -31,7 +31,70 @@ public sealed class SafeDeleteServiceTests
         var sut = CreateService(new InMemoryDependencyIndexStore());
         var result = await sut.EvaluateAsync(Target, DependencyTargetKind.Content, FakeUser.Instance);
         Assert.Equal(ContentGuardDecisionKind.Safe, result.Decision);
+        Assert.Equal("About", result.TargetDisplayName);
         Assert.True(await sut.CanProceedWithDestructionAsync(Target, DependencyTargetKind.Content, FakeUser.Instance));
+    }
+
+    [Fact]
+    public async Task ContentRoot_ResolvesDisplayName()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.ReplaceSourceEdgesAsync(SourceAuthorized, [Edge(SourceAuthorized, Target)]);
+        var sut = CreateService(store);
+        var result = await sut.EvaluateAsync(Target, DependencyTargetKind.Content, FakeUser.Instance);
+        Assert.Equal("About", result.TargetDisplayName);
+        Assert.NotEqual(ContentGuardDecisionKind.Safe, result.Decision);
+    }
+
+    [Fact]
+    public async Task MediaRoot_ResolvesDisplayName()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.ReplaceSourceEdgesAsync(MediaSource, [Edge(MediaSource, MediaTarget, targetKind: DependencyTargetKind.Media)]);
+        var sut = CreateService(store, metadata: keys =>
+        {
+            var map = new Dictionary<Guid, WhereUsedSourceMetadata>();
+            foreach (var key in keys)
+            {
+                map[key] = new WhereUsedSourceMetadata(
+                    key,
+                    key == MediaTarget || key == MediaSource ? WhereUsedSourceKind.Media : WhereUsedSourceKind.Content,
+                    key == MediaTarget ? "Orderslip" : "Home",
+                    "File",
+                    WhereUsedSourceState.Published,
+                    new Dictionary<string, string> { ["cta"] = "CTA" });
+            }
+            return map;
+        });
+
+        var result = await sut.EvaluateAsync(MediaTarget, DependencyTargetKind.Media, FakeUser.Instance);
+        Assert.Equal("Orderslip", result.TargetDisplayName);
+        Assert.NotEqual(ContentGuardDecisionKind.Safe, result.Decision);
+    }
+
+    [Fact]
+    public async Task MissingMetadata_FallsBackToNullDisplayName()
+    {
+        var sut = CreateService(
+            new InMemoryDependencyIndexStore(),
+            metadata: keys =>
+            {
+                var map = new Dictionary<Guid, WhereUsedSourceMetadata>();
+                foreach (var key in keys)
+                {
+                    map[key] = new WhereUsedSourceMetadata(
+                        key,
+                        WhereUsedSourceKind.Content,
+                        string.Empty,
+                        null,
+                        WhereUsedSourceState.Missing,
+                        new Dictionary<string, string>());
+                }
+                return map;
+            });
+
+        var result = await sut.EvaluateAsync(Target, DependencyTargetKind.Content, FakeUser.Instance);
+        Assert.Null(result.TargetDisplayName);
     }
 
     [Theory]
@@ -274,13 +337,23 @@ public sealed class SafeDeleteServiceTests
         var map = new Dictionary<Guid, WhereUsedSourceMetadata>();
         foreach (var key in keys)
         {
+            var name = key == SourceUnauthorized
+                ? "Secret"
+                : key == Target
+                    ? "About"
+                    : key == MediaTarget
+                        ? "Orderslip"
+                        : "Home";
+            var kind = key == MediaTarget || key == MediaSource
+                ? WhereUsedSourceKind.Media
+                : WhereUsedSourceKind.Content;
             map[key] = new WhereUsedSourceMetadata(
                 key,
-                WhereUsedSourceKind.Content,
-                key == SourceUnauthorized ? "Secret" : "Home",
-                "page",
+                kind,
+                name,
+                kind == WhereUsedSourceKind.Media ? "File" : "page",
                 WhereUsedSourceState.Published,
-                new Dictionary<string, string> { ["cta"] = "CTA", ["a"] = "A", ["b"] = "B" });
+                new Dictionary<string, string> { ["cta"] = "CTA", ["a"] = "A", ["b"] = "B", ["link"] = "Link" });
         }
 
         return map;

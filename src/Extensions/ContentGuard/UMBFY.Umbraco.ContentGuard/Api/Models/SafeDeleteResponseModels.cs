@@ -33,6 +33,7 @@ public sealed class SafeDeleteTargetResponseModel
     public required string Decision { get; init; }
     public required string Reason { get; init; }
     public required string Fingerprint { get; init; }
+    public string? TargetDisplayName { get; init; }
     public required int VisibleDependencyTotal { get; init; }
     public required bool HasRestrictedDependencies { get; init; }
     public required IReadOnlyList<WhereUsedItemResponseModel> VisibleItems { get; init; }
