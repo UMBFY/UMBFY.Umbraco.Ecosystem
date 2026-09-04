@@ -68,12 +68,14 @@ public sealed class WhereUsedService : IWhereUsedService
 
         var diagnostics = await _index.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
 
-        // Reverse lookup via CG-02 (indexed by targetKey) — not a content-tree scan.
-        var edges = await _index.GetDependentsOfAsync(targetKey, cancellationToken).ConfigureAwait(false);
-        var sourceKeys = edges.Select(e => e.SourceKey).Distinct().ToList();
+        // Reverse lookup via CG-02: distinct source keys first (no full edge payload load),
+        // authorize, then fetch only authorized inbound edges from the store.
+        var sourceKeys = await _index
+            .GetDistinctDependentSourceKeysAsync(targetKey, cancellationToken)
+            .ConfigureAwait(false);
 
         var metadata = await _sourceResolver.ResolveAsync(sourceKeys, cancellationToken).ConfigureAwait(false);
-        var authorizedKeys = new HashSet<Guid>();
+        var authorizedKeys = new List<Guid>();
         foreach (var key in sourceKeys)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -94,8 +96,44 @@ public sealed class WhereUsedService : IWhereUsedService
             }
         }
 
-        // Auth filter, then deterministic display ordering, then page.
-        var authorizedEdges = edges.Where(e => authorizedKeys.Contains(e.SourceKey)).ToList();
+        if (authorizedKeys.Count == 0)
+        {
+            return new WhereUsedResult
+            {
+                Status = WhereUsedStatus.Success,
+                TargetKey = targetKey,
+                TargetKind = targetKind,
+                Items = [],
+                Total = 0,
+                Skip = options.Skip,
+                Take = options.Take,
+                IndexHealthy = diagnostics.IsHealthy,
+                IndexMayBeStale = !diagnostics.IsHealthy || diagnostics.LastSuccessfulIndexUtc is null,
+            };
+        }
+
+        // Name-ordered paging requires the authorized edge set (CMS names are not in the index).
+        // Probe for Total, then load only that authorized set — never unauthorized inbound edges.
+        var probe = await _index
+            .GetDependentsOfPagedAsync(targetKey, skip: 0, take: 1, authorizedKeys, cancellationToken)
+            .ConfigureAwait(false);
+
+        IReadOnlyList<IndexedDependencyEdge> authorizedEdges;
+        if (probe.Total == 0)
+        {
+            authorizedEdges = [];
+        }
+        else if (probe.Total == 1)
+        {
+            authorizedEdges = probe.Items;
+        }
+        else
+        {
+            var page = await _index
+                .GetDependentsOfPagedAsync(targetKey, skip: 0, take: probe.Total, authorizedKeys, cancellationToken)
+                .ConfigureAwait(false);
+            authorizedEdges = page.Items;
+        }
 
         var items = authorizedEdges
             .Select(edge => ToItem(edge, metadata))

@@ -249,6 +249,40 @@ public sealed class WhereUsedServiceTests
     }
 
     [Fact]
+    public async Task Query_UsesDistinctKeysAndAuthFilteredPagedLookup_NotUnfilteredEdgeLoad()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.ReplaceSourceEdgesAsync(SourceAuthorized, [Edge(SourceAuthorized, Target, "cta", "en")]);
+        await store.ReplaceSourceEdgesAsync(SourceUnauthorized, [Edge(SourceUnauthorized, Target, "secret", "en")]);
+
+        var inner = new DependencyIndex(
+            new NoOpEngine(),
+            store,
+            new EmptyEnumerator(),
+            NullLogger<DependencyIndex>.Instance);
+        var recording = new RecordingIndex(inner);
+
+        var sut = new WhereUsedService(
+            recording,
+            new FakeResolver(DefaultMetadata, targetExists: true, WhereUsedSourceKind.Content),
+            new FakeAuth(true, [SourceAuthorized]));
+
+        var result = await sut.GetWhereUsedAsync(
+            Target, DependencyTargetKind.Content, WhereUsedQueryOptions.Create(0, 25), FakeUser.Instance);
+
+        Assert.Equal(WhereUsedStatus.Success, result.Status);
+        Assert.Equal(0, recording.GetDependentsOfCalls);
+        Assert.True(recording.GetDistinctSourceKeysCalls >= 1);
+        Assert.True(recording.GetDependentsOfPagedCalls >= 1);
+        Assert.All(recording.PagedSourceKeyFilters, keys =>
+        {
+            Assert.Contains(SourceAuthorized, keys);
+            Assert.DoesNotContain(SourceUnauthorized, keys);
+        });
+        Assert.Equal(SourceAuthorized, Assert.Single(result.Items).SourceKey);
+    }
+
+    [Fact]
     public async Task UnhealthyIndex_SurfacesStaleWarning()
     {
         var store = new InMemoryDependencyIndexStore();
@@ -404,5 +438,67 @@ public sealed class WhereUsedServiceTests
             await Task.CompletedTask;
             yield break;
         }
+    }
+
+    private sealed class RecordingIndex(IDependencyIndex inner) : IDependencyIndex
+    {
+        public int GetDependentsOfCalls { get; private set; }
+        public int GetDistinctSourceKeysCalls { get; private set; }
+        public int GetDependentsOfPagedCalls { get; private set; }
+        public List<IReadOnlyCollection<Guid>> PagedSourceKeyFilters { get; } = [];
+
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromAsync(
+            Guid sourceKey, CancellationToken cancellationToken = default) =>
+            inner.GetDependenciesFromAsync(sourceKey, cancellationToken);
+
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfAsync(
+            Guid targetKey, CancellationToken cancellationToken = default)
+        {
+            GetDependentsOfCalls++;
+            return inner.GetDependentsOfAsync(targetKey, cancellationToken);
+        }
+
+        public Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
+            Guid targetKey,
+            int skip,
+            int take,
+            IReadOnlyCollection<Guid>? sourceKeys = null,
+            CancellationToken cancellationToken = default)
+        {
+            GetDependentsOfPagedCalls++;
+            if (sourceKeys is not null)
+                PagedSourceKeyFilters.Add(sourceKeys);
+            return inner.GetDependentsOfPagedAsync(targetKey, skip, take, sourceKeys, cancellationToken);
+        }
+
+        public Task<IReadOnlyList<Guid>> GetDistinctDependentSourceKeysAsync(
+            Guid targetKey, CancellationToken cancellationToken = default)
+        {
+            GetDistinctSourceKeysCalls++;
+            return inner.GetDistinctDependentSourceKeysAsync(targetKey, cancellationToken);
+        }
+
+        public Task<DependencyIndexUpdateResult> IndexSourceAsync(
+            IContentBase content, CancellationToken cancellationToken = default) =>
+            inner.IndexSourceAsync(content, cancellationToken);
+
+        public Task<DependencyIndexUpdateResult> IndexSourceAsync(
+            DependencyScanRequest request, CancellationToken cancellationToken = default) =>
+            inner.IndexSourceAsync(request, cancellationToken);
+
+        public Task<DependencyIndexUpdateResult> ReplaceSourceDependenciesAsync(
+            Guid sourceKey,
+            IReadOnlyList<IndexedDependencyEdge> edges,
+            CancellationToken cancellationToken = default) =>
+            inner.ReplaceSourceDependenciesAsync(sourceKey, edges, cancellationToken);
+
+        public Task RemoveSourceAsync(Guid sourceKey, CancellationToken cancellationToken = default) =>
+            inner.RemoveSourceAsync(sourceKey, cancellationToken);
+
+        public Task<DependencyIndexRebuildResult> RebuildAsync(CancellationToken cancellationToken = default) =>
+            inner.RebuildAsync(cancellationToken);
+
+        public Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default) =>
+            inner.GetDiagnosticsAsync(cancellationToken);
     }
 }
