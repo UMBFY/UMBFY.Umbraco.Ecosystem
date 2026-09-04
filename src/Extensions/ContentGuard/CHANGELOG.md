@@ -24,3 +24,4 @@ All notable changes to UMBFY Content Guard will be documented in this file.
 ### Fixed
 
 - Fresh installs no longer report Dependency Index as Unavailable or block Publish Guard when index tables were missing or never rebuilt. Schema is ensured at runtime, install-time index errors are cleared, and an initial rebuild runs after startup.
+- Where Used / Publish Guard no longer call `IContentService.GetByIds(IEnumerable<Guid>)`, which was removed from that interface in Umbraco 18 (moved to `IPublishableContentService`). Lookups now use `IContentServiceBase.GetById(Guid)`, which exists on both Umbraco 17 and 18.
