@@ -3,7 +3,9 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.Findings;
 using UMBFY.Umbraco.ContentGuard.Policy;
+using UMBFY.Umbraco.ContentGuard.PublishGuard;
 using UMBFY.Umbraco.ContentGuard.SafeDelete;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Xunit;
@@ -60,6 +62,17 @@ public sealed class Umbraco18CompatibilityTests
         Assert.Contains(typeof(IContentGuardPolicyEvaluator), typeof(ContentGuardPolicyEvaluator).GetInterfaces());
         Assert.True(typeof(SafeDeleteService).IsSealed);
         Assert.True(typeof(SafeDeleteController).IsSealed);
+    }
+
+    [Fact]
+    public void PublishGuard_IsRegisteredInSharedComposer()
+    {
+        Assert.Contains(typeof(IPublishGuardService), typeof(PublishGuardService).GetInterfaces());
+        Assert.Contains(typeof(IDependencyFindingEvaluator), typeof(DependencyFindingEvaluator).GetInterfaces());
+        Assert.Contains(typeof(IDependencyTargetStateResolver), typeof(DependencyTargetStateResolver).GetInterfaces());
+        Assert.True(typeof(PublishGuardService).IsSealed);
+        Assert.True(typeof(PublishGuardController).IsSealed);
+        Assert.True(typeof(PublishGuardContentPublishingHandler).IsSealed);
     }
 
     [Fact]

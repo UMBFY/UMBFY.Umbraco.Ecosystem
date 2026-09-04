@@ -6,7 +6,9 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Notifications;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.Findings;
 using UMBFY.Umbraco.ContentGuard.Policy;
+using UMBFY.Umbraco.ContentGuard.PublishGuard;
 using UMBFY.Umbraco.ContentGuard.SafeDelete;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Umbraco.Cms.Core.Composing;
@@ -51,6 +53,10 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<ISafeDeleteConfirmationStore, MemorySafeDeleteConfirmationStore>();
         builder.Services.AddSingleton<ISafeDeleteService, SafeDeleteService>();
         builder.Services.AddSingleton<SafeDeleteLifecycleGuard>();
+        builder.Services.AddSingleton<IDependencyTargetStateResolver, DependencyTargetStateResolver>();
+        builder.Services.AddSingleton<IDependencyFindingEvaluator, DependencyFindingEvaluator>();
+        builder.Services.AddSingleton<IPublishGuardService, PublishGuardService>();
+        builder.Services.AddSingleton<PublishGuardLifecycleGuard>();
 
         builder.AddNotificationAsyncHandler<ContentSavedNotification, ContentGuardContentSavedIndexHandler>();
         builder.AddNotificationAsyncHandler<MediaSavedNotification, ContentGuardMediaSavedIndexHandler>();
@@ -62,5 +68,8 @@ public sealed class ContentGuardComposer : IComposer
         builder.AddNotificationAsyncHandler<ContentDeletingNotification, SafeDeleteContentDeletingHandler>();
         builder.AddNotificationAsyncHandler<MediaMovingToRecycleBinNotification, SafeDeleteMediaMovingToRecycleBinHandler>();
         builder.AddNotificationAsyncHandler<MediaDeletingNotification, SafeDeleteMediaDeletingHandler>();
+
+        builder.AddNotificationAsyncHandler<ContentPublishingNotification, PublishGuardContentPublishingHandler>();
+        builder.AddNotificationAsyncHandler<ContentSendingToPublishNotification, PublishGuardContentSendingToPublishHandler>();
     }
 }

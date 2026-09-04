@@ -10,4 +10,7 @@ public sealed class ContentGuardOptions
 
     [Required]
     public SafeDeleteOptions SafeDelete { get; init; } = new();
+
+    [Required]
+    public PublishGuardOptions PublishGuard { get; init; } = new();
 }

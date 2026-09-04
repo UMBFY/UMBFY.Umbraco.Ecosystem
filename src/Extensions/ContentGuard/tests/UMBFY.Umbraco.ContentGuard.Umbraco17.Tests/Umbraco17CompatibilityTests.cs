@@ -4,7 +4,9 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.Findings;
 using UMBFY.Umbraco.ContentGuard.Policy;
+using UMBFY.Umbraco.ContentGuard.PublishGuard;
 using UMBFY.Umbraco.ContentGuard.SafeDelete;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Umbraco.Cms.Core.Composing;
@@ -71,5 +73,15 @@ public sealed class Umbraco17CompatibilityTests
         Assert.True(typeof(SafeDeleteController).IsSealed);
         Assert.Contains(typeof(ISafeDeleteService), typeof(SafeDeleteService).GetInterfaces());
         Assert.Contains(typeof(IContentGuardPolicyEvaluator), typeof(ContentGuardPolicyEvaluator).GetInterfaces());
+    }
+
+    [Fact]
+    public void PublishGuard_SharedAcrossChannels()
+    {
+        Assert.True(typeof(PublishGuardService).IsSealed);
+        Assert.True(typeof(PublishGuardController).IsSealed);
+        Assert.True(typeof(PublishGuardContentPublishingHandler).IsSealed);
+        Assert.Contains(typeof(IPublishGuardService), typeof(PublishGuardService).GetInterfaces());
+        Assert.Contains(typeof(IDependencyFindingEvaluator), typeof(DependencyFindingEvaluator).GetInterfaces());
     }
 }
