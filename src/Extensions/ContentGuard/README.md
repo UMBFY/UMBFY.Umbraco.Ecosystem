@@ -15,38 +15,6 @@ Know what depends on your content before you publish, change, unpublish, or dele
 - **Dependency Index** — durable reverse lookup of content dependencies (CG-02)
 - **Dependency Engine** — scanner-based discovery for pickers, blocks, and structured rich text (CG-01)
 
-## Features (Planned)
-
-- **Dependency Explorer** — visualise content relationships
-
-## Where Used
-
-Open a content or media item in the backoffice and select the **Where Used** workspace view. Results are loaded from the dependency index (not a full tree scan), filtered by the current user's browse permissions, and include property path, culture, and publish state.
-
-## Dependency Intelligence (Impact)
-
-Open a content or media item and select the **Impact** workspace view. The Management API projects authorization-safe inbound dependents and outbound dependencies from the CG-02 index (default depth 1; optional depth 2 with hard max 2), enriches relationships with CG-05/CG-07 findings, and classifies deterministic Low/Medium/High/Indeterminate change risk. Restricted relationships may raise coarse `HasRestrictedImpact` / risk without disclosing identity or hidden counts. Truncated or unhealthy-index results are explicit (`IsTruncated` / Indeterminate).
-
-## Safe Delete
-
-Trash and permanent delete operations are evaluated against the dependency index on the server. Policy modes:
-
-- `Warn` — allow deletion with impact information
-- `RequireConfirmation` — require a server-issued confirmation tied to the current dependency fingerprint
-- `Block` — refuse deletion while references exist
-
-Unauthorized references still participate in enforcement but are never disclosed in the UI.
-
-## Publish Guard
-
-Publishing is evaluated against outbound indexed dependencies and target state (missing, trashed, unpublished content references). The same policy modes as Safe Delete apply, configured independently under `PublishGuard`. Confirmation tickets are operation-bound so a Safe Delete confirmation cannot authorize publish.
-
-Server-side enforcement hooks `ContentPublishingNotification` and `ContentSendingToPublishNotification`. Scheduled publishing enters the ContentService publish pipeline via `PerformScheduledPublish`, which raises the same cancelable `ContentPublishingNotification` (no separate scheduled-publish notification exists in Umbraco 17/18). Culture lists are not exposed on that notification, so lifecycle evaluation uses all outbound indexed edges (fail-safe).
-
-## Content Health
-
-The Content Guard dashboard surfaces authorization-filtered dependency integrity findings from the CG-02 index using the CG-05 finding evaluator (missing, trashed, unpublished content references, unavailable media, unresolvable edges). Summary counts include only visible issues. Restricted findings may set `HasRestrictedFindings` without disclosing identity or hidden totals. An unhealthy or rebuilding index returns an indeterminate health status rather than a false healthy empty state.
-
 ## Compatibility
 
 | Umbraco | Supported |
@@ -60,9 +28,9 @@ The Content Guard dashboard surfaces authorization-filtered dependency integrity
 dotnet add package UMBFY.Umbraco.ContentGuard
 ```
 
-## Multilingual Validation
+On first startup the package migration creates the dependency index tables. Content and media saves update the index incrementally. A full rebuild is available through the index service when diagnostics report an incomplete or interrupted rebuild.
 
-Culture-variant edges are validated against target culture availability/publication using Umbraco `AvailableCultures` / `PublishedCultures` and optional language `FallbackIsoCode` chains. Invariant properties and invariant targets do not produce per-culture false positives. Disabling `MultilingualValidation` leaves Publish Guard and Content Health base behavior intact.
+No manual file copying is required — Management APIs, composers, migrations, and backoffice assets ship in the NuGet package.
 
 ## Configuration
 
@@ -73,11 +41,15 @@ Culture-variant edges are validated against target culture availability/publicat
       "Enabled": true,
       "SafeDelete": {
         "Enabled": true,
-        "Policy": "RequireConfirmation"
+        "Policy": "RequireConfirmation",
+        "ConfirmationTtlSeconds": 300,
+        "VisibleTake": 25
       },
       "PublishGuard": {
         "Enabled": true,
-        "Policy": "RequireConfirmation"
+        "Policy": "RequireConfirmation",
+        "ConfirmationTtlSeconds": 300,
+        "VisibleTake": 25
       },
       "MultilingualValidation": {
         "Enabled": true,
@@ -87,6 +59,83 @@ Culture-variant edges are validated against target culture availability/publicat
   }
 }
 ```
+
+Defaults are safe for production. Invalid policy values, TTL outside 30–3600 seconds, or visible take outside 1–100 fail options validation at startup. Feature switches are independent — you can disable Safe Delete without disabling Publish Guard (and vice versa).
+
+### Policy modes
+
+- `Warn` — allow the operation and surface impact/findings
+- `RequireConfirmation` — require a single-use, fingerprint-bound confirmation ticket
+- `Block` — refuse the operation while protected conditions remain
+
+## Feature guides
+
+### Where Used
+
+Open a content or media item and select the **Where Used** workspace view. Results come from the dependency index (not a full tree scan), are filtered by browse permissions, and include property path, culture, and publish state.
+
+### Dependency Intelligence (Impact)
+
+Open **Impact** on a content or media item to see inbound dependents and outbound dependencies. Default depth is 1; depth 2 is optional with a hard maximum of 2. Results are authorization-safe, findings-enriched, and risk-classified (`Low` / `Medium` / `High` / `Indeterminate`). Truncation and unhealthy index states are explicit.
+
+### Safe Delete
+
+Trash and permanent delete are evaluated against inbound indexed references. Unauthorized references still affect policy without revealing identity.
+
+### Publish Guard
+
+Publishing is evaluated against outbound indexed dependencies and target state (including multilingual culture findings when enabled). Confirmation tickets are operation-bound — a Safe Delete ticket cannot authorize publish.
+
+### Content Health
+
+The Content Guard dashboard lists authorization-filtered integrity findings. Restricted findings may set a coarse flag without disclosing identity or hidden totals. Unhealthy/rebuilding indexes return indeterminate status.
+
+### Multilingual Validation
+
+Culture-variant edges are validated against target culture availability/publication and optional language fallback chains. Invariant properties/targets do not produce per-culture false positives.
+
+## Operations
+
+### Index health
+
+| Status | Meaning |
+|--------|---------|
+| Healthy | Index is usable for queries and guards |
+| Rebuilding | A rebuild is in progress — treat results as indeterminate |
+| Unhealthy | Last rebuild/index operation reported failures |
+| Unavailable | Diagnostics/store could not be read |
+
+Failed or cancelled rebuilds never advertise Healthy. An interrupted rebuild flag left after process restart is cleared and marked unhealthy (`RebuildInterrupted`) so the index cannot appear “rebuilding forever”.
+
+### Rebuild behavior
+
+- Rebuilds are serialized (one at a time)
+- Source failures are isolated; other sources continue
+- Cancellation clears the in-progress flag and records `RebuildCancelled`
+- Partial failures record `RebuildIncomplete` and keep the index unhealthy until a clean rebuild succeeds
+
+### Troubleshooting
+
+| Symptom | Likely cause | Action |
+|---------|--------------|--------|
+| Guards/health show Indeterminate | Index unhealthy/rebuilding/unavailable | Inspect diagnostics; run a clean rebuild |
+| Impact risk Indeterminate with truncation | Relationship cap reached | Narrow filters/direction; investigate highly connected hubs |
+| Confirmation rejected (409) | Expired, replayed, wrong user/operation, or stale fingerprint | Re-evaluate and confirm again |
+| Empty Where Used / Impact but restricted banner | Unauthorized related items exist | Expected — no identity leak |
+
+Logs use structured categories (rebuild started/completed/failed/cancelled, guard evaluation failures, impact truncation). Restricted names, paths, property values, and confirmation ticket contents are not logged.
+
+## Security semantics
+
+- All Management APIs require backoffice authentication
+- Unauthorized roots do not reveal whether an item exists
+- Restricted relationship identities (keys, names, paths, cultures, counts) are never disclosed
+- Coarse booleans such as `HasRestrictedDependencies` / `HasRestrictedFindings` / `HasRestrictedImpact` may still influence policy/risk
+- Confirmation tickets are single-use, user-bound, operation-bound, fingerprint-bound, and TTL-limited
+
+## Support
+
+Issues and contributions: [UMBFY.Umbraco.Ecosystem](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem).
 
 ## License
 

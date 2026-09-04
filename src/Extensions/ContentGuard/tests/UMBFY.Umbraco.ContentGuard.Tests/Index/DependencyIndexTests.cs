@@ -250,6 +250,25 @@ public sealed class DependencyIndexTests
         Assert.Equal(1, rebuild.SourcesFailed);
         Assert.Equal(1, rebuild.SourcesIndexed);
         Assert.Single(await index.GetDependenciesFromAsync(SourceB));
+
+        var diagnostics = await index.GetDiagnosticsAsync();
+        Assert.False(diagnostics.IsHealthy);
+        Assert.False(diagnostics.IsRebuilding);
+        Assert.StartsWith("RebuildIncomplete", diagnostics.LastError);
+    }
+
+    [Fact]
+    public async Task Rebuild_Cancellation_ClearsInProgressAndMarksUnhealthy()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        var cts = new CancellationTokenSource();
+        var index = CreateIndex(store, enumerator: new CancellingEnumerator(cts));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => index.RebuildAsync(cts.Token));
+
+        var diagnostics = await index.GetDiagnosticsAsync();
+        Assert.False(diagnostics.IsRebuilding);
+        Assert.False(diagnostics.IsHealthy);
+        Assert.Equal("RebuildCancelled", diagnostics.LastError);
     }
 
     [Fact]
@@ -258,6 +277,52 @@ public sealed class DependencyIndexTests
         var cts = new CancellationTokenSource();
         var index = CreateIndex(enumerator: new CancellingEnumerator(cts));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => index.RebuildAsync(cts.Token));
+    }
+
+    [Fact]
+    public async Task GetDiagnostics_ClearsStaleRebuildFlag_WhenNoRebuildOwner()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, "1");
+        var index = CreateIndex(store);
+
+        var diagnostics = await index.GetDiagnosticsAsync();
+        Assert.False(diagnostics.IsRebuilding);
+        Assert.False(diagnostics.IsHealthy);
+        Assert.Equal("RebuildInterrupted", diagnostics.LastError);
+    }
+
+    [Fact]
+    public async Task OverlappingRebuilds_AreSerialized()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var enumerator = new GatedEnumerator(gate, started, Request(SourceA, Picker("cta", TargetA)));
+        var index = CreateIndex(store, enumerator);
+
+        var first = index.RebuildAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var secondStarted = false;
+        var second = Task.Run(async () =>
+        {
+            secondStarted = true;
+            await index.RebuildAsync();
+        });
+
+        await Task.Delay(50);
+        Assert.True(secondStarted);
+        // Second must still be waiting on the rebuild gate while first holds it.
+        Assert.False(second.IsCompleted);
+
+        gate.SetResult();
+        await first;
+        await second;
+
+        var diagnostics = await index.GetDiagnosticsAsync();
+        Assert.True(diagnostics.IsHealthy);
+        Assert.False(diagnostics.IsRebuilding);
     }
 
     [Fact]
@@ -377,6 +442,20 @@ public sealed class DependencyIndexTests
             cancellationToken.ThrowIfCancellationRequested();
             await Task.Yield();
             yield break;
+        }
+    }
+
+    private sealed class GatedEnumerator(
+        TaskCompletionSource gate,
+        TaskCompletionSource started,
+        DependencyScanRequest request) : IDependencyIndexContentEnumerator
+    {
+        public async IAsyncEnumerable<DependencyScanRequest> EnumerateAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            started.TrySetResult();
+            await gate.Task.WaitAsync(cancellationToken);
+            yield return request;
         }
     }
 

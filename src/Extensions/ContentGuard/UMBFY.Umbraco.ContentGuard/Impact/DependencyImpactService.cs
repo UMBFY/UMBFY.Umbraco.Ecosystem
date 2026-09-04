@@ -111,6 +111,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
             var hasRestrictedImpact = false;
             var hasRestrictedPublishedInbound = false;
             var restrictedUnhealthy = false;
+            var browseCache = new Dictionary<(Guid Key, WhereUsedSourceKind Kind), bool>();
 
             foreach (var collected in edges)
             {
@@ -123,6 +124,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
                         findings,
                         metadata,
                         user,
+                        browseCache,
                         cancellationToken)
                     .ConfigureAwait(false);
 
@@ -175,6 +177,14 @@ public sealed class DependencyImpactService : IDependencyImpactService
                     HasRestrictedImpact = hasRestrictedImpact,
                     HasRestrictedPublishedInbound = hasRestrictedPublishedInbound,
                 }));
+
+            if (truncated)
+            {
+                _logger.LogWarning(
+                    "Content Guard Dependency Impact truncated for root {RootKey} at max relationships {MaxRelationships}",
+                    options.RootKey,
+                    DependencyImpactLimits.MaxRelationships);
+            }
 
             return new DependencyImpactResult
             {
@@ -323,6 +333,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
         IReadOnlyList<ContentGuardFinding> findings,
         IReadOnlyDictionary<Guid, WhereUsedSourceMetadata> metadata,
         IUser user,
+        Dictionary<(Guid Key, WhereUsedSourceKind Kind), bool> browseCache,
         CancellationToken cancellationToken)
     {
         var edge = collected.Edge;
@@ -335,15 +346,13 @@ public sealed class DependencyImpactService : IDependencyImpactService
             : targetMeta?.Kind ?? WhereUsedSourceKind.Content;
 
         var canBrowseSource = sourceMeta is null || sourceMeta.State == WhereUsedSourceState.Missing
-            || await _authorization
-                .CanBrowseSourceAsync(user, edge.SourceKey, sourceKind, cancellationToken)
+            || await CanBrowseCachedAsync(browseCache, user, edge.SourceKey, sourceKind, cancellationToken)
                 .ConfigureAwait(false);
 
         var canBrowseTarget = edge.TargetKey == Guid.Empty
             || targetMeta is null
             || targetMeta.State == WhereUsedSourceState.Missing
-            || await _authorization
-                .CanBrowseSourceAsync(user, edge.TargetKey, targetKind, cancellationToken)
+            || await CanBrowseCachedAsync(browseCache, user, edge.TargetKey, targetKind, cancellationToken)
                 .ConfigureAwait(false);
 
         // Inbound: hide unauthorized sources entirely.
@@ -400,6 +409,24 @@ public sealed class DependencyImpactService : IDependencyImpactService
             IsRestricted = isRestricted,
             EdgeKey = edge.EdgeKey,
         };
+    }
+
+    private async Task<bool> CanBrowseCachedAsync(
+        Dictionary<(Guid Key, WhereUsedSourceKind Kind), bool> cache,
+        IUser user,
+        Guid key,
+        WhereUsedSourceKind kind,
+        CancellationToken cancellationToken)
+    {
+        var cacheKey = (key, kind);
+        if (cache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        var allowed = await _authorization
+            .CanBrowseSourceAsync(user, key, kind, cancellationToken)
+            .ConfigureAwait(false);
+        cache[cacheKey] = allowed;
+        return allowed;
     }
 
     private static IEnumerable<DependencyImpactRelationship> ApplyFilters(
