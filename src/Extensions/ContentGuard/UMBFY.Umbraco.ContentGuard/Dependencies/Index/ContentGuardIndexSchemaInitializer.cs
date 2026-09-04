@@ -1,0 +1,78 @@
+using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core.Migrations;
+using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Infrastructure.Migrations;
+using Umbraco.Cms.Infrastructure.Migrations.Upgrade;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
+
+namespace UMBFY.Umbraco.ContentGuard.Dependencies.Index;
+
+/// <summary>
+/// Idempotent schema ensure via Umbraco <see cref="Upgrader"/>.
+/// Complements <see cref="ContentGuardPackageMigrationPlan"/> so index tables exist even when
+/// package migrations have not yet applied (or failed silently on a given host).
+/// </summary>
+public sealed class ContentGuardIndexSchemaInitializer : IContentGuardIndexSchemaInitializer
+{
+    public const string MigrationPlanName = "UMBFY.ContentGuard.IndexSchema";
+
+    private readonly IMigrationPlanExecutor _migrationPlanExecutor;
+    private readonly ICoreScopeProvider _scopeProvider;
+    private readonly IKeyValueService _keyValueService;
+    private readonly ILogger<ContentGuardIndexSchemaInitializer> _logger;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private volatile bool _ensured;
+
+    public ContentGuardIndexSchemaInitializer(
+        IMigrationPlanExecutor migrationPlanExecutor,
+        ICoreScopeProvider scopeProvider,
+        IKeyValueService keyValueService,
+        ILogger<ContentGuardIndexSchemaInitializer> logger)
+    {
+        _migrationPlanExecutor = migrationPlanExecutor;
+        _scopeProvider = scopeProvider;
+        _keyValueService = keyValueService;
+        _logger = logger;
+    }
+
+    public async Task EnsureAsync(CancellationToken cancellationToken = default)
+    {
+        if (_ensured)
+            return;
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_ensured)
+                return;
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var plan = new MigrationPlan(MigrationPlanName);
+            plan.From(string.Empty)
+                .To<CreateContentGuardIndexTables>("content-guard-index-v1");
+
+            var upgrader = new Upgrader(plan);
+            await upgrader
+                .ExecuteAsync(_migrationPlanExecutor, _scopeProvider, _keyValueService)
+                .ConfigureAwait(false);
+
+            _ensured = true;
+            _logger.LogDebug("Content Guard dependency index schema ensured ({Plan})", MigrationPlanName);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Content Guard failed to ensure dependency index schema");
+            throw;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+}

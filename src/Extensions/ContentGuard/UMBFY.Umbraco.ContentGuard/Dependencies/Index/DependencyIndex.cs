@@ -9,6 +9,7 @@ public sealed class DependencyIndex : IDependencyIndex
     private readonly IDependencyEngine _engine;
     private readonly IDependencyIndexStore _store;
     private readonly IDependencyIndexContentEnumerator _enumerator;
+    private readonly IContentGuardIndexSchemaInitializer _schema;
     private readonly ILogger<DependencyIndex> _logger;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _rebuildGate = new(1, 1);
@@ -18,53 +19,79 @@ public sealed class DependencyIndex : IDependencyIndex
         IDependencyIndexStore store,
         IDependencyIndexContentEnumerator enumerator,
         ILogger<DependencyIndex> logger,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IContentGuardIndexSchemaInitializer? schemaInitializer = null)
     {
         _engine = engine;
         _store = store;
         _enumerator = enumerator;
+        _schema = schemaInitializer ?? NoOpContentGuardIndexSchemaInitializer.Instance;
         _logger = logger;
         _time = time ?? TimeProvider.System;
     }
 
-    public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromAsync(
+    public async Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromAsync(
         Guid sourceKey,
-        CancellationToken cancellationToken = default) =>
-        _store.GetBySourceAsync(sourceKey, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        return await _store.GetBySourceAsync(sourceKey, cancellationToken).ConfigureAwait(false);
+    }
 
-    public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromManyAsync(
+    public async Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromManyAsync(
         IReadOnlyCollection<Guid> sourceKeys,
-        CancellationToken cancellationToken = default) =>
-        _store.GetBySourcesAsync(sourceKeys, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        return await _store.GetBySourcesAsync(sourceKeys, cancellationToken).ConfigureAwait(false);
+    }
 
-    public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfAsync(
+    public async Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfAsync(
         Guid targetKey,
-        CancellationToken cancellationToken = default) =>
-        _store.GetByTargetAsync(targetKey, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        return await _store.GetByTargetAsync(targetKey, cancellationToken).ConfigureAwait(false);
+    }
 
-    public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfManyAsync(
+    public async Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfManyAsync(
         IReadOnlyCollection<Guid> targetKeys,
-        CancellationToken cancellationToken = default) =>
-        _store.GetByTargetsAsync(targetKeys, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        return await _store.GetByTargetsAsync(targetKeys, cancellationToken).ConfigureAwait(false);
+    }
 
-    public Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
+    public async Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
         Guid targetKey,
         int skip,
         int take,
         IReadOnlyCollection<Guid>? sourceKeys = null,
-        CancellationToken cancellationToken = default) =>
-        _store.GetByTargetPagedAsync(targetKey, skip, take, sourceKeys, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        return await _store
+            .GetByTargetPagedAsync(targetKey, skip, take, sourceKeys, cancellationToken)
+            .ConfigureAwait(false);
+    }
 
-    public Task<IReadOnlyList<Guid>> GetDistinctDependentSourceKeysAsync(
+    public async Task<IReadOnlyList<Guid>> GetDistinctDependentSourceKeysAsync(
         Guid targetKey,
-        CancellationToken cancellationToken = default) =>
-        _store.GetDistinctSourceKeysByTargetAsync(targetKey, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        return await _store.GetDistinctSourceKeysByTargetAsync(targetKey, cancellationToken)
+            .ConfigureAwait(false);
+    }
 
-    public Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+    public async Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
         int skip,
         int take,
-        CancellationToken cancellationToken = default) =>
-        _store.GetAllEdgesPagedAsync(skip, take, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+        return await _store.GetAllEdgesPagedAsync(skip, take, cancellationToken).ConfigureAwait(false);
+    }
 
     public Task<DependencyIndexUpdateResult> IndexSourceAsync(
         IContentBase content,
@@ -81,6 +108,7 @@ public sealed class DependencyIndex : IDependencyIndex
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
             var result = _engine.Analyze(request);
             var now = _time.GetUtcNow();
             var edges = result.Dependencies
@@ -118,6 +146,7 @@ public sealed class DependencyIndex : IDependencyIndex
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
             var deduped = edges
                 .GroupBy(e => e.EdgeKey, StringComparer.Ordinal)
                 .Select(g => g.First())
@@ -143,6 +172,7 @@ public sealed class DependencyIndex : IDependencyIndex
     {
         try
         {
+            await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
             await _store.RemoveSourceAsync(sourceKey, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -158,6 +188,8 @@ public sealed class DependencyIndex : IDependencyIndex
 
     public async Task<DependencyIndexRebuildResult> RebuildAsync(CancellationToken cancellationToken = default)
     {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
+
         // Serialize rebuilds: overlapping callers wait or cancel with the request token.
         await _rebuildGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -294,6 +326,7 @@ public sealed class DependencyIndex : IDependencyIndex
     public async Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(
         CancellationToken cancellationToken = default)
     {
+        await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
         var diagnostics = await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
 
         // Restart recovery: a stuck RebuildInProgress flag with no in-process rebuild owner
@@ -312,6 +345,9 @@ public sealed class DependencyIndex : IDependencyIndex
 
         return diagnostics;
     }
+
+    private Task EnsureSchemaAsync(CancellationToken cancellationToken) =>
+        _schema.EnsureAsync(cancellationToken);
 
     private async Task SafeSetErrorAsync(string code, CancellationToken cancellationToken)
     {

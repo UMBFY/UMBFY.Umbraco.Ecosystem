@@ -24,6 +24,7 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
         }
 
         _meta[ContentGuardIndexConstants.MetaLastSuccessUtc] = DateTimeOffset.UtcNow.ToString("O");
+        _meta.TryRemove(ContentGuardIndexConstants.MetaLastError, out _);
         return Task.CompletedTask;
     }
 
