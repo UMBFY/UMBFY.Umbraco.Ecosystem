@@ -5,6 +5,7 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using UMBFY.Umbraco.ContentGuard.Findings;
+using UMBFY.Umbraco.ContentGuard.Impact;
 using UMBFY.Umbraco.ContentGuard.Policy;
 using UMBFY.Umbraco.ContentGuard.PublishGuard;
 using UMBFY.Umbraco.ContentGuard.SafeDelete;
@@ -82,6 +83,17 @@ public sealed class Umbraco18CompatibilityTests
         Assert.Contains(typeof(IContentHealthService), typeof(ContentHealthService).GetInterfaces());
         Assert.True(typeof(ContentHealthService).IsSealed);
         Assert.True(typeof(ContentHealthController).IsSealed);
+    }
+
+    [Fact]
+    public void DependencyImpact_IsRegisteredInSharedComposer()
+    {
+        Assert.Contains(typeof(IDependencyImpactService), typeof(DependencyImpactService).GetInterfaces());
+        Assert.Contains(typeof(IDependencyImpactRiskClassifier), typeof(DependencyImpactRiskClassifier).GetInterfaces());
+        Assert.True(typeof(DependencyImpactService).IsSealed);
+        Assert.True(typeof(DependencyImpactController).IsSealed);
+        Assert.Equal(2, DependencyImpactLimits.MaxDepth);
+        Assert.Equal(500, DependencyImpactLimits.MaxRelationships);
     }
 
     [Fact]

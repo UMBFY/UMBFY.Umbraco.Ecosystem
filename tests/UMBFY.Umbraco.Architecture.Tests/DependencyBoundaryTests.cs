@@ -167,7 +167,8 @@ public sealed class DependencyBoundaryTests
                 "UMBFY.Umbraco.ContentGuard.Api",
                 "UMBFY.Umbraco.ContentGuard.SafeDelete",
                 "UMBFY.Umbraco.ContentGuard.PublishGuard",
-                "UMBFY.Umbraco.ContentGuard.ContentHealth")
+                "UMBFY.Umbraco.ContentGuard.ContentHealth",
+                "UMBFY.Umbraco.ContentGuard.Impact")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
@@ -185,6 +186,7 @@ public sealed class DependencyBoundaryTests
                 "UMBFY.Umbraco.ContentGuard.SafeDelete",
                 "UMBFY.Umbraco.ContentGuard.PublishGuard",
                 "UMBFY.Umbraco.ContentGuard.ContentHealth",
+                "UMBFY.Umbraco.ContentGuard.Impact",
                 "UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence",
                 "NPoco")
             .GetResult();
@@ -203,6 +205,26 @@ public sealed class DependencyBoundaryTests
                 "UMBFY.Umbraco.ContentGuard.Api",
                 "UMBFY.Umbraco.ContentGuard.SafeDelete",
                 "UMBFY.Umbraco.ContentGuard.PublishGuard",
+                "UMBFY.Umbraco.ContentGuard.Impact",
+                "UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence",
+                "NPoco")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void ContentGuard_Impact_DoesNotDependOnLifecycleGuardsOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.ContentGuard.Impact")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.ContentGuard.Api",
+                "UMBFY.Umbraco.ContentGuard.SafeDelete",
+                "UMBFY.Umbraco.ContentGuard.PublishGuard",
+                "UMBFY.Umbraco.ContentGuard.ContentHealth",
                 "UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence",
                 "NPoco")
             .GetResult();

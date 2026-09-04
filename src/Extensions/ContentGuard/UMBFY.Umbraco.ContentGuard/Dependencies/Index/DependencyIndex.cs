@@ -31,10 +31,20 @@ public sealed class DependencyIndex : IDependencyIndex
         CancellationToken cancellationToken = default) =>
         _store.GetBySourceAsync(sourceKey, cancellationToken);
 
+    public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromManyAsync(
+        IReadOnlyCollection<Guid> sourceKeys,
+        CancellationToken cancellationToken = default) =>
+        _store.GetBySourcesAsync(sourceKeys, cancellationToken);
+
     public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfAsync(
         Guid targetKey,
         CancellationToken cancellationToken = default) =>
         _store.GetByTargetAsync(targetKey, cancellationToken);
+
+    public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfManyAsync(
+        IReadOnlyCollection<Guid> targetKeys,
+        CancellationToken cancellationToken = default) =>
+        _store.GetByTargetsAsync(targetKeys, cancellationToken);
 
     public Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
         Guid targetKey,

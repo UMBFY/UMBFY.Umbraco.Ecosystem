@@ -70,6 +70,42 @@ export const manifests: Array<UmbExtensionManifest> = [
     ],
   },
   {
+    type: "workspaceView",
+    alias: "UMBFY.ContentGuard.WorkspaceView.Document.Impact",
+    name: "Content Guard Impact (Document)",
+    element: () => import("./components/impact.element.js"),
+    weight: 45,
+    meta: {
+      label: "#contentGuard_impact_title",
+      pathname: "impact",
+      icon: "icon-science",
+    },
+    conditions: [
+      {
+        alias: UMB_WORKSPACE_CONDITION_ALIAS,
+        match: "Umb.Workspace.Document",
+      },
+    ],
+  },
+  {
+    type: "workspaceView",
+    alias: "UMBFY.ContentGuard.WorkspaceView.Media.Impact",
+    name: "Content Guard Impact (Media)",
+    element: () => import("./components/impact.element.js"),
+    weight: 45,
+    meta: {
+      label: "#contentGuard_impact_title",
+      pathname: "impact",
+      icon: "icon-science",
+    },
+    conditions: [
+      {
+        alias: UMB_WORKSPACE_CONDITION_ALIAS,
+        match: "Umb.Workspace.Media",
+      },
+    ],
+  },
+  {
     type: "modal",
     alias: "UMBFY.ContentGuard.Modal.SafeDeleteConfirm",
     name: "Content Guard Safe Delete Confirm Modal",

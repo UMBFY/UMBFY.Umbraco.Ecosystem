@@ -118,6 +118,50 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
         return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>(rows.Select(FromDto).ToList());
     }
 
+    public Task<IReadOnlyList<IndexedDependencyEdge>> GetByTargetsAsync(
+        IReadOnlyCollection<Guid> targetKeys,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(targetKeys);
+        if (targetKeys.Count == 0)
+            return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        var keys = targetKeys.Distinct().ToArray();
+        using var scope = _scopeProvider.CreateScope();
+        var rows = scope.Database.Fetch<DependencyEdgeDto>(
+            $"""
+             SELECT * FROM {ContentGuardIndexConstants.DependencyTableName}
+             WHERE targetKey IN (@0)
+             ORDER BY sourceKey ASC, culture ASC, sourcePropertyAlias ASC, path ASC, edgeKey ASC
+             """,
+            keys);
+        scope.Complete();
+        return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>(rows.Select(FromDto).ToList());
+    }
+
+    public Task<IReadOnlyList<IndexedDependencyEdge>> GetBySourcesAsync(
+        IReadOnlyCollection<Guid> sourceKeys,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(sourceKeys);
+        if (sourceKeys.Count == 0)
+            return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        var keys = sourceKeys.Distinct().ToArray();
+        using var scope = _scopeProvider.CreateScope();
+        var rows = scope.Database.Fetch<DependencyEdgeDto>(
+            $"""
+             SELECT * FROM {ContentGuardIndexConstants.DependencyTableName}
+             WHERE sourceKey IN (@0)
+             ORDER BY sourceKey ASC, culture ASC, sourcePropertyAlias ASC, path ASC, edgeKey ASC
+             """,
+            keys);
+        scope.Complete();
+        return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>(rows.Select(FromDto).ToList());
+    }
+
     public Task<PagedDependencyEdges> GetByTargetPagedAsync(
         Guid targetKey,
         int skip,

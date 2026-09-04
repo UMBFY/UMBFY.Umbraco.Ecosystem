@@ -458,6 +458,15 @@ public sealed class WhereUsedServiceTests
             return inner.GetDependentsOfAsync(targetKey, cancellationToken);
         }
 
+        
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromManyAsync(
+            IReadOnlyCollection<Guid> sourceKeys, CancellationToken cancellationToken = default) =>
+            inner.GetDependenciesFromManyAsync(sourceKeys, cancellationToken);
+
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfManyAsync(
+            IReadOnlyCollection<Guid> targetKeys, CancellationToken cancellationToken = default) =>
+            inner.GetDependentsOfManyAsync(targetKeys, cancellationToken);
+
         public Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
             Guid targetKey,
             int skip,

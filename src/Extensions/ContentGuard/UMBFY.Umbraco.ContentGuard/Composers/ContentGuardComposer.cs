@@ -8,6 +8,7 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Findings;
+using UMBFY.Umbraco.ContentGuard.Impact;
 using UMBFY.Umbraco.ContentGuard.Policy;
 using UMBFY.Umbraco.ContentGuard.PublishGuard;
 using UMBFY.Umbraco.ContentGuard.SafeDelete;
@@ -61,6 +62,8 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IPublishGuardService, PublishGuardService>();
         builder.Services.AddSingleton<PublishGuardLifecycleGuard>();
         builder.Services.AddSingleton<IContentHealthService, ContentHealthService>();
+        builder.Services.AddSingleton<IDependencyImpactRiskClassifier, DependencyImpactRiskClassifier>();
+        builder.Services.AddSingleton<IDependencyImpactService, DependencyImpactService>();
 
         builder.AddNotificationAsyncHandler<ContentSavedNotification, ContentGuardContentSavedIndexHandler>();
         builder.AddNotificationAsyncHandler<MediaSavedNotification, ContentGuardMediaSavedIndexHandler>();
