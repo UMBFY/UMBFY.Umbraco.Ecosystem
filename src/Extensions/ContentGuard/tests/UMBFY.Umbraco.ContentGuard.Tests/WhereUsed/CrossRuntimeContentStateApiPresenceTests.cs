@@ -5,26 +5,26 @@ using Xunit;
 namespace UMBFY.Umbraco.ContentGuard.Tests.WhereUsed;
 
 /// <summary>
-/// Proves supported Umbraco.Cms.Core runtimes expose PublishedCultures on the IContent
+/// Proves supported Umbraco.Cms.Core runtimes expose Published / PublishedCultures on the IContent
 /// interface graph (U17: IContent, U18: IPublishableContentBase). Paths are resolved from
 /// the compile-host assembly and the local NuGet cache — never hard-coded home directories.
 /// </summary>
-public sealed class CrossRuntimeCultureApiPresenceTests
+public sealed class CrossRuntimeContentStateApiPresenceTests
 {
     [Fact]
-    public void CompileHost_ExposesPublishedCultures_OnIContentGraph()
+    public void CompileHost_ExposesPublishedState_OnIContentGraph()
     {
-        AssertPublishedCulturesOnGraph(typeof(IContent).Assembly.Location);
+        AssertPublishStateOnGraph(typeof(IContent).Assembly.Location);
     }
 
     [Fact]
-    public void CachedUmbracoMajors_ExposePublishedCultures_WhenPresent()
+    public void CachedUmbracoMajors_ExposePublishedState_WhenPresent()
     {
         var dlls = DiscoverCachedUmbracoCoreDlls().ToList();
         Assert.NotEmpty(dlls);
 
         foreach (var dll in dlls)
-            AssertPublishedCulturesOnGraph(dll);
+            AssertPublishStateOnGraph(dll);
 
         var majors = dlls
             .Select(InferMajor)
@@ -91,14 +91,14 @@ public sealed class CrossRuntimeCultureApiPresenceTests
         return int.TryParse(majorText, out var major) ? major : null;
     }
 
-    private static void AssertPublishedCulturesOnGraph(string dllPath)
+    private static void AssertPublishStateOnGraph(string dllPath)
     {
         Assert.True(System.IO.File.Exists(dllPath), $"Umbraco.Core.dll not found: {dllPath}");
 
         // Compile-host assembly is already loaded; do not create a second ALC for it.
         if (string.Equals(dllPath, typeof(IContent).Assembly.Location, StringComparison.OrdinalIgnoreCase))
         {
-            AssertPublishedCulturesOnType(typeof(IContent));
+            AssertPublishStateOnType(typeof(IContent));
             return;
         }
 
@@ -108,7 +108,7 @@ public sealed class CrossRuntimeCultureApiPresenceTests
             var asm = alc.LoadFromAssemblyPath(dllPath);
             var contentType = asm.GetType("Umbraco.Cms.Core.Models.IContent");
             Assert.NotNull(contentType);
-            AssertPublishedCulturesOnType(contentType!);
+            AssertPublishStateOnType(contentType!);
         }
         finally
         {
@@ -116,8 +116,13 @@ public sealed class CrossRuntimeCultureApiPresenceTests
         }
     }
 
-    private static void AssertPublishedCulturesOnType(Type contentType)
+    private static void AssertPublishStateOnType(Type contentType)
     {
+        var published = FindProperty(contentType, "Published");
+        Assert.NotNull(published);
+        Assert.NotNull(published!.GetMethod);
+        Assert.Equal(typeof(bool).FullName, published.PropertyType.FullName);
+
         var property = FindProperty(contentType, "PublishedCultures");
         Assert.NotNull(property);
         Assert.NotNull(property!.GetMethod);
