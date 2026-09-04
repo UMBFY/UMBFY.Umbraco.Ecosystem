@@ -1,6 +1,8 @@
 export default {
   contentGuard: {
     whereUsed_title: "Where Used",
+    whereUsed_intro:
+      "See which content and media items reference this item.",
     whereUsed_summary: "This item is referenced by %0% locations.",
     whereUsed_summaryOne: "This item is referenced by 1 location.",
     whereUsed_emptyTitle: "No references found.",
@@ -21,6 +23,7 @@ export default {
     whereUsed_segment: "Segment",
     whereUsed_property: "Property",
     whereUsed_dependencyType: "Type",
+    whereUsed_reference: "Reference",
     whereUsed_dashboardReady: "Content Guard is installed and ready.",
     whereUsed_dashboardWhereUsedHint:
       "Open a content or media item and use the Where Used workspace view to see inbound references.",
@@ -162,8 +165,12 @@ export default {
     impact_indexRebuilding: "Dependency index: rebuilding",
     impact_indexUnhealthy: "Dependency index: unhealthy",
     impact_indexUnavailable: "Dependency index: unavailable",
+    impact_reference: "Reference",
     impact_dashboardHint:
       "Open a content or media item and use the Impact workspace view to inspect inbound and outbound dependency impact.",
     displayName_thisItem: "this item",
+    brand_packageName: "UMBFY Content Guard",
+    brand_tagline: "Protect your content relationships and publishing safety.",
+    brand_poweredBy: "Powered by UMBFY",
   },
 };

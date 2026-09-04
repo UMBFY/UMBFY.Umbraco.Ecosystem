@@ -112,6 +112,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
             var hasRestrictedPublishedInbound = false;
             var restrictedUnhealthy = false;
             var browseCache = new Dictionary<(Guid Key, WhereUsedSourceKind Kind), bool>();
+            var multiProps = BuildMultiValuePropertySet(edges.Select(e => e.Edge).ToList());
 
             foreach (var collected in edges)
             {
@@ -125,6 +126,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
                         metadata,
                         user,
                         browseCache,
+                        multiProps,
                         cancellationToken)
                     .ConfigureAwait(false);
 
@@ -336,6 +338,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
         IReadOnlyDictionary<Guid, WhereUsedSourceMetadata> metadata,
         IUser user,
         Dictionary<(Guid Key, WhereUsedSourceKind Kind), bool> browseCache,
+        IReadOnlySet<(Guid SourceKey, string PropertyAlias)> multiProps,
         CancellationToken cancellationToken)
     {
         var edge = collected.Edge;
@@ -372,6 +375,8 @@ public sealed class DependencyImpactService : IDependencyImpactService
             && sourceMeta is not null
             && sourceMeta.State != WhereUsedSourceState.Missing;
 
+        var isMulti = multiProps.Contains((edge.SourceKey, edge.SourcePropertyAlias));
+
         return new DependencyImpactRelationship
         {
             Direction = collected.Direction,
@@ -393,7 +398,10 @@ public sealed class DependencyImpactService : IDependencyImpactService
             DependencyPath = isRestricted ? string.Empty : edge.Path,
             DependencyPathDisplay = isRestricted
                 ? string.Empty
-                : DependencyPathDisplayFormatter.Format(edge.Path),
+                : DependencyPathDisplayFormatter.Format(
+                    edge.Path,
+                    edge.SourcePropertyAlias,
+                    includeCollectionOrdinals: isMulti),
             Culture = edge.Culture,
             Segment = edge.Segment,
             EffectiveCulture = discloseTarget ? finding?.EffectiveCulture : null,
@@ -411,6 +419,19 @@ public sealed class DependencyImpactService : IDependencyImpactService
             IsRestricted = isRestricted,
             EdgeKey = edge.EdgeKey,
         };
+    }
+
+    private static HashSet<(Guid SourceKey, string PropertyAlias)> BuildMultiValuePropertySet(
+        IReadOnlyList<IndexedDependencyEdge> edges)
+    {
+        var result = new HashSet<(Guid, string)>();
+        foreach (var group in edges.GroupBy(e => (e.SourceKey, e.SourcePropertyAlias)))
+        {
+            if (DependencyPathDisplayFormatter.IsMultiValueCollection(group.Select(e => e.Path)))
+                result.Add(group.Key);
+        }
+
+        return result;
     }
 
     private async Task<bool> CanBrowseCachedAsync(

@@ -13,6 +13,8 @@ import type {
   PublishGuardConfirmModalValue,
 } from "./publish-guard-confirm-modal.token.js";
 import { resolveEditorDisplayName } from "../ui/display-name.js";
+import { resolveReferenceLabel } from "../ui/path-display.js";
+import "../ui/umbfy-package-header.element.js";
 
 @customElement("umbfy-content-guard-publish-guard-confirm-modal")
 export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseElement<
@@ -142,7 +144,13 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
     return html`
       <uui-dialog-layout
         class="uui-text"
-        headline=${this.localize.term("contentGuard_publishGuard_title")}>
+        headline="">
+        <div slot="headline" class="modal-headline">
+          <umbfy-package-header
+            mode="compact"
+            .title=${this.localize.term("contentGuard_publishGuard_title")}
+          ></umbfy-package-header>
+        </div>
         ${this._loading
           ? html`<p>${this.localize.term("contentGuard_publishGuard_loading")}</p>`
           : nothing}
@@ -186,8 +194,8 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
                             ${item.targetState
                               ? html`<span>${item.targetState}</span>`
                               : nothing}
-                            ${item.dependencyPathDisplay
-                              ? html`<span class="path">${item.dependencyPathDisplay}</span>`
+                            ${resolveReferenceLabel(item.dependencyPathDisplay)
+                              ? html`<span class="path">${resolveReferenceLabel(item.dependencyPathDisplay)}</span>`
                               : nothing}
                           </li>
                         `,
@@ -217,6 +225,10 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
   }
 
   static override styles = css`
+    .modal-headline {
+      display: block;
+    }
+
     .error,
     .restricted {
       color: var(--uui-color-danger);

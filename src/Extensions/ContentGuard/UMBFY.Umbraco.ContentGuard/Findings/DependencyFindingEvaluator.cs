@@ -197,7 +197,10 @@ public sealed class DependencyFindingEvaluator : IDependencyFindingEvaluator
             edge.SourcePropertyAlias,
             PropertyName: null,
             edge.Path,
-            DependencyPathDisplayFormatter.Format(edge.Path),
+            DependencyPathDisplayFormatter.Format(
+                edge.Path,
+                edge.SourcePropertyAlias,
+                includeCollectionOrdinals: null),
             edge.DependencyType,
             edge.Culture,
             edge.Segment,

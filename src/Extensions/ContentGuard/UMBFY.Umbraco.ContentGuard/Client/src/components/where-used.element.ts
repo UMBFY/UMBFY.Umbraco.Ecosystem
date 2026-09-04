@@ -21,6 +21,8 @@ import type {
 } from "../api/where-used.api.js";
 import { fetchWhereUsed } from "../api/where-used.api.js";
 import { resolveEditorDisplayName } from "../ui/display-name.js";
+import { resolveReferenceLabel } from "../ui/path-display.js";
+import "../ui/umbfy-package-header.element.js";
 import "../ui/umbfy-status-badge.element.js";
 import "../ui/umbfy-empty-state.element.js";
 import "../ui/umbfy-relationship-row.element.js";
@@ -194,7 +196,13 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
   override render() {
     return html`
       <div class="root">
-        <h2>${this.localize.term("contentGuard_whereUsed_title")}</h2>
+        <umbfy-package-header
+          mode="page"
+          .title=${this.localize.term("contentGuard_brand_packageName")}
+          .feature=${this.localize.term("contentGuard_whereUsed_title")}
+          .subtitle=${this.localize.term("contentGuard_whereUsed_intro")}
+          show-attribution
+        ></umbfy-package-header>
         ${this.#renderBody()}
       </div>
     `;
@@ -264,16 +272,23 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
       this.localize.term("contentGuard_displayName_thisItem"),
     );
 
+    const reference = resolveReferenceLabel(item.dependencyPathDisplay);
     const meta = [
-      {
-        label: this.localize.term("contentGuard_whereUsed_property"),
-        value: propertyLabel,
-      },
       {
         label: this.localize.term("contentGuard_whereUsed_dependencyType"),
         value: item.dependencyType,
       },
+      {
+        label: this.localize.term("contentGuard_whereUsed_property"),
+        value: propertyLabel,
+      },
     ];
+    if (reference) {
+      meta.push({
+        label: this.localize.term("contentGuard_whereUsed_reference"),
+        value: reference,
+      });
+    }
     if (item.culture) {
       meta.push({
         label: this.localize.term("contentGuard_whereUsed_culture"),
@@ -290,7 +305,7 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
     return html`
       <umbfy-relationship-row
         .name=${displayName}
-        .path=${item.dependencyPathDisplay || item.dependencyPath || ""}
+        .path=${""}
         .openLabel=${this.localize.term("contentGuard_whereUsed_open")}
         .canOpen=${item.canNavigate}
         .badges=${[

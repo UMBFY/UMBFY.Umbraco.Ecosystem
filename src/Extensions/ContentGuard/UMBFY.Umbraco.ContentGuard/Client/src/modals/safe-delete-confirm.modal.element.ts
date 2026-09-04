@@ -13,6 +13,8 @@ import type {
   SafeDeleteConfirmModalValue,
 } from "./safe-delete-confirm-modal.token.js";
 import { resolveEditorDisplayName } from "../ui/display-name.js";
+import { resolveReferenceLabel } from "../ui/path-display.js";
+import "../ui/umbfy-package-header.element.js";
 
 @customElement("umbfy-content-guard-safe-delete-confirm-modal")
 export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseElement<
@@ -126,9 +128,13 @@ export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseEleme
     const decision = this._evaluation?.decision;
 
     return html`
-      <uui-dialog-layout
-        class="uui-text"
-        headline=${this.localize.term("contentGuard_safeDelete_title")}>
+      <uui-dialog-layout class="uui-text" headline="">
+        <div slot="headline" class="modal-headline">
+          <umbfy-package-header
+            mode="compact"
+            .title=${this.localize.term("contentGuard_safeDelete_title")}
+          ></umbfy-package-header>
+        </div>
         ${this._loading
           ? html`<p>${this.localize.term("contentGuard_safeDelete_loading")}</p>`
           : nothing}
@@ -157,20 +163,21 @@ export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseEleme
               ${this._evaluation.visibleItems.length
                 ? html`
                     <ul class="deps">
-                      ${this._evaluation.visibleItems.map(
-                        (item) => html`
+                      ${this._evaluation.visibleItems.map((item) => {
+                        const reference = resolveReferenceLabel(item.dependencyPathDisplay);
+                        return html`
                           <li>
                             <strong>${item.sourceName || "—"}</strong>
                             <span>${item.propertyName || item.propertyAlias}</span>
                             ${item.culture
                               ? html`<span>${item.culture}</span>`
                               : nothing}
-                            ${item.dependencyPathDisplay
-                              ? html`<span class="path">${item.dependencyPathDisplay}</span>`
+                            ${reference
+                              ? html`<span class="path">${reference}</span>`
                               : nothing}
                           </li>
-                        `,
-                      )}
+                        `;
+                      })}
                     </ul>
                   `
                 : nothing}
@@ -196,6 +203,10 @@ export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseEleme
   }
 
   static override styles = css`
+    .modal-headline {
+      display: block;
+    }
+
     .error,
     .restricted {
       color: var(--uui-color-danger);

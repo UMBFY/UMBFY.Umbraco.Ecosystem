@@ -16,6 +16,8 @@ import type {
   ContentHealthStatus,
 } from "../api/content-health.api.js";
 import { fetchContentHealth } from "../api/content-health.api.js";
+import { resolveReferenceLabel } from "../ui/path-display.js";
+import "../ui/umbfy-package-header.element.js";
 
 const PAGE_SIZE = 25;
 
@@ -136,9 +138,15 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     const summary = response?.summary;
 
     return html`
-      <uui-box headline=${this.localize.term("contentGuard_health_title")}>
-        <p>${this.localize.term("contentGuard_health_intro")}</p>
-
+      <div class="root">
+        <umbfy-package-header
+          mode="page"
+          .title=${this.localize.term("contentGuard_brand_packageName")}
+          .feature=${this.localize.term("contentGuard_health_title")}
+          .subtitle=${this.localize.term("contentGuard_health_intro")}
+          show-attribution
+        ></umbfy-package-header>
+        <uui-box>
         ${this._loading
           ? html`<p>${this.localize.term("contentGuard_health_loading")}</p>`
           : nothing}
@@ -275,6 +283,9 @@ export class ContentGuardDashboardElement extends UmbLitElement {
                             </div>
                             <div class="issue-meta">
                               <span>${item.propertyName || item.propertyAlias}</span>
+                              ${resolveReferenceLabel(item.dependencyPathDisplay)
+                                ? html`<span>${resolveReferenceLabel(item.dependencyPathDisplay)}</span>`
+                                : nothing}
                               ${item.culture ? html`<span>${item.culture}</span>` : nothing}
                               ${item.effectiveCulture
                                 ? html`<span>
@@ -342,6 +353,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
           ${this.localize.term("contentGuard_whereUsed_dashboardWhereUsedHint")}
         </p>
       </uui-box>
+      </div>
     `;
   }
 
@@ -349,6 +361,12 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     :host {
       display: block;
       padding: var(--uui-size-layout-1);
+    }
+
+    .root {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-4);
     }
 
     .error,
