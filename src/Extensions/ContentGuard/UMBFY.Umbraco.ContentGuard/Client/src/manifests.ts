@@ -1,4 +1,9 @@
 import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
+import { UMB_DOCUMENT_ENTITY_TYPE } from "@umbraco-cms/backoffice/document";
+import { UMB_MEDIA_ENTITY_TYPE } from "@umbraco-cms/backoffice/media";
+import {
+  UMB_ENTITY_IS_NOT_TRASHED_CONDITION_ALIAS,
+} from "@umbraco-cms/backoffice/recycle-bin";
 
 export const manifests: Array<UmbExtensionManifest> = [
   {
@@ -61,6 +66,58 @@ export const manifests: Array<UmbExtensionManifest> = [
       {
         alias: UMB_WORKSPACE_CONDITION_ALIAS,
         match: "Umb.Workspace.Media",
+      },
+    ],
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.ContentGuard.Modal.SafeDeleteConfirm",
+    name: "Content Guard Safe Delete Confirm Modal",
+    element: () => import("./modals/safe-delete-confirm.modal.element.js"),
+  },
+  {
+    type: "entityAction",
+    kind: "trash",
+    alias: "UMBFY.ContentGuard.EntityAction.Document.SafeDeleteTrash",
+    name: "Content Guard Safe Delete Trash Document",
+    api: () => import("./actions/safe-delete-trash.action.js"),
+    weight: 1100,
+    forEntityTypes: [UMB_DOCUMENT_ENTITY_TYPE],
+    overwrites: "Umb.EntityAction.Document.RecycleBin.Trash",
+    meta: {
+      icon: "icon-trash",
+      label: "#actions_trash",
+      itemRepositoryAlias: "Umb.Repository.DocumentItem",
+      recycleBinRepositoryAlias: "Umb.Repository.Document.RecycleBin",
+    },
+    conditions: [
+      {
+        alias: "Umb.Condition.UserPermission.Document",
+        allOf: ["Umb.Document.Delete"],
+      },
+      {
+        alias: UMB_ENTITY_IS_NOT_TRASHED_CONDITION_ALIAS,
+      },
+    ],
+  },
+  {
+    type: "entityAction",
+    kind: "trash",
+    alias: "UMBFY.ContentGuard.EntityAction.Media.SafeDeleteTrash",
+    name: "Content Guard Safe Delete Trash Media",
+    api: () => import("./actions/safe-delete-trash.action.js"),
+    weight: 1100,
+    forEntityTypes: [UMB_MEDIA_ENTITY_TYPE],
+    overwrites: "Umb.EntityAction.Media.RecycleBin.Trash",
+    meta: {
+      icon: "icon-trash",
+      label: "#actions_trash",
+      itemRepositoryAlias: "Umb.Repository.MediaItem",
+      recycleBinRepositoryAlias: "Umb.Repository.Media.RecycleBin",
+    },
+    conditions: [
+      {
+        alias: UMB_ENTITY_IS_NOT_TRASHED_CONDITION_ALIAS,
       },
     ],
   },

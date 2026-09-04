@@ -26,4 +26,16 @@ describe("Content Guard manifests", () => {
     expect(JSON.stringify(documentView?.conditions)).toContain("Umb.Workspace.Document");
     expect(JSON.stringify(mediaView?.conditions)).toContain("Umb.Workspace.Media");
   });
+
+  it("registers Safe Delete modal and trash entity actions", () => {
+    expect(manifests.some((m) => m.alias === "UMBFY.ContentGuard.Modal.SafeDeleteConfirm")).toBe(
+      true,
+    );
+    expect(
+      manifests.some((m) => m.alias === "UMBFY.ContentGuard.EntityAction.Document.SafeDeleteTrash"),
+    ).toBe(true);
+    expect(
+      manifests.some((m) => m.alias === "UMBFY.ContentGuard.EntityAction.Media.SafeDeleteTrash"),
+    ).toBe(true);
+  });
 });
