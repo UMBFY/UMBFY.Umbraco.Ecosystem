@@ -98,11 +98,12 @@ public sealed class Umbraco18CompatibilityTests
     }
 
     [Fact]
-    public void ContentCultureStateAccessor_BindsAgainstUmbraco18Runtime()
+    public void ContentStateAccessor_BindsAgainstUmbraco18Runtime()
     {
-        var accessor = new UmbracoContentCultureStateAccessor();
+        var accessor = new UmbracoContentStateAccessor();
+        Assert.True(accessor.PublishedApiBound);
         Assert.True(accessor.PublishedCulturesApiBound);
-        Assert.Contains(typeof(IContentCultureStateAccessor), typeof(UmbracoContentCultureStateAccessor).GetInterfaces());
+        Assert.Contains(typeof(IContentStateAccessor), typeof(UmbracoContentStateAccessor).GetInterfaces());
     }
 
     [Fact]

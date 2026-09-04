@@ -5,19 +5,22 @@ using Xunit;
 
 namespace UMBFY.Umbraco.ContentGuard.Tests.WhereUsed;
 
-public sealed class ContentCultureStateCompatibilityTests
+public sealed class ContentStateCompatibilityTests
 {
     [Fact]
-    public void UmbracoAccessor_BindsPublishedCultures_AgainstCompileHost()
+    public void UmbracoAccessor_BindsPublishedAndCultures_AgainstCompileHost()
     {
-        var accessor = new UmbracoContentCultureStateAccessor();
+        var accessor = new UmbracoContentStateAccessor();
+        Assert.True(
+            accessor.PublishedApiBound,
+            "Published must bind via the runtime IContent interface graph on the compile host.");
         Assert.True(
             accessor.PublishedCulturesApiBound,
             "PublishedCultures must bind via the runtime IContent interface graph on the compile host.");
     }
 
     [Fact]
-    public void WhereUsedSourceResolver_DoesNotCall_IContent_PublishedCultures()
+    public void WhereUsedSourceResolver_DoesNotCall_VersionSensitive_IContent_Members()
     {
         var source = File.ReadAllText(Path.Combine(
             FindRepoRoot(),
@@ -25,35 +28,48 @@ public sealed class ContentCultureStateCompatibilityTests
 
         Assert.DoesNotContain("content.PublishedCultures", source, StringComparison.Ordinal);
         Assert.DoesNotContain("content.AvailableCultures", source, StringComparison.Ordinal);
-        Assert.Contains("_cultureState.GetPublishedCultures", source, StringComparison.Ordinal);
-        Assert.Contains("_cultureState.GetAvailableCultures", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("content.Published", source, StringComparison.Ordinal);
+        Assert.Contains("_contentState.IsPublished", source, StringComparison.Ordinal);
+        Assert.Contains("_contentState.GetPublishedCultures", source, StringComparison.Ordinal);
+        Assert.Contains("_contentState.GetAvailableCultures", source, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void PackagedAssembly_HasNoCompileTime_IContent_get_PublishedCultures_MemberRef()
+    public void PackagedAssembly_HasNoCompileTime_Moved_IContent_MemberRefs()
     {
         var assemblyPath = typeof(WhereUsedSourceResolver).Assembly.Location;
         using var stream = File.OpenRead(assemblyPath);
         using var pe = new PEReader(stream);
         var md = pe.GetMetadataReader();
 
+        // Members that moved from IContent (U17) to IPublishableContentBase (U18).
+        var banned = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "get_Published",
+            "get_PublishedCultures",
+            "IsCulturePublished",
+            "get_Edited",
+            "get_EditedCultures",
+            "get_PublishCultureInfos",
+            "get_PublishedState",
+        };
+
         var offenders = new List<string>();
         foreach (var handle in md.MemberReferences)
         {
             var mr = md.GetMemberReference(handle);
             var name = md.GetString(mr.Name);
-            if (name is not ("get_PublishedCultures" or "IsCulturePublished" or "get_EditedCultures" or "get_PublishCultureInfos"))
+            if (!banned.Contains(name))
                 continue;
 
             var parent = ParentName(md, mr.Parent);
-            // Allowed only if somehow self-referential; Umbraco types must not appear.
             if (parent.Contains("Umbraco.Cms.Core.Models", StringComparison.Ordinal))
                 offenders.Add($"{parent}::{name}");
         }
 
         Assert.True(
             offenders.Count == 0,
-            "Assembly must not embed Umbraco culture MemberRefs that differ across U17/U18: "
+            "Assembly must not embed Umbraco publish/culture MemberRefs that differ across U17/U18: "
             + string.Join(", ", offenders));
     }
 
@@ -61,7 +77,7 @@ public sealed class ContentCultureStateCompatibilityTests
     public void AvailableCultures_MayBind_To_IContentBase()
     {
         // IContentBase.AvailableCultures is ABI-stable on U17 and U18; direct use is allowed.
-        var assemblyPath = typeof(UmbracoContentCultureStateAccessor).Assembly.Location;
+        var assemblyPath = typeof(UmbracoContentStateAccessor).Assembly.Location;
         using var stream = File.OpenRead(assemblyPath);
         using var pe = new PEReader(stream);
         var md = pe.GetMetadataReader();
@@ -79,6 +95,21 @@ public sealed class ContentCultureStateCompatibilityTests
         }
 
         Assert.True(found, "Expected IContentBase.get_AvailableCultures MemberRef.");
+    }
+
+    [Fact]
+    public void FixedContentStateAccessor_ProjectsConfiguredState()
+    {
+        var accessor = new FixedContentStateAccessor(
+            published: false,
+            available: ["en-US", "ar-SA"],
+            publishedCultures: ["en-US"]);
+
+        // Fixed double ignores the content instance; only configured projection matters.
+        Assert.False(accessor.IsPublished(null!));
+        Assert.Equal(2, accessor.GetAvailableCultures(null!).Count);
+        Assert.True(accessor.IsCulturePublished(null!, "en-US"));
+        Assert.False(accessor.IsCulturePublished(null!, "ar-SA"));
     }
 
     private static string ParentName(MetadataReader md, EntityHandle parent)

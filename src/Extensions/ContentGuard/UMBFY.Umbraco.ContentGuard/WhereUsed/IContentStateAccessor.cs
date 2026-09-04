@@ -5,16 +5,23 @@ using Umbraco.Cms.Core.Models;
 namespace UMBFY.Umbraco.ContentGuard.WhereUsed;
 
 /// <summary>
-/// Abstraction over Umbraco content culture state so shared code never binds directly to
-/// version-sensitive members such as <c>IContent.PublishedCultures</c>.
+/// Abstraction over Umbraco content publish/culture state so shared code never binds directly to
+/// version-sensitive members such as <c>IContent.Published</c> / <c>IContent.PublishedCultures</c>.
 /// </summary>
-public interface IContentCultureStateAccessor
+public interface IContentStateAccessor
 {
+    bool IsPublished(IContent content);
+
     IReadOnlySet<string> GetAvailableCultures(IContent content);
 
     IReadOnlySet<string> GetPublishedCultures(IContent content);
 
     bool IsCulturePublished(IContent content, string culture);
+
+    /// <summary>
+    /// True when the invariant published-state API was successfully bound against the loaded Umbraco runtime.
+    /// </summary>
+    bool PublishedApiBound { get; }
 
     /// <summary>
     /// True when published-culture APIs were successfully bound against the loaded Umbraco runtime.
@@ -23,28 +30,46 @@ public interface IContentCultureStateAccessor
 }
 
 /// <summary>
-/// Runtime-bound culture accessor that works against both Umbraco 17 and 18 from a single binary.
+/// Runtime-bound content-state accessor that works against both Umbraco 17 and 18 from a single binary.
 /// <para>
-/// U17 declares <c>PublishedCultures</c> / <c>IsCulturePublished</c> on <see cref="IContent"/>.
-/// U18 moved them to <c>IPublishableContentBase</c>. A compile-time call to either declaring
-/// type embeds an incompatible MemberRef for the other major. This accessor discovers the
-/// members via the runtime interface graph and caches delegates — no
-/// <see cref="MissingMethodException"/> swallowing and no compile-time binding to the moved APIs.
+/// U17 declares <c>Published</c> / <c>PublishedCultures</c> / <c>IsCulturePublished</c> on <see cref="IContent"/>.
+/// U18 moved them to <c>IPublishableContentBase</c>. A compile-time call to either declaring type embeds
+/// an incompatible MemberRef for the other major. This accessor discovers the members via the runtime
+/// interface graph and caches delegates — no <see cref="MissingMethodException"/> swallowing and no
+/// compile-time binding to the moved APIs.
 /// </para>
 /// <para>
 /// <c>AvailableCultures</c> remains on <see cref="IContentBase"/> on both majors and is called directly.
+/// <c>Trashed</c> remains on <c>ITreeEntity</c> and is called directly by callers.
 /// </para>
 /// </summary>
-public sealed class UmbracoContentCultureStateAccessor : IContentCultureStateAccessor
+public sealed class UmbracoContentStateAccessor : IContentStateAccessor
 {
+    private static readonly Func<IContent, bool>? PublishedGetter = BindBoolGetter("Published");
+
     private static readonly Func<IContent, IEnumerable<string>?> PublishedCulturesGetter =
         BindEnumerableGetter("PublishedCultures");
 
     private static readonly Func<IContent, string, bool>? IsCulturePublishedInvoker =
         BindIsCulturePublished();
 
+    public bool PublishedApiBound => PublishedGetter is not null;
+
     public bool PublishedCulturesApiBound => PublishedCulturesGetter is not null
         && !ReferenceEquals(PublishedCulturesGetter, UnboundEnumerableGetter);
+
+    public bool IsPublished(IContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (PublishedGetter is null)
+        {
+            throw new InvalidOperationException(
+                "Content Guard could not bind Published against the loaded Umbraco.Cms.Core runtime. " +
+                "Supported hosts are Umbraco 17 and 18.");
+        }
+
+        return PublishedGetter(content);
+    }
 
     public IReadOnlySet<string> GetAvailableCultures(IContent content)
     {
@@ -87,6 +112,15 @@ public sealed class UmbracoContentCultureStateAccessor : IContentCultureStateAcc
                 .ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
 
     private static readonly Func<IContent, IEnumerable<string>?> UnboundEnumerableGetter = static _ => null;
+
+    private static Func<IContent, bool>? BindBoolGetter(string propertyName)
+    {
+        var property = FindInstanceProperty(typeof(IContent), propertyName);
+        if (property?.GetMethod is null)
+            return null;
+
+        return content => (bool)property.GetValue(content)!;
+    }
 
     private static Func<IContent, IEnumerable<string>?> BindEnumerableGetter(string propertyName)
     {
@@ -146,30 +180,37 @@ public sealed class UmbracoContentCultureStateAccessor : IContentCultureStateAcc
 }
 
 /// <summary>
-/// Test double that returns configured culture sets without touching Umbraco APIs.
+/// Test double that returns configured publish/culture state without touching Umbraco APIs.
 /// </summary>
-public sealed class FixedContentCultureStateAccessor : IContentCultureStateAccessor
+public sealed class FixedContentStateAccessor : IContentStateAccessor
 {
+    private readonly bool _published;
     private readonly IReadOnlySet<string> _available;
-    private readonly IReadOnlySet<string> _published;
+    private readonly IReadOnlySet<string> _publishedCultures;
 
-    public FixedContentCultureStateAccessor(
+    public FixedContentStateAccessor(
+        bool published = true,
         IEnumerable<string>? available = null,
-        IEnumerable<string>? published = null)
+        IEnumerable<string>? publishedCultures = null)
     {
+        _published = published;
         _available = available?.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase)
             ?? ImmutableHashSet<string>.Empty;
-        _published = published?.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase)
+        _publishedCultures = publishedCultures?.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase)
             ?? ImmutableHashSet<string>.Empty;
     }
 
+    public bool PublishedApiBound => true;
+
     public bool PublishedCulturesApiBound => true;
+
+    public bool IsPublished(IContent content) => _published;
 
     public IReadOnlySet<string> GetAvailableCultures(IContent content) => _available;
 
-    public IReadOnlySet<string> GetPublishedCultures(IContent content) => _published;
+    public IReadOnlySet<string> GetPublishedCultures(IContent content) => _publishedCultures;
 
     public bool IsCulturePublished(IContent content, string culture) =>
         !string.IsNullOrWhiteSpace(culture)
-        && _published.Contains(culture);
+        && _publishedCultures.Contains(culture);
 }

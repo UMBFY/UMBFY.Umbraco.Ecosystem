@@ -12,20 +12,20 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
     private readonly IMediaService _mediaService;
     private readonly IContentTypeService _contentTypeService;
     private readonly IMediaTypeService _mediaTypeService;
-    private readonly IContentCultureStateAccessor _cultureState;
+    private readonly IContentStateAccessor _contentState;
 
     public WhereUsedSourceResolver(
         IContentService contentService,
         IMediaService mediaService,
         IContentTypeService contentTypeService,
         IMediaTypeService mediaTypeService,
-        IContentCultureStateAccessor cultureState)
+        IContentStateAccessor contentState)
     {
         _contentService = contentService;
         _mediaService = mediaService;
         _contentTypeService = contentTypeService;
         _mediaTypeService = mediaTypeService;
-        _cultureState = cultureState;
+        _contentState = contentState;
     }
 
     public Task<IReadOnlyDictionary<Guid, WhereUsedSourceMetadata>> ResolveAsync(
@@ -65,8 +65,8 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
                     ClassifyContent(content),
                     BuildPropertyNames(contentType),
                     variesByCulture,
-                    variesByCulture ? _cultureState.GetAvailableCultures(content) : null,
-                    variesByCulture ? _cultureState.GetPublishedCultures(content) : null);
+                    variesByCulture ? _contentState.GetAvailableCultures(content) : null,
+                    variesByCulture ? _contentState.GetPublishedCultures(content) : null);
                 continue;
             }
 
@@ -148,11 +148,12 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
         IReadOnlySet<string>? publishedCultures = null) =>
         new(key, kind, name, typeAlias, state, propertyNames, variesByCulture, availableCultures, publishedCultures);
 
-    private static WhereUsedSourceState ClassifyContent(IContent content)
+    private WhereUsedSourceState ClassifyContent(IContent content)
     {
+        // Trashed is on ITreeEntity (ABI-stable). Published moved U17 IContent → U18 IPublishableContentBase.
         if (content.Trashed)
             return WhereUsedSourceState.Trashed;
-        if (content.Published)
+        if (_contentState.IsPublished(content))
             return WhereUsedSourceState.Published;
         return WhereUsedSourceState.Draft;
     }
