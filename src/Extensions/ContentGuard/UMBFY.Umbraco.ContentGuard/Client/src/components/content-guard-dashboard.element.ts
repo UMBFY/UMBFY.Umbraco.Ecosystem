@@ -15,6 +15,7 @@ import type {
   ContentHealthResponseDto,
 } from "../api/content-health.api.js";
 import { fetchContentHealth } from "../api/content-health.api.js";
+import { contentGuardRealtimeClient } from "../services/content-guard-realtime.client.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
 import { findingBadgeColor, findingLabelKey } from "../ui/finding-labels.js";
 import "../ui/umbfy-package-header.element.js";
@@ -54,21 +55,31 @@ export class ContentGuardDashboardElement extends UmbLitElement {
   private _culture = "";
 
   #abort?: AbortController;
+  #unsubInvalidation?: () => void;
+  #loadGeneration = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#unsubInvalidation ??= contentGuardRealtimeClient.onInvalidationDebounced(() => {
+      void this.#load({ background: true });
+    });
     void this.#load();
   }
 
   override disconnectedCallback(): void {
+    this.#unsubInvalidation?.();
+    this.#unsubInvalidation = undefined;
     this.#abort?.abort();
     super.disconnectedCallback();
   }
 
-  async #load(): Promise<void> {
+  async #load(options?: { background?: boolean }): Promise<void> {
     this.#abort?.abort();
     this.#abort = new AbortController();
-    this._loading = true;
+    const generation = ++this.#loadGeneration;
+    if (!options?.background) {
+      this._loading = true;
+    }
     this._error = false;
 
     try {
@@ -77,7 +88,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
         throw new Error("Missing auth context");
       }
 
-      this._response = await fetchContentHealth(async () => auth.getOpenApiConfiguration(), {
+      const response = await fetchContentHealth(async () => auth.getOpenApiConfiguration(), {
         skip: this._skip,
         take: PAGE_SIZE,
         findingCode: this._findingCode || undefined,
@@ -85,6 +96,10 @@ export class ContentGuardDashboardElement extends UmbLitElement {
         culture: this._culture || undefined,
         signal: this.#abort.signal,
       });
+      if (generation !== this.#loadGeneration) {
+        return;
+      }
+      this._response = response;
     } catch (error) {
       if ((error as Error)?.name === "AbortError") {
         return;

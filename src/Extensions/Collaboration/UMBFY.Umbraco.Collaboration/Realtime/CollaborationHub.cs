@@ -286,7 +286,8 @@ public sealed class CollaborationHub : Hub
                 .CanAccessAsync(context.UserKey, resolution.Resource.Resource, Context.ConnectionAborted)
                 .ConfigureAwait(false))
         {
-            _logger.LogWarning(
+            // Expected browse-denial of inaccessible content — keep soft deny, avoid warning spam.
+            _logger.LogDebug(
                 "Denied Collaboration resource enter for unauthorized {ResourceType}.",
                 resolution.Resource.Resource.Type);
             return new SetResourceAck
@@ -424,7 +425,6 @@ public sealed class CollaborationHub : Hub
     {
         request ??= new SetActivityRequest();
         SetActivityRequest.Validate(request);
-        EnsureThrottle("SetActivity", ActivityMinInterval);
 
         if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
             || context is null)
@@ -461,6 +461,25 @@ public sealed class CollaborationHub : Hub
                 IgnoredClaimedUserKey = ignoredClaim,
             };
         }
+
+        // Benign identical activity: soft-ack without advancing/enforcing the rate window.
+        // Domain already treats duplicates as no-ops; throttle must not throw HubException for them.
+        ResourceActivity? currentActivity = _editingAwarenessService.TryGetSessionActivity(context.ConnectionId);
+        if (currentActivity == activity)
+        {
+            _logger.LogDebug(
+                "Collaboration SetActivity coalesced duplicate {Activity} for connection {ConnectionId}.",
+                activity,
+                Context.ConnectionId);
+            return new SetActivityAck
+            {
+                Accepted = true,
+                Changed = false,
+                IgnoredClaimedUserKey = ignoredClaim,
+            };
+        }
+
+        EnsureThrottle("SetActivity", ActivityMinInterval);
 
         EditingAwarenessMutationResult result = await _editingAwarenessService
             .SetActivityAsync(context.ConnectionId, activity, Context.ConnectionAborted)
@@ -596,6 +615,10 @@ public sealed class CollaborationHub : Hub
     {
         if (!_throttle.TryAllow(Context.ConnectionId, operation, minInterval))
         {
+            _logger.LogWarning(
+                "Collaboration hub rate limit exceeded for {Operation} on connection {ConnectionId}.",
+                operation,
+                Context.ConnectionId);
             throw new HubException("Collaboration request rate exceeded.");
         }
     }
@@ -619,7 +642,7 @@ public sealed class CollaborationHub : Hub
                 .CanAccessAsync(context.UserKey, resource, Context.ConnectionAborted)
                 .ConfigureAwait(false))
         {
-            _logger.LogWarning(
+            _logger.LogDebug(
                 "Denied Collaboration resource snapshot for unauthorized {ResourceType}.",
                 resource.Type);
             throw new HubException("Resource access denied.");

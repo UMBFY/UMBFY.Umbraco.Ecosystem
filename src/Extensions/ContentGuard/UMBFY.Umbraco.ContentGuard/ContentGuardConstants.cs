@@ -7,4 +7,9 @@ public static class ContentGuardConstants
     public const string AliasPrefix = "UMBFY.ContentGuard.";
     public const string StaticAssetsPath = "/App_Plugins/UMBFY.ContentGuard/";
     public const string OptionsSectionName = "UMBFY:ContentGuard";
+
+    /// <summary>Dedicated Content Guard invalidation hub (not Collaboration).</summary>
+    public const string HubPath = "/umbraco/contentGuardHub";
+
+    public const string InvalidationMethodName = "ContentGuardChanged";
 }

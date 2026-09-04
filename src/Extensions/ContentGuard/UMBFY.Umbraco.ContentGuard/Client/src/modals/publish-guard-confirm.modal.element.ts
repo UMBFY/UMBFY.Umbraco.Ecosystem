@@ -8,6 +8,7 @@ import type {
   PublishGuardTargetDto,
 } from "../api/publish-guard.api.js";
 import { confirmPublishGuard, evaluatePublishGuard } from "../api/publish-guard.api.js";
+import { contentGuardRealtimeClient } from "../services/content-guard-realtime.client.js";
 import type {
   PublishGuardConfirmModalData,
   PublishGuardConfirmModalValue,
@@ -33,17 +34,35 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
   @state()
   private _confirming = false;
 
+  @state()
+  private _stale = false;
+
+  #unsubInvalidation?: () => void;
+
   override firstUpdated(): void {
+    this.#unsubInvalidation = contentGuardRealtimeClient.onInvalidationDebounced(() => {
+      this._stale = true;
+      void this.#load({ background: true });
+    });
     void this.#load();
   }
 
-  async #load(): Promise<void> {
+  override disconnectedCallback(): void {
+    this.#unsubInvalidation?.();
+    this.#unsubInvalidation = undefined;
+    super.disconnectedCallback();
+  }
+
+  async #load(options?: { background?: boolean }): Promise<void> {
     if (!this.data) {
       this._error = true;
       this._loading = false;
       return;
     }
 
+    if (!options?.background) {
+      this._loading = true;
+    }
     try {
       const auth = await this.getContext(UMB_AUTH_CONTEXT);
       if (!auth) {
@@ -56,6 +75,9 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
       );
       this._evaluation = bulk.targets[0];
       this._error = !this._evaluation;
+      if (options?.background) {
+        this._stale = false;
+      }
     } catch {
       this._error = true;
     } finally {
@@ -154,6 +176,9 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
         ${this._loading
           ? html`<p>${this.localize.term("contentGuard_publishGuard_loading")}</p>`
           : nothing}
+        ${this._stale
+          ? html`<p class="warn">Dependency state changed — evaluation refreshed.</p>`
+          : nothing}
         ${this._error
           ? html`<p class="error">${this.localize.term("contentGuard_publishGuard_error")}</p>`
           : nothing}
@@ -230,6 +255,7 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
     }
 
     .error,
+    .warn,
     .restricted {
       color: var(--uui-color-danger);
     }

@@ -8,6 +8,7 @@ import type {
   SafeDeleteTargetDto,
 } from "../api/safe-delete.api.js";
 import { confirmSafeDelete, evaluateSafeDelete } from "../api/safe-delete.api.js";
+import { contentGuardRealtimeClient } from "../services/content-guard-realtime.client.js";
 import type {
   SafeDeleteConfirmModalData,
   SafeDeleteConfirmModalValue,
@@ -33,17 +34,35 @@ export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseEleme
   @state()
   private _confirming = false;
 
+  @state()
+  private _stale = false;
+
+  #unsubInvalidation?: () => void;
+
   override firstUpdated(): void {
+    this.#unsubInvalidation = contentGuardRealtimeClient.onInvalidationDebounced(() => {
+      this._stale = true;
+      void this.#load({ background: true });
+    });
     void this.#load();
   }
 
-  async #load(): Promise<void> {
+  override disconnectedCallback(): void {
+    this.#unsubInvalidation?.();
+    this.#unsubInvalidation = undefined;
+    super.disconnectedCallback();
+  }
+
+  async #load(options?: { background?: boolean }): Promise<void> {
     if (!this.data) {
       this._error = true;
       this._loading = false;
       return;
     }
 
+    if (!options?.background) {
+      this._loading = true;
+    }
     try {
       const auth = await this.getContext(UMB_AUTH_CONTEXT);
       if (!auth) {
@@ -56,6 +75,9 @@ export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseEleme
       );
       this._evaluation = bulk.targets[0];
       this._error = !this._evaluation;
+      if (options?.background) {
+        this._stale = false;
+      }
     } catch {
       this._error = true;
     } finally {
@@ -138,6 +160,9 @@ export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseEleme
         ${this._loading
           ? html`<p>${this.localize.term("contentGuard_safeDelete_loading")}</p>`
           : nothing}
+        ${this._stale
+          ? html`<p class="warn">Dependency state changed — evaluation refreshed.</p>`
+          : nothing}
         ${this._error
           ? html`<p class="error">${this.localize.term("contentGuard_safeDelete_error")}</p>`
           : nothing}
@@ -208,6 +233,7 @@ export class ContentGuardSafeDeleteConfirmModalElement extends UmbModalBaseEleme
     }
 
     .error,
+    .warn,
     .restricted {
       color: var(--uui-color-danger);
     }
