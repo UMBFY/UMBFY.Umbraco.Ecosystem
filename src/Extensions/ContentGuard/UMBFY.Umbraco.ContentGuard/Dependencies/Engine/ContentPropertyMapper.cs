@@ -4,7 +4,7 @@ namespace UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 
 internal static class ContentPropertyMapper
 {
-    public static DependencyScanRequest Map(IContent content)
+    public static DependencyScanRequest Map(IContentBase content)
     {
         var properties = content.Properties
             .Select(MapProperty)

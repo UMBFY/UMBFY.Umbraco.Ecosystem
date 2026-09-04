@@ -1,5 +1,7 @@
 using UMBFY.Umbraco.ContentGuard.Composers;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using Umbraco.Cms.Core.Composing;
 using Xunit;
@@ -39,5 +41,13 @@ public sealed class Umbraco17CompatibilityTests
         Assert.True(typeof(BlockListScanner).IsSealed);
         Assert.True(typeof(BlockGridScanner).IsSealed);
         Assert.True(typeof(RichTextScanner).IsSealed);
+    }
+
+    [Fact]
+    public void DependencyIndex_UsesSharedPersistencePlan()
+    {
+        Assert.True(typeof(DependencyIndex).IsSealed);
+        Assert.True(typeof(NPocoDependencyIndexStore).IsSealed);
+        Assert.Equal(ContentGuardConstants.PackageId, new ContentGuardPackageMigrationPlan().PackageId);
     }
 }

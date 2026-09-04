@@ -1,4 +1,6 @@
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using Xunit;
 
@@ -37,5 +39,13 @@ public sealed class Umbraco18CompatibilityTests
         Assert.Contains(typeof(INestedContentScanner), typeof(BlockListScanner).GetInterfaces());
         Assert.Contains(typeof(INestedContentScanner), typeof(BlockGridScanner).GetInterfaces());
         Assert.Contains(typeof(INestedContentScanner), typeof(RichTextScanner).GetInterfaces());
+    }
+
+    [Fact]
+    public void DependencyIndex_IsRegisteredWithDurableStore()
+    {
+        Assert.Contains(typeof(IDependencyIndex), typeof(DependencyIndex).GetInterfaces());
+        Assert.Contains(typeof(IDependencyIndexStore), typeof(NPocoDependencyIndexStore).GetInterfaces());
+        Assert.True(typeof(ContentGuardPackageMigrationPlan).IsSubclassOf(typeof(global::Umbraco.Cms.Core.Packaging.PackageMigrationPlan)));
     }
 }

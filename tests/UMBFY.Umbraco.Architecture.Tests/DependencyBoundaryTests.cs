@@ -132,7 +132,24 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny(
                 "Umbraco.Cms.Infrastructure.Persistence",
                 "Umbraco.Cms.Infrastructure.Examine",
-                "Microsoft.EntityFrameworkCore")
+                "Microsoft.EntityFrameworkCore",
+                "UMBFY.Umbraco.ContentGuard.Dependencies.Index")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void ContentGuard_DomainModel_DoesNotDependOnIndexPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.ContentGuard.Dependencies.Model")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.ContentGuard.Dependencies.Index",
+                "NPoco",
+                "Umbraco.Cms.Infrastructure.Persistence")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
