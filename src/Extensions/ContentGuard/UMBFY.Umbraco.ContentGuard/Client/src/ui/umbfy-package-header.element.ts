@@ -2,6 +2,10 @@ import { css, html, nothing, customElement, property } from "@umbraco-cms/backof
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import "./umbfy-brand-mark.element.js";
 
+/**
+ * Umbraco-native package/feature header.
+ * Hierarchy: small UMBFY mark + package name (secondary), then feature title (primary), then intro.
+ */
 @customElement("umbfy-package-header")
 export class UmbfyPackageHeaderElement extends UmbLitElement {
   @property({ type: String })
@@ -18,24 +22,22 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
 
   override render() {
     const compact = this.mode === "compact";
+    const heading = compact ? this.feature || this.title : this.feature;
+
     return html`
       <header class="header ${compact ? "header--compact" : "header--page"}">
-        <div class="brand-row">
-          <umbfy-brand-mark size=${compact ? "sm" : "md"} decorative></umbfy-brand-mark>
-          <div class="text">
-            ${compact
-              ? html`<h2 class="title">${this.title}</h2>`
-              : html`
-                  <p class="package">${this.title}</p>
-                  ${this.feature
-                    ? html`<h2 class="feature">${this.feature}</h2>`
-                    : nothing}
-                `}
-            ${this.subtitle
-              ? html`<p class="subtitle">${this.subtitle}</p>`
-              : nothing}
-          </div>
-        </div>
+        ${compact
+          ? nothing
+          : html`
+              <div class="brand-line">
+                <umbfy-brand-mark size="sm" decorative></umbfy-brand-mark>
+                <p class="package">${this.title}</p>
+              </div>
+            `}
+        ${heading ? html`<h2 class="feature">${heading}</h2>` : nothing}
+        ${this.subtitle
+          ? html`<p class="subtitle">${this.subtitle}</p>`
+          : nothing}
       </header>
     `;
   }
@@ -48,35 +50,26 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
     .header {
       display: flex;
       flex-direction: column;
-      gap: var(--uui-size-space-2);
-    }
-
-    .brand-row {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--uui-size-space-3);
-      min-width: 0;
-      flex-wrap: wrap;
-    }
-
-    .text {
-      display: flex;
-      flex-direction: column;
       gap: var(--uui-size-space-1);
+    }
+
+    .brand-line {
+      display: flex;
+      align-items: center;
+      gap: var(--uui-size-space-2);
       min-width: 0;
-      flex: 1 1 12rem;
     }
 
     .package {
       margin: 0;
       font-size: var(--uui-type-small-size);
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
       color: var(--uui-color-text-alt);
       font-weight: 600;
+      line-height: 1.2;
     }
 
-    .feature,
-    .title {
+    .feature {
       margin: 0;
       font-size: var(--uui-type-h4-size, 1.25rem);
       font-weight: 600;
@@ -84,7 +77,7 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
       line-height: 1.25;
     }
 
-    .header--compact .title {
+    .header--compact .feature {
       font-size: var(--uui-type-h5-size, 1.1rem);
     }
 
@@ -92,6 +85,8 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
       margin: 0;
       color: var(--uui-color-text-alt);
       max-width: 42rem;
+      font-size: var(--uui-type-default-size, 0.9375rem);
+      line-height: 1.4;
     }
   `;
 }

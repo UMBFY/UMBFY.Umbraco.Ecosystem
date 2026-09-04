@@ -13,12 +13,20 @@ import type {
   ContentHealthIndexStatus,
   ContentHealthItemDto,
   ContentHealthResponseDto,
-  ContentHealthStatus,
 } from "../api/content-health.api.js";
 import { fetchContentHealth } from "../api/content-health.api.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
+import { findingBadgeColor, findingLabelKey } from "../ui/finding-labels.js";
 import "../ui/umbfy-package-header.element.js";
 import "../ui/umbfy-feature-shell.element.js";
+import "../ui/umbfy-status-alert.element.js";
+import "../ui/umbfy-summary-card.element.js";
+import "../ui/umbfy-status-badge.element.js";
+import "../ui/umbfy-health-metric.element.js";
+import "../ui/umbfy-filter-bar.element.js";
+import "../ui/umbfy-filter-select.element.js";
+import "../ui/umbfy-empty-state.element.js";
+import "../ui/umbfy-relationship-row.element.js";
 
 const PAGE_SIZE = 25;
 
@@ -93,30 +101,29 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     void this.#load();
   }
 
-  #openSource(item: ContentHealthItemDto): void {
-    if (!item.canNavigateSource) {
-      return;
-    }
+  #filtersAreDefault(): boolean {
+    return !this._findingCode && !this._sourceKind && !this._culture;
+  }
+
+  #resetFilters(): void {
+    this._findingCode = "";
+    this._sourceKind = "";
+    this._culture = "";
+    this._skip = 0;
+    void this.#load();
+  }
+
+  #openEntity(kind: "content" | "media", key: string): void {
     const path =
-      item.sourceKind === "media"
-        ? UMB_EDIT_MEDIA_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique: item.sourceKey })
-        : UMB_EDIT_DOCUMENT_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique: item.sourceKey });
+      kind === "media"
+        ? UMB_EDIT_MEDIA_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique: key })
+        : UMB_EDIT_DOCUMENT_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique: key });
     history.pushState(null, "", path);
   }
 
-  #statusLabel(status: ContentHealthStatus | undefined): string {
-    switch (status) {
-      case "healthy":
-        return this.localize.term("contentGuard_health_statusHealthy");
-      case "issuesFound":
-        return this.localize.term("contentGuard_health_statusIssues");
-      case "restrictedOnly":
-        return this.localize.term("contentGuard_health_statusRestricted");
-      case "indeterminate":
-        return this.localize.term("contentGuard_health_statusIndeterminate");
-      default:
-        return "";
-    }
+  #findingLabel(code: string): string {
+    const key = findingLabelKey(code);
+    return key ? this.localize.term(key) : code;
   }
 
   #indexLabel(status: ContentHealthIndexStatus | undefined): string {
@@ -134,10 +141,38 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     }
   }
 
-  override render() {
-    const response = this._response;
-    const summary = response?.summary;
+  #indexBadgeColor(
+    status: ContentHealthIndexStatus | undefined,
+  ): "positive" | "warning" | "danger" | "default" {
+    switch (status) {
+      case "healthy":
+        return "positive";
+      case "rebuilding":
+        return "warning";
+      case "unhealthy":
+      case "unavailable":
+        return "danger";
+      default:
+        return "default";
+    }
+  }
 
+  #targetStateLabel(state: string | null | undefined): string {
+    switch (state) {
+      case "Published":
+        return this.localize.term("contentGuard_whereUsed_statePublished");
+      case "Draft":
+        return this.localize.term("contentGuard_whereUsed_stateDraft");
+      case "Trashed":
+        return this.localize.term("contentGuard_whereUsed_stateTrashed");
+      case "Missing":
+        return this.localize.term("contentGuard_whereUsed_stateMissing");
+      default:
+        return state ?? "";
+    }
+  }
+
+  override render() {
     return html`
       <umbfy-feature-shell>
         <umbfy-package-header
@@ -146,288 +181,596 @@ export class ContentGuardDashboardElement extends UmbLitElement {
           .feature=${this.localize.term("contentGuard_health_title")}
           .subtitle=${this.localize.term("contentGuard_health_intro")}
         ></umbfy-package-header>
-        <uui-box>
-        ${this._loading
-          ? html`<p>${this.localize.term("contentGuard_health_loading")}</p>`
-          : nothing}
-        ${this._error
-          ? html`<p class="error">${this.localize.term("contentGuard_health_error")}</p>`
-          : nothing}
+        ${this.#renderBody()}
+      </umbfy-feature-shell>
+    `;
+  }
 
-        ${response
+  #renderBody() {
+    if (this._loading && !this._response) {
+      return html`<uui-loader-bar></uui-loader-bar>
+        <p>${this.localize.term("contentGuard_health_loading")}</p>`;
+    }
+
+    if (this._error) {
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_health_error")}
+      ></umbfy-empty-state>`;
+    }
+
+    if (!this._response) {
+      return nothing;
+    }
+
+    const response = this._response;
+    return html`
+      ${this.#renderAlert(response)}
+      ${this.#renderSummary(response)}
+      ${this.#renderIndexStatus(response.indexStatus)}
+      ${this.#renderFilters()}
+      ${response.items.length === 0
+        ? this.#renderEmpty(response)
+        : html`
+            <section class="findings" aria-label=${this.localize.term("contentGuard_health_findingsTitle")}>
+              <h3 class="section-title">
+                ${this.localize.term("contentGuard_health_findingsTitle")}
+              </h3>
+              <div class="list">
+                ${response.items.map((item) => this.#renderItem(item))}
+              </div>
+              ${this.#renderPagination(response)}
+            </section>
+          `}
+      ${this.#renderHelp()}
+    `;
+  }
+
+  #renderAlert(response: ContentHealthResponseDto) {
+    const status = response.status;
+    const visible = response.summary.visibleIssueCount;
+
+    if (status === "healthy") {
+      return html`<umbfy-status-alert
+        tone="positive"
+        .title=${this.localize.term("contentGuard_health_alertHealthyTitle")}
+        .message=${this.localize.term("contentGuard_health_alertHealthyDetail")}
+      ></umbfy-status-alert>`;
+    }
+
+    if (status === "issuesFound") {
+      return html`<umbfy-status-alert
+        tone="warning"
+        .title=${this.localize.term("contentGuard_health_alertIssuesTitle")}
+        .message=${this.localize.term(
+          "contentGuard_health_alertIssuesDetail",
+          String(visible),
+        )}
+      ></umbfy-status-alert>`;
+    }
+
+    if (status === "restrictedOnly") {
+      return html`<umbfy-status-alert
+        tone="default"
+        .title=${this.localize.term("contentGuard_health_alertRestrictedTitle")}
+        .message=${this.localize.term("contentGuard_health_alertRestrictedDetail")}
+      ></umbfy-status-alert>`;
+    }
+
+    return html`<umbfy-status-alert
+      tone="danger"
+      .title=${this.localize.term("contentGuard_health_alertIndeterminateTitle")}
+      .message=${this.localize.term("contentGuard_health_alertIndeterminateDetail")}
+    ></umbfy-status-alert>`;
+  }
+
+  #renderSummary(response: ContentHealthResponseDto) {
+    // Healthy / indeterminate: avoid a wall of definitive zero metrics.
+    if (response.status === "healthy" || response.status === "indeterminate") {
+      return nothing;
+    }
+
+    if (
+      response.status === "restrictedOnly" &&
+      response.summary.visibleIssueCount === 0
+    ) {
+      return nothing;
+    }
+
+    const summary = response.summary;
+    const cultureIssues =
+      summary.targetCultureMissingCount +
+      summary.targetCultureUnpublishedCount +
+      summary.cultureFallbackUnavailableCount;
+
+    const primary = [
+      {
+        label: this.localize.term("contentGuard_health_visibleCount"),
+        value: summary.visibleIssueCount,
+        tone: summary.visibleIssueCount > 0 ? ("warning" as const) : ("default" as const),
+      },
+      {
+        label: this.localize.term("contentGuard_health_codeTrashed"),
+        value: summary.trashedTargetCount,
+        tone: summary.trashedTargetCount > 0 ? ("warning" as const) : ("muted" as const),
+      },
+      {
+        label: this.localize.term("contentGuard_health_codeMissing"),
+        value: summary.missingTargetCount,
+        tone: summary.missingTargetCount > 0 ? ("danger" as const) : ("muted" as const),
+      },
+      {
+        label: this.localize.term("contentGuard_health_codeUnpublished"),
+        value: summary.unpublishedTargetCount,
+        tone: summary.unpublishedTargetCount > 0 ? ("warning" as const) : ("muted" as const),
+      },
+    ];
+
+    const secondary = [
+      {
+        label: this.localize.term("contentGuard_health_codeMedia"),
+        value: summary.unavailableMediaCount,
+        tone: summary.unavailableMediaCount > 0 ? ("danger" as const) : ("muted" as const),
+      },
+      {
+        label: this.localize.term("contentGuard_health_codeCultureIssues"),
+        value: cultureIssues,
+        tone: cultureIssues > 0 ? ("warning" as const) : ("muted" as const),
+      },
+      {
+        label: this.localize.term("contentGuard_health_codeUnresolvable"),
+        value: summary.unresolvableDependencyCount,
+        tone:
+          summary.unresolvableDependencyCount > 0
+            ? ("danger" as const)
+            : ("muted" as const),
+      },
+    ].filter((m) => m.value > 0);
+
+    const cultureBreakdown =
+      cultureIssues > 0
+        ? [
+            {
+              label: this.localize.term("contentGuard_health_codeCultureMissing"),
+              value: summary.targetCultureMissingCount,
+            },
+            {
+              label: this.localize.term("contentGuard_health_codeCultureUnpublished"),
+              value: summary.targetCultureUnpublishedCount,
+            },
+            {
+              label: this.localize.term("contentGuard_health_codeCultureFallback"),
+              value: summary.cultureFallbackUnavailableCount,
+            },
+          ].filter((m) => m.value > 0)
+        : [];
+
+    return html`
+      <umbfy-summary-card .headline=${this.localize.term("contentGuard_health_summaryTitle")}>
+        <div class="metric-grid">
+          ${primary.map(
+            (m) => html`
+              <umbfy-health-metric
+                .label=${m.label}
+                .value=${m.value}
+                .tone=${m.tone}
+              ></umbfy-health-metric>
+            `,
+          )}
+        </div>
+        ${secondary.length
           ? html`
-              <div class="summary">
-                <p class="status status--${response.status}">
-                  ${this.#statusLabel(response.status)}
-                </p>
-                <p class="index index--${response.indexStatus}">
-                  ${this.#indexLabel(response.indexStatus)}
-                </p>
-                ${summary
-                  ? html`
-                      <p>
-                        ${this.localize.term(
-                          "contentGuard_health_visibleCount",
-                          String(summary.visibleIssueCount),
-                        )}
-                      </p>
-                      <ul class="counts">
-                        <li>
-                          ${this.localize.term("contentGuard_health_codeMissing")}:
-                          ${summary.missingTargetCount}
-                        </li>
-                        <li>
-                          ${this.localize.term("contentGuard_health_codeTrashed")}:
-                          ${summary.trashedTargetCount}
-                        </li>
-                        <li>
-                          ${this.localize.term("contentGuard_health_codeUnpublished")}:
-                          ${summary.unpublishedTargetCount}
-                        </li>
-                        <li>
-                          ${this.localize.term("contentGuard_health_codeMedia")}:
-                          ${summary.unavailableMediaCount}
-                        </li>
-                        <li>
-                          ${this.localize.term("contentGuard_health_codeUnresolvable")}:
-                          ${summary.unresolvableDependencyCount}
-                        </li>
-                        <li>
-                          ${this.localize.term("contentGuard_health_codeCultureMissing")}:
-                          ${summary.targetCultureMissingCount}
-                        </li>
-                        <li>
-                          ${this.localize.term("contentGuard_health_codeCultureUnpublished")}:
-                          ${summary.targetCultureUnpublishedCount}
-                        </li>
-                        <li>
-                          ${this.localize.term("contentGuard_health_codeCultureFallback")}:
-                          ${summary.cultureFallbackUnavailableCount}
-                        </li>
-                      </ul>
-                      ${summary.hasRestrictedFindings
-                        ? html`<p class="restricted">
-                            ${this.localize.term("contentGuard_health_restricted")}
-                          </p>`
-                        : nothing}
-                    `
-                  : nothing}
+              <div class="metric-grid metric-grid--secondary">
+                ${secondary.map(
+                  (m) => html`
+                    <umbfy-health-metric
+                      .label=${m.label}
+                      .value=${m.value}
+                      .tone=${m.tone}
+                    ></umbfy-health-metric>
+                  `,
+                )}
               </div>
-
-              ${response.status === "healthy" && response.indexStatus === "healthy"
-                ? html`<p>${this.localize.term("contentGuard_health_emptyHealthy")}</p>`
-                : nothing}
-              ${response.status === "restrictedOnly"
-                ? html`<p>${this.localize.term("contentGuard_health_emptyRestricted")}</p>`
-                : nothing}
-              ${response.status === "indeterminate"
-                ? html`<p class="error">
-                    ${this.localize.term("contentGuard_health_emptyIndeterminate")}
-                  </p>`
-                : nothing}
-
-              <div class="filters">
-                <label>
-                  ${this.localize.term("contentGuard_health_filterFinding")}
-                  <select
-                    .value=${this._findingCode}
-                    @change=${(e: Event) => {
-                      this._findingCode = (e.target as HTMLSelectElement).value;
-                      this.#onFilterChange();
-                    }}>
-                    <option value="">${this.localize.term("contentGuard_health_filterAll")}</option>
-                    <option value="MissingTarget">MissingTarget</option>
-                    <option value="TrashedTarget">TrashedTarget</option>
-                    <option value="UnpublishedTarget">UnpublishedTarget</option>
-                    <option value="UnavailableMedia">UnavailableMedia</option>
-                    <option value="UnresolvableDependency">UnresolvableDependency</option>
-                    <option value="TargetCultureMissing">TargetCultureMissing</option>
-                    <option value="TargetCultureUnpublished">TargetCultureUnpublished</option>
-                    <option value="CultureFallbackUnavailable">CultureFallbackUnavailable</option>
-                  </select>
-                </label>
-                <label>
-                  ${this.localize.term("contentGuard_health_filterSourceKind")}
-                  <select
-                    .value=${this._sourceKind}
-                    @change=${(e: Event) => {
-                      this._sourceKind = (e.target as HTMLSelectElement).value;
-                      this.#onFilterChange();
-                    }}>
-                    <option value="">${this.localize.term("contentGuard_health_filterAll")}</option>
-                    <option value="content">content</option>
-                    <option value="media">media</option>
-                  </select>
-                </label>
-                <label>
-                  ${this.localize.term("contentGuard_health_filterCulture")}
-                  <input
-                    type="text"
-                    .value=${this._culture}
-                    @change=${(e: Event) => {
-                      this._culture = (e.target as HTMLInputElement).value.trim();
-                      this.#onFilterChange();
-                    }} />
-                </label>
-              </div>
-
-              ${response.items.length
-                ? html`
-                    <ul class="issues">
-                      ${response.items.map(
-                        (item) => html`
-                          <li>
-                            <div class="issue-head">
-                              <strong>${item.sourceName}</strong>
-                              <span>${item.findingCode}</span>
-                            </div>
-                            <div class="issue-meta">
-                              <span>${item.propertyName || item.propertyAlias}</span>
-                              ${resolveReferenceLabel(item.dependencyPathDisplay)
-                                ? html`<span>${resolveReferenceLabel(item.dependencyPathDisplay)}</span>`
-                                : nothing}
-                              ${item.culture ? html`<span>${item.culture}</span>` : nothing}
-                              ${item.effectiveCulture
-                                ? html`<span>
-                                    ${this.localize.term(
-                                      "contentGuard_health_effectiveCulture",
-                                      item.effectiveCulture,
-                                    )}
-                                  </span>`
-                                : nothing}
-                              ${item.targetState
-                                ? html`<span>${item.targetState}</span>`
-                                : nothing}
-                              ${item.targetName
-                                ? html`<span>${item.targetName}</span>`
-                                : item.hasRestrictedFinding
-                                  ? html`<span class="restricted">
-                                      ${this.localize.term("contentGuard_health_restrictedTarget")}
-                                    </span>`
-                                  : nothing}
-                            </div>
-                            ${item.canNavigateSource
-                              ? html`
-                                  <uui-button
-                                    look="secondary"
-                                    label=${this.localize.term("contentGuard_health_openSource")}
-                                    @click=${() => this.#openSource(item)}></uui-button>
-                                `
-                              : nothing}
-                          </li>
-                        `,
-                      )}
-                    </ul>
-                    <div class="pager">
-                      <uui-button
-                        look="secondary"
-                        ?disabled=${this._skip <= 0 || this._loading}
-                        label=${this.localize.term("contentGuard_whereUsed_previous")}
-                        @click=${() => {
-                          this._skip = Math.max(0, this._skip - PAGE_SIZE);
-                          void this.#load();
-                        }}></uui-button>
-                      <span>
-                        ${this.localize.term(
-                          "contentGuard_whereUsed_pageStatus",
-                          String(response.visibleTotal === 0 ? 0 : response.skip + 1),
-                          String(Math.min(response.skip + response.items.length, response.visibleTotal)),
-                          String(response.visibleTotal),
-                        )}
-                      </span>
-                      <uui-button
-                        look="secondary"
-                        ?disabled=${this._skip + PAGE_SIZE >= response.visibleTotal || this._loading}
-                        label=${this.localize.term("contentGuard_whereUsed_next")}
-                        @click=${() => {
-                          this._skip = this._skip + PAGE_SIZE;
-                          void this.#load();
-                        }}></uui-button>
-                    </div>
-                  `
-                : nothing}
             `
           : nothing}
+        ${cultureBreakdown.length
+          ? html`
+              <div class="culture-breakdown">
+                <span class="secondary-label"
+                  >${this.localize.term("contentGuard_health_moreDetails")}</span
+                >
+                <div class="breakdown-chips">
+                  ${cultureBreakdown.map(
+                    (m) => html`
+                      <umbfy-status-badge
+                        .label=${`${m.label}: ${m.value}`}
+                        color="default"
+                      ></umbfy-status-badge>
+                    `,
+                  )}
+                </div>
+              </div>
+            `
+          : nothing}
+        ${summary.hasRestrictedFindings
+          ? html`<p class="restricted-note">
+              ${this.localize.term("contentGuard_health_restricted")}
+            </p>`
+          : nothing}
+      </umbfy-summary-card>
+    `;
+  }
 
-        <p class="hints">
-          ${this.localize.term("contentGuard_whereUsed_dashboardWhereUsedHint")}
-        </p>
-      </uui-box>
-      </umbfy-feature-shell>
+  #renderIndexStatus(status: ContentHealthIndexStatus) {
+    return html`
+      <umbfy-summary-card .headline=${this.localize.term("contentGuard_health_indexTitle")}>
+        <div class="index-status">
+          <umbfy-status-badge
+            .label=${this.#indexLabel(status)}
+            .color=${this.#indexBadgeColor(status)}
+          ></umbfy-status-badge>
+        </div>
+      </umbfy-summary-card>
+    `;
+  }
+
+  #renderFilters() {
+    return html`
+      <umbfy-summary-card .headline=${this.localize.term("contentGuard_health_filtersTitle")}>
+      <umbfy-filter-bar>
+        <umbfy-filter-select
+          label=${this.localize.term("contentGuard_health_filterFinding")}
+          .value=${this._findingCode}
+          .options=${[
+            { value: "", label: this.localize.term("contentGuard_health_filterAll") },
+            {
+              value: "MissingTarget",
+              label: this.localize.term("contentGuard_health_findingMissingTarget"),
+            },
+            {
+              value: "TrashedTarget",
+              label: this.localize.term("contentGuard_health_findingTrashedTarget"),
+            },
+            {
+              value: "UnpublishedTarget",
+              label: this.localize.term("contentGuard_health_findingUnpublishedTarget"),
+            },
+            {
+              value: "UnavailableMedia",
+              label: this.localize.term("contentGuard_health_findingUnavailableMedia"),
+            },
+            {
+              value: "UnresolvableDependency",
+              label: this.localize.term("contentGuard_health_findingUnresolvableDependency"),
+            },
+            {
+              value: "TargetCultureMissing",
+              label: this.localize.term("contentGuard_health_findingTargetCultureMissing"),
+            },
+            {
+              value: "TargetCultureUnpublished",
+              label: this.localize.term("contentGuard_health_findingTargetCultureUnpublished"),
+            },
+            {
+              value: "CultureFallbackUnavailable",
+              label: this.localize.term(
+                "contentGuard_health_findingCultureFallbackUnavailable",
+              ),
+            },
+          ]}
+          @umbfy-change=${(e: CustomEvent<{ value: string }>) => {
+            this._findingCode = e.detail.value;
+            this.#onFilterChange();
+          }}
+        ></umbfy-filter-select>
+        <umbfy-filter-select
+          label=${this.localize.term("contentGuard_health_filterSourceKind")}
+          .value=${this._sourceKind}
+          .options=${[
+            { value: "", label: this.localize.term("contentGuard_health_filterAll") },
+            {
+              value: "content",
+              label: this.localize.term("contentGuard_health_sourceKindContent"),
+            },
+            {
+              value: "media",
+              label: this.localize.term("contentGuard_health_sourceKindMedia"),
+            },
+          ]}
+          @umbfy-change=${(e: CustomEvent<{ value: string }>) => {
+            this._sourceKind = e.detail.value;
+            this.#onFilterChange();
+          }}
+        ></umbfy-filter-select>
+        <label class="culture-field">
+          <span>${this.localize.term("contentGuard_health_filterCulture")}</span>
+          <uui-input
+            label=${this.localize.term("contentGuard_health_filterCulture")}
+            .value=${this._culture}
+            placeholder=${this.localize.term("contentGuard_health_filterAll")}
+            @change=${(e: Event) => {
+              this._culture = (e.target as HTMLInputElement).value.trim();
+              this.#onFilterChange();
+            }}
+          ></uui-input>
+        </label>
+        <uui-button
+          look="secondary"
+          label=${this.localize.term("contentGuard_health_resetFilters")}
+          ?disabled=${this.#filtersAreDefault() || this._loading}
+          @click=${() => this.#resetFilters()}
+          >${this.localize.term("contentGuard_health_resetFilters")}</uui-button
+        >
+      </umbfy-filter-bar>
+      </umbfy-summary-card>
+    `;
+  }
+
+  #renderEmpty(response: ContentHealthResponseDto) {
+    if (!this.#filtersAreDefault()) {
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_health_emptyFiltered")}
+      ></umbfy-empty-state>`;
+    }
+
+    if (response.status === "restrictedOnly") {
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_health_emptyRestrictedTitle")}
+        .detail=${this.localize.term("contentGuard_health_emptyRestrictedDetail")}
+      ></umbfy-empty-state>`;
+    }
+
+    if (response.status === "indeterminate") {
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_health_emptyIndeterminateTitle")}
+        .detail=${this.localize.term("contentGuard_health_emptyIndeterminateDetail")}
+      ></umbfy-empty-state>`;
+    }
+
+    if (response.status === "healthy") {
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_health_emptyHealthyTitle")}
+        .detail=${this.localize.term("contentGuard_health_emptyHealthyDetail")}
+      ></umbfy-empty-state>`;
+    }
+
+    return nothing;
+  }
+
+  #renderItem(item: ContentHealthItemDto) {
+    const propertyLabel = item.propertyName
+      ? `${item.propertyName} (${item.propertyAlias})`
+      : item.propertyAlias;
+    const reference = resolveReferenceLabel(item.dependencyPathDisplay);
+    const findingLabel = this.#findingLabel(item.findingCode);
+    const kindLabel =
+      item.sourceKind === "media"
+        ? this.localize.term("contentGuard_health_sourceKindMedia")
+        : this.localize.term("contentGuard_health_sourceKindContent");
+
+    const meta = [
+      {
+        label: this.localize.term("contentGuard_whereUsed_property"),
+        value: propertyLabel,
+      },
+    ];
+
+    if (item.targetName) {
+      meta.push({
+        label: this.localize.term("contentGuard_health_target"),
+        value: item.targetName,
+      });
+    } else if (item.hasRestrictedFinding) {
+      meta.push({
+        label: this.localize.term("contentGuard_health_target"),
+        value: this.localize.term("contentGuard_health_restrictedTarget"),
+      });
+    }
+
+    if (item.targetState) {
+      meta.push({
+        label: this.localize.term("contentGuard_health_targetState"),
+        value: this.#targetStateLabel(item.targetState),
+      });
+    }
+
+    if (reference) {
+      meta.push({
+        label: this.localize.term("contentGuard_whereUsed_reference"),
+        value: reference,
+      });
+    }
+
+    if (item.culture) {
+      meta.push({
+        label: this.localize.term("contentGuard_whereUsed_culture"),
+        value: item.culture,
+      });
+    }
+
+    if (item.effectiveCulture) {
+      meta.push({
+        label: this.localize.term("contentGuard_health_effectiveCulture"),
+        value: item.effectiveCulture,
+      });
+    }
+
+    const actions = [];
+    if (item.canNavigateSource) {
+      actions.push({
+        id: "source",
+        label: this.localize.term("contentGuard_health_openSource"),
+      });
+    }
+    if (item.canNavigateTarget && item.targetKey) {
+      actions.push({
+        id: "target",
+        label: this.localize.term("contentGuard_health_openTarget"),
+      });
+    }
+
+    return html`
+      <umbfy-relationship-row
+        .name=${item.sourceName || this.localize.term("contentGuard_displayName_thisItem")}
+        .path=${""}
+        .badges=${[
+          { label: findingLabel, color: findingBadgeColor(item.findingCode) },
+          { label: kindLabel, color: "default" as const },
+        ]}
+        .meta=${meta}
+        .actions=${actions}
+        @umbfy-action=${(e: CustomEvent<{ id: string }>) => {
+          if (e.detail.id === "source" && item.canNavigateSource) {
+            this.#openEntity(item.sourceKind, item.sourceKey);
+          }
+          if (
+            e.detail.id === "target" &&
+            item.canNavigateTarget &&
+            item.targetKey
+          ) {
+            this.#openEntity(item.targetKind, item.targetKey);
+          }
+        }}
+      ></umbfy-relationship-row>
+    `;
+  }
+
+  #renderPagination(response: ContentHealthResponseDto) {
+    if (response.visibleTotal <= PAGE_SIZE) {
+      return nothing;
+    }
+
+    const from = response.skip + 1;
+    const to = Math.min(response.skip + response.items.length, response.visibleTotal);
+    return html`
+      <div class="pagination">
+        <uui-button
+          look="secondary"
+          label=${this.localize.term("contentGuard_whereUsed_previous")}
+          ?disabled=${response.skip === 0 || this._loading}
+          @click=${() => {
+            this._skip = Math.max(0, this._skip - PAGE_SIZE);
+            void this.#load();
+          }}
+          >${this.localize.term("contentGuard_whereUsed_previous")}</uui-button
+        >
+        <span class="page-status"
+          >${this.localize.term(
+            "contentGuard_whereUsed_pageStatus",
+            String(from),
+            String(to),
+            String(response.visibleTotal),
+          )}</span
+        >
+        <uui-button
+          look="secondary"
+          label=${this.localize.term("contentGuard_whereUsed_next")}
+          ?disabled=${response.skip + PAGE_SIZE >= response.visibleTotal || this._loading}
+          @click=${() => {
+            this._skip = this._skip + PAGE_SIZE;
+            void this.#load();
+          }}
+          >${this.localize.term("contentGuard_whereUsed_next")}</uui-button
+        >
+      </div>
+    `;
+  }
+
+  #renderHelp() {
+    return html`
+      <umbfy-status-alert
+        tone="default"
+        .title=${this.localize.term("contentGuard_health_helpTitle")}
+        .message=${this.localize.term("contentGuard_health_helpDetail")}
+      ></umbfy-status-alert>
     `;
   }
 
   static override readonly styles = css`
     :host {
       display: block;
+      height: 100%;
+      box-sizing: border-box;
       padding: var(--uui-size-layout-1);
     }
 
-    .error,
-    .restricted {
-      color: var(--uui-color-danger);
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-3);
     }
 
-    .status,
-    .index {
+    .section-title {
+      margin: 0 0 var(--uui-size-space-3);
+      font-size: var(--uui-type-h5-size, 1.1rem);
+      font-weight: 600;
+      color: var(--uui-color-text);
+    }
+
+    .findings {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-3);
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      gap: var(--uui-size-space-3);
+    }
+
+    .metric-grid--secondary {
+      margin-top: var(--uui-size-space-1);
+    }
+
+    .culture-breakdown {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-2);
+    }
+
+    .breakdown-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-2);
+    }
+
+    .secondary-label {
+      font-size: var(--uui-type-small-size);
+      color: var(--uui-color-text-alt);
       font-weight: 600;
     }
 
-    .status--indeterminate,
-    .index--unhealthy,
-    .index--unavailable,
-    .index--rebuilding {
-      color: var(--uui-color-danger);
-    }
-
-    .status--issuesFound {
-      color: var(--uui-color-warning, #ad7a00);
-    }
-
-    .counts {
+    .restricted-note {
       margin: 0;
-      padding-left: 1.2rem;
+      color: var(--uui-color-text-alt);
+      font-size: var(--uui-type-small-size);
     }
 
-    .filters {
+    .index-status {
       display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-4);
-      margin: var(--uui-size-space-5) 0;
-    }
-
-    .filters label {
-      display: grid;
-      gap: 0.25rem;
-    }
-
-    .issues {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: var(--uui-size-space-4);
-    }
-
-    .issues li {
-      border-top: 1px solid var(--uui-color-border);
-      padding-top: var(--uui-size-space-3);
-      display: grid;
-      gap: 0.35rem;
-    }
-
-    .issue-head,
-    .issue-meta,
-    .pager {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
       align-items: center;
+      gap: var(--uui-size-space-3);
+      flex-wrap: wrap;
     }
 
-    .hints {
-      opacity: 0.85;
-      margin-top: var(--uui-size-layout-1);
+    .culture-field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-1);
+      font-size: var(--uui-type-small-size);
+      min-width: 10rem;
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: var(--uui-size-space-3);
+      flex-wrap: wrap;
+    }
+
+    .page-status {
+      color: var(--uui-color-text-alt);
+      font-size: var(--uui-type-small-size);
     }
   `;
 }

@@ -1,9 +1,9 @@
 import { css, html, customElement } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import "./umbfy-brand-mark.element.js";
+import "./umbfy-feature-footer.element.js";
 
 /**
- * Feature page shell: header/content slot + sticky-at-bottom UMBFY attribution footer.
+ * Feature page shell: content slot + sticky-at-bottom UMBFY attribution.
  * Uses flex column with margin-top:auto (not a fixed overlay).
  */
 @customElement("umbfy-feature-shell")
@@ -14,10 +14,7 @@ export class UmbfyFeatureShellElement extends UmbLitElement {
         <div class="body">
           <slot></slot>
         </div>
-        <footer class="footer" aria-label="UMBFY">
-          <umbfy-brand-mark size="sm" decorative></umbfy-brand-mark>
-          <span class="label">${this.localize.term("contentGuard_brand_poweredBy")}</span>
-        </footer>
+        <umbfy-feature-footer></umbfy-feature-footer>
       </div>
     `;
   }
@@ -25,38 +22,27 @@ export class UmbfyFeatureShellElement extends UmbLitElement {
   static override styles = css`
     :host {
       display: block;
+      height: 100%;
       min-height: 100%;
+      box-sizing: border-box;
     }
 
     .shell {
       display: flex;
       flex-direction: column;
       min-height: 100%;
-      gap: var(--uui-size-space-4);
+      height: 100%;
+      gap: var(--uui-size-space-5);
+      box-sizing: border-box;
     }
 
     .body {
       display: flex;
       flex-direction: column;
-      gap: var(--uui-size-space-4);
+      gap: var(--uui-size-space-5);
       flex: 1 1 auto;
       min-width: 0;
-    }
-
-    .footer {
-      margin-top: auto;
-      display: flex;
-      align-items: center;
-      gap: var(--uui-size-space-2);
-      padding-top: var(--uui-size-space-4);
-      border-top: 1px solid var(--uui-color-border);
-      color: var(--uui-color-text-alt);
-      font-size: var(--uui-type-small-size);
-      opacity: 0.9;
-    }
-
-    .label {
-      line-height: 1.2;
+      min-height: 0;
     }
   `;
 }

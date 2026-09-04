@@ -21,22 +21,30 @@ describe("UMBFY feature branding layout", () => {
     }
   });
 
-  it("package header no longer renders inline Powered by UMBFY", () => {
+  it("package header uses small UMBFY mark and Umbraco-native hierarchy", () => {
     const header = readSrc("ui/umbfy-package-header.element.ts");
+    expect(header).toContain('size="sm"');
+    expect(header).toContain("brand-line");
+    expect(header).toContain("class=\"package\"");
+    expect(header).toContain("class=\"feature\"");
     expect(header).not.toContain("showAttribution");
-    expect(header).not.toContain("show-attribution");
     expect(header).not.toContain("contentGuard_brand_poweredBy");
-    expect(header).toContain("umbfy-brand-mark");
+    expect(header).not.toContain("size=\"md\"");
   });
 
-  it("feature shell footer includes UMBFY logo attribution at bottom", () => {
+  it("feature shell keeps footer at bottom without fixed overlay", () => {
     const shell = readSrc("ui/umbfy-feature-shell.element.ts");
-    expect(shell).toContain("umbfy-brand-mark");
-    expect(shell).toContain("contentGuard_brand_poweredBy");
-    expect(shell).toContain("margin-top: auto");
+    const footer = readSrc("ui/umbfy-feature-footer.element.ts");
+    expect(shell).toContain("umbfy-feature-footer");
     expect(shell).toContain("min-height: 100%");
+    expect(shell).toContain("height: 100%");
+    expect(shell).toContain("flex: 1 1 auto");
     expect(shell).not.toContain("position: fixed");
-    expect(shell).not.toContain("avatars.githubusercontent.com");
+    expect(footer).toContain("margin-top: auto");
+    expect(footer).toContain("umbfy-brand-mark");
+    expect(footer).toContain("contentGuard_brand_poweredBy");
+    expect(footer).not.toContain("position: fixed");
+    expect(footer).not.toContain("avatars.githubusercontent.com");
   });
 
   it("brand mark uses local UMBFY logo asset", () => {
