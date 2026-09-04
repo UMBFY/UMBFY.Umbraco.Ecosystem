@@ -64,6 +64,11 @@ describe("Content Guard English localization completeness", () => {
       "health_effectiveCulture",
       "health_emptyIndeterminate",
       "health_restricted",
+      "health_findingMissingTarget",
+      "health_findingTrashedTarget",
+      "health_alertIssuesTitle",
+      "health_resetFilters",
+      "health_indexTitle",
     ]) {
       expect(keys).toContain(key);
     }
