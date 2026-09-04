@@ -30,7 +30,7 @@ import "../ui/umbfy-feature-shell.element.js";
 import "../ui/umbfy-filter-bar.element.js";
 import "../ui/umbfy-filter-select.element.js";
 import "../ui/umbfy-status-badge.element.js";
-import "../ui/umbfy-summary-card.element.js";
+import "../ui/umbfy-health-metric.element.js";
 import "../ui/umbfy-empty-state.element.js";
 import "../ui/umbfy-relationship-row.element.js";
 
@@ -457,7 +457,10 @@ export class ContentGuardImpactElement extends UmbLitElement {
   #renderSummary(response: DependencyImpactResponseDto) {
     const summary = response.summary;
     return html`
-      <umbfy-summary-card .headline=${this.localize.term("contentGuard_impact_summary")}>
+      <section class="summary" aria-label=${this.localize.term("contentGuard_impact_summary")}>
+        <h3 class="section-title">
+          ${this.localize.term("contentGuard_impact_summary")}
+        </h3>
         <div class="summary-header">
           <umbfy-status-badge
             .label=${this.#riskLabel(response.risk)}
@@ -467,33 +470,42 @@ export class ContentGuardImpactElement extends UmbLitElement {
             >${this.#riskReasonLabel(response.riskReason ?? summary.riskReason)}</span
           >
         </div>
-        <div class="meta">
-          <span
-            >${this.localize.term("contentGuard_impact_directInbound")}:
-            ${summary.directInboundCount}</span
-          >
-          <span
-            >${this.localize.term("contentGuard_impact_directOutbound")}:
-            ${summary.directOutboundCount}</span
-          >
-          <span
-            >${this.localize.term("contentGuard_impact_unhealthy")}:
-            ${summary.unhealthyRelationshipCount}</span
-          >
-          ${summary.culturesAffected.length
-            ? html`<span
-                >${this.localize.term("contentGuard_impact_culturesAffected")}:
-                ${summary.culturesAffected.join(", ")}</span
-              >`
-            : nothing}
-          ${summary.hasRestrictedImpact
-            ? html`<span>${this.localize.term("contentGuard_impact_restricted")}</span>`
-            : nothing}
-          ${response.indexStatus !== "healthy"
-            ? html`<span>${this.#indexWarning(response)}</span>`
-            : nothing}
+        <div class="metric-grid">
+          <umbfy-health-metric
+            .label=${this.localize.term("contentGuard_impact_directInbound")}
+            .value=${summary.directInboundCount}
+            .tone=${summary.directInboundCount > 0 ? "default" : "muted"}
+          ></umbfy-health-metric>
+          <umbfy-health-metric
+            .label=${this.localize.term("contentGuard_impact_directOutbound")}
+            .value=${summary.directOutboundCount}
+            .tone=${summary.directOutboundCount > 0 ? "default" : "muted"}
+          ></umbfy-health-metric>
+          <umbfy-health-metric
+            .label=${this.localize.term("contentGuard_impact_unhealthy")}
+            .value=${summary.unhealthyRelationshipCount}
+            .tone=${summary.unhealthyRelationshipCount > 0 ? "danger" : "muted"}
+          ></umbfy-health-metric>
         </div>
-      </umbfy-summary-card>
+        ${summary.culturesAffected.length ||
+        summary.hasRestrictedImpact ||
+        response.indexStatus !== "healthy"
+          ? html`<div class="summary-notes">
+              ${summary.culturesAffected.length
+                ? html`<span
+                    >${this.localize.term("contentGuard_impact_culturesAffected")}:
+                    ${summary.culturesAffected.join(", ")}</span
+                  >`
+                : nothing}
+              ${summary.hasRestrictedImpact
+                ? html`<span>${this.localize.term("contentGuard_impact_restricted")}</span>`
+                : nothing}
+              ${response.indexStatus !== "healthy"
+                ? html`<span>${this.#indexWarning(response)}</span>`
+                : nothing}
+            </div>`
+          : nothing}
+      </section>
     `;
   }
 
@@ -637,7 +649,7 @@ export class ContentGuardImpactElement extends UmbLitElement {
   static override styles = css`
     :host {
       display: block;
-      height: 100%;
+      min-height: 100%;
       box-sizing: border-box;
       padding: var(--uui-size-layout-1);
     }
@@ -664,6 +676,19 @@ export class ContentGuardImpactElement extends UmbLitElement {
       min-width: 10rem;
     }
 
+    .summary {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-3);
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: var(--uui-type-h5-size, 1.1rem);
+      font-weight: 600;
+      color: var(--uui-color-text);
+    }
+
     .summary-header {
       display: flex;
       align-items: center;
@@ -675,18 +700,24 @@ export class ContentGuardImpactElement extends UmbLitElement {
       color: var(--uui-color-text-alt);
     }
 
-    .list {
-      display: flex;
-      flex-direction: column;
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
       gap: var(--uui-size-space-3);
     }
 
-    .meta {
+    .summary-notes {
       display: flex;
       flex-wrap: wrap;
       gap: var(--uui-size-space-4);
       color: var(--uui-color-text-alt);
       font-size: var(--uui-type-small-size);
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-3);
     }
 
     .pagination {
