@@ -72,6 +72,17 @@ public sealed class DependencyFindingEvaluator : IDependencyFindingEvaluator
         WhereUsedSourceMetadata? meta,
         WhereUsedSourceState state)
     {
+        if (edge.TargetKey == Guid.Empty)
+        {
+            return Create(
+                ContentGuardFindingCode.UnresolvableDependency,
+                ContentGuardFindingSeverity.Error,
+                sourceKey,
+                edge,
+                meta,
+                state);
+        }
+
         var isMediaTarget = edge.TargetKind == DependencyTargetKind.Media
             || meta?.Kind == WhereUsedSourceKind.Media;
 

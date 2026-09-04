@@ -165,7 +165,46 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny(
                 "UMBFY.Umbraco.ContentGuard.WhereUsed",
                 "UMBFY.Umbraco.ContentGuard.Api",
-                "UMBFY.Umbraco.ContentGuard.SafeDelete")
+                "UMBFY.Umbraco.ContentGuard.SafeDelete",
+                "UMBFY.Umbraco.ContentGuard.PublishGuard",
+                "UMBFY.Umbraco.ContentGuard.ContentHealth")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void ContentGuard_Findings_DoesNotDependOnApiOrLifecycleGuards()
+    {
+        TestResult result = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.ContentGuard.Findings")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.ContentGuard.Api",
+                "UMBFY.Umbraco.ContentGuard.SafeDelete",
+                "UMBFY.Umbraco.ContentGuard.PublishGuard",
+                "UMBFY.Umbraco.ContentGuard.ContentHealth",
+                "UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence",
+                "NPoco")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void ContentGuard_ContentHealth_DoesNotDependOnLifecycleGuardsOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.ContentGuard.ContentHealth")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.ContentGuard.Api",
+                "UMBFY.Umbraco.ContentGuard.SafeDelete",
+                "UMBFY.Umbraco.ContentGuard.PublishGuard",
+                "UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence",
+                "NPoco")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));

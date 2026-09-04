@@ -97,6 +97,12 @@ public sealed class ContentGuardIndexNotificationHandlerTests
             CancellationToken cancellationToken = default) =>
             inner.GetDistinctDependentSourceKeysAsync(targetKey, cancellationToken);
 
+        public Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+            int skip,
+            int take,
+            CancellationToken cancellationToken = default) =>
+            inner.GetAllEdgesPagedAsync(skip, take, cancellationToken);
+
         public Task<DependencyIndexUpdateResult> IndexSourceAsync(IContentBase content, CancellationToken cancellationToken = default)
         {
             IndexedKeys.Add(content.Key);

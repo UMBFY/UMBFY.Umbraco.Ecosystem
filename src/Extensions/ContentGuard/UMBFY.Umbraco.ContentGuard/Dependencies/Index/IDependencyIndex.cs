@@ -28,6 +28,14 @@ public interface IDependencyIndex
         Guid targetKey,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Paged forward scan of indexed edges for Content Health. Index-only; no content tree scan.
+    /// </summary>
+    Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
     Task<DependencyIndexUpdateResult> IndexSourceAsync(
         IContentBase content,
         CancellationToken cancellationToken = default);

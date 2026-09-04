@@ -128,12 +128,40 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
         }
     }
 
+    public Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (skip < 0)
+            throw new ArgumentOutOfRangeException(nameof(skip));
+        if (take < 1)
+            throw new ArgumentOutOfRangeException(nameof(take));
+
+        lock (_gate)
+        {
+            var ordered = OrderEdges(_bySource.Values.SelectMany(v => v)).ToList();
+            return Task.FromResult(new PagedDependencyEdges
+            {
+                Items = ordered.Skip(skip).Take(take).ToList(),
+                Total = ordered.Count,
+                Skip = skip,
+                Take = take,
+            });
+        }
+    }
+
     public Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
             var edges = _bySource.Values.Sum(v => v.Count);
+            var rebuilding = string.Equals(
+                _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaRebuildInProgress),
+                "1",
+                StringComparison.Ordinal);
             return Task.FromResult(new DependencyIndexDiagnostics
             {
                 EdgeCount = edges,
@@ -142,7 +170,9 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
                 LastSuccessfulIndexUtc = ParseMeta(ContentGuardIndexConstants.MetaLastSuccessUtc),
                 SchemaVersion = _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaSchemaVersion)
                     ?? ContentGuardIndexConstants.SchemaVersion,
-                IsHealthy = string.IsNullOrEmpty(_meta.GetValueOrDefault(ContentGuardIndexConstants.MetaLastError)),
+                IsHealthy = string.IsNullOrEmpty(_meta.GetValueOrDefault(ContentGuardIndexConstants.MetaLastError))
+                    && !rebuilding,
+                IsRebuilding = rebuilding,
                 LastError = _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaLastError),
             });
         }

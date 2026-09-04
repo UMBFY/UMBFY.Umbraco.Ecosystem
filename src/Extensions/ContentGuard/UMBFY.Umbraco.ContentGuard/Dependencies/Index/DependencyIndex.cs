@@ -49,6 +49,12 @@ public sealed class DependencyIndex : IDependencyIndex
         CancellationToken cancellationToken = default) =>
         _store.GetDistinctSourceKeysByTargetAsync(targetKey, cancellationToken);
 
+    public Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        _store.GetAllEdgesPagedAsync(skip, take, cancellationToken);
+
     public Task<DependencyIndexUpdateResult> IndexSourceAsync(
         IContentBase content,
         CancellationToken cancellationToken = default)
@@ -148,6 +154,9 @@ public sealed class DependencyIndex : IDependencyIndex
         var edgesWritten = 0;
         var cancelled = false;
 
+        await _store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, "1", cancellationToken)
+            .ConfigureAwait(false);
+
         try
         {
             await foreach (var request in _enumerator.EnumerateAsync(cancellationToken).ConfigureAwait(false))
@@ -199,6 +208,11 @@ public sealed class DependencyIndex : IDependencyIndex
             cancelled = true;
             _logger.LogInformation("Content Guard dependency index rebuild was cancelled after {Scanned} sources", sourcesScanned);
             throw;
+        }
+        finally
+        {
+            await _store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, null, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         var staleRemoved = 0;

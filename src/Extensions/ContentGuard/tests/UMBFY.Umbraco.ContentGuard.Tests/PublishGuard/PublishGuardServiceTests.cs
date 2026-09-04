@@ -641,6 +641,10 @@ public sealed class PublishGuardServiceTests
             Guid targetKey, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("index down");
 
+        public Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+            int skip, int take, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("index down");
+
         public Task<DependencyIndexUpdateResult> IndexSourceAsync(
             IContentBase content, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("index down");

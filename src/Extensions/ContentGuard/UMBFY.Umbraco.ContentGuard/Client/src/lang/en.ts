@@ -56,5 +56,38 @@ export default {
       "Cannot verify safety — the dependency index is unavailable or unhealthy.",
     publishGuard_dashboardHint:
       "Publish Guard validates outbound dependencies before content is published.",
+    health_title: "Content Health",
+    health_intro:
+      "Review dependency integrity findings for content and media you are permitted to browse.",
+    health_loading: "Loading Content Health…",
+    health_error: "Unable to load Content Health.",
+    health_statusHealthy: "No visible dependency integrity issues.",
+    health_statusIssues: "Dependency integrity issues were found in your visible scope.",
+    health_statusRestricted:
+      "Restricted dependency problems exist outside your visible scope.",
+    health_statusIndeterminate: "Content Health cannot currently be determined.",
+    health_indexHealthy: "Dependency index: healthy",
+    health_indexRebuilding: "Dependency index: rebuilding",
+    health_indexUnhealthy: "Dependency index: unhealthy",
+    health_indexUnavailable: "Dependency index: unavailable",
+    health_visibleCount: "Visible issues: %0%",
+    health_codeMissing: "Missing targets",
+    health_codeTrashed: "Trashed targets",
+    health_codeUnpublished: "Unpublished targets",
+    health_codeMedia: "Unavailable media",
+    health_codeUnresolvable: "Unresolvable dependencies",
+    health_restricted:
+      "Additional findings exist that you are not permitted to view. Their count is not disclosed.",
+    health_restrictedTarget: "Restricted target",
+    health_emptyHealthy: "Everything visible looks healthy.",
+    health_emptyRestricted:
+      "No visible issues, but restricted findings still exist.",
+    health_emptyIndeterminate:
+      "Do not treat the site as healthy while the dependency index cannot be trusted.",
+    health_filterFinding: "Finding",
+    health_filterSourceKind: "Source kind",
+    health_filterCulture: "Culture",
+    health_filterAll: "All",
+    health_openSource: "Open source",
   },
 };

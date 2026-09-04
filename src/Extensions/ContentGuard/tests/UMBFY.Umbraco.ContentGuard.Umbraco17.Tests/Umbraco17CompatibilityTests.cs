@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.ContentGuard.Api;
 using UMBFY.Umbraco.ContentGuard.Composers;
+using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
@@ -83,5 +84,13 @@ public sealed class Umbraco17CompatibilityTests
         Assert.True(typeof(PublishGuardContentPublishingHandler).IsSealed);
         Assert.Contains(typeof(IPublishGuardService), typeof(PublishGuardService).GetInterfaces());
         Assert.Contains(typeof(IDependencyFindingEvaluator), typeof(DependencyFindingEvaluator).GetInterfaces());
+    }
+
+    [Fact]
+    public void ContentHealth_SharedAcrossChannels()
+    {
+        Assert.True(typeof(ContentHealthService).IsSealed);
+        Assert.True(typeof(ContentHealthController).IsSealed);
+        Assert.Contains(typeof(IContentHealthService), typeof(ContentHealthService).GetInterfaces());
     }
 }

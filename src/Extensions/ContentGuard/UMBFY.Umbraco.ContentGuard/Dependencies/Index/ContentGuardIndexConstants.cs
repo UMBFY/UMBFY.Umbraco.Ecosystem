@@ -9,5 +9,7 @@ public static class ContentGuardIndexConstants
     public const string MetaLastSuccessUtc = "LastSuccessfulIndexUtc";
     public const string MetaSchemaVersion = "SchemaVersion";
     public const string MetaLastError = "LastError";
+    public const string MetaRebuildInProgress = "RebuildInProgress";
     public const int DefaultRebuildBatchSize = 50;
+    public const int EdgePageBatchSize = 500;
 }
