@@ -40,6 +40,8 @@
     <UmbracoPackageVersionRange>[$(UmbracoPackageMinVersion),$(UmbracoPackageMaxExclusiveVersion))</UmbracoPackageVersionRange>
     <BaseOutputPath>bin/$(UmbracoChannel)/</BaseOutputPath>
     <BaseIntermediateOutputPath>obj/$(UmbracoChannel)/</BaseIntermediateOutputPath>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).lock.json</NuGetLockFilePath>
     <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
     <NuGetAuditMode>direct</NuGetAuditMode>
   </PropertyGroup>
