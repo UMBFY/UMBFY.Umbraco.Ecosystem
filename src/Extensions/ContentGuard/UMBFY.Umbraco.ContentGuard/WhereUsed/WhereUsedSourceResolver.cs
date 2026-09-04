@@ -5,7 +5,7 @@ using Umbraco.Cms.Core.Services;
 namespace UMBFY.Umbraco.ContentGuard.WhereUsed;
 
 /// <summary>
-/// Batch source metadata resolver using GetByIds (U17/U18 compatible).
+/// Batch source metadata resolver using U17/U18-safe key lookups.
 /// </summary>
 public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
 {
@@ -36,11 +36,13 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
                 new Dictionary<Guid, WhereUsedSourceMetadata>());
 
         var keys = sourceKeys.Distinct().ToArray();
-        var contentItems = _contentService.GetByIds(keys).ToDictionary(c => c.Key);
+        var contentItems = UmbracoEntityKeyLookup.GetContentByKeys(_contentService, keys)
+            .ToDictionary(c => c.Key);
         var remaining = keys.Where(k => !contentItems.ContainsKey(k)).ToArray();
         var mediaItems = remaining.Length == 0
             ? new Dictionary<Guid, IMedia>()
-            : _mediaService.GetByIds(remaining).ToDictionary(m => m.Key);
+            : UmbracoEntityKeyLookup.GetMediaByKeys(_mediaService, remaining)
+                .ToDictionary(m => m.Key);
 
         var contentTypeCache = new Dictionary<int, IContentType>();
         var mediaTypeCache = new Dictionary<int, IMediaType>();
@@ -100,13 +102,13 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
 
         if (expectedKind == WhereUsedSourceKind.Content)
         {
-            var content = _contentService.GetByIds([targetKey]).FirstOrDefault();
+            var content = UmbracoEntityKeyLookup.GetContentByKey(_contentService, targetKey);
             if (content is not null)
                 return Task.FromResult<(bool, WhereUsedSourceKind?)>((true, WhereUsedSourceKind.Content));
             return Task.FromResult<(bool, WhereUsedSourceKind?)>((false, null));
         }
 
-        var media = _mediaService.GetByIds([targetKey]).FirstOrDefault();
+        var media = UmbracoEntityKeyLookup.GetMediaByKey(_mediaService, targetKey);
         if (media is not null)
             return Task.FromResult<(bool, WhereUsedSourceKind?)>((true, WhereUsedSourceKind.Media));
         return Task.FromResult<(bool, WhereUsedSourceKind?)>((false, null));
