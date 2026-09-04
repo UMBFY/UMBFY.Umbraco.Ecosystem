@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.ContentGuard.Realtime;
 
 namespace UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 
@@ -15,18 +16,21 @@ public sealed class ContentGuardIndexBootstrap : IContentGuardIndexBootstrap
     private readonly IContentGuardIndexSchemaInitializer _schema;
     private readonly IDependencyIndexStore _store;
     private readonly IDependencyIndex _index;
+    private readonly IContentGuardInvalidationPublisher _invalidation;
     private readonly ILogger<ContentGuardIndexBootstrap> _logger;
 
     public ContentGuardIndexBootstrap(
         IContentGuardIndexSchemaInitializer schema,
         IDependencyIndexStore store,
         IDependencyIndex index,
-        ILogger<ContentGuardIndexBootstrap> logger)
+        ILogger<ContentGuardIndexBootstrap> logger,
+        IContentGuardInvalidationPublisher? invalidationPublisher = null)
     {
         _schema = schema;
         _store = store;
         _index = index;
         _logger = logger;
+        _invalidation = invalidationPublisher ?? NullContentGuardInvalidationPublisher.Instance;
     }
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
@@ -56,6 +60,11 @@ public sealed class ContentGuardIndexBootstrap : IContentGuardIndexBootstrap
         diagnostics = await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
         if (diagnostics.LastRebuildCompletedUtc is not null || diagnostics.IsRebuilding)
             return;
+
+        await _invalidation.PublishAsync(
+                ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexInitializing),
+                cancellationToken)
+            .ConfigureAwait(false);
 
         _logger.LogInformation("Content Guard starting initial dependency index rebuild");
         var result = await _index.RebuildAsync(cancellationToken).ConfigureAwait(false);

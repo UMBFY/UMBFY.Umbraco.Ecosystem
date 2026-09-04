@@ -20,6 +20,7 @@ import type {
   WhereUsedSourceKind,
 } from "../api/where-used.api.js";
 import { fetchWhereUsed } from "../api/where-used.api.js";
+import { contentGuardRealtimeClient } from "../services/content-guard-realtime.client.js";
 import { resolveEditorDisplayName } from "../ui/display-name.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
 import "../ui/umbfy-package-header.element.js";
@@ -50,9 +51,17 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
   #unique?: string;
   #abort?: AbortController;
   #loadGeneration = 0;
+  #unsubInvalidation?: () => void;
 
   constructor() {
     super();
+
+    this.#unsubInvalidation = contentGuardRealtimeClient.onInvalidationDebounced(() => {
+      if (!this.#unique) {
+        return;
+      }
+      void this.#load({ background: true });
+    });
 
     this.consumeContext(UMB_ENTITY_WORKSPACE_CONTEXT, (entity) => {
       if (!entity) {
@@ -83,11 +92,13 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#unsubInvalidation?.();
+    this.#unsubInvalidation = undefined;
     this.#abort?.abort();
     super.disconnectedCallback();
   }
 
-  async #load(): Promise<void> {
+  async #load(options?: { background?: boolean }): Promise<void> {
     this.#abort?.abort();
     if (!this.#unique) {
       this._response = undefined;
@@ -102,30 +113,31 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
 
     const generation = ++this.#loadGeneration;
     this.#abort = new AbortController();
-    this._loading = true;
+    if (!options?.background) {
+      this._loading = true;
+    }
     this._error = false;
 
     try {
-      const response = await fetchWhereUsed(
-        async () => auth.getOpenApiConfiguration(),
-        {
-          targetKey: this.#unique,
-          targetKind: this.targetKind,
-          skip: this._skip,
-          take: PAGE_SIZE,
-          signal: this.#abort.signal,
-        },
-      );
+      const response = await fetchWhereUsed(async () => auth.getOpenApiConfiguration(), {
+        targetKey: this.#unique,
+        targetKind: this.targetKind,
+        skip: this._skip,
+        take: PAGE_SIZE,
+        signal: this.#abort.signal,
+      });
       if (generation !== this.#loadGeneration) {
         return;
       }
       this._response = response;
     } catch (error) {
-      if (generation !== this.#loadGeneration || (error as Error)?.name === "AbortError") {
+      if ((error as Error)?.name === "AbortError") {
+        return;
+      }
+      if (generation !== this.#loadGeneration) {
         return;
       }
       this._error = true;
-      this._response = undefined;
     } finally {
       if (generation === this.#loadGeneration) {
         this._loading = false;

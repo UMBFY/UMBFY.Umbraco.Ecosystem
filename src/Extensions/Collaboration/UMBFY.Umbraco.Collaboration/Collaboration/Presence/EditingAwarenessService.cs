@@ -24,6 +24,27 @@ public sealed class EditingAwarenessService : IEditingAwarenessService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
+    public ResourceActivity? TryGetSessionActivity(string connectionId)
+    {
+        if (string.IsNullOrWhiteSpace(connectionId))
+        {
+            return null;
+        }
+
+        lock (_mutationGate)
+        {
+            PresenceSession? session = _store.FindByConnectionIdAsync(connectionId, CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
+            if (session?.CurrentResource is null)
+            {
+                return null;
+            }
+
+            return session.ResourceActivity;
+        }
+    }
+
     public Task<EditingAwarenessMutationResult> SetActivityAsync(
         string connectionId,
         ResourceActivity activity,

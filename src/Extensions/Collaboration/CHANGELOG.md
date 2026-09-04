@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Collaboration `SetActivity`: client coalesce + server soft-ack for duplicate activity so normal editing no longer throws HubException rate-limit noise; unauthorized resource enter/snapshot denials logged at Debug.
+
 ## 1.0.0 - 2026-08-29
 
 ### Added

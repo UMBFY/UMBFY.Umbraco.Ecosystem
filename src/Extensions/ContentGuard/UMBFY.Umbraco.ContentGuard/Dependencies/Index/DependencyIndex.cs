@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
+using UMBFY.Umbraco.ContentGuard.Realtime;
 using Umbraco.Cms.Core.Models;
 
 namespace UMBFY.Umbraco.ContentGuard.Dependencies.Index;
@@ -10,9 +11,11 @@ public sealed class DependencyIndex : IDependencyIndex
     private readonly IDependencyIndexStore _store;
     private readonly IDependencyIndexContentEnumerator _enumerator;
     private readonly IContentGuardIndexSchemaInitializer _schema;
+    private readonly IContentGuardInvalidationPublisher _invalidation;
     private readonly ILogger<DependencyIndex> _logger;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _rebuildGate = new(1, 1);
+    private int _suppressIncrementalInvalidation;
 
     public DependencyIndex(
         IDependencyEngine engine,
@@ -20,12 +23,14 @@ public sealed class DependencyIndex : IDependencyIndex
         IDependencyIndexContentEnumerator enumerator,
         ILogger<DependencyIndex> logger,
         TimeProvider? time = null,
-        IContentGuardIndexSchemaInitializer? schemaInitializer = null)
+        IContentGuardIndexSchemaInitializer? schemaInitializer = null,
+        IContentGuardInvalidationPublisher? invalidationPublisher = null)
     {
         _engine = engine;
         _store = store;
         _enumerator = enumerator;
         _schema = schemaInitializer ?? NoOpContentGuardIndexSchemaInitializer.Instance;
+        _invalidation = invalidationPublisher ?? NullContentGuardInvalidationPublisher.Instance;
         _logger = logger;
         _time = time ?? TimeProvider.System;
     }
@@ -120,6 +125,7 @@ public sealed class DependencyIndex : IDependencyIndex
             await _store.ReplaceSourceEdgesAsync(request.ContentKey, edges, cancellationToken)
                 .ConfigureAwait(false);
 
+            await PublishDependencyChangedAsync(request.ContentKey, cancellationToken).ConfigureAwait(false);
             return DependencyIndexUpdateResult.Success(edges.Count);
         }
         catch (OperationCanceledException)
@@ -154,6 +160,7 @@ public sealed class DependencyIndex : IDependencyIndex
 
             await _store.ReplaceSourceEdgesAsync(sourceKey, deduped, cancellationToken)
                 .ConfigureAwait(false);
+            await PublishDependencyChangedAsync(sourceKey, cancellationToken).ConfigureAwait(false);
             return DependencyIndexUpdateResult.Success(deduped.Count);
         }
         catch (OperationCanceledException)
@@ -174,6 +181,7 @@ public sealed class DependencyIndex : IDependencyIndex
         {
             await EnsureSchemaAsync(cancellationToken).ConfigureAwait(false);
             await _store.RemoveSourceAsync(sourceKey, cancellationToken).ConfigureAwait(false);
+            await PublishDependencyChangedAsync(sourceKey, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -203,8 +211,13 @@ public sealed class DependencyIndex : IDependencyIndex
 
         try
         {
+            Interlocked.Exchange(ref _suppressIncrementalInvalidation, 1);
             await _store
                 .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, "1", CancellationToken.None)
+                .ConfigureAwait(false);
+            await _invalidation.PublishAsync(
+                    ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexRebuilding, time: _time),
+                    CancellationToken.None)
                 .ConfigureAwait(false);
 
             try
@@ -268,6 +281,10 @@ public sealed class DependencyIndex : IDependencyIndex
                     _logger.LogWarning(
                         "Content Guard dependency index rebuild completed with {FailureCount} source failures",
                         failures.Count);
+                    await _invalidation.PublishAsync(
+                            ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexFailed, time: _time),
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
                 }
                 else
                 {
@@ -279,6 +296,10 @@ public sealed class DependencyIndex : IDependencyIndex
                         sourcesScanned,
                         sourcesIndexed,
                         edgesWritten);
+                    await _invalidation.PublishAsync(
+                            ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexReady, time: _time),
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)
@@ -289,11 +310,16 @@ public sealed class DependencyIndex : IDependencyIndex
                     sourcesScanned);
                 await SafeSetErrorAsync(IndexErrorCodes.RebuildCancelled, CancellationToken.None)
                     .ConfigureAwait(false);
+                await _invalidation.PublishAsync(
+                        ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexFailed, time: _time),
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
                 throw;
             }
         }
         finally
         {
+            Interlocked.Exchange(ref _suppressIncrementalInvalidation, 0);
             // Always clear the in-progress flag with an uncancellable token so cancel/shutdown
             // cannot leave MetaRebuildInProgress stuck as "1".
             try
@@ -348,6 +374,19 @@ public sealed class DependencyIndex : IDependencyIndex
 
     private Task EnsureSchemaAsync(CancellationToken cancellationToken) =>
         _schema.EnsureAsync(cancellationToken);
+
+    private Task PublishDependencyChangedAsync(Guid sourceKey, CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref _suppressIncrementalInvalidation) != 0)
+            return Task.CompletedTask;
+
+        return _invalidation.PublishAsync(
+            ContentGuardChangedEvent.Create(
+                ContentGuardChangeKind.DependencyChanged,
+                sourceKey: sourceKey,
+                time: _time),
+            cancellationToken);
+    }
 
     private async Task SafeSetErrorAsync(string code, CancellationToken cancellationToken)
     {

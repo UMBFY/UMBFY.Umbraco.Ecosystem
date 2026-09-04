@@ -54,9 +54,9 @@ public sealed class CollaborationSecurityPrivacyTests
         Assert.Equal("Content", hidden.Resource.DisplayName);
     }
 
-    [Fact]
-    public void HubThrottle_Blocks_Burst_But_Allows_Spacing()
-    {
+  [Fact]
+  public void HubThrottle_Blocks_Burst_But_Allows_Spacing()
+  {
         ManualTimeProvider time = new(DateTimeOffset.Parse("2026-08-26T12:00:00Z"));
         CollaborationHubThrottle throttle = new(time);
 
@@ -65,6 +65,33 @@ public sealed class CollaborationSecurityPrivacyTests
         time.Advance(TimeSpan.FromSeconds(5));
         Assert.True(throttle.TryAllow("c1", "Heartbeat", TimeSpan.FromSeconds(5)));
         Assert.True(throttle.TryAllow("c2", "Heartbeat", TimeSpan.FromSeconds(5)));
+  }
+
+    [Fact]
+    public async Task EditingAwareness_TryGetSessionActivity_ReflectsCurrentState()
+    {
+        InMemoryPresenceStore store = new();
+        CollaborationResourceResolver resolver = new();
+        EditingAwarenessService awareness = new(store, resolver);
+        CollaborationUser user = new(Guid.NewGuid().ToString("D"), "Editor");
+        string connectionId = "conn-activity";
+        DateTimeOffset now = DateTimeOffset.Parse("2026-09-04T12:00:00Z");
+        CollaborationResource resource = new(CollaborationResourceType.Content, Guid.NewGuid().ToString("D"));
+
+        PresenceSession session = new(
+            Guid.NewGuid().ToString("N"),
+            user,
+            connectionId,
+            now,
+            now,
+            now,
+            isActive: true);
+        session.SetCurrentResource(new ResolvedResourcePresence(resource, "About"));
+        await store.UpsertSessionAsync(session);
+
+        Assert.Equal(ResourceActivity.Viewing, awareness.TryGetSessionActivity(connectionId));
+        await awareness.SetActivityAsync(connectionId, ResourceActivity.Editing);
+        Assert.Equal(ResourceActivity.Editing, awareness.TryGetSessionActivity(connectionId));
     }
 
     [Fact]
