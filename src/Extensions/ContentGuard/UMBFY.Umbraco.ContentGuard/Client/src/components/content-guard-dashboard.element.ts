@@ -18,6 +18,7 @@ import type {
 import { fetchContentHealth } from "../api/content-health.api.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
 import "../ui/umbfy-package-header.element.js";
+import "../ui/umbfy-feature-shell.element.js";
 
 const PAGE_SIZE = 25;
 
@@ -138,13 +139,12 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     const summary = response?.summary;
 
     return html`
-      <div class="root">
+      <umbfy-feature-shell>
         <umbfy-package-header
           mode="page"
           .title=${this.localize.term("contentGuard_brand_packageName")}
           .feature=${this.localize.term("contentGuard_health_title")}
           .subtitle=${this.localize.term("contentGuard_health_intro")}
-          show-attribution
         ></umbfy-package-header>
         <uui-box>
         ${this._loading
@@ -353,7 +353,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
           ${this.localize.term("contentGuard_whereUsed_dashboardWhereUsedHint")}
         </p>
       </uui-box>
-      </div>
+      </umbfy-feature-shell>
     `;
   }
 
@@ -361,12 +361,6 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     :host {
       display: block;
       padding: var(--uui-size-layout-1);
-    }
-
-    .root {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-4);
     }
 
     .error,

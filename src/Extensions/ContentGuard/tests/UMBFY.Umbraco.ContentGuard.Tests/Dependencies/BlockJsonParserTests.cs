@@ -97,4 +97,39 @@ public sealed class BlockJsonParserTests
         Assert.Single(elements[0].PropertyValues);
         Assert.True(elements[0].PropertyValues.ContainsKey("myProp"));
     }
+
+    [Fact]
+    public void ParseBlockValue_ModernValuesArray_ExtractsEditorAlias()
+    {
+        var target = Guid.NewGuid();
+        var json = JsonSerializer.Serialize(new
+        {
+            contentData = new[]
+            {
+                new
+                {
+                    contentTypeKey = Guid.NewGuid(),
+                    key = Guid.NewGuid(),
+                    values = new object[]
+                    {
+                        new
+                        {
+                            alias = "cta",
+                            editorAlias = "Umbraco.ContentPicker",
+                            culture = (string?)null,
+                            segment = (string?)null,
+                            value = target.ToString(),
+                        },
+                    },
+                },
+            },
+        });
+
+        var elements = BlockJsonParser.ParseBlockValue(json, DependencyPath.Empty);
+
+        Assert.Single(elements);
+        Assert.Equal("block", elements[0].ContentTypeAlias);
+        Assert.Equal(target.ToString(), elements[0].PropertyValues["cta"]);
+        Assert.Equal("Umbraco.ContentPicker", elements[0].PropertyEditorAliases["cta"]);
+    }
 }

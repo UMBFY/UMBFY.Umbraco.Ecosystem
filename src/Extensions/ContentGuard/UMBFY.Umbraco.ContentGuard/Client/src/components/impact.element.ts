@@ -26,6 +26,7 @@ import { fetchDependencyImpact } from "../api/impact.api.js";
 import { resolveEditorDisplayName } from "../ui/display-name.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
 import "../ui/umbfy-package-header.element.js";
+import "../ui/umbfy-feature-shell.element.js";
 import "../ui/umbfy-filter-bar.element.js";
 import "../ui/umbfy-filter-select.element.js";
 import "../ui/umbfy-status-badge.element.js";
@@ -293,17 +294,16 @@ export class ContentGuardImpactElement extends UmbLitElement {
 
   override render() {
     return html`
-      <div class="root">
+      <umbfy-feature-shell>
         <umbfy-package-header
           mode="page"
           .title=${this.localize.term("contentGuard_brand_packageName")}
           .feature=${this.localize.term("contentGuard_impact_title")}
           .subtitle=${this.localize.term("contentGuard_impact_intro")}
-          show-attribution
         ></umbfy-package-header>
         ${!this._response ? this.#renderFilters() : nothing}
         ${this.#renderBody()}
-      </div>
+      </umbfy-feature-shell>
     `;
   }
 
@@ -638,12 +638,6 @@ export class ContentGuardImpactElement extends UmbLitElement {
     :host {
       display: block;
       padding: var(--uui-size-layout-1);
-    }
-
-    .root {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-4);
     }
 
     h2 {

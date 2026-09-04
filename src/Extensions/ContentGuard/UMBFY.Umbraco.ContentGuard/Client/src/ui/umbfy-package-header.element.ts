@@ -16,9 +16,6 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
   @property({ type: String })
   feature = "";
 
-  @property({ type: Boolean, attribute: "show-attribution" })
-  showAttribution = false;
-
   override render() {
     const compact = this.mode === "compact";
     return html`
@@ -39,11 +36,6 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
               : nothing}
           </div>
         </div>
-        ${this.showAttribution && !compact
-          ? html`<p class="attribution">
-              ${this.localize.term("contentGuard_brand_poweredBy")}
-            </p>`
-          : nothing}
       </header>
     `;
   }
@@ -64,6 +56,7 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
       align-items: flex-start;
       gap: var(--uui-size-space-3);
       min-width: 0;
+      flex-wrap: wrap;
     }
 
     .text {
@@ -71,6 +64,7 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
       flex-direction: column;
       gap: var(--uui-size-space-1);
       min-width: 0;
+      flex: 1 1 12rem;
     }
 
     .package {
@@ -98,13 +92,6 @@ export class UmbfyPackageHeaderElement extends UmbLitElement {
       margin: 0;
       color: var(--uui-color-text-alt);
       max-width: 42rem;
-    }
-
-    .attribution {
-      margin: var(--uui-size-space-1) 0 0;
-      font-size: var(--uui-type-small-size);
-      color: var(--uui-color-text-alt);
-      opacity: 0.85;
     }
   `;
 }

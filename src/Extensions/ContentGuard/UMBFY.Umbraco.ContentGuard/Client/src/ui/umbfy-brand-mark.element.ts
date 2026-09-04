@@ -11,15 +11,28 @@ export class UmbfyBrandMarkElement extends UmbLitElement {
   decorative = true;
 
   override render() {
-    const px = this.size === "sm" ? 20 : 28;
+    const px = this.size === "sm" ? 18 : 28;
+    if (this.decorative) {
+      return html`
+        <img
+          class="mark"
+          src=${UMBFY_BRAND_MARK_SRC}
+          width=${px}
+          height=${px}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+        />
+      `;
+    }
+
     return html`
       <img
         class="mark"
         src=${UMBFY_BRAND_MARK_SRC}
         width=${px}
         height=${px}
-        alt=""
-        aria-hidden="true"
+        alt="UMBFY"
         decoding="async"
       />
     `;
