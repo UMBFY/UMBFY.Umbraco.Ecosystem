@@ -15,7 +15,7 @@
     <PackageId>UMBFY.Umbraco.ContentGuard</PackageId>
     <Title>UMBFY Content Guard</Title>
     <Description>Protect your Umbraco content relationships before they break. Where Used, Safe Delete, Publish Guard, Content Health, multilingual validation, and dependency impact for Umbraco CMS 17 and 18.</Description>
-    <PackageTags>umbraco;umbraco-marketplace;content-guard;dependencies;where-used;safe-delete;publish-guard;content-health;impact;backoffice;editor-tools;umbraco-v17;umbraco-v18;UMBFY</PackageTags>
+    <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;content-guard;where-used;safe-delete;publish-guard;content-health;dependency;content-integrity;media;multilingual;block-grid;rich-text;umbfy</PackageTags>
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentGuard</PackageProjectUrl>
     <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
