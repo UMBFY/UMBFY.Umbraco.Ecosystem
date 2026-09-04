@@ -11,6 +11,7 @@ public sealed class DependencyIndex : IDependencyIndex
     private readonly IDependencyIndexContentEnumerator _enumerator;
     private readonly ILogger<DependencyIndex> _logger;
     private readonly TimeProvider _time;
+    private readonly SemaphoreSlim _rebuildGate = new(1, 1);
 
     public DependencyIndex(
         IDependencyEngine engine,
@@ -104,8 +105,8 @@ public sealed class DependencyIndex : IDependencyIndex
                 "Content Guard failed to index dependencies for source {SourceKey}",
                 request.ContentKey);
 
-            await SafeSetErrorAsync(ex.Message, cancellationToken).ConfigureAwait(false);
-            return DependencyIndexUpdateResult.Failed(ex.Message);
+            await SafeSetErrorAsync(IndexErrorCodes.IndexingFailure, cancellationToken).ConfigureAwait(false);
+            return DependencyIndexUpdateResult.Failed(IndexErrorCodes.IndexingFailure);
         }
     }
 
@@ -133,8 +134,8 @@ public sealed class DependencyIndex : IDependencyIndex
         catch (Exception ex)
         {
             _logger.LogError(ex, "Content Guard failed to replace dependencies for source {SourceKey}", sourceKey);
-            await SafeSetErrorAsync(ex.Message, cancellationToken).ConfigureAwait(false);
-            return DependencyIndexUpdateResult.Failed(ex.Message);
+            await SafeSetErrorAsync(IndexErrorCodes.IndexingFailure, cancellationToken).ConfigureAwait(false);
+            return DependencyIndexUpdateResult.Failed(IndexErrorCodes.IndexingFailure);
         }
     }
 
@@ -151,83 +152,132 @@ public sealed class DependencyIndex : IDependencyIndex
         catch (Exception ex)
         {
             _logger.LogError(ex, "Content Guard failed to remove indexed source {SourceKey}", sourceKey);
-            await SafeSetErrorAsync(ex.Message, cancellationToken).ConfigureAwait(false);
+            await SafeSetErrorAsync(IndexErrorCodes.IndexingFailure, cancellationToken).ConfigureAwait(false);
         }
     }
 
     public async Task<DependencyIndexRebuildResult> RebuildAsync(CancellationToken cancellationToken = default)
     {
+        // Serialize rebuilds: overlapping callers wait or cancel with the request token.
+        await _rebuildGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+
         var failures = new List<DependencyIndexItemFailure>();
         var liveSources = new HashSet<Guid>();
         var sourcesScanned = 0;
         var sourcesIndexed = 0;
         var edgesWritten = 0;
         var cancelled = false;
-
-        await _store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, "1", cancellationToken)
-            .ConfigureAwait(false);
+        var staleRemoved = 0;
 
         try
         {
-            await foreach (var request in _enumerator.EnumerateAsync(cancellationToken).ConfigureAwait(false))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                sourcesScanned++;
-                liveSources.Add(request.ContentKey);
+            await _store
+                .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, "1", CancellationToken.None)
+                .ConfigureAwait(false);
 
-                try
+            try
+            {
+                await foreach (var request in _enumerator.EnumerateAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    var update = await IndexSourceAsync(request, cancellationToken).ConfigureAwait(false);
-                    if (update.Succeeded)
+                    cancellationToken.ThrowIfCancellationRequested();
+                    sourcesScanned++;
+                    liveSources.Add(request.ContentKey);
+
+                    try
                     {
-                        sourcesIndexed++;
-                        edgesWritten += update.EdgesWritten;
+                        var update = await IndexSourceAsync(request, cancellationToken).ConfigureAwait(false);
+                        if (update.Succeeded)
+                        {
+                            sourcesIndexed++;
+                            edgesWritten += update.EdgesWritten;
+                        }
+                        else
+                        {
+                            failures.Add(new DependencyIndexItemFailure(
+                                request.ContentKey,
+                                update.Error ?? IndexErrorCodes.IndexingFailure));
+                        }
                     }
-                    else
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
                     {
                         failures.Add(new DependencyIndexItemFailure(
                             request.ContentKey,
-                            update.Error ?? "Unknown indexing failure"));
+                            IndexErrorCodes.IndexingFailure));
+                        _logger.LogWarning(
+                            ex,
+                            "Content Guard rebuild skipped source {SourceKey}",
+                            request.ContentKey);
                     }
                 }
-                catch (OperationCanceledException)
+
+                var beforeSources = (await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false))
+                    .SourceCount;
+                await _store.RemoveSourcesNotInAsync(liveSources, cancellationToken).ConfigureAwait(false);
+                var afterSources = (await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false))
+                    .SourceCount;
+                staleRemoved = Math.Max(0, beforeSources - afterSources);
+
+                await _store.SetMetaAsync(
+                        ContentGuardIndexConstants.MetaLastRebuildUtc,
+                        _time.GetUtcNow().ToString("O"),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (failures.Count > 0)
                 {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    failures.Add(new DependencyIndexItemFailure(request.ContentKey, ex.Message));
+                    await SafeSetErrorAsync(
+                            $"{IndexErrorCodes.RebuildIncomplete}:{failures.Count}",
+                            cancellationToken)
+                        .ConfigureAwait(false);
                     _logger.LogWarning(
-                        ex,
-                        "Content Guard rebuild skipped source {SourceKey}",
-                        request.ContentKey);
+                        "Content Guard dependency index rebuild completed with {FailureCount} source failures",
+                        failures.Count);
+                }
+                else
+                {
+                    await _store
+                        .SetMetaAsync(ContentGuardIndexConstants.MetaLastError, null, cancellationToken)
+                        .ConfigureAwait(false);
+                    _logger.LogInformation(
+                        "Content Guard dependency index rebuild completed. Scanned={Scanned}, Indexed={Indexed}, Edges={Edges}",
+                        sourcesScanned,
+                        sourcesIndexed,
+                        edgesWritten);
                 }
             }
-
-            await _store.RemoveSourcesNotInAsync(liveSources, cancellationToken).ConfigureAwait(false);
-            await _store.SetMetaAsync(
-                    ContentGuardIndexConstants.MetaLastRebuildUtc,
-                    _time.GetUtcNow().ToString("O"),
-                    cancellationToken)
-                .ConfigureAwait(false);
-            await _store.SetMetaAsync(ContentGuardIndexConstants.MetaLastError, null, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            cancelled = true;
-            _logger.LogInformation("Content Guard dependency index rebuild was cancelled after {Scanned} sources", sourcesScanned);
-            throw;
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+                _logger.LogInformation(
+                    "Content Guard dependency index rebuild was cancelled after {Scanned} sources",
+                    sourcesScanned);
+                await SafeSetErrorAsync(IndexErrorCodes.RebuildCancelled, CancellationToken.None)
+                    .ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {
-            await _store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, null, cancellationToken)
-                .ConfigureAwait(false);
+            // Always clear the in-progress flag with an uncancellable token so cancel/shutdown
+            // cannot leave MetaRebuildInProgress stuck as "1".
+            try
+            {
+                await _store
+                    .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, null, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Content Guard could not clear rebuild-in-progress metadata");
+            }
+
+            _rebuildGate.Release();
         }
 
-        var staleRemoved = 0;
-        // Stale removal count is approximate: pre/post source counts could be compared by callers.
-        var completed = _time.GetUtcNow();
         return new DependencyIndexRebuildResult
         {
             SourcesScanned = sourcesScanned,
@@ -237,18 +287,37 @@ public sealed class DependencyIndex : IDependencyIndex
             StaleSourcesRemoved = staleRemoved,
             Cancelled = cancelled,
             Failures = failures,
-            CompletedUtc = completed,
+            CompletedUtc = _time.GetUtcNow(),
         };
     }
 
-    public Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default) =>
-        _store.GetDiagnosticsAsync(cancellationToken);
+    public async Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var diagnostics = await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
 
-    private async Task SafeSetErrorAsync(string message, CancellationToken cancellationToken)
+        // Restart recovery: a stuck RebuildInProgress flag with no in-process rebuild owner
+        // must not report "rebuilding forever".
+        if (diagnostics.IsRebuilding && _rebuildGate.CurrentCount == 1)
+        {
+            _logger.LogWarning(
+                "Content Guard clearing interrupted rebuild-in-progress flag after process restart");
+            await _store
+                .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, null, CancellationToken.None)
+                .ConfigureAwait(false);
+            await SafeSetErrorAsync(IndexErrorCodes.RebuildInterrupted, CancellationToken.None)
+                .ConfigureAwait(false);
+            diagnostics = await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return diagnostics;
+    }
+
+    private async Task SafeSetErrorAsync(string code, CancellationToken cancellationToken)
     {
         try
         {
-            await _store.SetMetaAsync(ContentGuardIndexConstants.MetaLastError, message, cancellationToken)
+            await _store.SetMetaAsync(ContentGuardIndexConstants.MetaLastError, code, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -256,4 +325,12 @@ public sealed class DependencyIndex : IDependencyIndex
             _logger.LogWarning(ex, "Content Guard could not persist index error metadata");
         }
     }
+}
+
+internal static class IndexErrorCodes
+{
+    public const string IndexingFailure = "IndexingFailure";
+    public const string RebuildCancelled = "RebuildCancelled";
+    public const string RebuildIncomplete = "RebuildIncomplete";
+    public const string RebuildInterrupted = "RebuildInterrupted";
 }

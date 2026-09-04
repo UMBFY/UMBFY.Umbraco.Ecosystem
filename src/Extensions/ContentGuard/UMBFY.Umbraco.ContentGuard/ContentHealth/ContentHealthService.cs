@@ -94,6 +94,7 @@ public sealed class ContentHealthService : IContentHealthService
 
             var projected = new List<ContentHealthItem>();
             var hasRestrictedElsewhere = false;
+            var browseCache = new Dictionary<(Guid Key, WhereUsedSourceKind Kind), bool>();
 
             foreach (var finding in findings)
             {
@@ -106,8 +107,12 @@ public sealed class ContentHealthService : IContentHealthService
                     continue;
                 }
 
-                var canBrowseSource = await _authorization
-                    .CanBrowseSourceAsync(user, finding.SourceKey, source.Kind, cancellationToken)
+                var canBrowseSource = await CanBrowseCachedAsync(
+                        browseCache,
+                        user,
+                        finding.SourceKey,
+                        source.Kind,
+                        cancellationToken)
                     .ConfigureAwait(false);
                 if (!canBrowseSource)
                 {
@@ -129,8 +134,8 @@ public sealed class ContentHealthService : IContentHealthService
                 }
                 else if (finding.TargetSourceKind is not null)
                 {
-                    canBrowseTarget = await _authorization
-                        .CanBrowseSourceAsync(
+                    canBrowseTarget = await CanBrowseCachedAsync(
+                            browseCache,
                             user,
                             finding.TargetKey,
                             finding.TargetSourceKind.Value,
@@ -236,6 +241,24 @@ public sealed class ContentHealthService : IContentHealthService
         }
 
         return edges;
+    }
+
+    private async Task<bool> CanBrowseCachedAsync(
+        Dictionary<(Guid Key, WhereUsedSourceKind Kind), bool> cache,
+        IUser user,
+        Guid key,
+        WhereUsedSourceKind kind,
+        CancellationToken cancellationToken)
+    {
+        var cacheKey = (key, kind);
+        if (cache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        var allowed = await _authorization
+            .CanBrowseSourceAsync(user, key, kind, cancellationToken)
+            .ConfigureAwait(false);
+        cache[cacheKey] = allowed;
+        return allowed;
     }
 
     private static IEnumerable<ContentHealthItem> ApplyFilters(

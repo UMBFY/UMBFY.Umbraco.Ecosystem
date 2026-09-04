@@ -52,6 +52,14 @@ public sealed class PublishGuardController : ManagementApiControllerBase
         {
             if (source.SourceKey == Guid.Empty)
                 return BadRequest();
+            if (source.Cultures is { Count: > 50 })
+                return BadRequest();
+            if (source.Cultures is not null
+                && source.Cultures.Any(c => c is not null && c.Length > 50))
+            {
+                return BadRequest();
+            }
+
             parsed.Add((source.SourceKey, source.Cultures));
         }
 
