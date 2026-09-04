@@ -42,6 +42,7 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
 
   #unique?: string;
   #abort?: AbortController;
+  #loadGeneration = 0;
 
   constructor() {
     super();
@@ -51,8 +52,11 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
         return;
       }
 
+      this.#applyEntityType(entity.getEntityType());
+
       this.observe(entity.unique, (unique) => {
         const next = unique ? String(unique) : undefined;
+        this.#applyEntityType(entity.getEntityType());
         if (next === this.#unique) {
           return;
         }
@@ -60,14 +64,15 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
         this._skip = 0;
         void this.#load();
       });
-
-      const entityType = entity.getEntityType();
-      if (entityType === UMB_MEDIA_ENTITY_TYPE) {
-        this.targetKind = "media";
-      } else if (entityType === UMB_DOCUMENT_ENTITY_TYPE) {
-        this.targetKind = "content";
-      }
     });
+  }
+
+  #applyEntityType(entityType: string | undefined): void {
+    if (entityType === UMB_MEDIA_ENTITY_TYPE) {
+      this.targetKind = "media";
+    } else if (entityType === UMB_DOCUMENT_ENTITY_TYPE) {
+      this.targetKind = "content";
+    }
   }
 
   override disconnectedCallback(): void {
@@ -88,6 +93,7 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
       return;
     }
 
+    const generation = ++this.#loadGeneration;
     this.#abort = new AbortController();
     this._loading = true;
     this._error = false;
@@ -103,15 +109,20 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
           signal: this.#abort.signal,
         },
       );
+      if (generation !== this.#loadGeneration) {
+        return;
+      }
       this._response = response;
     } catch (error) {
-      if ((error as Error)?.name === "AbortError") {
+      if (generation !== this.#loadGeneration || (error as Error)?.name === "AbortError") {
         return;
       }
       this._error = true;
       this._response = undefined;
     } finally {
-      this._loading = false;
+      if (generation === this.#loadGeneration) {
+        this._loading = false;
+      }
     }
   }
 
