@@ -77,6 +77,40 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
         }
     }
 
+    public Task<IReadOnlyList<IndexedDependencyEdge>> GetByTargetsAsync(
+        IReadOnlyCollection<Guid> targetKeys,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(targetKeys);
+        if (targetKeys.Count == 0)
+            return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        var set = targetKeys as HashSet<Guid> ?? targetKeys.ToHashSet();
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>(
+                OrderEdges(_bySource.Values.SelectMany(v => v).Where(e => set.Contains(e.TargetKey))).ToList());
+        }
+        }
+
+    public Task<IReadOnlyList<IndexedDependencyEdge>> GetBySourcesAsync(
+        IReadOnlyCollection<Guid> sourceKeys,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(sourceKeys);
+        if (sourceKeys.Count == 0)
+            return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        var set = sourceKeys as HashSet<Guid> ?? sourceKeys.ToHashSet();
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>(
+                OrderEdges(set.SelectMany(k => _bySource.TryGetValue(k, out var edges) ? edges : [])).ToList());
+        }
+    }
+
     public Task<PagedDependencyEdges> GetByTargetPagedAsync(
         Guid targetKey,
         int skip,

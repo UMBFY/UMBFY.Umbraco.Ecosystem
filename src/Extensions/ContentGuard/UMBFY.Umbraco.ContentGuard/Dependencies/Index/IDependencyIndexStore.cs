@@ -16,12 +16,26 @@ public interface IDependencyIndexStore
         IReadOnlyCollection<Guid> liveSourceKeys,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<IndexedDependencyEdge>> GetByTargetAsync(
+        Guid targetKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Batch reverse lookup for multiple targets. Used by bounded impact traversal.
+    /// </summary>
+    Task<IReadOnlyList<IndexedDependencyEdge>> GetByTargetsAsync(
+        IReadOnlyCollection<Guid> targetKeys,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<IndexedDependencyEdge>> GetBySourceAsync(
         Guid sourceKey,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<IndexedDependencyEdge>> GetByTargetAsync(
-        Guid targetKey,
+    /// <summary>
+    /// Batch forward lookup for multiple sources. Used by bounded impact traversal.
+    /// </summary>
+    Task<IReadOnlyList<IndexedDependencyEdge>> GetBySourcesAsync(
+        IReadOnlyCollection<Guid> sourceKeys,
         CancellationToken cancellationToken = default);
 
     /// <summary>

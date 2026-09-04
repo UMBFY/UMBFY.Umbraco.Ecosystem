@@ -2,10 +2,11 @@
 
 Know what depends on your content before you publish, change, unpublish, or delete it.
 
-**Content Guard** adds dependency tracking, safe delete, publish guards, and content health monitoring to the Umbraco backoffice.
+**Content Guard** adds dependency tracking, safe delete, publish guards, content health monitoring, and dependency impact intelligence to the Umbraco backoffice.
 
 ## Features
 
+- **Dependency Intelligence** — inbound/outbound impact projection with bounded traversal and deterministic risk (CG-08)
 - **Content Health** — authorization-aware dashboard of dependency integrity findings (CG-06)
 - **Multilingual Validation** — culture/variant-aware dependency integrity for Publish Guard and Content Health (CG-07)
 - **Publish Guard** — block or confirm publishing when outbound dependencies are missing, trashed, or unpublished (CG-05)
@@ -16,12 +17,15 @@ Know what depends on your content before you publish, change, unpublish, or dele
 
 ## Features (Planned)
 
-- **Multilingual Guard** — culture-aware dependency integrity (CG-07); not a translation-quality engine
 - **Dependency Explorer** — visualise content relationships
 
 ## Where Used
 
 Open a content or media item in the backoffice and select the **Where Used** workspace view. Results are loaded from the dependency index (not a full tree scan), filtered by the current user's browse permissions, and include property path, culture, and publish state.
+
+## Dependency Intelligence (Impact)
+
+Open a content or media item and select the **Impact** workspace view. The Management API projects authorization-safe inbound dependents and outbound dependencies from the CG-02 index (default depth 1; optional depth 2 with hard max 2), enriches relationships with CG-05/CG-07 findings, and classifies deterministic Low/Medium/High/Indeterminate change risk. Restricted relationships may raise coarse `HasRestrictedImpact` / risk without disclosing identity or hidden counts. Truncated or unhealthy-index results are explicit (`IsTruncated` / Indeterminate).
 
 ## Safe Delete
 

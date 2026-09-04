@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { manifests } from "./manifests.js";
 
 describe("Content Guard manifests", () => {
-  it("registers dashboard, localization, and Where Used workspace views", () => {
+  it("registers dashboard, localization, Where Used, and Impact workspace views", () => {
     expect(manifests.some((m) => m.alias === "UMBFY.ContentGuard.Dashboard")).toBe(true);
     expect(manifests.some((m) => m.alias === "UMBFY.ContentGuard.Localization.En")).toBe(true);
     expect(
@@ -10,6 +10,12 @@ describe("Content Guard manifests", () => {
     ).toBe(true);
     expect(
       manifests.some((m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Media.WhereUsed"),
+    ).toBe(true);
+    expect(
+      manifests.some((m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Document.Impact"),
+    ).toBe(true);
+    expect(
+      manifests.some((m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Media.Impact"),
     ).toBe(true);
   });
 
@@ -23,6 +29,22 @@ describe("Content Guard manifests", () => {
 
     expect(documentView?.type).toBe("workspaceView");
     expect(mediaView?.type).toBe("workspaceView");
+    expect(JSON.stringify(documentView?.conditions)).toContain("Umb.Workspace.Document");
+    expect(JSON.stringify(mediaView?.conditions)).toContain("Umb.Workspace.Media");
+  });
+
+  it("binds Impact views to document and media workspaces", () => {
+    const documentView = manifests.find(
+      (m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Document.Impact",
+    );
+    const mediaView = manifests.find(
+      (m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Media.Impact",
+    );
+
+    expect(documentView?.type).toBe("workspaceView");
+    expect(mediaView?.type).toBe("workspaceView");
+    expect(documentView?.meta).toMatchObject({ pathname: "impact" });
+    expect(mediaView?.meta).toMatchObject({ pathname: "impact" });
     expect(JSON.stringify(documentView?.conditions)).toContain("Umb.Workspace.Document");
     expect(JSON.stringify(mediaView?.conditions)).toContain("Umb.Workspace.Media");
   });

@@ -451,6 +451,15 @@ public sealed class ContentHealthServiceTests
             Guid targetKey, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("index down");
 
+        
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromManyAsync(
+            IReadOnlyCollection<Guid> sourceKeys, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfManyAsync(
+            IReadOnlyCollection<Guid> targetKeys, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
         public Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
             Guid targetKey, int skip, int take, IReadOnlyCollection<Guid>? sourceKeys = null,
             CancellationToken cancellationToken = default) =>

@@ -13,8 +13,16 @@ public interface IDependencyIndex
         Guid sourceKey,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromManyAsync(
+        IReadOnlyCollection<Guid> sourceKeys,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfAsync(
         Guid targetKey,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfManyAsync(
+        IReadOnlyCollection<Guid> targetKeys,
         CancellationToken cancellationToken = default);
 
     Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
