@@ -4,7 +4,10 @@ param(
     [string]$Name,
 
     [Parameter()]
-    [string]$Version
+    [string]$Version,
+
+    [Parameter()]
+    [switch]$SkipRestore
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,6 +23,9 @@ $tests = @(Get-ChildItem -Path (Get-ExtensionRoot $Name) -Recurse -Filter "UMBFY
 Invoke-Native -FilePath 'npm' -ArgumentList @('run', 'build', '--workspace', $workspace) -WorkingDirectory $repo
 
 $buildArgs = @('build', $project.FullName, '-c', 'Release')
+if ($SkipRestore) {
+    $buildArgs += '--no-restore'
+}
 if ($Version) {
     $buildArgs += "-p:Version=$Version"
 }
@@ -29,11 +35,18 @@ if ($tests.Count -gt 0) {
     # Build the test project explicitly: packing only builds the extension csproj,
     # so --no-build here left no test DLL and failed CI with "argument ...dll is invalid".
     $testBuildArgs = @('build', $tests[0].FullName, '-c', 'Release')
+    if ($SkipRestore) {
+        $testBuildArgs += '--no-restore'
+    }
     if ($Version) {
         $testBuildArgs += "-p:Version=$Version"
     }
     Invoke-Native -FilePath 'dotnet' -ArgumentList $testBuildArgs -WorkingDirectory $repo
-    Invoke-Native -FilePath 'dotnet' -ArgumentList @('test', $tests[0].FullName, '-c', 'Release') -WorkingDirectory $repo
+    $testArgs = @('test', $tests[0].FullName, '-c', 'Release')
+    if ($SkipRestore) {
+        $testArgs += @('--no-build', '--no-restore')
+    }
+    Invoke-Native -FilePath 'dotnet' -ArgumentList $testArgs -WorkingDirectory $repo
 }
 
 $output = Join-Path $repo "artifacts/packages/$Name"
