@@ -19,6 +19,7 @@ export interface PublishGuardFindingDto {
   culture?: string | null;
   segment?: string | null;
   targetState?: string | null;
+  effectiveCulture?: string | null;
   canNavigate: boolean;
 }
 

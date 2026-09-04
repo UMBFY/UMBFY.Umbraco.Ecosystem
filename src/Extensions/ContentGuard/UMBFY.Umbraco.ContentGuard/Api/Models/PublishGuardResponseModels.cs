@@ -54,6 +54,7 @@ public sealed class PublishGuardFindingResponseModel
     public string? Culture { get; init; }
     public string? Segment { get; init; }
     public string? TargetState { get; init; }
+    public string? EffectiveCulture { get; init; }
     public required bool CanNavigate { get; init; }
 }
 

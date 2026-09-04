@@ -157,6 +157,7 @@ public sealed class PublishGuardController : ManagementApiControllerBase
             Culture = finding.Culture,
             Segment = finding.Segment,
             TargetState = finding.TargetState,
+            EffectiveCulture = finding.EffectiveCulture,
             CanNavigate = finding.CanNavigate,
         };
 

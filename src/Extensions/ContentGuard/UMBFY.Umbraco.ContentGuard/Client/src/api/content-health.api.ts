@@ -17,6 +17,9 @@ export interface ContentHealthSummaryDto {
   unpublishedTargetCount: number;
   unavailableMediaCount: number;
   unresolvableDependencyCount: number;
+  targetCultureMissingCount: number;
+  targetCultureUnpublishedCount: number;
+  cultureFallbackUnavailableCount: number;
   hasRestrictedFindings: boolean;
 }
 
@@ -38,6 +41,7 @@ export interface ContentHealthItemDto {
   targetState?: string | null;
   targetName?: string | null;
   targetKey?: string | null;
+  effectiveCulture?: string | null;
   canNavigateSource: boolean;
   canNavigateTarget: boolean;
   hasRestrictedFinding: boolean;

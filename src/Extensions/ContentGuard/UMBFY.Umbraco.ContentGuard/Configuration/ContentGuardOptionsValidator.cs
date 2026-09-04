@@ -31,6 +31,9 @@ public sealed class ContentGuardOptionsValidator : IValidateOptions<ContentGuard
         if (options.PublishGuard.VisibleTake is < 1 or > 100)
             return ValidateOptionsResult.Fail("UMBFY:ContentGuard:PublishGuard:VisibleTake must be between 1 and 100.");
 
+        if (options.MultilingualValidation is null)
+            return ValidateOptionsResult.Fail("UMBFY:ContentGuard:MultilingualValidation is required.");
+
         return ValidateOptionsResult.Success;
     }
 }

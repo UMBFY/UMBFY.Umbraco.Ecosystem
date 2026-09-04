@@ -6,4 +6,7 @@ public sealed record WhereUsedSourceMetadata(
     string Name,
     string? ContentTypeAlias,
     WhereUsedSourceState State,
-    IReadOnlyDictionary<string, string> PropertyNamesByAlias);
+    IReadOnlyDictionary<string, string> PropertyNamesByAlias,
+    bool VariesByCulture = false,
+    IReadOnlySet<string>? AvailableCultures = null,
+    IReadOnlySet<string>? PublishedCultures = null);

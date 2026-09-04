@@ -28,6 +28,7 @@ public sealed class PublishGuardFindingView
     public string? Culture { get; init; }
     public string? Segment { get; init; }
     public string? TargetState { get; init; }
+    public string? EffectiveCulture { get; init; }
     public required bool CanNavigate { get; init; }
 }
 
@@ -96,6 +97,7 @@ public sealed class PublishGuardService : IPublishGuardService
     private readonly IDependencyIndex _index;
     private readonly IDependencyTargetStateResolver _targetResolver;
     private readonly IDependencyFindingEvaluator _findingEvaluator;
+    private readonly IDependencyLanguageFallbackMap _languageFallbackMap;
     private readonly IWhereUsedAuthorizationService _authorization;
     private readonly IContentGuardPolicyEvaluator _policyEvaluator;
     private readonly ISafeDeleteConfirmationStore _confirmationStore;
@@ -106,6 +108,7 @@ public sealed class PublishGuardService : IPublishGuardService
         IDependencyIndex index,
         IDependencyTargetStateResolver targetResolver,
         IDependencyFindingEvaluator findingEvaluator,
+        IDependencyLanguageFallbackMap languageFallbackMap,
         IWhereUsedAuthorizationService authorization,
         IContentGuardPolicyEvaluator policyEvaluator,
         ISafeDeleteConfirmationStore confirmationStore,
@@ -115,6 +118,7 @@ public sealed class PublishGuardService : IPublishGuardService
         _index = index;
         _targetResolver = targetResolver;
         _findingEvaluator = findingEvaluator;
+        _languageFallbackMap = languageFallbackMap;
         _authorization = authorization;
         _policyEvaluator = policyEvaluator;
         _confirmationStore = confirmationStore;
@@ -164,7 +168,20 @@ public sealed class PublishGuardService : IPublishGuardService
 
             var targetKeys = edges.Select(e => e.TargetKey).Distinct().ToList();
             var metadata = await _targetResolver.ResolveTargetsAsync(targetKeys, cancellationToken).ConfigureAwait(false);
-            var rawFindings = _findingEvaluator.EvaluateOutboundEdges(sourceKey, edges, metadata, cultureSet);
+            IReadOnlyDictionary<string, string?>? fallbackMap = null;
+            if (options.MultilingualValidation.Enabled)
+            {
+                fallbackMap = await _languageFallbackMap
+                    .GetFallbackMapAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            var rawFindings = _findingEvaluator.EvaluateOutboundEdges(
+                sourceKey,
+                edges,
+                metadata,
+                cultureSet,
+                fallbackMap);
 
             var visible = new List<PublishGuardFindingView>();
             var restricted = 0;
@@ -211,6 +228,7 @@ public sealed class PublishGuardService : IPublishGuardService
                     Culture = finding.Culture,
                     Segment = finding.Segment,
                     TargetState = finding.TargetState?.ToString(),
+                    EffectiveCulture = canBrowse ? finding.EffectiveCulture : null,
                     CanNavigate = canBrowse
                         && finding.TargetState is WhereUsedSourceState.Published
                             or WhereUsedSourceState.Draft
@@ -377,7 +395,7 @@ public sealed class PublishGuardService : IPublishGuardService
         var payload = string.Join(
             '|',
             findings
-                .Select(f => $"{f.EdgeKey}:{f.Code}:{f.TargetState}:{f.Culture}:{f.Segment}")
+                .Select(f => $"{f.EdgeKey}:{f.Code}:{f.TargetState}:{f.Culture}:{f.Segment}:{f.EffectiveCulture}")
                 .OrderBy(s => s, StringComparer.Ordinal));
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
         return Convert.ToHexString(hash).ToLowerInvariant();

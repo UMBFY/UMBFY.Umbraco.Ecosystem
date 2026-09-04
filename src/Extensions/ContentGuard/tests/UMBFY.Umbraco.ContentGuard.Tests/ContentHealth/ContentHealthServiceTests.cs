@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentGuard.Configuration;
 using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
@@ -277,12 +279,15 @@ public sealed class ContentHealthServiceTests
     {
         var resolve = metadata ?? DefaultMetadata;
         var resolver = new FakeResolver(resolve);
+        var options = new TestOptionsMonitor(new ContentGuardOptions());
         return new ContentHealthService(
             index,
             new DependencyTargetStateResolver(resolver),
-            new DependencyFindingEvaluator(),
+            new DependencyFindingEvaluator(new DependencyCultureValidator(), options),
+            EmptyDependencyLanguageFallbackMap.Instance,
             resolver,
             auth ?? new FakeAuth(null),
+            options,
             HealthNullLogger.Instance);
     }
 
@@ -480,5 +485,12 @@ public sealed class ContentHealthServiceTests
 
         public Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("index down");
+    }
+
+    private sealed class TestOptionsMonitor(ContentGuardOptions current) : IOptionsMonitor<ContentGuardOptions>
+    {
+        public ContentGuardOptions CurrentValue { get; } = current;
+        public ContentGuardOptions Get(string? name) => CurrentValue;
+        public IDisposable? OnChange(Action<ContentGuardOptions, string?> listener) => null;
     }
 }
