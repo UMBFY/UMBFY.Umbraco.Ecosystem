@@ -77,6 +77,7 @@ public sealed class ContentHealthItem
     public WhereUsedSourceState? TargetState { get; init; }
     public string? TargetName { get; init; }
     public Guid? TargetKey { get; init; }
+    public string? EffectiveCulture { get; init; }
     public required bool CanNavigateSource { get; init; }
     public required bool CanNavigateTarget { get; init; }
     public required bool HasRestrictedFinding { get; init; }
@@ -90,6 +91,9 @@ public sealed class ContentHealthSummary
     public required int UnpublishedTargetCount { get; init; }
     public required int UnavailableMediaCount { get; init; }
     public required int UnresolvableDependencyCount { get; init; }
+    public required int TargetCultureMissingCount { get; init; }
+    public required int TargetCultureUnpublishedCount { get; init; }
+    public required int CultureFallbackUnavailableCount { get; init; }
     public required bool HasRestrictedFindings { get; init; }
 }
 

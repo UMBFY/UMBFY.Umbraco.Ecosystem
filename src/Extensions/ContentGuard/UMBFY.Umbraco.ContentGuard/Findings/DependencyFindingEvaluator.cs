@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentGuard.Configuration;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
@@ -35,23 +37,48 @@ public interface IDependencyFindingEvaluator
         Guid sourceKey,
         IReadOnlyList<IndexedDependencyEdge> edges,
         IReadOnlyDictionary<Guid, WhereUsedSourceMetadata> targetMetadata,
-        IReadOnlySet<string>? culturesInScope);
+        IReadOnlySet<string>? culturesInScope,
+        IReadOnlyDictionary<string, string?>? languageFallbackByIsoCode = null);
 }
 
 public sealed class DependencyFindingEvaluator : IDependencyFindingEvaluator
 {
+    private readonly IDependencyCultureValidator _cultureValidator;
+    private readonly IOptionsMonitor<ContentGuardOptions>? _options;
+
+    public DependencyFindingEvaluator()
+        : this(new DependencyCultureValidator(), options: null)
+    {
+    }
+
+    public DependencyFindingEvaluator(
+        IDependencyCultureValidator cultureValidator,
+        IOptionsMonitor<ContentGuardOptions>? options)
+    {
+        _cultureValidator = cultureValidator;
+        _options = options;
+    }
+
     public IReadOnlyList<ContentGuardFinding> EvaluateOutboundEdges(
         Guid sourceKey,
         IReadOnlyList<IndexedDependencyEdge> edges,
         IReadOnlyDictionary<Guid, WhereUsedSourceMetadata> targetMetadata,
-        IReadOnlySet<string>? culturesInScope)
+        IReadOnlySet<string>? culturesInScope,
+        IReadOnlyDictionary<string, string?>? languageFallbackByIsoCode = null)
     {
+        var multilingual = _options?.CurrentValue.MultilingualValidation;
+        var cultureEnabled = multilingual?.Enabled ?? true;
+        var respectFallback = multilingual?.RespectLanguageFallback ?? true;
+        var fallbackMap = languageFallbackByIsoCode
+            ?? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
         var findings = new List<ContentGuardFinding>();
         foreach (var edge in edges)
         {
             if (culturesInScope is not null
                 && edge.Culture is not null
-                && !culturesInScope.Contains(edge.Culture))
+                && !culturesInScope.Contains(edge.Culture)
+                && !culturesInScope.Any(c => string.Equals(c, edge.Culture, StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
             }
@@ -60,7 +87,26 @@ public sealed class DependencyFindingEvaluator : IDependencyFindingEvaluator
             var state = meta?.State ?? WhereUsedSourceState.Missing;
             var finding = Classify(sourceKey, edge, meta, state);
             if (finding is not null)
+            {
                 findings.Add(finding);
+                continue;
+            }
+
+            if (!cultureEnabled)
+                continue;
+
+            var cultureResult = _cultureValidator.Validate(edge, meta, fallbackMap, respectFallback);
+            if (cultureResult.FindingCode is null)
+                continue;
+
+            findings.Add(Create(
+                cultureResult.FindingCode.Value,
+                ContentGuardFindingSeverity.Error,
+                sourceKey,
+                edge,
+                meta,
+                state,
+                cultureResult.EffectiveCulture));
         }
 
         return findings;
@@ -139,7 +185,8 @@ public sealed class DependencyFindingEvaluator : IDependencyFindingEvaluator
         Guid sourceKey,
         IndexedDependencyEdge edge,
         WhereUsedSourceMetadata? meta,
-        WhereUsedSourceState state) =>
+        WhereUsedSourceState state,
+        string? effectiveCulture = null) =>
         new(
             code,
             severity,
@@ -157,5 +204,6 @@ public sealed class DependencyFindingEvaluator : IDependencyFindingEvaluator
             state,
             edge.EdgeKey,
             CanBrowseTarget: false, // filled by publish service after auth
-            TargetName: null);
+            TargetName: null,
+            EffectiveCulture: effectiveCulture);
 }

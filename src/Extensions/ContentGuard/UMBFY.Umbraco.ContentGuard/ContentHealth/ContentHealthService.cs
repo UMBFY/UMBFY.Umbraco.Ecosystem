@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentGuard.Configuration;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Findings;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
@@ -15,23 +17,29 @@ public sealed class ContentHealthService : IContentHealthService
     private readonly IDependencyIndex _index;
     private readonly IDependencyTargetStateResolver _targetResolver;
     private readonly IDependencyFindingEvaluator _findingEvaluator;
+    private readonly IDependencyLanguageFallbackMap _languageFallbackMap;
     private readonly IWhereUsedSourceResolver _sourceResolver;
     private readonly IWhereUsedAuthorizationService _authorization;
+    private readonly IOptionsMonitor<ContentGuardOptions> _options;
     private readonly ILogger<ContentHealthService> _logger;
 
     public ContentHealthService(
         IDependencyIndex index,
         IDependencyTargetStateResolver targetResolver,
         IDependencyFindingEvaluator findingEvaluator,
+        IDependencyLanguageFallbackMap languageFallbackMap,
         IWhereUsedSourceResolver sourceResolver,
         IWhereUsedAuthorizationService authorization,
+        IOptionsMonitor<ContentGuardOptions> options,
         ILogger<ContentHealthService> logger)
     {
         _index = index;
         _targetResolver = targetResolver;
         _findingEvaluator = findingEvaluator;
+        _languageFallbackMap = languageFallbackMap;
         _sourceResolver = sourceResolver;
         _authorization = authorization;
+        _options = options;
         _logger = logger;
     }
 
@@ -58,6 +66,14 @@ public sealed class ContentHealthService : IContentHealthService
                 .ResolveTargetsAsync(targetKeys, cancellationToken)
                 .ConfigureAwait(false);
 
+            IReadOnlyDictionary<string, string?>? fallbackMap = null;
+            if (_options.CurrentValue.MultilingualValidation.Enabled)
+            {
+                fallbackMap = await _languageFallbackMap
+                    .GetFallbackMapAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
             var findings = new List<ContentGuardFinding>();
             foreach (var group in edges.GroupBy(e => e.SourceKey))
             {
@@ -67,7 +83,8 @@ public sealed class ContentHealthService : IContentHealthService
                         group.Key,
                         group.ToList(),
                         targetMeta,
-                        culturesInScope: null));
+                        culturesInScope: null,
+                        fallbackMap));
             }
 
             var sourceKeys = findings.Select(f => f.SourceKey).Distinct().ToList();
@@ -151,6 +168,7 @@ public sealed class ContentHealthService : IContentHealthService
                     TargetState = finding.TargetState,
                     TargetName = targetName,
                     TargetKey = disclosedTargetKey,
+                    EffectiveCulture = canBrowseTarget ? finding.EffectiveCulture : null,
                     CanNavigateSource = source.State is WhereUsedSourceState.Published
                         or WhereUsedSourceState.Draft
                         or WhereUsedSourceState.Trashed,
@@ -260,6 +278,9 @@ public sealed class ContentHealthService : IContentHealthService
             UnpublishedTargetCount = visible.Count(i => i.FindingCode == ContentGuardFindingCode.UnpublishedTarget),
             UnavailableMediaCount = visible.Count(i => i.FindingCode == ContentGuardFindingCode.UnavailableMedia),
             UnresolvableDependencyCount = visible.Count(i => i.FindingCode == ContentGuardFindingCode.UnresolvableDependency),
+            TargetCultureMissingCount = visible.Count(i => i.FindingCode == ContentGuardFindingCode.TargetCultureMissing),
+            TargetCultureUnpublishedCount = visible.Count(i => i.FindingCode == ContentGuardFindingCode.TargetCultureUnpublished),
+            CultureFallbackUnavailableCount = visible.Count(i => i.FindingCode == ContentGuardFindingCode.CultureFallbackUnavailable),
             HasRestrictedFindings = hasRestrictedFindings,
         };
 
@@ -290,6 +311,9 @@ public sealed class ContentHealthService : IContentHealthService
                 UnpublishedTargetCount = 0,
                 UnavailableMediaCount = 0,
                 UnresolvableDependencyCount = 0,
+                TargetCultureMissingCount = 0,
+                TargetCultureUnpublishedCount = 0,
+                CultureFallbackUnavailableCount = 0,
                 HasRestrictedFindings = false,
             },
             Items = [],

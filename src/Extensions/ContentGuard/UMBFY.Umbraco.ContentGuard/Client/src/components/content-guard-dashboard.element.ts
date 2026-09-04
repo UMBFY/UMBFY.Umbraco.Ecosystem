@@ -184,6 +184,18 @@ export class ContentGuardDashboardElement extends UmbLitElement {
                           ${this.localize.term("contentGuard_health_codeUnresolvable")}:
                           ${summary.unresolvableDependencyCount}
                         </li>
+                        <li>
+                          ${this.localize.term("contentGuard_health_codeCultureMissing")}:
+                          ${summary.targetCultureMissingCount}
+                        </li>
+                        <li>
+                          ${this.localize.term("contentGuard_health_codeCultureUnpublished")}:
+                          ${summary.targetCultureUnpublishedCount}
+                        </li>
+                        <li>
+                          ${this.localize.term("contentGuard_health_codeCultureFallback")}:
+                          ${summary.cultureFallbackUnavailableCount}
+                        </li>
                       </ul>
                       ${summary.hasRestrictedFindings
                         ? html`<p class="restricted">
@@ -221,6 +233,9 @@ export class ContentGuardDashboardElement extends UmbLitElement {
                     <option value="UnpublishedTarget">UnpublishedTarget</option>
                     <option value="UnavailableMedia">UnavailableMedia</option>
                     <option value="UnresolvableDependency">UnresolvableDependency</option>
+                    <option value="TargetCultureMissing">TargetCultureMissing</option>
+                    <option value="TargetCultureUnpublished">TargetCultureUnpublished</option>
+                    <option value="CultureFallbackUnavailable">CultureFallbackUnavailable</option>
                   </select>
                 </label>
                 <label>
@@ -261,6 +276,14 @@ export class ContentGuardDashboardElement extends UmbLitElement {
                             <div class="issue-meta">
                               <span>${item.propertyName || item.propertyAlias}</span>
                               ${item.culture ? html`<span>${item.culture}</span>` : nothing}
+                              ${item.effectiveCulture
+                                ? html`<span>
+                                    ${this.localize.term(
+                                      "contentGuard_health_effectiveCulture",
+                                      item.effectiveCulture,
+                                    )}
+                                  </span>`
+                                : nothing}
                               ${item.targetState
                                 ? html`<span>${item.targetState}</span>`
                                 : nothing}

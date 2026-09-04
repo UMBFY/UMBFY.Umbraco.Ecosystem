@@ -493,7 +493,8 @@ public sealed class PublishGuardServiceTests
         return new PublishGuardService(
             index,
             resolver,
-            new DependencyFindingEvaluator(),
+            new DependencyFindingEvaluator(new DependencyCultureValidator(), options),
+            EmptyDependencyLanguageFallbackMap.Instance,
             auth ?? new FakeAuth(null),
             new ContentGuardPolicyEvaluator(),
             confirmation,
@@ -520,6 +521,11 @@ public sealed class PublishGuardServiceTests
                 Policy = policy,
                 ConfirmationTtlSeconds = 300,
                 VisibleTake = 25,
+            },
+            MultilingualValidation = new MultilingualValidationOptions
+            {
+                Enabled = true,
+                RespectLanguageFallback = true,
             },
         });
 

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 
@@ -51,13 +52,17 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
             if (contentItems.TryGetValue(key, out var content))
             {
                 var contentType = GetContentType(content.ContentTypeId, contentTypeCache);
+                var variesByCulture = contentType?.Variations.HasFlag(ContentVariation.Culture) == true;
                 result[key] = CreateMetadata(
                     key,
                     WhereUsedSourceKind.Content,
                     content.Name ?? string.Empty,
                     contentType?.Alias,
                     ClassifyContent(content),
-                    BuildPropertyNames(contentType));
+                    BuildPropertyNames(contentType),
+                    variesByCulture,
+                    variesByCulture ? ToCultureSet(content.AvailableCultures) : null,
+                    variesByCulture ? ToCultureSet(content.PublishedCultures) : null);
                 continue;
             }
 
@@ -133,8 +138,18 @@ public sealed class WhereUsedSourceResolver : IWhereUsedSourceResolver
         string name,
         string? typeAlias,
         WhereUsedSourceState state,
-        IReadOnlyDictionary<string, string> propertyNames) =>
-        new(key, kind, name, typeAlias, state, propertyNames);
+        IReadOnlyDictionary<string, string> propertyNames,
+        bool variesByCulture = false,
+        IReadOnlySet<string>? availableCultures = null,
+        IReadOnlySet<string>? publishedCultures = null) =>
+        new(key, kind, name, typeAlias, state, propertyNames, variesByCulture, availableCultures, publishedCultures);
+
+    private static IReadOnlySet<string> ToCultureSet(IEnumerable<string>? cultures) =>
+        cultures is null
+            ? ImmutableHashSet<string>.Empty
+            : cultures
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
 
     private static WhereUsedSourceState ClassifyContent(IContent content)
     {

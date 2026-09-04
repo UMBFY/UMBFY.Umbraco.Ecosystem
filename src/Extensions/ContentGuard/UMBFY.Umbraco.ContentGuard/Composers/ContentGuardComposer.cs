@@ -55,6 +55,8 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<ISafeDeleteService, SafeDeleteService>();
         builder.Services.AddSingleton<SafeDeleteLifecycleGuard>();
         builder.Services.AddSingleton<IDependencyTargetStateResolver, DependencyTargetStateResolver>();
+        builder.Services.AddSingleton<IDependencyCultureValidator, DependencyCultureValidator>();
+        builder.Services.AddSingleton<IDependencyLanguageFallbackMap, DependencyLanguageFallbackMap>();
         builder.Services.AddSingleton<IDependencyFindingEvaluator, DependencyFindingEvaluator>();
         builder.Services.AddSingleton<IPublishGuardService, PublishGuardService>();
         builder.Services.AddSingleton<PublishGuardLifecycleGuard>();

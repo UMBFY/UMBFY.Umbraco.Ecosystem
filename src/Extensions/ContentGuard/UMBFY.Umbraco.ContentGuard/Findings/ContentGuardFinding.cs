@@ -12,6 +12,10 @@ public enum ContentGuardFindingCode
     UnresolvableDependency = 4,
     IndexUnavailable = 5,
     IndexUnhealthy = 6,
+    TargetCultureMissing = 7,
+    TargetCultureUnpublished = 8,
+    CultureFallbackUnavailable = 9,
+    CultureStateUnresolvable = 10,
 }
 
 public enum ContentGuardFindingSeverity
@@ -23,7 +27,7 @@ public enum ContentGuardFindingSeverity
 
 /// <summary>
 /// Machine-readable integrity finding for a dependency edge.
-/// Reusable by Publish Guard and future Content Health (CG-06).
+/// Reusable by Publish Guard and Content Health.
 /// </summary>
 public sealed record ContentGuardFinding(
     ContentGuardFindingCode Code,
@@ -42,4 +46,5 @@ public sealed record ContentGuardFinding(
     WhereUsedSourceState? TargetState,
     string EdgeKey,
     bool CanBrowseTarget,
-    string? TargetName);
+    string? TargetName,
+    string? EffectiveCulture = null);

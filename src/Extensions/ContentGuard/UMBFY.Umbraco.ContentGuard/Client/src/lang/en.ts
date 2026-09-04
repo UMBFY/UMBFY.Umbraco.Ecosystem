@@ -56,6 +56,10 @@ export default {
       "Cannot verify safety — the dependency index is unavailable or unhealthy.",
     publishGuard_dashboardHint:
       "Publish Guard validates outbound dependencies before content is published.",
+    publishGuard_codeTargetCultureMissing: "Referenced target language variant is missing.",
+    publishGuard_codeTargetCultureUnpublished: "Referenced target is not published for this language.",
+    publishGuard_codeCultureFallbackUnavailable:
+      "Configured language fallback could not resolve a published target.",
     health_title: "Content Health",
     health_intro:
       "Review dependency integrity findings for content and media you are permitted to browse.",
@@ -76,6 +80,10 @@ export default {
     health_codeUnpublished: "Unpublished targets",
     health_codeMedia: "Unavailable media",
     health_codeUnresolvable: "Unresolvable dependencies",
+    health_codeCultureMissing: "Missing target cultures",
+    health_codeCultureUnpublished: "Unpublished target cultures",
+    health_codeCultureFallback: "Unavailable culture fallbacks",
+    health_effectiveCulture: "Effective culture: %0%",
     health_restricted:
       "Additional findings exist that you are not permitted to view. Their count is not disclosed.",
     health_restrictedTarget: "Restricted target",

@@ -68,6 +68,19 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
     return decision === "safe" || decision === "warning" || decision === "requiresConfirmation";
   }
 
+  #findingExplanation(code: string): string {
+    switch (code) {
+      case "TargetCultureMissing":
+        return this.localize.term("contentGuard_publishGuard_codeTargetCultureMissing");
+      case "TargetCultureUnpublished":
+        return this.localize.term("contentGuard_publishGuard_codeTargetCultureUnpublished");
+      case "CultureFallbackUnavailable":
+        return this.localize.term("contentGuard_publishGuard_codeCultureFallbackUnavailable");
+      default:
+        return code;
+    }
+  }
+
   async #onConfirm(): Promise<void> {
     if (!this.data || !this._evaluation || !this.#canProceed) {
       return;
@@ -158,9 +171,13 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
                         (item) => html`
                           <li>
                             <strong>${item.targetName || item.code}</strong>
+                            <span>${this.#findingExplanation(item.code)}</span>
                             <span>${item.propertyName || item.propertyAlias}</span>
                             ${item.culture
                               ? html`<span>${item.culture}</span>`
+                              : nothing}
+                            ${item.effectiveCulture
+                              ? html`<span>${item.effectiveCulture}</span>`
                               : nothing}
                             ${item.targetState
                               ? html`<span>${item.targetState}</span>`

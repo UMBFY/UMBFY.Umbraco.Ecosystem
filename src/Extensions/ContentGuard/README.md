@@ -7,6 +7,7 @@ Know what depends on your content before you publish, change, unpublish, or dele
 ## Features
 
 - **Content Health** — authorization-aware dashboard of dependency integrity findings (CG-06)
+- **Multilingual Validation** — culture/variant-aware dependency integrity for Publish Guard and Content Health (CG-07)
 - **Publish Guard** — block or confirm publishing when outbound dependencies are missing, trashed, or unpublished (CG-05)
 - **Safe Delete** — prevent accidental deletion/recycling of referenced content and media (CG-04)
 - **Where Used** — see which content or media references the active item (CG-03)
@@ -15,7 +16,7 @@ Know what depends on your content before you publish, change, unpublish, or dele
 
 ## Features (Planned)
 
-- **Multilingual Guard** — ensure translation consistency across variants
+- **Multilingual Guard** — culture-aware dependency integrity (CG-07); not a translation-quality engine
 - **Dependency Explorer** — visualise content relationships
 
 ## Where Used
@@ -55,6 +56,10 @@ The Content Guard dashboard surfaces authorization-filtered dependency integrity
 dotnet add package UMBFY.Umbraco.ContentGuard
 ```
 
+## Multilingual Validation
+
+Culture-variant edges are validated against target culture availability/publication using Umbraco `AvailableCultures` / `PublishedCultures` and optional language `FallbackIsoCode` chains. Invariant properties and invariant targets do not produce per-culture false positives. Disabling `MultilingualValidation` leaves Publish Guard and Content Health base behavior intact.
+
 ## Configuration
 
 ```json
@@ -69,6 +74,10 @@ dotnet add package UMBFY.Umbraco.ContentGuard
       "PublishGuard": {
         "Enabled": true,
         "Policy": "RequireConfirmation"
+      },
+      "MultilingualValidation": {
+        "Enabled": true,
+        "RespectLanguageFallback": true
       }
     }
   }

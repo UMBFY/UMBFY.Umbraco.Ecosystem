@@ -13,4 +13,7 @@ public sealed class ContentGuardOptions
 
     [Required]
     public PublishGuardOptions PublishGuard { get; init; } = new();
+
+    [Required]
+    public MultilingualValidationOptions MultilingualValidation { get; init; } = new();
 }
