@@ -1,4 +1,3 @@
-using System.IO;
 using System.Runtime.Loader;
 using Umbraco.Cms.Core.Models;
 using Xunit;
