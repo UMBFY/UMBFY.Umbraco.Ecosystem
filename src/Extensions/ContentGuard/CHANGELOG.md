@@ -16,3 +16,7 @@ All notable changes to UMBFY Content Guard will be documented in this file.
 - CG-07: Multilingual Validation — culture/variant dependency checks via `IDependencyCultureValidator`, Umbraco language `FallbackIsoCode` support, new finding codes (`TargetCultureMissing`, `TargetCultureUnpublished`, `CultureFallbackUnavailable`, `CultureStateUnresolvable`), Publish Guard + Content Health integration, independently disableable config.
 - CG-08: Dependency Intelligence — authorization-aware inbound/outbound impact projection over CG-02 with bounded depth-2 traversal, CG-05/CG-07 finding enrichment, deterministic risk classification, paged Management API, and document/media Impact workspace views.
 - CG-09: Product Hardening — rebuild resilience (cancel/partial-fail/interrupted restart, serialized rebuilds, sanitized diagnostics), request-scoped auth caching, Publish Guard culture input bounds, confirmation/API-limit/config/performance hardening tests, and production documentation.
+
+### Changed
+
+- Package README, NuGet metadata, and `umbraco-marketplace.json` updated for nuget.org and Umbraco Marketplace listing copy.
