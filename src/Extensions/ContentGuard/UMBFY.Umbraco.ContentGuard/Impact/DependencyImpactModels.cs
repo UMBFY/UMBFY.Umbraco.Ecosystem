@@ -131,6 +131,7 @@ public sealed class DependencyImpactSummary
     public required int MediaRelationshipCount { get; init; }
     public required IReadOnlyList<string> CulturesAffected { get; init; }
     public required ImpactRiskLevel HighestVisibleRisk { get; init; }
+    public required ImpactRiskReason RiskReason { get; init; }
     public required bool HasRestrictedImpact { get; init; }
     public required bool IsTruncated { get; init; }
 }
@@ -140,6 +141,7 @@ public sealed class DependencyImpactResult
     public required ImpactQueryStatus Status { get; init; }
     public required ImpactIndexStatus IndexStatus { get; init; }
     public required ImpactRiskLevel Risk { get; init; }
+    public required ImpactRiskReason RiskReason { get; init; }
     public Guid? RootKey { get; init; }
     public DependencyTargetKind? RootKind { get; init; }
     public string? RootName { get; init; }

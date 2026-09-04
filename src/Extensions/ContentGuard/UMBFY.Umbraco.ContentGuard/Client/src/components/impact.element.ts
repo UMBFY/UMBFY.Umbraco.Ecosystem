@@ -19,11 +19,21 @@ import type {
   ImpactDirection,
   ImpactRelationshipHealth,
   ImpactRisk,
+  ImpactRiskReason,
   ImpactSourceKind,
 } from "../api/impact.api.js";
 import { fetchDependencyImpact } from "../api/impact.api.js";
+import { resolveEditorDisplayName } from "../ui/display-name.js";
+import "../ui/umbfy-filter-bar.element.js";
+import "../ui/umbfy-filter-select.element.js";
+import "../ui/umbfy-status-badge.element.js";
+import "../ui/umbfy-summary-card.element.js";
+import "../ui/umbfy-empty-state.element.js";
+import "../ui/umbfy-relationship-row.element.js";
 
 const PAGE_SIZE = 25;
+const DEFAULT_DIRECTION: ImpactDirection = "both";
+const DEFAULT_DEPTH = 1;
 
 @customElement("umbfy-content-guard-impact")
 export class ContentGuardImpactElement extends UmbLitElement {
@@ -43,10 +53,10 @@ export class ContentGuardImpactElement extends UmbLitElement {
   private _skip = 0;
 
   @state()
-  private _direction: ImpactDirection = "both";
+  private _direction: ImpactDirection = DEFAULT_DIRECTION;
 
   @state()
-  private _depth = 1;
+  private _depth = DEFAULT_DEPTH;
 
   @state()
   private _healthFilter = "";
@@ -149,6 +159,14 @@ export class ContentGuardImpactElement extends UmbLitElement {
     void this.#load();
   }
 
+  #resetFilters(): void {
+    this._direction = DEFAULT_DIRECTION;
+    this._depth = DEFAULT_DEPTH;
+    this._healthFilter = "";
+    this._cultureFilter = "";
+    this.#reloadFromStart();
+  }
+
   #previous(): void {
     this._skip = Math.max(0, this._skip - PAGE_SIZE);
     void this.#load();
@@ -188,6 +206,30 @@ export class ContentGuardImpactElement extends UmbLitElement {
         return this.localize.term("contentGuard_impact_riskHigh");
       default:
         return this.localize.term("contentGuard_impact_riskIndeterminate");
+    }
+  }
+
+  #riskReasonLabel(reason: ImpactRiskReason | undefined): string {
+    switch (reason) {
+      case "lowNoSignificantInbound":
+        return this.localize.term("contentGuard_impact_riskReasonLow");
+      case "mediumReferencedByContent":
+        return this.localize.term("contentGuard_impact_riskReasonMediumReferenced");
+      case "mediumRestrictedImpact":
+        return this.localize.term("contentGuard_impact_riskReasonMediumRestricted");
+      case "mediumMultipleCultures":
+        return this.localize.term("contentGuard_impact_riskReasonMediumCultures");
+      case "highReferencedByPublishedContent":
+        return this.localize.term("contentGuard_impact_riskReasonHighPublished");
+      case "highUnhealthyRelationships":
+        return this.localize.term("contentGuard_impact_riskReasonHighUnhealthy");
+      case "highRestrictedPublishedInbound":
+        return this.localize.term("contentGuard_impact_riskReasonHighRestricted");
+      case "indeterminateTruncated":
+        return this.localize.term("contentGuard_impact_riskReasonIndeterminateTruncated");
+      case "indeterminateIndex":
+      default:
+        return this.localize.term("contentGuard_impact_riskReasonIndeterminateIndex");
     }
   }
 
@@ -238,11 +280,28 @@ export class ContentGuardImpactElement extends UmbLitElement {
     }
   }
 
+  #filtersAreDefault(): boolean {
+    return (
+      this._direction === DEFAULT_DIRECTION &&
+      this._depth === DEFAULT_DEPTH &&
+      !this._healthFilter &&
+      !this._cultureFilter
+    );
+  }
+
   override render() {
+    const rootName = resolveEditorDisplayName(
+      [this._response?.rootName],
+      this.localize.term("contentGuard_displayName_thisItem"),
+    );
+
     return html`
       <div class="root">
         <h2>${this.localize.term("contentGuard_impact_title")}</h2>
         <p class="intro">${this.localize.term("contentGuard_impact_intro")}</p>
+        ${this._response?.rootName
+          ? html`<p class="root-name">${rootName}</p>`
+          : nothing}
         ${this.#renderFilters()}
         ${this.#renderBody()}
       </div>
@@ -250,79 +309,118 @@ export class ContentGuardImpactElement extends UmbLitElement {
   }
 
   #renderFilters() {
+    const cultureOptions = this.#cultureOptions();
     return html`
-      <div class="filters">
-        <label>
-          ${this.localize.term("contentGuard_impact_filterDirection")}
-          <select
-            .value=${this._direction}
-            @change=${(e: Event) => {
-              this._direction = (e.target as HTMLSelectElement).value as ImpactDirection;
-              this.#reloadFromStart();
-            }}
-          >
-            <option value="both">${this.localize.term("contentGuard_impact_filterAll")}</option>
-            <option value="inbound">${this.localize.term("contentGuard_impact_inbound")}</option>
-            <option value="outbound">${this.localize.term("contentGuard_impact_outbound")}</option>
-          </select>
-        </label>
-        <label>
-          ${this.localize.term("contentGuard_impact_filterDepth")}
-          <select
-            .value=${String(this._depth)}
-            @change=${(e: Event) => {
-              this._depth = Number((e.target as HTMLSelectElement).value);
-              this.#reloadFromStart();
-            }}
-          >
-            <option value="1">${this.localize.term("contentGuard_impact_depthDirect")}</option>
-            <option value="2">${this.localize.term("contentGuard_impact_depthIndirect")}</option>
-          </select>
-        </label>
-        <label>
-          ${this.localize.term("contentGuard_impact_filterHealth")}
-          <select
-            .value=${this._healthFilter}
-            @change=${(e: Event) => {
-              this._healthFilter = (e.target as HTMLSelectElement).value;
-              this.#reloadFromStart();
-            }}
-          >
-            <option value="">${this.localize.term("contentGuard_impact_filterAll")}</option>
-            <option value="Healthy">${this.localize.term("contentGuard_impact_healthHealthy")}</option>
-            <option value="Missing">${this.localize.term("contentGuard_impact_healthMissing")}</option>
-            <option value="Trashed">${this.localize.term("contentGuard_impact_healthTrashed")}</option>
-            <option value="Unpublished">${this.localize.term("contentGuard_impact_healthUnpublished")}</option>
-            <option value="CultureInvalid">${this.localize.term("contentGuard_impact_healthCultureInvalid")}</option>
-            <option value="Unresolvable">${this.localize.term("contentGuard_impact_healthUnresolvable")}</option>
-            <option value="Indeterminate">${this.localize.term("contentGuard_impact_healthIndeterminate")}</option>
-          </select>
-        </label>
-        <label>
-          ${this.localize.term("contentGuard_impact_filterCulture")}
-          <input
-            type="text"
-            .value=${this._cultureFilter}
-            placeholder=${this.localize.term("contentGuard_impact_filterAll")}
-            @change=${(e: Event) => {
-              this._cultureFilter = (e.target as HTMLInputElement).value.trim();
-              this.#reloadFromStart();
-            }}
-          />
-        </label>
-      </div>
+      <umbfy-filter-bar>
+        <umbfy-filter-select
+          label=${this.localize.term("contentGuard_impact_filterDirection")}
+          .value=${this._direction}
+          .options=${[
+            { value: "both", label: this.localize.term("contentGuard_impact_filterAll") },
+            { value: "inbound", label: this.localize.term("contentGuard_impact_inbound") },
+            { value: "outbound", label: this.localize.term("contentGuard_impact_outbound") },
+          ]}
+          @umbfy-change=${(e: CustomEvent<{ value: string }>) => {
+            this._direction = e.detail.value as ImpactDirection;
+            this.#reloadFromStart();
+          }}
+        ></umbfy-filter-select>
+        <umbfy-filter-select
+          label=${this.localize.term("contentGuard_impact_filterDepth")}
+          .value=${String(this._depth)}
+          .options=${[
+            { value: "1", label: this.localize.term("contentGuard_impact_depthDirect") },
+            { value: "2", label: this.localize.term("contentGuard_impact_depthIndirect") },
+          ]}
+          @umbfy-change=${(e: CustomEvent<{ value: string }>) => {
+            this._depth = Number(e.detail.value);
+            this.#reloadFromStart();
+          }}
+        ></umbfy-filter-select>
+        <umbfy-filter-select
+          label=${this.localize.term("contentGuard_impact_filterHealth")}
+          .value=${this._healthFilter}
+          .options=${[
+            { value: "", label: this.localize.term("contentGuard_impact_filterAll") },
+            { value: "Healthy", label: this.localize.term("contentGuard_impact_healthHealthy") },
+            { value: "Missing", label: this.localize.term("contentGuard_impact_healthMissing") },
+            { value: "Trashed", label: this.localize.term("contentGuard_impact_healthTrashed") },
+            {
+              value: "Unpublished",
+              label: this.localize.term("contentGuard_impact_healthUnpublished"),
+            },
+            {
+              value: "CultureInvalid",
+              label: this.localize.term("contentGuard_impact_healthCultureInvalid"),
+            },
+            {
+              value: "Unresolvable",
+              label: this.localize.term("contentGuard_impact_healthUnresolvable"),
+            },
+            {
+              value: "Indeterminate",
+              label: this.localize.term("contentGuard_impact_healthIndeterminate"),
+            },
+          ]}
+          @umbfy-change=${(e: CustomEvent<{ value: string }>) => {
+            this._healthFilter = e.detail.value;
+            this.#reloadFromStart();
+          }}
+        ></umbfy-filter-select>
+        ${cultureOptions.length > 1
+          ? html`<umbfy-filter-select
+              label=${this.localize.term("contentGuard_impact_filterCulture")}
+              .value=${this._cultureFilter}
+              .options=${cultureOptions}
+              @umbfy-change=${(e: CustomEvent<{ value: string }>) => {
+                this._cultureFilter = e.detail.value;
+                this.#reloadFromStart();
+              }}
+            ></umbfy-filter-select>`
+          : html`<label class="culture-field">
+              <span>${this.localize.term("contentGuard_impact_filterCulture")}</span>
+              <uui-input
+                label=${this.localize.term("contentGuard_impact_filterCulture")}
+                .value=${this._cultureFilter}
+                placeholder=${this.localize.term("contentGuard_impact_filterAll")}
+                @change=${(e: Event) => {
+                  this._cultureFilter = (e.target as HTMLInputElement).value.trim();
+                  this.#reloadFromStart();
+                }}
+              ></uui-input>
+            </label>`}
+        <uui-button
+          look="secondary"
+          label=${this.localize.term("contentGuard_impact_resetFilters")}
+          ?disabled=${this.#filtersAreDefault() || this._loading}
+          @click=${() => this.#resetFilters()}
+          >${this.localize.term("contentGuard_impact_resetFilters")}</uui-button
+        >
+      </umbfy-filter-bar>
     `;
+  }
+
+  #cultureOptions() {
+    const cultures = this._response?.summary.culturesAffected ?? [];
+    if (!cultures.length) {
+      return [];
+    }
+    return [
+      { value: "", label: this.localize.term("contentGuard_impact_filterAll") },
+      ...cultures.map((culture) => ({ value: culture, label: culture })),
+    ];
   }
 
   #renderBody() {
     if (this._loading && !this._response) {
-      return html`<p>${this.localize.term("contentGuard_impact_loading")}</p>`;
+      return html`<uui-loader-bar></uui-loader-bar>
+        <p>${this.localize.term("contentGuard_impact_loading")}</p>`;
     }
 
     if (this._error) {
-      return html`<uui-box>
-        <p>${this.localize.term("contentGuard_impact_error")}</p>
-      </uui-box>`;
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_impact_error")}
+      ></umbfy-empty-state>`;
     }
 
     if (!this._response) {
@@ -359,12 +457,15 @@ export class ContentGuardImpactElement extends UmbLitElement {
   #renderSummary(response: DependencyImpactResponseDto) {
     const summary = response.summary;
     return html`
-      <uui-box>
+      <umbfy-summary-card .headline=${this.localize.term("contentGuard_impact_summary")}>
         <div class="summary-header">
-          <uui-tag .color=${this.#riskColor(response.risk)}
-            >${this.#riskLabel(response.risk)}</uui-tag
+          <umbfy-status-badge
+            .label=${this.#riskLabel(response.risk)}
+            .color=${this.#riskColor(response.risk)}
+          ></umbfy-status-badge>
+          <span class="risk-reason"
+            >${this.#riskReasonLabel(response.riskReason ?? summary.riskReason)}</span
           >
-          <strong>${this.localize.term("contentGuard_impact_dependencies")}</strong>
         </div>
         <div class="meta">
           <span
@@ -385,43 +486,51 @@ export class ContentGuardImpactElement extends UmbLitElement {
                 ${summary.culturesAffected.join(", ")}</span
               >`
             : nothing}
+          ${summary.hasRestrictedImpact
+            ? html`<span>${this.localize.term("contentGuard_impact_restricted")}</span>`
+            : nothing}
+          ${response.indexStatus !== "healthy"
+            ? html`<span>${this.#indexWarning(response)}</span>`
+            : nothing}
         </div>
-      </uui-box>
+      </umbfy-summary-card>
     `;
   }
 
   #renderEmpty(response: DependencyImpactResponseDto) {
     if (response.status === "indeterminate") {
-      return html`<uui-box>
-        <p><strong>${this.localize.term("contentGuard_impact_emptyIndeterminate")}</strong></p>
-      </uui-box>`;
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_impact_emptyIndeterminate")}
+      ></umbfy-empty-state>`;
     }
 
     if (response.summary.hasRestrictedImpact) {
-      return html`<uui-box>
-        <p><strong>${this.localize.term("contentGuard_impact_emptyRestricted")}</strong></p>
-      </uui-box>`;
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_impact_emptyRestricted")}
+      ></umbfy-empty-state>`;
     }
 
-    if (this._healthFilter || this._cultureFilter || this._direction !== "both") {
-      return html`<uui-box>
-        <p><strong>${this.localize.term("contentGuard_impact_emptyFiltered")}</strong></p>
-      </uui-box>`;
+    if (!this.#filtersAreDefault()) {
+      return html`<umbfy-empty-state
+        .title=${this.localize.term("contentGuard_impact_emptyFiltered")}
+      ></umbfy-empty-state>`;
     }
 
-    return html`<uui-box>
-      <p><strong>${this.localize.term("contentGuard_impact_emptyTitle")}</strong></p>
-      <p>${this.localize.term("contentGuard_impact_emptyDetail")}</p>
-    </uui-box>`;
+    return html`<umbfy-empty-state
+      .title=${this.localize.term("contentGuard_impact_emptyTitle")}
+      .detail=${this.localize.term("contentGuard_impact_emptyDetail")}
+    ></umbfy-empty-state>`;
   }
 
   #renderItem(item: DependencyImpactItemDto) {
     const isInbound = item.direction === "inbound";
-    const displayName = isInbound
-      ? item.sourceName || this.localize.term("contentGuard_impact_restrictedItem")
-      : item.isRestricted
-        ? this.localize.term("contentGuard_impact_restrictedItem")
-        : item.targetName || this.localize.term("contentGuard_impact_restrictedItem");
+    const displayName = resolveEditorDisplayName(
+      [
+        isInbound ? item.sourceName : item.isRestricted ? null : item.targetName,
+        this.localize.term("contentGuard_impact_restrictedItem"),
+      ],
+      this.localize.term("contentGuard_displayName_thisItem"),
+    );
     const navigateKind = isInbound ? item.sourceKind : item.targetKind;
     const navigateKey = isInbound ? item.sourceKey : item.targetKey;
     const canNavigate = isInbound ? item.canNavigateSource : item.canNavigateTarget;
@@ -429,60 +538,57 @@ export class ContentGuardImpactElement extends UmbLitElement {
       ? `${item.propertyName} (${item.propertyAlias})`
       : item.propertyAlias;
 
+    const meta = [
+      {
+        label: this.localize.term("contentGuard_impact_dependencyType"),
+        value: item.dependencyType,
+      },
+    ];
+    if (propertyLabel) {
+      meta.push({
+        label: this.localize.term("contentGuard_impact_property"),
+        value: propertyLabel,
+      });
+    }
+    if (item.culture) {
+      meta.push({
+        label: this.localize.term("contentGuard_impact_culture"),
+        value: item.culture,
+      });
+    }
+    if (item.effectiveCulture) {
+      meta.push({
+        label: this.localize.term("contentGuard_impact_effectiveCulture"),
+        value: item.effectiveCulture,
+      });
+    }
+
     return html`
-      <uui-box class="item">
-        <div class="item-header">
-          <uui-tag
-            >${isInbound
+      <umbfy-relationship-row
+        .name=${displayName}
+        .path=${item.dependencyPathDisplay || item.dependencyPath || ""}
+        .openLabel=${this.localize.term("contentGuard_impact_open")}
+        .canOpen=${canNavigate}
+        .badges=${[
+          {
+            label: isInbound
               ? this.localize.term("contentGuard_impact_inbound")
-              : this.localize.term("contentGuard_impact_outbound")}</uui-tag
-          >
-          <uui-tag
-            >${item.depth === 1
-              ? this.localize.term("contentGuard_impact_direct")
-              : this.localize.term("contentGuard_impact_indirect")}</uui-tag
-          >
-          <uui-tag .color=${item.health === "healthy" ? "positive" : "warning"}
-            >${this.#healthLabel(item.health)}</uui-tag
-          >
-          <strong class="name">${displayName}</strong>
-          ${canNavigate
-            ? html`<uui-button
-                look="secondary"
-                label=${this.localize.term("contentGuard_impact_open")}
-                @click=${() => this.#openItem(navigateKind, navigateKey, canNavigate)}
-                >${this.localize.term("contentGuard_impact_open")}</uui-button
-              >`
-            : nothing}
-        </div>
-        <div class="meta">
-          <span
-            >${this.localize.term("contentGuard_impact_dependencyType")}:
-            ${item.dependencyType}</span
-          >
-          ${propertyLabel
-            ? html`<span
-                >${this.localize.term("contentGuard_impact_property")}:
-                ${propertyLabel}</span
-              >`
-            : nothing}
-          ${item.culture
-            ? html`<span
-                >${this.localize.term("contentGuard_impact_culture")}:
-                ${item.culture}</span
-              >`
-            : nothing}
-          ${item.effectiveCulture
-            ? html`<span
-                >${this.localize.term("contentGuard_impact_effectiveCulture")}:
-                ${item.effectiveCulture}</span
-              >`
-            : nothing}
-        </div>
-        ${item.dependencyPathDisplay || item.dependencyPath
-          ? html`<p class="path">${item.dependencyPathDisplay || item.dependencyPath}</p>`
-          : nothing}
-      </uui-box>
+              : this.localize.term("contentGuard_impact_outbound"),
+          },
+          {
+            label:
+              item.depth === 1
+                ? this.localize.term("contentGuard_impact_direct")
+                : this.localize.term("contentGuard_impact_indirect"),
+          },
+          {
+            label: this.#healthLabel(item.health),
+            color: item.health === "healthy" ? "positive" : "warning",
+          },
+        ]}
+        .meta=${meta}
+        @umbfy-open=${() => this.#openItem(navigateKind, navigateKey, canNavigate)}
+      ></umbfy-relationship-row>
     `;
   }
 
@@ -497,6 +603,7 @@ export class ContentGuardImpactElement extends UmbLitElement {
       <div class="pagination">
         <uui-button
           look="secondary"
+          label=${this.localize.term("contentGuard_impact_previous")}
           ?disabled=${response.skip === 0 || this._loading}
           @click=${() => this.#previous()}
           >${this.localize.term("contentGuard_impact_previous")}</uui-button
@@ -511,6 +618,7 @@ export class ContentGuardImpactElement extends UmbLitElement {
         >
         <uui-button
           look="secondary"
+          label=${this.localize.term("contentGuard_impact_next")}
           ?disabled=${response.skip + PAGE_SIZE >= response.visibleTotal || this._loading}
           @click=${() => this.#next()}
           >${this.localize.term("contentGuard_impact_next")}</uui-button
@@ -535,7 +643,8 @@ export class ContentGuardImpactElement extends UmbLitElement {
       margin: 0;
     }
 
-    .intro {
+    .intro,
+    .root-name {
       margin: 0;
       color: var(--uui-color-text-alt);
     }
@@ -544,42 +653,29 @@ export class ContentGuardImpactElement extends UmbLitElement {
       border-left: 3px solid var(--uui-color-warning);
     }
 
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-4);
-    }
-
-    .filters label {
+    .culture-field {
       display: flex;
       flex-direction: column;
       gap: var(--uui-size-space-1);
       font-size: var(--uui-type-small-size);
+      min-width: 10rem;
     }
 
     .summary-header {
       display: flex;
       align-items: center;
       gap: var(--uui-size-space-3);
-      margin-bottom: var(--uui-size-space-2);
+      flex-wrap: wrap;
+    }
+
+    .risk-reason {
+      color: var(--uui-color-text-alt);
     }
 
     .list {
       display: flex;
       flex-direction: column;
       gap: var(--uui-size-space-3);
-    }
-
-    .item-header {
-      display: flex;
-      align-items: center;
-      gap: var(--uui-size-space-3);
-      flex-wrap: wrap;
-      margin-bottom: var(--uui-size-space-2);
-    }
-
-    .name {
-      flex: 1;
     }
 
     .meta {
@@ -590,14 +686,11 @@ export class ContentGuardImpactElement extends UmbLitElement {
       font-size: var(--uui-type-small-size);
     }
 
-    .path {
-      margin: var(--uui-size-space-2) 0 0;
-    }
-
     .pagination {
       display: flex;
       align-items: center;
       gap: var(--uui-size-space-3);
+      flex-wrap: wrap;
     }
   `;
 }

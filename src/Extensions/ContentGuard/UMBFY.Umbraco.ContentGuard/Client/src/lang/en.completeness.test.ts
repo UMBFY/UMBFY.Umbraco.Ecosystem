@@ -41,6 +41,10 @@ describe("Content Guard English localization completeness", () => {
       "impact_riskMedium",
       "impact_riskHigh",
       "impact_riskIndeterminate",
+      "impact_summary",
+      "impact_resetFilters",
+      "impact_riskReasonHighPublished",
+      "displayName_thisItem",
     ]) {
       expect(keys).toContain(key);
     }

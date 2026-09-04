@@ -154,11 +154,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
             var ordered = Order(filtered).ToList();
             var page = ordered.Skip(options.Skip).Take(options.Take).ToList();
 
-            var summary = BuildSummary(
-                ordered,
-                hasRestrictedImpact,
-                truncated,
-                _riskClassifier.Classify(new DependencyImpactRiskContext
+            var risk = _riskClassifier.Classify(new DependencyImpactRiskContext
                 {
                     IndexStatus = ImpactIndexStatus.Healthy,
                     IsTruncated = truncated,
@@ -176,7 +172,12 @@ public sealed class DependencyImpactService : IDependencyImpactService
                         .Count(),
                     HasRestrictedImpact = hasRestrictedImpact,
                     HasRestrictedPublishedInbound = hasRestrictedPublishedInbound,
-                }));
+                });
+            var summary = BuildSummary(
+                ordered,
+                hasRestrictedImpact,
+                truncated,
+                risk);
 
             if (truncated)
             {
@@ -190,7 +191,8 @@ public sealed class DependencyImpactService : IDependencyImpactService
             {
                 Status = ImpactQueryStatus.Success,
                 IndexStatus = ImpactIndexStatus.Healthy,
-                Risk = summary.HighestVisibleRisk,
+                Risk = risk.Level,
+                RiskReason = risk.Reason,
                 RootKey = options.RootKey,
                 RootKind = options.RootKind,
                 RootName = root?.Name,
@@ -463,7 +465,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
         IReadOnlyList<DependencyImpactRelationship> visible,
         bool hasRestrictedImpact,
         bool truncated,
-        ImpactRiskLevel risk) =>
+        DependencyImpactRiskClassification risk) =>
         new()
         {
             DirectInboundCount = visible.Count(i => i.Direction == ImpactDirection.Inbound && i.Depth == 1),
@@ -480,7 +482,8 @@ public sealed class DependencyImpactService : IDependencyImpactService
                 .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
                 .Cast<string>()
                 .ToList(),
-            HighestVisibleRisk = risk,
+            HighestVisibleRisk = risk.Level,
+            RiskReason = risk.Reason,
             HasRestrictedImpact = hasRestrictedImpact,
             IsTruncated = truncated,
         };
@@ -503,7 +506,8 @@ public sealed class DependencyImpactService : IDependencyImpactService
             Status = ImpactQueryStatus.RootNotFound,
             IndexStatus = ImpactIndexStatus.Healthy,
             Risk = ImpactRiskLevel.Indeterminate,
-            Summary = EmptySummary(isTruncated: false, ImpactRiskLevel.Indeterminate),
+            RiskReason = ImpactRiskReason.IndeterminateIndex,
+            Summary = EmptySummary(false, ImpactRiskLevel.Indeterminate, ImpactRiskReason.IndeterminateIndex),
             Items = [],
             VisibleTotal = 0,
             Skip = options.Skip,
@@ -520,9 +524,10 @@ public sealed class DependencyImpactService : IDependencyImpactService
             Status = ImpactQueryStatus.Indeterminate,
             IndexStatus = indexStatus,
             Risk = ImpactRiskLevel.Indeterminate,
+            RiskReason = ImpactRiskReason.IndeterminateIndex,
             RootKey = options.RootKey,
             RootKind = options.RootKind,
-            Summary = EmptySummary(isTruncated: false, ImpactRiskLevel.Indeterminate),
+            Summary = EmptySummary(false, ImpactRiskLevel.Indeterminate, ImpactRiskReason.IndeterminateIndex),
             Items = [],
             VisibleTotal = 0,
             Skip = options.Skip,
@@ -531,7 +536,10 @@ public sealed class DependencyImpactService : IDependencyImpactService
             IsTruncated = false,
         };
 
-    private static DependencyImpactSummary EmptySummary(bool isTruncated, ImpactRiskLevel risk) =>
+    private static DependencyImpactSummary EmptySummary(
+        bool isTruncated,
+        ImpactRiskLevel risk,
+        ImpactRiskReason reason) =>
         new()
         {
             DirectInboundCount = 0,
@@ -541,6 +549,7 @@ public sealed class DependencyImpactService : IDependencyImpactService
             MediaRelationshipCount = 0,
             CulturesAffected = [],
             HighestVisibleRisk = risk,
+            RiskReason = reason,
             HasRestrictedImpact = false,
             IsTruncated = isTruncated,
         };

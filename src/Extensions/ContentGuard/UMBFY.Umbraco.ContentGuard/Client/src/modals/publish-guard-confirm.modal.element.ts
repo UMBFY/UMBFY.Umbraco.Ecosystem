@@ -12,6 +12,7 @@ import type {
   PublishGuardConfirmModalData,
   PublishGuardConfirmModalValue,
 } from "./publish-guard-confirm-modal.token.js";
+import { resolveEditorDisplayName } from "../ui/display-name.js";
 
 @customElement("umbfy-content-guard-publish-guard-confirm-modal")
 export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseElement<
@@ -132,7 +133,10 @@ export class ContentGuardPublishGuardConfirmModalElement extends UmbModalBaseEle
   }
 
   override render() {
-    const name = this.data?.itemName ?? this.data?.unique ?? "";
+    const name = resolveEditorDisplayName(
+      [this.data?.itemName],
+      this.localize.term("contentGuard_displayName_thisItem"),
+    );
     const decision = this._evaluation?.decision;
 
     return html`

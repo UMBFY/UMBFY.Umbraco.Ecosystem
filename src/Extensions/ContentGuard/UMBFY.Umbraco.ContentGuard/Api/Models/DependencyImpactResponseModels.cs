@@ -5,6 +5,7 @@ public sealed class DependencyImpactResponseModel
     public required string Status { get; init; }
     public required string IndexStatus { get; init; }
     public required string Risk { get; init; }
+    public required string RiskReason { get; init; }
     public Guid? RootKey { get; init; }
     public string? RootKind { get; init; }
     public string? RootName { get; init; }
@@ -27,6 +28,7 @@ public sealed class DependencyImpactSummaryResponseModel
     public required int MediaRelationshipCount { get; init; }
     public required IReadOnlyList<string> CulturesAffected { get; init; }
     public required string HighestVisibleRisk { get; init; }
+    public required string RiskReason { get; init; }
     public required bool HasRestrictedImpact { get; init; }
     public required bool IsTruncated { get; init; }
 }

@@ -48,7 +48,7 @@ public sealed class DiagnosticsTruthfulnessTests
             HasRestrictedImpact = false,
             HasRestrictedPublishedInbound = false,
         });
-        Assert.Equal(ImpactRiskLevel.Indeterminate, risk);
+        Assert.Equal(ImpactRiskLevel.Indeterminate, risk.Level);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class DiagnosticsTruthfulnessTests
                 CulturesAffectedCount = 0,
                 HasRestrictedImpact = false,
                 HasRestrictedPublishedInbound = false,
-            }));
+            }).Level);
     }
 
     [Fact]

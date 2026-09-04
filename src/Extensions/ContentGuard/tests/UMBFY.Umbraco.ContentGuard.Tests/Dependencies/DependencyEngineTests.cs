@@ -24,6 +24,7 @@ public sealed class DependencyEngineTests
         {
             new ContentPickerScanner(),
             new MultiNodeTreePickerScanner(),
+            new MultiUrlPickerScanner(),
             new MediaPickerScanner(),
             new BlockListScanner(),
             new BlockGridScanner(),

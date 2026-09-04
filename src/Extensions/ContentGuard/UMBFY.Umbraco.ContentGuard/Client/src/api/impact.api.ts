@@ -1,5 +1,15 @@
 export type ImpactDirection = "inbound" | "outbound" | "both";
 export type ImpactRisk = "low" | "medium" | "high" | "indeterminate";
+export type ImpactRiskReason =
+  | "lowNoSignificantInbound"
+  | "mediumReferencedByContent"
+  | "mediumRestrictedImpact"
+  | "mediumMultipleCultures"
+  | "highReferencedByPublishedContent"
+  | "highUnhealthyRelationships"
+  | "highRestrictedPublishedInbound"
+  | "indeterminateIndex"
+  | "indeterminateTruncated";
 export type ImpactIndexStatus = "healthy" | "rebuilding" | "unhealthy" | "unavailable";
 export type ImpactQueryStatus = "success" | "rootNotFound" | "indeterminate";
 export type ImpactRelationshipHealth =
@@ -21,6 +31,7 @@ export interface DependencyImpactSummaryDto {
   mediaRelationshipCount: number;
   culturesAffected: string[];
   highestVisibleRisk: ImpactRisk;
+  riskReason: ImpactRiskReason;
   hasRestrictedImpact: boolean;
   isTruncated: boolean;
 }
@@ -56,6 +67,7 @@ export interface DependencyImpactResponseDto {
   status: ImpactQueryStatus;
   indexStatus: ImpactIndexStatus;
   risk: ImpactRisk;
+  riskReason?: ImpactRiskReason;
   rootKey?: string | null;
   rootKind?: ImpactSourceKind | null;
   rootName?: string | null;

@@ -12,6 +12,7 @@ public sealed class SafeDeleteTargetResult
     public required ContentGuardDecisionKind Decision { get; init; }
     public required ContentGuardReasonCode Reason { get; init; }
     public required string Fingerprint { get; init; }
+    public string? TargetDisplayName { get; init; }
     public required int VisibleDependencyTotal { get; init; }
     public required bool HasRestrictedDependencies { get; init; }
     public IReadOnlyList<WhereUsedItem> VisibleItems { get; init; } = [];
