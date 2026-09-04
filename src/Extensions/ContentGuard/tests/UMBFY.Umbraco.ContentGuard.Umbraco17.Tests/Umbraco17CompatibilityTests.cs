@@ -1,8 +1,10 @@
+using UMBFY.Umbraco.ContentGuard.Api;
 using UMBFY.Umbraco.ContentGuard.Composers;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Umbraco.Cms.Core.Composing;
 using Xunit;
 
@@ -49,5 +51,14 @@ public sealed class Umbraco17CompatibilityTests
         Assert.True(typeof(DependencyIndex).IsSealed);
         Assert.True(typeof(NPocoDependencyIndexStore).IsSealed);
         Assert.Equal(ContentGuardConstants.PackageId, new ContentGuardPackageMigrationPlan().PackageId);
+    }
+
+    [Fact]
+    public void WhereUsed_SharedAcrossChannels()
+    {
+        Assert.True(typeof(WhereUsedService).IsSealed);
+        Assert.True(typeof(WhereUsedController).IsSealed);
+        Assert.Contains(typeof(IWhereUsedService), typeof(WhereUsedService).GetInterfaces());
+        Assert.Equal(100, WhereUsedQueryOptions.MaxTake);
     }
 }

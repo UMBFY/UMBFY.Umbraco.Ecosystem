@@ -1,3 +1,4 @@
+using NPoco;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 using Umbraco.Cms.Infrastructure.Persistence;
 using Umbraco.Cms.Infrastructure.Scoping;
@@ -107,10 +108,99 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
         cancellationToken.ThrowIfCancellationRequested();
         using var scope = _scopeProvider.CreateScope();
         var rows = scope.Database.Fetch<DependencyEdgeDto>(
-            $"SELECT * FROM {ContentGuardIndexConstants.DependencyTableName} WHERE targetKey = @0",
+            $"""
+             SELECT * FROM {ContentGuardIndexConstants.DependencyTableName}
+             WHERE targetKey = @0
+             ORDER BY sourceKey ASC, culture ASC, sourcePropertyAlias ASC, path ASC, edgeKey ASC
+             """,
             targetKey);
         scope.Complete();
         return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>(rows.Select(FromDto).ToList());
+    }
+
+    public Task<PagedDependencyEdges> GetByTargetPagedAsync(
+        Guid targetKey,
+        int skip,
+        int take,
+        IReadOnlyCollection<Guid>? sourceKeys = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (skip < 0)
+            throw new ArgumentOutOfRangeException(nameof(skip));
+        if (take < 1)
+            throw new ArgumentOutOfRangeException(nameof(take));
+
+        using var scope = _scopeProvider.CreateScope();
+        var db = scope.Database;
+
+        int total;
+        List<DependencyEdgeDto> rows;
+        if (sourceKeys is null)
+        {
+            total = db.ExecuteScalar<int>(
+                $"SELECT COUNT(*) FROM {ContentGuardIndexConstants.DependencyTableName} WHERE targetKey = @0",
+                targetKey);
+            var sql = new Sql(
+                $"""
+                 SELECT * FROM {ContentGuardIndexConstants.DependencyTableName}
+                 WHERE targetKey = @0
+                 ORDER BY sourceKey ASC, culture ASC, sourcePropertyAlias ASC, path ASC, edgeKey ASC
+                 """,
+                targetKey);
+            rows = db.SkipTake<DependencyEdgeDto>(skip, take, sql);
+        }
+        else if (sourceKeys.Count == 0)
+        {
+            total = 0;
+            rows = [];
+        }
+        else
+        {
+            var keys = sourceKeys.Distinct().ToArray();
+            total = db.ExecuteScalar<int>(
+                $"""
+                 SELECT COUNT(*) FROM {ContentGuardIndexConstants.DependencyTableName}
+                 WHERE targetKey = @0 AND sourceKey IN (@1)
+                 """,
+                targetKey,
+                keys);
+            var sql = new Sql(
+                $"""
+                 SELECT * FROM {ContentGuardIndexConstants.DependencyTableName}
+                 WHERE targetKey = @0 AND sourceKey IN (@1)
+                 ORDER BY sourceKey ASC, culture ASC, sourcePropertyAlias ASC, path ASC, edgeKey ASC
+                 """,
+                targetKey,
+                keys);
+            rows = db.SkipTake<DependencyEdgeDto>(skip, take, sql);
+        }
+
+        scope.Complete();
+        return Task.FromResult(new PagedDependencyEdges
+        {
+            Items = rows.Select(FromDto).ToList(),
+            Total = total,
+            Skip = skip,
+            Take = take,
+        });
+    }
+
+    public Task<IReadOnlyList<Guid>> GetDistinctSourceKeysByTargetAsync(
+        Guid targetKey,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var scope = _scopeProvider.CreateScope();
+        var keys = scope.Database.Fetch<Guid>(
+            $"""
+             SELECT DISTINCT sourceKey FROM {ContentGuardIndexConstants.DependencyTableName}
+             WHERE targetKey = @0
+             ORDER BY sourceKey ASC
+             """,
+            targetKey);
+        scope.Complete();
+        return Task.FromResult<IReadOnlyList<Guid>>(keys);
     }
 
     public Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default)

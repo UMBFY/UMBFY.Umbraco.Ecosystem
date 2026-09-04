@@ -24,6 +24,21 @@ public interface IDependencyIndexStore
         Guid targetKey,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Paged reverse lookup by target. When <paramref name="sourceKeys"/> is provided,
+    /// only edges from those sources are counted and returned.
+    /// </summary>
+    Task<PagedDependencyEdges> GetByTargetPagedAsync(
+        Guid targetKey,
+        int skip,
+        int take,
+        IReadOnlyCollection<Guid>? sourceKeys = null,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Guid>> GetDistinctSourceKeysByTargetAsync(
+        Guid targetKey,
+        CancellationToken cancellationToken = default);
+
     Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default);
 
     Task SetMetaAsync(string key, string? value, CancellationToken cancellationToken = default);

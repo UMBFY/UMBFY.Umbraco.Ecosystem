@@ -84,6 +84,19 @@ public sealed class ContentGuardIndexNotificationHandlerTests
         public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfAsync(Guid targetKey, CancellationToken cancellationToken = default) =>
             inner.GetDependentsOfAsync(targetKey, cancellationToken);
 
+        public Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
+            Guid targetKey,
+            int skip,
+            int take,
+            IReadOnlyCollection<Guid>? sourceKeys = null,
+            CancellationToken cancellationToken = default) =>
+            inner.GetDependentsOfPagedAsync(targetKey, skip, take, sourceKeys, cancellationToken);
+
+        public Task<IReadOnlyList<Guid>> GetDistinctDependentSourceKeysAsync(
+            Guid targetKey,
+            CancellationToken cancellationToken = default) =>
+            inner.GetDistinctDependentSourceKeysAsync(targetKey, cancellationToken);
+
         public Task<DependencyIndexUpdateResult> IndexSourceAsync(IContentBase content, CancellationToken cancellationToken = default)
         {
             IndexedKeys.Add(content.Key);

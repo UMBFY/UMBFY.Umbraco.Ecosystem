@@ -73,7 +73,58 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
         lock (_gate)
         {
             return Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>(
-                _bySource.Values.SelectMany(v => v).Where(e => e.TargetKey == targetKey).ToList());
+                OrderEdges(_bySource.Values.SelectMany(v => v).Where(e => e.TargetKey == targetKey)).ToList());
+        }
+    }
+
+    public Task<PagedDependencyEdges> GetByTargetPagedAsync(
+        Guid targetKey,
+        int skip,
+        int take,
+        IReadOnlyCollection<Guid>? sourceKeys = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (skip < 0)
+            throw new ArgumentOutOfRangeException(nameof(skip));
+        if (take < 1)
+            throw new ArgumentOutOfRangeException(nameof(take));
+
+        HashSet<Guid>? filter = sourceKeys is null ? null : sourceKeys as HashSet<Guid> ?? sourceKeys.ToHashSet();
+        lock (_gate)
+        {
+            var ordered = OrderEdges(
+                    _bySource.Values
+                        .SelectMany(v => v)
+                        .Where(e => e.TargetKey == targetKey)
+                        .Where(e => filter is null || filter.Contains(e.SourceKey)))
+                .ToList();
+
+            return Task.FromResult(new PagedDependencyEdges
+            {
+                Items = ordered.Skip(skip).Take(take).ToList(),
+                Total = ordered.Count,
+                Skip = skip,
+                Take = take,
+            });
+        }
+    }
+
+    public Task<IReadOnlyList<Guid>> GetDistinctSourceKeysByTargetAsync(
+        Guid targetKey,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var keys = _bySource.Values
+                .SelectMany(v => v)
+                .Where(e => e.TargetKey == targetKey)
+                .Select(e => e.SourceKey)
+                .Distinct()
+                .OrderBy(k => k)
+                .ToList();
+            return Task.FromResult<IReadOnlyList<Guid>>(keys);
         }
     }
 
@@ -115,4 +166,12 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
             .GroupBy(e => e.EdgeKey, StringComparer.Ordinal)
             .Select(g => g.First())
             .ToList();
+
+    private static IOrderedEnumerable<IndexedDependencyEdge> OrderEdges(IEnumerable<IndexedDependencyEdge> edges) =>
+        edges
+            .OrderBy(e => e.SourceKey)
+            .ThenBy(e => e.Culture ?? string.Empty, StringComparer.Ordinal)
+            .ThenBy(e => e.SourcePropertyAlias, StringComparer.Ordinal)
+            .ThenBy(e => e.Path, StringComparer.Ordinal)
+            .ThenBy(e => e.EdgeKey, StringComparer.Ordinal);
 }

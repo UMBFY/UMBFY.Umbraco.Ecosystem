@@ -156,6 +156,36 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
+    public void ContentGuard_Index_DoesNotDependOnWhereUsedOrApi()
+    {
+        TestResult result = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.ContentGuard.Dependencies.Index")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.ContentGuard.WhereUsed",
+                "UMBFY.Umbraco.ContentGuard.Api")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void ContentGuard_WhereUsed_DoesNotDependOnIndexPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(ContentGuardConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.ContentGuard.WhereUsed")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence",
+                "NPoco")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
     public void Collaboration_DoesNotReferenceOtherExtensionAssemblies()
     {
         string[] referenced = typeof(CollaborationConstants).Assembly.GetReferencedAssemblies()
