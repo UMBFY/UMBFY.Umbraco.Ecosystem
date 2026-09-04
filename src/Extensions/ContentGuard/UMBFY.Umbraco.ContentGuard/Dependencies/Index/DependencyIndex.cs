@@ -36,6 +36,19 @@ public sealed class DependencyIndex : IDependencyIndex
         CancellationToken cancellationToken = default) =>
         _store.GetByTargetAsync(targetKey, cancellationToken);
 
+    public Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
+        Guid targetKey,
+        int skip,
+        int take,
+        IReadOnlyCollection<Guid>? sourceKeys = null,
+        CancellationToken cancellationToken = default) =>
+        _store.GetByTargetPagedAsync(targetKey, skip, take, sourceKeys, cancellationToken);
+
+    public Task<IReadOnlyList<Guid>> GetDistinctDependentSourceKeysAsync(
+        Guid targetKey,
+        CancellationToken cancellationToken = default) =>
+        _store.GetDistinctSourceKeysByTargetAsync(targetKey, cancellationToken);
+
     public Task<DependencyIndexUpdateResult> IndexSourceAsync(
         IContentBase content,
         CancellationToken cancellationToken = default)

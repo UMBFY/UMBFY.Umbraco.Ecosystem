@@ -17,6 +17,17 @@ public interface IDependencyIndex
         Guid targetKey,
         CancellationToken cancellationToken = default);
 
+    Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
+        Guid targetKey,
+        int skip,
+        int take,
+        IReadOnlyCollection<Guid>? sourceKeys = null,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Guid>> GetDistinctDependentSourceKeysAsync(
+        Guid targetKey,
+        CancellationToken cancellationToken = default);
+
     Task<DependencyIndexUpdateResult> IndexSourceAsync(
         IContentBase content,
         CancellationToken cancellationToken = default);

@@ -1,4 +1,16 @@
+import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
+
 export const manifests: Array<UmbExtensionManifest> = [
+  {
+    type: "localization",
+    alias: "UMBFY.ContentGuard.Localization.En",
+    name: "English (Content Guard)",
+    weight: 100,
+    meta: {
+      culture: "en",
+    },
+    js: () => import("./lang/en.js"),
+  },
   {
     type: "dashboard",
     alias: "UMBFY.ContentGuard.Dashboard",
@@ -13,6 +25,42 @@ export const manifests: Array<UmbExtensionManifest> = [
       {
         alias: "Umb.Condition.SectionAlias",
         match: "Umb.Section.Content",
+      },
+    ],
+  },
+  {
+    type: "workspaceView",
+    alias: "UMBFY.ContentGuard.WorkspaceView.Document.WhereUsed",
+    name: "Content Guard Where Used (Document)",
+    element: () => import("./components/where-used.element.js"),
+    weight: 50,
+    meta: {
+      label: "#contentGuard_whereUsed_title",
+      pathname: "where-used",
+      icon: "icon-link",
+    },
+    conditions: [
+      {
+        alias: UMB_WORKSPACE_CONDITION_ALIAS,
+        match: "Umb.Workspace.Document",
+      },
+    ],
+  },
+  {
+    type: "workspaceView",
+    alias: "UMBFY.ContentGuard.WorkspaceView.Media.WhereUsed",
+    name: "Content Guard Where Used (Media)",
+    element: () => import("./components/where-used.element.js"),
+    weight: 50,
+    meta: {
+      label: "#contentGuard_whereUsed_title",
+      pathname: "where-used",
+      icon: "icon-link",
+    },
+    conditions: [
+      {
+        alias: UMB_WORKSPACE_CONDITION_ALIAS,
+        match: "Umb.Workspace.Media",
       },
     ],
   },

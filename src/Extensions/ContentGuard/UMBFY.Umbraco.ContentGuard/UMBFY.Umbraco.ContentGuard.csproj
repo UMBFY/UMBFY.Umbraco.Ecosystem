@@ -10,7 +10,7 @@
     <FileVersion>0.1.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
-    <Authors>UMBFY</Authors>
+    <Authors>krishparmar;UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.ContentGuard</PackageId>
     <Title>UMBFY Content Guard for Umbraco</Title>
@@ -41,6 +41,7 @@
     <PackageReference Include="Umbraco.Cms.Core" />
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
+    <PackageReference Include="Umbraco.Cms.Api.Management" />
   </ItemGroup>
 
   <ItemGroup>

@@ -5,6 +5,7 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Notifications;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
@@ -35,6 +36,10 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IDependencyIndexStore, NPocoDependencyIndexStore>();
         builder.Services.AddSingleton<IDependencyIndexContentEnumerator, UmbracoDependencyIndexContentEnumerator>();
         builder.Services.AddSingleton<IDependencyIndex, DependencyIndex>();
+
+        builder.Services.AddSingleton<IWhereUsedAuthorizationService, WhereUsedAuthorizationService>();
+        builder.Services.AddSingleton<IWhereUsedSourceResolver, WhereUsedSourceResolver>();
+        builder.Services.AddSingleton<IWhereUsedService, WhereUsedService>();
 
         builder.AddNotificationAsyncHandler<ContentSavedNotification, ContentGuardContentSavedIndexHandler>();
         builder.AddNotificationAsyncHandler<MediaSavedNotification, ContentGuardMediaSavedIndexHandler>();

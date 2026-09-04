@@ -1,7 +1,9 @@
+using UMBFY.Umbraco.ContentGuard.Api;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentGuard.Tests;
@@ -39,6 +41,14 @@ public sealed class Umbraco18CompatibilityTests
         Assert.Contains(typeof(INestedContentScanner), typeof(BlockListScanner).GetInterfaces());
         Assert.Contains(typeof(INestedContentScanner), typeof(BlockGridScanner).GetInterfaces());
         Assert.Contains(typeof(INestedContentScanner), typeof(RichTextScanner).GetInterfaces());
+    }
+
+    [Fact]
+    public void WhereUsed_IsRegisteredInSharedComposer()
+    {
+        Assert.Contains(typeof(IWhereUsedService), typeof(WhereUsedService).GetInterfaces());
+        Assert.True(typeof(WhereUsedService).IsSealed);
+        Assert.True(typeof(WhereUsedController).IsSealed);
     }
 
     [Fact]

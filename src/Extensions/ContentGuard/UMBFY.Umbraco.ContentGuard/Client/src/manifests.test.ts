@@ -2,8 +2,28 @@ import { describe, expect, it } from "vitest";
 import { manifests } from "./manifests.js";
 
 describe("Content Guard manifests", () => {
-  it("registers the dashboard", () => {
-    expect(manifests.length).toBeGreaterThan(0);
-    expect(manifests[0].alias).toBe("UMBFY.ContentGuard.Dashboard");
+  it("registers dashboard, localization, and Where Used workspace views", () => {
+    expect(manifests.some((m) => m.alias === "UMBFY.ContentGuard.Dashboard")).toBe(true);
+    expect(manifests.some((m) => m.alias === "UMBFY.ContentGuard.Localization.En")).toBe(true);
+    expect(
+      manifests.some((m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Document.WhereUsed"),
+    ).toBe(true);
+    expect(
+      manifests.some((m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Media.WhereUsed"),
+    ).toBe(true);
+  });
+
+  it("binds Where Used views to document and media workspaces", () => {
+    const documentView = manifests.find(
+      (m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Document.WhereUsed",
+    );
+    const mediaView = manifests.find(
+      (m) => m.alias === "UMBFY.ContentGuard.WorkspaceView.Media.WhereUsed",
+    );
+
+    expect(documentView?.type).toBe("workspaceView");
+    expect(mediaView?.type).toBe("workspaceView");
+    expect(JSON.stringify(documentView?.conditions)).toContain("Umb.Workspace.Document");
+    expect(JSON.stringify(mediaView?.conditions)).toContain("Umb.Workspace.Media");
   });
 });
