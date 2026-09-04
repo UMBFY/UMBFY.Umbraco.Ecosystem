@@ -195,9 +195,23 @@ public sealed class ContentHealthServiceTests
     }
 
     [Fact]
-    public async Task HealthyEmpty_WhenNoFindings()
+    public async Task NeverBootstrappedEmpty_IsIndeterminate_NotHealthy()
     {
         var sut = CreateService(new InMemoryDependencyIndexStore());
+        var result = await sut.QueryAsync(ContentHealthQueryOptions.Create(0, 25), FakeUser.Instance);
+        Assert.Equal(ContentHealthStatus.Indeterminate, result.Status);
+        Assert.Equal(ContentHealthIndexStatus.Unhealthy, result.IndexStatus);
+        Assert.Empty(result.Items);
+    }
+
+    [Fact]
+    public async Task BootstrappedEmpty_WhenNoFindings_IsHealthy()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(
+            ContentGuardIndexConstants.MetaLastRebuildUtc,
+            DateTimeOffset.UtcNow.ToString("O"));
+        var sut = CreateService(store);
         var result = await sut.QueryAsync(ContentHealthQueryOptions.Create(0, 25), FakeUser.Instance);
         Assert.Equal(ContentHealthStatus.Healthy, result.Status);
         Assert.Equal(ContentHealthIndexStatus.Healthy, result.IndexStatus);

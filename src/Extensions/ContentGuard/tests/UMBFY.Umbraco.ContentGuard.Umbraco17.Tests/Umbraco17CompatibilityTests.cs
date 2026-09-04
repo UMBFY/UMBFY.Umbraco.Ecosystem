@@ -97,6 +97,14 @@ public sealed class Umbraco17CompatibilityTests
     }
 
     [Fact]
+    public void ContentCultureStateAccessor_BindsAgainstUmbraco17Runtime()
+    {
+        var accessor = new UmbracoContentCultureStateAccessor();
+        Assert.True(accessor.PublishedCulturesApiBound);
+        Assert.Contains(typeof(IContentCultureStateAccessor), typeof(UmbracoContentCultureStateAccessor).GetInterfaces());
+    }
+
+    [Fact]
     public void DependencyImpact_SharedAcrossChannels()
     {
         Assert.True(typeof(DependencyImpactService).IsSealed);

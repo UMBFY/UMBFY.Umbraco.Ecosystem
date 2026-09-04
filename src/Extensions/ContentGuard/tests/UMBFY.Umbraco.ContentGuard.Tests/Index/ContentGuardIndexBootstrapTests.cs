@@ -85,12 +85,12 @@ public sealed class ContentGuardIndexBootstrapTests
     }
 
     [Fact]
-    public async Task EmptyHealthyIndex_AllowsPublishGuard_BeforeContentExists()
+    public async Task EmptyNeverBootstrappedIndex_IsNotTrusted()
     {
         var store = new InMemoryDependencyIndexStore();
         var index = CreateIndex(store, new EmptyEnumerator(), new CountingSchemaInitializer());
         var diagnostics = await index.GetDiagnosticsAsync();
-        Assert.True(diagnostics.IsHealthy);
+        Assert.False(diagnostics.IsHealthy);
         Assert.Equal(0, diagnostics.EdgeCount);
     }
 
