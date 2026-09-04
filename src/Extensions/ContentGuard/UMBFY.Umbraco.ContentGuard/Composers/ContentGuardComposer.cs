@@ -1,10 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentGuard.Configuration;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Notifications;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.Policy;
+using UMBFY.Umbraco.ContentGuard.SafeDelete;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -19,7 +22,9 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services
             .AddOptions<ContentGuardOptions>()
             .Bind(builder.Config.GetSection(ContentGuardOptions.SectionName))
+            .ValidateDataAnnotations()
             .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<ContentGuardOptions>, ContentGuardOptionsValidator>();
 
         builder.Services.AddSingleton<IContentGuardModule, ContentGuardModule>();
 
@@ -41,10 +46,21 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IWhereUsedSourceResolver, WhereUsedSourceResolver>();
         builder.Services.AddSingleton<IWhereUsedService, WhereUsedService>();
 
+        builder.Services.AddSingleton<IContentGuardPolicyEvaluator, ContentGuardPolicyEvaluator>();
+        builder.Services.AddSingleton<ISafeDeleteImpactQuery, SafeDeleteImpactQuery>();
+        builder.Services.AddSingleton<ISafeDeleteConfirmationStore, MemorySafeDeleteConfirmationStore>();
+        builder.Services.AddSingleton<ISafeDeleteService, SafeDeleteService>();
+        builder.Services.AddSingleton<SafeDeleteLifecycleGuard>();
+
         builder.AddNotificationAsyncHandler<ContentSavedNotification, ContentGuardContentSavedIndexHandler>();
         builder.AddNotificationAsyncHandler<MediaSavedNotification, ContentGuardMediaSavedIndexHandler>();
         builder.AddNotificationAsyncHandler<ContentMovedToRecycleBinNotification, ContentGuardContentMovedToRecycleBinIndexHandler>();
         builder.AddNotificationAsyncHandler<ContentDeletedNotification, ContentGuardContentDeletedIndexHandler>();
         builder.AddNotificationAsyncHandler<MediaDeletedNotification, ContentGuardMediaDeletedIndexHandler>();
+
+        builder.AddNotificationAsyncHandler<ContentMovingToRecycleBinNotification, SafeDeleteContentMovingToRecycleBinHandler>();
+        builder.AddNotificationAsyncHandler<ContentDeletingNotification, SafeDeleteContentDeletingHandler>();
+        builder.AddNotificationAsyncHandler<MediaMovingToRecycleBinNotification, SafeDeleteMediaMovingToRecycleBinHandler>();
+        builder.AddNotificationAsyncHandler<MediaDeletingNotification, SafeDeleteMediaDeletingHandler>();
     }
 }

@@ -3,6 +3,8 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.Policy;
+using UMBFY.Umbraco.ContentGuard.SafeDelete;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Xunit;
 
@@ -49,6 +51,15 @@ public sealed class Umbraco18CompatibilityTests
         Assert.Contains(typeof(IWhereUsedService), typeof(WhereUsedService).GetInterfaces());
         Assert.True(typeof(WhereUsedService).IsSealed);
         Assert.True(typeof(WhereUsedController).IsSealed);
+    }
+
+    [Fact]
+    public void SafeDelete_IsRegisteredInSharedComposer()
+    {
+        Assert.Contains(typeof(ISafeDeleteService), typeof(SafeDeleteService).GetInterfaces());
+        Assert.Contains(typeof(IContentGuardPolicyEvaluator), typeof(ContentGuardPolicyEvaluator).GetInterfaces());
+        Assert.True(typeof(SafeDeleteService).IsSealed);
+        Assert.True(typeof(SafeDeleteController).IsSealed);
     }
 
     [Fact]
