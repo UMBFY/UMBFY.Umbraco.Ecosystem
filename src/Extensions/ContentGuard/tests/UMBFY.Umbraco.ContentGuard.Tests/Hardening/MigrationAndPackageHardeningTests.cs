@@ -57,6 +57,18 @@ public sealed class MigrationAndPackageHardeningTests
         Assert.DoesNotContain("<ProjectReference", csproj, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Composer_RegistersSchemaBootstrap()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            FindRepoRoot(),
+            "src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard/Composers/ContentGuardComposer.cs"));
+        Assert.Contains("IContentGuardIndexSchemaInitializer", source, StringComparison.Ordinal);
+        Assert.Contains("IContentGuardIndexBootstrap", source, StringComparison.Ordinal);
+        Assert.Contains("ContentGuardIndexBootstrapHandler", source, StringComparison.Ordinal);
+        Assert.Contains("UmbracoApplicationStartedNotification", source, StringComparison.Ordinal);
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

@@ -1,0 +1,186 @@
+using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
+using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
+using UMBFY.Umbraco.ContentGuard.Tests.Helpers;
+using Umbraco.Cms.Core;
+using Xunit;
+
+namespace UMBFY.Umbraco.ContentGuard.Tests.Index;
+
+public sealed class ContentGuardIndexBootstrapTests
+{
+    private static readonly Guid SourceA = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid TargetA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+
+    [Fact]
+    public async Task Bootstrap_ClearsInstallTimeIndexingFailure_AndRebuilds()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(ContentGuardIndexConstants.MetaLastError, "IndexingFailure");
+
+        var schema = new CountingSchemaInitializer();
+        var enumerator = new FixedEnumerator(Request(SourceA, TargetA));
+        var index = CreateIndex(store, enumerator, schema);
+        var bootstrap = new ContentGuardIndexBootstrap(
+            schema,
+            store,
+            index,
+            NullLogger<ContentGuardIndexBootstrap>.Instance);
+
+        await bootstrap.RunAsync();
+
+        Assert.True(schema.Calls >= 1);
+        var diagnostics = await store.GetDiagnosticsAsync();
+        Assert.True(diagnostics.IsHealthy);
+        Assert.Null(diagnostics.LastError);
+        Assert.NotNull(diagnostics.LastRebuildCompletedUtc);
+        Assert.Single(await index.GetDependenciesFromAsync(SourceA));
+    }
+
+    [Fact]
+    public async Task Bootstrap_ClearsStuckRebuildFlag_WhenNeverCompleted()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, "1");
+        await store.SetMetaAsync(ContentGuardIndexConstants.MetaLastError, "RebuildInterrupted");
+
+        var schema = new CountingSchemaInitializer();
+        var index = CreateIndex(store, new EmptyEnumerator(), schema);
+        var bootstrap = new ContentGuardIndexBootstrap(
+            schema,
+            store,
+            index,
+            NullLogger<ContentGuardIndexBootstrap>.Instance);
+
+        await bootstrap.RunAsync();
+
+        var diagnostics = await store.GetDiagnosticsAsync();
+        Assert.True(diagnostics.IsHealthy);
+        Assert.False(diagnostics.IsRebuilding);
+        Assert.Null(diagnostics.LastError);
+        Assert.NotNull(diagnostics.LastRebuildCompletedUtc);
+    }
+
+    [Fact]
+    public async Task Bootstrap_SkipsRebuild_WhenAlreadyCompleted()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(
+            ContentGuardIndexConstants.MetaLastRebuildUtc,
+            DateTimeOffset.UtcNow.ToString("O"));
+
+        var schema = new CountingSchemaInitializer();
+        var enumerator = new CountingEnumerator();
+        var index = CreateIndex(store, enumerator, schema);
+        var bootstrap = new ContentGuardIndexBootstrap(
+            schema,
+            store,
+            index,
+            NullLogger<ContentGuardIndexBootstrap>.Instance);
+
+        await bootstrap.RunAsync();
+
+        Assert.Equal(1, schema.Calls);
+        Assert.Equal(0, enumerator.Calls);
+    }
+
+    [Fact]
+    public async Task EmptyHealthyIndex_AllowsPublishGuard_BeforeContentExists()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        var index = CreateIndex(store, new EmptyEnumerator(), new CountingSchemaInitializer());
+        var diagnostics = await index.GetDiagnosticsAsync();
+        Assert.True(diagnostics.IsHealthy);
+        Assert.Equal(0, diagnostics.EdgeCount);
+    }
+
+    [Fact]
+    public async Task IndexOperations_EnsureSchemaFirst()
+    {
+        var schema = new CountingSchemaInitializer();
+        var index = CreateIndex(new InMemoryDependencyIndexStore(), new EmptyEnumerator(), schema);
+        await index.GetDiagnosticsAsync();
+        await index.IndexSourceAsync(Request(SourceA, TargetA));
+        Assert.True(schema.Calls >= 2);
+    }
+
+    private static DependencyIndex CreateIndex(
+        InMemoryDependencyIndexStore store,
+        IDependencyIndexContentEnumerator enumerator,
+        IContentGuardIndexSchemaInitializer schema)
+    {
+        var engine = new DependencyEngine(
+            [
+                new ContentPickerScanner(),
+                new MultiNodeTreePickerScanner(),
+                new MultiUrlPickerScanner(),
+                new MediaPickerScanner(),
+                new BlockListScanner(),
+                new BlockGridScanner(),
+                new RichTextScanner(),
+            ],
+            new TestElementPropertySchema(),
+            NullLogger<DependencyEngine>.Instance);
+
+        return new DependencyIndex(
+            engine,
+            store,
+            enumerator,
+            NullLogger<DependencyIndex>.Instance,
+            schemaInitializer: schema);
+    }
+
+    private static DependencyScanRequest Request(Guid source, Guid target) =>
+        new(
+            source,
+            [
+                new DependencyScanProperty(
+                    "cta",
+                    Constants.PropertyEditors.Aliases.ContentPicker,
+                    [new DependencyScanValue(null, target.ToString("D"))]),
+            ]);
+
+    private sealed class CountingSchemaInitializer : IContentGuardIndexSchemaInitializer
+    {
+        public int Calls { get; private set; }
+
+        public Task EnsureAsync(CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class EmptyEnumerator : IDependencyIndexContentEnumerator
+    {
+        public async IAsyncEnumerable<DependencyScanRequest> EnumerateAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
+
+    private sealed class CountingEnumerator : IDependencyIndexContentEnumerator
+    {
+        public int Calls { get; private set; }
+
+        public async IAsyncEnumerable<DependencyScanRequest> EnumerateAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
+
+    private sealed class FixedEnumerator(DependencyScanRequest request) : IDependencyIndexContentEnumerator
+    {
+        public async IAsyncEnumerable<DependencyScanRequest> EnumerateAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            yield return request;
+        }
+    }
+}

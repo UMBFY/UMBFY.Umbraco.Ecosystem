@@ -20,3 +20,7 @@ All notable changes to UMBFY Content Guard will be documented in this file.
 ### Changed
 
 - Package README, NuGet metadata, and `umbraco-marketplace.json` updated for nuget.org and Umbraco Marketplace listing copy.
+
+### Fixed
+
+- Fresh installs no longer report Dependency Index as Unavailable or block Publish Guard when index tables were missing or never rebuilt. Schema is ensured at runtime, install-time index errors are cleared, and an initial rebuild runs after startup.
