@@ -23,6 +23,7 @@ import { fetchWhereUsed } from "../api/where-used.api.js";
 import { resolveEditorDisplayName } from "../ui/display-name.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
 import "../ui/umbfy-package-header.element.js";
+import "../ui/umbfy-feature-shell.element.js";
 import "../ui/umbfy-status-badge.element.js";
 import "../ui/umbfy-empty-state.element.js";
 import "../ui/umbfy-relationship-row.element.js";
@@ -195,16 +196,15 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
 
   override render() {
     return html`
-      <div class="root">
+      <umbfy-feature-shell>
         <umbfy-package-header
           mode="page"
           .title=${this.localize.term("contentGuard_brand_packageName")}
           .feature=${this.localize.term("contentGuard_whereUsed_title")}
           .subtitle=${this.localize.term("contentGuard_whereUsed_intro")}
-          show-attribution
         ></umbfy-package-header>
         ${this.#renderBody()}
-      </div>
+      </umbfy-feature-shell>
     `;
   }
 
@@ -361,11 +361,6 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
       padding: var(--uui-size-layout-1);
     }
 
-    .root {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-4);
-    }
 
     h2 {
       margin: 0;

@@ -134,13 +134,24 @@ public sealed class DependencyEngine : IDependencyEngine
                 if (value is null)
                     continue;
 
-                var editorAlias = _elementPropertySchema.GetPropertyEditorAlias(element.ContentTypeAlias, alias);
+                var editorAlias =
+                    (element.PropertyEditorAliases.TryGetValue(alias, out var embeddedEditor)
+                     && !string.IsNullOrWhiteSpace(embeddedEditor)
+                        ? embeddedEditor
+                        : null)
+                    ?? _elementPropertySchema.GetPropertyEditorAlias(element.ContentTypeAlias, alias);
                 if (editorAlias is null)
                     continue;
 
                 var path = element.Path.Append(alias);
+                // Keep the root content property alias on the edge so Where Used / Impact
+                // resolve the editor-facing property name (e.g. Main Content), while the
+                // nested field remains visible in the dependency path.
+                var rootPropertyAlias = element.Path.Segments.Length > 0
+                    ? element.Path.Segments[0].Alias
+                    : alias;
                 var ctx = new PropertyScanContext(
-                    contentKey, alias, editorAlias, value, culture, null, path);
+                    contentKey, rootPropertyAlias, editorAlias, value, culture, null, path);
 
                 ScanProperty(ctx, state, depth);
             }
