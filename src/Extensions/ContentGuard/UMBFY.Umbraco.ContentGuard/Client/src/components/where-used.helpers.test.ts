@@ -23,6 +23,16 @@ function buildEditPath(kind: "content" | "media", unique: string): string {
     : `/section/content/workspace/document/edit/${unique}`;
 }
 
+function resolveTargetKind(entityType: string | undefined): "content" | "media" | undefined {
+  if (entityType === "media") {
+    return "media";
+  }
+  if (entityType === "document") {
+    return "content";
+  }
+  return undefined;
+}
+
 describe("Where Used UI helpers", () => {
   it("maps published states to badge colors", () => {
     expect(stateColor("Published")).toBe("positive");
@@ -35,5 +45,11 @@ describe("Where Used UI helpers", () => {
     const key = "11111111-1111-1111-1111-111111111111";
     expect(buildEditPath("content", key)).toContain("/document/edit/");
     expect(buildEditPath("media", key)).toContain("/media/edit/");
+  });
+
+  it("resolves target kind before requesting Where Used", () => {
+    expect(resolveTargetKind("document")).toBe("content");
+    expect(resolveTargetKind("media")).toBe("media");
+    expect(resolveTargetKind(undefined)).toBeUndefined();
   });
 });
