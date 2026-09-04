@@ -221,12 +221,21 @@ public sealed class ContentHealthServiceTests
     [Fact]
     public async Task RebuildState_IsExplicit()
     {
+        var sut = CreateService(new RebuildDiagnosticsIndex());
+        var result = await sut.QueryAsync(ContentHealthQueryOptions.Create(0, 25), FakeUser.Instance);
+        Assert.Equal(ContentHealthStatus.Indeterminate, result.Status);
+        Assert.Equal(ContentHealthIndexStatus.Rebuilding, result.IndexStatus);
+    }
+
+    [Fact]
+    public async Task StaleRebuildFlag_AfterRestart_IsUnhealthyNotRebuildingForever()
+    {
         var store = new InMemoryDependencyIndexStore();
         await store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, "1");
         var sut = CreateService(store);
         var result = await sut.QueryAsync(ContentHealthQueryOptions.Create(0, 25), FakeUser.Instance);
         Assert.Equal(ContentHealthStatus.Indeterminate, result.Status);
-        Assert.Equal(ContentHealthIndexStatus.Rebuilding, result.IndexStatus);
+        Assert.Equal(ContentHealthIndexStatus.Unhealthy, result.IndexStatus);
     }
 
     [Fact]
@@ -494,6 +503,68 @@ public sealed class ContentHealthServiceTests
 
         public Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("index down");
+    }
+
+    private sealed class RebuildDiagnosticsIndex : IDependencyIndex
+    {
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromAsync(
+            Guid sourceKey, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependenciesFromManyAsync(
+            IReadOnlyCollection<Guid> sourceKeys, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfAsync(
+            Guid targetKey, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        public Task<IReadOnlyList<IndexedDependencyEdge>> GetDependentsOfManyAsync(
+            IReadOnlyCollection<Guid> targetKeys, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<IndexedDependencyEdge>>([]);
+
+        public Task<PagedDependencyEdges> GetDependentsOfPagedAsync(
+            Guid targetKey, int skip, int take, IReadOnlyCollection<Guid>? sourceKeys = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PagedDependencyEdges { Items = [], Total = 0, Skip = skip, Take = take });
+
+        public Task<IReadOnlyList<Guid>> GetDistinctDependentSourceKeysAsync(
+            Guid targetKey, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
+
+        public Task<PagedDependencyEdges> GetAllEdgesPagedAsync(
+            int skip, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PagedDependencyEdges { Items = [], Total = 0, Skip = skip, Take = take });
+
+        public Task<DependencyIndexUpdateResult> IndexSourceAsync(
+            IContentBase content, CancellationToken cancellationToken = default) =>
+            Task.FromResult(DependencyIndexUpdateResult.Success(0));
+
+        public Task<DependencyIndexUpdateResult> IndexSourceAsync(
+            DependencyScanRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(DependencyIndexUpdateResult.Success(0));
+
+        public Task<DependencyIndexUpdateResult> ReplaceSourceDependenciesAsync(
+            Guid sourceKey, IReadOnlyList<IndexedDependencyEdge> edges,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(DependencyIndexUpdateResult.Success(0));
+
+        public Task RemoveSourceAsync(Guid sourceKey, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task<DependencyIndexRebuildResult> RebuildAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new DependencyIndexDiagnostics
+            {
+                EdgeCount = 0,
+                SourceCount = 0,
+                SchemaVersion = ContentGuardIndexConstants.SchemaVersion,
+                IsHealthy = false,
+                IsRebuilding = true,
+                LastError = null,
+            });
     }
 
     private sealed class TestOptionsMonitor(ContentGuardOptions current) : IOptionsMonitor<ContentGuardOptions>
