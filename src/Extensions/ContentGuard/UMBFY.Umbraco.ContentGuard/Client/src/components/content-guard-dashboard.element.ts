@@ -13,7 +13,6 @@ import type {
   ContentHealthIndexStatus,
   ContentHealthItemDto,
   ContentHealthResponseDto,
-  ContentHealthSummaryDto,
 } from "../api/content-health.api.js";
 import { fetchContentHealth } from "../api/content-health.api.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
@@ -23,6 +22,7 @@ import "../ui/umbfy-feature-shell.element.js";
 import "../ui/umbfy-status-alert.element.js";
 import "../ui/umbfy-summary-card.element.js";
 import "../ui/umbfy-status-badge.element.js";
+import "../ui/umbfy-health-metric.element.js";
 import "../ui/umbfy-filter-bar.element.js";
 import "../ui/umbfy-filter-select.element.js";
 import "../ui/umbfy-empty-state.element.js";
@@ -205,16 +205,21 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     const response = this._response;
     return html`
       ${this.#renderAlert(response)}
-      ${this.#renderSummary(response.summary)}
+      ${this.#renderSummary(response)}
       ${this.#renderIndexStatus(response.indexStatus)}
       ${this.#renderFilters()}
       ${response.items.length === 0
         ? this.#renderEmpty(response)
         : html`
-            <div class="list">
-              ${response.items.map((item) => this.#renderItem(item))}
-            </div>
-            ${this.#renderPagination(response)}
+            <section class="findings" aria-label=${this.localize.term("contentGuard_health_findingsTitle")}>
+              <h3 class="section-title">
+                ${this.localize.term("contentGuard_health_findingsTitle")}
+              </h3>
+              <div class="list">
+                ${response.items.map((item) => this.#renderItem(item))}
+              </div>
+              ${this.#renderPagination(response)}
+            </section>
           `}
       ${this.#renderHelp()}
     `;
@@ -258,74 +263,123 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     ></umbfy-status-alert>`;
   }
 
-  #renderSummary(summary: ContentHealthSummaryDto) {
-    if (summary.visibleIssueCount === 0 && !summary.hasRestrictedFindings) {
+  #renderSummary(response: ContentHealthResponseDto) {
+    // Healthy / indeterminate: avoid a wall of definitive zero metrics.
+    if (response.status === "healthy" || response.status === "indeterminate") {
       return nothing;
     }
+
+    if (
+      response.status === "restrictedOnly" &&
+      response.summary.visibleIssueCount === 0
+    ) {
+      return nothing;
+    }
+
+    const summary = response.summary;
+    const cultureIssues =
+      summary.targetCultureMissingCount +
+      summary.targetCultureUnpublishedCount +
+      summary.cultureFallbackUnavailableCount;
 
     const primary = [
       {
         label: this.localize.term("contentGuard_health_visibleCount"),
         value: summary.visibleIssueCount,
-        always: true,
-      },
-      {
-        label: this.localize.term("contentGuard_health_codeMissing"),
-        value: summary.missingTargetCount,
+        tone: summary.visibleIssueCount > 0 ? ("warning" as const) : ("default" as const),
       },
       {
         label: this.localize.term("contentGuard_health_codeTrashed"),
         value: summary.trashedTargetCount,
+        tone: summary.trashedTargetCount > 0 ? ("warning" as const) : ("muted" as const),
+      },
+      {
+        label: this.localize.term("contentGuard_health_codeMissing"),
+        value: summary.missingTargetCount,
+        tone: summary.missingTargetCount > 0 ? ("danger" as const) : ("muted" as const),
       },
       {
         label: this.localize.term("contentGuard_health_codeUnpublished"),
         value: summary.unpublishedTargetCount,
+        tone: summary.unpublishedTargetCount > 0 ? ("warning" as const) : ("muted" as const),
       },
-      {
-        label: this.localize.term("contentGuard_health_codeMedia"),
-        value: summary.unavailableMediaCount,
-      },
-    ].filter((m) => m.always || m.value > 0);
+    ];
 
     const secondary = [
       {
+        label: this.localize.term("contentGuard_health_codeMedia"),
+        value: summary.unavailableMediaCount,
+        tone: summary.unavailableMediaCount > 0 ? ("danger" as const) : ("muted" as const),
+      },
+      {
+        label: this.localize.term("contentGuard_health_codeCultureIssues"),
+        value: cultureIssues,
+        tone: cultureIssues > 0 ? ("warning" as const) : ("muted" as const),
+      },
+      {
         label: this.localize.term("contentGuard_health_codeUnresolvable"),
         value: summary.unresolvableDependencyCount,
-      },
-      {
-        label: this.localize.term("contentGuard_health_codeCultureMissing"),
-        value: summary.targetCultureMissingCount,
-      },
-      {
-        label: this.localize.term("contentGuard_health_codeCultureUnpublished"),
-        value: summary.targetCultureUnpublishedCount,
-      },
-      {
-        label: this.localize.term("contentGuard_health_codeCultureFallback"),
-        value: summary.cultureFallbackUnavailableCount,
+        tone:
+          summary.unresolvableDependencyCount > 0
+            ? ("danger" as const)
+            : ("muted" as const),
       },
     ].filter((m) => m.value > 0);
 
+    const cultureBreakdown =
+      cultureIssues > 0
+        ? [
+            {
+              label: this.localize.term("contentGuard_health_codeCultureMissing"),
+              value: summary.targetCultureMissingCount,
+            },
+            {
+              label: this.localize.term("contentGuard_health_codeCultureUnpublished"),
+              value: summary.targetCultureUnpublishedCount,
+            },
+            {
+              label: this.localize.term("contentGuard_health_codeCultureFallback"),
+              value: summary.cultureFallbackUnavailableCount,
+            },
+          ].filter((m) => m.value > 0)
+        : [];
+
     return html`
       <umbfy-summary-card .headline=${this.localize.term("contentGuard_health_summaryTitle")}>
-        <div class="metrics">
+        <div class="metric-grid">
           ${primary.map(
-              (m) => html`
-                <div class="metric">
-                  <span class="metric-value">${m.value}</span>
-                  <span class="metric-label">${m.label}</span>
-                </div>
-              `,
-            )}
+            (m) => html`
+              <umbfy-health-metric
+                .label=${m.label}
+                .value=${m.value}
+                .tone=${m.tone}
+              ></umbfy-health-metric>
+            `,
+          )}
         </div>
         ${secondary.length
           ? html`
-              <div class="secondary">
+              <div class="metric-grid metric-grid--secondary">
+                ${secondary.map(
+                  (m) => html`
+                    <umbfy-health-metric
+                      .label=${m.label}
+                      .value=${m.value}
+                      .tone=${m.tone}
+                    ></umbfy-health-metric>
+                  `,
+                )}
+              </div>
+            `
+          : nothing}
+        ${cultureBreakdown.length
+          ? html`
+              <div class="culture-breakdown">
                 <span class="secondary-label"
                   >${this.localize.term("contentGuard_health_moreDetails")}</span
                 >
-                <div class="metrics metrics--compact">
-                  ${secondary.map(
+                <div class="breakdown-chips">
+                  ${cultureBreakdown.map(
                     (m) => html`
                       <umbfy-status-badge
                         .label=${`${m.label}: ${m.value}`}
@@ -348,18 +402,20 @@ export class ContentGuardDashboardElement extends UmbLitElement {
 
   #renderIndexStatus(status: ContentHealthIndexStatus) {
     return html`
-      <div class="index-status" role="group" aria-label=${this.localize.term("contentGuard_health_indexTitle")}>
-        <span class="index-label">${this.localize.term("contentGuard_health_indexTitle")}</span>
-        <umbfy-status-badge
-          .label=${this.#indexLabel(status)}
-          .color=${this.#indexBadgeColor(status)}
-        ></umbfy-status-badge>
-      </div>
+      <umbfy-summary-card .headline=${this.localize.term("contentGuard_health_indexTitle")}>
+        <div class="index-status">
+          <umbfy-status-badge
+            .label=${this.#indexLabel(status)}
+            .color=${this.#indexBadgeColor(status)}
+          ></umbfy-status-badge>
+        </div>
+      </umbfy-summary-card>
     `;
   }
 
   #renderFilters() {
     return html`
+      <umbfy-summary-card .headline=${this.localize.term("contentGuard_health_filtersTitle")}>
       <umbfy-filter-bar>
         <umbfy-filter-select
           label=${this.localize.term("contentGuard_health_filterFinding")}
@@ -445,6 +501,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
           >${this.localize.term("contentGuard_health_resetFilters")}</uui-button
         >
       </umbfy-filter-bar>
+      </umbfy-summary-card>
     `;
   }
 
@@ -642,42 +699,38 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       gap: var(--uui-size-space-3);
     }
 
-    .metrics {
+    .section-title {
+      margin: 0 0 var(--uui-size-space-3);
+      font-size: var(--uui-type-h5-size, 1.1rem);
+      font-weight: 600;
+      color: var(--uui-color-text);
+    }
+
+    .findings {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
       gap: var(--uui-size-space-3);
     }
 
-    .metrics--compact {
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      gap: var(--uui-size-space-3);
+    }
+
+    .metric-grid--secondary {
+      margin-top: var(--uui-size-space-1);
+    }
+
+    .culture-breakdown {
+      display: flex;
+      flex-direction: column;
       gap: var(--uui-size-space-2);
     }
 
-    .metric {
+    .breakdown-chips {
       display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-1);
-      min-width: 6.5rem;
-      padding: var(--uui-size-space-3);
-      border: 1px solid var(--uui-color-border);
-      border-radius: var(--uui-border-radius);
-      background: var(--uui-color-surface);
-    }
-
-    .metric-value {
-      font-size: var(--uui-type-h4-size, 1.25rem);
-      font-weight: 600;
-      color: var(--uui-color-text);
-      line-height: 1.1;
-    }
-
-    .metric-label {
-      font-size: var(--uui-type-small-size);
-      color: var(--uui-color-text-alt);
-    }
-
-    .secondary {
-      display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
       gap: var(--uui-size-space-2);
     }
 
@@ -698,11 +751,6 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       align-items: center;
       gap: var(--uui-size-space-3);
       flex-wrap: wrap;
-    }
-
-    .index-label {
-      font-weight: 600;
-      color: var(--uui-color-text);
     }
 
     .culture-field {

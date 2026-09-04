@@ -17,6 +17,7 @@ describe("Content Health UI hardening", () => {
     expect(health).toContain("umbfy-package-header");
     expect(health).toContain("umbfy-status-alert");
     expect(health).toContain("umbfy-summary-card");
+    expect(health).toContain("umbfy-health-metric");
     expect(health).toContain("umbfy-filter-bar");
     expect(health).toContain("umbfy-filter-select");
     expect(health).toContain("umbfy-relationship-row");
@@ -35,10 +36,35 @@ describe("Content Health UI hardening", () => {
     expect(health).not.toMatch(/Everything is healthy/);
   });
 
-  it("separates dependency index health from finding counts", () => {
+  it("uses metric cards instead of a plain bullet summary list", () => {
+    expect(health).toContain("umbfy-health-metric");
+    expect(health).toContain("metric-grid");
+    expect(health).toContain("contentGuard_health_visibleCount");
+    expect(health).toContain("contentGuard_health_codeTrashed");
+    expect(health).toContain("contentGuard_health_codeMissing");
+    expect(health).toContain("contentGuard_health_codeUnpublished");
+    expect(health).toContain("contentGuard_health_codeCultureIssues");
+    expect(health).not.toContain("<ul class=\"counts\">");
+    expect(health).not.toContain("<ul class=\"summary\">");
+    expect(health).not.toMatch(/Missing targets:/);
+  });
+
+  it("hides definitive zero metrics for healthy and indeterminate states", () => {
+    expect(health).toContain('response.status === "healthy" || response.status === "indeterminate"');
+    expect(health).toContain("return nothing");
+  });
+
+  it("groups culture findings and separates dependency index status", () => {
+    expect(health).toContain("contentGuard_health_codeCultureIssues");
+    expect(health).toContain("targetCultureMissingCount");
+    expect(health).toContain("culture-breakdown");
     expect(health).toContain("contentGuard_health_indexTitle");
     expect(health).toContain("#renderIndexStatus");
-    expect(health).not.toContain("<ul class=\"counts\">");
+  });
+
+  it("keeps filters in a dedicated toolbar card", () => {
+    expect(health).toContain("contentGuard_health_filtersTitle");
+    expect(health).toContain("umbfy-filter-bar");
   });
 
   it("uses friendly finding labels instead of raw enum names in the UI", () => {
@@ -46,6 +72,7 @@ describe("Content Health UI hardening", () => {
     expect(health).toContain("contentGuard_health_findingTrashedTarget");
     expect(health).not.toMatch(/<span>\$\{item\.findingCode\}<\/span>/);
     expect(health).not.toContain("<option value=\"TrashedTarget\">TrashedTarget</option>");
+    expect(health).not.toMatch(/\$\{item\.findingCode\}/);
   });
 
   it("keeps Open source/target authorization-gated and associated with rows", () => {
@@ -70,6 +97,10 @@ describe("Content Health UI hardening", () => {
       "health_alertRestrictedTitle",
       "health_alertIndeterminateTitle",
       "health_indexTitle",
+      "health_summaryTitle",
+      "health_filtersTitle",
+      "health_findingsTitle",
+      "health_codeCultureIssues",
       "health_findingMissingTarget",
       "health_findingTrashedTarget",
       "health_resetFilters",
