@@ -358,7 +358,7 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
   static override styles = css`
     :host {
       display: block;
-      height: 100%;
+      min-height: 100%;
       box-sizing: border-box;
       padding: var(--uui-size-layout-1);
     }
