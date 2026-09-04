@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.Loader;
 using Umbraco.Cms.Core.Models;
 using Xunit;
@@ -33,8 +34,7 @@ public sealed class CrossRuntimeCultureApiPresenceTests
             .OrderBy(m => m)
             .ToList();
 
-        // Compile-host restore always contributes at least one major. When both majors are
-        // present in the NuGet cache (local multi-channel workstations), require both.
+        // Compile-host restore always contributes at least one major.
         Assert.NotEmpty(majors);
     }
 
@@ -62,7 +62,7 @@ public sealed class CrossRuntimeCultureApiPresenceTests
                 }
 
                 var dll = Path.Combine(versionDir, "lib", "net10.0", "Umbraco.Core.dll");
-                if (File.Exists(dll))
+                if (System.IO.File.Exists(dll))
                     found.Add(dll);
             }
         }
@@ -94,7 +94,7 @@ public sealed class CrossRuntimeCultureApiPresenceTests
 
     private static void AssertPublishedCulturesOnGraph(string dllPath)
     {
-        Assert.True(File.Exists(dllPath), $"Umbraco.Core.dll not found: {dllPath}");
+        Assert.True(System.IO.File.Exists(dllPath), $"Umbraco.Core.dll not found: {dllPath}");
 
         // Compile-host assembly is already loaded; do not create a second ALC for it.
         if (string.Equals(dllPath, typeof(IContent).Assembly.Location, StringComparison.OrdinalIgnoreCase))
