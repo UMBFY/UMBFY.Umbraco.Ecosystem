@@ -135,8 +135,9 @@ public sealed class WhereUsedService : IWhereUsedService
             authorizedEdges = page.Items;
         }
 
+        var multiProps = BuildMultiValuePropertySet(authorizedEdges);
         var items = authorizedEdges
-            .Select(edge => ToItem(edge, metadata))
+            .Select(edge => ToItem(edge, metadata, multiProps))
             .OrderBy(i => i.SourceName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(i => i.Culture ?? string.Empty, StringComparer.Ordinal)
             .ThenBy(i => i.PropertyAlias, StringComparer.Ordinal)
@@ -162,7 +163,8 @@ public sealed class WhereUsedService : IWhereUsedService
 
     private static WhereUsedItem ToItem(
         IndexedDependencyEdge edge,
-        IReadOnlyDictionary<Guid, WhereUsedSourceMetadata> metadata)
+        IReadOnlyDictionary<Guid, WhereUsedSourceMetadata> metadata,
+        IReadOnlySet<(Guid SourceKey, string PropertyAlias)> multiProps)
     {
         metadata.TryGetValue(edge.SourceKey, out var meta);
         var state = meta?.State ?? WhereUsedSourceState.Missing;
@@ -177,6 +179,7 @@ public sealed class WhereUsedService : IWhereUsedService
             propertyName = label;
         }
 
+        var isMulti = multiProps.Contains((edge.SourceKey, edge.SourcePropertyAlias));
         return new WhereUsedItem(
             edge.SourceKey,
             name,
@@ -185,7 +188,10 @@ public sealed class WhereUsedService : IWhereUsedService
             edge.SourcePropertyAlias,
             propertyName,
             edge.Path,
-            DependencyPathDisplayFormatter.Format(edge.Path),
+            DependencyPathDisplayFormatter.Format(
+                edge.Path,
+                edge.SourcePropertyAlias,
+                includeCollectionOrdinals: isMulti),
             edge.DependencyType,
             edge.Culture,
             edge.Segment,
@@ -194,6 +200,19 @@ public sealed class WhereUsedService : IWhereUsedService
                     or WhereUsedSourceState.Draft
                     or WhereUsedSourceState.Trashed)
                 && !string.IsNullOrEmpty(name));
+    }
+
+    private static HashSet<(Guid SourceKey, string PropertyAlias)> BuildMultiValuePropertySet(
+        IReadOnlyList<IndexedDependencyEdge> edges)
+    {
+        var result = new HashSet<(Guid, string)>();
+        foreach (var group in edges.GroupBy(e => (e.SourceKey, e.SourcePropertyAlias)))
+        {
+            if (DependencyPathDisplayFormatter.IsMultiValueCollection(group.Select(e => e.Path)))
+                result.Add(group.Key);
+        }
+
+        return result;
     }
 
     private static WhereUsedSourceKind MapKind(DependencyTargetKind kind) =>

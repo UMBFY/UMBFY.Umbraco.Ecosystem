@@ -24,6 +24,8 @@ import type {
 } from "../api/impact.api.js";
 import { fetchDependencyImpact } from "../api/impact.api.js";
 import { resolveEditorDisplayName } from "../ui/display-name.js";
+import { resolveReferenceLabel } from "../ui/path-display.js";
+import "../ui/umbfy-package-header.element.js";
 import "../ui/umbfy-filter-bar.element.js";
 import "../ui/umbfy-filter-select.element.js";
 import "../ui/umbfy-status-badge.element.js";
@@ -290,19 +292,16 @@ export class ContentGuardImpactElement extends UmbLitElement {
   }
 
   override render() {
-    const rootName = resolveEditorDisplayName(
-      [this._response?.rootName],
-      this.localize.term("contentGuard_displayName_thisItem"),
-    );
-
     return html`
       <div class="root">
-        <h2>${this.localize.term("contentGuard_impact_title")}</h2>
-        <p class="intro">${this.localize.term("contentGuard_impact_intro")}</p>
-        ${this._response?.rootName
-          ? html`<p class="root-name">${rootName}</p>`
-          : nothing}
-        ${this.#renderFilters()}
+        <umbfy-package-header
+          mode="page"
+          .title=${this.localize.term("contentGuard_brand_packageName")}
+          .feature=${this.localize.term("contentGuard_impact_title")}
+          .subtitle=${this.localize.term("contentGuard_impact_intro")}
+          show-attribution
+        ></umbfy-package-header>
+        ${!this._response ? this.#renderFilters() : nothing}
         ${this.#renderBody()}
       </div>
     `;
@@ -443,6 +442,7 @@ export class ContentGuardImpactElement extends UmbLitElement {
           </uui-box>`
         : nothing}
       ${this.#renderSummary(this._response)}
+      ${this.#renderFilters()}
       ${this._response.visibleTotal === 0
         ? this.#renderEmpty(this._response)
         : html`
@@ -538,6 +538,7 @@ export class ContentGuardImpactElement extends UmbLitElement {
       ? `${item.propertyName} (${item.propertyAlias})`
       : item.propertyAlias;
 
+    const reference = resolveReferenceLabel(item.dependencyPathDisplay);
     const meta = [
       {
         label: this.localize.term("contentGuard_impact_dependencyType"),
@@ -548,6 +549,12 @@ export class ContentGuardImpactElement extends UmbLitElement {
       meta.push({
         label: this.localize.term("contentGuard_impact_property"),
         value: propertyLabel,
+      });
+    }
+    if (reference) {
+      meta.push({
+        label: this.localize.term("contentGuard_impact_reference"),
+        value: reference,
       });
     }
     if (item.culture) {
@@ -566,7 +573,7 @@ export class ContentGuardImpactElement extends UmbLitElement {
     return html`
       <umbfy-relationship-row
         .name=${displayName}
-        .path=${item.dependencyPathDisplay || item.dependencyPath || ""}
+        .path=${""}
         .openLabel=${this.localize.term("contentGuard_impact_open")}
         .canOpen=${canNavigate}
         .badges=${[
