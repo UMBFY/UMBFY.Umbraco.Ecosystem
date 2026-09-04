@@ -121,4 +121,59 @@ export const manifests: Array<UmbExtensionManifest> = [
       },
     ],
   },
+  {
+    type: "modal",
+    alias: "UMBFY.ContentGuard.Modal.PublishGuardConfirm",
+    name: "Content Guard Publish Guard Confirm Modal",
+    element: () => import("./modals/publish-guard-confirm.modal.element.js"),
+  },
+  {
+    type: "entityAction",
+    kind: "contentPublish",
+    alias: "UMBFY.ContentGuard.EntityAction.Document.PublishGuard",
+    name: "Content Guard Publish Guard Document Publish",
+    api: () => import("./actions/publish-guard-publish.action.js"),
+    weight: 600,
+    forEntityTypes: [UMB_DOCUMENT_ENTITY_TYPE],
+    overwrites: "Umb.EntityAction.Document.Publish",
+    meta: {
+      icon: "icon-globe",
+      label: "#actions_publish",
+      additionalOptions: true,
+      detailRepositoryAlias: "Umb.Repository.Document.Detail",
+      publishingRepositoryAlias: "Umb.Repository.Document.Publishing",
+    },
+    conditions: [
+      {
+        alias: "Umb.Condition.UserPermission.Document",
+        allOf: ["Umb.Document.Publish"],
+      },
+      {
+        alias: UMB_ENTITY_IS_NOT_TRASHED_CONDITION_ALIAS,
+      },
+    ],
+  },
+  {
+    type: "workspaceAction",
+    kind: "default",
+    alias: "UMBFY.ContentGuard.WorkspaceAction.Document.SaveAndPublish",
+    name: "Content Guard Publish Guard Save And Publish",
+    weight: 70,
+    api: () => import("./actions/publish-guard-save-and-publish.action.js"),
+    overwrites: "Umb.WorkspaceAction.Document.SaveAndPublish",
+    meta: {
+      label: "#buttons_saveAndPublish",
+      look: "primary",
+      color: "positive",
+    },
+    conditions: [
+      {
+        alias: UMB_WORKSPACE_CONDITION_ALIAS,
+        match: "Umb.Workspace.Document",
+      },
+      {
+        alias: UMB_ENTITY_IS_NOT_TRASHED_CONDITION_ALIAS,
+      },
+    ],
+  },
 ];

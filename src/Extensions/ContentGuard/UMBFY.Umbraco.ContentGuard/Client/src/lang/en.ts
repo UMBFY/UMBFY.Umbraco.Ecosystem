@@ -40,5 +40,21 @@ export default {
       "Cannot verify safety — the dependency index is unavailable or unhealthy.",
     safeDelete_dashboardHint:
       "Safe Delete guards trash and permanent delete using the dependency index.",
+    publishGuard_title: "Publish Guard",
+    publishGuard_summary: "Review dependency findings before publishing “%0%”.",
+    publishGuard_loading: "Checking publish dependencies…",
+    publishGuard_error: "Unable to evaluate Publish Guard findings.",
+    publishGuard_confirm: "Continue publishing",
+    publishGuard_visibleCount: "Visible findings: %0%",
+    publishGuard_restricted:
+      "Additional findings exist that you are not permitted to view. They still affect publish policy.",
+    publishGuard_decisionSafe: "Safe to publish — no invalid dependencies.",
+    publishGuard_decisionWarning: "Warning — invalid dependencies were found.",
+    publishGuard_decisionConfirm: "Confirmation required before publishing.",
+    publishGuard_decisionBlocked: "Blocked — this item cannot be published with invalid dependencies.",
+    publishGuard_decisionIndeterminate:
+      "Cannot verify safety — the dependency index is unavailable or unhealthy.",
+    publishGuard_dashboardHint:
+      "Publish Guard validates outbound dependencies before content is published.",
   },
 };

@@ -38,4 +38,18 @@ describe("Content Guard manifests", () => {
       manifests.some((m) => m.alias === "UMBFY.ContentGuard.EntityAction.Media.SafeDeleteTrash"),
     ).toBe(true);
   });
+
+  it("registers Publish Guard modal and publish actions", () => {
+    expect(
+      manifests.some((m) => m.alias === "UMBFY.ContentGuard.Modal.PublishGuardConfirm"),
+    ).toBe(true);
+    expect(
+      manifests.some((m) => m.alias === "UMBFY.ContentGuard.EntityAction.Document.PublishGuard"),
+    ).toBe(true);
+    expect(
+      manifests.some(
+        (m) => m.alias === "UMBFY.ContentGuard.WorkspaceAction.Document.SaveAndPublish",
+      ),
+    ).toBe(true);
+  });
 });

@@ -21,6 +21,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
         <p>${this.localize.term("contentGuard_whereUsed_dashboardReady")}</p>
         <p>${this.localize.term("contentGuard_whereUsed_dashboardWhereUsedHint")}</p>
         <p>${this.localize.term("contentGuard_safeDelete_dashboardHint")}</p>
+        <p>${this.localize.term("contentGuard_publishGuard_dashboardHint")}</p>
       </uui-box>
     `;
   }
