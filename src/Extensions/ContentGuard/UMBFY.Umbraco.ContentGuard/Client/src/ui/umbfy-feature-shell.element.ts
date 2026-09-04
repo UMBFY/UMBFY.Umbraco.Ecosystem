@@ -4,7 +4,8 @@ import "./umbfy-feature-footer.element.js";
 
 /**
  * Feature page shell: content slot + sticky-at-bottom UMBFY attribution.
- * Uses flex column with margin-top:auto (not a fixed overlay).
+ * Short pages: footer sits at bottom via min-height + margin-top:auto.
+ * Long pages: shell grows with content and footer follows (no fixed overlay).
  */
 @customElement("umbfy-feature-shell")
 export class UmbfyFeatureShellElement extends UmbLitElement {
@@ -22,7 +23,6 @@ export class UmbfyFeatureShellElement extends UmbLitElement {
   static override styles = css`
     :host {
       display: block;
-      height: 100%;
       min-height: 100%;
       box-sizing: border-box;
     }
@@ -31,7 +31,6 @@ export class UmbfyFeatureShellElement extends UmbLitElement {
       display: flex;
       flex-direction: column;
       min-height: 100%;
-      height: 100%;
       gap: var(--uui-size-space-5);
       box-sizing: border-box;
     }
@@ -40,9 +39,8 @@ export class UmbfyFeatureShellElement extends UmbLitElement {
       display: flex;
       flex-direction: column;
       gap: var(--uui-size-space-5);
-      flex: 1 1 auto;
+      flex: 1 0 auto;
       min-width: 0;
-      min-height: 0;
     }
   `;
 }

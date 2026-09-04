@@ -345,7 +345,10 @@ export class ContentGuardDashboardElement extends UmbLitElement {
         : [];
 
     return html`
-      <umbfy-summary-card .headline=${this.localize.term("contentGuard_health_summaryTitle")}>
+      <section class="summary" aria-label=${this.localize.term("contentGuard_health_summaryTitle")}>
+        <h3 class="section-title">
+          ${this.localize.term("contentGuard_health_summaryTitle")}
+        </h3>
         <div class="metric-grid">
           ${primary.map(
             (m) => html`
@@ -396,20 +399,25 @@ export class ContentGuardDashboardElement extends UmbLitElement {
               ${this.localize.term("contentGuard_health_restricted")}
             </p>`
           : nothing}
-      </umbfy-summary-card>
+      </section>
     `;
   }
 
   #renderIndexStatus(status: ContentHealthIndexStatus) {
     return html`
-      <umbfy-summary-card .headline=${this.localize.term("contentGuard_health_indexTitle")}>
-        <div class="index-status">
-          <umbfy-status-badge
-            .label=${this.#indexLabel(status)}
-            .color=${this.#indexBadgeColor(status)}
-          ></umbfy-status-badge>
-        </div>
-      </umbfy-summary-card>
+      <div
+        class="index-card"
+        role="group"
+        aria-label=${this.localize.term("contentGuard_health_indexTitle")}
+      >
+        <span class="index-label"
+          >${this.localize.term("contentGuard_health_indexTitle")}</span
+        >
+        <umbfy-status-badge
+          .label=${this.#indexLabel(status)}
+          .color=${this.#indexBadgeColor(status)}
+        ></umbfy-status-badge>
+      </div>
     `;
   }
 
@@ -688,7 +696,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
   static override readonly styles = css`
     :host {
       display: block;
-      height: 100%;
+      min-height: 100%;
       box-sizing: border-box;
       padding: var(--uui-size-layout-1);
     }
@@ -706,6 +714,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       color: var(--uui-color-text);
     }
 
+    .summary,
     .findings {
       display: flex;
       flex-direction: column;
@@ -714,12 +723,12 @@ export class ContentGuardDashboardElement extends UmbLitElement {
 
     .metric-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
       gap: var(--uui-size-space-3);
     }
 
     .metric-grid--secondary {
-      margin-top: var(--uui-size-space-1);
+      margin-top: 0;
     }
 
     .culture-breakdown {
@@ -746,11 +755,23 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       font-size: var(--uui-type-small-size);
     }
 
-    .index-status {
+    .index-card {
       display: flex;
       align-items: center;
-      gap: var(--uui-size-space-3);
-      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--uui-size-space-4);
+      min-height: 3.75rem;
+      padding: var(--uui-size-space-4) var(--uui-size-space-5);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+      box-sizing: border-box;
+    }
+
+    .index-label {
+      font-size: var(--uui-type-small-size);
+      color: var(--uui-color-text-alt);
+      font-weight: 600;
     }
 
     .culture-field {

@@ -44,9 +44,14 @@ describe("Content Health UI hardening", () => {
     expect(health).toContain("contentGuard_health_codeMissing");
     expect(health).toContain("contentGuard_health_codeUnpublished");
     expect(health).toContain("contentGuard_health_codeCultureIssues");
+    expect(health).toContain('<section class="summary"');
     expect(health).not.toContain("<ul class=\"counts\">");
     expect(health).not.toContain("<ul class=\"summary\">");
     expect(health).not.toMatch(/Missing targets:/);
+    // Metric cards are individual — not wrapped in one summary-card box.
+    expect(health).not.toMatch(
+      /umbfy-summary-card[^>]*>\s*<div class="metric-grid"/,
+    );
   });
 
   it("hides definitive zero metrics for healthy and indeterminate states", () => {

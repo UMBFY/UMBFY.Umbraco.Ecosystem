@@ -37,8 +37,8 @@ describe("UMBFY feature branding layout", () => {
     const footer = readSrc("ui/umbfy-feature-footer.element.ts");
     expect(shell).toContain("umbfy-feature-footer");
     expect(shell).toContain("min-height: 100%");
-    expect(shell).toContain("height: 100%");
-    expect(shell).toContain("flex: 1 1 auto");
+    expect(shell).not.toMatch(/(?<!min-)height:\s*100%/);
+    expect(shell).toContain("flex: 1 0 auto");
     expect(shell).not.toContain("position: fixed");
     expect(footer).toContain("margin-top: auto");
     expect(footer).toContain("umbfy-brand-mark");
