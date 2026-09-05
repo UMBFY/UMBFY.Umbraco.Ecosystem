@@ -31,6 +31,7 @@ public sealed class ContentPickerScanner : IContentDependencyScanner
     {
         Guid g => g,
         string s when Guid.TryParse(s, out var g) => g,
+        string s when UdiParser.TryParse(s, out var udi) && udi is GuidUdi guidUdi => guidUdi.Guid,
         Udi udi => (udi as GuidUdi)?.Guid,
         _ => null,
     };

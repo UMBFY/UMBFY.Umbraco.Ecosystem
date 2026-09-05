@@ -44,6 +44,27 @@ public sealed class ContentPickerScannerTests
     }
 
     [Fact]
+    public void Scan_UdiString_ReturnsDependency()
+    {
+        var ctx = CreateContext($"umb://document/{Target:N}");
+        var result = _scanner.Scan(ctx);
+
+        Assert.Single(result);
+        Assert.Equal(Target, result[0].Target.Key);
+        Assert.Equal(DependencyTargetKind.Content, result[0].Target.Kind);
+    }
+
+    [Fact]
+    public void Scan_GuidUdiObject_ReturnsDependency()
+    {
+        var ctx = CreateContext(new GuidUdi(Constants.UdiEntityType.Document, Target));
+        var result = _scanner.Scan(ctx);
+
+        Assert.Single(result);
+        Assert.Equal(Target, result[0].Target.Key);
+    }
+
+    [Fact]
     public void Scan_NullValue_ReturnsEmpty()
     {
         var ctx = CreateContext(null);
