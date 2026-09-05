@@ -25,6 +25,7 @@ public sealed class ContentGuardIndexBootstrapTests
             schema,
             store,
             index,
+            FixedContentGuardUmbracoHostReadiness.Run,
             NullLogger<ContentGuardIndexBootstrap>.Instance);
 
         await bootstrap.RunAsync();
@@ -50,6 +51,7 @@ public sealed class ContentGuardIndexBootstrapTests
             schema,
             store,
             index,
+            FixedContentGuardUmbracoHostReadiness.Run,
             NullLogger<ContentGuardIndexBootstrap>.Instance);
 
         await bootstrap.RunAsync();
@@ -76,12 +78,36 @@ public sealed class ContentGuardIndexBootstrapTests
             schema,
             store,
             index,
+            FixedContentGuardUmbracoHostReadiness.Run,
             NullLogger<ContentGuardIndexBootstrap>.Instance);
 
         await bootstrap.RunAsync();
 
         Assert.Equal(1, schema.Calls);
         Assert.Equal(0, enumerator.Calls);
+    }
+
+
+    [Fact]
+    public async Task Bootstrap_Defers_WhenUmbracoNotReady_WithoutTouchingSchema()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(ContentGuardIndexConstants.MetaLastError, "IndexingFailure");
+        var schema = new CountingSchemaInitializer();
+        var index = CreateIndex(store, new EmptyEnumerator(), schema);
+        var bootstrap = new ContentGuardIndexBootstrap(
+            schema,
+            store,
+            index,
+            FixedContentGuardUmbracoHostReadiness.Install,
+            NullLogger<ContentGuardIndexBootstrap>.Instance);
+
+        await bootstrap.RunAsync();
+
+        Assert.Equal(0, schema.Calls);
+        var diagnostics = await store.GetDiagnosticsAsync();
+        Assert.Equal("IndexingFailure", diagnostics.LastError);
+        Assert.Null(diagnostics.LastRebuildCompletedUtc);
     }
 
     [Fact]
@@ -139,6 +165,17 @@ public sealed class ContentGuardIndexBootstrapTests
                     Constants.PropertyEditors.Aliases.ContentPicker,
                     [new DependencyScanValue(null, target.ToString("D"))]),
             ]);
+
+
+    private sealed class FixedContentGuardUmbracoHostReadiness : IContentGuardUmbracoHostReadiness
+    {
+        public static FixedContentGuardUmbracoHostReadiness Run { get; } = new(global::Umbraco.Cms.Core.RuntimeLevel.Run);
+        public static FixedContentGuardUmbracoHostReadiness Install { get; } = new(global::Umbraco.Cms.Core.RuntimeLevel.Install);
+
+        private FixedContentGuardUmbracoHostReadiness(global::Umbraco.Cms.Core.RuntimeLevel level) => Level = level;
+        public global::Umbraco.Cms.Core.RuntimeLevel Level { get; }
+        public bool IsReadyForPackageInitialization => Level == global::Umbraco.Cms.Core.RuntimeLevel.Run;
+    }
 
     private sealed class CountingSchemaInitializer : IContentGuardIndexSchemaInitializer
     {

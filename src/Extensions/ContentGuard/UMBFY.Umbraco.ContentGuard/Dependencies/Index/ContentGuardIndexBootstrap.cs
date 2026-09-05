@@ -16,25 +16,59 @@ public sealed class ContentGuardIndexBootstrap : IContentGuardIndexBootstrap
     private readonly IContentGuardIndexSchemaInitializer _schema;
     private readonly IDependencyIndexStore _store;
     private readonly IDependencyIndex _index;
+    private readonly IContentGuardUmbracoHostReadiness _hostReadiness;
     private readonly IContentGuardInvalidationPublisher _invalidation;
     private readonly ILogger<ContentGuardIndexBootstrap> _logger;
+    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public ContentGuardIndexBootstrap(
         IContentGuardIndexSchemaInitializer schema,
         IDependencyIndexStore store,
         IDependencyIndex index,
+        IContentGuardUmbracoHostReadiness hostReadiness,
         ILogger<ContentGuardIndexBootstrap> logger,
         IContentGuardInvalidationPublisher? invalidationPublisher = null)
     {
         _schema = schema;
         _store = store;
         _index = index;
+        _hostReadiness = hostReadiness;
         _logger = logger;
         _invalidation = invalidationPublisher ?? NullContentGuardInvalidationPublisher.Instance;
     }
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
+        if (!_hostReadiness.IsReadyForPackageInitialization)
+        {
+            _logger.LogInformation(
+                "Content Guard initialization deferred because Umbraco installation is not complete (runtime level {Level})",
+                _hostReadiness.Level);
+            return;
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_hostReadiness.IsReadyForPackageInitialization)
+            {
+                _logger.LogInformation(
+                    "Content Guard initialization deferred because Umbraco installation is not complete (runtime level {Level})",
+                    _hostReadiness.Level);
+                return;
+            }
+
+            await RunCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task RunCoreAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Content Guard schema/index initialization started");
         await _schema.EnsureAsync(cancellationToken).ConfigureAwait(false);
 
         var diagnostics = await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
@@ -59,7 +93,10 @@ public sealed class ContentGuardIndexBootstrap : IContentGuardIndexBootstrap
 
         diagnostics = await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
         if (diagnostics.LastRebuildCompletedUtc is not null || diagnostics.IsRebuilding)
+        {
+            _logger.LogInformation("Content Guard schema/index initialization completed (already bootstrapped)");
             return;
+        }
 
         await _invalidation.PublishAsync(
                 ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexInitializing),
@@ -74,5 +111,6 @@ public sealed class ContentGuardIndexBootstrap : IContentGuardIndexBootstrap
             result.SourcesIndexed,
             result.SourcesFailed,
             result.EdgesWritten);
+        _logger.LogInformation("Content Guard schema/index initialization completed");
     }
 }
