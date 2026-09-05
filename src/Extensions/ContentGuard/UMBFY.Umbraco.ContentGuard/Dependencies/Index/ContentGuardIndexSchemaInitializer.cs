@@ -20,6 +20,7 @@ public sealed class ContentGuardIndexSchemaInitializer : IContentGuardIndexSchem
     private readonly IMigrationPlanExecutor _migrationPlanExecutor;
     private readonly ICoreScopeProvider _scopeProvider;
     private readonly IKeyValueService _keyValueService;
+    private readonly IContentGuardUmbracoHostReadiness _hostReadiness;
     private readonly ILogger<ContentGuardIndexSchemaInitializer> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile bool _ensured;
@@ -28,11 +29,13 @@ public sealed class ContentGuardIndexSchemaInitializer : IContentGuardIndexSchem
         IMigrationPlanExecutor migrationPlanExecutor,
         ICoreScopeProvider scopeProvider,
         IKeyValueService keyValueService,
+        IContentGuardUmbracoHostReadiness hostReadiness,
         ILogger<ContentGuardIndexSchemaInitializer> logger)
     {
         _migrationPlanExecutor = migrationPlanExecutor;
         _scopeProvider = scopeProvider;
         _keyValueService = keyValueService;
+        _hostReadiness = hostReadiness;
         _logger = logger;
     }
 
@@ -41,11 +44,27 @@ public sealed class ContentGuardIndexSchemaInitializer : IContentGuardIndexSchem
         if (_ensured)
             return;
 
+        if (!_hostReadiness.IsReadyForPackageInitialization)
+        {
+            _logger.LogDebug(
+                "Content Guard schema ensure deferred; Umbraco runtime level is {Level}",
+                _hostReadiness.Level);
+            return;
+        }
+
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_ensured)
                 return;
+
+            if (!_hostReadiness.IsReadyForPackageInitialization)
+            {
+                _logger.LogDebug(
+                    "Content Guard schema ensure deferred; Umbraco runtime level is {Level}",
+                    _hostReadiness.Level);
+                return;
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
 

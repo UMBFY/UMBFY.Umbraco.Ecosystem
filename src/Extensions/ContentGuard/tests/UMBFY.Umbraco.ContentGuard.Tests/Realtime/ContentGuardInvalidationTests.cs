@@ -87,6 +87,7 @@ public sealed class ContentGuardInvalidationTests
             NoOpContentGuardIndexSchemaInitializer.Instance,
             store,
             index,
+            new FixedRunReadiness(),
             NullLogger<ContentGuardIndexBootstrap>.Instance,
             publisher);
 
@@ -220,5 +221,11 @@ public sealed class ContentGuardInvalidationTests
 
         public Task SetMetaAsync(string key, string? value, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+    }
+
+    private sealed class FixedRunReadiness : IContentGuardUmbracoHostReadiness
+    {
+        public global::Umbraco.Cms.Core.RuntimeLevel Level => global::Umbraco.Cms.Core.RuntimeLevel.Run;
+        public bool IsReadyForPackageInitialization => true;
     }
 }
