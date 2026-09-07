@@ -48,6 +48,7 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IContentGuardUmbracoHostReadiness, ContentGuardUmbracoHostReadiness>();
         builder.Services.AddSingleton<IContentGuardIndexSchemaInitializer, ContentGuardIndexSchemaInitializer>();
         builder.Services.AddSingleton<IContentGuardIndexBootstrap, ContentGuardIndexBootstrap>();
+        builder.Services.AddSingleton<IContentGuardIndexBootstrapScheduler, ContentGuardIndexBootstrapScheduler>();
         builder.Services.AddSingleton<IDependencyIndexContentEnumerator, UmbracoDependencyIndexContentEnumerator>();
         builder.Services.AddSingleton<IDependencyIndex, DependencyIndex>();
 
@@ -82,6 +83,7 @@ public sealed class ContentGuardComposer : IComposer
         builder.AddNotificationAsyncHandler<ContentDeletedNotification, ContentGuardContentDeletedIndexHandler>();
         builder.AddNotificationAsyncHandler<MediaDeletedNotification, ContentGuardMediaDeletedIndexHandler>();
         builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ContentGuardIndexBootstrapHandler>();
+        builder.AddNotificationAsyncHandler<UnattendedInstallNotification, ContentGuardIndexBootstrapHandler>();
 
         builder.AddNotificationAsyncHandler<ContentMovingToRecycleBinNotification, SafeDeleteContentMovingToRecycleBinHandler>();
         builder.AddNotificationAsyncHandler<ContentDeletingNotification, SafeDeleteContentDeletingHandler>();

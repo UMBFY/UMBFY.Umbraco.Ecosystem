@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Notifications;
@@ -10,7 +11,8 @@ namespace UMBFY.Umbraco.ContentGuard.Tests.Index;
 
 /// <summary>
 /// Protects the fresh-database / pre-Umbraco-install startup path.
-/// Content Guard must not invoke KeyValue/Upgrader before RuntimeLevel.Run.
+/// Content Guard must not invoke KeyValue/Upgrader before RuntimeLevel.Run,
+/// and must still bootstrap once Run is reached after a deferred install start.
 /// </summary>
 public sealed class FreshInstallLifecycleTests
 {
@@ -49,23 +51,87 @@ public sealed class FreshInstallLifecycleTests
     }
 
     [Fact]
-    public async Task BootstrapHandler_DoesNotStartBootstrap_WhenUmbracoNotReady()
+    public async Task BootstrapHandler_DoesNotBootstrapImmediately_WhenUmbracoNotReady()
     {
         var bootstrap = new TrackingBootstrap();
-        var services = new ServiceCollection();
-        services.AddSingleton<IContentGuardIndexBootstrap>(bootstrap);
-        services.AddSingleton<IContentGuardUmbracoHostReadiness>(new FixedReadiness(RuntimeLevel.Install));
-        await using var provider = services.BuildServiceProvider();
-
-        var handler = new ContentGuardIndexBootstrapHandler(
+        var readiness = new MutableReadiness(RuntimeLevel.Install);
+        await using var provider = BuildProvider(bootstrap, readiness);
+        var lifetime = new TestHostLifetime();
+        var scheduler = new ContentGuardIndexBootstrapScheduler(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            new FixedReadiness(RuntimeLevel.Install),
-            NullLogger<ContentGuardIndexBootstrapHandler>.Instance);
+            lifetime,
+            NullLogger<ContentGuardIndexBootstrapScheduler>.Instance);
 
+        var handler = new ContentGuardIndexBootstrapHandler(scheduler);
         await handler.HandleAsync(new UmbracoApplicationStartedNotification(false), CancellationToken.None);
         await Task.Delay(150);
 
         Assert.Equal(0, bootstrap.Calls);
+        lifetime.Stop();
+    }
+
+    [Fact]
+    public async Task BootstrapScheduler_RunsOnceReady_AfterDeferredInstall()
+    {
+        var bootstrap = new TrackingBootstrap();
+        var readiness = new MutableReadiness(RuntimeLevel.Install);
+        await using var provider = BuildProvider(bootstrap, readiness);
+        var lifetime = new TestHostLifetime();
+        var scheduler = new ContentGuardIndexBootstrapScheduler(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            lifetime,
+            NullLogger<ContentGuardIndexBootstrapScheduler>.Instance);
+
+        scheduler.Schedule();
+        await Task.Delay(100);
+        Assert.Equal(0, bootstrap.Calls);
+
+        readiness.Level = RuntimeLevel.Run;
+        await WaitForAsync(() => bootstrap.Calls > 0, TimeSpan.FromSeconds(5));
+
+        Assert.Equal(1, bootstrap.Calls);
+        lifetime.Stop();
+    }
+
+    [Fact]
+    public async Task BootstrapScheduler_ScheduleIsIdempotent()
+    {
+        var bootstrap = new TrackingBootstrap();
+        var readiness = new MutableReadiness(RuntimeLevel.Run);
+        await using var provider = BuildProvider(bootstrap, readiness);
+        var lifetime = new TestHostLifetime();
+        var scheduler = new ContentGuardIndexBootstrapScheduler(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            lifetime,
+            NullLogger<ContentGuardIndexBootstrapScheduler>.Instance);
+
+        scheduler.Schedule();
+        scheduler.Schedule();
+        await WaitForAsync(() => bootstrap.Calls > 0, TimeSpan.FromSeconds(5));
+        await Task.Delay(100);
+
+        Assert.Equal(1, bootstrap.Calls);
+        lifetime.Stop();
+    }
+
+    [Fact]
+    public async Task BootstrapHandler_SchedulesOnUnattendedInstall()
+    {
+        var bootstrap = new TrackingBootstrap();
+        var readiness = new MutableReadiness(RuntimeLevel.Run);
+        await using var provider = BuildProvider(bootstrap, readiness);
+        var lifetime = new TestHostLifetime();
+        var scheduler = new ContentGuardIndexBootstrapScheduler(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            lifetime,
+            NullLogger<ContentGuardIndexBootstrapScheduler>.Instance);
+
+        var handler = new ContentGuardIndexBootstrapHandler(scheduler);
+        await handler.HandleAsync(new UnattendedInstallNotification(), CancellationToken.None);
+        await WaitForAsync(() => bootstrap.Calls > 0, TimeSpan.FromSeconds(5));
+
+        Assert.Equal(1, bootstrap.Calls);
+        lifetime.Stop();
     }
 
     [Fact]
@@ -100,13 +166,34 @@ public sealed class FreshInstallLifecycleTests
     }
 
     [Fact]
-    public void Composer_RegistersHostReadiness()
+    public void Composer_RegistersHostReadinessAndPostInstallScheduler()
     {
         var source = File.ReadAllText(Path.Combine(
             FindRepoRoot(),
             "src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard/Composers/ContentGuardComposer.cs"));
         Assert.Contains("IContentGuardUmbracoHostReadiness", source, StringComparison.Ordinal);
         Assert.Contains("ContentGuardUmbracoHostReadiness", source, StringComparison.Ordinal);
+        Assert.Contains("IContentGuardIndexBootstrapScheduler", source, StringComparison.Ordinal);
+        Assert.Contains("UnattendedInstallNotification", source, StringComparison.Ordinal);
+    }
+
+    private static ServiceProvider BuildProvider(TrackingBootstrap bootstrap, IContentGuardUmbracoHostReadiness readiness)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IContentGuardIndexBootstrap>(bootstrap);
+        services.AddSingleton(readiness);
+        return services.BuildServiceProvider();
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var start = DateTime.UtcNow;
+        while (!condition())
+        {
+            if (DateTime.UtcNow - start > timeout)
+                throw new TimeoutException("Condition was not met in time.");
+            await Task.Delay(50);
+        }
     }
 
     private static string FindRepoRoot()
@@ -125,6 +212,12 @@ public sealed class FreshInstallLifecycleTests
     private sealed class FixedReadiness(RuntimeLevel level) : IContentGuardUmbracoHostReadiness
     {
         public RuntimeLevel Level { get; } = level;
+        public bool IsReadyForPackageInitialization => Level == RuntimeLevel.Run;
+    }
+
+    private sealed class MutableReadiness(RuntimeLevel level) : IContentGuardUmbracoHostReadiness
+    {
+        public RuntimeLevel Level { get; set; } = level;
         public bool IsReadyForPackageInitialization => Level == RuntimeLevel.Run;
     }
 
@@ -147,6 +240,24 @@ public sealed class FreshInstallLifecycleTests
         {
             Calls++;
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class TestHostLifetime : IHostApplicationLifetime
+    {
+        private readonly CancellationTokenSource _stopping = new();
+        private readonly CancellationTokenSource _stopped = new();
+
+        public CancellationToken ApplicationStarted => CancellationToken.None;
+        public CancellationToken ApplicationStopping => _stopping.Token;
+        public CancellationToken ApplicationStopped => _stopped.Token;
+
+        public void StopApplication() => Stop();
+
+        public void Stop()
+        {
+            _stopping.Cancel();
+            _stopped.Cancel();
         }
     }
 }
