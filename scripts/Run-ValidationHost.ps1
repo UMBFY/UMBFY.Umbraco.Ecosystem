@@ -18,8 +18,18 @@ Write-Host "Validation host channel $Channel (restore/run with --property:$chann
 Write-Host "Do not use: dotnet run -p:UmbracoChannel=$Channel  (-p means --project)."
 
 $launchProfile = if ($Channel -eq '17') { 'UMBFY.Umbraco.Web (17)' } else { 'UMBFY.Umbraco.Web' }
+$nuGetConfig = Join-Path $repo 'NuGet.config'
 
-Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', $project, "-p:$channelProperty") -WorkingDirectory $repo
+# Channel-isolated obj/bin are under obj/17 and obj/18; still force-evaluate so a stale
+# packages.$(Channel).lock.json cannot mix Umbraco 17/18 graphs after switching channels.
+$restoreArgs = @(
+    'restore',
+    $project,
+    '--configfile', $nuGetConfig,
+    "--property:$channelProperty",
+    '--force-evaluate'
+)
+Invoke-Native -FilePath 'dotnet' -ArgumentList $restoreArgs -WorkingDirectory $repo
 Invoke-Native -FilePath 'dotnet' -ArgumentList @(
     'run',
     '--project', $project,
