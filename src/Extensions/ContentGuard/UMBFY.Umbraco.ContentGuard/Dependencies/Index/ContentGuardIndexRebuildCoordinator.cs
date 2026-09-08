@@ -151,6 +151,8 @@ public static class ContentGuardIndexErrorSummaries
         {
             IndexErrorCodes.RebuildCancelled => "Rebuild was cancelled.",
             IndexErrorCodes.RebuildInterrupted => "Rebuild was interrupted. Retry to recover.",
+            IndexErrorCodes.RebuildEmptyOnPopulatedSite =>
+                "Dependency index rebuild found no sources even though the site has content or media. Rebuild again or check logs.",
             IndexErrorCodes.IndexingFailure => "Indexing failed.",
             _ => "Dependency index reported an error.",
         };

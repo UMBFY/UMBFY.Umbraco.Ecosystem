@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Services;
 
 namespace UMBFY.Umbraco.ContentGuard.Dependencies.Index;
@@ -9,6 +10,10 @@ public interface IDependencyIndexContentEnumerator
     IAsyncEnumerable<DependencyScanRequest> EnumerateAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Batched enumeration of all content and media under the Umbraco system root.
+/// Uses document-store APIs (not published cache) so draft and published values are indexed.
+/// </summary>
 public sealed class UmbracoDependencyIndexContentEnumerator : IDependencyIndexContentEnumerator
 {
     private readonly IContentService _contentService;
@@ -28,33 +33,16 @@ public sealed class UmbracoDependencyIndexContentEnumerator : IDependencyIndexCo
     public async IAsyncEnumerable<DependencyScanRequest> EnumerateAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        foreach (var root in _contentService.GetRootContent())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return ContentPropertyMapper.Map(root);
+        // Single paged walk from System.Root includes every root and descendant.
+        // Prefer this over GetRootContent()+per-root descendants for existing-site completeness.
+        await foreach (var request in EnumerateContentTreeAsync(cancellationToken).ConfigureAwait(false))
+            yield return request;
 
-            await foreach (var descendant in EnumerateContentDescendantsAsync(root.Id, cancellationToken)
-                               .ConfigureAwait(false))
-            {
-                yield return descendant;
-            }
-        }
-
-        foreach (var root in _mediaService.GetRootMedia())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return ContentPropertyMapper.Map(root);
-
-            await foreach (var descendant in EnumerateMediaDescendantsAsync(root.Id, cancellationToken)
-                               .ConfigureAwait(false))
-            {
-                yield return descendant;
-            }
-        }
+        await foreach (var request in EnumerateMediaTreeAsync(cancellationToken).ConfigureAwait(false))
+            yield return request;
     }
 
-    private async IAsyncEnumerable<DependencyScanRequest> EnumerateContentDescendantsAsync(
-        int rootId,
+    private async IAsyncEnumerable<DependencyScanRequest> EnumerateContentTreeAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         long pageIndex = 0;
@@ -62,11 +50,15 @@ public sealed class UmbracoDependencyIndexContentEnumerator : IDependencyIndexCo
         do
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var page = _contentService.GetPagedDescendants(rootId, pageIndex, _batchSize, out total);
-            foreach (var child in page)
+            var page = _contentService.GetPagedDescendants(
+                Constants.System.Root,
+                pageIndex,
+                _batchSize,
+                out total);
+            foreach (var item in page)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                yield return ContentPropertyMapper.Map(child);
+                yield return ContentPropertyMapper.Map(item);
             }
 
             pageIndex++;
@@ -75,8 +67,7 @@ public sealed class UmbracoDependencyIndexContentEnumerator : IDependencyIndexCo
         while (pageIndex * _batchSize < total);
     }
 
-    private async IAsyncEnumerable<DependencyScanRequest> EnumerateMediaDescendantsAsync(
-        int rootId,
+    private async IAsyncEnumerable<DependencyScanRequest> EnumerateMediaTreeAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         long pageIndex = 0;
@@ -84,11 +75,15 @@ public sealed class UmbracoDependencyIndexContentEnumerator : IDependencyIndexCo
         do
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var page = _mediaService.GetPagedDescendants(rootId, pageIndex, _batchSize, out total);
-            foreach (var child in page)
+            var page = _mediaService.GetPagedDescendants(
+                Constants.System.Root,
+                pageIndex,
+                _batchSize,
+                out total);
+            foreach (var item in page)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                yield return ContentPropertyMapper.Map(child);
+                yield return ContentPropertyMapper.Map(item);
             }
 
             pageIndex++;

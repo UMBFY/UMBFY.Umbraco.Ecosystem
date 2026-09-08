@@ -414,4 +414,5 @@ internal static class IndexErrorCodes
     public const string RebuildCancelled = "RebuildCancelled";
     public const string RebuildIncomplete = "RebuildIncomplete";
     public const string RebuildInterrupted = "RebuildInterrupted";
+    public const string RebuildEmptyOnPopulatedSite = "RebuildEmptyOnPopulatedSite";
 }

@@ -78,6 +78,17 @@ describe("Content Health UI hardening", () => {
     expect(health).not.toMatch(/stack trace/i);
   });
 
+  it("shows Rebuild Index whenever canRebuildIndex is true, including Healthy", () => {
+    expect(health).toContain("response.canRebuildIndex");
+    // Must not gate the button on unhealthy/stale alone — Healthy admins need recovery.
+    expect(health).not.toMatch(
+      /canRebuildIndex\s*&&\s*\(?\s*(?:attention|!isHealthy|indexStatus\s*!==\s*"healthy")/,
+    );
+    const rebuildGate = health.match(/\$\{response\.canRebuildIndex[\s\S]*?<\/uui-button>/);
+    expect(rebuildGate?.[0]).toContain("contentGuard_health_indexRebuild");
+    expect(rebuildGate?.[0]).not.toContain("indexStatus === \"unhealthy\"");
+  });
+
   it("keeps filters in a dedicated toolbar card", () => {
     expect(health).toContain("contentGuard_health_filtersTitle");
     expect(health).toContain("umbfy-filter-bar");

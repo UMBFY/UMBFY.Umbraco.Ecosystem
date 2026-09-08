@@ -47,7 +47,7 @@ internal sealed class FakeUser : IUser
     public string? Language { get; set; } = "en-US";
     public DateTime? InvitedDate { get; set; }
     public IEnumerable<IReadOnlyUserGroup> Groups { get; private set; } = [];
-    public IEnumerable<string> AllowedSections => [];
+    public IEnumerable<string> AllowedSections { get; set; } = [];
     public IProfile ProfileData => new ProfileStub(Id, Name);
     public string? Avatar { get; set; }
     public UserKind Kind { get; set; } = UserKind.Default;

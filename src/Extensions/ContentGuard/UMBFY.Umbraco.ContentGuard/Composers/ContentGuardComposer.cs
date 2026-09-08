@@ -52,6 +52,7 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IContentGuardIndexAdminAccess, ContentGuardIndexAdminAccess>();
         builder.Services.AddSingleton<IContentGuardIndexRebuildCoordinator, ContentGuardIndexRebuildCoordinator>();
         builder.Services.AddSingleton<IDependencyIndexContentEnumerator, UmbracoDependencyIndexContentEnumerator>();
+        builder.Services.AddSingleton<IContentGuardIndexableSiteProbe, UmbracoContentGuardIndexableSiteProbe>();
         builder.Services.AddSingleton<IDependencyIndex, DependencyIndex>();
 
         builder.Services.AddSingleton<IWhereUsedAuthorizationService, WhereUsedAuthorizationService>();

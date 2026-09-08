@@ -146,6 +146,7 @@ public sealed class FreshInstallLifecycleTests
             store,
             index: null!,
             hostReadiness: new FixedReadiness(RuntimeLevel.Install),
+            siteProbe: new FixedProbe(false),
             logger: NullLogger<ContentGuardIndexBootstrap>.Instance);
 
         await bootstrap.RunAsync();
@@ -213,6 +214,11 @@ public sealed class FreshInstallLifecycleTests
     {
         public RuntimeLevel Level { get; } = level;
         public bool IsReadyForPackageInitialization => Level == RuntimeLevel.Run;
+    }
+
+    private sealed class FixedProbe(bool hasSources) : IContentGuardIndexableSiteProbe
+    {
+        public bool HasIndexableSources() => hasSources;
     }
 
     private sealed class MutableReadiness(RuntimeLevel level) : IContentGuardUmbracoHostReadiness

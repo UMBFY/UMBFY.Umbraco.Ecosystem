@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    Channel pins for Umbraco host packages.
+    Imported by Directory.Build.props and Directory.Packages.props so CPM PackageVersion
+    items never depend on Directory.Build.props import order (NU1010 / empty Version).
+  -->
+  <PropertyGroup>
+    <UmbracoChannel Condition="'$(UmbracoChannel)' == ''">18</UmbracoChannel>
+    <Umbraco17HostVersion>17.6.2</Umbraco17HostVersion>
+    <Umbraco18HostVersion>18.1.1</Umbraco18HostVersion>
+    <UmbracoHostVersion Condition="'$(UmbracoChannel)' == '17'">$(Umbraco17HostVersion)</UmbracoHostVersion>
+    <UmbracoHostVersion Condition="'$(UmbracoHostVersion)' == ''">$(Umbraco18HostVersion)</UmbracoHostVersion>
+  </PropertyGroup>
+</Project>

@@ -88,6 +88,7 @@ public sealed class ContentGuardInvalidationTests
             store,
             index,
             new FixedRunReadiness(),
+            new FixedProbe(false),
             NullLogger<ContentGuardIndexBootstrap>.Instance,
             publisher);
 
@@ -160,6 +161,11 @@ public sealed class ContentGuardInvalidationTests
             await Task.CompletedTask;
             yield return request;
         }
+    }
+
+    private sealed class FixedProbe(bool hasSources) : IContentGuardIndexableSiteProbe
+    {
+        public bool HasIndexableSources() => hasSources;
     }
 
     private sealed class ThrowingStore : IDependencyIndexStore
