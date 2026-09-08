@@ -64,7 +64,18 @@ describe("Content Health UI hardening", () => {
     expect(health).toContain("targetCultureMissingCount");
     expect(health).toContain("culture-breakdown");
     expect(health).toContain("contentGuard_health_indexTitle");
-    expect(health).toContain("#renderIndexStatus");
+    expect(health).toContain("#renderIndexCard");
+  });
+
+  it("renders dependency index recovery card and rebuild confirmation", () => {
+    expect(health).toContain("contentGuard_health_indexRebuild");
+    expect(health).toContain("contentGuard_health_indexRebuildConfirmTitle");
+    expect(health).toContain("requestContentGuardIndexRebuild");
+    expect(health).toContain("_confirmRebuild");
+    expect(health).toContain("?disabled=${rebuilding}");
+    expect(health).toContain("contentGuard_health_indexRelationships");
+    expect(health).toContain("contentGuard_health_indexLastSuccess");
+    expect(health).not.toMatch(/stack trace/i);
   });
 
   it("keeps filters in a dedicated toolbar card", () => {

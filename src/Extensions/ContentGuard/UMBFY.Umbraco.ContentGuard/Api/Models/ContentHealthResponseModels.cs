@@ -6,6 +6,11 @@ public sealed class ContentHealthResponseModel
     public required string IndexStatus { get; init; }
     public DateTimeOffset? LastSuccessfulIndexUtc { get; init; }
     public DateTimeOffset? LastRebuildCompletedUtc { get; init; }
+    public int EdgeCount { get; init; }
+    public int SourceCount { get; init; }
+    public string? LastErrorSummary { get; init; }
+    public bool CanRebuildIndex { get; init; }
+    public bool RebuildRequired { get; init; }
     public required ContentHealthSummaryResponseModel Summary { get; init; }
     public required IReadOnlyList<ContentHealthItemResponseModel> Items { get; init; }
     public required int VisibleTotal { get; init; }

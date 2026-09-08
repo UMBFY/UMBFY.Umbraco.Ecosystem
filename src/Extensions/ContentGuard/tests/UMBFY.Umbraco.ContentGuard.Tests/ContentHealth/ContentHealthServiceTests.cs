@@ -310,6 +310,7 @@ public sealed class ContentHealthServiceTests
             EmptyDependencyLanguageFallbackMap.Instance,
             resolver,
             auth ?? new FakeAuth(null),
+            new ContentGuardIndexAdminAccess(),
             options,
             HealthNullLogger.Instance);
     }

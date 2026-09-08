@@ -66,6 +66,8 @@ public sealed class MigrationAndPackageHardeningTests
         Assert.Contains("IContentGuardIndexSchemaInitializer", source, StringComparison.Ordinal);
         Assert.Contains("IContentGuardIndexBootstrap", source, StringComparison.Ordinal);
         Assert.Contains("IContentGuardIndexBootstrapScheduler", source, StringComparison.Ordinal);
+        Assert.Contains("IContentGuardIndexRebuildCoordinator", source, StringComparison.Ordinal);
+        Assert.Contains("IContentGuardIndexAdminAccess", source, StringComparison.Ordinal);
         Assert.Contains("IContentGuardUmbracoHostReadiness", source, StringComparison.Ordinal);
         Assert.Contains("ContentGuardIndexBootstrapHandler", source, StringComparison.Ordinal);
         Assert.Contains("UmbracoApplicationStartedNotification", source, StringComparison.Ordinal);

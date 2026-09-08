@@ -20,6 +20,7 @@ public sealed class ContentHealthService : IContentHealthService
     private readonly IDependencyLanguageFallbackMap _languageFallbackMap;
     private readonly IWhereUsedSourceResolver _sourceResolver;
     private readonly IWhereUsedAuthorizationService _authorization;
+    private readonly IContentGuardIndexAdminAccess _adminAccess;
     private readonly IOptionsMonitor<ContentGuardOptions> _options;
     private readonly ILogger<ContentHealthService> _logger;
 
@@ -30,6 +31,7 @@ public sealed class ContentHealthService : IContentHealthService
         IDependencyLanguageFallbackMap languageFallbackMap,
         IWhereUsedSourceResolver sourceResolver,
         IWhereUsedAuthorizationService authorization,
+        IContentGuardIndexAdminAccess adminAccess,
         IOptionsMonitor<ContentGuardOptions> options,
         ILogger<ContentHealthService> logger)
     {
@@ -39,6 +41,7 @@ public sealed class ContentHealthService : IContentHealthService
         _languageFallbackMap = languageFallbackMap;
         _sourceResolver = sourceResolver;
         _authorization = authorization;
+        _adminAccess = adminAccess;
         _options = options;
         _logger = logger;
     }
@@ -55,9 +58,10 @@ public sealed class ContentHealthService : IContentHealthService
         {
             var diagnostics = await _index.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
             var indexStatus = MapIndexStatus(diagnostics);
+            var canRebuild = _adminAccess.CanRebuildIndex(user);
             if (indexStatus != ContentHealthIndexStatus.Healthy)
             {
-                return Indeterminate(indexStatus, diagnostics, options);
+                return Indeterminate(indexStatus, diagnostics, options, canRebuild);
             }
 
             var edges = await LoadAllEdgesAsync(cancellationToken).ConfigureAwait(false);
@@ -203,6 +207,11 @@ public sealed class ContentHealthService : IContentHealthService
                 IndexStatus = ContentHealthIndexStatus.Healthy,
                 LastSuccessfulIndexUtc = diagnostics.LastSuccessfulIndexUtc,
                 LastRebuildCompletedUtc = diagnostics.LastRebuildCompletedUtc,
+                EdgeCount = diagnostics.EdgeCount,
+                SourceCount = diagnostics.SourceCount,
+                LastErrorSummary = ContentGuardIndexErrorSummaries.ToSafeSummary(diagnostics.LastError),
+                CanRebuildIndex = _adminAccess.CanRebuildIndex(user),
+                RebuildRequired = false,
                 Summary = summary,
                 Items = page,
                 VisibleTotal = ordered.Count,
@@ -220,7 +229,8 @@ public sealed class ContentHealthService : IContentHealthService
             return Indeterminate(
                 ContentHealthIndexStatus.Unavailable,
                 diagnostics: null,
-                options);
+                options,
+                canRebuild: _adminAccess.CanRebuildIndex(user));
         }
     }
 
@@ -319,13 +329,20 @@ public sealed class ContentHealthService : IContentHealthService
     private static ContentHealthResult Indeterminate(
         ContentHealthIndexStatus indexStatus,
         DependencyIndexDiagnostics? diagnostics,
-        ContentHealthQueryOptions options) =>
+        ContentHealthQueryOptions options,
+        bool canRebuild) =>
         new()
         {
             Status = ContentHealthStatus.Indeterminate,
             IndexStatus = indexStatus,
             LastSuccessfulIndexUtc = diagnostics?.LastSuccessfulIndexUtc,
             LastRebuildCompletedUtc = diagnostics?.LastRebuildCompletedUtc,
+            EdgeCount = diagnostics?.EdgeCount ?? 0,
+            SourceCount = diagnostics?.SourceCount ?? 0,
+            LastErrorSummary = ContentGuardIndexErrorSummaries.ToSafeSummary(diagnostics?.LastError),
+            CanRebuildIndex = canRebuild,
+            RebuildRequired = indexStatus is ContentHealthIndexStatus.Unhealthy
+                or ContentHealthIndexStatus.Unavailable,
             Summary = new ContentHealthSummary
             {
                 VisibleIssueCount = 0,

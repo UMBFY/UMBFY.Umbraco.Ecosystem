@@ -52,6 +52,11 @@ export interface ContentHealthResponseDto {
   indexStatus: ContentHealthIndexStatus;
   lastSuccessfulIndexUtc?: string | null;
   lastRebuildCompletedUtc?: string | null;
+  edgeCount?: number;
+  sourceCount?: number;
+  lastErrorSummary?: string | null;
+  canRebuildIndex?: boolean;
+  rebuildRequired?: boolean;
   summary: ContentHealthSummaryDto;
   items: ContentHealthItemDto[];
   visibleTotal: number;

@@ -15,9 +15,11 @@ import type {
   ContentHealthResponseDto,
 } from "../api/content-health.api.js";
 import { fetchContentHealth } from "../api/content-health.api.js";
+import { requestContentGuardIndexRebuild } from "../api/content-guard-index.api.js";
 import { contentGuardRealtimeClient } from "../services/content-guard-realtime.client.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
 import { findingBadgeColor, findingLabelKey } from "../ui/finding-labels.js";
+import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import "../ui/umbfy-package-header.element.js";
 import "../ui/umbfy-feature-shell.element.js";
 import "../ui/umbfy-status-alert.element.js";
@@ -54,12 +56,24 @@ export class ContentGuardDashboardElement extends UmbLitElement {
   @state()
   private _culture = "";
 
+  @state()
+  private _rebuildBusy = false;
+
+  @state()
+  private _confirmRebuild = false;
+
   #abort?: AbortController;
   #unsubInvalidation?: () => void;
   #loadGeneration = 0;
+  #notification?: {
+    peek?: (data: { type: string; data: { message: string } }) => void;
+  };
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.consumeContext(UMB_NOTIFICATION_CONTEXT, (notifications) => {
+      this.#notification = notifications as never;
+    });
     this.#unsubInvalidation ??= contentGuardRealtimeClient.onInvalidationDebounced(() => {
       void this.#load({ background: true });
     });
@@ -100,6 +114,9 @@ export class ContentGuardDashboardElement extends UmbLitElement {
         return;
       }
       this._response = response;
+      if (response.indexStatus !== "rebuilding") {
+        this._rebuildBusy = false;
+      }
     } catch (error) {
       if ((error as Error)?.name === "AbortError") {
         return;
@@ -220,8 +237,8 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     const response = this._response;
     return html`
       ${this.#renderAlert(response)}
+      ${this.#renderIndexCard(response)}
       ${this.#renderSummary(response)}
-      ${this.#renderIndexStatus(response.indexStatus)}
       ${this.#renderFilters()}
       ${response.items.length === 0
         ? this.#renderEmpty(response)
@@ -237,6 +254,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
             </section>
           `}
       ${this.#renderHelp()}
+      ${this.#renderRebuildConfirm()}
     `;
   }
 
@@ -418,22 +436,155 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     `;
   }
 
-  #renderIndexStatus(status: ContentHealthIndexStatus) {
+  #renderIndexCard(response: ContentHealthResponseDto) {
+    const rebuilding = response.indexStatus === "rebuilding" || this._rebuildBusy;
+    const attention =
+      response.rebuildRequired ||
+      response.indexStatus === "unhealthy" ||
+      response.indexStatus === "unavailable";
+    const badgeLabel = rebuilding
+      ? this.localize.term("contentGuard_health_indexRebuilding")
+      : attention
+        ? this.localize.term("contentGuard_health_indexRebuildRequired")
+        : this.#indexLabel(response.indexStatus);
+    const badgeColor = rebuilding
+      ? ("warning" as const)
+      : attention
+        ? ("danger" as const)
+        : this.#indexBadgeColor(response.indexStatus);
+
     return html`
-      <div
+      <section
         class="index-card"
         role="group"
         aria-label=${this.localize.term("contentGuard_health_indexTitle")}
       >
-        <span class="index-label"
-          >${this.localize.term("contentGuard_health_indexTitle")}</span
-        >
-        <umbfy-status-badge
-          .label=${this.#indexLabel(status)}
-          .color=${this.#indexBadgeColor(status)}
-        ></umbfy-status-badge>
+        <div class="index-card-header">
+          <h3 class="section-title">${this.localize.term("contentGuard_health_indexTitle")}</h3>
+          <umbfy-status-badge .label=${badgeLabel} .color=${badgeColor}></umbfy-status-badge>
+        </div>
+        ${attention && !rebuilding
+          ? html`<p class="index-stale">
+              ${this.localize.term("contentGuard_health_indexStaleDetail")}
+            </p>`
+          : nothing}
+        ${response.lastErrorSummary
+          ? html`<p class="index-error">${response.lastErrorSummary}</p>`
+          : nothing}
+        <dl class="index-meta">
+          <div>
+            <dt>${this.localize.term("contentGuard_health_indexLastSuccess")}</dt>
+            <dd>${this.#formatUtc(response.lastSuccessfulIndexUtc)}</dd>
+          </div>
+          <div>
+            <dt>${this.localize.term("contentGuard_health_indexLastRebuild")}</dt>
+            <dd>${this.#formatUtc(response.lastRebuildCompletedUtc)}</dd>
+          </div>
+          <div>
+            <dt>${this.localize.term("contentGuard_health_indexRelationships")}</dt>
+            <dd>${response.edgeCount ?? 0}</dd>
+          </div>
+          <div>
+            <dt>${this.localize.term("contentGuard_health_indexSources")}</dt>
+            <dd>${response.sourceCount ?? 0}</dd>
+          </div>
+        </dl>
+        ${response.canRebuildIndex
+          ? html`
+              <div class="index-actions">
+                <uui-button
+                  look="secondary"
+                  color=${attention ? "warning" : "default"}
+                  label=${rebuilding
+                    ? this.localize.term("contentGuard_health_indexRebuildingAction")
+                    : this.localize.term("contentGuard_health_indexRebuild")}
+                  ?disabled=${rebuilding}
+                  @click=${() => {
+                    this._confirmRebuild = true;
+                  }}
+                ></uui-button>
+              </div>
+            `
+          : nothing}
+      </section>
+    `;
+  }
+
+  #renderRebuildConfirm() {
+    if (!this._confirmRebuild) {
+      return nothing;
+    }
+    return html`
+      <div class="confirm-backdrop" role="dialog" aria-modal="true">
+        <div class="confirm-panel">
+          <h3>${this.localize.term("contentGuard_health_indexRebuildConfirmTitle")}</h3>
+          <p>${this.localize.term("contentGuard_health_indexRebuildConfirmDetail")}</p>
+          <div class="confirm-actions">
+            <uui-button
+              look="secondary"
+              label=${this.localize.term("contentGuard_health_indexRebuildConfirmCancel")}
+              @click=${() => {
+                this._confirmRebuild = false;
+              }}
+            ></uui-button>
+            <uui-button
+              look="primary"
+              color="warning"
+              label=${this.localize.term("contentGuard_health_indexRebuildConfirmOk")}
+              ?disabled=${this._rebuildBusy}
+              @click=${() => void this.#confirmRebuild()}
+            ></uui-button>
+          </div>
+        </div>
       </div>
     `;
+  }
+
+  async #confirmRebuild(): Promise<void> {
+    this._confirmRebuild = false;
+    if (this._rebuildBusy) {
+      return;
+    }
+    this._rebuildBusy = true;
+    try {
+      const auth = await this.getContext(UMB_AUTH_CONTEXT);
+      if (!auth) {
+        throw new Error("Missing auth context");
+      }
+      await requestContentGuardIndexRebuild(async () => auth.getOpenApiConfiguration());
+      this.#peek("positive", this.localize.term("contentGuard_health_indexRebuildAccepted"));
+      if (this._response) {
+        this._response = {
+          ...this._response,
+          indexStatus: "rebuilding",
+          rebuildRequired: false,
+        };
+      }
+      void this.#load({ background: true });
+    } catch (error) {
+      const status = (error as { status?: number })?.status;
+      const message =
+        status === 403
+          ? this.localize.term("contentGuard_health_indexRebuildForbidden")
+          : this.localize.term("contentGuard_health_indexRebuildError");
+      this.#peek("danger", message);
+      this._rebuildBusy = false;
+    }
+  }
+
+  #peek(type: string, message: string): void {
+    this.#notification?.peek?.({ type, data: { message } });
+  }
+
+  #formatUtc(value: string | null | undefined): string {
+    if (!value) {
+      return this.localize.term("contentGuard_health_indexNever");
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+      return this.localize.term("contentGuard_health_indexNever");
+    }
+    return date.toLocaleString();
   }
 
   #renderFilters() {
@@ -772,15 +923,89 @@ export class ContentGuardDashboardElement extends UmbLitElement {
 
     .index-card {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
       gap: var(--uui-size-space-4);
-      min-height: 3.75rem;
-      padding: var(--uui-size-space-4) var(--uui-size-space-5);
+      padding: var(--uui-size-space-5);
       border: 1px solid var(--uui-color-border);
       border-radius: var(--uui-border-radius);
       background: var(--uui-color-surface);
       box-sizing: border-box;
+    }
+
+    .index-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--uui-size-space-4);
+    }
+
+    .index-card-header .section-title {
+      margin: 0;
+    }
+
+    .index-stale,
+    .index-error {
+      margin: 0;
+      font-size: var(--uui-type-small-size);
+    }
+
+    .index-error {
+      color: var(--uui-color-danger);
+    }
+
+    .index-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      gap: var(--uui-size-space-4);
+      margin: 0;
+    }
+
+    .index-meta dt {
+      margin: 0;
+      font-size: var(--uui-type-small-size);
+      color: var(--uui-color-text-alt);
+      font-weight: 600;
+    }
+
+    .index-meta dd {
+      margin: var(--uui-size-space-1) 0 0;
+    }
+
+    .index-actions {
+      display: flex;
+      justify-content: flex-start;
+    }
+
+    .confirm-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: grid;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.35);
+      padding: var(--uui-size-space-5);
+    }
+
+    .confirm-panel {
+      width: min(28rem, 100%);
+      padding: var(--uui-size-space-6);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+      box-shadow: var(--uui-shadow-depth-3);
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-4);
+    }
+
+    .confirm-panel h3,
+    .confirm-panel p {
+      margin: 0;
+    }
+
+    .confirm-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--uui-size-space-3);
     }
 
     .index-label {

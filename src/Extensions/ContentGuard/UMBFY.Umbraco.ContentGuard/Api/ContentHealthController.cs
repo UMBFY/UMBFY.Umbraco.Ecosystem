@@ -98,6 +98,11 @@ public sealed class ContentHealthController : ManagementApiControllerBase
             IndexStatus = FormatIndexStatus(result.IndexStatus),
             LastSuccessfulIndexUtc = result.LastSuccessfulIndexUtc,
             LastRebuildCompletedUtc = result.LastRebuildCompletedUtc,
+            EdgeCount = result.EdgeCount,
+            SourceCount = result.SourceCount,
+            LastErrorSummary = result.LastErrorSummary,
+            CanRebuildIndex = result.CanRebuildIndex,
+            RebuildRequired = result.RebuildRequired,
             Summary = new ContentHealthSummaryResponseModel
             {
                 VisibleIssueCount = result.Summary.VisibleIssueCount,
