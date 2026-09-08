@@ -1,4 +1,10 @@
 <Project>
+  <!--
+    Self-contained channel pins so PackageVersion Version never depends on Directory.Build.props
+    import order. NU1010 happens when CPM is on but PackageVersion items are missing/empty.
+  -->
+  <Import Project="build/ChannelVersions.props" Condition="Exists('$(MSBuildThisFileDirectory)build/ChannelVersions.props')" />
+
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
