@@ -28,6 +28,7 @@ First public release of **UMBFY.Umbraco.ContentGuard** for Umbraco CMS **17.x** 
 - Entity lookups use U17/U18-safe key APIs (`GetById(Guid)` path)
 - Content Picker scanner accepts stored `umb://document/...` UDI strings (existing-site bootstrap)
 - Fresh-database safety: index schema Upgrader/bootstrap waits for `IRuntimeState.Level == Run` so pre-install startups never touch `umbracoKeyValue`
+- Fresh-install completion: when `UmbracoApplicationStarted` fires during Install, bootstrap waits for `RuntimeLevel.Run` (and also hooks `UnattendedInstallNotification`) so Where Used / Impact are not left permanently stale
 
 ### Known limitations
 
