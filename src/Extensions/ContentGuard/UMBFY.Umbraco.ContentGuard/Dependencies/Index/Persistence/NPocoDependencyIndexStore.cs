@@ -306,6 +306,10 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
             IsHealthy = string.IsNullOrEmpty(lastError) && !rebuilding && initialized,
             IsRebuilding = rebuilding,
             LastError = lastError,
+            RebuildStartedUtc = ParseOffset(GetMeta(db, ContentGuardIndexConstants.MetaRebuildStartedUtc)),
+            RebuildProcessedSources = ParseInt(GetMeta(db, ContentGuardIndexConstants.MetaRebuildProcessedSources)),
+            RebuildTotalSources = ParseInt(GetMeta(db, ContentGuardIndexConstants.MetaRebuildTotalSources)),
+            RebuildLastProgressUtc = ParseOffset(GetMeta(db, ContentGuardIndexConstants.MetaRebuildLastProgressUtc)),
         });
     }
 
@@ -334,6 +338,9 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
 
     private static DateTimeOffset? ParseOffset(string? value) =>
         DateTimeOffset.TryParse(value, out var dto) ? dto : null;
+
+    private static int? ParseInt(string? value) =>
+        int.TryParse(value, out var n) ? n : null;
 
     private static DependencyEdgeDto ToDto(IndexedDependencyEdge edge, DateTimeOffset indexedUtc) =>
         new()

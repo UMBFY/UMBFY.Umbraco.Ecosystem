@@ -208,15 +208,59 @@ public sealed class DependencyIndex : IDependencyIndex
         var edgesWritten = 0;
         var cancelled = false;
         var staleRemoved = 0;
+        int? totalSources = null;
 
         try
         {
             Interlocked.Exchange(ref _suppressIncrementalInvalidation, 1);
+            var startedUtc = _time.GetUtcNow();
             await _store
                 .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildInProgress, "1", CancellationToken.None)
                 .ConfigureAwait(false);
+            await _store
+                .SetMetaAsync(ContentGuardIndexConstants.MetaLastError, null, CancellationToken.None)
+                .ConfigureAwait(false);
+            await _store
+                .SetMetaAsync(
+                    ContentGuardIndexConstants.MetaRebuildStartedUtc,
+                    startedUtc.ToString("O"),
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+            await _store
+                .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildProcessedSources, "0", CancellationToken.None)
+                .ConfigureAwait(false);
+            await _store
+                .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildLastProgressUtc, startedUtc.ToString("O"), CancellationToken.None)
+                .ConfigureAwait(false);
+
+            try
+            {
+                totalSources = await TryEstimateTotalAsync(cancellationToken).ConfigureAwait(false);
+                await _store
+                    .SetMetaAsync(
+                        ContentGuardIndexConstants.MetaRebuildTotalSources,
+                        totalSources?.ToString(),
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Content Guard could not estimate rebuild total sources");
+                totalSources = null;
+                await _store
+                    .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildTotalSources, null, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+
             await _invalidation.PublishAsync(
-                    ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexRebuilding, time: _time),
+                    ContentGuardChangedEvent.Create(
+                        ContentGuardChangeKind.IndexRebuilding,
+                        time: _time,
+                        index: new ContentGuardIndexProgressHint(
+                            "rebuilding",
+                            0,
+                            totalSources,
+                            0)),
                     CancellationToken.None)
                 .ConfigureAwait(false);
 
@@ -257,6 +301,28 @@ public sealed class DependencyIndex : IDependencyIndex
                             "Content Guard rebuild skipped source {SourceKey}",
                             request.ContentKey);
                     }
+
+                    if (sourcesScanned % ContentGuardIndexConstants.DefaultRebuildBatchSize == 0)
+                    {
+                        await PublishRebuildProgressAsync(
+                                sourcesScanned,
+                                totalSources,
+                                edgesWritten,
+                                CancellationToken.None)
+                            .ConfigureAwait(false);
+                    }
+                }
+
+                // Final in-progress tick so UI can show processed == total before Ready.
+                if (sourcesScanned > 0
+                    && sourcesScanned % ContentGuardIndexConstants.DefaultRebuildBatchSize != 0)
+                {
+                    await PublishRebuildProgressAsync(
+                            sourcesScanned,
+                            totalSources,
+                            edgesWritten,
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
                 }
 
                 var beforeSources = (await _store.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false))
@@ -282,6 +348,7 @@ public sealed class DependencyIndex : IDependencyIndex
                     _logger.LogWarning(
                         "Content Guard dependency index rebuild completed with {FailureCount} source failures",
                         failures.Count);
+                    await ClearRebuildProgressMetaAsync(CancellationToken.None).ConfigureAwait(false);
                     await _invalidation.PublishAsync(
                             ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexFailed, time: _time),
                             CancellationToken.None)
@@ -302,6 +369,7 @@ public sealed class DependencyIndex : IDependencyIndex
                         sourcesScanned,
                         sourcesIndexed,
                         edgesWritten);
+                    await ClearRebuildProgressMetaAsync(CancellationToken.None).ConfigureAwait(false);
                     await _invalidation.PublishAsync(
                             ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexReady, time: _time),
                             CancellationToken.None)
@@ -316,6 +384,7 @@ public sealed class DependencyIndex : IDependencyIndex
                     sourcesScanned);
                 await SafeSetErrorAsync(IndexErrorCodes.RebuildCancelled, CancellationToken.None)
                     .ConfigureAwait(false);
+                await ClearRebuildProgressMetaAsync(CancellationToken.None).ConfigureAwait(false);
                 await _invalidation.PublishAsync(
                         ContentGuardChangedEvent.Create(ContentGuardChangeKind.IndexFailed, time: _time),
                         CancellationToken.None)
@@ -353,6 +422,61 @@ public sealed class DependencyIndex : IDependencyIndex
             Failures = failures,
             CompletedUtc = _time.GetUtcNow(),
         };
+    }
+
+    private async Task<int?> TryEstimateTotalAsync(CancellationToken cancellationToken)
+    {
+        var estimate = await _enumerator.TryEstimateTotalAsync(cancellationToken).ConfigureAwait(false);
+        if (estimate is null)
+            return null;
+        if (estimate < 0 || estimate > int.MaxValue)
+            return null;
+        return (int)estimate.Value;
+    }
+
+    private async Task PublishRebuildProgressAsync(
+        int processed,
+        int? total,
+        int relationships,
+        CancellationToken cancellationToken)
+    {
+        var now = _time.GetUtcNow().ToString("O");
+        await _store
+            .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildProcessedSources, processed.ToString(), cancellationToken)
+            .ConfigureAwait(false);
+        await _store
+            .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildLastProgressUtc, now, cancellationToken)
+            .ConfigureAwait(false);
+        if (total is not null)
+        {
+            await _store
+                .SetMetaAsync(ContentGuardIndexConstants.MetaRebuildTotalSources, total.Value.ToString(), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await _invalidation.PublishAsync(
+                ContentGuardChangedEvent.Create(
+                    ContentGuardChangeKind.IndexProgress,
+                    time: _time,
+                    index: new ContentGuardIndexProgressHint(
+                        "rebuilding",
+                        processed,
+                        total,
+                        relationships)),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task ClearRebuildProgressMetaAsync(CancellationToken cancellationToken)
+    {
+        await _store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildStartedUtc, null, cancellationToken)
+            .ConfigureAwait(false);
+        await _store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildProcessedSources, null, cancellationToken)
+            .ConfigureAwait(false);
+        await _store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildTotalSources, null, cancellationToken)
+            .ConfigureAwait(false);
+        await _store.SetMetaAsync(ContentGuardIndexConstants.MetaRebuildLastProgressUtc, null, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<DependencyIndexDiagnostics> GetDiagnosticsAsync(

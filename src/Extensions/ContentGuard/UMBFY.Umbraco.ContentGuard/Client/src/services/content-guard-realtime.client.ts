@@ -8,7 +8,6 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_SERVER_CONTEXT } from "@umbraco-cms/backoffice/server";
-import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 
 export const CONTENT_GUARD_HUB_PATH = "/umbraco/contentGuardHub";
 export const CONTENT_GUARD_CHANGED_METHOD = "ContentGuardChanged";
@@ -23,8 +22,22 @@ export type ContentGuardChangeKind =
   | "IndexReady"
   | "IndexFailed"
   | "HealthInvalidated"
-  | number;
+  | "IndexProgress"
+  | number
+  | string;
 
+/** Optional index progress hint (invalidation only — API remains authoritative). */
+export interface ContentGuardIndexProgressHint {
+  state?: string;
+  processedSources?: number;
+  totalSources?: number | null;
+  relationships?: number;
+}
+
+/**
+ * Wire contract for ContentGuardChanged hub payloads.
+ * Accepts camelCase (System.Text.Json) and PascalCase for resilience.
+ */
 export interface ContentGuardChangedEvent {
   eventId: string;
   kind: ContentGuardChangeKind;
@@ -33,6 +46,7 @@ export interface ContentGuardChangedEvent {
   resourceKind?: string | null;
   culture?: string | null;
   timestamp: string;
+  index?: ContentGuardIndexProgressHint | null;
 }
 
 export type ContentGuardInvalidationListener = (
@@ -41,9 +55,22 @@ export type ContentGuardInvalidationListener = (
 
 type TransportState = "Disconnected" | "Connecting" | "Connected" | "Reconnecting";
 
+const KIND_BY_ORDINAL = [
+  "DependencyChanged",
+  "ContentStateChanged",
+  "MediaStateChanged",
+  "IndexInitializing",
+  "IndexRebuilding",
+  "IndexReady",
+  "IndexFailed",
+  "HealthInvalidated",
+  "IndexProgress",
+] as const;
+
 /**
  * Lightweight Content Guard invalidation client.
  * SignalR payloads are hints only — views must re-query Management APIs.
+ * Lifecycle toasts are owned by views after authoritative API refresh (not here).
  */
 export class ContentGuardRealtimeClient {
   #connection?: HubConnection;
@@ -52,18 +79,9 @@ export class ContentGuardRealtimeClient {
   #disposed = false;
   #listeners = new Set<ContentGuardInvalidationListener>();
   #debounceTimers = new Map<ContentGuardInvalidationListener, ReturnType<typeof setTimeout>>();
-  #notificationContext?: {
-    peek?: (data: { type: string; data: { message: string } }) => void;
-  };
 
   get state(): TransportState {
     return this.#state;
-  }
-
-  setNotificationContext(ctx: {
-    peek?: (data: { type: string; data: { message: string } }) => void;
-  } | undefined): void {
-    this.#notificationContext = ctx;
   }
 
   onInvalidation(listener: ContentGuardInvalidationListener): () => void {
@@ -145,13 +163,12 @@ export class ContentGuardRealtimeClient {
     this.#connection = undefined;
     this.#startPromise = undefined;
     this.#disposed = false;
-    this.#notificationContext = undefined;
     this.#setState("Disconnected");
   }
 
   /** Test helper: deliver an invalidation as if received from the hub. */
-  emitForTests(event: ContentGuardChangedEvent): void {
-    this.#dispatch(event);
+  emitForTests(payload: unknown): void {
+    this.#onHubPayload(payload);
   }
 
   attachConnectionForTests(connection: {
@@ -176,14 +193,17 @@ export class ContentGuardRealtimeClient {
       .configureLogging(LogLevel.Warning)
       .build();
 
-    connection.on(CONTENT_GUARD_CHANGED_METHOD, (payload: ContentGuardChangedEvent) => {
-      this.#dispatch(normalizeEvent(payload));
+    connection.on(CONTENT_GUARD_CHANGED_METHOD, (...args: unknown[]) => {
+      try {
+        this.#onHubPayload(args.length <= 1 ? args[0] : args[0]);
+      } catch {
+        // Never let SignalR tear down the subscription on a bad payload.
+      }
     });
 
     connection.onreconnecting(() => this.#setState("Reconnecting"));
     connection.onreconnected(() => {
       this.#setState("Connected");
-      // Reconnect: one synthetic refresh so views catch up after downtime.
       this.#dispatch({
         eventId: `reconnect-${Date.now()}`,
         kind: "HealthInvalidated",
@@ -202,8 +222,15 @@ export class ContentGuardRealtimeClient {
     }
   }
 
+  #onHubPayload(payload: unknown): void {
+    const event = parseContentGuardChangedEvent(payload);
+    if (!event) {
+      return;
+    }
+    this.#dispatch(event);
+  }
+
   #dispatch(event: ContentGuardChangedEvent): void {
-    this.#maybeNotify(event);
     for (const listener of this.#listeners) {
       try {
         listener(event);
@@ -213,58 +240,92 @@ export class ContentGuardRealtimeClient {
     }
   }
 
-  #maybeNotify(event: ContentGuardChangedEvent): void {
-    const kind = normalizeKind(event.kind);
-    const peek = this.#notificationContext?.peek;
-    if (!peek) {
-      return;
-    }
-    if (kind === "IndexReady") {
-      peek({
-        type: "positive",
-        data: { message: "Dependency index rebuilt successfully." },
-      });
-      return;
-    }
-    if (kind === "IndexFailed") {
-      peek({
-        type: "danger",
-        data: {
-          message: "Dependency index rebuild failed.",
-        },
-      });
-    }
-  }
-
   #setState(state: TransportState): void {
     this.#state = state;
   }
 }
 
-function normalizeKind(kind: ContentGuardChangeKind): string {
-  if (typeof kind === "number") {
-    const names = [
-      "DependencyChanged",
-      "ContentStateChanged",
-      "MediaStateChanged",
-      "IndexInitializing",
-      "IndexRebuilding",
-      "IndexReady",
-      "IndexFailed",
-      "HealthInvalidated",
-    ];
-    return names[kind] ?? String(kind);
+export function normalizeKind(kind: ContentGuardChangeKind | undefined | null): string {
+  if (kind == null) {
+    return "HealthInvalidated";
   }
-  return kind;
+  if (typeof kind === "number" && Number.isFinite(kind)) {
+    return KIND_BY_ORDINAL[kind] ?? "HealthInvalidated";
+  }
+  const asString = String(kind);
+  if ((KIND_BY_ORDINAL as readonly string[]).includes(asString)) {
+    return asString;
+  }
+  return "HealthInvalidated";
 }
 
-function normalizeEvent(payload: ContentGuardChangedEvent): ContentGuardChangedEvent {
+/**
+ * Validates/normalizes hub payloads. Returns null for malformed input (never throws).
+ */
+export function parseContentGuardChangedEvent(
+  payload: unknown,
+): ContentGuardChangedEvent | null {
+  if (payload == null || typeof payload !== "object") {
+    return null;
+  }
+
+  const raw = payload as Record<string, unknown>;
+  const kindRaw = raw.kind ?? raw.Kind;
+  const eventIdRaw = raw.eventId ?? raw.EventId;
+  const timestampRaw = raw.timestamp ?? raw.Timestamp;
+  const sourceKey = (raw.sourceKey ?? raw.SourceKey) as string | null | undefined;
+  const targetKey = (raw.targetKey ?? raw.TargetKey) as string | null | undefined;
+  const resourceKind = (raw.resourceKind ?? raw.ResourceKind) as string | null | undefined;
+  const culture = (raw.culture ?? raw.Culture) as string | null | undefined;
+  const indexRaw = (raw.index ?? raw.Index) as Record<string, unknown> | null | undefined;
+
+  let index: ContentGuardIndexProgressHint | null | undefined;
+  if (indexRaw && typeof indexRaw === "object") {
+    index = {
+      state: optionalString(indexRaw.state ?? indexRaw.State),
+      processedSources: optionalNumber(indexRaw.processedSources ?? indexRaw.ProcessedSources),
+      totalSources: optionalNumberOrNull(indexRaw.totalSources ?? indexRaw.TotalSources),
+      relationships: optionalNumber(indexRaw.relationships ?? indexRaw.Relationships),
+    };
+  }
+
   return {
-    ...payload,
-    kind: normalizeKind(payload.kind) as ContentGuardChangeKind,
-    eventId: payload.eventId ?? crypto.randomUUID(),
-    timestamp: payload.timestamp ?? new Date().toISOString(),
+    eventId:
+      typeof eventIdRaw === "string" && eventIdRaw.length > 0
+        ? eventIdRaw
+        : `cg-${Date.now()}`,
+    kind: normalizeKind(kindRaw as ContentGuardChangeKind),
+    sourceKey: typeof sourceKey === "string" ? sourceKey : sourceKey ?? null,
+    targetKey: typeof targetKey === "string" ? targetKey : targetKey ?? null,
+    resourceKind: typeof resourceKind === "string" ? resourceKind : resourceKind ?? null,
+    culture: typeof culture === "string" ? culture : culture ?? null,
+    timestamp:
+      typeof timestampRaw === "string" && timestampRaw.length > 0
+        ? timestampRaw
+        : new Date().toISOString(),
+    index,
   };
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) {
+    return Number(value);
+  }
+  return undefined;
+}
+
+function optionalNumberOrNull(value: unknown): number | null | undefined {
+  if (value === null) {
+    return null;
+  }
+  return optionalNumber(value);
 }
 
 export const contentGuardRealtimeClient = new ContentGuardRealtimeClient();
@@ -274,10 +335,6 @@ export class ContentGuardRealtimeController extends UmbControllerBase {
 
   constructor(host: UmbControllerHost) {
     super(host);
-
-    this.consumeContext(UMB_NOTIFICATION_CONTEXT, (notifications) => {
-      contentGuardRealtimeClient.setNotificationContext(notifications as never);
-    });
 
     this.consumeContext(UMB_AUTH_CONTEXT, (auth) => {
       this.consumeContext(UMB_SERVER_CONTEXT, (server) => {

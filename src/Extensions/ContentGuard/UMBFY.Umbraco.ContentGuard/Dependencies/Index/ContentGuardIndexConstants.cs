@@ -10,6 +10,10 @@ public static class ContentGuardIndexConstants
     public const string MetaSchemaVersion = "SchemaVersion";
     public const string MetaLastError = "LastError";
     public const string MetaRebuildInProgress = "RebuildInProgress";
+    public const string MetaRebuildStartedUtc = "RebuildStartedUtc";
+    public const string MetaRebuildProcessedSources = "RebuildProcessedSources";
+    public const string MetaRebuildTotalSources = "RebuildTotalSources";
+    public const string MetaRebuildLastProgressUtc = "RebuildLastProgressUtc";
     public const int DefaultRebuildBatchSize = 50;
     public const int EdgePageBatchSize = 500;
 }

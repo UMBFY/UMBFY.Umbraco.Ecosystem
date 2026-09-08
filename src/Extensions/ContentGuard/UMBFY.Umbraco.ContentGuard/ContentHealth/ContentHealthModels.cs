@@ -108,6 +108,10 @@ public sealed class ContentHealthResult
     public string? LastErrorSummary { get; init; }
     public bool CanRebuildIndex { get; init; }
     public bool RebuildRequired { get; init; }
+    public DateTimeOffset? RebuildStartedUtc { get; init; }
+    public int? RebuildProcessedSources { get; init; }
+    public int? RebuildTotalSources { get; init; }
+    public DateTimeOffset? RebuildLastProgressUtc { get; init; }
     public required ContentHealthSummary Summary { get; init; }
     public IReadOnlyList<ContentHealthItem> Items { get; init; } = [];
     public required int VisibleTotal { get; init; }

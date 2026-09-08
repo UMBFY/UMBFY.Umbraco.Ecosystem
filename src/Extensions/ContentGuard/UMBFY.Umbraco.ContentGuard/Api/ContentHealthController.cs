@@ -103,6 +103,10 @@ public sealed class ContentHealthController : ManagementApiControllerBase
             LastErrorSummary = result.LastErrorSummary,
             CanRebuildIndex = result.CanRebuildIndex,
             RebuildRequired = result.RebuildRequired,
+            RebuildStartedUtc = result.RebuildStartedUtc,
+            RebuildProcessedSources = result.RebuildProcessedSources,
+            RebuildTotalSources = result.RebuildTotalSources,
+            RebuildLastProgressUtc = result.RebuildLastProgressUtc,
             Summary = new ContentHealthSummaryResponseModel
             {
                 VisibleIssueCount = result.Summary.VisibleIssueCount,
