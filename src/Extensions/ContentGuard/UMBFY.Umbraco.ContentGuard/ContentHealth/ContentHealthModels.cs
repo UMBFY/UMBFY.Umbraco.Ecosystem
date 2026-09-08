@@ -103,6 +103,11 @@ public sealed class ContentHealthResult
     public required ContentHealthIndexStatus IndexStatus { get; init; }
     public DateTimeOffset? LastSuccessfulIndexUtc { get; init; }
     public DateTimeOffset? LastRebuildCompletedUtc { get; init; }
+    public int EdgeCount { get; init; }
+    public int SourceCount { get; init; }
+    public string? LastErrorSummary { get; init; }
+    public bool CanRebuildIndex { get; init; }
+    public bool RebuildRequired { get; init; }
     public required ContentHealthSummary Summary { get; init; }
     public IReadOnlyList<ContentHealthItem> Items { get; init; } = [];
     public required int VisibleTotal { get; init; }

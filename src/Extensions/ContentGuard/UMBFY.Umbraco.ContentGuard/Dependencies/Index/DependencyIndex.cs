@@ -266,9 +266,10 @@ public sealed class DependencyIndex : IDependencyIndex
                     .SourceCount;
                 staleRemoved = Math.Max(0, beforeSources - afterSources);
 
+                var completedUtc = _time.GetUtcNow().ToString("O");
                 await _store.SetMetaAsync(
                         ContentGuardIndexConstants.MetaLastRebuildUtc,
-                        _time.GetUtcNow().ToString("O"),
+                        completedUtc,
                         cancellationToken)
                     .ConfigureAwait(false);
 
@@ -288,6 +289,11 @@ public sealed class DependencyIndex : IDependencyIndex
                 }
                 else
                 {
+                    // Empty sites never call ReplaceSourceEdgesAsync; still mark success so
+                    // Where Used does not stay permanently "out of date" after a clean rebuild.
+                    await _store
+                        .SetMetaAsync(ContentGuardIndexConstants.MetaLastSuccessUtc, completedUtc, cancellationToken)
+                        .ConfigureAwait(false);
                     await _store
                         .SetMetaAsync(ContentGuardIndexConstants.MetaLastError, null, cancellationToken)
                         .ConfigureAwait(false);

@@ -222,7 +222,7 @@ export class ContentGuardRealtimeClient {
     if (kind === "IndexReady") {
       peek({
         type: "positive",
-        data: { message: "Content Guard index rebuild completed." },
+        data: { message: "Dependency index rebuilt successfully." },
       });
       return;
     }
@@ -230,8 +230,7 @@ export class ContentGuardRealtimeClient {
       peek({
         type: "danger",
         data: {
-          message:
-            "Content Guard index rebuild failed. Use diagnostics/rebuild to recover.",
+          message: "Dependency index rebuild failed.",
         },
       });
     }

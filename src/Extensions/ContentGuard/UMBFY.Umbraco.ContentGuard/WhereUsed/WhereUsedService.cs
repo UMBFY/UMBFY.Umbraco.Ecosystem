@@ -108,7 +108,7 @@ public sealed class WhereUsedService : IWhereUsedService
                 Skip = options.Skip,
                 Take = options.Take,
                 IndexHealthy = diagnostics.IsHealthy,
-                IndexMayBeStale = !diagnostics.IsHealthy || diagnostics.LastSuccessfulIndexUtc is null,
+                IndexMayBeStale = !diagnostics.IsHealthy,
             };
         }
 
@@ -157,7 +157,7 @@ public sealed class WhereUsedService : IWhereUsedService
             Skip = options.Skip,
             Take = options.Take,
             IndexHealthy = diagnostics.IsHealthy,
-            IndexMayBeStale = !diagnostics.IsHealthy || diagnostics.LastSuccessfulIndexUtc is null,
+            IndexMayBeStale = !diagnostics.IsHealthy,
         };
     }
 
