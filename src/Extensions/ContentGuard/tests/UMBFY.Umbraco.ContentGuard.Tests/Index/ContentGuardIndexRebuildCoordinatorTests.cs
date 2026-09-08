@@ -61,6 +61,9 @@ public sealed class ContentGuardIndexRebuildCoordinatorTests
             "Rebuild completed with some source failures.",
             ContentGuardIndexErrorSummaries.ToSafeSummary("RebuildIncomplete:3"));
         Assert.Equal(
+            "Dependency index rebuild found no sources even though the site has content or media. Rebuild again or check logs.",
+            ContentGuardIndexErrorSummaries.ToSafeSummary("RebuildEmptyOnPopulatedSite"));
+        Assert.Equal(
             "Dependency index reported an error.",
             ContentGuardIndexErrorSummaries.ToSafeSummary("Unexpected:secret"));
         Assert.Null(ContentGuardIndexErrorSummaries.ToSafeSummary(null));

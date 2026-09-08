@@ -31,6 +31,9 @@ First public release of **UMBFY.Umbraco.ContentGuard** for Umbraco CMS **17.x** 
 - Fresh-install completion: when `UmbracoApplicationStarted` fires during Install, bootstrap waits for `RuntimeLevel.Run` (and also hooks `UnattendedInstallNotification`) so Where Used / Impact are not left permanently stale
 - Empty-site rebuild marks `LastSuccessfulIndexUtc` so Where Used does not stay permanently “out of date”
 - Content Health Dependency Index recovery card with one-click admin rebuild (background, single-flight)
+- Existing-site bootstrap recovers empty “Ready” false positives when the site already has content/media (no node-by-node save/publish)
+- Rebuild Index permission includes Umbraco Super user and Settings-section operators (Super is not always in Administrators)
+- Dependency enumeration walks content and media from `Constants.System.Root` in batches for complete existing-site coverage
 
 ### Known limitations
 
