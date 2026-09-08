@@ -19,7 +19,10 @@ import { requestContentGuardIndexRebuild } from "../api/content-guard-index.api.
 import { contentGuardRealtimeClient } from "../services/content-guard-realtime.client.js";
 import { resolveReferenceLabel } from "../ui/path-display.js";
 import { findingBadgeColor, findingLabelKey } from "../ui/finding-labels.js";
+import { peekContentGuardNotification } from "../ui/content-guard-notification.js";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
+import type { UmbNotificationColor } from "@umbraco-cms/backoffice/notification";
+import type { ContentGuardNotificationPeek } from "../ui/content-guard-notification.js";
 import "../ui/umbfy-package-header.element.js";
 import "../ui/umbfy-feature-shell.element.js";
 import "../ui/umbfy-status-alert.element.js";
@@ -65,14 +68,14 @@ export class ContentGuardDashboardElement extends UmbLitElement {
   #abort?: AbortController;
   #unsubInvalidation?: () => void;
   #loadGeneration = 0;
-  #notification?: {
-    peek?: (data: { type: string; data: { message: string } }) => void;
-  };
+  #notification?: ContentGuardNotificationPeek;
+  #previousIndexStatus?: ContentHealthIndexStatus;
+  #lifecycleToastForStatus?: ContentHealthIndexStatus;
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, (notifications) => {
-      this.#notification = notifications as never;
+      this.#notification = notifications as ContentGuardNotificationPeek | undefined;
     });
     this.#unsubInvalidation ??= contentGuardRealtimeClient.onInvalidationDebounced(() => {
       void this.#load({ background: true });
@@ -113,10 +116,13 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       if (generation !== this.#loadGeneration) {
         return;
       }
+      const previous = this.#previousIndexStatus ?? this._response?.indexStatus;
       this._response = response;
+      this.#previousIndexStatus = response.indexStatus;
       if (response.indexStatus !== "rebuilding") {
         this._rebuildBusy = false;
       }
+      this.#notifyLifecycleTransition(previous, response.indexStatus);
     } catch (error) {
       if ((error as Error)?.name === "AbortError") {
         return;
@@ -259,6 +265,23 @@ export class ContentGuardDashboardElement extends UmbLitElement {
   }
 
   #renderAlert(response: ContentHealthResponseDto) {
+    const rebuilding = response.indexStatus === "rebuilding" || this._rebuildBusy;
+    if (rebuilding) {
+      return html`<umbfy-status-alert
+        tone="warning"
+        .title=${this.localize.term("contentGuard_health_alertRebuildingTitle")}
+        .message=${this.localize.term("contentGuard_health_alertRebuildingDetail")}
+      ></umbfy-status-alert>`;
+    }
+
+    if (response.indexStatus === "unhealthy" || response.indexStatus === "unavailable") {
+      return html`<umbfy-status-alert
+        tone="danger"
+        .title=${this.localize.term("contentGuard_health_alertIndexFailedTitle")}
+        .message=${this.localize.term("contentGuard_health_alertIndexFailedDetail")}
+      ></umbfy-status-alert>`;
+    }
+
     const status = response.status;
     const visible = response.summary.visibleIssueCount;
 
@@ -452,6 +475,10 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       : attention
         ? ("danger" as const)
         : this.#indexBadgeColor(response.indexStatus);
+    const processed = response.rebuildProcessedSources ?? 0;
+    const total = response.rebuildTotalSources;
+    const hasTotal = typeof total === "number" && total > 0;
+    const progressRatio = hasTotal ? Math.min(1, processed / total) : 0;
 
     return html`
       <section
@@ -463,15 +490,49 @@ export class ContentGuardDashboardElement extends UmbLitElement {
           <h3 class="section-title">${this.localize.term("contentGuard_health_indexTitle")}</h3>
           <umbfy-status-badge .label=${badgeLabel} .color=${badgeColor}></umbfy-status-badge>
         </div>
+        ${rebuilding
+          ? html`
+              <div class="index-progress" aria-live="polite">
+                <p class="index-progress-label">
+                  ${hasTotal
+                    ? this.localize.term(
+                        "contentGuard_health_indexProgressOf",
+                        String(processed),
+                        String(total),
+                      )
+                    : this.localize.term(
+                        "contentGuard_health_indexProgressProcessed",
+                        String(processed),
+                      )}
+                </p>
+                ${hasTotal
+                  ? html`<uui-progress-bar
+                      progress=${progressRatio * 100}
+                      aria-label=${this.localize.term("contentGuard_health_indexProgressLabel")}
+                    ></uui-progress-bar>`
+                  : html`<uui-loader-bar
+                      aria-label=${this.localize.term("contentGuard_health_indexProgressLabel")}
+                    ></uui-loader-bar>`}
+              </div>
+            `
+          : nothing}
         ${attention && !rebuilding
           ? html`<p class="index-stale">
               ${this.localize.term("contentGuard_health_indexStaleDetail")}
             </p>`
           : nothing}
-        ${response.lastErrorSummary
+        ${response.lastErrorSummary && !rebuilding
           ? html`<p class="index-error">${response.lastErrorSummary}</p>`
           : nothing}
         <dl class="index-meta">
+          ${rebuilding
+            ? html`
+                <div>
+                  <dt>${this.localize.term("contentGuard_health_indexStarted")}</dt>
+                  <dd>${this.#formatUtc(response.rebuildStartedUtc)}</dd>
+                </div>
+              `
+            : nothing}
           <div>
             <dt>${this.localize.term("contentGuard_health_indexLastSuccess")}</dt>
             <dd>${this.#formatUtc(response.lastSuccessfulIndexUtc)}</dd>
@@ -494,7 +555,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
               <div class="index-actions">
                 <uui-button
                   look="secondary"
-                  color=${attention ? "warning" : "default"}
+                  color=${attention || rebuilding ? "warning" : "default"}
                   label=${rebuilding
                     ? this.localize.term("contentGuard_health_indexRebuildingAction")
                     : this.localize.term("contentGuard_health_indexRebuild")}
@@ -552,14 +613,20 @@ export class ContentGuardDashboardElement extends UmbLitElement {
         throw new Error("Missing auth context");
       }
       await requestContentGuardIndexRebuild(async () => auth.getOpenApiConfiguration());
-      this.#peek("positive", this.localize.term("contentGuard_health_indexRebuildAccepted"));
+      this.#peek(
+        "positive",
+        this.localize.term("contentGuard_health_indexRebuildAccepted"),
+      );
+      this.#lifecycleToastForStatus = "rebuilding";
       if (this._response) {
         this._response = {
           ...this._response,
           indexStatus: "rebuilding",
           rebuildRequired: false,
+          status: "indeterminate",
         };
       }
+      this.#previousIndexStatus = "rebuilding";
       void this.#load({ background: true });
     } catch (error) {
       const status = (error as { status?: number })?.status;
@@ -572,8 +639,45 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     }
   }
 
-  #peek(type: string, message: string): void {
-    this.#notification?.peek?.({ type, data: { message } });
+  #notifyLifecycleTransition(
+    previous: ContentHealthIndexStatus | undefined,
+    next: ContentHealthIndexStatus,
+  ): void {
+    if (previous === next) {
+      return;
+    }
+    if (this.#lifecycleToastForStatus === next) {
+      return;
+    }
+
+    if (previous === "rebuilding" && next === "healthy") {
+      this.#lifecycleToastForStatus = next;
+      this.#peek(
+        "positive",
+        this.localize.term("contentGuard_health_indexRebuildSuccess"),
+      );
+      return;
+    }
+
+    if (
+      previous === "rebuilding" &&
+      (next === "unhealthy" || next === "unavailable")
+    ) {
+      this.#lifecycleToastForStatus = next;
+      this.#peek(
+        "danger",
+        this.localize.term("contentGuard_health_indexRebuildFailed"),
+      );
+    }
+  }
+
+  #peek(color: UmbNotificationColor, message: string): void {
+    peekContentGuardNotification(
+      this.#notification,
+      color,
+      this.localize.term("contentGuard_notificationHeadline"),
+      message,
+    );
   }
 
   #formatUtc(value: string | null | undefined): string {
@@ -684,6 +788,16 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       return html`<umbfy-empty-state
         .title=${this.localize.term("contentGuard_health_emptyFiltered")}
       ></umbfy-empty-state>`;
+    }
+
+    // Top alert + Dependency Index card already explain rebuild/failure — avoid a second copy.
+    if (
+      response.indexStatus === "rebuilding" ||
+      response.indexStatus === "unhealthy" ||
+      response.indexStatus === "unavailable" ||
+      this._rebuildBusy
+    ) {
+      return nothing;
     }
 
     if (response.status === "restrictedOnly") {
@@ -941,6 +1055,18 @@ export class ContentGuardDashboardElement extends UmbLitElement {
 
     .index-card-header .section-title {
       margin: 0;
+    }
+
+    .index-progress {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-2);
+    }
+
+    .index-progress-label {
+      margin: 0;
+      font-size: var(--uui-type-small-size);
+      color: var(--uui-color-text);
     }
 
     .index-stale,

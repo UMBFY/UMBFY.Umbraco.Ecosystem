@@ -76,6 +76,10 @@ describe("Content Guard English localization completeness", () => {
       "health_indexRebuildConfirmTitle",
       "health_indexRebuildSuccess",
       "health_indexStaleDetail",
+      "health_alertRebuildingTitle",
+      "health_alertIndexFailedTitle",
+      "health_indexProgressOf",
+      "notificationHeadline",
     ]) {
       expect(keys).toContain(key);
     }

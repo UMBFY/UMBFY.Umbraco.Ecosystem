@@ -212,6 +212,10 @@ public sealed class ContentHealthService : IContentHealthService
                 LastErrorSummary = ContentGuardIndexErrorSummaries.ToSafeSummary(diagnostics.LastError),
                 CanRebuildIndex = _adminAccess.CanRebuildIndex(user),
                 RebuildRequired = false,
+                RebuildStartedUtc = diagnostics.RebuildStartedUtc,
+                RebuildProcessedSources = diagnostics.RebuildProcessedSources,
+                RebuildTotalSources = diagnostics.RebuildTotalSources,
+                RebuildLastProgressUtc = diagnostics.RebuildLastProgressUtc,
                 Summary = summary,
                 Items = page,
                 VisibleTotal = ordered.Count,
@@ -343,6 +347,10 @@ public sealed class ContentHealthService : IContentHealthService
             CanRebuildIndex = canRebuild,
             RebuildRequired = indexStatus is ContentHealthIndexStatus.Unhealthy
                 or ContentHealthIndexStatus.Unavailable,
+            RebuildStartedUtc = diagnostics?.RebuildStartedUtc,
+            RebuildProcessedSources = diagnostics?.RebuildProcessedSources,
+            RebuildTotalSources = diagnostics?.RebuildTotalSources,
+            RebuildLastProgressUtc = diagnostics?.RebuildLastProgressUtc,
             Summary = new ContentHealthSummary
             {
                 VisibleIssueCount = 0,

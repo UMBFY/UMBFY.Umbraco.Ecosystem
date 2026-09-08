@@ -8,6 +8,12 @@ namespace UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 public interface IDependencyIndexContentEnumerator
 {
     IAsyncEnumerable<DependencyScanRequest> EnumerateAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cheap total estimate for rebuild progress. Null when unknown.
+    /// </summary>
+    Task<long?> TryEstimateTotalAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<long?>(null);
 }
 
 /// <summary>
@@ -40,6 +46,22 @@ public sealed class UmbracoDependencyIndexContentEnumerator : IDependencyIndexCo
 
         await foreach (var request in EnumerateMediaTreeAsync(cancellationToken).ConfigureAwait(false))
             yield return request;
+    }
+
+    public Task<long?> TryEstimateTotalAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            _ = _contentService.GetPagedDescendants(Constants.System.Root, 0, 1, out var contentTotal);
+            _ = _mediaService.GetPagedDescendants(Constants.System.Root, 0, 1, out var mediaTotal);
+            var total = contentTotal + mediaTotal;
+            return Task.FromResult<long?>(total >= 0 ? total : null);
+        }
+        catch
+        {
+            return Task.FromResult<long?>(null);
+        }
     }
 
     private async IAsyncEnumerable<DependencyScanRequest> EnumerateContentTreeAsync(

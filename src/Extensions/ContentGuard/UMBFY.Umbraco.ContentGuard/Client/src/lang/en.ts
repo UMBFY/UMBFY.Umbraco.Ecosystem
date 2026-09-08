@@ -8,7 +8,8 @@ export default {
     whereUsed_emptyTitle: "No references found.",
     whereUsed_emptyDetail:
       "Content Guard did not find any indexed references to this item.",
-    whereUsed_indexStaleWarning: "Dependency index may be out of date.",
+    whereUsed_indexStaleWarning:
+      "Dependency results may be incomplete while the index is rebuilding or unavailable.",
     whereUsed_loading: "Loading references…",
     whereUsed_error: "Unable to load Where Used results.",
     whereUsed_open: "Open",
@@ -85,6 +86,12 @@ export default {
     health_alertIndeterminateTitle: "Content health cannot currently be fully determined",
     health_alertIndeterminateDetail:
       "The dependency index is rebuilding or unavailable.",
+    health_alertRebuildingTitle: "Dependency index is rebuilding",
+    health_alertRebuildingDetail:
+      "Content Guard is scanning existing content and media. Some results may be incomplete until the rebuild finishes.",
+    health_alertIndexFailedTitle: "Dependency index rebuild failed",
+    health_alertIndexFailedDetail:
+      "Content Guard could not complete the dependency scan. Dependency safety cannot currently be fully determined.",
     health_indexTitle: "Dependency Index",
     health_indexHealthy: "Healthy",
     health_indexRebuilding: "Rebuilding",
@@ -94,6 +101,10 @@ export default {
     health_indexRebuildRequired: "Attention",
     health_indexLastSuccess: "Last successful rebuild",
     health_indexLastRebuild: "Last rebuild attempt",
+    health_indexStarted: "Started",
+    health_indexProgressLabel: "Rebuild progress",
+    health_indexProgressOf: "Processed %0% of %1% sources",
+    health_indexProgressProcessed: "Processed %0% sources",
     health_indexRelationships: "Relationships",
     health_indexSources: "Sources",
     health_indexNever: "Never",
@@ -106,10 +117,12 @@ export default {
     health_indexRebuildConfirmCancel: "Cancel",
     health_indexRebuildConfirmOk: "Rebuild Index",
     health_indexRebuildAccepted: "Dependency index rebuild started.",
-    health_indexRebuildSuccess: "Dependency index rebuilt successfully.",
-    health_indexRebuildFailed: "Dependency index rebuild failed.",
+    health_indexRebuildSuccess: "Dependency index rebuild completed successfully.",
+    health_indexRebuildFailed:
+      "Dependency index rebuild failed. Review Content Health or logs for details.",
     health_indexRebuildForbidden: "You do not have permission to rebuild the dependency index.",
     health_indexRebuildError: "Unable to start dependency index rebuild.",
+    notificationHeadline: "Content Guard",
     health_summaryTitle: "Summary",
     health_filtersTitle: "Filters",
     health_findingsTitle: "Findings",

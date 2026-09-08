@@ -213,6 +213,10 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
                     && initialized,
                 IsRebuilding = rebuilding,
                 LastError = _meta.GetValueOrDefault(ContentGuardIndexConstants.MetaLastError),
+                RebuildStartedUtc = ParseMeta(ContentGuardIndexConstants.MetaRebuildStartedUtc),
+                RebuildProcessedSources = ParseInt(_meta.GetValueOrDefault(ContentGuardIndexConstants.MetaRebuildProcessedSources)),
+                RebuildTotalSources = ParseInt(_meta.GetValueOrDefault(ContentGuardIndexConstants.MetaRebuildTotalSources)),
+                RebuildLastProgressUtc = ParseMeta(ContentGuardIndexConstants.MetaRebuildLastProgressUtc),
             });
         }
     }
@@ -229,6 +233,9 @@ public sealed class InMemoryDependencyIndexStore : IDependencyIndexStore
 
     private DateTimeOffset? ParseMeta(string key) =>
         _meta.TryGetValue(key, out var value) && DateTimeOffset.TryParse(value, out var dto) ? dto : null;
+
+    private static int? ParseInt(string? value) =>
+        int.TryParse(value, out var n) ? n : null;
 
     private static List<IndexedDependencyEdge> Deduplicate(IReadOnlyList<IndexedDependencyEdge> edges) =>
         edges

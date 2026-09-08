@@ -89,6 +89,23 @@ describe("Content Health UI hardening", () => {
     expect(rebuildGate?.[0]).not.toContain("indexStatus === \"unhealthy\"");
   });
 
+  it("uses the Umbraco peek(color, options) notification signature with headline", () => {
+    expect(health).toContain("peekContentGuardNotification");
+    expect(health).toContain("contentGuard_notificationHeadline");
+    expect(health).not.toMatch(/peek\?\.\(\{\s*type/);
+    expect(health).not.toMatch(/peek\(\{\s*type:/);
+  });
+
+  it("shows rebuilding progress UI and avoids duplicate indeterminate empty copy", () => {
+    expect(health).toContain("contentGuard_health_alertRebuildingTitle");
+    expect(health).toContain("uui-progress-bar");
+    expect(health).toContain("uui-loader-bar");
+    expect(health).toContain("contentGuard_health_indexProgressOf");
+    expect(health).toContain('response.indexStatus === "rebuilding"');
+    // Empty indeterminate copy is suppressed while rebuilding/unhealthy.
+    expect(health).toMatch(/indexStatus === "rebuilding"[\s\S]*return nothing/);
+  });
+
   it("keeps filters in a dedicated toolbar card", () => {
     expect(health).toContain("contentGuard_health_filtersTitle");
     expect(health).toContain("umbfy-filter-bar");

@@ -13,7 +13,17 @@ public enum ContentGuardChangeKind
     IndexReady = 5,
     IndexFailed = 6,
     HealthInvalidated = 7,
+    IndexProgress = 8,
 }
+
+/// <summary>
+/// Optional rebuild progress hint. Never includes property values, names, or dependency graphs.
+/// </summary>
+public sealed record ContentGuardIndexProgressHint(
+    string? State,
+    int? ProcessedSources,
+    int? TotalSources,
+    int? Relationships);
 
 /// <summary>
 /// Bounded invalidation envelope. Never includes property values, names, or dependency graphs.
@@ -25,7 +35,8 @@ public sealed record ContentGuardChangedEvent(
     Guid? TargetKey,
     string? ResourceKind,
     string? Culture,
-    DateTimeOffset Timestamp)
+    DateTimeOffset Timestamp,
+    ContentGuardIndexProgressHint? Index = null)
 {
     public static ContentGuardChangedEvent Create(
         ContentGuardChangeKind kind,
@@ -33,7 +44,8 @@ public sealed record ContentGuardChangedEvent(
         Guid? targetKey = null,
         string? resourceKind = null,
         string? culture = null,
-        TimeProvider? time = null) =>
+        TimeProvider? time = null,
+        ContentGuardIndexProgressHint? index = null) =>
         new(
             Guid.NewGuid().ToString("N"),
             kind,
@@ -41,5 +53,6 @@ public sealed record ContentGuardChangedEvent(
             targetKey,
             resourceKind,
             culture,
-            (time ?? TimeProvider.System).GetUtcNow());
+            (time ?? TimeProvider.System).GetUtcNow(),
+            index);
 }

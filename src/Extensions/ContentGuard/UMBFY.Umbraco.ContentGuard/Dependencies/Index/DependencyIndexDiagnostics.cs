@@ -10,6 +10,10 @@ public sealed class DependencyIndexDiagnostics
     public bool IsHealthy { get; init; } = true;
     public bool IsRebuilding { get; init; }
     public string? LastError { get; init; }
+    public DateTimeOffset? RebuildStartedUtc { get; init; }
+    public int? RebuildProcessedSources { get; init; }
+    public int? RebuildTotalSources { get; init; }
+    public DateTimeOffset? RebuildLastProgressUtc { get; init; }
 }
 
 public sealed class DependencyIndexRebuildResult
