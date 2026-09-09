@@ -15,6 +15,7 @@ Documentation for **UMBFY Ecosystem** (also referred to as **UMBFY Enterprise**)
 | [NuGet](publishing/NUGET.md) | Pack, validate, and push packages |
 | [Marketplace](publishing/MARKETPLACE.md) | Umbraco Marketplace listing notes |
 | [Support / issues](publishing/SUPPORT.md) | Public package issue tracker (bugs & suggestions) |
+| [Support / issues](publishing/SUPPORT.md) | Public package issue tracker (bugs & suggestions) |
 
 ## Packages
 
@@ -25,6 +26,7 @@ Each product package has its own guide under `docs/packages/<Name>/`. Start with
 | Media Order for Umbraco | `UMBFY.Umbraco.MediaOrder` | [packages/MediaOrder](packages/MediaOrder/README.md) |
 | Collaboration for Umbraco | `UMBFY.Umbraco.Collaboration` | [Collaboration README](../src/Extensions/Collaboration/README.md) |
 | Content Guard | `UMBFY.Umbraco.ContentGuard` | [Content Guard README](../src/Extensions/ContentGuard/README.md) |
+| Collaboration for Umbraco | `UMBFY.Umbraco.Collaboration` | [Collaboration README](../src/Extensions/Collaboration/README.md) |
 
 Package source lives in `src/Extensions/<Name>/`. Consumer-facing install docs belong here; deep package READMEs also ship inside the nupkg.
 
