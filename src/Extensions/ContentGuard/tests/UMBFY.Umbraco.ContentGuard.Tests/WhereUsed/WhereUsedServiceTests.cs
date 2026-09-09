@@ -249,7 +249,7 @@ public sealed class WhereUsedServiceTests
     }
 
     [Fact]
-    public async Task Query_UsesDistinctKeysAndAuthFilteredPagedLookup_NotUnfilteredEdgeLoad()
+    public async Task Query_UsesGetDependentsOf_SameReversePathAsImpactAndSafeDelete()
     {
         var store = new InMemoryDependencyIndexStore();
         await store.ReplaceSourceEdgesAsync(SourceAuthorized, [Edge(SourceAuthorized, Target, "cta", "en")]);
@@ -271,15 +271,11 @@ public sealed class WhereUsedServiceTests
             Target, DependencyTargetKind.Content, WhereUsedQueryOptions.Create(0, 25), FakeUser.Instance);
 
         Assert.Equal(WhereUsedStatus.Success, result.Status);
-        Assert.Equal(0, recording.GetDependentsOfCalls);
-        Assert.True(recording.GetDistinctSourceKeysCalls >= 1);
-        Assert.True(recording.GetDependentsOfPagedCalls >= 1);
-        Assert.All(recording.PagedSourceKeyFilters, keys =>
-        {
-            Assert.Contains(SourceAuthorized, keys);
-            Assert.DoesNotContain(SourceUnauthorized, keys);
-        });
+        Assert.True(recording.GetDependentsOfCalls >= 1);
+        Assert.Equal(0, recording.GetDistinctSourceKeysCalls);
+        Assert.Equal(0, recording.GetDependentsOfPagedCalls);
         Assert.Equal(SourceAuthorized, Assert.Single(result.Items).SourceKey);
+        Assert.DoesNotContain(result.Items, i => i.SourceKey == SourceUnauthorized);
     }
 
     [Fact]

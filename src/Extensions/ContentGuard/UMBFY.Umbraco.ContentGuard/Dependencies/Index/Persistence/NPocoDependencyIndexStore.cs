@@ -75,7 +75,12 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
         }
 
         var live = liveSourceKeys.ToHashSet();
-        var existing = db.Fetch<Guid>($"SELECT DISTINCT sourceKey FROM {ContentGuardIndexConstants.DependencyTableName}");
+        // Never use bare Guid column materialization — provider mapping is unreliable; use an explicit column DTO.
+        var existing = db.Fetch<GuidKeyDto>(
+                $"SELECT DISTINCT sourceKey FROM {ContentGuardIndexConstants.DependencyTableName}")
+            .Select(r => r.SourceKey)
+            .Where(k => k != Guid.Empty)
+            .ToList();
         foreach (var stale in existing.Where(k => !live.Contains(k)))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -236,13 +241,20 @@ public sealed class NPocoDependencyIndexStore : IDependencyIndexStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var scope = _scopeProvider.CreateScope();
-        var keys = scope.Database.Fetch<Guid>(
-            $"""
-             SELECT DISTINCT sourceKey FROM {ContentGuardIndexConstants.DependencyTableName}
-             WHERE targetKey = @0
-             ORDER BY sourceKey ASC
-             """,
-            targetKey);
+        // Never use bare Guid column materialization — map through GuidKeyDto so SQLite/SQL Server return real keys.
+        // Where Used depends on this matching GetByTargetAsync (Impact/Safe Delete).
+        var keys = scope.Database.Fetch<GuidKeyDto>(
+                $"""
+                 SELECT DISTINCT sourceKey FROM {ContentGuardIndexConstants.DependencyTableName}
+                 WHERE targetKey = @0
+                 ORDER BY sourceKey ASC
+                 """,
+                targetKey)
+            .Select(r => r.SourceKey)
+            .Where(k => k != Guid.Empty)
+            .Distinct()
+            .OrderBy(k => k)
+            .ToList();
         scope.Complete();
         return Task.FromResult<IReadOnlyList<Guid>>(keys);
     }

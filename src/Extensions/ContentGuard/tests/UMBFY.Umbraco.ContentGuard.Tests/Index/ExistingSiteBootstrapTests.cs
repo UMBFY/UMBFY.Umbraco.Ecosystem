@@ -166,6 +166,8 @@ public sealed class ExistingSiteBootstrapTests
         Assert.Contains("GetPagedDescendants", enumeratorSource, StringComparison.Ordinal);
         Assert.Contains("Constants.System.Root", enumeratorSource, StringComparison.Ordinal);
         Assert.Contains("DefaultRebuildBatchSize", enumeratorSource, StringComparison.Ordinal);
+        Assert.Contains("GetById", enumeratorSource, StringComparison.Ordinal);
+        Assert.Contains("IContentServiceBase", enumeratorSource, StringComparison.Ordinal);
     }
 
     [Fact]
