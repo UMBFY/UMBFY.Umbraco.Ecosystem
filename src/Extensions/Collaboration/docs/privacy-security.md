@@ -36,4 +36,4 @@ These switches cannot grant access beyond Umbraco permissions.
 
 ## Reporting
 
-Use the repository issue tracker: https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues
+Use the UMBFY packages issue tracker: https://github.com/UMBFY/UMBFY-Packages/issues

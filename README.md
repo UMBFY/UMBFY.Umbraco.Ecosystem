@@ -44,11 +44,23 @@ dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-
 | Package | Marketplace title | Path | Docs |
 | --- | --- | --- | --- |
 | `UMBFY.Umbraco.MediaOrder` | Media Order for Umbraco | `src/Extensions/MediaOrder` | [docs/packages/MediaOrder](docs/packages/MediaOrder/README.md) |
+| `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | `src/Extensions/Collaboration` | [package README](src/Extensions/Collaboration/README.md) |
+| `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | `src/Extensions/ContentGuard` | [package README](src/Extensions/ContentGuard/README.md) |
+
+Package index and install guidance: [docs/packages/README.md](docs/packages/README.md).
 
 ```powershell
 .\scripts\Pack-Extension.ps1 -Name MediaOrder
 .\scripts\Validate-Package.ps1 -Name MediaOrder
 ```
+
+### Issues / bugs / suggestions
+
+Product feedback for published packages (NuGet + Marketplace):
+
+**https://github.com/UMBFY/UMBFY-Packages/issues**
+
+This monorepo is for development and validation. See [docs/publishing/SUPPORT.md](docs/publishing/SUPPORT.md).
 
 Do not publish from feature branches. Public NuGet publishing originates from `main` via package-scoped tags:
 

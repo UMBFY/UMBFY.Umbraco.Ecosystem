@@ -47,6 +47,8 @@
 
   <ItemGroup>
     <Content Remove="Client\**" />
+    <Content Remove="packages.*.lock.json" />
+    <None Remove="packages.*.lock.json" />
     <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" Pack="false" />
     <None Include="icon.png" Pack="true" PackagePath="\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />

@@ -167,4 +167,49 @@ describe("COL-12 realtime hardening", () => {
     expect(invoke.mock.calls.filter((c) => c[0] === "SetActivity")).toHaveLength(50);
     expect(collaborationRealtimeClient.isHeartbeatRunning).toBe(false);
   });
+
+  it("coalesces rapid SetActivity calls into one hub invoke (latest wins)", async () => {
+    vi.useFakeTimers();
+    const invoke = vi.fn(async (method: string, payload?: { activity?: string }) => {
+      if (method === "SetActivity") {
+        return { accepted: true, changed: true, activity: payload?.activity };
+      }
+      return {};
+    });
+
+    collaborationRealtimeClient.seedCurrentResourceForTests(
+      "content:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "Viewing" as ResourceActivity,
+    );
+    collaborationRealtimeClient.attachConnectionForTests({
+      state: HubConnectionState.Connected,
+      invoke: invoke as (...args: unknown[]) => Promise<unknown>,
+    });
+
+    const first = collaborationRealtimeClient.setActivity("Editing");
+    const second = collaborationRealtimeClient.setActivity("UnsavedChanges");
+    await vi.advanceTimersByTimeAsync(100);
+    await Promise.all([first, second]);
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls[0]?.[1]).toEqual({ activity: "UnsavedChanges" });
+    expect(collaborationRealtimeClient.currentResourceActivity).toBe("UnsavedChanges");
+    vi.useRealTimers();
+  });
+
+  it("suppresses identical SetActivity without hub invoke", async () => {
+    const invoke = vi.fn(async () => ({ accepted: true, changed: false }));
+
+    collaborationRealtimeClient.seedCurrentResourceForTests(
+      "content:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "Editing" as ResourceActivity,
+    );
+    collaborationRealtimeClient.attachConnectionForTests({
+      state: HubConnectionState.Connected,
+      invoke: invoke as (...args: unknown[]) => Promise<unknown>,
+    });
+
+    await collaborationRealtimeClient.setActivity("Editing");
+    expect(invoke).not.toHaveBeenCalled();
+  });
 });

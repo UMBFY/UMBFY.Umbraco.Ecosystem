@@ -5,6 +5,11 @@ namespace UMBFY.Umbraco.Collaboration.Contracts;
 
 public interface IEditingAwarenessService
 {
+    /// <summary>
+    /// Returns the session's current resource activity when a resource is attached; otherwise null.
+    /// </summary>
+    ResourceActivity? TryGetSessionActivity(string connectionId);
+
     Task<EditingAwarenessMutationResult> SetActivityAsync(
         string connectionId,
         ResourceActivity activity,
