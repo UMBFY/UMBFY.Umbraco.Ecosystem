@@ -40,6 +40,14 @@ Details: `docs/development/BRANCHING.md`.
 
 Documentation lives under `docs/` (ecosystem overview + per-package guides).
 
+## Package issues and suggestions
+
+Consumers should open bugs and feature suggestions on:
+
+**https://github.com/UMBFY/UMBFY-Packages/issues**
+
+Contributor PRs and monorepo work stay in this Ecosystem repository. See `docs/publishing/SUPPORT.md` and `docs/packages/README.md`.
+
 ## Dependency rules
 
 Allowed: Web → Core, Shared, Extensions. Core → Shared. Extension → Shared only when required.

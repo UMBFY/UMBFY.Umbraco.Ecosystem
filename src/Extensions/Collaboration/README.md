@@ -94,7 +94,7 @@ Editors: [docs/user-guide.md](docs/user-guide.md) (online users, resource awaren
 | [Upgrade](docs/upgrade.md) | Admins |
 | [Uninstall](docs/uninstall.md) | Admins |
 | [Rollback](docs/rollback.md) | Admins |
-| [Support](docs/support.md) | Everyone |
+| [Support](docs/support.md) | Everyone — bugs, suggestions, compatibility |
 | [Release notes 1.0.0-rc.1](docs/RELEASE-NOTES-v1.0.0-rc.1.md) | Everyone |
 | [Release notes 0.1.0](docs/RELEASE-NOTES-v0.1.0.md) | Everyone |
 | [Changelog](CHANGELOG.md) | Everyone |
@@ -102,6 +102,14 @@ Editors: [docs/user-guide.md](docs/user-guide.md) (online users, resource awaren
 | [Testing](docs/TESTING.md) | Contributors |
 | [Production acceptance](docs/PRODUCTION-ACCEPTANCE.md) | Contributors / release |
 | [Roadmap](docs/ROADMAP.md) | Contributors |
+
+## Support / Feedback
+
+Bugs, compatibility reports, and feature suggestions:
+
+- [UMBFY-Packages issues](https://github.com/UMBFY/UMBFY-Packages/issues)
+
+See [docs/support.md](docs/support.md) for templates and what to include.
 
 ## Development (contributors)
 
