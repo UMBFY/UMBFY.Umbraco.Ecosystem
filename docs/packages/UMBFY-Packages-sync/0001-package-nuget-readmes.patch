@@ -1,0 +1,584 @@
+From fdd90a8d66fe46db3e02f90b0bdb9fd722fbbd62 Mon Sep 17 00:00:00 2001
+From: Cursor Agent <cursoragent@cursor.com>
+Date: Wed, 9 Sep 2026 09:32:10 +0000
+Subject: [PATCH] Add NuGet package README sources for all published packages.
+
+Canonical consumer READMEs live under packages/ for Content Guard,
+Collaboration, and Media Order, linked from the repo README and docs
+landing pages so nuget.org and Marketplace can point at this public repo.
+---
+ README.md                                     |  14 +-
+ SUPPORT.md                                    |   4 +-
+ docs/collaboration/README.md                  |   8 +
+ docs/content-guard/README.md                  |   6 +-
+ docs/media-order/README.md                    |   8 +
+ packages/README.md                            |  21 ++
+ .../UMBFY.Umbraco.Collaboration/README.md     | 121 +++++++++++
+ packages/UMBFY.Umbraco.ContentGuard/README.md | 190 ++++++++++++++++++
+ packages/UMBFY.Umbraco.MediaOrder/README.md   | 101 ++++++++++
+ 9 files changed, 468 insertions(+), 5 deletions(-)
+ create mode 100644 packages/README.md
+ create mode 100644 packages/UMBFY.Umbraco.Collaboration/README.md
+ create mode 100644 packages/UMBFY.Umbraco.ContentGuard/README.md
+ create mode 100644 packages/UMBFY.Umbraco.MediaOrder/README.md
+
+diff --git a/README.md b/README.md
+index aa5f501..ae2bc27 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,14 @@ UMBFY packages are designed to improve editorial safety, collaboration, media wo
+ 
+ ## Packages
+ 
++| Package | NuGet README (packed to nuget.org) | Documentation | Issues |
++| --- | --- | --- | --- |
++| UMBFY Content Guard | [packages/UMBFY.Umbraco.ContentGuard](packages/UMBFY.Umbraco.ContentGuard/README.md) | [docs.umbfy.com/content-guard](https://docs.umbfy.com/content-guard/) | [Issues](https://github.com/UMBFY/UMBFY-Packages/issues) |
++| UMBFY Collaboration | [packages/UMBFY.Umbraco.Collaboration](packages/UMBFY.Umbraco.Collaboration/README.md) | [docs.umbfy.com/collaboration](https://docs.umbfy.com/collaboration/) | [Issues](https://github.com/UMBFY/UMBFY-Packages/issues) |
++| UMBFY Media Order | [packages/UMBFY.Umbraco.MediaOrder](packages/UMBFY.Umbraco.MediaOrder/README.md) | [docs.umbfy.com/media-order](https://docs.umbfy.com/media-order/) | [Issues](https://github.com/UMBFY/UMBFY-Packages/issues) |
++
++Canonical NuGet package README sources live under [`packages/`](packages/README.md). They are copied into each Ecosystem extension folder and attached to the nupkg (`PackageReadmeFile`). Umbraco Marketplace `DocumentationUrl` values point at the matching docs.umbfy.com package pages.
++
+ ### UMBFY Content Guard
+ 
+ Protect Umbraco content relationships before they break.
+@@ -23,19 +31,19 @@ Highlights:
+ - existing-site dependency indexing
+ - Content, Media, RTE, Multi URL Picker, and supported nested Block Grid references
+ 
+-[Documentation](https://docs.umbfy.com/content-guard/)
++[Documentation](https://docs.umbfy.com/content-guard/) · [NuGet README](packages/UMBFY.Umbraco.ContentGuard/README.md)
+ 
+ ### UMBFY Collaboration
+ 
+ Realtime editing awareness and collaboration features for Umbraco Backoffice teams.
+ 
+-[Documentation](https://docs.umbfy.com/collaboration/)
++[Documentation](https://docs.umbfy.com/collaboration/) · [NuGet README](packages/UMBFY.Umbraco.Collaboration/README.md)
+ 
+ ### UMBFY Media Order
+ 
+ Improve media-library sorting, organization, metadata visibility, and upload workflows.
+ 
+-[Documentation](https://docs.umbfy.com/media-order/)
++[Documentation](https://docs.umbfy.com/media-order/) · [NuGet README](packages/UMBFY.Umbraco.MediaOrder/README.md)
+ 
+ ## Documentation
+ 
+diff --git a/SUPPORT.md b/SUPPORT.md
+index 25c4125..b69ad02 100644
+--- a/SUPPORT.md
++++ b/SUPPORT.md
+@@ -14,4 +14,6 @@ Use the GitHub issue forms in this repository and include the affected package,
+ 
+ ## Documentation
+ 
+-Start at [docs/README.md](docs/README.md).
++Start at [docs.umbfy.com](https://docs.umbfy.com) (source: [docs/](docs/)).
++
++NuGet.org package README sources: [packages/](packages/README.md).
+diff --git a/docs/collaboration/README.md b/docs/collaboration/README.md
+index 6dbc15c..8e487db 100644
+--- a/docs/collaboration/README.md
++++ b/docs/collaboration/README.md
+@@ -12,3 +12,11 @@ Realtime editing awareness and collaboration features for Umbraco Backoffice tea
+ - [Load-Balanced Setup](load-balanced-setup.md)
+ - [Troubleshooting](troubleshooting.md)
+ - [FAQ](faq.md)
++
++## Support
++
++Use the issue forms in this public repository for bugs, feature requests, and support:
++
++- Issues: https://github.com/UMBFY/UMBFY-Packages/issues
++- NuGet package README: https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.Collaboration/README.md
++- Reporting guide: [Reporting Issues](../shared/reporting-issues.md)
+diff --git a/docs/content-guard/README.md b/docs/content-guard/README.md
+index 8514ef6..7a8a3f9 100644
+--- a/docs/content-guard/README.md
++++ b/docs/content-guard/README.md
+@@ -22,4 +22,8 @@ UMBFY Content Guard helps editors and administrators understand where content is
+ 
+ ## Support
+ 
+-Use the issue forms in the UMBFY Packages repository for bugs, feature requests, and support.
++Use the issue forms in this public repository for bugs, feature requests, and support:
++
++- Issues: https://github.com/UMBFY/UMBFY-Packages/issues
++- NuGet package README: https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.ContentGuard/README.md
++- Reporting guide: [Reporting Issues](../shared/reporting-issues.md)
+diff --git a/docs/media-order/README.md b/docs/media-order/README.md
+index 2567c4e..ac43533 100644
+--- a/docs/media-order/README.md
++++ b/docs/media-order/README.md
+@@ -11,3 +11,11 @@ Improve Umbraco media-library sorting, organization, and upload workflows.
+ - [Upload Folders](upload-folders.md)
+ - [Troubleshooting](troubleshooting.md)
+ - [FAQ](faq.md)
++
++## Support
++
++Use the issue forms in this public repository for bugs, feature requests, and support:
++
++- Issues: https://github.com/UMBFY/UMBFY-Packages/issues
++- NuGet package README: https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.MediaOrder/README.md
++- Reporting guide: [Reporting Issues](../shared/reporting-issues.md)
+diff --git a/packages/README.md b/packages/README.md
+new file mode 100644
+index 0000000..b0cac9b
+--- /dev/null
++++ b/packages/README.md
+@@ -0,0 +1,21 @@
++# NuGet package READMEs
++
++These files are the **canonical NuGet.org package README** source for published UMBFY Umbraco packages.
++
++| NuGet package ID | README | Full documentation | Marketplace docs URL |
++| --- | --- | --- | --- |
++| `UMBFY.Umbraco.ContentGuard` | [UMBFY.Umbraco.ContentGuard/README.md](UMBFY.Umbraco.ContentGuard/README.md) | [docs.umbfy.com/content-guard](https://docs.umbfy.com/content-guard/) | same |
++| `UMBFY.Umbraco.Collaboration` | [UMBFY.Umbraco.Collaboration/README.md](UMBFY.Umbraco.Collaboration/README.md) | [docs.umbfy.com/collaboration](https://docs.umbfy.com/collaboration/) | same |
++| `UMBFY.Umbraco.MediaOrder` | [UMBFY.Umbraco.MediaOrder/README.md](UMBFY.Umbraco.MediaOrder/README.md) | [docs.umbfy.com/media-order](https://docs.umbfy.com/media-order/) | same |
++
++## How they are used
++
++1. **This repo (public)** — source of truth for consumer-facing package README text and for issues / feedback.
++2. **UMBFY.Umbraco.Ecosystem** — copies each file to `src/Extensions/<Name>/README.md` and packs it via `PackageReadmeFile` into the nupkg (nuget.org details page).
++3. **Umbraco Marketplace** — `DocumentationUrl` points at the matching docs.umbfy.com package landing page; `IssueTrackerUrl` points at [this repo’s issues](https://github.com/UMBFY/UMBFY-Packages/issues).
++
++Deep guides and tutorials live under [`docs/`](../docs/) and are published to https://docs.umbfy.com.
++
++## Support
++
++Bugs, feature requests, and usage questions: https://github.com/UMBFY/UMBFY-Packages/issues
+diff --git a/packages/UMBFY.Umbraco.Collaboration/README.md b/packages/UMBFY.Umbraco.Collaboration/README.md
+new file mode 100644
+index 0000000..ff8812d
+--- /dev/null
++++ b/packages/UMBFY.Umbraco.Collaboration/README.md
+@@ -0,0 +1,121 @@
++# UMBFY Collaboration for Umbraco
++
++Real-time presence, editing awareness, change notifications, and conflict prevention for Umbraco Backoffice teams.
++
++Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.Collaboration` · License: MIT
++
++**Documentation:** https://docs.umbfy.com/collaboration/  
++**Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
++
++## Supported Umbraco versions
++
++- Umbraco CMS **17.x**
++- Umbraco CMS **18.x**
++
++NuGet dependency range: `[17.0.0,19.0.0)`.
++
++## Install
++
++```bash
++dotnet add package UMBFY.Umbraco.Collaboration
++```
++
++Consumers do not need Node.js.
++
++Full install guide: https://docs.umbfy.com/collaboration/installation/
++
++## Features
++
++- Online presence for Backoffice editors
++- Editing awareness on shared content
++- Change notifications while collaborating
++- Conflict prevention for concurrent edits
++- Optional Redis-backed distribution for multi-node / load-balanced hosts
++
++## Configuration
++
++### Single-node / local development (default)
++
++```json
++{
++  "UMBFY": {
++    "Collaboration": {
++      "Distributed": {
++        "Enabled": false
++      }
++    }
++  }
++}
++```
++
++Uses in-memory presence and local SignalR (no Redis).
++
++### Multi-node / load-balanced
++
++```json
++{
++  "ConnectionStrings": {
++    "UMBFY.Collaboration": "YOUR_REDIS_CONNECTION"
++  },
++  "UMBFY": {
++    "Collaboration": {
++      "Distributed": {
++        "Enabled": true,
++        "ConnectionStringName": "UMBFY.Collaboration",
++        "KeyPrefix": "umbfy:collaboration:"
++      }
++    }
++  }
++}
++```
++
++Do not commit secrets. Details: https://docs.umbfy.com/collaboration/load-balanced-setup/
++
++### Privacy
++
++```json
++{
++  "UMBFY": {
++    "Collaboration": {
++      "Privacy": {
++        "ShowResourceNames": true,
++        "ShowEditingState": true
++      }
++    }
++  }
++}
++```
++
++These switches never bypass Umbraco permissions. Display names never fall back to email.
++
++## Documentation
++
++| Topic | URL |
++| --- | --- |
++| Quick start | https://docs.umbfy.com/collaboration/quick-start/ |
++| Configuration | https://docs.umbfy.com/collaboration/configuration/ |
++| Presence | https://docs.umbfy.com/collaboration/presence/ |
++| Editing awareness | https://docs.umbfy.com/collaboration/editing-awareness/ |
++| Load-balanced setup | https://docs.umbfy.com/collaboration/load-balanced-setup/ |
++| Troubleshooting | https://docs.umbfy.com/collaboration/troubleshooting/ |
++| FAQ | https://docs.umbfy.com/collaboration/faq/ |
++
++## Support / Feedback
++
++This package’s public docs and issue tracker live in **UMBFY-Packages** (public):
++
++- Documentation: https://docs.umbfy.com/collaboration/
++- Issues / bugs / suggestions: https://github.com/UMBFY/UMBFY-Packages/issues
++- Reporting guide: https://docs.umbfy.com/shared/reporting-issues/
++
++Do not post passwords, connection strings, API keys, license keys, or other secrets in public issues.
++
++## Identity
++
++| | |
++| --- | --- |
++| NuGet | `UMBFY.Umbraco.Collaboration` |
++| Publisher | UMBFY |
++| Alias prefix | `UMBFY.Collaboration.` |
++| Static assets | `/App_Plugins/UMBFY.Collaboration/` |
++| Hub | `/umbraco/collaborationHub` |
+diff --git a/packages/UMBFY.Umbraco.ContentGuard/README.md b/packages/UMBFY.Umbraco.ContentGuard/README.md
+new file mode 100644
+index 0000000..9c9423e
+--- /dev/null
++++ b/packages/UMBFY.Umbraco.ContentGuard/README.md
+@@ -0,0 +1,190 @@
++# UMBFY Content Guard
++
++Protect your Umbraco content relationships before they break.
++
++UMBFY Content Guard helps editors and administrators understand where content is referenced, prevent unsafe deletion and publishing, monitor dependency health, validate multilingual references, and understand downstream impact — on both new and existing Umbraco sites.
++
++**Documentation:** https://docs.umbfy.com/content-guard/  
++**Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
++
++## Why use Content Guard?
++
++- Know where content and media are used before changing them
++- Prevent accidental deletion of referenced items
++- Catch dependency issues before publishing
++- Review site-wide content integrity
++- Understand downstream change impact
++- Protect multilingual content relationships
++- Index existing content automatically after install (no manual re-save)
++
++## Features
++
++### Where Used
++
++See which content and media items reference the current item, with friendly names, property context, path, culture/segment, and authorization-aware navigation.
++
++### Safe Delete
++
++Prevent accidental deletion of referenced content and media. Policy modes: Warn, RequireConfirmation, or Block. Server-side lifecycle enforcement — incomplete indexes never silently permit deletion.
++
++### Publish Guard
++
++Detect missing, trashed, unpublished, or unhealthy dependencies before content is published (including multilingual culture issues). Confirmation tickets are single-use and fingerprint-bound.
++
++### Content Health
++
++Review site-wide dependency integrity from a centralized dashboard with status alerts, metrics, filters, paging, and explicit index states (Initializing / Rebuilding / Ready / Unhealthy).
++
++### Multilingual Validation
++
++Validate dependency integrity across cultures and language fallback rules (missing culture, unpublished culture, unavailable fallback, cycle safety).
++
++### Dependency Impact
++
++Understand inbound and outbound relationships with bounded depth, risk classification (Low / Medium / High / Indeterminate), and authorization-aware disclosure.
++
++### Existing-Site Bootstrap
++
++On first install into a populated site, Content Guard automatically rebuilds its durable dependency index. Existing content does **not** need to be re-saved.
++
++### Realtime Refresh
++
++Where Used, Impact, Content Health, and open guard dialogs refresh after relevant index mutations and rebuild completion via a dedicated Content Guard SignalR hub. Realtime is UX synchronization only — Management APIs remain authoritative. This package does not configure multi-node SignalR scale-out.
++
++## Supported Reference Types
++
++- Content Picker
++- Media references
++- Multi URL Picker internal content links
++- Rich Text Editor internal content links
++- Block Grid nested Content Picker / Multi URL Picker / RTE (where Umbraco storage exposes them)
++- Nested supported editors (Block List and related supported structures)
++- Culture-specific reference values
++
++External URLs are **not** treated as internal dependencies.
++
++Third-party custom editors require dedicated scanner support and are not claimed in V1.
++
++## Security
++
++Content Guard respects Umbraco Backoffice permissions. Restricted dependencies can still influence Safe Delete / Publish Guard / risk without exposing restricted content details to unauthorized editors.
++
++## Supported Versions
++
++- Umbraco CMS **17.x**
++- Umbraco CMS **18.x**
++
++Package dependency range: `[17.0.0, 19.0.0)`
++
++## Installation
++
++```bash
++dotnet add package UMBFY.Umbraco.ContentGuard
++```
++
++Consumers do not need Node.js or this monorepo.
++
++### First install behavior
++
++1. Package migration creates dependency index tables
++2. Content Guard detects a never-initialized index and starts an initial rebuild
++3. Health / guards may show **Initializing** / **Rebuilding** until the index is Ready
++4. Existing content is indexed automatically — no manual re-save required
++5. Incremental Content/Media saves keep the index up to date afterward
++
++Full install guide: https://docs.umbfy.com/content-guard/installation/
++
++## Configuration
++
++```json
++{
++  "UMBFY": {
++    "ContentGuard": {
++      "Enabled": true,
++      "SafeDelete": {
++        "Enabled": true,
++        "Policy": "RequireConfirmation",
++        "ConfirmationTtlSeconds": 300,
++        "VisibleTake": 25
++      },
++      "PublishGuard": {
++        "Enabled": true,
++        "Policy": "RequireConfirmation",
++        "ConfirmationTtlSeconds": 300,
++        "VisibleTake": 25
++      },
++      "MultilingualValidation": {
++        "Enabled": true,
++        "RespectLanguageFallback": true
++      }
++    }
++  }
++}
++```
++
++Defaults are safe for production. Invalid policy values, TTL outside 30–3600 seconds, or visible take outside 1–100 fail options validation at startup. Feature switches are independent.
++
++### Policy modes
++
++| Mode | Behavior |
++| --- | --- |
++| `Warn` | Allow the operation and surface findings |
++| `RequireConfirmation` | Require a single-use, fingerprint-bound confirmation ticket |
++| `Block` | Refuse the operation while protected conditions remain |
++
++Configuration reference: https://docs.umbfy.com/content-guard/configuration/
++
++## Operations
++
++### Index purpose
++
++The durable dependency index powers Where Used, Safe Delete, Publish Guard, Content Health, and Impact. Queries do not scan the full content tree per request.
++
++### Index states
++
++| State | Meaning |
++| --- | --- |
++| Initializing / never bootstrapped | Index not Ready — **not Healthy** |
++| Rebuilding | Rebuild in progress — guards fail closed |
++| Ready / Healthy | Trusted for decisions |
++| Unhealthy / Failed | Last error recorded — guards fail closed |
++
++While incomplete or unhealthy:
++
++- Safe Delete must not claim Safe based on incomplete data
++- Publish Guard must not claim dependency safety
++- Content Health must not claim Healthy
++- Impact reports Indeterminate where completeness matters
++
++Rebuild guide: https://docs.umbfy.com/content-guard/rebuild-index/
++
++### Realtime limitations
++
++Content Guard SignalR invalidation is process-local unless the host configures SignalR scale-out. API state remains correct regardless of realtime delivery.
++
++## Using Content Guard
++
++| Feature | Docs |
++| --- | --- |
++| Where Used | https://docs.umbfy.com/content-guard/where-used/ |
++| Safe Delete | https://docs.umbfy.com/content-guard/safe-delete/ |
++| Publish Guard | https://docs.umbfy.com/content-guard/publish-guard/ |
++| Content Health | https://docs.umbfy.com/content-guard/content-health/ |
++| Multilingual Validation | https://docs.umbfy.com/content-guard/multilingual-validation/ |
++| Impact | https://docs.umbfy.com/content-guard/impact/ |
++| Troubleshooting | https://docs.umbfy.com/content-guard/troubleshooting/ |
++| FAQ | https://docs.umbfy.com/content-guard/faq/ |
++
++## Support / Feedback
++
++This package’s public docs and issue tracker live in **UMBFY-Packages** (public):
++
++- Documentation: https://docs.umbfy.com/content-guard/
++- Issues / bugs / suggestions: https://github.com/UMBFY/UMBFY-Packages/issues
++- Reporting guide: https://docs.umbfy.com/shared/reporting-issues/
++
++Do not post passwords, connection strings, API keys, license keys, or other secrets in public issues.
++
++## License
++
++MIT
+diff --git a/packages/UMBFY.Umbraco.MediaOrder/README.md b/packages/UMBFY.Umbraco.MediaOrder/README.md
+new file mode 100644
+index 0000000..de0ea94
+--- /dev/null
++++ b/packages/UMBFY.Umbraco.MediaOrder/README.md
+@@ -0,0 +1,101 @@
++# Media Order for Umbraco
++
++Adds **Upload Date (newest first by default)**, **Name**, and **File Size** sorting to the native Umbraco Media library using server-side collection ordering.
++
++**Documentation:** https://docs.umbfy.com/media-order/  
++**Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
++
++## Supported Umbraco versions
++
++- Umbraco CMS **17.x**
++- Umbraco CMS **18.x**
++
++NuGet dependency range: `[17.0.0,19.0.0)`.
++
++## Install
++
++```bash
++dotnet add package UMBFY.Umbraco.MediaOrder
++```
++
++Consumers do not need Node.js.
++
++Full install guide: https://docs.umbfy.com/media-order/installation/
++
++## Usage
++
++Open **Media** in the backoffice. The toolbar layout is:
++
++```text
++[ Create ] [ Search... ] [ Upload Date ▼ ] [ ↓ ] [ View ]
++```
++
++Available fields:
++
++- Name (`name`, default ASC)
++- Upload Date (`createDate`, default DESC)
++- File Size (`umbracoBytes`, default DESC)
++
++Changing sort resets pagination to page 1. After upload, the listing returns to **Upload Date descending** so newly uploaded images appear first.
++
++Quick start: https://docs.umbfy.com/media-order/quick-start/
++
++## Configuration
++
++```json
++{
++  "UMBFY": {
++    "MediaOrder": {
++      "DefaultSortField": "createDate",
++      "DefaultSortDirection": "desc",
++      "RememberUserChoice": true,
++      "MaxPageSize": 100
++    }
++  }
++}
++```
++
++| Setting | Default | Description |
++| --- | --- | --- |
++| `DefaultSortField` | `createDate` | Initial sort field |
++| `DefaultSortDirection` | `desc` | Initial sort direction |
++| `RememberUserChoice` | `true` | Persist editor choice in namespaced local storage |
++| `MaxPageSize` | `100` | Upper bound validated for future server endpoints |
++
++Configuration reference: https://docs.umbfy.com/media-order/configuration/
++
++## Documentation
++
++| Topic | URL |
++| --- | --- |
++| Sorting | https://docs.umbfy.com/media-order/sorting/ |
++| Upload folders | https://docs.umbfy.com/media-order/upload-folders/ |
++| Troubleshooting | https://docs.umbfy.com/media-order/troubleshooting/ |
++| FAQ | https://docs.umbfy.com/media-order/faq/ |
++
++## Support / Feedback
++
++This package’s public docs and issue tracker live in **UMBFY-Packages** (public):
++
++- Documentation: https://docs.umbfy.com/media-order/
++- Issues / bugs / suggestions: https://github.com/UMBFY/UMBFY-Packages/issues
++- Reporting guide: https://docs.umbfy.com/shared/reporting-issues/
++
++Do not post passwords, connection strings, API keys, license keys, or other secrets in public issues.
++
++## Known limitations
++
++- Sorting applies to the native `Umb.Collection.Media` collection only.
++- Upload Date (`createDate`) and File Size (`umbracoBytes`) are enabled by a package `IMediaListViewService` decorator so Media list-view columns are not mutated.
++
++## Identity
++
++| | |
++| --- | --- |
++| NuGet | `UMBFY.Umbraco.MediaOrder` |
++| Alias prefix | `Umbfy.MediaOrder` |
++| Static assets | `/App_Plugins/UMBFY.MediaOrder/` |
++
++## License
++
++MIT
+-- 
+2.43.0
+
