@@ -10,7 +10,8 @@ Published packages are independently installable from NuGet and listed on the Um
 | --- | --- | --- | --- | --- |
 | Media Order | `UMBFY.Umbraco.MediaOrder` | Media Order for Umbraco | [`src/Extensions/MediaOrder`](../../src/Extensions/MediaOrder) | [MediaOrder](MediaOrder/README.md) |
 | Collaboration | `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | [`src/Extensions/Collaboration`](../../src/Extensions/Collaboration) | See package [README](../../src/Extensions/Collaboration/README.md) |
-| Content Guard | `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | [`src/Extensions/ContentGuard`](../../src/Extensions/ContentGuard) | See package [README](../../src/Extensions/ContentGuard/README.md) |
+
+Content Guard (`UMBFY.Umbraco.ContentGuard`) is developed on `package/umbfy-content-guard` and will be listed here when merged to `develop`/`main`. Its Marketplace/NuGet support link will use the same issues tracker below.
 
 Deep consumer docs also ship inside each nupkg (`PackageReadmeFile`).
 
