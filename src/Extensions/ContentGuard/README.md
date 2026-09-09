@@ -175,8 +175,10 @@ Open the **Content Guard** section to review authorization-filtered integrity fi
 
 ## Support / Feedback
 
-- Issues: [UMBFY.Umbraco.Ecosystem issues](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues)
-- Repository: [UMBFY.Umbraco.Ecosystem](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem)
+Report bugs, compatibility problems, and feature suggestions on the shared UMBFY packages tracker:
+
+- Issues / bugs / suggestions: [UMBFY-Packages issues](https://github.com/UMBFY/UMBFY-Packages/issues)
+- Source repository: [UMBFY.Umbraco.Ecosystem](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem)
 - Package docs: [Content Guard folder](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentGuard)
 
 ## License
