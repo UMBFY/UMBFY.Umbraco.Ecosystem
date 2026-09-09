@@ -1,8 +1,11 @@
 # UMBFY Collaboration for Umbraco
 
-Real-time presence, editing awareness, change notifications, and conflict prevention for Umbraco teams.
+Real-time presence, editing awareness, change notifications, and conflict prevention for Umbraco Backoffice teams.
 
 Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.Collaboration` · License: MIT
+
+**Documentation:** https://docs.umbfy.com/collaboration/  
+**Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
 ## Supported Umbraco versions
 
@@ -17,7 +20,17 @@ NuGet dependency range: `[17.0.0,19.0.0)`.
 dotnet add package UMBFY.Umbraco.Collaboration
 ```
 
-Consumers do not need Node.js. See [docs/installation.md](docs/installation.md).
+Consumers do not need Node.js.
+
+Full install guide: https://docs.umbfy.com/collaboration/installation/
+
+## Features
+
+- Online presence for Backoffice editors
+- Editing awareness on shared content
+- Change notifications while collaborating
+- Conflict prevention for concurrent edits
+- Optional Redis-backed distribution for multi-node / load-balanced hosts
 
 ## Configuration
 
@@ -35,7 +48,7 @@ Consumers do not need Node.js. See [docs/installation.md](docs/installation.md).
 }
 ```
 
-Uses in-memory presence and local SignalR (no Redis). Full reference: [docs/configuration.md](docs/configuration.md).
+Uses in-memory presence and local SignalR (no Redis).
 
 ### Multi-node / load-balanced
 
@@ -56,7 +69,7 @@ Uses in-memory presence and local SignalR (no Redis). Full reference: [docs/conf
 }
 ```
 
-Do not commit secrets. Details: [docs/redis.md](docs/redis.md), [docs/multi-node.md](docs/multi-node.md).
+Do not commit secrets. Details: https://docs.umbfy.com/collaboration/load-balanced-setup/
 
 ### Privacy
 
@@ -73,54 +86,29 @@ Do not commit secrets. Details: [docs/redis.md](docs/redis.md), [docs/multi-node
 }
 ```
 
-These switches never bypass Umbraco permissions. Display names never fall back to email. See [docs/privacy-security.md](docs/privacy-security.md).
-
-## User guide
-
-Editors: [docs/user-guide.md](docs/user-guide.md) (online users, resource awareness, editing indicators, notifications, multi-tab, reconnect, privacy, what is not retained).
+These switches never bypass Umbraco permissions. Display names never fall back to email.
 
 ## Documentation
 
-| Doc | Audience |
+| Topic | URL |
 | --- | --- |
-| [Installation](docs/installation.md) | Admins |
-| [Configuration](docs/configuration.md) | Admins |
-| [User guide](docs/user-guide.md) | Editors |
-| [Redis](docs/redis.md) | Admins |
-| [Multi-node](docs/multi-node.md) | Admins |
-| [Privacy & security](docs/privacy-security.md) | Admins / security |
-| [Troubleshooting](docs/troubleshooting.md) | Admins |
-| [Compatibility](docs/compatibility.md) | Admins |
-| [Upgrade](docs/upgrade.md) | Admins |
-| [Uninstall](docs/uninstall.md) | Admins |
-| [Rollback](docs/rollback.md) | Admins |
-| [Support](docs/support.md) | Everyone — bugs, suggestions, compatibility |
-| [Release notes 1.0.0-rc.1](docs/RELEASE-NOTES-v1.0.0-rc.1.md) | Everyone |
-| [Release notes 0.1.0](docs/RELEASE-NOTES-v0.1.0.md) | Everyone |
-| [Changelog](CHANGELOG.md) | Everyone |
-| [Architecture](docs/ARCHITECTURE.md) | Contributors |
-| [Testing](docs/TESTING.md) | Contributors |
-| [Production acceptance](docs/PRODUCTION-ACCEPTANCE.md) | Contributors / release |
-| [Roadmap](docs/ROADMAP.md) | Contributors |
+| Quick start | https://docs.umbfy.com/collaboration/quick-start/ |
+| Configuration | https://docs.umbfy.com/collaboration/configuration/ |
+| Presence | https://docs.umbfy.com/collaboration/presence/ |
+| Editing awareness | https://docs.umbfy.com/collaboration/editing-awareness/ |
+| Load-balanced setup | https://docs.umbfy.com/collaboration/load-balanced-setup/ |
+| Troubleshooting | https://docs.umbfy.com/collaboration/troubleshooting/ |
+| FAQ | https://docs.umbfy.com/collaboration/faq/ |
 
 ## Support / Feedback
 
-Bugs, compatibility reports, and feature suggestions:
+This package’s public docs and issue tracker live in **UMBFY-Packages** (public):
 
-- [UMBFY-Packages issues](https://github.com/UMBFY/UMBFY-Packages/issues)
+- Documentation: https://docs.umbfy.com/collaboration/
+- Issues / bugs / suggestions: https://github.com/UMBFY/UMBFY-Packages/issues
+- Reporting guide: https://docs.umbfy.com/shared/reporting-issues/
 
-See [docs/support.md](docs/support.md) for templates and what to include.
-
-## Development (contributors)
-
-```powershell
-npm ci
-npm run build --workspace @umbfy/umbraco-collaboration
-
-dotnet build src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj -c Release
-.\scripts\Pack-Extension.ps1 -Name Collaboration
-.\scripts\Validate-Collaboration-Distribution.ps1 -SkipPack
-```
+Do not post passwords, connection strings, API keys, license keys, or other secrets in public issues.
 
 ## Identity
 
@@ -129,6 +117,5 @@ dotnet build src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbr
 | NuGet | `UMBFY.Umbraco.Collaboration` |
 | Publisher | UMBFY |
 | Alias prefix | `UMBFY.Collaboration.` |
-| npm workspace | `@umbfy/umbraco-collaboration` |
 | Static assets | `/App_Plugins/UMBFY.Collaboration/` |
 | Hub | `/umbraco/collaborationHub` |

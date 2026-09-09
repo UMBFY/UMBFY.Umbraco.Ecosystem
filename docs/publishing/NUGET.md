@@ -79,4 +79,4 @@ $env:NUGET_API_KEY = '<your-key>'
 - Consumers install the nupkg into Umbraco 17 or 18 sites and do **not** need Node.js.
 - Nuspec dependencies are `[17.0.0,19.0.0)` for `Umbraco.Cms.Core`, `Umbraco.Cms.Web.Common`, and `Umbraco.Cms.Infrastructure`.
 - Marketplace listings use `VersionDependencyMode: SemVer` so that range is honoured.
-- Consumer support link on nuget.org comes from the packed package README (**Support / Feedback** → [UMBFY-Packages issues](https://github.com/UMBFY/UMBFY-Packages/issues)). Marketplace uses `IssueTrackerUrl` in `umbraco-marketplace.json` for the same tracker. See [SUPPORT.md](SUPPORT.md).
+- Consumer package README on nuget.org is packed from `src/Extensions/<Name>/README.md`, synced from the public [UMBFY-Packages/packages](https://github.com/UMBFY/UMBFY-Packages/tree/main/packages) sources (**Support / Feedback** → [UMBFY-Packages issues](https://github.com/UMBFY/UMBFY-Packages/issues); docs → docs.umbfy.com). Marketplace uses `IssueTrackerUrl` + `DocumentationUrl` in `umbraco-marketplace.json`. See [SUPPORT.md](SUPPORT.md).

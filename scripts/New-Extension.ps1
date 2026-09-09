@@ -269,6 +269,8 @@ Independently installable Umbraco 17 and Umbraco 18 package.
 - NuGet: ``$packageId``
 - Alias prefix: ``$aliasPrefix``
 - Static assets: ``/App_Plugins/$assetFolder/``
+- Documentation: https://docs.umbfy.com/ (add package path when published)
+- Canonical NuGet README source: https://github.com/UMBFY/UMBFY-Packages/tree/main/packages
 
 ## Support / Feedback
 
@@ -295,7 +297,8 @@ Set-Content -Path (Join-Path $extensionRoot 'umbraco-marketplace.json') -Encodin
   "Title": "$title",
   "Description": "$title. Supports Umbraco 17 and Umbraco 18.",
   "VersionDependencyMode": "SemVer",
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues"
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
+  "DocumentationUrl": "https://docs.umbfy.com/"
 }
 "@
 
