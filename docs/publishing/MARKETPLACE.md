@@ -73,7 +73,7 @@ Wire these before or right after the first NuGet release. Drop files into the re
 | **Screenshots** | Strongly recommended | 2–4 images of Media Library sort (name / upload date / file size). Host in-repo under `src/Extensions/MediaOrder/docs/marketplace/` (or any public HTTPS URL) and list them in `umbraco-marketplace.json` → `Screenshots`. |
 | **Author image** | Optional | UMBFY logo URL: `https://avatars.githubusercontent.com/u/300522069?s=200&v=4` in `AuthorDetails.ImageUrl`. |
 | **Author website** | Optional | Already points at `https://github.com/UMBFY`; replace with company site if preferred. |
-| **Documentation URL** | Optional | Public docs page if separate from the package README. |
+| **Documentation URL** | Required for release | Public docs on docs.umbfy.com — Content Guard `…/content-guard/`, Collaboration `…/collaboration/`, Media Order `…/media-order/`. Canonical NuGet README text lives in [UMBFY-Packages/packages](https://github.com/UMBFY/UMBFY-Packages/tree/main/packages). See [SUPPORT.md](SUPPORT.md). |
 | **Issue tracker URL** | Required for support | Always `https://github.com/UMBFY/UMBFY-Packages/issues` in `IssueTrackerUrl`. See [SUPPORT.md](SUPPORT.md). |
 | **Demo / video** | Optional | YouTube/Vimeo embed URL → `VideoUrl`. |
 | **Release version** | Decide once | Ship first public as `0.1.0` (current) or bump to `1.0.0` before tagging. |

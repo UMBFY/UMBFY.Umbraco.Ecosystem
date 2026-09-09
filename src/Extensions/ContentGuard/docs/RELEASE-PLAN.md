@@ -6,9 +6,9 @@ Ship **UMBFY.Umbraco.ContentGuard** to nuget.org and the Umbraco Marketplace. Fo
 
 | Surface | Source |
 | --- | --- |
-| nuget.org package details README | `src/Extensions/ContentGuard/README.md` (packed via `PackageReadmeFile`) |
+| nuget.org package details README | `src/Extensions/ContentGuard/README.md` (packed via `PackageReadmeFile`; canonical text in [UMBFY-Packages/packages/UMBFY.Umbraco.ContentGuard](https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.ContentGuard/README.md)) |
 | NuGet title / description / tags | `UMBFY.Umbraco.ContentGuard.csproj` |
-| Marketplace title / description / tags / category | `umbraco-marketplace.json` (fetched from `PackageProjectUrl` on `main`) |
+| Marketplace title / description / tags / category / docs / issues | `umbraco-marketplace.json` (`DocumentationUrl` → docs.umbfy.com/content-guard/, `IssueTrackerUrl` → UMBFY-Packages issues; fetched from `PackageProjectUrl` on `main`) |
 | Package icon | `UMBFY.Umbraco.ContentGuard/icon.png` |
 | GitHub Release body | `docs/RELEASE-NOTES-v{version}.md` when present |
 

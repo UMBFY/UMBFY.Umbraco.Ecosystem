@@ -4,6 +4,9 @@ Protect your Umbraco content relationships before they break.
 
 UMBFY Content Guard helps editors and administrators understand where content is referenced, prevent unsafe deletion and publishing, monitor dependency health, validate multilingual references, and understand downstream impact — on both new and existing Umbraco sites.
 
+**Documentation:** https://docs.umbfy.com/content-guard/  
+**Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
+
 ## Why use Content Guard?
 
 - Know where content and media are used before changing them
@@ -76,8 +79,10 @@ Package dependency range: `[17.0.0, 19.0.0)`
 ## Installation
 
 ```bash
-dotnet add package UMBFY.Umbraco.ContentGuard --version 1.0.0
+dotnet add package UMBFY.Umbraco.ContentGuard
 ```
+
+Consumers do not need Node.js or this monorepo.
 
 ### First install behavior
 
@@ -86,6 +91,8 @@ dotnet add package UMBFY.Umbraco.ContentGuard --version 1.0.0
 3. Health / guards may show **Initializing** / **Rebuilding** until the index is Ready
 4. Existing content is indexed automatically — no manual re-save required
 5. Incremental Content/Media saves keep the index up to date afterward
+
+Full install guide: https://docs.umbfy.com/content-guard/installation/
 
 ## Configuration
 
@@ -125,11 +132,13 @@ Defaults are safe for production. Invalid policy values, TTL outside 30–3600 s
 | `RequireConfirmation` | Require a single-use, fingerprint-bound confirmation ticket |
 | `Block` | Refuse the operation while protected conditions remain |
 
+Configuration reference: https://docs.umbfy.com/content-guard/configuration/
+
 ## Operations
 
 ### Index purpose
 
-The durable dependency index (CG-02) powers Where Used, Safe Delete, Publish Guard, Content Health, and Impact. Queries do not scan the full content tree per request.
+The durable dependency index powers Where Used, Safe Delete, Publish Guard, Content Health, and Impact. Queries do not scan the full content tree per request.
 
 ### Index states
 
@@ -147,9 +156,7 @@ While incomplete or unhealthy:
 - Content Health must not claim Healthy
 - Impact reports Indeterminate where completeness matters
 
-### Rebuild
-
-A full rebuild is available through the index service when diagnostics report an incomplete, interrupted, or failed rebuild. Successful restart does not unnecessarily rebuild an already Ready index.
+Rebuild guide: https://docs.umbfy.com/content-guard/rebuild-index/
 
 ### Realtime limitations
 
@@ -157,30 +164,27 @@ Content Guard SignalR invalidation is process-local unless the host configures S
 
 ## Using Content Guard
 
-### Where Used
-
-Open a content or media item and select the **Where Used** workspace view.
-
-### Dependency Impact
-
-Open **Impact** on a content or media item to inspect inbound and outbound relationships.
-
-### Safe Delete / Publish Guard
-
-Trash, permanent delete, and publish flows are evaluated against the dependency index according to configured policy.
-
-### Content Health
-
-Open the **Content Guard** section to review authorization-filtered integrity findings.
+| Feature | Docs |
+| --- | --- |
+| Where Used | https://docs.umbfy.com/content-guard/where-used/ |
+| Safe Delete | https://docs.umbfy.com/content-guard/safe-delete/ |
+| Publish Guard | https://docs.umbfy.com/content-guard/publish-guard/ |
+| Content Health | https://docs.umbfy.com/content-guard/content-health/ |
+| Multilingual Validation | https://docs.umbfy.com/content-guard/multilingual-validation/ |
+| Impact | https://docs.umbfy.com/content-guard/impact/ |
+| Troubleshooting | https://docs.umbfy.com/content-guard/troubleshooting/ |
+| FAQ | https://docs.umbfy.com/content-guard/faq/ |
 
 ## Support / Feedback
 
-Report bugs, compatibility problems, and feature suggestions on the shared UMBFY packages tracker:
+This package’s public docs and issue tracker live in **UMBFY-Packages** (public):
 
-- Issues / bugs / suggestions: [UMBFY-Packages issues](https://github.com/UMBFY/UMBFY-Packages/issues)
-- Source repository: [UMBFY.Umbraco.Ecosystem](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem)
-- Package docs: [Content Guard folder](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentGuard)
+- Documentation: https://docs.umbfy.com/content-guard/
+- Issues / bugs / suggestions: https://github.com/UMBFY/UMBFY-Packages/issues
+- Reporting guide: https://docs.umbfy.com/shared/reporting-issues/
+
+Do not post passwords, connection strings, API keys, license keys, or other secrets in public issues.
 
 ## License
 
-MIT — see [LICENSE](../../LICENSE).
+MIT

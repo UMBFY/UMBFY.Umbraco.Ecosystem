@@ -20,7 +20,7 @@
   "Category": "Editor Tools",
   "LicenseTypes": ["Free"],
   "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
-  "DocumentationUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder",
+  "DocumentationUrl": "https://docs.umbfy.com/media-order/",
   "PackageType": "Package",
   "Title": "Media Order for Umbraco",
   "Description": "Adds newest-first ordering and Name, Upload Date, and File Size sorting to the Umbraco Media Library.",

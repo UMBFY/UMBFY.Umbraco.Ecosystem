@@ -10,7 +10,7 @@
   "Category": "Editor Tools",
   "LicenseTypes": ["Free"],
   "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
-  "DocumentationUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/Collaboration/docs",
+  "DocumentationUrl": "https://docs.umbfy.com/collaboration/",
   "PackageType": "Package",
   "Title": "UMBFY Collaboration for Umbraco",
   "Description": "Real-time presence, editing awareness, change notifications, and conflict prevention for Umbraco CMS 17.x and 18.x teams. Redis optional for multi-node hosts.",
