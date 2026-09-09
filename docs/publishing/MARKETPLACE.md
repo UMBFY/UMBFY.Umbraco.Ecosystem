@@ -9,6 +9,7 @@ Required listing identity for Media Order:
 - NuGet tag: `umbraco-marketplace` (already on the package)
 - Umbraco dependency: `[17.0.0,19.0.0)` on `Umbraco.Cms.*` (one package for 17 and 18)
 - `VersionDependencyMode`: `SemVer` so Marketplace honours that range
+- `IssueTrackerUrl`: `https://github.com/UMBFY/UMBFY-Packages/issues` (bugs, suggestions, compatibility for all packages)
 
 ## How listing works
 
@@ -73,6 +74,7 @@ Wire these before or right after the first NuGet release. Drop files into the re
 | **Author image** | Optional | UMBFY logo URL: `https://avatars.githubusercontent.com/u/300522069?s=200&v=4` in `AuthorDetails.ImageUrl`. |
 | **Author website** | Optional | Already points at `https://github.com/UMBFY`; replace with company site if preferred. |
 | **Documentation URL** | Optional | Public docs page if separate from the package README. |
+| **Issue tracker URL** | Required for support | Always `https://github.com/UMBFY/UMBFY-Packages/issues` in `IssueTrackerUrl`. See [SUPPORT.md](SUPPORT.md). |
 | **Demo / video** | Optional | YouTube/Vimeo embed URL → `VideoUrl`. |
 | **Release version** | Decide once | Ship first public as `0.1.0` (current) or bump to `1.0.0` before tagging. |
 

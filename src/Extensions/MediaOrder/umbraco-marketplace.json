@@ -19,7 +19,7 @@
   },
   "Category": "Editor Tools",
   "LicenseTypes": ["Free"],
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues",
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
   "DocumentationUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder",
   "PackageType": "Package",
   "Title": "Media Order for Umbraco",

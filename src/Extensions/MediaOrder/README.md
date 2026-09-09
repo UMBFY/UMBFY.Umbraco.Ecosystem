@@ -96,6 +96,13 @@ Or:
 - Testing: [docs/TESTING.md](docs/TESTING.md)
 - Release tags: `MediaOrder/vX.Y.Z` — see [RELEASING.md](../../../docs/publishing/RELEASING.md)
 
+## Support / Feedback
+
+Report bugs and suggestions on the shared UMBFY packages tracker:
+
+- Issues / bugs / suggestions: [UMBFY-Packages issues](https://github.com/UMBFY/UMBFY-Packages/issues)
+- Source repository: [UMBFY.Umbraco.Ecosystem](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem)
+
 ## Known limitations
 
 - Sorting applies to the native `Umb.Collection.Media` collection only.

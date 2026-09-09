@@ -9,7 +9,7 @@
 | Security | GitHub Issues — use **Security** template (do not include secrets) |
 | Feature request | GitHub Issues — use **Feature request** template |
 
-Issue tracker: https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues
+Issue tracker (bugs, compatibility, security, feature requests): https://github.com/UMBFY/UMBFY-Packages/issues
 
 ## Before opening an issue
 
