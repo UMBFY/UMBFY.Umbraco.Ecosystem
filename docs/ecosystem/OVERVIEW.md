@@ -18,6 +18,19 @@ There is **no** ecosystem NuGet package. Each extension publishes on its own (`U
 | Package | Purpose |
 | --- | --- |
 | [Media Order](../packages/MediaOrder/README.md) | Newest-first Media listing with Name / Upload Date / File Size sorting |
+| [Collaboration](../../src/Extensions/Collaboration/README.md) | Real-time presence, editing awareness, and conflict prevention |
+
+Content Guard is developed on `package/umbfy-content-guard` and joins this list when merged.
+
+Full index: [packages/README.md](../packages/README.md).
+
+## Support
+
+Bugs, suggestions, and compatibility reports for published packages:
+
+**https://github.com/UMBFY/UMBFY-Packages/issues**
+
+See [Support](../publishing/SUPPORT.md).
 
 ## Lifecycle
 

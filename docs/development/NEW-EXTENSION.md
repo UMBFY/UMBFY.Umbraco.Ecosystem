@@ -23,3 +23,5 @@ npm install
 ```
 
 Keep package-specific logic inside the extension. Use Shared only when more than one package needs the same helper. Never depend on Web, Core, or another extension.
+
+Scaffolded `umbraco-marketplace.json` sets `IssueTrackerUrl` to `https://github.com/UMBFY/UMBFY-Packages/issues`, and the package README includes a Support section pointing at the same tracker. Keep those aligned for every new package (see [SUPPORT.md](../publishing/SUPPORT.md)).

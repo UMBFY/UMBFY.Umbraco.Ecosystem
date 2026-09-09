@@ -269,6 +269,12 @@ Independently installable Umbraco 17 and Umbraco 18 package.
 - NuGet: ``$packageId``
 - Alias prefix: ``$aliasPrefix``
 - Static assets: ``/App_Plugins/$assetFolder/``
+
+## Support / Feedback
+
+Bugs, suggestions, and compatibility reports:
+
+- https://github.com/UMBFY/UMBFY-Packages/issues
 "@
 
 Set-Content -Path (Join-Path $extensionRoot 'CHANGELOG.md') -Encoding utf8 -Value @"
@@ -288,7 +294,8 @@ Set-Content -Path (Join-Path $extensionRoot 'umbraco-marketplace.json') -Encodin
   "PackageType": "Package",
   "Title": "$title",
   "Description": "$title. Supports Umbraco 17 and Umbraco 18.",
-  "VersionDependencyMode": "SemVer"
+  "VersionDependencyMode": "SemVer",
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues"
 }
 "@
 
