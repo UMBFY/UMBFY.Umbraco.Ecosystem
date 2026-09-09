@@ -95,6 +95,8 @@ public sealed class PerformanceScaleTests
         Assert.Contains("SkipTake", source, StringComparison.Ordinal);
         Assert.Contains("WHERE targetKey IN (@0)", source, StringComparison.Ordinal);
         Assert.Contains("WHERE sourceKey IN (@0)", source, StringComparison.Ordinal);
+        Assert.Contains("GuidKeyDto", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Fetch<Guid>", source, StringComparison.Ordinal);
         Assert.DoesNotContain("EnumerateContent", source, StringComparison.Ordinal);
     }
 
