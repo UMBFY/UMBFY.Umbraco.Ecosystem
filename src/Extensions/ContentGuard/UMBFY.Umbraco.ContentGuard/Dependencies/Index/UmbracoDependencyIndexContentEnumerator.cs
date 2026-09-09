@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
-using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 
 namespace UMBFY.Umbraco.ContentGuard.Dependencies.Index;
@@ -81,9 +81,11 @@ public sealed class UmbracoDependencyIndexContentEnumerator : IDependencyIndexCo
             foreach (var item in page)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                // Rehydrate by key: paged descendants can omit property values on some hosts.
-                // ContentSaved/IndexSourceAsync always receives a fully loaded entity — rebuild must match.
-                var full = UmbracoEntityKeyLookup.GetContentByKey(_contentService, item.Key) ?? item;
+                // Rehydrate by key via IContentServiceBase.GetById(Guid) (U17/U18-safe).
+                // Paged descendants can omit property values on some hosts; ContentSaved always
+                // receives a fully loaded entity — rebuild must match.
+                IContentServiceBase<IContent> contentLookup = _contentService;
+                var full = contentLookup.GetById(item.Key) ?? item;
                 yield return ContentPropertyMapper.Map(full);
             }
 
@@ -109,7 +111,8 @@ public sealed class UmbracoDependencyIndexContentEnumerator : IDependencyIndexCo
             foreach (var item in page)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var full = UmbracoEntityKeyLookup.GetMediaByKey(_mediaService, item.Key) ?? item;
+                IContentServiceBase<IMedia> mediaLookup = _mediaService;
+                var full = mediaLookup.GetById(item.Key) ?? item;
                 yield return ContentPropertyMapper.Map(full);
             }
 

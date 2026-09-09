@@ -203,8 +203,8 @@ public sealed class RebuildWhereUsedInvariantTests
         var source = IOFile.ReadAllText(Path.Combine(
             FindRepoRoot(),
             "src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard/Dependencies/Index/UmbracoDependencyIndexContentEnumerator.cs"));
-        Assert.Contains("GetContentByKey", source, StringComparison.Ordinal);
-        Assert.Contains("GetMediaByKey", source, StringComparison.Ordinal);
+        Assert.Contains("GetById", source, StringComparison.Ordinal);
+        Assert.Contains("IContentServiceBase", source, StringComparison.Ordinal);
         Assert.Contains("ContentPropertyMapper.Map", source, StringComparison.Ordinal);
     }
 
