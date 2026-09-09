@@ -134,6 +134,12 @@ export const PRESENCE_LOCAL_AWAY_AFTER_MS = 60_000;
 /** Minimum gap between local activity signal updates. */
 export const PRESENCE_ACTIVITY_THROTTLE_MS = 5_000;
 
+/**
+ * Client coalesce window for hub SetActivity calls.
+ * Keeps normal typing/evaluate storms from mapping 1:1 onto the 100ms server throttle.
+ */
+export const SET_ACTIVITY_COALESCE_MS = 75;
+
 interface PresenceUserDto {
   userKey: string;
   displayName: string;
@@ -270,6 +276,12 @@ export class CollaborationRealtimeClient {
   #resourceClaimGeneration = 0;
   /** Monotonic activity generation so stale SetActivity responses cannot overwrite newer activity. */
   #activityClaimGeneration = 0;
+  /** Latest activity waiting to flush through the coalesce scheduler. */
+  #pendingActivity?: ResourceActivity;
+  #activityFlushTimer?: ReturnType<typeof setTimeout>;
+  #activityFlushInFlight = false;
+  #activityFlushForce = false;
+  #activityFlushPromise?: Promise<void>;
 
   get state(): CollaborationTransportClientState {
     return this.#state;
@@ -587,31 +599,94 @@ export class CollaborationRealtimeClient {
       return;
     }
 
-    const generation = ++this.#activityClaimGeneration;
+    // Optimistic local state so UI evaluates do not keep re-queuing the same transition.
+    this.#currentResourceActivity = activity;
+    this.#pendingActivity = activity;
+    if (options?.force) {
+      this.#activityFlushForce = true;
+      if (this.#activityFlushTimer) {
+        clearTimeout(this.#activityFlushTimer);
+        this.#activityFlushTimer = undefined;
+      }
+      this.#activityFlushPromise = undefined;
+      await this.#flushPendingActivity();
+      return;
+    }
 
-    try {
-      const ack = await connection.invoke<{
-        accepted?: boolean;
-        changed?: boolean;
-        snapshot?: ResourceAwarenessSnapshotDto;
-      }>("SetActivity", { activity });
+    if (!this.#activityFlushPromise) {
+      this.#activityFlushPromise = new Promise<void>((resolve) => {
+        this.#activityFlushTimer = setTimeout(() => {
+          this.#activityFlushTimer = undefined;
+          void this.#flushPendingActivity().finally(() => {
+            this.#activityFlushPromise = undefined;
+            resolve();
+          });
+        }, SET_ACTIVITY_COALESCE_MS);
+      });
+    }
 
-      if (generation !== this.#activityClaimGeneration) {
+    await this.#activityFlushPromise;
+  }
+
+  async #flushPendingActivity(): Promise<void> {
+    if (this.#activityFlushInFlight) {
+      // Wait for the in-flight flush; a newer pending value is drained in its loop.
+      while (this.#activityFlushInFlight) {
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      if (!this.#pendingActivity) {
         return;
       }
+    }
 
-      if (ack?.accepted !== false) {
-        this.#currentResourceActivity = activity;
-        if (ack?.snapshot) {
-          this.#applyAwarenessSnapshot(ack.snapshot);
+    this.#activityFlushInFlight = true;
+    try {
+      while (this.#pendingActivity) {
+        const activity = this.#pendingActivity;
+        const force = this.#activityFlushForce;
+        this.#pendingActivity = undefined;
+        this.#activityFlushForce = false;
+
+        const connection = this.#connection;
+        if (
+          !connection ||
+          connection.state !== HubConnectionState.Connected ||
+          !this.#currentResourceKey
+        ) {
+          return;
         }
-        const conflictAck = ack as { conflict?: ConflictStateDto };
-        if (conflictAck.conflict) {
-          this.#applyConflictState(conflictAck.conflict);
+
+        const generation = ++this.#activityClaimGeneration;
+        try {
+          const ack = await connection.invoke<{
+            accepted?: boolean;
+            changed?: boolean;
+            snapshot?: ResourceAwarenessSnapshotDto;
+          }>("SetActivity", { activity });
+
+          if (generation !== this.#activityClaimGeneration) {
+            continue;
+          }
+
+          if (ack?.accepted !== false) {
+            this.#currentResourceActivity = activity;
+            if (ack?.snapshot) {
+              this.#applyAwarenessSnapshot(ack.snapshot);
+            }
+            const conflictAck = ack as { conflict?: ConflictStateDto };
+            if (conflictAck.conflict) {
+              this.#applyConflictState(conflictAck.conflict);
+            }
+          }
+        } catch {
+          // Transient failures are recovered on next workspace evaluation.
+          if (force) {
+            return;
+          }
         }
       }
-    } catch {
-      // Transient failures are recovered on next workspace evaluation.
+    } finally {
+      this.#activityFlushInFlight = false;
     }
   }
 
@@ -722,6 +797,14 @@ export class CollaborationRealtimeClient {
   resetForTests(): void {
     this.#stopHeartbeat();
     this.#detachActivityListeners();
+    if (this.#activityFlushTimer) {
+      clearTimeout(this.#activityFlushTimer);
+      this.#activityFlushTimer = undefined;
+    }
+    this.#pendingActivity = undefined;
+    this.#activityFlushInFlight = false;
+    this.#activityFlushForce = false;
+    this.#activityFlushPromise = undefined;
     this.#disposed = false;
     this.#connection = undefined;
     this.#startPromise = undefined;

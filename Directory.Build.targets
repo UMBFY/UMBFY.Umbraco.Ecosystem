@@ -3,6 +3,7 @@
     <PackageReference Update="Umbraco.Cms.Core" VersionOverride="$(UmbracoPackageVersionRange)" />
     <PackageReference Update="Umbraco.Cms.Infrastructure" VersionOverride="$(UmbracoPackageVersionRange)" />
     <PackageReference Update="Umbraco.Cms.Web.Common" VersionOverride="$(UmbracoPackageVersionRange)" />
+    <PackageReference Update="Umbraco.Cms.Api.Management" VersionOverride="$(UmbracoPackageVersionRange)" />
   </ItemGroup>
 
   <Target Name="EnsureNoSecretsInOutput" BeforeTargets="Build">

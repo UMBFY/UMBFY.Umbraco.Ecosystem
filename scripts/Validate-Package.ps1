@@ -79,6 +79,11 @@ try {
         $failures.Add('README.md not packed')
     }
 
+    $packedLocks = @(Get-ChildItem $extract -Recurse -Filter 'packages*.lock.json' -ErrorAction SilentlyContinue)
+    foreach ($lockFile in $packedLocks) {
+        $failures.Add("NuGet lock file must not be packed: $($lockFile.FullName.Substring($extract.Length))")
+    }
+
     $packageJson = Get-ChildItem $extract -Filter 'umbraco-package.json' -Recurse | Select-Object -First 1
     if (-not $packageJson) {
         $failures.Add('umbraco-package.json missing from nupkg')

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "AuthorDetails": {
+    "Name": "UMBFY",
+    "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
+    "Url": "https://github.com/UMBFY",
+    "ImageUrl": "https://avatars.githubusercontent.com/u/300522069?s=200&v=4",
+    "SyncContributorsFromRepository": false,
+    "Contributors": [
+      {
+        "Name": "krishparmar",
+        "Url": "https://www.nuget.org/profiles/krishparmar"
+      },
+      {
+        "Name": "UMBFY",
+        "Url": "https://github.com/UMBFY"
+      }
+    ]
+  },
+  "Category": "Editor Tools",
+  "LicenseTypes": ["Free"],
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
+  "DocumentationUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentGuard",
+  "PackageType": "Package",
+  "Title": "UMBFY Content Guard",
+  "Description": "Protect your Umbraco content before changes cause broken references. Where Used, Safe Delete, Publish Guard, Content Health, multilingual validation, and dependency impact for Umbraco CMS 17 and 18 — including automatic indexing of existing sites.",
+  "Tags": [
+    "umbraco",
+    "umbraco-cms",
+    "umbfy",
+    "content-guard",
+    "where-used",
+    "safe-delete",
+    "publish-guard",
+    "content-health",
+    "dependency",
+    "dependencies",
+    "content-integrity",
+    "media",
+    "multilingual",
+    "block-grid",
+    "rich-text",
+    "impact-analysis",
+    "content-management"
+  ],
+  "VersionDependencyMode": "SemVer",
+  "Screenshots": []
+}

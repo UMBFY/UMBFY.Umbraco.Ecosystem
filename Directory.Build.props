@@ -42,6 +42,8 @@
     <BaseIntermediateOutputPath>obj/$(UmbracoChannel)/</BaseIntermediateOutputPath>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).lock.json</NuGetLockFilePath>
+    <!-- Keep transitive Umbraco.* packages on the same channel pin as Directory.Packages.props. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
     <NuGetAuditMode>direct</NuGetAuditMode>
   </PropertyGroup>

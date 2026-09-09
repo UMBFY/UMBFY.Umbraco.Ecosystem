@@ -343,6 +343,80 @@ public sealed class CollaborationHubIntegrationTests
         Assert.True(Volatile.Read(ref activityChanges) >= 2);
     }
 
+    [Fact]
+    public async Task SetActivity_Duplicate_DoesNotThrow_UnderRealThrottle()
+    {
+        Guid contentId = Guid.Parse("15f00000-0000-0000-0000-000000000002");
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(
+            authenticate: true,
+            useRealThrottle: true);
+        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+        await connection.StartAsync();
+
+        await connection.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = contentId.ToString("D"),
+            });
+
+        SetActivityAck first = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "Editing" });
+        Assert.True(first.Accepted);
+        Assert.True(first.Changed);
+
+        // Identical activity inside the 100ms window must soft-ack, not HubException.
+        SetActivityAck duplicateBurst = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "Editing" });
+        Assert.True(duplicateBurst.Accepted);
+        Assert.False(duplicateBurst.Changed);
+
+        SetActivityAck stillDuplicate = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "Editing" });
+        Assert.True(stillDuplicate.Accepted);
+        Assert.False(stillDuplicate.Changed);
+    }
+
+    [Fact]
+    public async Task SetActivity_ChangingActivity_StillRateLimited()
+    {
+        Guid contentId = Guid.Parse("15f00000-0000-0000-0000-000000000003");
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(
+            authenticate: true,
+            useRealThrottle: true);
+        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+        await connection.StartAsync();
+
+        await connection.InvokeAsync<SetResourceAck>(
+            "SetCurrentResource",
+            new SetResourceRequest
+            {
+                ResourceType = "content",
+                ResourceId = contentId.ToString("D"),
+            });
+
+        Assert.True((await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "Editing" })).Accepted);
+
+        HubException ex = await Assert.ThrowsAsync<HubException>(() =>
+            connection.InvokeAsync<SetActivityAck>(
+                "SetActivity",
+                new SetActivityRequest { Activity = "UnsavedChanges" }));
+        Assert.Contains("rate exceeded", ex.Message, StringComparison.OrdinalIgnoreCase);
+
+        await Task.Delay(120);
+        SetActivityAck afterWindow = await connection.InvokeAsync<SetActivityAck>(
+            "SetActivity",
+            new SetActivityRequest { Activity = "UnsavedChanges" });
+        Assert.True(afterWindow.Accepted);
+        Assert.True(afterWindow.Changed);
+    }
+
     private sealed class CollaborationHubTestHost : IAsyncDisposable
     {
         private readonly IHost _host;
@@ -357,7 +431,9 @@ public sealed class CollaborationHubIntegrationTests
 
         public IServiceProvider Services { get; }
 
-        public static async Task<CollaborationHubTestHost> StartAsync(bool authenticate)
+        public static async Task<CollaborationHubTestHost> StartAsync(
+            bool authenticate,
+            bool useRealThrottle = false)
         {
             IHostBuilder builder = new HostBuilder()
                 .ConfigureWebHost(webBuilder =>
@@ -378,7 +454,14 @@ public sealed class CollaborationHubIntegrationTests
                         services.AddSingleton<IEditingAwarenessService, EditingAwarenessService>();
                         services.AddSingleton<ICollaborationResourceRevisionResolver, FixedRevisionResolver>();
                         services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
-                        services.AddSingleton<ICollaborationHubThrottle, NullCollaborationHubThrottle>();
+                        if (useRealThrottle)
+                        {
+                            services.AddSingleton<ICollaborationHubThrottle, CollaborationHubThrottle>();
+                        }
+                        else
+                        {
+                            services.AddSingleton<ICollaborationHubThrottle, NullCollaborationHubThrottle>();
+                        }
                         services.AddSingleton<IPresenceChangePublisher, SignalRPresenceChangePublisher>();
                         services.AddSingleton<IResourcePresenceChangePublisher, SignalRResourcePresenceChangePublisher>();
                         services.AddSingleton<IEditingAwarenessChangePublisher, SignalREditingAwarenessChangePublisher>();

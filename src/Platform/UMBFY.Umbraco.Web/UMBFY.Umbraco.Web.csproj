@@ -17,6 +17,15 @@
   <ItemGroup>
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />
+    <!--
+      Pin shared Umbraco packages to $(UmbracoHostVersion) for the active channel.
+      Extension projects VersionOverride [17.0.0,19.0.0) for packing; without these
+      direct pins, Channel 17 restore can float Infrastructure/Api.* to 18.x and fail NU1608.
+    -->
+    <PackageReference Include="Umbraco.Cms.Core" />
+    <PackageReference Include="Umbraco.Cms.Infrastructure" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" />
+    <PackageReference Include="Umbraco.Cms.Api.Management" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(UmbracoUseAppLocalIcu)' == 'true'">
@@ -29,6 +38,7 @@
     <ProjectReference Include="..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
     <ProjectReference Include="..\..\Extensions\MediaOrder\UMBFY.Umbraco.MediaOrder\UMBFY.Umbraco.MediaOrder.csproj" />
     <ProjectReference Include="..\..\Extensions\Collaboration\UMBFY.Umbraco.Collaboration\UMBFY.Umbraco.Collaboration.csproj" />
+    <ProjectReference Include="..\..\Extensions\ContentGuard\UMBFY.Umbraco.ContentGuard\UMBFY.Umbraco.ContentGuard.csproj" />
   </ItemGroup>
 
   <ItemGroup>
