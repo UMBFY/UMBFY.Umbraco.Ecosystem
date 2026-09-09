@@ -48,6 +48,9 @@ dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-
 | `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | `src/Extensions/ContentGuard` | [package README](src/Extensions/ContentGuard/README.md) |
 
 Package index and install guidance: [docs/packages/README.md](docs/packages/README.md).
+| `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | `src/Extensions/Collaboration` | [package README](src/Extensions/Collaboration/README.md) |
+
+Package index and install guidance: [docs/packages/README.md](docs/packages/README.md).
 
 ```powershell
 .\scripts\Pack-Extension.ps1 -Name MediaOrder
