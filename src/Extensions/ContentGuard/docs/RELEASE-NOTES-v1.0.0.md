@@ -54,4 +54,4 @@ dotnet add package UMBFY.Umbraco.ContentGuard --version 1.0.0
 ## Support
 
 - Issues / bugs / suggestions: https://github.com/UMBFY/UMBFY-Packages/issues
-- Docs: https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentGuard
+- Docs: https://docs.umbfy.com/content-guard/
