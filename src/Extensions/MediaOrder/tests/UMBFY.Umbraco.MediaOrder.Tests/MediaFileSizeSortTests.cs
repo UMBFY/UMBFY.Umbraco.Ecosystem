@@ -1,5 +1,6 @@
 using Umbraco.Cms.Core;
 using UMBFY.Umbraco.MediaOrder.Services;
+using Xunit;
 
 namespace UMBFY.Umbraco.MediaOrder.Tests;
 
