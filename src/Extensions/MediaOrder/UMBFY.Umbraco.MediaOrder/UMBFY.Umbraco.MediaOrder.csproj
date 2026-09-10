@@ -31,6 +31,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="UMBFY.Umbraco.MediaOrder.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Remove="Client\**" />
     <Content Remove="packages.*.lock.json" />
     <None Remove="packages.*.lock.json" />
