@@ -39,10 +39,13 @@ public sealed class EntitlementService : IEntitlementService
             from entitlement in _db.Entitlements.AsNoTracking()
             join product in _db.Products.AsNoTracking() on entitlement.ProductId equals product.Id
             where entitlement.OrganizationId == organizationId
-            orderby entitlement.CreatedUtc descending
             select new { entitlement, product })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        rows = rows
+            .OrderByDescending(x => x.entitlement.CreatedUtc)
+            .ToList();
 
         Dictionary<Guid, int> assignedCounts = await _db.EntitlementAssignments.AsNoTracking()
             .Where(x => x.OrganizationId == organizationId)

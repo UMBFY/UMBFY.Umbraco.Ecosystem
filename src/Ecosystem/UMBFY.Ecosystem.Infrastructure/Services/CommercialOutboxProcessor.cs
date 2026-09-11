@@ -22,11 +22,15 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
         List<CommercialOutboxMessage> messages = await _db.CommercialOutboxMessages
-            .Where(x => x.Status == CommercialOutboxStatus.Pending && x.AvailableUtc <= now)
-            .OrderBy(x => x.CreatedUtc)
-            .Take(20)
+            .Where(x => x.Status == CommercialOutboxStatus.Pending)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        messages = messages
+            .Where(x => x.AvailableUtc <= now)
+            .OrderBy(x => x.CreatedUtc)
+            .Take(20)
+            .ToList();
 
         foreach (CommercialOutboxMessage message in messages)
         {

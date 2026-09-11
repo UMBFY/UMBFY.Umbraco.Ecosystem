@@ -51,7 +51,8 @@ public sealed class PortalApiFactory : WebApplicationFactory<Program>
     }
 }
 
-public sealed class PortalApiTests : IClassFixture<PortalApiFactory>
+[Collection(PortalApiTestCollection.Name)]
+public sealed class PortalApiTests
 {
     private readonly PortalApiFactory _factory;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };

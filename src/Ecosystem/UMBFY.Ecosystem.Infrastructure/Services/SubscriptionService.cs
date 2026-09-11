@@ -40,10 +40,13 @@ public sealed class SubscriptionService : ISubscriptionService
             join product in _db.Products.AsNoTracking() on sub.ProductId equals product.Id
             join plan in _db.ProductPlans.AsNoTracking() on sub.PlanId equals plan.Id
             where sub.OrganizationId == organizationId
-            orderby sub.CreatedUtc descending
             select new { sub, product, plan })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        rows = rows
+            .OrderByDescending(x => x.sub.CreatedUtc)
+            .ToList();
 
         Dictionary<Guid, int> assignedBySubscription = await LoadAssignedCountsAsync(
                 organizationId,

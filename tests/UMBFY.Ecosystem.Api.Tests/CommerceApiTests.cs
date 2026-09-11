@@ -16,7 +16,8 @@ using Xunit;
 
 namespace UMBFY.Ecosystem.Api.Tests;
 
-public sealed class CommerceApiTests : IClassFixture<PortalApiFactory>
+[Collection(PortalApiTestCollection.Name)]
+public sealed class CommerceApiTests
 {
     private const string WebhookSecret = "test-webhook-secret";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };

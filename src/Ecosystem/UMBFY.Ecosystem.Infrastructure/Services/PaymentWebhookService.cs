@@ -227,9 +227,11 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
                         && x.ProductId == checkout.ProductId
                         && x.PlanId == checkout.PlanId
                         && x.PriceId == checkout.PriceId)
-                    .OrderByDescending(x => x.CreatedUtc)
-                    .FirstOrDefaultAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false)
+                    is { Count: > 0 } matches
+                    ? matches.OrderByDescending(x => x.CreatedUtc).First()
+                    : null;
             }
         }
 

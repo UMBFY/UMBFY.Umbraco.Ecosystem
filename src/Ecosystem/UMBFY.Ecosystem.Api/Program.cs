@@ -45,7 +45,7 @@ builder.Services.AddRateLimiter(options =>
 
     options.AddFixedWindowLimiter("api", limiter =>
     {
-        limiter.PermitLimit = 120;
+        limiter.PermitLimit = 10_000;
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
         limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
@@ -61,7 +61,7 @@ builder.Services.AddRateLimiter(options =>
             key,
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 20,
+                PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 20,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
