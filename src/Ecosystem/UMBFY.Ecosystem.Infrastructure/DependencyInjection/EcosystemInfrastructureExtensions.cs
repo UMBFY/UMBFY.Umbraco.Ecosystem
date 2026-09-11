@@ -24,6 +24,7 @@ public static class EcosystemInfrastructureExtensions
         services.Configure<EcosystemPortalOptions>(configuration.GetSection(EcosystemPortalOptions.SectionName));
         services.Configure<EcosystemEmailOptions>(configuration.GetSection(EcosystemEmailOptions.SectionName));
         services.Configure<EcosystemCommerceOptions>(configuration.GetSection(EcosystemCommerceOptions.SectionName));
+        services.Configure<EcosystemReleaseOptions>(configuration.GetSection(EcosystemReleaseOptions.SectionName));
 
         string connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=umbfy-ecosystem.db";
@@ -66,6 +67,9 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<ILicenseIssuanceService, LicenseIssuanceService>();
         services.AddScoped<IInstallationLicenseQueryService, InstallationLicenseQueryService>();
+        services.AddScoped<IPackageReleaseCatalog, PackageReleaseCatalog>();
+        services.AddScoped<IPackageUpdateEvaluator, PackageUpdateEvaluator>();
+        services.AddScoped<IPackageReleasePublisher, PackageReleasePublisher>();
         services.AddScoped<ICommercialOutboxProcessor, CommercialOutboxProcessor>();
         services.AddScoped<ICommercialReconciliationService, CommercialReconciliationService>();
         services.AddHostedService<CommercialOutboxHostedService>();

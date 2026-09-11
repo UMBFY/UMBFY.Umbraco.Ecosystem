@@ -16,6 +16,8 @@ public class DetailsModel : PortalPageModel
 
     public PortalPackageDto? Package { get; private set; }
 
+    public IReadOnlyList<PortalPackageReleaseDto> Releases { get; private set; } = [];
+
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
         IActionResult? redirect = await EnsureOrganizationAsync(cancellationToken).ConfigureAwait(false);
@@ -24,7 +26,16 @@ public class DetailsModel : PortalPageModel
         try
         {
             Package = await _packages.GetAsync(OrganizationId, PackageId, cancellationToken).ConfigureAwait(false);
-            if (Package is null) ErrorMessage = "Package was not found for this organization.";
+            if (Package is null)
+            {
+                ErrorMessage = "Package was not found for this organization.";
+            }
+            else
+            {
+                Releases = await _packages
+                    .ListReleasesAsync(OrganizationId, PackageId, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (PortalApiException ex) { var h = HandleApiException(ex); if (h is not null) return h; }
         return Page();

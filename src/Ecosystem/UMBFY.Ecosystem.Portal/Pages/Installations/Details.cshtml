@@ -27,6 +27,7 @@ else
     <nav class="subnav" aria-label="Installation sections">
         <a class="@(Model.ActiveTab=="overview"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="overview">Overview</a>
         <a class="@(Model.ActiveTab=="packages"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="packages">Packages</a>
+        <a class="@(Model.ActiveTab=="updates"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="updates">Updates</a>
         <a class="@(Model.ActiveTab=="license"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="license">License</a>
         <a class="@(Model.ActiveTab=="activity"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="activity">Activity</a>
     </nav>
@@ -67,9 +68,19 @@ else
                 <div class="card-grid">
                 @foreach (var pkg in inst.Packages)
                 {
+                    var evaluation = Model.Updates?.Packages.FirstOrDefault(x => string.Equals(x.PackageId, pkg.PackageId, StringComparison.OrdinalIgnoreCase));
                     <article class="soft-card">
                         <h3>@(pkg.Name ?? pkg.PackageId)</h3>
-                        <p class="muted">Version @pkg.Version</p>
+                        <p class="muted">Installed @pkg.Version</p>
+                        @if (evaluation is not null)
+                        {
+                            <p><span class="label">Status</span> @await Html.PartialAsync("_StatusBadge", evaluation.Status)</p>
+                            @if (!string.IsNullOrWhiteSpace(evaluation.LatestCompatibleVersion))
+                            {
+                                <p class="muted">Latest compatible @evaluation.LatestCompatibleVersion</p>
+                            }
+                            <p class="muted">@evaluation.Reason</p>
+                        }
                         @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
                         {
                             <p><span class="label">License</span> @await Html.PartialAsync("_StatusBadge", pkg.LicenseHumanStatus)</p>
@@ -78,6 +89,61 @@ else
                     </article>
                 }
                 </div>
+            }
+        </div>
+    }
+    else if (Model.ActiveTab == "updates")
+    {
+        <div class="panel">
+            <h2>Updates</h2>
+            @if (Model.Updates is null || !Model.Updates.UpdateStatusAvailable)
+            {
+                <p class="muted">Update status unavailable. Try again later.</p>
+            }
+            else if (Model.Updates.Packages.Count == 0)
+            {
+                <p class="muted">No installed packages were reported for update evaluation.</p>
+            }
+            else
+            {
+                <div class="card-grid">
+                @foreach (var update in Model.Updates.Packages)
+                {
+                    <article class="soft-card">
+                        <h3>@(update.PackageName ?? update.PackageId)</h3>
+                        <p>
+                            @(update.InstalledVersion ?? "Version unknown")
+                            @if (!string.IsNullOrWhiteSpace(update.LatestCompatibleVersion)
+                                 && !string.Equals(update.InstalledVersion, update.LatestCompatibleVersion, StringComparison.OrdinalIgnoreCase))
+                            {
+                                <span> → @update.LatestCompatibleVersion</span>
+                            }
+                        </p>
+                        <p>@await Html.PartialAsync("_StatusBadge", update.Status)</p>
+                        @if (update.SecurityUpdateAvailable)
+                        {
+                            <p><strong>Security update available</strong></p>
+                        }
+                        @if (update.BreakingChange)
+                        {
+                            <p>Major update — review upgrade guide</p>
+                        }
+                        <p class="muted">@update.Reason</p>
+                        @if (!string.IsNullOrWhiteSpace(update.ReleaseNotesSummary))
+                        {
+                            <p><a asp-page="/Packages/Details" asp-route-packageId="@update.PackageId">View release notes</a></p>
+                        }
+                        else
+                        {
+                            <p><a asp-page="/Packages/Details" asp-route-packageId="@update.PackageId">Package details</a></p>
+                        }
+                    </article>
+                }
+                </div>
+                @if (string.Equals(inst.Environment, "Production", StringComparison.OrdinalIgnoreCase))
+                {
+                    <p class="muted">Preview releases require an explicit channel preference and are better suited for non-production environments.</p>
+                }
             }
         </div>
     }

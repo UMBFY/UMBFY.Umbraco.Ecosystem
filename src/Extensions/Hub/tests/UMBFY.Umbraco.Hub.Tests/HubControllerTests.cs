@@ -6,10 +6,12 @@ using UMBFY.Umbraco.ContentGuard.HubRegistration;
 using UMBFY.Umbraco.Hub.Api;
 using UMBFY.Umbraco.Hub.Api.Models;
 using UMBFY.Umbraco.Hub.Configuration;
+using UMBFY.Umbraco.Hub.Ecosystem;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.MediaOrder.HubRegistration;
 using UMBFY.Umbraco.Shared.Configuration;
+using UMBFY.Umbraco.Shared.Ecosystem;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
@@ -162,7 +164,12 @@ public sealed class HubControllerTests
             ],
             registry);
 
-        return new HubController(registry, catalog, new FakeBackOfficeSecurityAccessor(user), new StubEcosystemClient());
+        return new HubController(
+            registry,
+            catalog,
+            new FakeBackOfficeSecurityAccessor(user),
+            new StubEcosystemClient(),
+            new StubPackageUpdateService());
     }
 
     private static IUser CreateUser(bool withConfigure = true)
@@ -217,5 +224,13 @@ public sealed class HubControllerTests
         public bool IsAuthenticated() => user is not null;
 
         public bool UserHasSectionAccess(string section, IUser userObject) => true;
+    }
+
+    private sealed class StubPackageUpdateService : IUmbfyPackageUpdateService
+    {
+        public Task<UmbfyInstallationUpdatesDto> GetUpdatesAsync(
+            bool forceRefresh = false,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(UmbfyInstallationUpdatesDto.Unavailable());
     }
 }

@@ -49,4 +49,11 @@ public sealed class LocalUmbfyEcosystemClient : IUmbfyEcosystemClient
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult<IReadOnlyList<UmbfyInstallationLicenseDto>>([]);
     }
+
+    public Task<UmbfyInstallationUpdatesDto> GetInstallationUpdatesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(UmbfyInstallationUpdatesDto.Unavailable());
+    }
 }

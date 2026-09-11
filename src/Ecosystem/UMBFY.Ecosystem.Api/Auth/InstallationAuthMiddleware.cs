@@ -79,7 +79,8 @@ public sealed class InstallationAuthMiddleware
             return false;
         }
 
-        if (!path.StartsWith("/api/v1/", StringComparison.OrdinalIgnoreCase))
+        if (!path.StartsWith("/api/v1/", StringComparison.OrdinalIgnoreCase)
+            && !path.StartsWith("/api/ecosystem/v1/installations/", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -87,6 +88,7 @@ public sealed class InstallationAuthMiddleware
         return path.Contains("/heartbeat", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/api/v1/support/", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/api/v1/ratings/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/ecosystem/v1/installations/", StringComparison.OrdinalIgnoreCase)
             || (path.StartsWith("/api/v1/installations/", StringComparison.OrdinalIgnoreCase)
                 && !path.EndsWith("/register", StringComparison.OrdinalIgnoreCase));
     }

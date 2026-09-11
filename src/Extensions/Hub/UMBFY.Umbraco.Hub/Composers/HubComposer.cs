@@ -55,9 +55,12 @@ public sealed class HubComposer : IComposer
             return ActivatorUtilities.CreateInstance<LocalUmbfyEcosystemClient>(sp);
         });
 
+        builder.Services.TryAddSingleton<IUmbfyPackageUpdateService, CachedUmbfyPackageUpdateService>();
+
         builder.Services.AddHttpClient(nameof(HttpUmbfyEcosystemClient));
         builder.Services.AddHostedService<UmbfyEcosystemRegistrationHostedService>();
         builder.Services.AddHostedService<UmbfyEcosystemSyncHostedService>();
+        builder.Services.AddHostedService<UmbfyEcosystemHeartbeatHostedService>();
 
         builder.Services.AddUmbfyPackageDiagnosticsProvider<UmbfyHubDiagnosticsProvider>();
     }

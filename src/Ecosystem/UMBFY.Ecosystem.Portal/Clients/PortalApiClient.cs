@@ -53,6 +53,16 @@ public interface IPortalApiClient
 
     Task<PortalPackageDto?> GetPackageAsync(Guid organizationId, string packageId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<PortalPackageReleaseDto>> ListPackageReleasesAsync(
+        Guid organizationId,
+        string packageId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalInstallationUpdatesDto?> GetInstallationUpdatesAsync(
+        Guid organizationId,
+        Guid installationId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PortalLicenseDto>> ListLicensesAsync(Guid organizationId, string? status = null, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalSupportDto>> ListSupportAsync(Guid organizationId, CancellationToken cancellationToken = default);
@@ -252,6 +262,22 @@ public sealed class PortalApiClient : IPortalApiClient
         CancellationToken cancellationToken = default) =>
         GetAsync<PortalPackageDto>(
             $"api/portal/v1/organizations/{organizationId:D}/packages/{Uri.EscapeDataString(packageId)}",
+            cancellationToken);
+
+    public Task<IReadOnlyList<PortalPackageReleaseDto>> ListPackageReleasesAsync(
+        Guid organizationId,
+        string packageId,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<PortalPackageReleaseDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/packages/{Uri.EscapeDataString(packageId)}/releases",
+            cancellationToken);
+
+    public Task<PortalInstallationUpdatesDto?> GetInstallationUpdatesAsync(
+        Guid organizationId,
+        Guid installationId,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalInstallationUpdatesDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/installations/{installationId:D}/updates",
             cancellationToken);
 
     public Task<IReadOnlyList<PortalLicenseDto>> ListLicensesAsync(

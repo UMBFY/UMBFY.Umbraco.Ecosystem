@@ -35,6 +35,26 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
             <dt>${this.localize.term("umbfyHub_status")}</dt>
             <dd><span class="status status--${pkg.status.toLowerCase()}">${pkg.status}</span></dd>
           </div>
+          ${pkg.updateStatusAvailable === false
+            ? html`
+                <div class="wide">
+                  <dt>Updates</dt>
+                  <dd>Update status unavailable${pkg.updateLastCheckedUtc ? ` · Last checked ${pkg.updateLastCheckedUtc}` : ""}</dd>
+                </div>
+              `
+            : pkg.updateStatus
+              ? html`
+                  <div>
+                    <dt>Updates</dt>
+                    <dd>
+                      ${pkg.securityUpdateAvailable ? "Security update · " : ""}${pkg.updateStatus}
+                      ${pkg.latestCompatibleVersion && pkg.latestCompatibleVersion !== pkg.version
+                        ? ` · ${pkg.version} → ${pkg.latestCompatibleVersion}`
+                        : ""}
+                    </dd>
+                  </div>
+                `
+              : nothing}
         </dl>
         ${pkg.capabilities.length
           ? html`

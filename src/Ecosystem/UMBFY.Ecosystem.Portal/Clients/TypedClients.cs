@@ -127,6 +127,11 @@ public interface IInstallationClient
     Task<IReadOnlyList<PortalInstallationDto>> ListAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
     Task<PortalInstallationDto?> GetAsync(Guid organizationId, Guid installationId, CancellationToken cancellationToken = default);
+
+    Task<PortalInstallationUpdatesDto?> GetUpdatesAsync(
+        Guid organizationId,
+        Guid installationId,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class InstallationClient(IPortalApiClient api) : IInstallationClient
@@ -139,6 +144,12 @@ public sealed class InstallationClient(IPortalApiClient api) : IInstallationClie
         Guid installationId,
         CancellationToken cancellationToken = default) =>
         api.GetInstallationAsync(organizationId, installationId, cancellationToken);
+
+    public Task<PortalInstallationUpdatesDto?> GetUpdatesAsync(
+        Guid organizationId,
+        Guid installationId,
+        CancellationToken cancellationToken = default) =>
+        api.GetInstallationUpdatesAsync(organizationId, installationId, cancellationToken);
 }
 
 public interface IPackageClient
@@ -146,6 +157,11 @@ public interface IPackageClient
     Task<IReadOnlyList<PortalPackageDto>> ListAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
     Task<PortalPackageDto?> GetAsync(Guid organizationId, string packageId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PortalPackageReleaseDto>> ListReleasesAsync(
+        Guid organizationId,
+        string packageId,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class PackageClient(IPortalApiClient api) : IPackageClient
@@ -158,6 +174,12 @@ public sealed class PackageClient(IPortalApiClient api) : IPackageClient
         string packageId,
         CancellationToken cancellationToken = default) =>
         api.GetPackageAsync(organizationId, packageId, cancellationToken);
+
+    public Task<IReadOnlyList<PortalPackageReleaseDto>> ListReleasesAsync(
+        Guid organizationId,
+        string packageId,
+        CancellationToken cancellationToken = default) =>
+        api.ListPackageReleasesAsync(organizationId, packageId, cancellationToken);
 }
 
 public interface ILicenseClient

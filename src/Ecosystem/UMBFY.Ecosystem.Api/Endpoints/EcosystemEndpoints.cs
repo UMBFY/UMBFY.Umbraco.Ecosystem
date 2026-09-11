@@ -27,10 +27,17 @@ public static class EcosystemEndpoints
         v1.MapGet("/ratings/{packageId}/aggregate", GetRatingAggregateAsync);
 
         v1.MapGet("/installations/{id:guid}/licenses", ListInstallationLicensesAsync);
+        v1.MapGet("/installations/{id:guid}/updates", GetInstallationUpdatesAsync);
 
         app.MapPost("/api/ecosystem/v1/payments/webhook", PaymentWebhookAsync)
             .RequireRateLimiting("api")
             .AllowAnonymous();
+
+        RouteGroupBuilder ecosystem = app.MapGroup("/api/ecosystem/v1").RequireRateLimiting("api");
+        ecosystem.MapGet("/packages/{packageId}/releases", ListPackageReleasesAsync);
+        ecosystem.MapGet("/packages/{packageId}/releases/latest", GetLatestPackageReleaseAsync);
+        ecosystem.MapGet("/installations/{installationId:guid}/updates", GetEcosystemInstallationUpdatesAsync);
+        ecosystem.MapPost("/releases", PublishReleaseAsync).AllowAnonymous();
 
         app.Map("/api/admin/v1/{**catchAll}", AdminDenied);
 
@@ -306,6 +313,126 @@ public static class EcosystemEndpoints
             .ListForInstallationAsync(id, cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(items);
+    }
+
+    private static async Task<IResult> GetInstallationUpdatesAsync(
+        Guid id,
+        HttpContext httpContext,
+        IPackageUpdateEvaluator evaluator,
+        CancellationToken cancellationToken)
+    {
+        Guid authenticatedId = httpContext.GetInstallationId();
+        if (authenticatedId != id)
+        {
+            return Results.Json(new { error = "Installation mismatch." }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        InstallationUpdatesDto result = await evaluator
+            .EvaluateInstallationAsync(id, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> ListPackageReleasesAsync(
+        string packageId,
+        IPackageReleaseCatalog catalog,
+        string? channel,
+        CancellationToken cancellationToken)
+    {
+        Domain.Enums.ReleaseChannel? parsed = null;
+        if (!string.IsNullOrWhiteSpace(channel)
+            && Enum.TryParse(channel, ignoreCase: true, out Domain.Enums.ReleaseChannel value))
+        {
+            parsed = value;
+        }
+
+        IReadOnlyList<PackageReleaseDto> releases = await catalog
+            .ListPublishedAsync(packageId, parsed, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(releases);
+    }
+
+    private static async Task<IResult> GetLatestPackageReleaseAsync(
+        string packageId,
+        IPackageReleaseCatalog catalog,
+        string? umbracoVersion,
+        string? hubVersion,
+        string? channel,
+        CancellationToken cancellationToken)
+    {
+        Domain.Enums.ReleaseChannel preferred = Domain.Enums.ReleaseChannel.Stable;
+        if (!string.IsNullOrWhiteSpace(channel)
+            && Enum.TryParse(channel, ignoreCase: true, out Domain.Enums.ReleaseChannel value))
+        {
+            preferred = value;
+        }
+
+        PackageReleaseDto? latest = await catalog
+            .GetLatestCompatibleAsync(packageId, umbracoVersion, hubVersion, preferred, cancellationToken)
+            .ConfigureAwait(false);
+        return latest is null ? Results.NotFound() : Results.Ok(latest);
+    }
+
+    private static async Task<IResult> GetEcosystemInstallationUpdatesAsync(
+        Guid installationId,
+        HttpContext httpContext,
+        IPackageUpdateEvaluator evaluator,
+        CancellationToken cancellationToken)
+    {
+        // Installation-authenticated callers may only query themselves.
+        if (httpContext.Items.ContainsKey(InstallationAuthDefaults.HttpContextInstallationIdItem))
+        {
+            Guid authenticatedId = httpContext.GetInstallationId();
+            if (authenticatedId != installationId)
+            {
+                return Results.Json(new { error = "Installation mismatch." }, statusCode: StatusCodes.Status403Forbidden);
+            }
+        }
+        else
+        {
+            return Results.Unauthorized();
+        }
+
+        InstallationUpdatesDto result = await evaluator
+            .EvaluateInstallationAsync(installationId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> PublishReleaseAsync(
+        PublishPackageReleaseRequest body,
+        HttpContext httpContext,
+        IPackageReleasePublisher publisher,
+        IOptions<EcosystemReleaseOptions> options,
+        CancellationToken cancellationToken)
+    {
+        string? configured = options.Value.PublishToken;
+        if (string.IsNullOrWhiteSpace(configured))
+        {
+            return Results.Json(new { error = "Release publishing is not configured." }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        if (!httpContext.Request.Headers.TryGetValue("X-UMBFY-Release-Token", out var provided)
+            || !string.Equals(provided.ToString(), configured, StringComparison.Ordinal))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            PackageReleaseDto release = await publisher
+                .UpsertDraftOrPublishAsync(body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(release);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Conflict(new { error = ex.Message });
+        }
     }
 
     private static async Task<IResult> PaymentWebhookAsync(

@@ -46,6 +46,12 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<CommercialOutboxMessage> CommercialOutboxMessages => Set<CommercialOutboxMessage>();
 
+    public DbSet<PackageRelease> PackageReleases => Set<PackageRelease>();
+
+    public DbSet<PackageChannelPreference> PackageChannelPreferences => Set<PackageChannelPreference>();
+
+    public DbSet<PackageUpdateNotificationState> PackageUpdateNotificationStates => Set<PackageUpdateNotificationState>();
+
     public DbSet<PortalUser> PortalUsers => Set<PortalUser>();
 
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();

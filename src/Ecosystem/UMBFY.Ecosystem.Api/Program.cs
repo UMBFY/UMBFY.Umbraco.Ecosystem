@@ -145,6 +145,15 @@ using (IServiceScope scope = app.Services.CreateScope())
         await CommercialCatalogSeeder.SeedAsync(db).ConfigureAwait(false);
     }
 
+    EcosystemReleaseOptions runtimeReleases = scope.ServiceProvider
+        .GetRequiredService<IOptions<EcosystemReleaseOptions>>().Value;
+    bool allowReleaseSeed = (app.Environment.IsDevelopment() || runtimeReleases.EnableDemoReleaseSeed)
+        && !app.Environment.IsProduction();
+    if (allowReleaseSeed)
+    {
+        await PackageReleaseSeeder.SeedAsync(db).ConfigureAwait(false);
+    }
+
     EcosystemPortalOptions runtimePortal = scope.ServiceProvider
         .GetRequiredService<IOptions<EcosystemPortalOptions>>().Value;
     bool allowDemoSeed = app.Environment.IsDevelopment()
