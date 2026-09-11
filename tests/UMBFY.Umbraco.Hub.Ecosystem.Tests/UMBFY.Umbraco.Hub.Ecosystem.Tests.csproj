@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>UMBFY.Umbraco.Hub.Ecosystem.Tests</RootNamespace>
+    <SkipClientBuild>true</SkipClientBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Api\UMBFY.Ecosystem.Api.csproj" />
+    <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Infrastructure\UMBFY.Ecosystem.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Extensions\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
+    <ProjectReference Include="..\..\src\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+  </ItemGroup>
+</Project>

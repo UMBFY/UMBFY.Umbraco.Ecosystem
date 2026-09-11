@@ -140,6 +140,7 @@ public sealed class HubSupportControllerTests
             registry,
             diagnostics,
             new LocalUmbfyEcosystemClient(),
+            Microsoft.Extensions.Options.Options.Create(new UMBFY.Umbraco.Shared.Ecosystem.UmbfyEcosystemOptions()),
             NullLogger<UmbfyFeedbackService>.Instance,
             new SimpleServiceProvider());
 

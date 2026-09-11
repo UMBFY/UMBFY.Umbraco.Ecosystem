@@ -1,0 +1,73 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using UMBFY.Ecosystem.Application.Abstractions;
+using UMBFY.Ecosystem.Application.Security;
+using UMBFY.Ecosystem.Infrastructure.Attachments;
+using UMBFY.Ecosystem.Infrastructure.Options;
+using UMBFY.Ecosystem.Infrastructure.Persistence;
+using UMBFY.Ecosystem.Infrastructure.Services;
+
+namespace UMBFY.Ecosystem.Infrastructure.DependencyInjection;
+
+public static class EcosystemInfrastructureExtensions
+{
+    public static IServiceCollection AddEcosystemInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.Configure<EcosystemDbOptions>(configuration.GetSection(EcosystemDbOptions.SectionName));
+
+        string connectionString = configuration.GetConnectionString("Default")
+            ?? "Data Source=umbfy-ecosystem.db";
+
+        services.AddDbContext<EcosystemDbContext>(options =>
+            ConfigureProvider(options, connectionString));
+
+        services.AddSingleton<ICredentialHasher, Pbkdf2CredentialHasher>();
+        services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<IInstallationService, InstallationService>();
+        services.AddScoped<IPackageCatalogService, PackageCatalogService>();
+        services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();
+        services.AddScoped<IRatingService, RatingService>();
+        services.AddSingleton<ISupportAttachmentStore, FileSupportAttachmentStore>();
+
+        return services;
+    }
+
+    public static void ConfigureProvider(DbContextOptionsBuilder options, string connectionString)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+
+        if (IsSqlServer(connectionString))
+        {
+            options.UseSqlServer(connectionString);
+            return;
+        }
+
+        if (IsPostgres(connectionString))
+        {
+            options.UseNpgsql(connectionString);
+            return;
+        }
+
+        options.UseSqlite(connectionString);
+    }
+
+    private static bool IsSqlServer(string connectionString) =>
+        connectionString.Contains("Initial Catalog=", StringComparison.OrdinalIgnoreCase)
+        || (connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase)
+            && !connectionString.Contains(".db", StringComparison.OrdinalIgnoreCase))
+        || (connectionString.Contains("Data Source=", StringComparison.OrdinalIgnoreCase)
+            && connectionString.Contains("Database=", StringComparison.OrdinalIgnoreCase)
+            && !connectionString.Contains(".db", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsPostgres(string connectionString) =>
+        connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
+        || connectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)
+        || connectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase);
+}

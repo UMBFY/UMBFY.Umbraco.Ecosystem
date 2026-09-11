@@ -55,3 +55,8 @@ jobs:
           test -f src/Shared/UMBFY.Umbraco.Shared/UMBFY.Umbraco.Shared.csproj
           test -f src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/UMBFY.Umbraco.MediaOrder.csproj
           test -f src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Domain/UMBFY.Ecosystem.Domain.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Application/UMBFY.Ecosystem.Application.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Infrastructure/UMBFY.Ecosystem.Infrastructure.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Api/UMBFY.Ecosystem.Api.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Api/Dockerfile

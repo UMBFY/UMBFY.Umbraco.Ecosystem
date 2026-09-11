@@ -7,6 +7,24 @@ namespace UMBFY.Umbraco.Hub.Ecosystem;
 /// <summary>Default Ecosystem client: reports LocalOnly after local persistence (no remote calls).</summary>
 public sealed class LocalUmbfyEcosystemClient : IUmbfyEcosystemClient
 {
+    public Task<UmbfyInstallationRegistrationResult> RegisterInstallationAsync(
+        UmbfyInstallationRegistrationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(UmbfyInstallationRegistrationResult.Failed("Remote Ecosystem is not configured."));
+    }
+
+    public Task<UmbfySubmissionResult> HeartbeatAsync(
+        UmbfyInstallationHeartbeatRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(UmbfySubmissionResult.LocalOnly());
+    }
+
     public Task<UmbfySubmissionResult> SubmitFeedbackAsync(
         UmbfyFeedbackSubmission submission,
         CancellationToken cancellationToken = default)
