@@ -1,4 +1,4 @@
-using UMBFY.Umbraco.Shared.Packages;
+using UMBFY.Umbraco.Shared.PackageRegistry;
 
 namespace UMBFY.Umbraco.Hub.Api.Models;
 

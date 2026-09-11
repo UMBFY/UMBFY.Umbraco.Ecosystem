@@ -1,4 +1,4 @@
-using UMBFY.Umbraco.Shared.Packages;
+using UMBFY.Umbraco.Shared.PackageRegistry;
 using Xunit;
 
 namespace UMBFY.Umbraco.Architecture.Tests;
@@ -11,7 +11,11 @@ public sealed class PackageRegistryFoundationTests
         Assert.True(typeof(IUmbfyPackage).IsInterface);
         Assert.True(typeof(IUmbfyPackageRegistry).IsInterface);
         Assert.True(typeof(UmbfyPackageRegistry).IsSealed);
-        Assert.Contains(typeof(UmbfyPackageCapabilities), Enum.GetValues<UmbfyPackageCapabilities>());
+        Assert.Contains(UmbfyPackageCapabilities.Documentation, Enum.GetValues<UmbfyPackageCapabilities>());
+        Assert.Contains(UmbfyPackageCapabilities.Configuration, Enum.GetValues<UmbfyPackageCapabilities>());
+        Assert.Contains(UmbfyPackageCapabilities.Health, Enum.GetValues<UmbfyPackageCapabilities>());
+        Assert.Contains(UmbfyPackageCapabilities.Support, Enum.GetValues<UmbfyPackageCapabilities>());
+        Assert.Contains(UmbfyPackageCapabilities.Licensing, Enum.GetValues<UmbfyPackageCapabilities>());
     }
 
     [Fact]

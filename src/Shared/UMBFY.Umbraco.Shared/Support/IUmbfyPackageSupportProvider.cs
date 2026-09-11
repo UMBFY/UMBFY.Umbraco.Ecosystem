@@ -2,7 +2,7 @@ namespace UMBFY.Umbraco.Shared.Support;
 
 /// <summary>
 /// Optional Hub support/feedback surface for a package.
-/// Implement in a later Hub phase; packages declare <see cref="Packages.UmbfyPackageCapabilities.Support"/> when ready.
+/// Implement in a later Hub phase; packages declare <see cref="PackageRegistry.UmbfyPackageCapabilities.Support"/> when ready.
 /// </summary>
 public interface IUmbfyPackageSupportProvider
 {

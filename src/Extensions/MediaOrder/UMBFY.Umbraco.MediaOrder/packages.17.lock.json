@@ -882,6 +882,9 @@
           "Umbraco.Cms.Core": "[17.0.0, 18.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 18.0.0)"
         }
+      },
+      "umbfy.umbraco.shared": {
+        "type": "Project"
       }
     }
   }

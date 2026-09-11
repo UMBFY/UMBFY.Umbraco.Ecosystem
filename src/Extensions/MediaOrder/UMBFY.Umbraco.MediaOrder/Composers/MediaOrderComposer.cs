@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using UMBFY.Umbraco.MediaOrder.Packages;
+using UMBFY.Umbraco.MediaOrder.HubRegistration;
 using UMBFY.Umbraco.MediaOrder.Services;
-using UMBFY.Umbraco.Shared.Packages;
+using UMBFY.Umbraco.Shared.PackageRegistry;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 
