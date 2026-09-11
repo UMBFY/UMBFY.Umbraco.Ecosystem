@@ -139,6 +139,57 @@ public sealed class JsonFileUmbfyFeedbackStore : IUmbfyFeedbackStore
         }
     }
 
+
+    public async Task UpdateAsync(UmbfyFeedbackSubmission submission, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(submission);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            List<UmbfyFeedbackSubmission> items = await ReadUnlockedAsync(cancellationToken).ConfigureAwait(false);
+            int index = items.FindIndex(item => item.Id == submission.Id);
+            if (index < 0)
+            {
+                throw new KeyNotFoundException($"Feedback submission '{submission.Id}' was not found.");
+            }
+
+            items[index] = submission;
+            await WriteUnlockedAsync(items, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<UmbfyFeedbackSubmission>> ListPendingSyncAsync(
+        DateTimeOffset utcNow,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        if (take < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(take));
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            List<UmbfyFeedbackSubmission> items = await ReadUnlockedAsync(cancellationToken).ConfigureAwait(false);
+            return items
+                .Where(item =>
+                    item.Status is UmbfyFeedbackStatus.Queued or UmbfyFeedbackStatus.Failed
+                    && (item.NextRetryUtc is null || item.NextRetryUtc <= utcNow))
+                .OrderBy(item => item.CreatedUtc)
+                .Take(take)
+                .ToArray();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task ReplaceAttachmentsAsync(
         Guid id,
         IReadOnlyList<UmbfyFeedbackAttachmentMetadata> attachments,

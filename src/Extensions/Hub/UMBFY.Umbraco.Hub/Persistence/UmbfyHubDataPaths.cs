@@ -19,4 +19,7 @@ public static class UmbfyHubDataPaths
 
     public static string AttachmentsRoot(string contentRootPath) =>
         Path.Combine(GetRoot(contentRootPath), "attachments");
+
+    public static string EcosystemInstallFile(string contentRootPath) =>
+        Path.Combine(GetRoot(contentRootPath), "ecosystem-install.json");
 }

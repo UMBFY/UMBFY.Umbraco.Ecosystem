@@ -13,4 +13,16 @@ public sealed class UmbfyEcosystemOptions
 
     /// <summary>Bounded HTTP timeout in seconds. Default 15.</summary>
     public int TimeoutSeconds { get; set; } = 15;
+
+    /// <summary>Remote installation id after registration.</summary>
+    public Guid? InstallationId { get; set; }
+
+    /// <summary>Public installation key used for auth headers.</summary>
+    public Guid? InstallationKey { get; set; }
+
+    /// <summary>Installation credential (secret). Prefer ecosystem-install.json over appsettings.</summary>
+    public string? Credential { get; set; }
+
+    /// <summary>Remote organization id after registration.</summary>
+    public Guid? OrganizationId { get; set; }
 }

@@ -17,6 +17,13 @@ public interface IUmbfyFeedbackStore
 
     Task UpdateStatusAsync(Guid id, UmbfyFeedbackStatus status, CancellationToken cancellationToken = default);
 
+    Task UpdateAsync(UmbfyFeedbackSubmission submission, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UmbfyFeedbackSubmission>> ListPendingSyncAsync(
+        DateTimeOffset utcNow,
+        int take,
+        CancellationToken cancellationToken = default);
+
     Task ReplaceAttachmentsAsync(
         Guid id,
         IReadOnlyList<UmbfyFeedbackAttachmentMetadata> attachments,

@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.Hub.Ecosystem;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.Shared.Ecosystem;
 using UMBFY.Umbraco.Shared.Feedback;
@@ -16,6 +18,7 @@ public sealed class UmbfyFeedbackService
     private readonly IUmbfyPackageRegistry _registry;
     private readonly UmbfyDiagnosticsAggregator _diagnostics;
     private readonly IUmbfyEcosystemClient _ecosystemClient;
+    private readonly IOptions<UmbfyEcosystemOptions> _ecosystemOptions;
     private readonly IUmbracoVersion? _umbracoVersion;
     private readonly ILogger<UmbfyFeedbackService> _logger;
 
@@ -24,6 +27,7 @@ public sealed class UmbfyFeedbackService
         IUmbfyPackageRegistry registry,
         UmbfyDiagnosticsAggregator diagnostics,
         IUmbfyEcosystemClient ecosystemClient,
+        IOptions<UmbfyEcosystemOptions> ecosystemOptions,
         ILogger<UmbfyFeedbackService> logger,
         IServiceProvider services)
     {
@@ -31,6 +35,7 @@ public sealed class UmbfyFeedbackService
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
         _ecosystemClient = ecosystemClient ?? throw new ArgumentNullException(nameof(ecosystemClient));
+        _ecosystemOptions = ecosystemOptions ?? throw new ArgumentNullException(nameof(ecosystemOptions));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         ArgumentNullException.ThrowIfNull(services);
         _umbracoVersion = services.GetService<IUmbracoVersion>();
@@ -73,6 +78,7 @@ public sealed class UmbfyFeedbackService
                 .ConfigureAwait(false);
         }
 
+        bool remoteEnabled = HttpUmbfyEcosystemClient.IsEnabled(_ecosystemOptions.Value);
         var submission = new UmbfyFeedbackSubmission
         {
             Id = Guid.NewGuid(),
@@ -92,13 +98,15 @@ public sealed class UmbfyFeedbackService
             ProposedImprovement = TrimOrNull(request.ProposedImprovement),
             ExpectedBenefit = TrimOrNull(request.ExpectedBenefit),
             CreatedUtc = DateTimeOffset.UtcNow,
-            Status = UmbfyFeedbackStatus.SubmittedLocally,
+            Status = remoteEnabled ? UmbfyFeedbackStatus.Queued : UmbfyFeedbackStatus.SubmittedLocally,
             LocalUserKey = request.LocalUserKey,
             IncludeDiagnostics = request.IncludeDiagnostics,
             DiagnosticsSnapshotJson = diagnosticsJson,
             Environment = BuildEnvironment(),
             Attachments = [],
             OptionalRatingStars = request.OptionalRatingStars,
+            RetryCount = 0,
+            NextRetryUtc = remoteEnabled ? DateTimeOffset.UtcNow : null,
         };
 
         IReadOnlyList<string> errors = UmbfyFeedbackValidator.Validate(submission);
@@ -109,20 +117,47 @@ public sealed class UmbfyFeedbackService
 
         await _store.AddAsync(submission, cancellationToken).ConfigureAwait(false);
 
+        if (!remoteEnabled)
+        {
+            return UmbfyFeedbackSubmitResult.Ok(submission, UmbfySubmissionResult.LocalOnly());
+        }
+
         UmbfySubmissionResult remote = await TryRemoteAsync(submission, cancellationToken).ConfigureAwait(false);
         UmbfyFeedbackSubmission final = submission;
 
         if (remote.Mode == UmbfySubmissionMode.RemoteSubmitted)
         {
-            await _store.UpdateStatusAsync(submission.Id, UmbfyFeedbackStatus.Sent, cancellationToken).ConfigureAwait(false);
-            final = submission.WithStatus(UmbfyFeedbackStatus.Sent);
+            Guid? remoteId = Guid.TryParse(remote.RemoteReference, out Guid parsed) ? parsed : null;
+            final = submission.WithSyncState(
+                UmbfyFeedbackStatus.Sent,
+                remoteId,
+                lastSyncError: null,
+                retryCount: submission.RetryCount,
+                nextRetryUtc: null);
+            await _store.UpdateAsync(final, cancellationToken).ConfigureAwait(false);
         }
-        else if (remote.Mode == UmbfySubmissionMode.RemoteUnavailable)
+        else if (remote.IsPermanentFailure)
         {
-            // Local persist succeeded; keep SubmittedLocally as the truthful durable status.
-            // Do not mark Failed solely because optional remote sync is down.
+            final = submission.WithSyncState(
+                UmbfyFeedbackStatus.Failed,
+                remoteSubmissionId: null,
+                remote.Message,
+                retryCount: submission.RetryCount,
+                nextRetryUtc: null);
+            await _store.UpdateAsync(final, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            // Keep Queued for outbox retry; local persist already succeeded.
+            final = submission.WithSyncState(
+                UmbfyFeedbackStatus.Queued,
+                remoteSubmissionId: null,
+                remote.Message,
+                retryCount: submission.RetryCount,
+                nextRetryUtc: DateTimeOffset.UtcNow.AddMinutes(1));
+            await _store.UpdateAsync(final, cancellationToken).ConfigureAwait(false);
             _logger.LogInformation(
-                "Feedback {FeedbackId} saved locally; remote Ecosystem unavailable: {Message}",
+                "Feedback {FeedbackId} queued for Ecosystem sync: {Message}",
                 submission.Id,
                 remote.Message);
         }

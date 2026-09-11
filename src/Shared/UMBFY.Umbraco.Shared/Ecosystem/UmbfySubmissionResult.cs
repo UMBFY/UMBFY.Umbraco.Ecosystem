@@ -11,6 +11,9 @@ public sealed class UmbfySubmissionResult
 
     public string? RemoteReference { get; init; }
 
+    /// <summary>True when the remote rejected the request permanently (auth/validation 4xx except 408/429).</summary>
+    public bool IsPermanentFailure { get; init; }
+
     public static UmbfySubmissionResult LocalOnly(string message = "Saved locally. Remote Ecosystem submission is not configured.") =>
         new()
         {
@@ -34,5 +37,15 @@ public sealed class UmbfySubmissionResult
             Succeeded = false,
             Mode = UmbfySubmissionMode.RemoteUnavailable,
             Message = message,
+            IsPermanentFailure = false,
+        };
+
+    public static UmbfySubmissionResult RemoteRejected(string message) =>
+        new()
+        {
+            Succeeded = false,
+            Mode = UmbfySubmissionMode.RemoteUnavailable,
+            Message = message,
+            IsPermanentFailure = true,
         };
 }
