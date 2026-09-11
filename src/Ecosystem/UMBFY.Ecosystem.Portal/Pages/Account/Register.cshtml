@@ -1,0 +1,50 @@
+@page "/account/register"
+@model UMBFY.Ecosystem.Portal.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Create account";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-card">
+    <h1>Create your account</h1>
+    <p class="muted">Register to access the UMBFY customer portal.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="state-panel state-error" role="alert" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
+            <p style="margin:0;">@Model.ErrorMessage</p>
+        </div>
+    }
+
+    <form method="post" class="form-grid">
+        <div class="form-field">
+            <label asp-for="Input.DisplayName"></label>
+            <input asp-for="Input.DisplayName" class="form-control" autocomplete="name" />
+            <span asp-validation-for="Input.DisplayName" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Input.Email"></label>
+            <input asp-for="Input.Email" class="form-control" autocomplete="username" />
+            <span asp-validation-for="Input.Email" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Input.Password"></label>
+            <input asp-for="Input.Password" class="form-control" autocomplete="new-password" />
+            <span asp-validation-for="Input.Password" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Input.OrganizationName"></label>
+            <input asp-for="Input.OrganizationName" class="form-control" />
+            <span asp-validation-for="Input.OrganizationName" class="field-error"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Create account</button>
+    </form>
+
+    <p class="auth-footer muted">
+        Already have an account? <a asp-page="/Account/Login">Log in</a>
+    </p>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

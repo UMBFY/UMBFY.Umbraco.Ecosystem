@@ -138,16 +138,6 @@ public sealed class PortalDashboardService : IPortalDashboardService
         }
 
         string healthStatus = attention.Count == 0 ? "Healthy" : "NeedsAttention";
-        if (attention.Count == 0)
-        {
-            attention.Add(new PortalAttentionItemDto
-            {
-                Kind = "Healthy",
-                Severity = "Info",
-                Message = "No attention items — organization looks healthy.",
-                RelatedId = null,
-            });
-        }
 
         int activePackageCount = installations
             .SelectMany(x => x.Packages)

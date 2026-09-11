@@ -1,0 +1,51 @@
+@page "/account"
+@model UMBFY.Ecosystem.Portal.Pages.Account.IndexModel
+@{
+    ViewData["Title"] = "Account";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Account</h1>
+        <p>Your portal profile details.</p>
+    </div>
+</div>
+
+@if (Model.HasError)
+{
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
+}
+else if (Model.UserProfile is null)
+{
+    <partial name="_EmptyState" model='("No profile found", "We could not load your account details.")' />
+}
+else
+{
+    <div class="panel">
+        <div class="detail-grid">
+            <div class="detail-item">
+                <span class="label">Display name</span>
+                <strong>@Model.UserProfile.DisplayName</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Email</span>
+                <strong>@Model.UserProfile.Email</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Status</span>
+                <partial name="_StatusBadge" model="Model.UserProfile.Status" />
+            </div>
+            <div class="detail-item">
+                <span class="label">Created</span>
+                <strong>@Model.UserProfile.CreatedUtc.ToString("u")</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Last login</span>
+                <strong>@(Model.UserProfile.LastLoginUtc?.ToString("u") ?? "—")</strong>
+            </div>
+        </div>
+        <p class="muted section-gap" style="margin-bottom:0;">
+            Sessions are managed by your browser cookie session for this portal.
+        </p>
+    </div>
+}

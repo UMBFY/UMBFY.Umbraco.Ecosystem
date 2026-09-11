@@ -1,0 +1,77 @@
+@page "/licenses"
+@model UMBFY.Ecosystem.Portal.Pages.Licenses.IndexModel
+@{
+    ViewData["Title"] = "Licenses";
+    string filter = Model.Filter;
+}
+
+<div class="page-header">
+    <div>
+        <h1>Licenses</h1>
+        <p>License status across your entitled products.</p>
+    </div>
+</div>
+
+@if (Model.HasError)
+{
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
+}
+else
+{
+    <div class="filter-bar">
+        @foreach (var item in new[] { "All", "Active", "Trial", "Expiring", "Expired" })
+        {
+            <a class="filter-chip @(string.Equals(filter, item, StringComparison.OrdinalIgnoreCase) ? "is-active" : null)"
+               asp-page="/Licenses/Index" asp-route-filter="@item">@item</a>
+        }
+    </div>
+
+    @if (Model.Licenses.Count == 0)
+    {
+        <partial name="_EmptyState" model='("No licenses", "No licenses match this filter for your organization.")' />
+    }
+    else
+    {
+        <div class="panel desktop-only">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>SKU</th>
+                        <th>Status</th>
+                        <th>Valid from</th>
+                        <th>Valid to</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var license in Model.Licenses)
+                    {
+                        <tr>
+                            <td>@(license.ProductName ?? license.ProductId.ToString("D"))</td>
+                            <td>@(license.ProductSku ?? "—")</td>
+                            <td><partial name="_StatusBadge" model="license.HumanStatus" /></td>
+                            <td>@(license.ValidFromUtc?.ToString("u") ?? "—")</td>
+                            <td>@(license.ValidToUtc?.ToString("u") ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mobile-cards">
+            @foreach (var license in Model.Licenses)
+            {
+                <div class="license-card">
+                    <div class="item-title">@(license.ProductName ?? license.ProductId.ToString("D"))</div>
+                    <div class="item-meta">SKU: @(license.ProductSku ?? "—")</div>
+                    <div style="margin:0.65rem 0;">
+                        <partial name="_StatusBadge" model="license.HumanStatus" />
+                    </div>
+                    <div class="item-meta">
+                        @((license.ValidFromUtc?.ToString("u") ?? "—")) → @((license.ValidToUtc?.ToString("u") ?? "—"))
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}

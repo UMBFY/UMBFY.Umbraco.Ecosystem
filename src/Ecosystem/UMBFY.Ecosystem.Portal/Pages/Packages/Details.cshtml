@@ -1,0 +1,50 @@
+@page "/packages/{packageId}"
+@model UMBFY.Ecosystem.Portal.Pages.Packages.DetailsModel
+@{ ViewData["Title"] = Model.Package?.Name ?? "Package"; }
+@if (Model.HasError) { <partial name="_ErrorState" model="Model.ErrorMessage" /> }
+else if (Model.Package is null) { <partial name="_LoadingState" /> }
+else
+{
+    var pkg = Model.Package;
+    <section class="page-header">
+        <div>
+            <p class="eyebrow">Package</p>
+            <h1>@pkg.Name</h1>
+            <p class="lede">@(pkg.Description ?? "Package details from the UMBFY catalog.")</p>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
+        {
+            <partial name="_StatusBadge" model="pkg.LicenseHumanStatus" />
+        }
+    </section>
+    <nav class="subnav" aria-label="Package sections">
+        <a class="is-active" href="#overview">Overview</a>
+        <a href="#installations">Installations</a>
+        <a href="#license">License</a>
+        @if (!string.IsNullOrWhiteSpace(pkg.DocumentationUrl)) { <a href="@pkg.DocumentationUrl" rel="noopener" target="_blank">Documentation</a> }
+        <a asp-page="/Support/New" asp-route-packageId="@pkg.PackageId">Support</a>
+    </nav>
+    <section id="overview" class="panel detail-grid">
+        <div><span class="label">Package id</span><p>@pkg.PackageId</p></div>
+        <div><span class="label">Catalog status</span><p>@pkg.CatalogStatus</p></div>
+        <div><span class="label">Latest stable</span><p>@(pkg.LatestStableVersion ?? "—")</p></div>
+        <div><span class="label">Installed versions</span><p>@(pkg.InstalledVersions.Count == 0 ? "—" : string.Join(", ", pkg.InstalledVersions))</p></div>
+    </section>
+    <section id="installations" class="panel">
+        <h2>Installations</h2>
+        <p class="muted">@(pkg.Installed ? "This package is installed on one or more sites in this organization." : "Not currently installed on your sites.")</p>
+        <a asp-page="/Installations/Index">Browse installations</a>
+    </section>
+    <section id="license" class="panel">
+        <h2>License</h2>
+        @if (pkg.HasLicense)
+        {
+            <p><partial name="_StatusBadge" model="@(pkg.LicenseHumanStatus ?? "Active")" /></p>
+            <a asp-page="/Licenses/Index">View licenses</a>
+        }
+        else
+        {
+            <p class="muted">No license is attached for this package yet.</p>
+        }
+    </section>
+}

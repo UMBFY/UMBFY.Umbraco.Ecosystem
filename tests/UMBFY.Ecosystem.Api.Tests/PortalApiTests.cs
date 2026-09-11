@@ -232,6 +232,66 @@ public sealed class PortalApiTests : IClassFixture<PortalApiFactory>
         Assert.Equal("ExpiringSoon", licenseDoc.RootElement[0].GetProperty("humanStatus").GetString());
     }
 
+
+    [Fact]
+    public async Task Portal_Members_Packages_Licenses_CrossOrg_Forbidden()
+    {
+        HttpClient client = _factory.CreateClient();
+
+        using HttpResponseMessage registerA = await client.PostAsJsonAsync(
+            "/api/portal/v1/auth/register",
+            new { email = "mem-a@example.com", displayName = "Mem A", password = "Password123!", organizationName = "Alpha Org" });
+        Assert.Equal(HttpStatusCode.OK, registerA.StatusCode);
+        AuthDto? alice = await registerA.Content.ReadFromJsonAsync<AuthDto>(JsonOptions);
+        Assert.NotNull(alice);
+
+        using HttpResponseMessage registerB = await client.PostAsJsonAsync(
+            "/api/portal/v1/auth/register",
+            new { email = "mem-b@example.com", displayName = "Mem B", password = "Password123!", organizationName = "Beta Org" });
+        AuthDto? bob = await registerB.Content.ReadFromJsonAsync<AuthDto>(JsonOptions);
+        Assert.NotNull(bob);
+
+        using var aliceClient = _factory.CreateClient();
+        aliceClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", alice.AccessToken);
+
+        using HttpResponseMessage members = await aliceClient.GetAsync(
+            $"/api/portal/v1/organizations/{alice.DefaultOrganizationId}/members");
+        Assert.Equal(HttpStatusCode.OK, members.StatusCode);
+        using JsonDocument membersDoc = JsonDocument.Parse(await members.Content.ReadAsStringAsync());
+        Assert.Equal(1, membersDoc.RootElement.GetArrayLength());
+        Assert.Equal("Owner", membersDoc.RootElement[0].GetProperty("role").GetString());
+
+        using HttpResponseMessage org = await aliceClient.GetAsync(
+            $"/api/portal/v1/organizations/{alice.DefaultOrganizationId}");
+        Assert.Equal(HttpStatusCode.OK, org.StatusCode);
+        using JsonDocument orgDoc = JsonDocument.Parse(await org.Content.ReadAsStringAsync());
+        Assert.Equal("Alpha Org", orgDoc.RootElement.GetProperty("name").GetString());
+
+        using var bobClient = _factory.CreateClient();
+        bobClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", bob.AccessToken);
+
+        using HttpResponseMessage crossMembers = await bobClient.GetAsync(
+            $"/api/portal/v1/organizations/{alice.DefaultOrganizationId}/members");
+        Assert.Equal(HttpStatusCode.Forbidden, crossMembers.StatusCode);
+
+        using HttpResponseMessage crossPackages = await bobClient.GetAsync(
+            $"/api/portal/v1/organizations/{alice.DefaultOrganizationId}/packages");
+        Assert.Equal(HttpStatusCode.Forbidden, crossPackages.StatusCode);
+
+        using HttpResponseMessage crossLicenses = await bobClient.GetAsync(
+            $"/api/portal/v1/organizations/{alice.DefaultOrganizationId}/licenses");
+        Assert.Equal(HttpStatusCode.Forbidden, crossLicenses.StatusCode);
+
+        using HttpResponseMessage healthy = await bobClient.GetAsync(
+            $"/api/portal/v1/organizations/{bob.DefaultOrganizationId}/dashboard");
+        Assert.Equal(HttpStatusCode.OK, healthy.StatusCode);
+        using JsonDocument dash = JsonDocument.Parse(await healthy.Content.ReadAsStringAsync());
+        Assert.Equal("Healthy", dash.RootElement.GetProperty("healthStatus").GetString());
+        Assert.Equal(0, dash.RootElement.GetProperty("attentionItems").GetArrayLength());
+    }
+
     private sealed class AuthDto
     {
         public Guid UserId { get; set; }
