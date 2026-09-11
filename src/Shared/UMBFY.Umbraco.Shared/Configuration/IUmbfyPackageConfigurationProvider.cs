@@ -1,14 +1,23 @@
 namespace UMBFY.Umbraco.Shared.Configuration;
 
 /// <summary>
-/// Optional Hub configuration surface for a package.
-/// Implement in a later Hub phase; packages declare <see cref="PackageRegistry.UmbfyPackageCapabilities.Configuration"/> when ready.
+/// Package-owned Hub configuration contribution. The Hub renders and orchestrates; packages own validation and persistence.
 /// </summary>
 public interface IUmbfyPackageConfigurationProvider
 {
-    /// <summary>Stable package id this provider belongs to.</summary>
     string PackageId { get; }
 
-    /// <summary>True when the package exposes Hub-managed configuration.</summary>
     bool HasConfiguration { get; }
+
+    Task<UmbfyPackageConfigurationDefinition> GetDefinitionAsync(CancellationToken cancellationToken = default);
+
+    Task<UmbfyPackageConfigurationValue> GetAsync(CancellationToken cancellationToken = default);
+
+    Task<UmbfyConfigurationValidationResult> ValidateAsync(
+        UmbfyPackageConfigurationValue configuration,
+        CancellationToken cancellationToken = default);
+
+    Task SaveAsync(
+        UmbfyPackageConfigurationValue configuration,
+        CancellationToken cancellationToken = default);
 }

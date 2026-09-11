@@ -16,6 +16,7 @@ export default {
     viewPackage: "View package",
     documentation: "Documentation",
     backToPackages: "Back to packages",
+    backToConfiguration: "Back to configuration list",
     status: "Status",
     version: "Version",
     capabilities: "Capabilities",
@@ -26,6 +27,12 @@ export default {
     documentationTab: "Documentation",
     supportTab: "Support",
     configUnavailable: "This package does not expose Hub-managed configuration yet.",
+    configReadOnly: "You can view this configuration but need UMBFY Hub section access to save changes.",
+    configSaveError: "Unable to save configuration. Check values and try again.",
+    saveConfiguration: "Save configuration",
+    secretPlaceholder: "Leave blank to keep the existing secret",
+    configurationSubtitle: "Configure installed UMBFY packages from one place.",
+    configurationEmpty: "No configurable packages are registered yet.",
     healthUnavailable: "This package does not expose Hub-managed health yet.",
     supportUnavailable: "This package does not expose Hub-managed support yet.",
     docsUnavailable: "No documentation URL is registered for this package.",
@@ -36,7 +43,7 @@ export default {
     summaryErrors: "Errors",
     summaryHubVersion: "Hub version",
     configurationFoundation:
-      "Package configuration will appear here when packages register Hub configuration providers.",
+      "Package configuration appears here when packages register Hub configuration providers.",
     supportFoundation:
       "Support and feedback surfaces will appear here when packages register Hub support providers.",
     aboutBody:

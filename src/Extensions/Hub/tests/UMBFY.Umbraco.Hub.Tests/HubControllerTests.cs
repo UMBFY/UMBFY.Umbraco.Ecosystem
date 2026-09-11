@@ -5,9 +5,11 @@ using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
 using UMBFY.Umbraco.Hub.Api;
 using UMBFY.Umbraco.Hub.Api.Models;
+using UMBFY.Umbraco.Hub.Configuration;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.MediaOrder.HubRegistration;
+using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
@@ -43,6 +45,7 @@ public sealed class HubControllerTests
         Assert.IsType<UnauthorizedResult>(controller.GetPackages());
         Assert.IsType<UnauthorizedResult>(controller.GetPackage(MediaOrderConstants.PackageId));
         Assert.IsType<UnauthorizedResult>(controller.GetSummary());
+        Assert.IsType<UnauthorizedResult>(controller.GetConfigurationPackages());
     }
 
     [Fact]
@@ -54,6 +57,7 @@ public sealed class HubControllerTests
         HubPackageResponseModel package = Assert.IsType<HubPackageResponseModel>(ok.Value);
         Assert.Equal("Content Guard", package.Name);
         Assert.Contains("Documentation", package.Capabilities);
+        Assert.Contains("Configuration", package.Capabilities);
         Assert.Equal("https://docs.umbfy.com/content-guard/", package.DocumentationUrl);
 
         Assert.IsType<NotFoundResult>(controller.GetPackage("UMBFY.Umbraco.Missing"));
@@ -91,7 +95,52 @@ public sealed class HubControllerTests
         Assert.Equal(CollaborationConstants.PackageId, registry.GetById(CollaborationConstants.PackageId)!.Id);
         Assert.Equal(ContentGuardConstants.PackageId, registry.GetById(ContentGuardConstants.PackageId)!.Id);
         Assert.True(registry.GetById(MediaOrderConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Documentation));
+        Assert.True(registry.GetById(MediaOrderConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
+        Assert.True(registry.GetById(CollaborationConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
+        Assert.True(registry.GetById(ContentGuardConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
         Assert.False(string.IsNullOrWhiteSpace(registry.GetById(MediaOrderConstants.PackageId)!.Version));
+    }
+
+    [Fact]
+    public void Configuration_List_Requires_View_Auth_And_Marks_CanConfigure()
+    {
+        HubController viewer = CreateController(user: CreateUser(withConfigure: false));
+        OkObjectResult viewOk = Assert.IsType<OkObjectResult>(viewer.GetConfigurationPackages());
+        HubConfigurationListResponseModel list = Assert.IsType<HubConfigurationListResponseModel>(viewOk.Value);
+        Assert.Equal(3, list.Total);
+        Assert.All(list.Items, item => Assert.False(item.CanConfigure));
+
+        HubController admin = CreateController(user: CreateUser(withConfigure: true));
+        OkObjectResult adminOk = Assert.IsType<OkObjectResult>(admin.GetConfigurationPackages());
+        HubConfigurationListResponseModel adminList = Assert.IsType<HubConfigurationListResponseModel>(adminOk.Value);
+        Assert.All(adminList.Items, item => Assert.True(item.CanConfigure));
+    }
+
+    [Fact]
+    public async Task Configuration_Save_Requires_Configure_Section_Access()
+    {
+        HubController viewer = CreateController(user: CreateUser(withConfigure: false));
+        IActionResult forbidden = await viewer.SaveConfiguration(
+            MediaOrderConstants.PackageId,
+            new HubConfigurationSaveRequestModel
+            {
+                Values = new Dictionary<string, object?>
+                {
+                    ["defaultSortField"] = MediaOrderSortField.Name,
+                    ["defaultSortDirection"] = MediaOrderSortDirection.Ascending,
+                    ["rememberUserChoice"] = true,
+                    ["maxPageSize"] = 50,
+                },
+            },
+            CancellationToken.None);
+
+        Assert.IsType<ForbidResult>(forbidden);
+
+        HubController unauthenticated = CreateController(user: null);
+        Assert.IsType<UnauthorizedResult>(await unauthenticated.SaveConfiguration(
+            MediaOrderConstants.PackageId,
+            new HubConfigurationSaveRequestModel { Values = new Dictionary<string, object?>() },
+            CancellationToken.None));
     }
 
     private static HubController CreateController(IUser? user)
@@ -104,10 +153,56 @@ public sealed class HubControllerTests
             new HubUmbfyPackage(),
         ]);
 
-        return new HubController(registry, new FakeBackOfficeSecurityAccessor(user));
+        HubConfigurationCatalog catalog = new(
+            [
+                new StubConfigurationProvider(MediaOrderConstants.PackageId),
+                new StubConfigurationProvider(CollaborationConstants.PackageId),
+                new StubConfigurationProvider(ContentGuardConstants.PackageId),
+            ],
+            registry);
+
+        return new HubController(registry, catalog, new FakeBackOfficeSecurityAccessor(user));
     }
 
-    private static IUser CreateUser() => FakeUser.Instance;
+    private static IUser CreateUser(bool withConfigure = true)
+    {
+        FakeUser user = new();
+        user.AllowedSections = withConfigure
+            ? [HubConstants.SectionAlias]
+            : ["content"];
+        return user;
+    }
+
+    private sealed class StubConfigurationProvider(string packageId) : IUmbfyPackageConfigurationProvider
+    {
+        public string PackageId => packageId;
+        public bool HasConfiguration => true;
+
+        public Task<UmbfyPackageConfigurationDefinition> GetDefinitionAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new UmbfyPackageConfigurationDefinition
+            {
+                PackageId = PackageId,
+                Title = PackageId,
+                Categories = [],
+            });
+
+        public Task<UmbfyPackageConfigurationValue> GetAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new UmbfyPackageConfigurationValue
+            {
+                PackageId = PackageId,
+                Values = new Dictionary<string, object?>(),
+            });
+
+        public Task<UmbfyConfigurationValidationResult> ValidateAsync(
+            UmbfyPackageConfigurationValue configuration,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(UmbfyConfigurationValidationResult.Success());
+
+        public Task SaveAsync(
+            UmbfyPackageConfigurationValue configuration,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
 
     private sealed class FakeBackOfficeSecurityAccessor(IUser? user) : IBackOfficeSecurityAccessor
     {

@@ -47,6 +47,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -2,11 +2,14 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.Hub.Api.Models;
+using UMBFY.Umbraco.Hub.Configuration;
 using UMBFY.Umbraco.Hub.HubRegistration;
+using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.Diagnostics;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 
 namespace UMBFY.Umbraco.Hub.Api;
@@ -18,13 +21,16 @@ namespace UMBFY.Umbraco.Hub.Api;
 public sealed class HubController : ManagementApiControllerBase
 {
     private readonly IUmbfyPackageRegistry _registry;
+    private readonly HubConfigurationCatalog _configurationCatalog;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public HubController(
         IUmbfyPackageRegistry registry,
+        HubConfigurationCatalog configurationCatalog,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _registry = registry;
+        _configurationCatalog = configurationCatalog;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -34,7 +40,8 @@ public sealed class HubController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public IActionResult GetPackages()
     {
-        if (!IsAuthenticated())
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
         {
             return Unauthorized();
         }
@@ -54,7 +61,8 @@ public sealed class HubController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult GetPackage(string id)
     {
-        if (!IsAuthenticated())
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
         {
             return Unauthorized();
         }
@@ -79,7 +87,8 @@ public sealed class HubController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public IActionResult GetSummary()
     {
-        if (!IsAuthenticated())
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
         {
             return Unauthorized();
         }
@@ -99,6 +108,155 @@ public sealed class HubController : ManagementApiControllerBase
         });
     }
 
-    private bool IsAuthenticated() =>
-        _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser is not null;
+    [HttpGet("configuration")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(HubConfigurationListResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public IActionResult GetConfigurationPackages()
+    {
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
+        {
+            return Unauthorized();
+        }
+
+        bool canConfigure = HubAccessEvaluator.CanConfigure(user);
+        IReadOnlyList<UmbfyPackageInfo> packages = _configurationCatalog.GetConfigurablePackages();
+        return Ok(new HubConfigurationListResponseModel
+        {
+            Items = packages.Select(package => new HubConfigurationListItemResponseModel
+            {
+                PackageId = package.Id,
+                Name = package.Name,
+                Description = package.Description,
+                Icon = package.Icon,
+                CanConfigure = canConfigure,
+            }).ToArray(),
+            Total = packages.Count,
+        });
+    }
+
+    [HttpGet("configuration/{packageId}")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(HubConfigurationDetailResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetConfiguration(string packageId, CancellationToken cancellationToken)
+    {
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
+        {
+            return Unauthorized();
+        }
+
+        IUmbfyPackageConfigurationProvider? provider = _configurationCatalog.GetProvider(packageId);
+        if (provider is null)
+        {
+            return NotFound();
+        }
+
+        UmbfyPackageConfigurationDefinition definition = await provider.GetDefinitionAsync(cancellationToken);
+        UmbfyPackageConfigurationValue values = await provider.GetAsync(cancellationToken);
+        bool canConfigure = HubAccessEvaluator.CanConfigure(user);
+
+        return Ok(new HubConfigurationDetailResponseModel
+        {
+            PackageId = definition.PackageId,
+            Title = definition.Title,
+            Description = definition.Description,
+            CustomElement = definition.CustomElement,
+            CanConfigure = canConfigure,
+            Categories = definition.Categories.Select(MapCategory).ToArray(),
+            Values = values.Values,
+        });
+    }
+
+    [HttpPut("configuration/{packageId}")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(HubConfigurationDetailResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SaveConfiguration(
+        string packageId,
+        [FromBody] HubConfigurationSaveRequestModel request,
+        CancellationToken cancellationToken)
+    {
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
+        {
+            return Unauthorized();
+        }
+
+        if (!HubAccessEvaluator.CanConfigure(user))
+        {
+            return Forbid();
+        }
+
+        IUmbfyPackageConfigurationProvider? provider = _configurationCatalog.GetProvider(packageId);
+        if (provider is null)
+        {
+            return NotFound();
+        }
+
+        var configuration = new UmbfyPackageConfigurationValue
+        {
+            PackageId = packageId,
+            Values = request.Values ?? new Dictionary<string, object?>(),
+        };
+
+        UmbfyConfigurationValidationResult validation = await provider.ValidateAsync(configuration, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return BadRequest(new
+            {
+                errors = validation.Errors.Select(error => new { key = error.Key, message = error.Message }).ToArray(),
+            });
+        }
+
+        await provider.SaveAsync(configuration, cancellationToken);
+
+        UmbfyPackageConfigurationDefinition definition = await provider.GetDefinitionAsync(cancellationToken);
+        UmbfyPackageConfigurationValue values = await provider.GetAsync(cancellationToken);
+
+        return Ok(new HubConfigurationDetailResponseModel
+        {
+            PackageId = definition.PackageId,
+            Title = definition.Title,
+            Description = definition.Description,
+            CustomElement = definition.CustomElement,
+            CanConfigure = true,
+            Categories = definition.Categories.Select(MapCategory).ToArray(),
+            Values = values.Values,
+        });
+    }
+
+    private IUser? CurrentUser() =>
+        _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser;
+
+    private static HubConfigurationCategoryResponseModel MapCategory(UmbfyConfigurationCategory category) =>
+        new()
+        {
+            Id = category.Id,
+            Name = category.Name,
+            Description = category.Description,
+            Fields = category.Fields.Select(field => new HubConfigurationFieldResponseModel
+            {
+                Key = field.Key,
+                Label = field.Label,
+                Description = field.Description,
+                Type = field.Type.ToString(),
+                Required = field.Required,
+                ReadOnly = field.ReadOnly,
+                Sensitive = field.Sensitive,
+                Min = field.Min,
+                Max = field.Max,
+                Options = field.Options?.Select(option => new HubConfigurationSelectOptionResponseModel
+                {
+                    Value = option.Value,
+                    Label = option.Label,
+                }).ToArray(),
+            }).ToArray(),
+        };
 }

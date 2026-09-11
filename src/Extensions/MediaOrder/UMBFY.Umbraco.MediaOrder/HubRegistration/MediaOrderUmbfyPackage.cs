@@ -19,5 +19,5 @@ public sealed class MediaOrderUmbfyPackage : IUmbfyPackage
 
     public UmbfyPackageStatus Status => UmbfyPackageStatus.Active;
 
-    public UmbfyPackageCapabilities Capabilities => UmbfyPackageCapabilities.Documentation;
+    public UmbfyPackageCapabilities Capabilities => UmbfyPackageCapabilities.Documentation | UmbfyPackageCapabilities.Configuration;
 }

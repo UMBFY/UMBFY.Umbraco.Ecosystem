@@ -25,6 +25,54 @@ export interface HubSummaryDto {
   disabledPackageCount: number;
 }
 
+export interface HubConfigurationListItemDto {
+  packageId: string;
+  name: string;
+  description?: string | null;
+  icon?: string | null;
+  canConfigure: boolean;
+}
+
+export interface HubConfigurationListDto {
+  items: HubConfigurationListItemDto[];
+  total: number;
+}
+
+export interface HubConfigurationSelectOptionDto {
+  value: string;
+  label: string;
+}
+
+export interface HubConfigurationFieldDto {
+  key: string;
+  label: string;
+  description?: string | null;
+  type: string;
+  required: boolean;
+  readOnly: boolean;
+  sensitive: boolean;
+  min?: number | null;
+  max?: number | null;
+  options?: HubConfigurationSelectOptionDto[] | null;
+}
+
+export interface HubConfigurationCategoryDto {
+  id: string;
+  name: string;
+  description?: string | null;
+  fields: HubConfigurationFieldDto[];
+}
+
+export interface HubConfigurationDetailDto {
+  packageId: string;
+  title: string;
+  description?: string | null;
+  customElement?: string | null;
+  canConfigure: boolean;
+  categories: HubConfigurationCategoryDto[];
+  values: Record<string, unknown>;
+}
+
 type AuthConfig = {
   base?: string;
   token: () => Promise<string | undefined>;
@@ -36,19 +84,22 @@ export type HubAuthConfigProvider = () => Promise<AuthConfig>;
 async function hubFetch<T>(
   getConfig: HubAuthConfigProvider,
   path: string,
-  signal?: AbortSignal,
+  init?: RequestInit,
 ): Promise<T> {
   const config = await getConfig();
   const base = config.base ?? "";
   const token = (await config.token()) ?? "";
   const response = await fetch(`${base}/umbraco/management/api/v1/umbfy/hub/${path}`, {
-    method: "GET",
+    method: init?.method ?? "GET",
     credentials: config.credentials ?? "include",
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${token}`,
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.headers ?? {}),
     },
-    signal,
+    body: init?.body,
+    signal: init?.signal,
   });
 
   if (!response.ok) {
@@ -66,7 +117,7 @@ export function fetchHubPackages(
   getConfig: HubAuthConfigProvider,
   signal?: AbortSignal,
 ): Promise<HubPackagesResponseDto> {
-  return hubFetch<HubPackagesResponseDto>(getConfig, "packages", signal);
+  return hubFetch<HubPackagesResponseDto>(getConfig, "packages", { signal });
 }
 
 export function fetchHubPackage(
@@ -75,14 +126,44 @@ export function fetchHubPackage(
   signal?: AbortSignal,
 ): Promise<HubPackageDto> {
   const encoded = encodeURIComponent(packageId);
-  return hubFetch<HubPackageDto>(getConfig, `packages/${encoded}`, signal);
+  return hubFetch<HubPackageDto>(getConfig, `packages/${encoded}`, { signal });
 }
 
 export function fetchHubSummary(
   getConfig: HubAuthConfigProvider,
   signal?: AbortSignal,
 ): Promise<HubSummaryDto> {
-  return hubFetch<HubSummaryDto>(getConfig, "summary", signal);
+  return hubFetch<HubSummaryDto>(getConfig, "summary", { signal });
+}
+
+export function fetchHubConfigurationList(
+  getConfig: HubAuthConfigProvider,
+  signal?: AbortSignal,
+): Promise<HubConfigurationListDto> {
+  return hubFetch<HubConfigurationListDto>(getConfig, "configuration", { signal });
+}
+
+export function fetchHubConfiguration(
+  getConfig: HubAuthConfigProvider,
+  packageId: string,
+  signal?: AbortSignal,
+): Promise<HubConfigurationDetailDto> {
+  const encoded = encodeURIComponent(packageId);
+  return hubFetch<HubConfigurationDetailDto>(getConfig, `configuration/${encoded}`, { signal });
+}
+
+export function saveHubConfiguration(
+  getConfig: HubAuthConfigProvider,
+  packageId: string,
+  values: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<HubConfigurationDetailDto> {
+  const encoded = encodeURIComponent(packageId);
+  return hubFetch<HubConfigurationDetailDto>(getConfig, `configuration/${encoded}`, {
+    method: "PUT",
+    body: JSON.stringify({ values }),
+    signal,
+  });
 }
 
 /** ASP.NET Core default JSON uses camelCase; tolerate PascalCase in tests/mocks. */

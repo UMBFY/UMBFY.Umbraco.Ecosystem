@@ -1,9 +1,12 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
+  fetchHubConfiguration,
+  fetchHubConfigurationList,
   fetchHubPackage,
   fetchHubPackages,
   fetchHubSummary,
   normalizePackage,
+  saveHubConfiguration,
 } from "./hub.api.js";
 
 describe("hub.api", () => {
@@ -74,6 +77,60 @@ describe("hub.api", () => {
     const summary = await fetchHubSummary(async () => ({ token: async () => "t" }));
     expect(summary.hubVersion).toBe("0.1.0");
     expect(summary.installedPackageCount).toBe(3);
+  });
+
+  it("fetches and saves configuration", async () => {
+    (globalThis.fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          items: [{ packageId: "UMBFY.Umbraco.MediaOrder", name: "Media Order", canConfigure: true }],
+          total: 1,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          packageId: "UMBFY.Umbraco.MediaOrder",
+          title: "Media Order",
+          canConfigure: true,
+          categories: [],
+          values: { maxPageSize: 50 },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          packageId: "UMBFY.Umbraco.MediaOrder",
+          title: "Media Order",
+          canConfigure: true,
+          categories: [],
+          values: { maxPageSize: 25 },
+        }),
+      });
+
+    const list = await fetchHubConfigurationList(async () => ({ token: async () => "t" }));
+    expect(list.total).toBe(1);
+
+    const detail = await fetchHubConfiguration(
+      async () => ({ token: async () => "t" }),
+      "UMBFY.Umbraco.MediaOrder",
+    );
+    expect(detail.values.maxPageSize).toBe(50);
+
+    const saved = await saveHubConfiguration(
+      async () => ({ token: async () => "t" }),
+      "UMBFY.Umbraco.MediaOrder",
+      { maxPageSize: 25 },
+    );
+    expect(saved.values.maxPageSize).toBe(25);
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      expect.stringContaining("/configuration/UMBFY.Umbraco.MediaOrder"),
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({ values: { maxPageSize: 25 } }),
+      }),
+    );
   });
 
   it("normalizes package payloads", () => {
