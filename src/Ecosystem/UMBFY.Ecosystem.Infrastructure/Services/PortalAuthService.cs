@@ -567,13 +567,15 @@ public sealed class PortalAuthService : IPortalAuthService
         CancellationToken cancellationToken = default)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        // Filter ExpiresUtc client-side: SQLite cannot translate DateTimeOffset comparisons.
         List<PortalAuthSession> sessions = await _db.PortalAuthSessions
             .AsNoTracking()
-            .Where(x => x.UserId == userId && x.RevokedUtc == null && x.ExpiresUtc > now)
+            .Where(x => x.UserId == userId && x.RevokedUtc == null)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return sessions
+            .Where(x => x.ExpiresUtc > now)
             .OrderByDescending(x => x.LastSeenUtc ?? x.CreatedUtc)
             .Select(x => new PortalSessionDto
             {

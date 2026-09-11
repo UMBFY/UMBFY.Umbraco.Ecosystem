@@ -185,6 +185,11 @@ public sealed class PortalApiTests : IClassFixture<PortalApiFactory>
         using HttpResponseMessage me = await authed.GetAsync("/api/portal/v1/auth/me");
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
 
+        using HttpResponseMessage sessions = await authed.GetAsync("/api/portal/v1/auth/sessions");
+        Assert.Equal(HttpStatusCode.OK, sessions.StatusCode);
+        string sessionsBody = await sessions.Content.ReadAsStringAsync();
+        Assert.Contains(auth.SessionId.ToString("D"), sessionsBody, StringComparison.OrdinalIgnoreCase);
+
         await authed.PostAsJsonAsync(
             "/api/portal/v1/auth/change-password",
             new { currentPassword = "NewPassword12345!", newPassword = "NewerPassword123!" });
