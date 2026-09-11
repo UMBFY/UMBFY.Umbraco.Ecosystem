@@ -30,6 +30,11 @@ describe("UMBFY Hub manifests", () => {
     expect(supportViews).toHaveLength(1);
   });
 
+  it("uses a custom Hub section element for branded toolbar logo", () => {
+    const section = manifests.find((manifest) => manifest.type === "section");
+    expect(section?.element).toBeTypeOf("function");
+  });
+
   it("does not hard-code package product names in manifests", () => {
     const serialized = JSON.stringify(manifests);
     expect(serialized).not.toContain("Content Guard");

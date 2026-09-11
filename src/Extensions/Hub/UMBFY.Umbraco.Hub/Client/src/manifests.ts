@@ -21,6 +21,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: UMBFY_HUB_SECTION_ALIAS,
     name: "UMBFY Section",
     weight: 50,
+    element: () => import("./ui/umbfy-hub-section.element.js"),
     meta: {
       label: "#umbfyHub_sectionLabel",
       pathname: "umbfy",
