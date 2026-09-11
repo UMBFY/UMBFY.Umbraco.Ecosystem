@@ -10,6 +10,7 @@ using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Findings;
 using UMBFY.Umbraco.ContentGuard.Impact;
 using UMBFY.Umbraco.ContentGuard.HubConfiguration;
+using UMBFY.Umbraco.ContentGuard.HubDiagnostics;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
 using UMBFY.Umbraco.ContentGuard.Policy;
 using UMBFY.Umbraco.ContentGuard.PublishGuard;
@@ -40,6 +41,7 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IContentGuardModule, ContentGuardModule>();
         builder.Services.AddUmbfyPackage<ContentGuardUmbfyPackage>();
         builder.Services.AddUmbfyPackageConfigurationProvider<ContentGuardConfigurationProvider>();
+        builder.Services.AddUmbfyPackageDiagnosticsProvider<ContentGuardDiagnosticsProvider>();
 
         builder.Services.AddSingleton<TraversalLimits>();
         builder.Services.AddSingleton<IElementPropertySchema, UmbracoElementPropertySchema>();

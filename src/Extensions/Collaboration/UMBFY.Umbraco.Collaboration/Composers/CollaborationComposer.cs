@@ -5,6 +5,7 @@ using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Conflicts;
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.HubConfiguration;
+using UMBFY.Umbraco.Collaboration.HubDiagnostics;
 using UMBFY.Umbraco.Collaboration.Notifications;
 using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.Collaboration.Presence;
@@ -74,6 +75,7 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<ICollaborationModule, CollaborationModule>();
         builder.Services.AddUmbfyPackage<CollaborationUmbfyPackage>();
         builder.Services.AddUmbfyPackageConfigurationProvider<CollaborationConfigurationProvider>();
+        builder.Services.AddUmbfyPackageDiagnosticsProvider<CollaborationDiagnosticsProvider>();
         builder.Services.AddSingleton<ICollaborationResourceDisplayNameLookup, UmbracoCollaborationResourceDisplayNameLookup>();
         builder.Services.AddSingleton<ICollaborationResourceAuthorizationService, UmbracoCollaborationResourceAuthorizationService>();
         builder.Services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
