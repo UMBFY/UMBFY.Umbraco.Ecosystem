@@ -11,10 +11,20 @@ public static class PortalEndpoints
     {
         RouteGroupBuilder portal = app.MapGroup("/api/portal/v1").RequireRateLimiting("api");
 
-        RouteGroupBuilder auth = portal.MapGroup("/auth");
+        RouteGroupBuilder auth = portal.MapGroup("/auth").RequireRateLimiting("portal-auth");
         auth.MapPost("/register", RegisterAsync);
         auth.MapPost("/login", LoginAsync);
+        auth.MapPost("/verify-email", VerifyEmailAsync);
+        auth.MapPost("/resend-verification", ResendVerificationAsync);
+        auth.MapPost("/forgot-password", ForgotPasswordAsync);
+        auth.MapPost("/reset-password", ResetPasswordAsync);
+        auth.MapPost("/refresh", RefreshAsync);
         auth.MapGet("/me", MeAsync).RequireAuthorization(PortalAuthDefaults.Scheme);
+        auth.MapPost("/change-password", ChangePasswordAsync).RequireAuthorization(PortalAuthDefaults.Scheme);
+        auth.MapGet("/sessions", ListSessionsAsync).RequireAuthorization(PortalAuthDefaults.Scheme);
+        auth.MapPost("/sessions/{sessionId:guid}/revoke", RevokeSessionAsync).RequireAuthorization(PortalAuthDefaults.Scheme);
+        auth.MapPost("/sessions/revoke-others", RevokeOtherSessionsAsync).RequireAuthorization(PortalAuthDefaults.Scheme);
+        auth.MapPost("/logout", LogoutAsync).RequireAuthorization(PortalAuthDefaults.Scheme);
 
         RouteGroupBuilder orgs = portal.MapGroup("/organizations").RequireAuthorization(PortalAuthDefaults.Scheme);
         orgs.MapGet("/", ListOrganizationsAsync);
@@ -40,14 +50,15 @@ public static class PortalEndpoints
     {
         if (string.IsNullOrWhiteSpace(body.Email)
             || string.IsNullOrWhiteSpace(body.DisplayName)
-            || string.IsNullOrWhiteSpace(body.Password))
+            || string.IsNullOrWhiteSpace(body.Password)
+            || string.IsNullOrWhiteSpace(body.OrganizationName))
         {
-            return Results.BadRequest(new { error = "email, displayName, and password are required." });
+            return Results.BadRequest(new { error = "email, displayName, organizationName, and password are required." });
         }
 
         try
         {
-            PortalAuthResult result = await auth.RegisterAsync(
+            PortalRegisterResult result = await auth.RegisterAsync(
                 new PortalRegisterRequest
                 {
                     Email = body.Email,
@@ -56,7 +67,13 @@ public static class PortalEndpoints
                     OrganizationName = body.OrganizationName,
                 },
                 cancellationToken).ConfigureAwait(false);
-            return Results.Ok(MapAuth(result));
+            return Results.Ok(new
+            {
+                userId = result.UserId,
+                email = result.Email,
+                status = result.Status,
+                verificationRequired = result.VerificationRequired,
+            });
         }
         catch (ArgumentException ex)
         {
@@ -69,6 +86,7 @@ public static class PortalEndpoints
     }
 
     private static async Task<IResult> LoginAsync(
+        HttpContext httpContext,
         PortalLoginBody body,
         IPortalAuthService auth,
         CancellationToken cancellationToken)
@@ -78,14 +96,127 @@ public static class PortalEndpoints
             return Results.BadRequest(new { error = "email and password are required." });
         }
 
-        PortalAuthResult? result = await auth.LoginAsync(
+        PortalLoginOutcome outcome = await auth.LoginAsync(
             new PortalLoginRequest
             {
                 Email = body.Email,
                 Password = body.Password,
+                UserAgent = httpContext.Request.Headers.UserAgent.ToString(),
+                IpAddress = httpContext.Connection.RemoteIpAddress?.ToString(),
             },
             cancellationToken).ConfigureAwait(false);
 
+        if (outcome.Success is not null)
+        {
+            return Results.Ok(MapAuth(outcome.Success));
+        }
+
+        return outcome.Failure switch
+        {
+            PortalLoginFailureReason.EmailVerificationRequired =>
+                Results.Json(new { error = "Email verification required.", code = "EmailVerificationRequired" }, statusCode: StatusCodes.Status403Forbidden),
+            PortalLoginFailureReason.Locked =>
+                Results.Json(new { error = "Account temporarily locked.", code = "Locked" }, statusCode: StatusCodes.Status403Forbidden),
+            // Suspended/Disabled map to InvalidCredentials for enumeration safety.
+            _ => Results.Json(new { error = "Invalid email or password." }, statusCode: StatusCodes.Status401Unauthorized),
+        };
+    }
+
+    private static async Task<IResult> VerifyEmailAsync(
+        PortalTokenBody body,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrWhiteSpace(body.Token))
+        {
+            return Results.BadRequest(new { error = "email and token are required." });
+        }
+
+        bool ok = await auth.VerifyEmailAsync(body.Email, body.Token, cancellationToken).ConfigureAwait(false);
+        return ok
+            ? Results.Ok(new { verified = true })
+            : Results.BadRequest(new { error = "Invalid or expired verification token." });
+    }
+
+    private static async Task<IResult> ResendVerificationAsync(
+        PortalEmailBody body,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.Email))
+        {
+            return Results.BadRequest(new { error = "email is required." });
+        }
+
+        await auth.ResendVerificationAsync(body.Email, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { sent = true });
+    }
+
+    private static async Task<IResult> ForgotPasswordAsync(
+        PortalEmailBody body,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.Email))
+        {
+            return Results.BadRequest(new { error = "email is required." });
+        }
+
+        await auth.RequestPasswordResetAsync(body.Email, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { sent = true });
+    }
+
+    private static async Task<IResult> ResetPasswordAsync(
+        PortalResetBody body,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.Email)
+            || string.IsNullOrWhiteSpace(body.Token)
+            || string.IsNullOrWhiteSpace(body.NewPassword))
+        {
+            return Results.BadRequest(new { error = "email, token, and newPassword are required." });
+        }
+
+        try
+        {
+            bool ok = await auth.ResetPasswordAsync(
+                new PortalResetPasswordRequest
+                {
+                    Email = body.Email,
+                    Token = body.Token,
+                    NewPassword = body.NewPassword,
+                },
+                cancellationToken).ConfigureAwait(false);
+            return ok
+                ? Results.Ok(new { reset = true })
+                : Results.BadRequest(new { error = "Invalid or expired reset token." });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> RefreshAsync(
+        HttpContext httpContext,
+        PortalRefreshBody body,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.RefreshToken))
+        {
+            return Results.BadRequest(new { error = "refreshToken is required." });
+        }
+
+        PortalAuthResult? result = await auth.RefreshAsync(
+            new PortalRefreshRequest
+            {
+                RefreshToken = body.RefreshToken,
+                UserAgent = httpContext.Request.Headers.UserAgent.ToString(),
+                IpAddress = httpContext.Connection.RemoteIpAddress?.ToString(),
+            },
+            cancellationToken).ConfigureAwait(false);
         return result is null
             ? Results.Unauthorized()
             : Results.Ok(MapAuth(result));
@@ -103,6 +234,115 @@ public static class PortalEndpoints
 
         PortalUserDto? user = await auth.GetUserAsync(userId, cancellationToken).ConfigureAwait(false);
         return user is null ? Results.Unauthorized() : Results.Ok(user);
+    }
+
+    private static async Task<IResult> ChangePasswordAsync(
+        HttpContext httpContext,
+        PortalChangePasswordBody body,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.CurrentPassword) || string.IsNullOrWhiteSpace(body.NewPassword))
+        {
+            return Results.BadRequest(new { error = "currentPassword and newPassword are required." });
+        }
+
+        try
+        {
+            await auth.ChangePasswordAsync(
+                userId,
+                new PortalChangePasswordRequest
+                {
+                    CurrentPassword = body.CurrentPassword,
+                    NewPassword = body.NewPassword,
+                },
+                cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { changed = true });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListSessionsAsync(
+        HttpContext httpContext,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        Guid? current = Guid.TryParse(httpContext.Request.Headers["X-UMBFY-Session-Id"], out Guid sid) ? sid : null;
+        IReadOnlyList<PortalSessionDto> sessions = await auth
+            .ListSessionsAsync(userId, current, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(sessions);
+    }
+
+    private static async Task<IResult> RevokeSessionAsync(
+        Guid sessionId,
+        HttpContext httpContext,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        await auth.RevokeSessionAsync(userId, sessionId, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { revoked = true });
+    }
+
+    private static async Task<IResult> RevokeOtherSessionsAsync(
+        HttpContext httpContext,
+        PortalSessionBody body,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (body.CurrentSessionId == Guid.Empty)
+        {
+            return Results.BadRequest(new { error = "currentSessionId is required." });
+        }
+
+        await auth.RevokeOtherSessionsAsync(userId, body.CurrentSessionId, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { revoked = true });
+    }
+
+    private static async Task<IResult> LogoutAsync(
+        HttpContext httpContext,
+        PortalSessionBody body,
+        IPortalAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (body.CurrentSessionId != Guid.Empty)
+        {
+            await auth.RevokeSessionAsync(userId, body.CurrentSessionId, cancellationToken).ConfigureAwait(false);
+        }
+
+        return Results.Ok(new { loggedOut = true });
     }
 
     private static async Task<IResult> ListOrganizationsAsync(
@@ -410,6 +650,8 @@ public static class PortalEndpoints
         accessToken = result.AccessToken,
         expiresUtc = result.ExpiresUtc,
         defaultOrganizationId = result.DefaultOrganizationId,
+        refreshToken = result.RefreshToken,
+        sessionId = result.SessionId,
     };
 
     private sealed class PortalRegisterBody
@@ -428,6 +670,44 @@ public static class PortalEndpoints
         public string? Email { get; set; }
 
         public string? Password { get; set; }
+    }
+
+    private sealed class PortalEmailBody
+    {
+        public string? Email { get; set; }
+    }
+
+    private sealed class PortalTokenBody
+    {
+        public string? Email { get; set; }
+
+        public string? Token { get; set; }
+    }
+
+    private sealed class PortalResetBody
+    {
+        public string? Email { get; set; }
+
+        public string? Token { get; set; }
+
+        public string? NewPassword { get; set; }
+    }
+
+    private sealed class PortalRefreshBody
+    {
+        public string? RefreshToken { get; set; }
+    }
+
+    private sealed class PortalChangePasswordBody
+    {
+        public string? CurrentPassword { get; set; }
+
+        public string? NewPassword { get; set; }
+    }
+
+    private sealed class PortalSessionBody
+    {
+        public Guid CurrentSessionId { get; set; }
     }
 
     private sealed class PortalSupportBody

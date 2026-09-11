@@ -5,23 +5,24 @@
 }
 @if (Model.HasError)
 {
-    <partial name="_ErrorState" model="Model.ErrorMessage" />
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
 }
 else if (Model.Installation is null)
 {
-    <partial name="_LoadingState" />
+    <div>@await Html.PartialAsync("_LoadingState")</div>
 }
 else
 {
     var inst = Model.Installation;
-    <section class="page-header">
+    var created = inst.CreatedUtc.ToString("d MMM yyyy");
+    <div class="page-header">
         <div>
             <p class="eyebrow">Installation</p>
             <h1>@PortalDisplay.InstallationTitle(inst.DisplayName, inst.Domain, inst.Id)</h1>
-            <p class="lede">@(inst.Domain ?? "No domain reported") · @PortalDisplay.EnvironmentLabel(inst.Environment)</p>
+            <p class="lede">@(inst.Domain ?? "No domain reported") | @PortalDisplay.EnvironmentLabel(inst.Environment)</p>
         </div>
-        <partial name="_StatusBadge" model="inst.Status" />
-    </section>
+        <div>@await Html.PartialAsync("_StatusBadge", inst.Status)</div>
+    </div>
 
     <nav class="subnav" aria-label="Installation sections">
         <a class="@(Model.ActiveTab=="overview"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="overview">Overview</a>
@@ -32,31 +33,34 @@ else
 
     @if (Model.ActiveTab is "overview" or "activity")
     {
-        <section class="detail-grid panel">
-            <div><span class="label">Display name</span><p>@(inst.DisplayName ?? "—")</p></div>
-            <div><span class="label">Domain</span><p>@(inst.Domain ?? "—")</p></div>
+        <div class="detail-grid panel">
+            <div><span class="label">Display name</span><p>@(inst.DisplayName ?? "-")</p></div>
+            <div><span class="label">Domain</span><p>@(inst.Domain ?? "-")</p></div>
             <div><span class="label">Environment</span><p>@PortalDisplay.EnvironmentLabel(inst.Environment)</p></div>
-            <div><span class="label">Umbraco version</span><p>@(inst.UmbracoVersion ?? "—")</p></div>
-            <div><span class="label">Hub version</span><p>@(inst.HubVersion ?? "—")</p></div>
+            <div><span class="label">Umbraco version</span><p>@(inst.UmbracoVersion ?? "-")</p></div>
+            <div><span class="label">Hub version</span><p>@(inst.HubVersion ?? "-")</p></div>
             <div><span class="label">Last seen</span><p>@PortalDisplay.RelativeTime(inst.LastSeenUtc)</p></div>
-            <div><span class="label">Status</span><p><partial name="_StatusBadge" model="inst.Status" /></p></div>
-            <div><span class="label">Created</span><p>@inst.CreatedUtc.ToString("d MMM yyyy")</p></div>
-        </section>
+            <div><span class="label">Status</span><p>@await Html.PartialAsync("_StatusBadge", inst.Status)</p></div>
+            <div><span class="label">Created</span><p>@created</p></div>
+        </div>
         @if (Model.ActiveTab == "activity")
         {
-            <section class="panel">
+            <div class="panel">
                 <h2>Activity</h2>
                 <p class="muted">Last check-in @PortalDisplay.RelativeTime(inst.LastSeenUtc). Detailed activity timelines arrive with later Hub releases.</p>
-            </section>
+            </div>
         }
     }
     else if (Model.ActiveTab == "packages")
     {
-        <section class="panel">
+        <div class="panel">
             <h2>Packages</h2>
             @if (inst.Packages.Count == 0)
             {
-                <partial name="_EmptyState" model='("No packages reported", "This installation has not reported UMBFY packages yet.")' />
+                <div class="state-panel state-empty">
+        <h2>No packages reported</h2>
+        <p>This installation has not reported UMBFY packages yet.</p>
+    </div>
             }
             else
             {
@@ -68,18 +72,18 @@ else
                         <p class="muted">Version @pkg.Version</p>
                         @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
                         {
-                            <p><span class="label">License</span> <partial name="_StatusBadge" model="pkg.LicenseHumanStatus" /></p>
+                            <p><span class="label">License</span> @await Html.PartialAsync("_StatusBadge", pkg.LicenseHumanStatus)</p>
                         }
                         <a asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">View details</a>
                     </article>
                 }
                 </div>
             }
-        </section>
+        </div>
     }
     else if (Model.ActiveTab == "license")
     {
-        <section class="panel">
+        <div class="panel">
             <h2>License</h2>
             @{
                 var statuses = inst.Packages.Select(p => p.LicenseHumanStatus).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
@@ -93,11 +97,11 @@ else
                 <ul class="attention-list">
                 @foreach (var status in statuses)
                 {
-                    <li><partial name="_StatusBadge" model="@status" /></li>
+                    <li>@await Html.PartialAsync("_StatusBadge", @status)</li>
                 }
                 </ul>
                 <p><a asp-page="/Licenses/Index">View organization licenses</a></p>
             }
-        </section>
+        </div>
     }
 }

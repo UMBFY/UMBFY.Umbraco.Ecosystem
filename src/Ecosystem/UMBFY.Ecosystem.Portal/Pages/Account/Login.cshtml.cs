@@ -26,6 +26,8 @@ public class LoginModel : PageModel
 
     public string? ErrorMessage { get; set; }
 
+    public string? ErrorCode { get; set; }
+
     public string? ReturnUrl { get; set; }
 
     public IActionResult OnGet(string? returnUrl = null)
@@ -73,9 +75,16 @@ public class LoginModel : PageModel
             ErrorMessage = "Invalid email or password.";
             return Page();
         }
+        catch (PortalApiException ex) when (ex.StatusCode is HttpStatusCode.Forbidden)
+        {
+            ErrorMessage = ex.Message;
+            ErrorCode = ex.Code;
+            return Page();
+        }
         catch (PortalApiException ex)
         {
             ErrorMessage = ex.Message;
+            ErrorCode = ex.Code;
             return Page();
         }
     }
@@ -84,11 +93,13 @@ public class LoginModel : PageModel
     {
         [Required]
         [EmailAddress]
+        [StringLength(320)]
         [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;
 
         [Required]
         [DataType(DataType.Password)]
+        [StringLength(128)]
         [Display(Name = "Password")]
         public string Password { get; set; } = string.Empty;
     }

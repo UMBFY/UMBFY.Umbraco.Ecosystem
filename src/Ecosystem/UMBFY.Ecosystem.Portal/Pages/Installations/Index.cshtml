@@ -1,20 +1,24 @@
 @page "/installations"
 @model UMBFY.Ecosystem.Portal.Pages.Installations.IndexModel
-@{ ViewData["Title"] = "Installations"; }
-<section class="page-header">
+@{ ViewData["Title"] = "Installations";
+ }
+<div class="page-header">
     <div>
         <p class="eyebrow">Operations</p>
         <h1>Installations</h1>
         <p class="lede">Umbraco sites connected through the UMBFY Hub.</p>
     </div>
-</section>
+</div>
 @if (Model.HasError)
 {
-    <partial name="_ErrorState" model="Model.ErrorMessage" />
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
 }
 else if (Model.Installations.Count == 0)
 {
-    <partial name="_EmptyState" model='("No installations yet", "Connect an Umbraco installation using the UMBFY Hub to manage licenses, packages and support here.")' />
+    <div class="state-panel state-empty">
+        <h2>No installations yet</h2>
+        <p>Connect an Umbraco installation using the UMBFY Hub to manage licenses, packages and support here.</p>
+    </div>
 }
 else
 {
@@ -26,10 +30,10 @@ else
             <p class="muted">@(inst.Domain ?? "No domain reported")</p>
             <p>
                 @PortalDisplay.EnvironmentLabel(inst.Environment)
-                · @(string.IsNullOrWhiteSpace(inst.UmbracoVersion) ? "Umbraco unknown" : $"Umbraco {inst.UmbracoVersion}")
-                · @inst.Packages.Count UMBFY package@(inst.Packages.Count == 1 ? "" : "s")
+                | @(string.IsNullOrWhiteSpace(inst.UmbracoVersion) ? "Umbraco unknown" : $"Umbraco {inst.UmbracoVersion}")
+                | @inst.Packages.Count UMBFY package@(inst.Packages.Count == 1 ? "" : "s")
             </p>
-            <p><span class="label">Status</span> <partial name="_StatusBadge" model="inst.Status" /></p>
+            <p><span class="label">Status</span> @await Html.PartialAsync("_StatusBadge", inst.Status)</p>
             <p class="muted">Last seen: @PortalDisplay.RelativeTime(inst.LastSeenUtc)</p>
             <a class="btn btn-secondary btn-sm" asp-page="/Installations/Details" asp-route-id="@inst.Id">View installation</a>
         </article>

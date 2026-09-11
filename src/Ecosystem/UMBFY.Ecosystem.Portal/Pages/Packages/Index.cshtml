@@ -1,17 +1,24 @@
 @page "/packages"
 @model UMBFY.Ecosystem.Portal.Pages.Packages.IndexModel
-@{ ViewData["Title"] = "Packages"; }
-<section class="page-header">
+@{ ViewData["Title"] = "Packages";
+ }
+<div class="page-header">
     <div>
         <p class="eyebrow">Catalog</p>
         <h1>Packages</h1>
         <p class="lede">UMBFY packages your organization has installed or is entitled to.</p>
     </div>
-</section>
-@if (Model.HasError) { <partial name="_ErrorState" model="Model.ErrorMessage" /> }
+</div>
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
 else if (Model.Packages.Count == 0)
 {
-    <partial name="_EmptyState" model='("No packages yet", "Packages appear here after an installation reports them or a license is attached.")' />
+    <div class="state-panel state-empty">
+        <h2>No packages yet</h2>
+        <p>Packages appear here after an installation reports them or a license is attached.</p>
+    </div>
 }
 else
 {
@@ -23,11 +30,14 @@ else
             <p class="muted">@(pkg.Description ?? pkg.PackageId)</p>
             <p>
                 @(pkg.Installed ? "Installed" : "Entitled")
-                @if (pkg.InstalledVersions.Count > 0) { <text>· Latest installed @pkg.InstalledVersions.First()</text> }
+                @if (pkg.InstalledVersions.Count > 0)
+                {
+                    <span>| Latest installed @pkg.InstalledVersions.First()</span>
+                }
             </p>
             @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
             {
-                <p><span class="label">License</span> <partial name="_StatusBadge" model="pkg.LicenseHumanStatus" /></p>
+                <p><span class="label">License</span> @await Html.PartialAsync("_StatusBadge", pkg.LicenseHumanStatus)</p>
             }
             <a class="btn btn-secondary btn-sm" asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">View details</a>
         </article>

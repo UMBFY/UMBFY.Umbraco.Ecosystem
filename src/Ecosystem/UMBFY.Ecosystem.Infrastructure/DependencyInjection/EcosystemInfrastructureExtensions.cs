@@ -21,6 +21,7 @@ public static class EcosystemInfrastructureExtensions
 
         services.Configure<EcosystemDbOptions>(configuration.GetSection(EcosystemDbOptions.SectionName));
         services.Configure<EcosystemPortalOptions>(configuration.GetSection(EcosystemPortalOptions.SectionName));
+        services.Configure<EcosystemEmailOptions>(configuration.GetSection(EcosystemEmailOptions.SectionName));
 
         string connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=umbfy-ecosystem.db";
@@ -30,12 +31,17 @@ public static class EcosystemInfrastructureExtensions
 
         services.AddSingleton<ICredentialHasher, Pbkdf2CredentialHasher>();
         services.AddSingleton<IPortalTokenService, PortalTokenService>();
+        services.AddSingleton<DevelopmentEmailSender>();
+        services.AddSingleton<IEmailSender>(sp =>
+            EcosystemEmailSenderFactory.Create(sp, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<EcosystemEmailOptions>>()));
+        services.AddSingleton<ISecurityAuditLogger, SecurityAuditLogger>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IInstallationService, InstallationService>();
         services.AddScoped<IPackageCatalogService, PackageCatalogService>();
         services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();
         services.AddScoped<IRatingService, RatingService>();
         services.AddScoped<IPortalAuthorizationService, PortalAuthorizationService>();
+        services.AddScoped<IPortalSecurityTokenService, PortalSecurityTokenService>();
         services.AddScoped<IPortalAuthService, PortalAuthService>();
         services.AddScoped<IPortalOrganizationService, PortalOrganizationService>();
         services.AddScoped<IPortalDashboardService, PortalDashboardService>();

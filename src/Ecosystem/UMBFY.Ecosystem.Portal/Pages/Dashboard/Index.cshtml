@@ -6,31 +6,31 @@
 
 @if (Model.HasError)
 {
-    <partial name="_ErrorState" model="Model.ErrorMessage" />
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
 }
 else if (Model.Dashboard is null)
 {
-    <partial name="_LoadingState" />
+    <div>@await Html.PartialAsync("_LoadingState")</div>
 }
 else
 {
     var d = Model.Dashboard;
-    <section class="page-header">
+    <div class="page-header">
         <div>
             <p class="eyebrow">Organization</p>
             <h1>@d.OrganizationName</h1>
             <p class="lede">
                 @d.Metrics.InstallationCount installation@(d.Metrics.InstallationCount == 1 ? "" : "s")
-                · @d.Metrics.ActivePackageCount active package@(d.Metrics.ActivePackageCount == 1 ? "" : "s")
-                · Licenses: @d.Metrics.LicenseHealth.Replace("ExpiringSoon", "Expiring soon")
+                | @d.Metrics.ActivePackageCount active package@(d.Metrics.ActivePackageCount == 1 ? "" : "s")
+                | Licenses: @d.Metrics.LicenseHealth.Replace("ExpiringSoon", "Expiring soon")
             </p>
         </div>
         <div>
-            <partial name="_StatusBadge" model="d.HealthStatus" />
+            <div>@await Html.PartialAsync("_StatusBadge", d.HealthStatus)</div>
         </div>
-    </section>
+    </div>
 
-    <section class="panel attention-panel" aria-labelledby="attention-heading">
+    <div class="panel attention-panel" aria-labelledby="attention-heading">
         <h2 id="attention-heading">Needs attention</h2>
         @if (d.HealthStatus == "Healthy" || d.AttentionItems.Count == 0)
         {
@@ -51,23 +51,26 @@ else
                 }
             </ul>
         }
-    </section>
+    </div>
 
-    <section class="metric-grid" aria-label="Account metrics">
+    <div class="metric-grid" aria-label="Account metrics">
         <article class="metric-card"><p class="label">Installations</p><p class="metric-value">@d.Metrics.InstallationCount</p></article>
         <article class="metric-card"><p class="label">Active packages</p><p class="metric-value">@d.Metrics.ActivePackageCount</p></article>
         <article class="metric-card"><p class="label">License health</p><p class="metric-value metric-text">@d.Metrics.LicenseHealth.Replace("ExpiringSoon", "Expiring soon")</p></article>
         <article class="metric-card"><p class="label">Open support</p><p class="metric-value">@d.Metrics.OpenSupportCount</p></article>
-    </section>
+    </div>
 
-    <section class="panel" aria-labelledby="installations-heading">
+    <div class="panel" aria-labelledby="installations-heading">
         <div class="panel-head">
             <h2 id="installations-heading">Installations</h2>
             <a asp-page="/Installations/Index">View all</a>
         </div>
         @if (d.Installations.Count == 0)
         {
-            <partial name="_EmptyState" model='("No installations yet", "Connect an Umbraco installation using the UMBFY Hub to manage licenses, packages and support here.")' />
+            <div class="state-panel state-empty">
+        <h2>No installations yet</h2>
+        <p>Connect an Umbraco installation using the UMBFY Hub to manage licenses, packages and support here.</p>
+    </div>
         }
         else
         {
@@ -79,8 +82,8 @@ else
                         <p class="muted">@(inst.Domain ?? "No domain reported")</p>
                         <p>
                             @PortalDisplay.EnvironmentLabel(inst.Environment)
-                            · @(string.IsNullOrWhiteSpace(inst.UmbracoVersion) ? "Umbraco unknown" : $"Umbraco {inst.UmbracoVersion}")
-                            · @inst.Packages.Count package@(inst.Packages.Count == 1 ? "" : "s")
+                            | @(string.IsNullOrWhiteSpace(inst.UmbracoVersion) ? "Umbraco unknown" : $"Umbraco {inst.UmbracoVersion}")
+                            | @inst.Packages.Count package@(inst.Packages.Count == 1 ? "" : "s")
                         </p>
                         <p class="muted">Last seen: @PortalDisplay.RelativeTime(inst.LastSeenUtc)</p>
                         <a class="btn btn-secondary btn-sm" asp-page="/Installations/Details" asp-route-id="@inst.Id">View installation</a>
@@ -88,16 +91,16 @@ else
                 }
             </div>
         }
-    </section>
+    </div>
 
-    <section class="panel" aria-labelledby="support-heading">
+    <div class="panel" aria-labelledby="support-heading">
         <div class="panel-head">
             <h2 id="support-heading">Recent support</h2>
             <a asp-page="/Support/Index">View all</a>
         </div>
         @if (d.RecentSupport.Count == 0)
         {
-            <partial name="_EmptyState" model='("No support activity yet", "Report an issue or send feedback when you need help.")' />
+            <div>@await Html.PartialAsync("_EmptyState", ("No support activity yet", "Report an issue or send feedback when you need help."))</div>
         }
         else
         {
@@ -117,9 +120,9 @@ else
                     {
                         <tr>
                             <td><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></td>
-                            <td>@(s.PackageId ?? "—")</td>
+                            <td>@(s.PackageId ?? "-")</td>
                             <td>@s.Type</td>
-                            <td><partial name="_StatusBadge" model="@PortalDisplay.SupportStatusLabel(s.Status)" /></td>
+                            <td>@await Html.PartialAsync("_StatusBadge", @PortalDisplay.SupportStatusLabel(s.Status))</td>
                             <td>@PortalDisplay.RelativeTime(s.UpdatedUtc)</td>
                         </tr>
                     }
@@ -127,5 +130,5 @@ else
                 </table>
             </div>
         }
-    </section>
+    </div>
 }

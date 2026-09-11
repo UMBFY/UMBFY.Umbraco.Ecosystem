@@ -2,54 +2,6 @@ using UMBFY.Ecosystem.Domain.Enums;
 
 namespace UMBFY.Ecosystem.Application.Contracts;
 
-public sealed class PortalRegisterRequest
-{
-    public required string Email { get; init; }
-
-    public required string DisplayName { get; init; }
-
-    public required string Password { get; init; }
-
-    public string? OrganizationName { get; init; }
-}
-
-public sealed class PortalLoginRequest
-{
-    public required string Email { get; init; }
-
-    public required string Password { get; init; }
-}
-
-public sealed class PortalAuthResult
-{
-    public required Guid UserId { get; init; }
-
-    public required string Email { get; init; }
-
-    public required string DisplayName { get; init; }
-
-    public required string AccessToken { get; init; }
-
-    public required DateTimeOffset ExpiresUtc { get; init; }
-
-    public required Guid DefaultOrganizationId { get; init; }
-}
-
-public sealed class PortalUserDto
-{
-    public required Guid Id { get; init; }
-
-    public required string Email { get; init; }
-
-    public required string DisplayName { get; init; }
-
-    public required string Status { get; init; }
-
-    public DateTimeOffset CreatedUtc { get; init; }
-
-    public DateTimeOffset? LastLoginUtc { get; init; }
-}
-
 public sealed class PortalOrganizationDto
 {
     public required Guid Id { get; init; }

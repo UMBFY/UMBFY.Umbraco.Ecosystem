@@ -17,25 +17,23 @@
     }
 
     <form method="post" class="form-grid">
+        @Html.AntiForgeryToken()
         <div class="form-field">
-            <label asp-for="Input.DisplayName"></label>
-            <input asp-for="Input.DisplayName" class="form-control" autocomplete="name" />
-            <span asp-validation-for="Input.DisplayName" class="field-error"></span>
+            <label for="Input_DisplayName">Display name</label>
+            <input id="Input_DisplayName" name="Input.DisplayName" class="form-control" autocomplete="name" maxlength="120" value="@Model.Input.DisplayName" />
         </div>
         <div class="form-field">
-            <label asp-for="Input.Email"></label>
-            <input asp-for="Input.Email" class="form-control" autocomplete="username" />
-            <span asp-validation-for="Input.Email" class="field-error"></span>
+            <label for="Input_Email">Email</label>
+            <input id="Input_Email" name="Input.Email" type="email" class="form-control" autocomplete="username" maxlength="320" value="@Model.Input.Email" />
         </div>
         <div class="form-field">
-            <label asp-for="Input.Password"></label>
-            <input asp-for="Input.Password" class="form-control" autocomplete="new-password" />
-            <span asp-validation-for="Input.Password" class="field-error"></span>
+            <label for="Input_Password">Password</label>
+            <input id="Input_Password" name="Input.Password" type="password" class="form-control" autocomplete="new-password" maxlength="128" />
+            <span class="muted" style="font-size:0.85rem;">At least 12 characters.</span>
         </div>
         <div class="form-field">
-            <label asp-for="Input.OrganizationName"></label>
-            <input asp-for="Input.OrganizationName" class="form-control" />
-            <span asp-validation-for="Input.OrganizationName" class="field-error"></span>
+            <label for="Input_OrganizationName">Organization name</label>
+            <input id="Input_OrganizationName" name="Input.OrganizationName" class="form-control" maxlength="160" value="@Model.Input.OrganizationName" />
         </div>
         <button type="submit" class="btn btn-primary">Create account</button>
     </form>
@@ -44,7 +42,3 @@
         Already have an account? <a asp-page="/Account/Login">Log in</a>
     </p>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
