@@ -7,11 +7,11 @@ using UMBFY.Ecosystem.Infrastructure.Persistence;
 
 namespace UMBFY.Ecosystem.Infrastructure.Seeding;
 
-/// <summary>Optional demo portal user for Development environments.</summary>
+/// <summary>Optional demo portal user. Never runs unless explicitly enabled for Development/Test.</summary>
 public static class PortalDemoSeeder
 {
     public const string DemoEmail = "demo@umbfy.local";
-    public const string DemoPassword = "DemoPassword1!";
+    public const string DemoPassword = "DemoPassword12!";
 
     public static async Task SeedAsync(
         EcosystemDbContext db,
@@ -37,7 +37,10 @@ public static class PortalDemoSeeder
             DisplayName = "Demo User",
             PasswordHash = hash,
             PasswordSalt = salt,
+            SecurityStamp = PortalUser.CreateSecurityStamp(),
             Status = PortalUserStatus.Active,
+            EmailVerifiedUtc = now,
+            PasswordChangedUtc = now,
             CreatedUtc = now,
             UpdatedUtc = now,
         };
@@ -45,7 +48,7 @@ public static class PortalDemoSeeder
         var organization = new Organization
         {
             Id = Guid.NewGuid(),
-            Name = "Demo User's Organization",
+            Name = "Demo Organization",
             Status = OrganizationStatus.Active,
             CreatedUtc = now,
             UpdatedUtc = now,

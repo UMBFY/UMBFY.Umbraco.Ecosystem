@@ -9,6 +9,7 @@ using UMBFY.Ecosystem.Portal.Security;
 namespace UMBFY.Ecosystem.Portal.Pages.Account;
 
 [Authorize]
+[ValidateAntiForgeryToken]
 public class LogoutModel : PageModel
 {
     private readonly IAccountClient _accounts;
@@ -20,20 +21,21 @@ public class LogoutModel : PageModel
         _session = session;
     }
 
-    public IActionResult OnGet()
-    {
-        return Page();
-    }
+    public IActionResult OnGet() => RedirectToPage("/Dashboard/Index");
 
-    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken = default)
+    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
+        Guid? sessionId = _session.SessionId;
         try
         {
-            await _accounts.LogoutAsync(_session.SessionId, cancellationToken).ConfigureAwait(false);
+            if (sessionId is not null)
+            {
+                await _accounts.LogoutAsync(sessionId, cancellationToken).ConfigureAwait(false);
+            }
         }
-        catch (PortalApiException)
+        catch
         {
-            // Best-effort server logout; always clear local session.
+            // Always clear local cookie even if API logout fails.
         }
 
         _session.ClearActiveOrganization();

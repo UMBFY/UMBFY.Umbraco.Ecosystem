@@ -2,18 +2,4 @@
 @model UMBFY.Ecosystem.Portal.Pages.Account.LogoutModel
 @{
     ViewData["Title"] = "Log out";
-    Layout = "_AuthLayout";
 }
-
-<div class="auth-card">
-    <h1>Log out</h1>
-    <p class="muted">Sign out of the UMBFY customer portal on this device.</p>
-
-    <form method="post" class="form-grid">
-        <button type="submit" class="btn btn-primary">Log out</button>
-    </form>
-
-    <p class="auth-footer muted">
-        <a asp-page="/Dashboard/Index">Cancel and return to dashboard</a>
-    </p>
-</div>

@@ -17,9 +17,10 @@
     }
 
     <form method="post" class="form-grid">
+        @Html.AntiForgeryToken()
         <div class="form-field">
             <label for="Input_DisplayName">Display name</label>
-            <input id="Input_DisplayName" name="Input.DisplayName" type="text" class="form-control" autocomplete="name" maxlength="120" value="@Model.Input.DisplayName" />
+            <input id="Input_DisplayName" name="Input.DisplayName" class="form-control" autocomplete="name" maxlength="120" value="@Model.Input.DisplayName" />
         </div>
         <div class="form-field">
             <label for="Input_Email">Email</label>
@@ -28,11 +29,11 @@
         <div class="form-field">
             <label for="Input_Password">Password</label>
             <input id="Input_Password" name="Input.Password" type="password" class="form-control" autocomplete="new-password" maxlength="128" />
-            <p class="muted" style="margin:0.35rem 0 0;font-size:0.9rem;">At least 12 characters.</p>
+            <span class="muted" style="font-size:0.85rem;">At least 12 characters.</span>
         </div>
         <div class="form-field">
             <label for="Input_OrganizationName">Organization name</label>
-            <input id="Input_OrganizationName" name="Input.OrganizationName" type="text" class="form-control" maxlength="160" value="@Model.Input.OrganizationName" />
+            <input id="Input_OrganizationName" name="Input.OrganizationName" class="form-control" maxlength="160" value="@Model.Input.OrganizationName" />
         </div>
         <button type="submit" class="btn btn-primary">Create account</button>
     </form>

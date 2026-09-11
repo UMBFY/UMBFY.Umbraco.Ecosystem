@@ -2,6 +2,9 @@ namespace UMBFY.Ecosystem.Domain.Enums;
 
 public enum PortalUserStatus
 {
-    Active = 0,
-    Disabled = 1,
+    PendingVerification = 0,
+    Active = 1,
+    Locked = 2,
+    Suspended = 3,
+    Disabled = 4,
 }

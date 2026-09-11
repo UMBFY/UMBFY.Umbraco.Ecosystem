@@ -34,6 +34,10 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
 
+    public DbSet<PortalSecurityToken> PortalSecurityTokens => Set<PortalSecurityToken>();
+
+    public DbSet<PortalAuthSession> PortalAuthSessions => Set<PortalAuthSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);

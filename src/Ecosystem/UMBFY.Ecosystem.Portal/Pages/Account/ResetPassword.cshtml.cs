@@ -19,16 +19,23 @@ public class ResetPasswordModel : PageModel
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
+    public string? StatusMessage { get; set; }
+
     public string? ErrorMessage { get; set; }
 
-    public IActionResult OnGet(string? email, string? token)
+    public IActionResult OnGet(string? email = null, string? token = null)
     {
         Input.Email = email ?? string.Empty;
         Input.Token = token ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(Input.Email) || string.IsNullOrWhiteSpace(Input.Token))
+        {
+            ErrorMessage = "This reset link is incomplete. Request a new password reset email.";
+        }
+
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken = default)
+    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
         {
@@ -40,21 +47,21 @@ public class ResetPasswordModel : PageModel
             await _accounts
                 .ResetPasswordAsync(Input.Email, Input.Token, Input.NewPassword, cancellationToken)
                 .ConfigureAwait(false);
-
-            return RedirectToPage("/Account/Login");
+            StatusMessage = "Password updated. You can sign in with your new password.";
         }
         catch (PortalApiException ex)
         {
             ErrorMessage = ex.Message;
-            return Page();
         }
+
+        return Page();
     }
 
     public sealed class InputModel
     {
         [Required]
         [EmailAddress]
-        [StringLength(320)]
+        [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;
 
         [Required]
@@ -63,6 +70,7 @@ public class ResetPasswordModel : PageModel
         [Required]
         [DataType(DataType.Password)]
         [StringLength(128, MinimumLength = 12)]
+        [Display(Name = "New password")]
         public string NewPassword { get; set; } = string.Empty;
     }
 }

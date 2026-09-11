@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -22,15 +23,48 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
 });
 builder.Services.AddEcosystemInfrastructure(builder.Configuration);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Clear defaults so unknown proxies are not trusted until configured.
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Too many requests. Please try again later." },
+            token).ConfigureAwait(false);
+    };
+
     options.AddFixedWindowLimiter("api", limiter =>
     {
         limiter.PermitLimit = 120;
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
         limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+    });
+
+    options.AddPolicy("portal-auth", httpContext =>
+    {
+        string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        string path = httpContext.Request.Path.Value?.ToLowerInvariant() ?? "/";
+        // Partition by endpoint + IP so one attacker cannot exhaust a global bucket for all users.
+        string key = $"{path}:{ip}";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            key,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            });
     });
 });
 builder.Services.AddHealthChecks()
@@ -39,6 +73,25 @@ builder.Services.AddHealthChecks()
 EcosystemPortalOptions portalOptions = builder.Configuration
     .GetSection(EcosystemPortalOptions.SectionName)
     .Get<EcosystemPortalOptions>() ?? new EcosystemPortalOptions();
+
+if (builder.Environment.IsProduction()
+    && (string.IsNullOrWhiteSpace(portalOptions.JwtSigningKey) || portalOptions.JwtSigningKey.Length < 32))
+{
+    throw new InvalidOperationException(
+        "Ecosystem:Portal:JwtSigningKey must be configured with at least 32 characters in Production.");
+}
+
+string signingKey = portalOptions.JwtSigningKey;
+if (string.IsNullOrWhiteSpace(signingKey) || signingKey.Length < 32)
+{
+    if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Test"))
+    {
+        throw new InvalidOperationException("Ecosystem:Portal:JwtSigningKey is required.");
+    }
+
+    signingKey = "dev-only-umbfy-portal-signing-key-32b!";
+    portalOptions.JwtSigningKey = signingKey;
+}
 
 builder.Services
     .AddAuthentication()
@@ -50,13 +103,10 @@ builder.Services
             ValidateAudience = true,
             ValidateIssuerSigningKey = true,
             ValidateLifetime = true,
+            RequireSignedTokens = true,
             ValidIssuer = portalOptions.JwtIssuer,
             ValidAudience = portalOptions.JwtAudience,
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(
-                    string.IsNullOrWhiteSpace(portalOptions.JwtSigningKey)
-                        ? "dev-only-umbfy-portal-signing-key-32b!"
-                        : portalOptions.JwtSigningKey)),
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
             NameClaimType = PortalTokenService.UserIdClaimType,
             ClockSkew = TimeSpan.FromMinutes(1),
         };
@@ -77,12 +127,20 @@ if (app.Environment.IsDevelopment())
     app.UseDeveloperExceptionPage();
 }
 
+app.UseForwardedHeaders();
+
 using (IServiceScope scope = app.Services.CreateScope())
 {
     EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
     await db.Database.MigrateAsync().ConfigureAwait(false);
     await CatalogPackageSeeder.SeedAsync(db).ConfigureAwait(false);
-    if (app.Environment.IsDevelopment())
+
+    EcosystemPortalOptions runtimePortal = scope.ServiceProvider
+        .GetRequiredService<Microsoft.Extensions.Options.IOptions<EcosystemPortalOptions>>().Value;
+    bool allowDemoSeed = app.Environment.IsDevelopment()
+        && runtimePortal.EnableDemoSeed
+        && !app.Environment.IsProduction();
+    if (allowDemoSeed)
     {
         ICredentialHasher hasher = scope.ServiceProvider.GetRequiredService<ICredentialHasher>();
         ILoggerFactory loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
@@ -95,6 +153,7 @@ using (IServiceScope scope = app.Services.CreateScope())
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<PortalSecurityStampMiddleware>();
 app.UseMiddleware<InstallationAuthMiddleware>();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));

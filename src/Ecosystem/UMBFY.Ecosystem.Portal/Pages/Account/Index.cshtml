@@ -68,8 +68,8 @@ else
     <div class="panel section-gap">
         <div class="panel-head"><h2>Security</h2></div>
         <p class="muted">Update your password. New passwords must be at least 12 characters.</p>
-        <form method="post" class="form-grid" style="max-width:28rem;">
-            <input type="hidden" name="handler" value="ChangePassword" />
+        <form method="post" asp-page-handler="ChangePassword" class="form-grid" style="max-width:28rem;">
+            @Html.AntiForgeryToken()
             <div class="form-field">
                 <label for="ChangePassword_CurrentPassword">Current password</label>
                 <input id="ChangePassword_CurrentPassword" name="ChangePassword.CurrentPassword" type="password" class="form-control" autocomplete="current-password" />
@@ -87,8 +87,8 @@ else
             <h2>Sessions</h2>
             @if (Model.Sessions.Count > 1)
             {
-                <form method="post">
-                    <input type="hidden" name="handler" value="RevokeOthers" />
+                <form method="post" asp-page-handler="RevokeOthers">
+                    @Html.AntiForgeryToken()
                     <button type="submit" class="btn btn-ghost btn-sm">Revoke other sessions</button>
                 </form>
             }
@@ -125,8 +125,8 @@ else
                                 }
                             </td>
                             <td>
-                                <form method="post">
-                                    <input type="hidden" name="handler" value="RevokeSession" />
+                                <form method="post" asp-page-handler="RevokeSession">
+                                    @Html.AntiForgeryToken()
                                     <input type="hidden" name="sessionId" value="@session.Id" />
                                     <button type="submit" class="btn btn-ghost btn-sm">Revoke</button>
                                 </form>

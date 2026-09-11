@@ -23,12 +23,9 @@ public class ForgotPasswordModel : PageModel
 
     public string? ErrorMessage { get; set; }
 
-    public IActionResult OnGet()
-    {
-        return Page();
-    }
+    public IActionResult OnGet() => Page();
 
-    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken = default)
+    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
         {
@@ -38,13 +35,13 @@ public class ForgotPasswordModel : PageModel
         try
         {
             await _accounts.ForgotPasswordAsync(Input.Email, cancellationToken).ConfigureAwait(false);
+            StatusMessage = "If an account exists for that email, password reset instructions were sent.";
         }
-        catch (PortalApiException)
+        catch (PortalApiException ex)
         {
-            // Always show a generic success message.
+            ErrorMessage = ex.Message;
         }
 
-        StatusMessage = "If an account exists for that email, password reset instructions have been sent.";
         return Page();
     }
 
@@ -52,7 +49,7 @@ public class ForgotPasswordModel : PageModel
     {
         [Required]
         [EmailAddress]
-        [StringLength(320)]
+        [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;
     }
 }

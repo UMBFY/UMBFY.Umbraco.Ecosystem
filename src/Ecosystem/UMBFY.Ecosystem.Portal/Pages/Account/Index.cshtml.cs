@@ -76,6 +76,15 @@ public class IndexModel : PageModel
         try
         {
             await _accounts.RevokeSessionAsync(sessionId, cancellationToken).ConfigureAwait(false);
+            if (_session.SessionId == sessionId)
+            {
+                _session.ClearActiveOrganization();
+                await HttpContext
+                    .SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme)
+                    .ConfigureAwait(false);
+                return RedirectToPage("/Account/Login");
+            }
+
             StatusMessage = "Session revoked.";
         }
         catch (PortalApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)

@@ -16,62 +16,72 @@ public class VerifyEmailModel : PageModel
         _accounts = accounts;
     }
 
+    [BindProperty(SupportsGet = true)]
+    [EmailAddress]
     public string? Email { get; set; }
 
-    public string? StatusMessage { get; set; }
+    public bool Registered { get; private set; }
 
-    public string? ErrorMessage { get; set; }
+    public bool Verified { get; private set; }
 
-    [BindProperty]
-    public ResendInput Resend { get; set; } = new();
+    public string? StatusMessage { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(string? email, string? token, CancellationToken cancellationToken = default)
+    public string? ErrorMessage { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(
+        string? email = null,
+        string? token = null,
+        bool registered = false,
+        CancellationToken cancellationToken = default)
     {
-        Email = email;
+        Registered = registered;
         if (!string.IsNullOrWhiteSpace(email))
         {
-            Resend.Email = email;
+            Email = email;
         }
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
         {
+            if (registered)
+            {
+                StatusMessage = "Account created. Check your inbox for a verification email.";
+            }
+
             return Page();
         }
 
         try
         {
             await _accounts.VerifyEmailAsync(email, token, cancellationToken).ConfigureAwait(false);
-            StatusMessage = "Your email has been verified. You can now sign in.";
+            Verified = true;
+            StatusMessage = "Email verified. You can sign in now.";
         }
-        catch (PortalApiException)
+        catch (PortalApiException ex)
         {
-            ErrorMessage = "Verification failed. The link may be invalid or expired.";
+            ErrorMessage = ex.Message;
         }
 
         return Page();
     }
 
-    public async Task<IActionResult> OnPostResendAsync(CancellationToken cancellationToken = default)
+    public async Task<IActionResult> OnPostResendAsync(CancellationToken cancellationToken)
     {
-        Email = Resend.Email;
+        if (string.IsNullOrWhiteSpace(Email) || !new EmailAddressAttribute().IsValid(Email))
+        {
+            ErrorMessage = "Enter a valid email address.";
+            return Page();
+        }
+
         try
         {
-            await _accounts.ResendVerificationAsync(Resend.Email, cancellationToken).ConfigureAwait(false);
+            await _accounts.ResendVerificationAsync(Email, cancellationToken).ConfigureAwait(false);
+            StatusMessage = "If an account needs verification, a new email was sent.";
         }
-        catch (PortalApiException)
+        catch (PortalApiException ex)
         {
-            // Generic response either way.
+            ErrorMessage = ex.Message;
         }
 
-        StatusMessage = "If an account exists and is not verified, a new verification email has been sent.";
         return Page();
-    }
-
-    public sealed class ResendInput
-    {
-        [Required]
-        [EmailAddress]
-        [StringLength(320)]
-        public string Email { get; set; } = string.Empty;
     }
 }

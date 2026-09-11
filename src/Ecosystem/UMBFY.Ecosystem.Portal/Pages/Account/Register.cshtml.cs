@@ -55,7 +55,7 @@ public class RegisterModel : PageModel
                 return Page();
             }
 
-            return RedirectToPage("/Account/VerifyEmail", new { email = Input.Email });
+            return RedirectToPage("/Account/VerifyEmail", new { email = result.Email, registered = true });
         }
         catch (PortalApiException ex)
         {
