@@ -272,6 +272,14 @@ public static class EcosystemEndpoints
             packageId = aggregate.PackageId,
             count = aggregate.Count,
             averageScore = aggregate.AverageScore,
+            distribution = new
+            {
+                score1 = aggregate.Distribution.ElementAtOrDefault(1),
+                score2 = aggregate.Distribution.ElementAtOrDefault(2),
+                score3 = aggregate.Distribution.ElementAtOrDefault(3),
+                score4 = aggregate.Distribution.ElementAtOrDefault(4),
+                score5 = aggregate.Distribution.ElementAtOrDefault(5),
+            },
         });
     }
 

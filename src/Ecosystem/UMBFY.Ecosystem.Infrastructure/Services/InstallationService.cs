@@ -169,6 +169,36 @@ public sealed class InstallationService : IInstallationService
         return _hasher.Verify(credential, installation.CredentialHash, installation.CredentialSalt);
     }
 
+    public async Task RevokeCredentialAsync(Guid installationId, CancellationToken cancellationToken = default)
+    {
+        Installation installation = await _db.Installations
+            .FirstAsync(x => x.Id == installationId, cancellationToken)
+            .ConfigureAwait(false);
+        installation.CredentialRevoked = true;
+        installation.Status = InstallationStatus.Revoked;
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<string> RotateCredentialAsync(Guid installationId, CancellationToken cancellationToken = default)
+    {
+        Installation installation = await _db.Installations
+            .FirstAsync(x => x.Id == installationId, cancellationToken)
+            .ConfigureAwait(false);
+
+        string credential = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        (string hash, string salt) = _hasher.Hash(credential);
+        installation.CredentialHash = hash;
+        installation.CredentialSalt = salt;
+        installation.CredentialRevoked = false;
+        if (installation.Status == InstallationStatus.Revoked)
+        {
+            installation.Status = InstallationStatus.Active;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return credential;
+    }
+
     private static string? TrimOrNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

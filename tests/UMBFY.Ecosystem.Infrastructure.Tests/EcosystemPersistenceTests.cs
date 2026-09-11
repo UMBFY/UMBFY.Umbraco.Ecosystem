@@ -32,6 +32,18 @@ public sealed class EcosystemPersistenceTests : IAsyncLifetime
         using IServiceScope scope = _provider.CreateScope();
         EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
         await db.Database.EnsureCreatedAsync();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        db.CatalogPackages.Add(new UMBFY.Ecosystem.Domain.Entities.CatalogPackage
+        {
+            PackageId = "UMBFY.Umbraco.Hub",
+            Name = "UMBFY Hub",
+            Description = "Hub",
+            LatestStableVersion = "0.1.0",
+            Status = CatalogPackageStatus.Active,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        await db.SaveChangesAsync();
     }
 
     public async Task DisposeAsync()

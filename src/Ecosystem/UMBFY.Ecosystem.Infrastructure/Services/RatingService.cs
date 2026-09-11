@@ -30,6 +30,16 @@ public sealed class RatingService : IRatingService
             .FirstAsync(x => x.Id == installationId, cancellationToken)
             .ConfigureAwait(false);
 
+        bool packageExists = await _db.CatalogPackages
+            .AsNoTracking()
+            .AnyAsync(x => x.PackageId == packageId, cancellationToken)
+            .ConfigureAwait(false);
+        if (!packageExists)
+        {
+            throw new InvalidOperationException($"Unknown package '{packageId}'.");
+        }
+
+        string? comment = NormalizeComment(request.Comment);
         DateTimeOffset now = DateTimeOffset.UtcNow;
         Rating? existing = await _db.Ratings
             .FirstOrDefaultAsync(
@@ -49,7 +59,7 @@ public sealed class RatingService : IRatingService
                 PackageId = packageId.Trim(),
                 UserKeyHash = request.UserKeyHash.Trim(),
                 Score = request.Score,
-                Comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim(),
+                Comment = comment,
                 CreatedUtc = now,
                 UpdatedUtc = now,
             };
@@ -58,7 +68,7 @@ public sealed class RatingService : IRatingService
         else
         {
             existing.SetScore(request.Score, now);
-            existing.Comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
+            existing.Comment = comment;
             existing.OrganizationId = installation.OrganizationId;
         }
 
@@ -92,11 +102,32 @@ public sealed class RatingService : IRatingService
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        var distribution = new int[6];
+        foreach (int score in scores)
+        {
+            if (score is >= 1 and <= 5)
+            {
+                distribution[score]++;
+            }
+        }
+
         return new RatingAggregate
         {
             PackageId = packageId,
             Count = scores.Count,
             AverageScore = scores.Count == 0 ? null : scores.Average(),
+            Distribution = distribution,
         };
+    }
+
+    private static string? NormalizeComment(string? comment)
+    {
+        if (string.IsNullOrWhiteSpace(comment))
+        {
+            return null;
+        }
+
+        string trimmed = comment.Trim();
+        return trimmed.Length <= 2000 ? trimmed : trimmed[..2000];
     }
 }

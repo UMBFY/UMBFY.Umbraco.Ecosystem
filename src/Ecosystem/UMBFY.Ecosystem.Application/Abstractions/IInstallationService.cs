@@ -22,4 +22,8 @@ public interface IInstallationService
         Guid installationKey,
         string credential,
         CancellationToken cancellationToken = default);
+
+    Task RevokeCredentialAsync(Guid installationId, CancellationToken cancellationToken = default);
+
+    Task<string> RotateCredentialAsync(Guid installationId, CancellationToken cancellationToken = default);
 }

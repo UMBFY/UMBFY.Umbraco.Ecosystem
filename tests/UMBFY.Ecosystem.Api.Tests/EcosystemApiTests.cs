@@ -144,8 +144,16 @@ public sealed class EcosystemApiTests : IClassFixture<EcosystemApiFactory>
         using HttpResponseMessage admin = await client.GetAsync("/api/admin/v1/anywhere");
         Assert.Equal(HttpStatusCode.Unauthorized, admin.StatusCode);
 
-        using HttpResponseMessage packages = await client.GetAsync("/api/v1/packages");
-        Assert.Equal(HttpStatusCode.OK, packages.StatusCode);
+using HttpResponseMessage aggregate = await authed.GetAsync("/api/v1/ratings/UMBFY.Umbraco.Hub/aggregate");
+        Assert.Equal(HttpStatusCode.OK, aggregate.StatusCode);
+        using JsonDocument aggregateDoc = JsonDocument.Parse(await aggregate.Content.ReadAsStringAsync());
+        Assert.True(aggregateDoc.RootElement.GetProperty("count").GetInt32() >= 1);
+        Assert.Equal(1, aggregateDoc.RootElement.GetProperty("distribution").GetProperty("score5").GetInt32());
+
+        using HttpResponseMessage live = await client.GetAsync("/health/live");
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        using HttpResponseMessage ready = await client.GetAsync("/health/ready");
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
     }
 
     private sealed class RegisterDto
