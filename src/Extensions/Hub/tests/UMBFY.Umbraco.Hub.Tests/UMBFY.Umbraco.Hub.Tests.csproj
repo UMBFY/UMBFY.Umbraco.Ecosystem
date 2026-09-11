@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>UMBFY.Umbraco.Hub.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
+    <ProjectReference Include="..\..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\..\MediaOrder\UMBFY.Umbraco.MediaOrder\UMBFY.Umbraco.MediaOrder.csproj" />
+    <ProjectReference Include="..\..\..\Collaboration\UMBFY.Umbraco.Collaboration\UMBFY.Umbraco.Collaboration.csproj" />
+    <ProjectReference Include="..\..\..\ContentGuard\UMBFY.Umbraco.ContentGuard\UMBFY.Umbraco.ContentGuard.csproj" />
+  </ItemGroup>
+</Project>

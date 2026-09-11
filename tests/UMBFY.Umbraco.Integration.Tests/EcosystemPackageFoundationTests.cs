@@ -39,6 +39,7 @@ public sealed class EcosystemPackageFoundationTests
 
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
+        Assert.Contains("UMBFY.Umbraco.Hub", referenced);
     }
 
     [Fact]

@@ -9,11 +9,13 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Findings;
 using UMBFY.Umbraco.ContentGuard.Impact;
+using UMBFY.Umbraco.ContentGuard.Packages;
 using UMBFY.Umbraco.ContentGuard.Policy;
 using UMBFY.Umbraco.ContentGuard.PublishGuard;
 using UMBFY.Umbraco.ContentGuard.Realtime;
 using UMBFY.Umbraco.ContentGuard.SafeDelete;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
+using UMBFY.Umbraco.Shared.Packages;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
@@ -32,6 +34,7 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IValidateOptions<ContentGuardOptions>, ContentGuardOptionsValidator>();
 
         builder.Services.AddSingleton<IContentGuardModule, ContentGuardModule>();
+        builder.Services.AddSingleton<IUmbfyPackage, ContentGuardUmbfyPackage>();
 
         builder.Services.AddSingleton<TraversalLimits>();
         builder.Services.AddSingleton<IElementPropertySchema, UmbracoElementPropertySchema>();
