@@ -1,5 +1,5 @@
 using UMBFY.Umbraco.Shared.Diagnostics;
-using UMBFY.Umbraco.Shared.Packages;
+using UMBFY.Umbraco.Shared.PackageRegistry;
 using Xunit;
 
 namespace UMBFY.Umbraco.Hub.Tests;

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
-using UMBFY.Umbraco.Hub.Packages;
-using UMBFY.Umbraco.Shared.Packages;
+using UMBFY.Umbraco.Hub.HubRegistration;
+using UMBFY.Umbraco.Shared.PackageRegistry;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 
