@@ -7,8 +7,8 @@ One repository for development and ecosystem validation; independently installab
 | Layer | Projects | Role |
 | --- | --- | --- |
 | Platform | `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core` | Real Umbraco validation host (18 by default, 17 via `-p:UmbracoChannel=17`) and host-only logic |
-| Shared | `UMBFY.Umbraco.Shared`, `@umbfy/umbraco-shared-backoffice` | Small reusable helpers. Not a design system |
-| Extensions | `src/Extensions/<Name>` | Independently buildable, packable, installable packages |
+| Shared | `UMBFY.Umbraco.Shared`, `@umbfy/umbraco-shared-backoffice` | Small reusable helpers and Hub package-registry contracts. Not a design system |
+| Extensions | `src/Extensions/<Name>` | Independently buildable, packable, installable packages (including `UMBFY.Umbraco.Hub`) |
 
 There is no umbrella NuGet package for the ecosystem.
 
