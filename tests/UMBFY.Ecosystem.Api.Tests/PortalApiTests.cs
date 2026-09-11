@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
@@ -318,6 +319,95 @@ public sealed class PortalApiTests : IClassFixture<PortalApiFactory>
                 organizationName = "Dup Org 2",
             });
         Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+    }
+
+    [Fact]
+    public async Task Portal_Unverified_Login_Token_Reuse_And_Concurrent_Duplicate_Email()
+    {
+        HttpClient client = _factory.CreateClient();
+        DevelopmentEmailSender.LastMessage = null;
+
+        using HttpResponseMessage register = await client.PostAsJsonAsync(
+            "/api/portal/v1/auth/register",
+            new
+            {
+                email = "pending@example.com",
+                displayName = "Pending",
+                password = "Password12345!",
+                organizationName = "Pending Org",
+            });
+        Assert.Equal(HttpStatusCode.OK, register.StatusCode);
+        string token = ExtractTokenFromLastEmail();
+
+        using HttpResponseMessage loginPending = await client.PostAsJsonAsync(
+            "/api/portal/v1/auth/login",
+            new { email = "pending@example.com", password = "Password12345!" });
+        Assert.Equal(HttpStatusCode.Forbidden, loginPending.StatusCode);
+
+        using HttpResponseMessage verify = await client.PostAsJsonAsync(
+            "/api/portal/v1/auth/verify-email",
+            new { email = "pending@example.com", token });
+        Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
+
+        using HttpResponseMessage reuse = await client.PostAsJsonAsync(
+            "/api/portal/v1/auth/verify-email",
+            new { email = "pending@example.com", token });
+        Assert.Equal(HttpStatusCode.BadRequest, reuse.StatusCode);
+
+        string concurrentEmail = $"race-{Guid.NewGuid():N}@example.com";
+        Task<HttpResponseMessage>[] tasks = Enumerable.Range(0, 8)
+            .Select(i => client.PostAsJsonAsync(
+                "/api/portal/v1/auth/register",
+                new
+                {
+                    email = concurrentEmail,
+                    displayName = $"Race {i}",
+                    password = "Password12345!",
+                    organizationName = $"Race Org {i}",
+                }))
+            .ToArray();
+        HttpResponseMessage[] results = await Task.WhenAll(tasks);
+        int ok = results.Count(r => r.StatusCode == HttpStatusCode.OK);
+        int conflict = results.Count(r => r.StatusCode == HttpStatusCode.Conflict);
+        Assert.Equal(1, ok);
+        Assert.Equal(7, conflict);
+        foreach (HttpResponseMessage r in results)
+        {
+            r.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Portal_Suspended_And_Disabled_Cannot_Login()
+    {
+        HttpClient client = _factory.CreateClient();
+        await RegisterAndVerifyAsync(client, "suspend@example.com", "Suspend", "Suspend Org", "Password12345!");
+
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            PortalUser user = await db.PortalUsers.FirstAsync(x => x.Email == "suspend@example.com");
+            user.Status = PortalUserStatus.Suspended;
+            await db.SaveChangesAsync();
+        }
+
+        using HttpResponseMessage suspended = await client.PostAsJsonAsync(
+            "/api/portal/v1/auth/login",
+            new { email = "suspend@example.com", password = "Password12345!" });
+        Assert.Equal(HttpStatusCode.Forbidden, suspended.StatusCode);
+
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            PortalUser user = await db.PortalUsers.FirstAsync(x => x.Email == "suspend@example.com");
+            user.Status = PortalUserStatus.Disabled;
+            await db.SaveChangesAsync();
+        }
+
+        using HttpResponseMessage disabled = await client.PostAsJsonAsync(
+            "/api/portal/v1/auth/login",
+            new { email = "suspend@example.com", password = "Password12345!" });
+        Assert.Equal(HttpStatusCode.Forbidden, disabled.StatusCode);
     }
 
     private async Task<AuthDto> RegisterVerifyLoginAsync(

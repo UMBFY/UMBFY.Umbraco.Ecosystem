@@ -82,9 +82,9 @@ public sealed class PortalSecurityTokenService : IPortalSecurityTokenService
         }
 
         PortalSecurityToken? token = await _db.PortalSecurityTokens
-            .Where(x => x.UserId == user.Id && x.Purpose == purpose && x.TokenHash == hash)
-            .OrderByDescending(x => x.CreatedUtc)
-            .FirstOrDefaultAsync(cancellationToken)
+            .FirstOrDefaultAsync(
+                x => x.UserId == user.Id && x.Purpose == purpose && x.TokenHash == hash,
+                cancellationToken)
             .ConfigureAwait(false);
 
         if (token is null || !token.IsActive(now))
