@@ -20,6 +20,7 @@ public static class EcosystemInfrastructureExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.Configure<EcosystemDbOptions>(configuration.GetSection(EcosystemDbOptions.SectionName));
+        services.Configure<EcosystemPortalOptions>(configuration.GetSection(EcosystemPortalOptions.SectionName));
 
         string connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=umbfy-ecosystem.db";
@@ -28,11 +29,20 @@ public static class EcosystemInfrastructureExtensions
             ConfigureProvider(options, connectionString));
 
         services.AddSingleton<ICredentialHasher, Pbkdf2CredentialHasher>();
+        services.AddSingleton<IPortalTokenService, PortalTokenService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IInstallationService, InstallationService>();
         services.AddScoped<IPackageCatalogService, PackageCatalogService>();
         services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();
         services.AddScoped<IRatingService, RatingService>();
+        services.AddScoped<IPortalAuthorizationService, PortalAuthorizationService>();
+        services.AddScoped<IPortalAuthService, PortalAuthService>();
+        services.AddScoped<IPortalOrganizationService, PortalOrganizationService>();
+        services.AddScoped<IPortalDashboardService, PortalDashboardService>();
+        services.AddScoped<IPortalInstallationService, PortalInstallationService>();
+        services.AddScoped<IPortalLicenseService, PortalLicenseService>();
+        services.AddScoped<IPortalPackageService, PortalPackageService>();
+        services.AddScoped<IPortalSupportService, PortalSupportService>();
         services.AddSingleton<ISupportAttachmentStore, FileSupportAttachmentStore>();
 
         return services;

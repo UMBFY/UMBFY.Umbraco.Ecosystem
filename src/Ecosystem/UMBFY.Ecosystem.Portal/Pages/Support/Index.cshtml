@@ -1,0 +1,60 @@
+@page "/support"
+@model UMBFY.Ecosystem.Portal.Pages.Support.IndexModel
+@{ ViewData["Title"] = "Support"; }
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Help</p>
+        <h1>Support</h1>
+        <p class="lede">Report issues, request features, and track submissions for this organization.</p>
+    </div>
+</section>
+<div class="action-row">
+    <a class="btn btn-primary" asp-page="/Support/New" asp-route-type="Bug">Report an issue</a>
+    <a class="btn btn-secondary" asp-page="/Support/New" asp-route-type="FeatureRequest">Request a feature</a>
+    <a class="btn btn-secondary" asp-page="/Support/New" asp-route-type="GeneralFeedback">Send feedback</a>
+</div>
+@if (Model.HasError) { <partial name="_ErrorState" model="Model.ErrorMessage" /> }
+else if (Model.Submissions.Count == 0)
+{
+    <partial name="_EmptyState" model='("No support submissions yet", "Use the actions above when you need help from UMBFY.")' />
+}
+else
+{
+    <div class="table-wrap desktop-only">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">Title</th>
+                    <th scope="col">Package</th>
+                    <th scope="col">Installation</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Updated</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var s in Model.Submissions)
+            {
+                <tr>
+                    <td><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></td>
+                    <td>@(s.PackageId ?? "—")</td>
+                    <td>@(s.InstallationId?.ToString("D")[..8] ?? "—")</td>
+                    <td>@s.Type</td>
+                    <td><partial name="_StatusBadge" model="@PortalDisplay.SupportStatusLabel(s.Status)" /></td>
+                    <td>@PortalDisplay.RelativeTime(s.UpdatedUtc)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-grid mobile-only">
+    @foreach (var s in Model.Submissions)
+    {
+        <article class="soft-card">
+            <h3><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></h3>
+            <p class="muted">@s.Type · @(s.PackageId ?? "General")</p>
+            <partial name="_StatusBadge" model="@PortalDisplay.SupportStatusLabel(s.Status)" />
+        </article>
+    }
+    </div>
+}

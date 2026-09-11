@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>UMBFY.Ecosystem.Portal</RootNamespace>
+    <AssemblyName>UMBFY.Ecosystem.Portal</AssemblyName>
+    <Description>Standalone UMBFY customer portal (organizations, installations, licenses, support).</Description>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);NETSDK1086</NoWarn>
+  </PropertyGroup>
+</Project>

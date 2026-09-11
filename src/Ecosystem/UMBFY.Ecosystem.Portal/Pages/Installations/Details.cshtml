@@ -1,0 +1,103 @@
+@page "/installations/{id:guid}"
+@model UMBFY.Ecosystem.Portal.Pages.Installations.DetailsModel
+@{
+    ViewData["Title"] = Model.Installation is null ? "Installation" : PortalDisplay.InstallationTitle(Model.Installation.DisplayName, Model.Installation.Domain, Model.Installation.Id);
+}
+@if (Model.HasError)
+{
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
+}
+else if (Model.Installation is null)
+{
+    <partial name="_LoadingState" />
+}
+else
+{
+    var inst = Model.Installation;
+    <section class="page-header">
+        <div>
+            <p class="eyebrow">Installation</p>
+            <h1>@PortalDisplay.InstallationTitle(inst.DisplayName, inst.Domain, inst.Id)</h1>
+            <p class="lede">@(inst.Domain ?? "No domain reported") · @PortalDisplay.EnvironmentLabel(inst.Environment)</p>
+        </div>
+        <partial name="_StatusBadge" model="inst.Status" />
+    </section>
+
+    <nav class="subnav" aria-label="Installation sections">
+        <a class="@(Model.ActiveTab=="overview"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="overview">Overview</a>
+        <a class="@(Model.ActiveTab=="packages"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="packages">Packages</a>
+        <a class="@(Model.ActiveTab=="license"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="license">License</a>
+        <a class="@(Model.ActiveTab=="activity"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="activity">Activity</a>
+    </nav>
+
+    @if (Model.ActiveTab is "overview" or "activity")
+    {
+        <section class="detail-grid panel">
+            <div><span class="label">Display name</span><p>@(inst.DisplayName ?? "—")</p></div>
+            <div><span class="label">Domain</span><p>@(inst.Domain ?? "—")</p></div>
+            <div><span class="label">Environment</span><p>@PortalDisplay.EnvironmentLabel(inst.Environment)</p></div>
+            <div><span class="label">Umbraco version</span><p>@(inst.UmbracoVersion ?? "—")</p></div>
+            <div><span class="label">Hub version</span><p>@(inst.HubVersion ?? "—")</p></div>
+            <div><span class="label">Last seen</span><p>@PortalDisplay.RelativeTime(inst.LastSeenUtc)</p></div>
+            <div><span class="label">Status</span><p><partial name="_StatusBadge" model="inst.Status" /></p></div>
+            <div><span class="label">Created</span><p>@inst.CreatedUtc.ToString("d MMM yyyy")</p></div>
+        </section>
+        @if (Model.ActiveTab == "activity")
+        {
+            <section class="panel">
+                <h2>Activity</h2>
+                <p class="muted">Last check-in @PortalDisplay.RelativeTime(inst.LastSeenUtc). Detailed activity timelines arrive with later Hub releases.</p>
+            </section>
+        }
+    }
+    else if (Model.ActiveTab == "packages")
+    {
+        <section class="panel">
+            <h2>Packages</h2>
+            @if (inst.Packages.Count == 0)
+            {
+                <partial name="_EmptyState" model='("No packages reported", "This installation has not reported UMBFY packages yet.")' />
+            }
+            else
+            {
+                <div class="card-grid">
+                @foreach (var pkg in inst.Packages)
+                {
+                    <article class="soft-card">
+                        <h3>@(pkg.Name ?? pkg.PackageId)</h3>
+                        <p class="muted">Version @pkg.Version</p>
+                        @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
+                        {
+                            <p><span class="label">License</span> <partial name="_StatusBadge" model="pkg.LicenseHumanStatus" /></p>
+                        }
+                        <a asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">View details</a>
+                    </article>
+                }
+                </div>
+            }
+        </section>
+    }
+    else if (Model.ActiveTab == "license")
+    {
+        <section class="panel">
+            <h2>License</h2>
+            @{
+                var statuses = inst.Packages.Select(p => p.LicenseHumanStatus).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+            }
+            @if (statuses.Count == 0)
+            {
+                <p class="muted">No license information is attached to packages on this installation yet.</p>
+            }
+            else
+            {
+                <ul class="attention-list">
+                @foreach (var status in statuses)
+                {
+                    <li><partial name="_StatusBadge" model="@status" /></li>
+                }
+                </ul>
+                <p><a asp-page="/Licenses/Index">View organization licenses</a></p>
+            }
+        </section>
+    }
+}

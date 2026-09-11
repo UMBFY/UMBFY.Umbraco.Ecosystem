@@ -18,9 +18,11 @@ public sealed class SupportSubmissionConfiguration : IEntityTypeConfiguration<Su
         builder.Property(x => x.Severity).HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
         builder.HasIndex(x => new { x.InstallationId, x.ClientSubmissionId }).IsUnique();
+        builder.HasIndex(x => new { x.OrganizationId, x.ClientSubmissionId });
         builder.HasOne(x => x.Installation)
             .WithMany()
             .HasForeignKey(x => x.InstallationId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(x => x.Attachments)
             .WithOne(x => x.Submission)

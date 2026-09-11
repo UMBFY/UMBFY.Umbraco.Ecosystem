@@ -8,7 +8,8 @@ public sealed class SupportSubmission
 
     public Guid ClientSubmissionId { get; set; }
 
-    public Guid InstallationId { get; set; }
+    /// <summary>Null when the submission was created from the customer portal without an installation.</summary>
+    public Guid? InstallationId { get; set; }
 
     public Guid? OrganizationId { get; set; }
 

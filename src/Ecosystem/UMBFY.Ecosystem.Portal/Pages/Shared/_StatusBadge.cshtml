@@ -1,0 +1,23 @@
+@model string?
+@{
+    string status = string.IsNullOrWhiteSpace(Model) ? "Unknown" : Model.Trim();
+    string normalized = status.ToLowerInvariant();
+    string tone = normalized switch
+    {
+        "active" or "healthy" or "open" or "resolved" or "published" or "owner" or "submitted" => "ok",
+        "trial" or "pending" or "inprogress" or "in progress" or "needsattention" or "needs attention"
+            or "in review" or "admin" or "member" or "triaged" or "received" => "warn",
+        "expiringsoon" or "expiring" or "expiring soon" => "warn",
+        "expired" or "suspended" or "invalid" or "revoked" or "disabled" or "critical" or "error"
+            or "closed" or "rejected" => "danger",
+        _ => "neutral",
+    };
+    string label = status switch
+    {
+        "ExpiringSoon" => "Expiring soon",
+        "NeedsAttention" => "Needs attention",
+        "InProgress" => "In progress",
+        _ => status,
+    };
+}
+<span class="status-badge status-@tone" title="@label">@label</span>

@@ -522,3 +522,6 @@ src/Extensions/**/wwwroot/App_Plugins/
 .DS_Store
 /.cursor/*
 dump.rdb
+
+# Local ecosystem SQLite
+**/umbfy-ecosystem.db

@@ -60,3 +60,4 @@ jobs:
           test -f src/Ecosystem/UMBFY.Ecosystem.Infrastructure/UMBFY.Ecosystem.Infrastructure.csproj
           test -f src/Ecosystem/UMBFY.Ecosystem.Api/UMBFY.Ecosystem.Api.csproj
           test -f src/Ecosystem/UMBFY.Ecosystem.Api/Dockerfile
+          test -f src/Ecosystem/UMBFY.Ecosystem.Portal/UMBFY.Ecosystem.Portal.csproj

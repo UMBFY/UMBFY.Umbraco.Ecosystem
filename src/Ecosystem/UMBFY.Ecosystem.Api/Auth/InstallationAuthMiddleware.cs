@@ -56,6 +56,12 @@ public sealed class InstallationAuthMiddleware
 
     private static bool RequiresAuth(string path, string method)
     {
+        if (path.StartsWith("/api/portal/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/portal", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         if (path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase))
         {
             return true;

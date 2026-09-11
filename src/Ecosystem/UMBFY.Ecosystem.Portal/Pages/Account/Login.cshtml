@@ -1,0 +1,40 @@
+@page "/account/login"
+@model UMBFY.Ecosystem.Portal.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "Log in";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-card">
+    <h1>Sign in</h1>
+    <p class="muted">Sign in to manage your UMBFY organization.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="state-panel state-error" role="alert" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
+            <p style="margin:0;">@Model.ErrorMessage</p>
+        </div>
+    }
+
+    <form method="post" class="form-grid">
+        <div class="form-field">
+            <label asp-for="Input.Email"></label>
+            <input asp-for="Input.Email" class="form-control" autocomplete="username" />
+            <span asp-validation-for="Input.Email" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Input.Password"></label>
+            <input asp-for="Input.Password" class="form-control" autocomplete="current-password" />
+            <span asp-validation-for="Input.Password" class="field-error"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+
+    <p class="auth-footer muted">
+        New here? <a asp-page="/Account/Register">Create an account</a>
+    </p>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

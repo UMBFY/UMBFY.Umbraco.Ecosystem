@@ -30,6 +30,10 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<Entitlement> Entitlements => Set<Entitlement>();
 
+    public DbSet<PortalUser> PortalUsers => Set<PortalUser>();
+
+    public DbSet<OrganizationMembership> OrganizationMemberships => Set<OrganizationMembership>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);
