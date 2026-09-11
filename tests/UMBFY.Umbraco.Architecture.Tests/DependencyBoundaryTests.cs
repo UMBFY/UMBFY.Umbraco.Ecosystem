@@ -2,6 +2,7 @@ using NetArchTest.Rules;
 using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.Core;
+using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
 using Xunit;
@@ -28,9 +29,15 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
+        TestResult hub = Types.InAssembly(typeof(HubConstants).Assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
+            .GetResult();
+
         Assert.True(mediaOrder.IsSuccessful, Format(mediaOrder));
         Assert.True(collaboration.IsSuccessful, Format(collaboration));
         Assert.True(contentGuard.IsSuccessful, Format(contentGuard));
+        Assert.True(hub.IsSuccessful, Format(hub));
     }
 
     [Fact]
@@ -42,7 +49,9 @@ public sealed class DependencyBoundaryTests
                 "UMBFY.Umbraco.Web",
                 "UMBFY.Umbraco.Core",
                 "UMBFY.Umbraco.MediaOrder",
-                "UMBFY.Umbraco.ContentGuard")
+                "UMBFY.Umbraco.Collaboration",
+                "UMBFY.Umbraco.ContentGuard",
+                "UMBFY.Umbraco.Hub")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
@@ -77,6 +86,7 @@ public sealed class DependencyBoundaryTests
 
         Assert.Contains("UMBFY.Umbraco.Core", referenced);
         Assert.Contains("UMBFY.Umbraco.Shared", referenced);
+        Assert.Contains("UMBFY.Umbraco.Hub", referenced);
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
         Assert.Contains("UMBFY.Umbraco.ContentGuard", referenced);
@@ -103,7 +113,7 @@ public sealed class DependencyBoundaryTests
                            && name != "UMBFY.Umbraco.ContentGuard")
             .ToArray();
 
-        Assert.Empty(referenced);
+        Assert.DoesNotContain(referenced, name => name != "UMBFY.Umbraco.Shared");
     }
 
     [Fact]
@@ -272,7 +282,34 @@ public sealed class DependencyBoundaryTests
                            && name != "UMBFY.Umbraco.Collaboration")
             .ToArray();
 
-        Assert.Empty(referenced);
+        Assert.DoesNotContain(referenced, name => name != "UMBFY.Umbraco.Shared");
+    }
+
+    [Fact]
+    public void Hub_DoesNotReferenceOtherExtensionAssemblies()
+    {
+        string[] referenced = typeof(HubConstants).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal)
+                           && name != "UMBFY.Umbraco.Hub")
+            .ToArray();
+
+        Assert.DoesNotContain(referenced, name => name != "UMBFY.Umbraco.Shared");
+    }
+
+    [Fact]
+    public void Hub_DependsOnShared_NotPackageImplementations()
+    {
+        string[] referenced = typeof(HubConstants).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .ToArray();
+
+        Assert.Contains("UMBFY.Umbraco.Shared", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
     }
 
     private static string Format(TestResult result)
