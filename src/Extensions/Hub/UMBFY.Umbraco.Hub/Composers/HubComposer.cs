@@ -37,6 +37,7 @@ public sealed class HubComposer : IComposer
         builder.Services.TryAddSingleton<IUmbfyFeedbackStore, JsonFileUmbfyFeedbackStore>();
         builder.Services.TryAddSingleton<IUmbfyRatingStore, JsonFileUmbfyRatingStore>();
         builder.Services.TryAddSingleton<FileUmbfyAttachmentStore>();
+        builder.Services.TryAddSingleton<UmbfyEcosystemInstallStore>();
         builder.Services.TryAddSingleton<UmbfyDiagnosticsAggregator>();
         builder.Services.TryAddSingleton<UmbfyFeedbackService>();
         builder.Services.TryAddSingleton<UmbfyRatingService>();
@@ -55,6 +56,8 @@ public sealed class HubComposer : IComposer
         });
 
         builder.Services.AddHttpClient(nameof(HttpUmbfyEcosystemClient));
+        builder.Services.AddHostedService<UmbfyEcosystemRegistrationHostedService>();
+        builder.Services.AddHostedService<UmbfyEcosystemSyncHostedService>();
 
         builder.Services.AddUmbfyPackageDiagnosticsProvider<UmbfyHubDiagnosticsProvider>();
     }

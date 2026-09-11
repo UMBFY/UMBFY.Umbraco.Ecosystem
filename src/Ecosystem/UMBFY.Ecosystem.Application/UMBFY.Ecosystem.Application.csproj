@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>UMBFY.Ecosystem.Application</RootNamespace>
+    <AssemblyName>UMBFY.Ecosystem.Application</AssemblyName>
+    <Description>UMBFY Ecosystem application services and contracts.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\UMBFY.Ecosystem.Domain\UMBFY.Ecosystem.Domain.csproj" />
+    <ProjectReference Include="..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NuGet.Versioning" />
+  </ItemGroup>
+</Project>

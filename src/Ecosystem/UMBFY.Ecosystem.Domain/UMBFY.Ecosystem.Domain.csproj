@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>UMBFY.Ecosystem.Domain</RootNamespace>
+    <AssemblyName>UMBFY.Ecosystem.Domain</AssemblyName>
+    <Description>UMBFY Ecosystem domain entities and rules. No EF or ASP.NET dependencies.</Description>
+  </PropertyGroup>
+</Project>

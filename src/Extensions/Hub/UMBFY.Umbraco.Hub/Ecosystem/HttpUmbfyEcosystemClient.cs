@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -9,12 +10,19 @@ using UMBFY.Umbraco.Shared.Ratings;
 namespace UMBFY.Umbraco.Hub.Ecosystem;
 
 /// <summary>
-/// Optional HTTPS Ecosystem client. Selected only when options.Enabled and BaseUrl is valid https.
-/// Failures return <see cref="UmbfySubmissionMode.RemoteUnavailable"/> without throwing at startup.
+/// HTTPS Ecosystem client. Selected only when options.Enabled and BaseUrl is valid https.
+/// Failures classify permanent 4xx vs transient 408/429/5xx; bounded retries happen in the outbox.
 /// </summary>
 public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
+
     private readonly HttpClient _httpClient;
+    private readonly IOptions<UmbfyEcosystemOptions> _options;
     private readonly ILogger<HttpUmbfyEcosystemClient> _logger;
 
     public HttpUmbfyEcosystemClient(
@@ -23,8 +31,8 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
         ILogger<HttpUmbfyEcosystemClient> logger)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        ArgumentNullException.ThrowIfNull(options);
 
         UmbfyEcosystemOptions value = options.Value;
         int timeoutSeconds = value.TimeoutSeconds <= 0 ? 15 : Math.Min(value.TimeoutSeconds, 60);
@@ -32,23 +40,152 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
 
         if (!string.IsNullOrWhiteSpace(value.BaseUrl)
             && Uri.TryCreate(value.BaseUrl.Trim(), UriKind.Absolute, out Uri? baseUri)
-            && baseUri.Scheme == Uri.UriSchemeHttps)
+            && (baseUri.Scheme == Uri.UriSchemeHttps || baseUri.Scheme == Uri.UriSchemeHttp)
+            && _httpClient.BaseAddress is null)
         {
             _httpClient.BaseAddress = baseUri;
         }
     }
 
+    public async Task<UmbfyInstallationRegistrationResult> RegisterInstallationAsync(
+        UmbfyInstallationRegistrationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_httpClient.BaseAddress is null)
+        {
+            return UmbfyInstallationRegistrationResult.Failed("Remote Ecosystem base URL is not configured.");
+        }
+
+        try
+        {
+            using HttpResponseMessage response = await SendWithRetriesAsync(
+                    () =>
+                    {
+                        HttpRequestMessage message = new(HttpMethod.Post, "api/v1/installations/register")
+                        {
+                            Content = JsonContent.Create(new
+                            {
+                                installationKey = request.InstallationKey,
+                                organizationName = request.OrganizationName,
+                                umbracoVersion = request.UmbracoVersion,
+                                hubVersion = request.HubVersion,
+                                environment = request.Environment ?? "Unknown",
+                                packages = request.Packages.Select(p => new { packageId = p.PackageId, version = p.Version }),
+                            }, options: JsonOptions),
+                        };
+                        return message;
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return UmbfyInstallationRegistrationResult.Failed(
+                    $"Remote Ecosystem returned {(int)response.StatusCode}.");
+            }
+
+            RegisterResponse? body = await response.Content
+                .ReadFromJsonAsync<RegisterResponse>(JsonOptions, cancellationToken)
+                .ConfigureAwait(false);
+            if (body is null
+                || body.InstallationId == Guid.Empty
+                || body.InstallationKey == Guid.Empty
+                || string.IsNullOrWhiteSpace(body.Credential)
+                || body.OrganizationId == Guid.Empty)
+            {
+                return UmbfyInstallationRegistrationResult.Failed("Remote Ecosystem registration response was incomplete.");
+            }
+
+            return UmbfyInstallationRegistrationResult.Ok(
+                body.InstallationId,
+                body.InstallationKey,
+                body.Credential,
+                body.OrganizationId);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested && ex is OperationCanceledException)
+            {
+                throw;
+            }
+
+            _logger.LogWarning(ex, "UMBFY Ecosystem registration failed.");
+            return UmbfyInstallationRegistrationResult.Failed("Remote Ecosystem is unavailable.");
+        }
+    }
+
+    public async Task<UmbfySubmissionResult> HeartbeatAsync(
+        UmbfyInstallationHeartbeatRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        UmbfyEcosystemOptions options = _options.Value;
+        if (options.InstallationId is not { } installationId || installationId == Guid.Empty)
+        {
+            return UmbfySubmissionResult.RemoteRejected("InstallationId is not configured.");
+        }
+
+        return await SendAuthenticatedAsync(
+                HttpMethod.Post,
+                $"api/v1/installations/{installationId}/heartbeat",
+                new
+                {
+                    umbracoVersion = request.UmbracoVersion,
+                    hubVersion = request.HubVersion,
+                    environment = request.Environment,
+                    packages = request.Packages.Select(p => new { packageId = p.PackageId, version = p.Version }),
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public Task<UmbfySubmissionResult> SubmitFeedbackAsync(
         UmbfyFeedbackSubmission submission,
-        CancellationToken cancellationToken = default) =>
-        PostAsync("feedback", submission, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(submission);
+        return SendAuthenticatedAsync(
+            HttpMethod.Post,
+            "api/v1/support/submissions",
+            new
+            {
+                clientSubmissionId = submission.Id,
+                packageId = submission.PackageId,
+                packageVersion = submission.PackageVersion,
+                type = submission.Type.ToString(),
+                title = submission.Title,
+                description = BuildDescription(submission),
+                severity = submission.Severity?.ToString(),
+                diagnosticsIncluded = submission.IncludeDiagnostics,
+                diagnosticsJson = submission.DiagnosticsSnapshotJson,
+            },
+            cancellationToken);
+    }
 
     public Task<UmbfySubmissionResult> SubmitRatingAsync(
         UmbfyPackageRating rating,
-        CancellationToken cancellationToken = default) =>
-        PostAsync("ratings", rating, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rating);
+        string userKeyHash = Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(rating.LocalUserKey))).ToLowerInvariant();
 
-    private async Task<UmbfySubmissionResult> PostAsync<T>(
+        return SendAuthenticatedAsync(
+            HttpMethod.Put,
+            $"api/v1/ratings/{Uri.EscapeDataString(rating.PackageId)}",
+            new
+            {
+                userKeyHash,
+                score = rating.Stars,
+                comment = rating.Comment,
+            },
+            cancellationToken);
+    }
+
+    private async Task<UmbfySubmissionResult> SendAuthenticatedAsync<T>(
+        HttpMethod method,
         string relativePath,
         T payload,
         CancellationToken cancellationToken)
@@ -58,39 +195,43 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
             return UmbfySubmissionResult.RemoteUnavailable("Remote Ecosystem base URL is not configured.");
         }
 
+        UmbfyEcosystemOptions options = _options.Value;
+        if (options.InstallationKey is not { } key
+            || key == Guid.Empty
+            || string.IsNullOrWhiteSpace(options.Credential))
+        {
+            return UmbfySubmissionResult.RemoteRejected("Installation credentials are not configured.");
+        }
+
         try
         {
-            using HttpResponseMessage response = await _httpClient
-                .PostAsJsonAsync(relativePath, payload, cancellationToken)
+            using HttpResponseMessage response = await SendWithRetriesAsync(
+                    () =>
+                    {
+                        HttpRequestMessage message = new(method, relativePath)
+                        {
+                            Content = JsonContent.Create(payload, options: JsonOptions),
+                        };
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Key", key.ToString("D"));
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Credential", options.Credential);
+                        return message;
+                    },
+                    cancellationToken)
                 .ConfigureAwait(false);
 
-            if (!response.IsSuccessStatusCode)
+            if (response.IsSuccessStatusCode)
             {
-                return UmbfySubmissionResult.RemoteUnavailable(
-                    $"Remote Ecosystem returned {(int)response.StatusCode}.");
+                string? remoteReference = await TryReadIdAsync(response, cancellationToken).ConfigureAwait(false);
+                return UmbfySubmissionResult.RemoteSubmitted(remoteReference);
             }
 
-            string? remoteReference = null;
-            try
+            int code = (int)response.StatusCode;
+            if (IsTransient(response.StatusCode))
             {
-                await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                using JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken)
-                    .ConfigureAwait(false);
-                if (document.RootElement.TryGetProperty("id", out JsonElement idElement))
-                {
-                    remoteReference = idElement.ToString();
-                }
-                else if (document.RootElement.TryGetProperty("reference", out JsonElement referenceElement))
-                {
-                    remoteReference = referenceElement.ToString();
-                }
-            }
-            catch (JsonException)
-            {
-                // Body is optional; local persist already succeeded.
+                return UmbfySubmissionResult.RemoteUnavailable($"Remote Ecosystem returned {code}.");
             }
 
-            return UmbfySubmissionResult.RemoteSubmitted(remoteReference);
+            return UmbfySubmissionResult.RemoteRejected($"Remote Ecosystem rejected request with {code}.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
@@ -102,6 +243,79 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
             _logger.LogWarning(ex, "UMBFY Ecosystem remote submission failed.");
             return UmbfySubmissionResult.RemoteUnavailable("Remote Ecosystem is unavailable.");
         }
+    }
+
+    private async Task<HttpResponseMessage> SendWithRetriesAsync(
+        Func<HttpRequestMessage> createRequest,
+        CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 3;
+        HttpResponseMessage? last = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            last?.Dispose();
+            using HttpRequestMessage request = createRequest();
+            last = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (last.IsSuccessStatusCode || !IsTransient(last.StatusCode) || attempt == maxAttempts)
+            {
+                return last;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), cancellationToken).ConfigureAwait(false);
+        }
+
+        return last!;
+    }
+
+    private static bool IsTransient(HttpStatusCode statusCode) =>
+        statusCode is HttpStatusCode.RequestTimeout
+            or HttpStatusCode.TooManyRequests
+            || (int)statusCode >= 500;
+
+    private static async Task<string?> TryReadIdAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (document.RootElement.TryGetProperty("id", out JsonElement idElement))
+            {
+                return idElement.ToString();
+            }
+
+            if (document.RootElement.TryGetProperty("reference", out JsonElement referenceElement))
+            {
+                return referenceElement.ToString();
+            }
+        }
+        catch (JsonException)
+        {
+            // Body is optional.
+        }
+
+        return null;
+    }
+
+    private static string BuildDescription(UmbfyFeedbackSubmission submission)
+    {
+        var parts = new List<string> { submission.Description };
+        if (!string.IsNullOrWhiteSpace(submission.StepsToReproduce))
+        {
+            parts.Add("Steps: " + submission.StepsToReproduce);
+        }
+
+        if (!string.IsNullOrWhiteSpace(submission.ExpectedBehavior))
+        {
+            parts.Add("Expected: " + submission.ExpectedBehavior);
+        }
+
+        if (!string.IsNullOrWhiteSpace(submission.ActualBehavior))
+        {
+            parts.Add("Actual: " + submission.ActualBehavior);
+        }
+
+        return string.Join("\n\n", parts);
     }
 
     public static bool IsEnabled(UmbfyEcosystemOptions options)
@@ -120,5 +334,16 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
         return Uri.TryCreate(options.BaseUrl.Trim(), UriKind.Absolute, out Uri? uri)
             && uri.Scheme == Uri.UriSchemeHttps
             && string.IsNullOrEmpty(uri.UserInfo);
+    }
+
+    private sealed class RegisterResponse
+    {
+        public Guid InstallationId { get; set; }
+
+        public Guid InstallationKey { get; set; }
+
+        public string? Credential { get; set; }
+
+        public Guid OrganizationId { get; set; }
     }
 }

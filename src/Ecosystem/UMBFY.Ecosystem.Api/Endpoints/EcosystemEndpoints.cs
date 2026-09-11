@@ -1,0 +1,296 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using UMBFY.Ecosystem.Api.Auth;
+using UMBFY.Ecosystem.Api.Models;
+using UMBFY.Ecosystem.Application.Abstractions;
+using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Domain.Entities;
+using UMBFY.Ecosystem.Infrastructure.Options;
+
+namespace UMBFY.Ecosystem.Api.Endpoints;
+
+public static class EcosystemEndpoints
+{
+    public static IEndpointRouteBuilder MapEcosystemEndpoints(this IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder v1 = app.MapGroup("/api/v1").RequireRateLimiting("api");
+
+        v1.MapPost("/installations/register", RegisterAsync);
+        v1.MapPost("/installations/{id:guid}/heartbeat", HeartbeatAsync);
+        v1.MapGet("/packages", ListPackagesAsync);
+        v1.MapGet("/packages/{packageId}", GetPackageAsync);
+        v1.MapPost("/support/submissions", CreateSupportAsync);
+        v1.MapGet("/support/submissions/{id:guid}", GetSupportAsync);
+        v1.MapPut("/ratings/{packageId}", UpsertRatingAsync);
+        v1.MapGet("/ratings/{packageId}", GetRatingAsync);
+        v1.MapGet("/ratings/{packageId}/aggregate", GetRatingAggregateAsync);
+
+        app.Map("/api/admin/v1/{**catchAll}", AdminDenied);
+
+        return app;
+    }
+
+    private static IResult AdminDenied() =>
+        Results.Json(new { error = "Admin endpoints are not available." }, statusCode: StatusCodes.Status401Unauthorized);
+
+    private static async Task<IResult> RegisterAsync(
+        RegisterInstallationBody body,
+        IInstallationService installations,
+        IOptions<EcosystemDbOptions> options,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        string? bootstrap = options.Value.BootstrapToken;
+        if (!string.IsNullOrWhiteSpace(bootstrap))
+        {
+            if (!httpContext.Request.Headers.TryGetValue(InstallationAuthDefaults.BootstrapTokenHeader, out var provided)
+                || !string.Equals(provided.ToString(), bootstrap, StringComparison.Ordinal))
+            {
+                return Results.Unauthorized();
+            }
+        }
+
+        var request = new InstallationRegistrationRequest
+        {
+            InstallationKey = body.InstallationKey,
+            OrganizationName = body.OrganizationName,
+            UmbracoVersion = body.UmbracoVersion,
+            HubVersion = body.HubVersion,
+            Environment = body.Environment,
+            Packages = (body.Packages ?? [])
+                .Where(p => !string.IsNullOrWhiteSpace(p.PackageId) && !string.IsNullOrWhiteSpace(p.Version))
+                .Select(p => new InstallationPackageDto
+                {
+                    PackageId = p.PackageId!,
+                    Version = p.Version!,
+                })
+                .ToArray(),
+        };
+
+        InstallationRegistrationResult result = await installations
+            .RegisterAsync(request, cancellationToken)
+            .ConfigureAwait(false);
+
+        return Results.Ok(new
+        {
+            installationId = result.InstallationId,
+            installationKey = result.InstallationKey,
+            credential = result.Credential,
+            organizationId = result.OrganizationId,
+        });
+    }
+
+    private static async Task<IResult> HeartbeatAsync(
+        Guid id,
+        HeartbeatBody body,
+        IInstallationService installations,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Guid authenticatedId = httpContext.GetInstallationId();
+        if (authenticatedId != id)
+        {
+            return Results.Json(new { error = "Installation mismatch." }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        await installations.HeartbeatAsync(
+            id,
+            new InstallationHeartbeatRequest
+            {
+                UmbracoVersion = body.UmbracoVersion,
+                HubVersion = body.HubVersion,
+                Environment = body.Environment,
+                Packages = (body.Packages ?? [])
+                    .Where(p => !string.IsNullOrWhiteSpace(p.PackageId) && !string.IsNullOrWhiteSpace(p.Version))
+                    .Select(p => new InstallationPackageDto
+                    {
+                        PackageId = p.PackageId!,
+                        Version = p.Version!,
+                    })
+                    .ToArray(),
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ListPackagesAsync(
+        IPackageCatalogService catalog,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<CatalogPackage> packages = await catalog.ListAsync(cancellationToken).ConfigureAwait(false);
+        return Results.Ok(packages.Select(MapPackage));
+    }
+
+    private static async Task<IResult> GetPackageAsync(
+        string packageId,
+        IPackageCatalogService catalog,
+        CancellationToken cancellationToken)
+    {
+        CatalogPackage? package = await catalog.GetAsync(packageId, cancellationToken).ConfigureAwait(false);
+        return package is null ? Results.NotFound() : Results.Ok(MapPackage(package));
+    }
+
+    private static async Task<IResult> CreateSupportAsync(
+        SupportSubmissionBody body,
+        ISupportSubmissionService support,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (body.ClientSubmissionId == Guid.Empty
+            || string.IsNullOrWhiteSpace(body.Title)
+            || string.IsNullOrWhiteSpace(body.Description))
+        {
+            return Results.BadRequest(new { error = "clientSubmissionId, title, and description are required." });
+        }
+
+        Guid installationId = httpContext.GetInstallationId();
+        SupportSubmission submission = await support.CreateAsync(
+            installationId,
+            new SupportSubmissionCreateRequest
+            {
+                ClientSubmissionId = body.ClientSubmissionId,
+                PackageId = body.PackageId,
+                PackageVersion = body.PackageVersion,
+                Type = body.Type,
+                Title = body.Title,
+                Description = body.Description,
+                Severity = body.Severity,
+                DiagnosticsIncluded = body.DiagnosticsIncluded,
+                DiagnosticsJson = body.DiagnosticsJson,
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        return Results.Ok(new
+        {
+            id = submission.Id,
+            clientSubmissionId = submission.ClientSubmissionId,
+            status = submission.Status.ToString(),
+            createdUtc = submission.CreatedUtc,
+        });
+    }
+
+    private static async Task<IResult> GetSupportAsync(
+        Guid id,
+        ISupportSubmissionService support,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        SupportSubmission? submission = await support.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (submission is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (submission.InstallationId != httpContext.GetInstallationId())
+        {
+            return Results.Json(new { error = "Submission belongs to another installation." }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        return Results.Ok(new
+        {
+            id = submission.Id,
+            clientSubmissionId = submission.ClientSubmissionId,
+            packageId = submission.PackageId,
+            type = submission.Type.ToString(),
+            title = submission.Title,
+            description = submission.Description,
+            status = submission.Status.ToString(),
+            createdUtc = submission.CreatedUtc,
+            updatedUtc = submission.UpdatedUtc,
+        });
+    }
+
+    private static async Task<IResult> UpsertRatingAsync(
+        string packageId,
+        RatingBody body,
+        IRatingService ratings,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.UserKeyHash) || body.Score is < 1 or > 5)
+        {
+            return Results.BadRequest(new { error = "userKeyHash and score (1-5) are required." });
+        }
+
+        Rating rating = await ratings.UpsertAsync(
+            httpContext.GetInstallationId(),
+            packageId,
+            new RatingUpsertRequest
+            {
+                UserKeyHash = body.UserKeyHash,
+                Score = body.Score,
+                Comment = body.Comment,
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        return Results.Ok(new
+        {
+            id = rating.Id,
+            packageId = rating.PackageId,
+            score = rating.Score,
+            comment = rating.Comment,
+            updatedUtc = rating.UpdatedUtc,
+        });
+    }
+
+    private static async Task<IResult> GetRatingAsync(
+        string packageId,
+        [FromQuery] string userKeyHash,
+        IRatingService ratings,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(userKeyHash))
+        {
+            return Results.BadRequest(new { error = "userKeyHash is required." });
+        }
+
+        Rating? rating = await ratings
+            .GetAsync(httpContext.GetInstallationId(), packageId, userKeyHash, cancellationToken)
+            .ConfigureAwait(false);
+        return rating is null
+            ? Results.NotFound()
+            : Results.Ok(new
+            {
+                id = rating.Id,
+                packageId = rating.PackageId,
+                score = rating.Score,
+                comment = rating.Comment,
+                updatedUtc = rating.UpdatedUtc,
+            });
+    }
+
+    private static async Task<IResult> GetRatingAggregateAsync(
+        string packageId,
+        IRatingService ratings,
+        CancellationToken cancellationToken)
+    {
+        RatingAggregate aggregate = await ratings.GetAggregateAsync(packageId, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new
+        {
+            packageId = aggregate.PackageId,
+            count = aggregate.Count,
+            averageScore = aggregate.AverageScore,
+            distribution = new
+            {
+                score1 = aggregate.Distribution.ElementAtOrDefault(1),
+                score2 = aggregate.Distribution.ElementAtOrDefault(2),
+                score3 = aggregate.Distribution.ElementAtOrDefault(3),
+                score4 = aggregate.Distribution.ElementAtOrDefault(4),
+                score5 = aggregate.Distribution.ElementAtOrDefault(5),
+            },
+        });
+    }
+
+    private static object MapPackage(CatalogPackage package) => new
+    {
+        packageId = package.PackageId,
+        name = package.Name,
+        description = package.Description,
+        latestStableVersion = package.LatestStableVersion,
+        documentationUrl = package.DocumentationUrl,
+        status = package.Status.ToString(),
+        supportedUmbracoVersions = package.SupportedUmbracoVersions,
+    };
+}

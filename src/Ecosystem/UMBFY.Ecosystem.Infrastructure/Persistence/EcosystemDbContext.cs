@@ -1,0 +1,38 @@
+using Microsoft.EntityFrameworkCore;
+using UMBFY.Ecosystem.Domain.Entities;
+
+namespace UMBFY.Ecosystem.Infrastructure.Persistence;
+
+public sealed class EcosystemDbContext : DbContext
+{
+    public EcosystemDbContext(DbContextOptions<EcosystemDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Organization> Organizations => Set<Organization>();
+
+    public DbSet<Installation> Installations => Set<Installation>();
+
+    public DbSet<InstallationPackage> InstallationPackages => Set<InstallationPackage>();
+
+    public DbSet<CatalogPackage> CatalogPackages => Set<CatalogPackage>();
+
+    public DbSet<SupportSubmission> SupportSubmissions => Set<SupportSubmission>();
+
+    public DbSet<SupportAttachment> SupportAttachments => Set<SupportAttachment>();
+
+    public DbSet<Rating> Ratings => Set<Rating>();
+
+    public DbSet<Product> Products => Set<Product>();
+
+    public DbSet<License> Licenses => Set<License>();
+
+    public DbSet<Entitlement> Entitlements => Set<Entitlement>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
+}
