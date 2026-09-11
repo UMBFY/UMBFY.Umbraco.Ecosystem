@@ -27,6 +27,18 @@ public sealed class DevelopmentEmailSender : IEmailSender
             message.Subject,
             message.PlainTextBody?.Length ?? 0);
         LastMessage = message;
+        try
+        {
+            // Local/dev convenience for manual verification flows; never used in production provider.
+            File.WriteAllText(
+                Path.Combine(Path.GetTempPath(), "umbfy-dev-email-last.txt"),
+                $"To: {message.To}\nSubject: {message.Subject}\n\n{message.PlainTextBody}");
+        }
+        catch
+        {
+            // best effort
+        }
+
         return Task.CompletedTask;
     }
 
