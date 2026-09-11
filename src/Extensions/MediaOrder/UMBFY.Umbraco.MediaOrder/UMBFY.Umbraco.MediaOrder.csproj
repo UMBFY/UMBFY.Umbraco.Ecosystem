@@ -31,11 +31,8 @@
   </ItemGroup>
 
   <ItemGroup>
-<<<<<<< HEAD
-    <InternalsVisibleTo Include="UMBFY.Umbraco.MediaOrder.Tests" />
-=======
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
->>>>>>> 47b09ea (feat: add UMBFY Hub foundation with shared package registry)
+    <InternalsVisibleTo Include="UMBFY.Umbraco.MediaOrder.Tests" />
   </ItemGroup>
 
   <ItemGroup>
