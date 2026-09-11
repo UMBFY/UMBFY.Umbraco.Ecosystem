@@ -13,28 +13,31 @@
     {
         <div class="state-panel state-error" role="alert" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
             <p style="margin:0;">@Model.ErrorMessage</p>
+            @if (Model.ErrorCode == "EmailVerificationRequired")
+            {
+                <p style="margin:0.65rem 0 0;">
+                    <a asp-page="/Account/VerifyEmail" asp-route-email="@Model.Input.Email">Resend verification email</a>
+                </p>
+            }
         </div>
     }
 
     <form method="post" class="form-grid">
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
         <div class="form-field">
-            <label asp-for="Input.Email"></label>
-            <input asp-for="Input.Email" class="form-control" autocomplete="username" />
-            <span asp-validation-for="Input.Email" class="field-error"></span>
+            <label for="Input_Email">Email</label>
+            <input id="Input_Email" name="Input.Email" type="email" class="form-control" autocomplete="username" maxlength="320" value="@Model.Input.Email" />
         </div>
         <div class="form-field">
-            <label asp-for="Input.Password"></label>
-            <input asp-for="Input.Password" class="form-control" autocomplete="current-password" />
-            <span asp-validation-for="Input.Password" class="field-error"></span>
+            <label for="Input_Password">Password</label>
+            <input id="Input_Password" name="Input.Password" type="password" class="form-control" autocomplete="current-password" maxlength="128" />
         </div>
         <button type="submit" class="btn btn-primary">Sign in</button>
     </form>
 
     <p class="auth-footer muted">
+        <a asp-page="/Account/ForgotPassword">Forgot password?</a>
+        |
         New here? <a asp-page="/Account/Register">Create an account</a>
     </p>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}

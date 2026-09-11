@@ -13,6 +13,21 @@ public sealed class AuthResponseDto
     public DateTimeOffset ExpiresUtc { get; init; }
 
     public Guid DefaultOrganizationId { get; init; }
+
+    public string RefreshToken { get; init; } = string.Empty;
+
+    public Guid SessionId { get; init; }
+}
+
+public sealed class RegisterResponseDto
+{
+    public Guid UserId { get; init; }
+
+    public string Email { get; init; } = string.Empty;
+
+    public string Status { get; init; } = string.Empty;
+
+    public bool VerificationRequired { get; init; }
 }
 
 public sealed class PortalUserDto
@@ -25,9 +40,30 @@ public sealed class PortalUserDto
 
     public string Status { get; init; } = string.Empty;
 
+    public bool EmailVerified { get; init; }
+
+    public DateTimeOffset? EmailVerifiedUtc { get; init; }
+
+    public DateTimeOffset? PasswordChangedUtc { get; init; }
+
     public DateTimeOffset CreatedUtc { get; init; }
 
     public DateTimeOffset? LastLoginUtc { get; init; }
+}
+
+public sealed class PortalAuthSessionDto
+{
+    public Guid Id { get; init; }
+
+    public DateTimeOffset CreatedUtc { get; init; }
+
+    public DateTimeOffset ExpiresUtc { get; init; }
+
+    public DateTimeOffset? LastSeenUtc { get; init; }
+
+    public string? UserAgent { get; init; }
+
+    public bool IsCurrent { get; init; }
 }
 
 public sealed class PortalOrganizationDto

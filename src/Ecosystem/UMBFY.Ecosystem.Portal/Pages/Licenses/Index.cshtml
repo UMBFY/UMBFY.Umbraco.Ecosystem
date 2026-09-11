@@ -14,7 +14,7 @@
 
 @if (Model.HasError)
 {
-    <partial name="_ErrorState" model="Model.ErrorMessage" />
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
 }
 else
 {
@@ -28,7 +28,10 @@ else
 
     @if (Model.Licenses.Count == 0)
     {
-        <partial name="_EmptyState" model='("No licenses", "No licenses match this filter for your organization.")' />
+        <div class="state-panel state-empty">
+        <h2>No licenses</h2>
+        <p>No licenses match this filter for your organization.</p>
+    </div>
     }
     else
     {
@@ -48,10 +51,10 @@ else
                     {
                         <tr>
                             <td>@(license.ProductName ?? license.ProductId.ToString("D"))</td>
-                            <td>@(license.ProductSku ?? "—")</td>
-                            <td><partial name="_StatusBadge" model="license.HumanStatus" /></td>
-                            <td>@(license.ValidFromUtc?.ToString("u") ?? "—")</td>
-                            <td>@(license.ValidToUtc?.ToString("u") ?? "—")</td>
+                            <td>@(license.ProductSku ?? "-")</td>
+                            <td>@await Html.PartialAsync("_StatusBadge", license.HumanStatus)</td>
+                            <td>@(license.ValidFromUtc?.ToString("u") ?? "-")</td>
+                            <td>@(license.ValidToUtc?.ToString("u") ?? "-")</td>
                         </tr>
                     }
                 </tbody>
@@ -63,12 +66,12 @@ else
             {
                 <div class="license-card">
                     <div class="item-title">@(license.ProductName ?? license.ProductId.ToString("D"))</div>
-                    <div class="item-meta">SKU: @(license.ProductSku ?? "—")</div>
+                    <div class="item-meta">SKU: @(license.ProductSku ?? "-")</div>
                     <div style="margin:0.65rem 0;">
-                        <partial name="_StatusBadge" model="license.HumanStatus" />
+                        <div>@await Html.PartialAsync("_StatusBadge", license.HumanStatus)</div>
                     </div>
                     <div class="item-meta">
-                        @((license.ValidFromUtc?.ToString("u") ?? "—")) → @((license.ValidToUtc?.ToString("u") ?? "—"))
+                        @((license.ValidFromUtc?.ToString("u") ?? "-")) → @((license.ValidToUtc?.ToString("u") ?? "-"))
                     </div>
                 </div>
             }

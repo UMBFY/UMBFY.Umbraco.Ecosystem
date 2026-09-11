@@ -8,7 +8,10 @@
         <p class="lede">Tell us what you need. Submissions stay scoped to your organization.</p>
     </div>
 </section>
-@if (Model.HasError) { <partial name="_ErrorState" model="Model.ErrorMessage" /> }
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
 <form method="post" class="form-panel">
     <div class="form-field">
         <label asp-for="Input.Type"></label>

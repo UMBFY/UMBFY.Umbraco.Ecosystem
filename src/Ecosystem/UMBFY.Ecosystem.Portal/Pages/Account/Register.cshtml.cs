@@ -3,8 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using UMBFY.Ecosystem.Portal.Clients;
-using UMBFY.Ecosystem.Portal.Models;
-using UMBFY.Ecosystem.Portal.Security;
 
 namespace UMBFY.Ecosystem.Portal.Pages.Account;
 
@@ -12,12 +10,10 @@ namespace UMBFY.Ecosystem.Portal.Pages.Account;
 public class RegisterModel : PageModel
 {
     private readonly IAccountClient _accounts;
-    private readonly PortalSession _session;
 
-    public RegisterModel(IAccountClient accounts, PortalSession session)
+    public RegisterModel(IAccountClient accounts)
     {
         _accounts = accounts;
-        _session = session;
     }
 
     [BindProperty]
@@ -44,23 +40,22 @@ public class RegisterModel : PageModel
 
         try
         {
-            AuthResponseDto? auth = await _accounts
+            var result = await _accounts
                 .RegisterAsync(
                     Input.Email,
                     Input.DisplayName,
                     Input.Password,
-                    string.IsNullOrWhiteSpace(Input.OrganizationName) ? null : Input.OrganizationName,
+                    Input.OrganizationName,
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            if (auth is null)
+            if (result is null)
             {
                 ErrorMessage = "Registration failed. Please try again.";
                 return Page();
             }
 
-            await PortalSignIn.SignInAsync(HttpContext, auth, _session).ConfigureAwait(false);
-            return RedirectToPage("/Dashboard/Index");
+            return RedirectToPage("/Account/VerifyEmail", new { email = Input.Email });
         }
         catch (PortalApiException ex)
         {
@@ -78,17 +73,19 @@ public class RegisterModel : PageModel
 
         [Required]
         [EmailAddress]
+        [StringLength(320)]
         [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;
 
         [Required]
         [DataType(DataType.Password)]
-        [StringLength(128, MinimumLength = 8)]
+        [StringLength(128, MinimumLength = 12)]
         [Display(Name = "Password")]
         public string Password { get; set; } = string.Empty;
 
-        [Display(Name = "Organization name (optional)")]
-        [StringLength(160)]
-        public string? OrganizationName { get; set; }
+        [Required]
+        [Display(Name = "Organization name")]
+        [StringLength(160, MinimumLength = 2)]
+        public string OrganizationName { get; set; } = string.Empty;
     }
 }

@@ -5,17 +5,17 @@
 }
 @if (Model.HasError)
 {
-    <partial name="_ErrorState" model="Model.ErrorMessage" />
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
 }
 else
 {
-    <section class="page-header">
+    <div class="page-header">
         <div>
             <p class="eyebrow">Organization</p>
             <h1>Members</h1>
             <p class="lede">People who can manage @(Model.Organization?.Name ?? "this organization").</p>
         </div>
-    </section>
+    </div>
 
     <nav class="subnav" aria-label="Organization sections">
         <a asp-page="/Organization/Index">Overview</a>
@@ -25,7 +25,10 @@ else
 
     @if (Model.Members.Count == 0)
     {
-        <partial name="_EmptyState" model='("No members found", "Membership data could not be loaded.")' />
+        <div class="state-panel state-empty">
+        <h2>No members found</h2>
+        <p>Membership data could not be loaded.</p>
+    </div>
     }
     else
     {
@@ -35,7 +38,7 @@ else
                 <article class="soft-card">
                     <h3>@member.DisplayName</h3>
                     <p class="muted">@member.Email</p>
-                    <partial name="_StatusBadge" model="member.Role" />
+                    <div>@await Html.PartialAsync("_StatusBadge", member.Role)</div>
                 </article>
             }
         </div>

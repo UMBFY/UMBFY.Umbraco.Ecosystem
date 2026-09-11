@@ -1,22 +1,29 @@
 @page "/support"
 @model UMBFY.Ecosystem.Portal.Pages.Support.IndexModel
-@{ ViewData["Title"] = "Support"; }
-<section class="page-header">
+@{ ViewData["Title"] = "Support";
+ }
+<div class="page-header">
     <div>
         <p class="eyebrow">Help</p>
         <h1>Support</h1>
         <p class="lede">Report issues, request features, and track submissions for this organization.</p>
     </div>
-</section>
+</div>
 <div class="action-row">
     <a class="btn btn-primary" asp-page="/Support/New" asp-route-type="Bug">Report an issue</a>
     <a class="btn btn-secondary" asp-page="/Support/New" asp-route-type="FeatureRequest">Request a feature</a>
     <a class="btn btn-secondary" asp-page="/Support/New" asp-route-type="GeneralFeedback">Send feedback</a>
 </div>
-@if (Model.HasError) { <partial name="_ErrorState" model="Model.ErrorMessage" /> }
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
 else if (Model.Submissions.Count == 0)
 {
-    <partial name="_EmptyState" model='("No support submissions yet", "Use the actions above when you need help from UMBFY.")' />
+    <div class="state-panel state-empty">
+        <h2>No support submissions yet</h2>
+        <p>Use the actions above when you need help from UMBFY.</p>
+    </div>
 }
 else
 {
@@ -37,10 +44,10 @@ else
             {
                 <tr>
                     <td><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></td>
-                    <td>@(s.PackageId ?? "—")</td>
-                    <td>@(s.InstallationId?.ToString("D")[..8] ?? "—")</td>
+                    <td>@(s.PackageId ?? "-")</td>
+                    <td>@(s.InstallationId?.ToString("D")[..8] ?? "-")</td>
                     <td>@s.Type</td>
-                    <td><partial name="_StatusBadge" model="@PortalDisplay.SupportStatusLabel(s.Status)" /></td>
+                    <td>@await Html.PartialAsync("_StatusBadge", @PortalDisplay.SupportStatusLabel(s.Status))</td>
                     <td>@PortalDisplay.RelativeTime(s.UpdatedUtc)</td>
                 </tr>
             }
@@ -52,8 +59,8 @@ else
     {
         <article class="soft-card">
             <h3><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></h3>
-            <p class="muted">@s.Type · @(s.PackageId ?? "General")</p>
-            <partial name="_StatusBadge" model="@PortalDisplay.SupportStatusLabel(s.Status)" />
+            <p class="muted">@s.Type | @(s.PackageId ?? "General")</p>
+            <div>@await Html.PartialAsync("_StatusBadge", @PortalDisplay.SupportStatusLabel(s.Status))</div>
         </article>
     }
     </div>
