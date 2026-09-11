@@ -386,7 +386,12 @@ public sealed class PortalApiTests : IClassFixture<PortalApiFactory>
     public async Task Portal_Suspended_And_Disabled_Cannot_Login()
     {
         HttpClient client = _factory.CreateClient();
-        await RegisterAndVerifyAsync(client, "suspend@example.com", "Suspend", "Suspend Org", "Password12345!");
+        AuthDto auth = await RegisterVerifyLoginAsync(
+            client,
+            "suspend@example.com",
+            "Suspend",
+            "Suspend Org",
+            "Password12345!");
 
         using (IServiceScope scope = _factory.Services.CreateScope())
         {
@@ -396,10 +401,18 @@ public sealed class PortalApiTests : IClassFixture<PortalApiFactory>
             await db.SaveChangesAsync();
         }
 
+        using var suspendedClient = _factory.CreateClient();
+        suspendedClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        using HttpResponseMessage meSuspended = await suspendedClient.GetAsync("/api/portal/v1/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, meSuspended.StatusCode);
+
         using HttpResponseMessage suspended = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/login",
             new { email = "suspend@example.com", password = "Password12345!" });
-        Assert.Equal(HttpStatusCode.Forbidden, suspended.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, suspended.StatusCode);
+        string suspendedBody = await suspended.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Suspended", suspendedBody, StringComparison.OrdinalIgnoreCase);
 
         using (IServiceScope scope = _factory.Services.CreateScope())
         {
@@ -412,7 +425,12 @@ public sealed class PortalApiTests : IClassFixture<PortalApiFactory>
         using HttpResponseMessage disabled = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/login",
             new { email = "suspend@example.com", password = "Password12345!" });
-        Assert.Equal(HttpStatusCode.Forbidden, disabled.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, disabled.StatusCode);
+        string disabledBody = await disabled.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Disabled", disabledBody, StringComparison.OrdinalIgnoreCase);
+
+        using HttpResponseMessage meDisabled = await suspendedClient.GetAsync("/api/portal/v1/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, meDisabled.StatusCode);
     }
 
     private async Task<AuthDto> RegisterVerifyLoginAsync(

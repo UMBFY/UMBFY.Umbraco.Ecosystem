@@ -1,11 +1,15 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using UMBFY.Ecosystem.Domain.Security;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 using UMBFY.Ecosystem.Infrastructure.Services;
 
 namespace UMBFY.Ecosystem.Api.Auth;
 
-/// <summary>Rejects portal JWTs whose security stamp no longer matches the user.</summary>
+/// <summary>
+/// Rejects portal JWTs when the security stamp no longer matches or the account
+/// may no longer authenticate (suspended, disabled, locked, pending).
+/// </summary>
 public sealed class PortalSecurityStampMiddleware
 {
     private readonly RequestDelegate _next;
@@ -28,16 +32,18 @@ public sealed class PortalSecurityStampMiddleware
                 return;
             }
 
-            string? current = await db.PortalUsers
+            var user = await db.PortalUsers
                 .AsNoTracking()
                 .Where(x => x.Id == userId)
-                .Select(x => x.SecurityStamp)
+                .Select(x => new { x.SecurityStamp, x.Status, x.LockoutEndUtc })
                 .FirstOrDefaultAsync(context.RequestAborted)
                 .ConfigureAwait(false);
 
-            if (current is null
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            if (user is null
                 || string.IsNullOrWhiteSpace(stamp)
-                || !string.Equals(stamp, current, StringComparison.Ordinal))
+                || !string.Equals(stamp, user.SecurityStamp, StringComparison.Ordinal)
+                || !PortalAccountRules.MayAuthenticate(user.Status, user.LockoutEndUtc, now))
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 await context.Response.WriteAsJsonAsync(new { error = "Session is no longer valid." })

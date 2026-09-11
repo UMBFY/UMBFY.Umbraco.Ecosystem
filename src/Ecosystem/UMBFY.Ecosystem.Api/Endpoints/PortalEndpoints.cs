@@ -117,10 +117,7 @@ public static class PortalEndpoints
                 Results.Json(new { error = "Email verification required.", code = "EmailVerificationRequired" }, statusCode: StatusCodes.Status403Forbidden),
             PortalLoginFailureReason.Locked =>
                 Results.Json(new { error = "Account temporarily locked.", code = "Locked" }, statusCode: StatusCodes.Status403Forbidden),
-            PortalLoginFailureReason.Suspended =>
-                Results.Json(new { error = "Account suspended.", code = "Suspended" }, statusCode: StatusCodes.Status403Forbidden),
-            PortalLoginFailureReason.Disabled =>
-                Results.Json(new { error = "Account disabled.", code = "Disabled" }, statusCode: StatusCodes.Status403Forbidden),
+            // Suspended/Disabled map to InvalidCredentials for enumeration safety.
             _ => Results.Json(new { error = "Invalid email or password." }, statusCode: StatusCodes.Status401Unauthorized),
         };
     }

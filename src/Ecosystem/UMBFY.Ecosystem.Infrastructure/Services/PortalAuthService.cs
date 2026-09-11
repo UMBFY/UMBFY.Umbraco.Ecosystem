@@ -168,41 +168,59 @@ public sealed class PortalAuthService : IPortalAuthService
             return PortalLoginOutcome.Fail(PortalLoginFailureReason.InvalidCredentials);
         }
 
-        if (user.Status == PortalUserStatus.PendingVerification)
+        bool passwordValid = _hasher.Verify(request.Password, user.PasswordHash, user.PasswordSalt);
+        if (!passwordValid)
         {
-            if (!_hasher.Verify(request.Password, user.PasswordHash, user.PasswordSalt))
+            // Do not disclose Suspended/Disabled/Pending via wrong-password responses.
+            if (user.Status is not (PortalUserStatus.Suspended or PortalUserStatus.Disabled))
             {
                 await RegisterFailedLoginAsync(user, request.IpAddress, cancellationToken).ConfigureAwait(false);
-                return PortalLoginOutcome.Fail(PortalLoginFailureReason.InvalidCredentials);
+                if (user.IsLockedOut(DateTimeOffset.UtcNow) || user.Status == PortalUserStatus.Locked)
+                {
+                    return PortalLoginOutcome.Fail(PortalLoginFailureReason.Locked);
+                }
+            }
+            else
+            {
+                await _audit.WriteAsync(
+                    new SecurityAuditEvent
+                    {
+                        Category = SecurityAuditCategories.LoginFailed,
+                        UserId = user.Id,
+                        Email = user.Email,
+                        Detail = "InvalidCredentials",
+                        IpAddress = request.IpAddress,
+                    },
+                    cancellationToken).ConfigureAwait(false);
             }
 
+            return PortalLoginOutcome.Fail(PortalLoginFailureReason.InvalidCredentials);
+        }
+
+        // Correct password: explicit pending verification; suspended/disabled stay generic.
+        if (user.Status == PortalUserStatus.PendingVerification)
+        {
             return PortalLoginOutcome.Fail(PortalLoginFailureReason.EmailVerificationRequired);
         }
 
-        if (user.Status == PortalUserStatus.Suspended)
+        if (user.Status is PortalUserStatus.Suspended or PortalUserStatus.Disabled)
         {
-            return PortalLoginOutcome.Fail(PortalLoginFailureReason.Suspended);
-        }
-
-        if (user.Status == PortalUserStatus.Disabled)
-        {
-            return PortalLoginOutcome.Fail(PortalLoginFailureReason.Disabled);
+            await _audit.WriteAsync(
+                new SecurityAuditEvent
+                {
+                    Category = SecurityAuditCategories.LoginFailed,
+                    UserId = user.Id,
+                    Email = user.Email,
+                    Detail = user.Status.ToString(),
+                    IpAddress = request.IpAddress,
+                },
+                cancellationToken).ConfigureAwait(false);
+            return PortalLoginOutcome.Fail(PortalLoginFailureReason.InvalidCredentials);
         }
 
         if (user.IsLockedOut(now))
         {
             return PortalLoginOutcome.Fail(PortalLoginFailureReason.Locked);
-        }
-
-        if (!_hasher.Verify(request.Password, user.PasswordHash, user.PasswordSalt))
-        {
-            await RegisterFailedLoginAsync(user, request.IpAddress, cancellationToken).ConfigureAwait(false);
-            if (user.IsLockedOut(DateTimeOffset.UtcNow) || user.Status == PortalUserStatus.Locked)
-            {
-                return PortalLoginOutcome.Fail(PortalLoginFailureReason.Locked);
-            }
-
-            return PortalLoginOutcome.Fail(PortalLoginFailureReason.InvalidCredentials);
         }
 
         if (!PortalAccountRules.MayAuthenticate(user.Status, user.LockoutEndUtc, now))
