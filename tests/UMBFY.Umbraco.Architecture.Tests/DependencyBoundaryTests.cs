@@ -5,6 +5,7 @@ using UMBFY.Umbraco.Core;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
+using UMBFY.Umbraco.Web;
 using Xunit;
 
 namespace UMBFY.Umbraco.Architecture.Tests;
@@ -78,7 +79,7 @@ public sealed class DependencyBoundaryTests
     [Fact]
     public void Web_ReferencesCoreSharedAndExtensions()
     {
-        string[] referenced = typeof(Program).Assembly.GetReferencedAssemblies()
+        string[] referenced = typeof(ValidationHostMarker).Assembly.GetReferencedAssemblies()
             .Select(name => name.Name)
             .Where(name => name is not null)
             .Select(name => name!)

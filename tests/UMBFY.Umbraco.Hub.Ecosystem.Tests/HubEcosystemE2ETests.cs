@@ -2,13 +2,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
-using UMBFY.Umbraco.Hub.Ecosystem;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.Hub.Persistence;
 using UMBFY.Umbraco.Hub.Services;
@@ -28,10 +28,10 @@ public sealed class HubEcosystemE2EFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.ConfigureServices(services =>
+        builder.ConfigureTestServices(services =>
         {
             services.RemoveAll(typeof(DbContextOptions<EcosystemDbContext>));
-            services.RemoveAll(typeof(DbContextOptions));
+            services.RemoveAll(typeof(EcosystemDbContext));
             services.AddDbContext<EcosystemDbContext>(options =>
                 options.UseSqlite($"Data Source={_dbPath}"));
         });
@@ -138,11 +138,12 @@ public sealed class HubEcosystemE2ETests : IClassFixture<HubEcosystemE2EFactory>
             PackageId = HubConstants.PackageId,
             Title = "E2E bug",
             Description = "End-to-end remote sync",
+            StepsToReproduce = "1. Submit feedback\n2. Observe remote id",
             Severity = UmbfyFeedbackSeverity.Medium,
             LocalUserKey = "user-1",
         });
 
-        Assert.True(result.IsValid);
+        Assert.True(result.IsValid, string.Join("; ", result.Errors));
         Assert.NotNull(result.Submission);
         Assert.Equal(UmbfyFeedbackStatus.Sent, result.Submission.Status);
         Assert.NotNull(result.Submission.RemoteSubmissionId);
@@ -152,9 +153,8 @@ public sealed class HubEcosystemE2ETests : IClassFixture<HubEcosystemE2EFactory>
             new DbContextOptionsBuilder<EcosystemDbContext>()
                 .UseSqlite($"Data Source={_factory.DbPath}")
                 .Options);
-        SupportSubmissionRow? remote = await db.SupportSubmissions
+        var remote = await db.SupportSubmissions
             .AsNoTracking()
-            .Select(x => new SupportSubmissionRow(x.Id, x.ClientSubmissionId, x.InstallationId))
             .FirstOrDefaultAsync(x => x.Id == result.Submission.RemoteSubmissionId);
         Assert.NotNull(remote);
         Assert.Equal(result.Submission.Id, remote.ClientSubmissionId);
@@ -181,8 +181,6 @@ public sealed class HubEcosystemE2ETests : IClassFixture<HubEcosystemE2EFactory>
         Assert.Equal(UmbfyFeedbackStatus.SubmittedLocally, local.Submission!.Status);
         Assert.Equal(UmbfySubmissionMode.LocalOnly, local.EcosystemResult!.Mode);
     }
-
-    private sealed record SupportSubmissionRow(Guid Id, Guid ClientSubmissionId, Guid InstallationId);
 
     private sealed class RegisterDto
     {

@@ -4,6 +4,7 @@
     <AssemblyName>UMBFY.Ecosystem.Api</AssemblyName>
     <Description>Independent UMBFY Ecosystem HTTP API host.</Description>
     <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);NETSDK1086</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

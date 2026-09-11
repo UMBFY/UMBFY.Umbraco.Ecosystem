@@ -1,10 +1,9 @@
-﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
-{
+namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
+
     /// <inheritdoc />
     public partial class InitialCreate : Migration
     {
@@ -314,4 +313,3 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
                 name: "Organizations");
         }
     }
-}
