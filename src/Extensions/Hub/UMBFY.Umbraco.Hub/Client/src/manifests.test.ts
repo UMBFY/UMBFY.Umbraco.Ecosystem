@@ -22,6 +22,14 @@ describe("UMBFY Hub manifests", () => {
     }
   });
 
+  it("registers exactly one Support sectionView", () => {
+    const supportViews = manifests.filter(
+      (manifest) =>
+        manifest.type === "sectionView" && manifest.alias === "UMBFY.Hub.SectionView.Support",
+    );
+    expect(supportViews).toHaveLength(1);
+  });
+
   it("does not hard-code package product names in manifests", () => {
     const serialized = JSON.stringify(manifests);
     expect(serialized).not.toContain("Content Guard");

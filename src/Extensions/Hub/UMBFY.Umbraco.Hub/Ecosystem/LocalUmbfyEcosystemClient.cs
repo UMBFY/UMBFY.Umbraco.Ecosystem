@@ -1,0 +1,27 @@
+using UMBFY.Umbraco.Shared.Ecosystem;
+using UMBFY.Umbraco.Shared.Feedback;
+using UMBFY.Umbraco.Shared.Ratings;
+
+namespace UMBFY.Umbraco.Hub.Ecosystem;
+
+/// <summary>Default Ecosystem client: reports LocalOnly after local persistence (no remote calls).</summary>
+public sealed class LocalUmbfyEcosystemClient : IUmbfyEcosystemClient
+{
+    public Task<UmbfySubmissionResult> SubmitFeedbackAsync(
+        UmbfyFeedbackSubmission submission,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(submission);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(UmbfySubmissionResult.LocalOnly());
+    }
+
+    public Task<UmbfySubmissionResult> SubmitRatingAsync(
+        UmbfyPackageRating rating,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rating);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(UmbfySubmissionResult.LocalOnly("Rating saved locally. Remote Ecosystem submission is not configured."));
+    }
+}

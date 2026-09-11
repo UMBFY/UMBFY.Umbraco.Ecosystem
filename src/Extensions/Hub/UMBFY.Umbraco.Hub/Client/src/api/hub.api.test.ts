@@ -148,4 +148,63 @@ describe("hub.api", () => {
     expect(pkg.documentationUrl).toBe("https://docs.umbfy.com/content-guard/");
     expect(pkg.capabilities).toEqual(["Documentation"]);
   });
+
+  it("fetches support options and submits feedback", async () => {
+    (globalThis.fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          packages: [{ packageId: "UMBFY.Umbraco.MediaOrder", name: "Media Order", diagnosticsAvailable: true }],
+          feedbackTypes: ["Bug"],
+          severities: ["Low"],
+          categories: ["Other"],
+          canSubmitFeedback: true,
+          canViewSubmissions: true,
+          canIncludeDiagnostics: true,
+          availableActions: ["ReportIssue"],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: "11111111-1111-1111-1111-111111111111",
+          type: "Bug",
+          title: "Crash",
+          description: "Boom",
+          status: "SubmittedLocally",
+          createdUtc: "2026-01-01T00:00:00Z",
+          includeDiagnostics: false,
+          submissionMode: "LocalOnly",
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          packageId: "UMBFY.Umbraco.MediaOrder",
+          notRated: false,
+          stars: 5,
+        }),
+      });
+
+    const { fetchHubSupportOptions, submitHubFeedback, saveHubRating } = await import("./hub.api.js");
+
+    const options = await fetchHubSupportOptions(async () => ({ token: async () => "t" }));
+    expect(options.canSubmitFeedback).toBe(true);
+
+    const feedback = await submitHubFeedback(async () => ({ token: async () => "t" }), {
+      type: "Bug",
+      title: "Crash",
+      description: "Boom",
+      stepsToReproduce: "1",
+      severity: "High",
+    });
+    expect(feedback.status).toBe("SubmittedLocally");
+
+    const rating = await saveHubRating(
+      async () => ({ token: async () => "t" }),
+      "UMBFY.Umbraco.MediaOrder",
+      5,
+    );
+    expect(rating.stars).toBe(5);
+  });
 });

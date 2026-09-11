@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.Shared.Configuration;
+using UMBFY.Umbraco.Shared.Diagnostics;
 using UMBFY.Umbraco.Shared.Health;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 using UMBFY.Umbraco.Shared.Support;
@@ -39,6 +40,14 @@ public static class UmbfyHubServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IUmbfyPackageSupportProvider, TProvider>());
+        return services;
+    }
+
+    public static IServiceCollection AddUmbfyPackageDiagnosticsProvider<TProvider>(this IServiceCollection services)
+        where TProvider : class, IUmbfyPackageDiagnosticsProvider
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUmbfyPackageDiagnosticsProvider, TProvider>());
         return services;
     }
 }

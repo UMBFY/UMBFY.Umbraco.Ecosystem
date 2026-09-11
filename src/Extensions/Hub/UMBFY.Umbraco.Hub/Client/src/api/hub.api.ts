@@ -166,6 +166,190 @@ export function saveHubConfiguration(
   });
 }
 
+export type HubFeedbackType = "Bug" | "FeatureRequest" | "GeneralFeedback" | "DocumentationIssue";
+
+export interface HubSupportPackageOptionDto {
+  packageId: string;
+  name: string;
+  version?: string | null;
+  documentationUrl?: string | null;
+  diagnosticsAvailable: boolean;
+}
+
+export interface HubSupportOptionsDto {
+  packages: HubSupportPackageOptionDto[];
+  feedbackTypes: string[];
+  severities: string[];
+  categories: string[];
+  canSubmitFeedback: boolean;
+  canViewSubmissions: boolean;
+  canIncludeDiagnostics: boolean;
+  availableActions: string[];
+}
+
+export interface HubFeedbackSubmitRequest {
+  type: HubFeedbackType | string;
+  packageId?: string | null;
+  title: string;
+  description: string;
+  stepsToReproduce?: string | null;
+  expectedBehavior?: string | null;
+  actualBehavior?: string | null;
+  severity?: string | null;
+  category?: string | null;
+  documentationUrl?: string | null;
+  suggestedCorrection?: string | null;
+  problemUseCase?: string | null;
+  proposedImprovement?: string | null;
+  expectedBenefit?: string | null;
+  includeDiagnostics?: boolean;
+  optionalRatingStars?: number | null;
+}
+
+export interface HubFeedbackDto {
+  id: string;
+  type: string;
+  packageId?: string | null;
+  packageVersion?: string | null;
+  title: string;
+  description: string;
+  stepsToReproduce?: string | null;
+  expectedBehavior?: string | null;
+  actualBehavior?: string | null;
+  severity?: string | null;
+  category?: string | null;
+  documentationUrl?: string | null;
+  suggestedCorrection?: string | null;
+  problemUseCase?: string | null;
+  proposedImprovement?: string | null;
+  expectedBenefit?: string | null;
+  createdUtc: string;
+  updatedUtc?: string | null;
+  status: string;
+  includeDiagnostics: boolean;
+  diagnosticsSnapshotJson?: string | null;
+  optionalRatingStars?: number | null;
+  submissionMode?: string | null;
+  submissionMessage?: string | null;
+}
+
+export interface HubFeedbackListDto {
+  items: HubFeedbackDto[];
+  total: number;
+  skip: number;
+  take: number;
+}
+
+export interface HubRatingDto {
+  packageId: string;
+  notRated: boolean;
+  stars?: number | null;
+  comment?: string | null;
+  updatedUtc?: string | null;
+  submissionMode?: string | null;
+  submissionMessage?: string | null;
+}
+
+export interface HubDiagnosticsEntryDto {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface HubDiagnosticsSnapshotDto {
+  packageId: string;
+  packageName?: string | null;
+  generatedUtc: string;
+  disclaimer: string;
+  entries: HubDiagnosticsEntryDto[];
+}
+
+export interface HubDiagnosticsListDto {
+  items: HubDiagnosticsSnapshotDto[];
+}
+
+export function fetchHubSupportOptions(
+  getConfig: HubAuthConfigProvider,
+  signal?: AbortSignal,
+): Promise<HubSupportOptionsDto> {
+  return hubFetch<HubSupportOptionsDto>(getConfig, "support/options", { signal });
+}
+
+export function submitHubFeedback(
+  getConfig: HubAuthConfigProvider,
+  request: HubFeedbackSubmitRequest,
+  signal?: AbortSignal,
+): Promise<HubFeedbackDto> {
+  return hubFetch<HubFeedbackDto>(getConfig, "feedback", {
+    method: "POST",
+    body: JSON.stringify(request),
+    signal,
+  });
+}
+
+export function fetchHubFeedbackList(
+  getConfig: HubAuthConfigProvider,
+  query?: { skip?: number; take?: number; packageId?: string; type?: string },
+  signal?: AbortSignal,
+): Promise<HubFeedbackListDto> {
+  const params = new URLSearchParams();
+  if (query?.skip != null) params.set("skip", String(query.skip));
+  if (query?.take != null) params.set("take", String(query.take));
+  if (query?.packageId) params.set("packageId", query.packageId);
+  if (query?.type) params.set("type", query.type);
+  const suffix = params.size > 0 ? `?${params.toString()}` : "";
+  return hubFetch<HubFeedbackListDto>(getConfig, `feedback${suffix}`, { signal });
+}
+
+export function fetchHubFeedback(
+  getConfig: HubAuthConfigProvider,
+  id: string,
+  signal?: AbortSignal,
+): Promise<HubFeedbackDto> {
+  return hubFetch<HubFeedbackDto>(getConfig, `feedback/${encodeURIComponent(id)}`, { signal });
+}
+
+export function fetchHubRating(
+  getConfig: HubAuthConfigProvider,
+  packageId: string,
+  signal?: AbortSignal,
+): Promise<HubRatingDto> {
+  return hubFetch<HubRatingDto>(getConfig, `ratings/${encodeURIComponent(packageId)}`, { signal });
+}
+
+export function saveHubRating(
+  getConfig: HubAuthConfigProvider,
+  packageId: string,
+  stars: number,
+  comment?: string | null,
+  signal?: AbortSignal,
+): Promise<HubRatingDto> {
+  return hubFetch<HubRatingDto>(getConfig, `ratings/${encodeURIComponent(packageId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ stars, comment: comment ?? null }),
+    signal,
+  });
+}
+
+export function fetchHubDiagnostics(
+  getConfig: HubAuthConfigProvider,
+  signal?: AbortSignal,
+): Promise<HubDiagnosticsListDto> {
+  return hubFetch<HubDiagnosticsListDto>(getConfig, "diagnostics", { signal });
+}
+
+export function fetchHubPackageDiagnostics(
+  getConfig: HubAuthConfigProvider,
+  packageId: string,
+  signal?: AbortSignal,
+): Promise<HubDiagnosticsSnapshotDto> {
+  return hubFetch<HubDiagnosticsSnapshotDto>(
+    getConfig,
+    `diagnostics/${encodeURIComponent(packageId)}`,
+    { signal },
+  );
+}
+
 /** ASP.NET Core default JSON uses camelCase; tolerate PascalCase in tests/mocks. */
 export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
   return {

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.MediaOrder.HubConfiguration;
+using UMBFY.Umbraco.MediaOrder.HubDiagnostics;
 using UMBFY.Umbraco.MediaOrder.HubRegistration;
 using UMBFY.Umbraco.MediaOrder.Services;
 using UMBFY.Umbraco.Shared.Configuration;
@@ -25,6 +26,7 @@ public sealed class MediaOrderComposer : IComposer
         builder.Services.AddSingleton<IMediaOrderModule, MediaOrderModule>();
         builder.Services.AddUmbfyPackage<MediaOrderUmbfyPackage>();
         builder.Services.AddUmbfyPackageConfigurationProvider<MediaOrderConfigurationProvider>();
+        builder.Services.AddUmbfyPackageDiagnosticsProvider<MediaOrderDiagnosticsProvider>();
         builder.Services.AddSingleton<IMediaOrderConfigurationService, MediaOrderConfigurationService>();
         builder.Services.DecorateMediaListViewService();
     }
