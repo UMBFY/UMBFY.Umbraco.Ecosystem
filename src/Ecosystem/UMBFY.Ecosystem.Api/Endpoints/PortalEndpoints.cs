@@ -53,6 +53,7 @@ public static class PortalEndpoints
                     Email = body.Email,
                     DisplayName = body.DisplayName,
                     Password = body.Password,
+                    OrganizationName = body.OrganizationName,
                 },
                 cancellationToken).ConfigureAwait(false);
             return Results.Ok(MapAuth(result));
@@ -284,6 +285,7 @@ public static class PortalEndpoints
         HttpContext httpContext,
         IPortalAuthorizationService authz,
         IPortalLicenseService licenses,
+        string? status,
         CancellationToken cancellationToken)
     {
         if (!httpContext.TryGetPortalUserId(out Guid userId))
@@ -297,7 +299,7 @@ public static class PortalEndpoints
         }
 
         IReadOnlyList<PortalLicenseDto> items = await licenses
-            .ListByOrgAsync(userId, orgId, cancellationToken)
+            .ListByOrgAsync(userId, orgId, status, cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(items);
     }
@@ -417,6 +419,8 @@ public static class PortalEndpoints
         public string? DisplayName { get; set; }
 
         public string? Password { get; set; }
+
+        public string? OrganizationName { get; set; }
     }
 
     private sealed class PortalLoginBody

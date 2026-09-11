@@ -32,12 +32,14 @@ public sealed class PortalSupportService : IPortalSupportService
         List<SupportSubmission> items = await _db.SupportSubmissions
             .AsNoTracking()
             .Where(x => x.OrganizationId == organizationId)
-            .OrderByDescending(x => x.CreatedUtc)
-            .Take(100)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return items.Select(Map).ToList();
+        return items
+            .OrderByDescending(x => x.CreatedUtc)
+            .Take(100)
+            .Select(Map)
+            .ToList();
     }
 
     public async Task<PortalSupportDto?> GetAsync(

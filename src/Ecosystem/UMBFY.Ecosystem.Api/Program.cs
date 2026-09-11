@@ -72,6 +72,11 @@ builder.Services.AddAuthorization(options =>
 
 WebApplication app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    app.UseDeveloperExceptionPage();
+}
+
 using (IServiceScope scope = app.Services.CreateScope())
 {
     EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();

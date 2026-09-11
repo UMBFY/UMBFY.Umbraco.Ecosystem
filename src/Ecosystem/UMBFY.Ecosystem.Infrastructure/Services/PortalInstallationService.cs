@@ -32,12 +32,17 @@ public sealed class PortalInstallationService : IPortalInstallationService
             .AsNoTracking()
             .Include(x => x.Packages)
             .Where(x => x.OrganizationId == organizationId)
-            .OrderByDescending(x => x.LastSeenUtc)
-            .ThenBy(x => x.CreatedUtc)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return installations.Select(Map).ToList();
+        installations = installations
+            .OrderByDescending(x => x.LastSeenUtc)
+            .ThenBy(x => x.CreatedUtc)
+            .ToList();
+
+        PackageEnrichment enrichment = await LoadEnrichmentAsync(organizationId, cancellationToken)
+            .ConfigureAwait(false);
+        return installations.Select(x => Map(x, enrichment)).ToList();
     }
 
     public async Task<PortalInstallationDto?> GetAsync(
@@ -60,10 +65,20 @@ public sealed class PortalInstallationService : IPortalInstallationService
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return installation is null ? null : Map(installation);
+        if (installation is null)
+        {
+            return null;
+        }
+
+        PackageEnrichment enrichment = await LoadEnrichmentAsync(organizationId, cancellationToken)
+            .ConfigureAwait(false);
+        return Map(installation, enrichment);
     }
 
-    internal static PortalInstallationDto Map(Installation installation) => new()
+    internal static PortalInstallationDto Map(Installation installation) =>
+        Map(installation, PackageEnrichment.Empty);
+
+    internal static PortalInstallationDto Map(Installation installation, PackageEnrichment enrichment) => new()
     {
         Id = installation.Id,
         InstallationKey = installation.InstallationKey,
@@ -81,7 +96,53 @@ public sealed class PortalInstallationService : IPortalInstallationService
             {
                 PackageId = p.PackageId,
                 Version = p.Version,
+                Name = enrichment.Names.TryGetValue(p.PackageId, out string? name) ? name : p.PackageId,
+                LicenseHumanStatus = enrichment.LicenseStatuses.TryGetValue(p.PackageId, out string? status)
+                    ? status
+                    : null,
             })
             .ToList(),
     };
+
+    private async Task<PackageEnrichment> LoadEnrichmentAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Dictionary<string, string> names = await _db.CatalogPackages
+            .AsNoTracking()
+            .ToDictionaryAsync(x => x.PackageId, x => x.Name, StringComparer.OrdinalIgnoreCase, cancellationToken)
+            .ConfigureAwait(false);
+
+        var licenses = await (
+            from license in _db.Licenses.AsNoTracking()
+            join product in _db.Products.AsNoTracking() on license.ProductId equals product.Id
+            where license.OrganizationId == organizationId
+            select new { license, product.Sku })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        Dictionary<string, string> licenseStatuses = licenses
+            .GroupBy(x => x.Sku, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var latest = g.OrderByDescending(x => x.license.ValidToUtc).First();
+                    return PortalLicenseHumanStatus.FromLicense(
+                        latest.license.Status,
+                        latest.license.ValidToUtc,
+                        now);
+                },
+                StringComparer.OrdinalIgnoreCase);
+
+        return new PackageEnrichment(names, licenseStatuses);
+    }
+
+    internal sealed record PackageEnrichment(
+        IReadOnlyDictionary<string, string> Names,
+        IReadOnlyDictionary<string, string> LicenseStatuses)
+    {
+        public static PackageEnrichment Empty { get; } = new(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+    }
 }

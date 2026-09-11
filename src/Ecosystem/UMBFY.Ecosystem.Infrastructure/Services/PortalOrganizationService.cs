@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 
 namespace UMBFY.Ecosystem.Infrastructure.Services;
@@ -20,7 +21,7 @@ public sealed class PortalOrganizationService : IPortalOrganizationService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        return await _db.OrganizationMemberships
+        List<PortalOrganizationDto> memberships = await _db.OrganizationMemberships
             .AsNoTracking()
             .Where(x => x.UserId == userId)
             .Include(x => x.Organization)
@@ -35,6 +36,13 @@ public sealed class PortalOrganizationService : IPortalOrganizationService
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        foreach (PortalOrganizationDto org in memberships)
+        {
+            await EnrichCountsAsync(org, cancellationToken).ConfigureAwait(false);
+        }
+
+        return memberships;
     }
 
     public async Task<PortalOrganizationDto?> GetAsync(
@@ -48,7 +56,7 @@ public sealed class PortalOrganizationService : IPortalOrganizationService
             return null;
         }
 
-        return await _db.OrganizationMemberships
+        PortalOrganizationDto? org = await _db.OrganizationMemberships
             .AsNoTracking()
             .Where(x => x.UserId == userId && x.OrganizationId == organizationId)
             .Include(x => x.Organization)
@@ -62,6 +70,13 @@ public sealed class PortalOrganizationService : IPortalOrganizationService
             })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        if (org is not null)
+        {
+            await EnrichCountsAsync(org, cancellationToken).ConfigureAwait(false);
+        }
+
+        return org;
     }
 
     public async Task<IReadOnlyList<PortalMemberDto>> ListMembersAsync(
@@ -75,12 +90,16 @@ public sealed class PortalOrganizationService : IPortalOrganizationService
             return Array.Empty<PortalMemberDto>();
         }
 
-        return await _db.OrganizationMemberships
+        List<OrganizationMembership> memberships = await _db.OrganizationMemberships
             .AsNoTracking()
             .Where(x => x.OrganizationId == organizationId)
             .Include(x => x.User)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return memberships
             .OrderByDescending(x => x.Role)
-            .ThenBy(x => x.User!.Email)
+            .ThenBy(x => x.User!.Email, StringComparer.OrdinalIgnoreCase)
             .Select(x => new PortalMemberDto
             {
                 UserId = x.UserId,
@@ -89,7 +108,34 @@ public sealed class PortalOrganizationService : IPortalOrganizationService
                 Role = x.Role.ToString(),
                 JoinedUtc = x.CreatedUtc,
             })
+            .ToList();
+    }
+
+    private async Task EnrichCountsAsync(PortalOrganizationDto org, CancellationToken cancellationToken)
+    {
+        org.InstallationCount = await _db.Installations
+            .AsNoTracking()
+            .CountAsync(x => x.OrganizationId == org.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        org.MemberCount = await _db.OrganizationMemberships
+            .AsNoTracking()
+            .CountAsync(x => x.OrganizationId == org.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        List<Guid> installationIds = await _db.Installations
+            .AsNoTracking()
+            .Where(x => x.OrganizationId == org.Id)
+            .Select(x => x.Id)
             .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        org.ActivePackageCount = await _db.InstallationPackages
+            .AsNoTracking()
+            .Where(x => installationIds.Contains(x.InstallationId))
+            .Select(x => x.PackageId)
+            .Distinct()
+            .CountAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 }

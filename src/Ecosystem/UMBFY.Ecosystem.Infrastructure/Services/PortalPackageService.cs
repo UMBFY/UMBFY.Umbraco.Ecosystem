@@ -78,20 +78,18 @@ public sealed class PortalPackageService : IPortalPackageService
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var installed = await _db.InstallationPackages
+        List<InstallationPackage> installedRows = await _db.InstallationPackages
             .AsNoTracking()
             .Where(x => installationIds.Contains(x.InstallationId))
-            .GroupBy(x => x.PackageId)
-            .Select(g => new
-            {
-                PackageId = g.Key,
-                Versions = g.Select(x => x.Version).Distinct().ToList(),
-            })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        Dictionary<string, List<string>> installedById = installed
-            .ToDictionary(x => x.PackageId, x => x.Versions, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, List<string>> installedById = installedRows
+            .GroupBy(x => x.PackageId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(x => x.Version).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                StringComparer.OrdinalIgnoreCase);
 
         var licenses = await (
             from license in _db.Licenses.AsNoTracking()
@@ -153,6 +151,10 @@ public sealed class PortalPackageService : IPortalPackageService
                 };
             });
 
-        return fromCatalog.Concat(fromInstallOnly).OrderBy(x => x.Name).ToList();
+        return fromCatalog
+            .Concat(fromInstallOnly)
+            .Where(x => x.Installed || x.HasLicense)
+            .OrderBy(x => x.Name)
+            .ToList();
     }
 }

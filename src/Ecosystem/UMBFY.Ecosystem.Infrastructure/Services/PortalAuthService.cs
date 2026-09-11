@@ -62,10 +62,14 @@ public sealed class PortalAuthService : IPortalAuthService
             LastLoginUtc = now,
         };
 
+        string orgName = string.IsNullOrWhiteSpace(request.OrganizationName)
+            ? $"{displayName}'s Organization"
+            : request.OrganizationName.Trim();
+
         var organization = new Organization
         {
             Id = Guid.NewGuid(),
-            Name = $"{displayName}'s Organization",
+            Name = orgName,
             Status = OrganizationStatus.Active,
             CreatedUtc = now,
             UpdatedUtc = now,
@@ -121,14 +125,17 @@ public sealed class PortalAuthService : IPortalAuthService
         user.UpdatedUtc = now;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        Guid defaultOrgId = await _db.OrganizationMemberships
+        List<OrganizationMembership> memberships = await _db.OrganizationMemberships
             .AsNoTracking()
             .Where(x => x.UserId == user.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        Guid defaultOrgId = memberships
             .OrderByDescending(x => x.Role)
             .ThenBy(x => x.CreatedUtc)
             .Select(x => x.OrganizationId)
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .FirstOrDefault();
 
         string token = _tokens.CreateAccessToken(user.Id, user.Email, out DateTimeOffset expiresUtc);
         return new PortalAuthResult

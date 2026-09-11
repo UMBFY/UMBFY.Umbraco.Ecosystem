@@ -52,10 +52,13 @@ public sealed class PortalDashboardService : IPortalDashboardService
             .AsNoTracking()
             .Include(x => x.Packages)
             .Where(x => x.OrganizationId == organizationId)
-            .OrderByDescending(x => x.LastSeenUtc)
-            .ThenBy(x => x.CreatedUtc)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        installations = installations
+            .OrderByDescending(x => x.LastSeenUtc)
+            .ThenBy(x => x.CreatedUtc)
+            .ToList();
 
         List<License> licenses = await _db.Licenses
             .AsNoTracking()
@@ -66,10 +69,12 @@ public sealed class PortalDashboardService : IPortalDashboardService
         List<SupportSubmission> recentSupport = await _db.SupportSubmissions
             .AsNoTracking()
             .Where(x => x.OrganizationId == organizationId)
-            .OrderByDescending(x => x.CreatedUtc)
-            .Take(10)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        recentSupport = recentSupport
+            .OrderByDescending(x => x.CreatedUtc)
+            .Take(10)
+            .ToList();
 
         int openSupportCount = await _db.SupportSubmissions
             .AsNoTracking()
@@ -127,7 +132,7 @@ public sealed class PortalDashboardService : IPortalDashboardService
             {
                 Kind = "OpenSupport",
                 Severity = "Info",
-                Message = $"{openSupportCount} open support submission(s) (Received, Triaged, or InProgress).",
+                Message = $"{openSupportCount} open support request(s) need attention.",
                 RelatedId = null,
             });
         }
@@ -144,6 +149,32 @@ public sealed class PortalDashboardService : IPortalDashboardService
             });
         }
 
+        int activePackageCount = installations
+            .SelectMany(x => x.Packages)
+            .Select(x => x.PackageId)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+
+        string licenseHealth = "Healthy";
+        if (licenses.Any(l =>
+            {
+                string human = PortalLicenseHumanStatus.FromLicense(l.Status, l.ValidToUtc, now);
+                return human is PortalLicenseHumanStatus.Expired or PortalLicenseHumanStatus.Suspended or PortalLicenseHumanStatus.Invalid;
+            }))
+        {
+            licenseHealth = "Unhealthy";
+        }
+        else if (licenses.Any(l =>
+                     PortalLicenseHumanStatus.FromLicense(l.Status, l.ValidToUtc, now)
+                     == PortalLicenseHumanStatus.ExpiringSoon))
+        {
+            licenseHealth = "ExpiringSoon";
+        }
+        else if (licenses.Count == 0)
+        {
+            licenseHealth = "None";
+        }
+
         return new PortalDashboardDto
         {
             OrganizationId = organization.Id,
@@ -153,7 +184,9 @@ public sealed class PortalDashboardService : IPortalDashboardService
             {
                 InstallationCount = installations.Count,
                 ActiveInstallationCount = installations.Count(x => x.Status == InstallationStatus.Active),
+                ActivePackageCount = activePackageCount,
                 LicenseCount = licenses.Count,
+                LicenseHealth = licenseHealth,
                 OpenSupportCount = openSupportCount,
             },
             AttentionItems = attention,

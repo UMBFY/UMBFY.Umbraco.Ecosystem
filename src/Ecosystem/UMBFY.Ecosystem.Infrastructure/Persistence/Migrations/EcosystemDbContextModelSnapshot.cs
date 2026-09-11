@@ -7,8 +7,8 @@ using UMBFY.Ecosystem.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
-{
+namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
+
     [DbContext(typeof(EcosystemDbContext))]
     partial class EcosystemDbContextModelSnapshot : ModelSnapshot
     {
@@ -609,4 +609,3 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
 #pragma warning restore 612, 618
         }
     }
-}

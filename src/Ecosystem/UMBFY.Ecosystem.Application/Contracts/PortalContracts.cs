@@ -9,6 +9,8 @@ public sealed class PortalRegisterRequest
     public required string DisplayName { get; init; }
 
     public required string Password { get; init; }
+
+    public string? OrganizationName { get; init; }
 }
 
 public sealed class PortalLoginRequest
@@ -59,6 +61,12 @@ public sealed class PortalOrganizationDto
     public required string Role { get; init; }
 
     public DateTimeOffset CreatedUtc { get; init; }
+
+    public int InstallationCount { get; set; }
+
+    public int MemberCount { get; set; }
+
+    public int ActivePackageCount { get; set; }
 }
 
 public sealed class PortalMemberDto
@@ -104,6 +112,10 @@ public sealed class PortalInstallationPackageDto
     public required string PackageId { get; init; }
 
     public required string Version { get; init; }
+
+    public string? Name { get; init; }
+
+    public string? LicenseHumanStatus { get; init; }
 }
 
 public sealed class PortalLicenseDto
@@ -215,7 +227,11 @@ public sealed class PortalDashboardMetricsDto
 
     public int ActiveInstallationCount { get; init; }
 
+    public int ActivePackageCount { get; init; }
+
     public int LicenseCount { get; init; }
+
+    public string LicenseHealth { get; init; } = "Healthy";
 
     public int OpenSupportCount { get; init; }
 }
