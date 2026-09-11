@@ -52,12 +52,13 @@ public sealed class HubRegistrationExactlyOnceTests
         Assert.Equal(4, registry.Count);
         Assert.Equal(HubConstants.SectionAlias, HubConstants.SectionAlias);
         Assert.Equal(
-            [
+            new[]
+            {
                 CollaborationConstants.PackageId,
                 ContentGuardConstants.PackageId,
                 HubConstants.PackageId,
                 MediaOrderConstants.PackageId,
-            ].OrderBy(id => id, StringComparer.OrdinalIgnoreCase),
+            }.OrderBy(id => id, StringComparer.OrdinalIgnoreCase),
             registry.GetAll().Select(package => package.Id).OrderBy(id => id, StringComparer.OrdinalIgnoreCase));
 
         Assert.Single(provider.GetServices<IUmbfyPackageConfigurationProvider>());

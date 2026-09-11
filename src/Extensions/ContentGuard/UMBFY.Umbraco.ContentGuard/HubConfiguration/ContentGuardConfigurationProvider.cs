@@ -123,7 +123,7 @@ public sealed class ContentGuardConfigurationProvider : IUmbfyPackageConfigurati
         }
 
         return Task.FromResult(UmbfyConfigurationValidationResult.Failure(
-            result.Failures.Select(f => new UmbfyConfigurationValidationError("general", f)).ToArray()));
+            (result.Failures ?? []).Select(f => new UmbfyConfigurationValidationError("general", f)).ToArray()));
     }
 
     public Task SaveAsync(UmbfyPackageConfigurationValue configuration, CancellationToken cancellationToken = default)
@@ -132,7 +132,7 @@ public sealed class ContentGuardConfigurationProvider : IUmbfyPackageConfigurati
         ValidateOptionsResult result = _validator.Validate(Options.DefaultName, candidate);
         if (!result.Succeeded)
         {
-            throw new InvalidOperationException(string.Join("; ", result.Failures));
+            throw new InvalidOperationException(string.Join("; ", result.Failures ?? []));
         }
 
         _overrideStore.Set(candidate);

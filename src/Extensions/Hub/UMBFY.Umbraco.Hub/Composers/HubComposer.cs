@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.Hub.Configuration;
 using UMBFY.Umbraco.Hub.DependencyInjection;

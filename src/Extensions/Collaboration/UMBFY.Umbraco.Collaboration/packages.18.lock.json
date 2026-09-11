@@ -909,6 +909,15 @@
           "Umbraco.Cms.Infrastructure": "[17.0.0, 18.0.0)"
         }
       },
+      "umbfy.umbraco.hub": {
+        "type": "Project",
+        "dependencies": {
+          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
+        }
+      },
       "umbfy.umbraco.shared": {
         "type": "Project"
       }

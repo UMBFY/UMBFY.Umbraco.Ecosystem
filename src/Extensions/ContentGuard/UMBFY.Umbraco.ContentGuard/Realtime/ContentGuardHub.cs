@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.SignalR;
 
 namespace UMBFY.Umbraco.ContentGuard.Realtime;
 
@@ -7,6 +6,6 @@ namespace UMBFY.Umbraco.ContentGuard.Realtime;
 /// Receive-only hub for Content Guard invalidation. Clients connect for push hints and re-query APIs.
 /// </summary>
 [Authorize(Policy = "BackOfficeAccess")]
-public sealed class ContentGuardHub : Hub
+public sealed class ContentGuardHub : Microsoft.AspNetCore.SignalR.Hub
 {
 }

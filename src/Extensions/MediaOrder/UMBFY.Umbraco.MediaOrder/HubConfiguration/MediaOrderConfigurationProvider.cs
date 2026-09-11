@@ -118,7 +118,7 @@ public sealed class MediaOrderConfigurationProvider : IUmbfyPackageConfiguration
         }
 
         return Task.FromResult(UmbfyConfigurationValidationResult.Failure(
-            result.Failures.Select(failure => new UmbfyConfigurationValidationError("general", failure)).ToArray()));
+            (result.Failures ?? []).Select(failure => new UmbfyConfigurationValidationError("general", failure)).ToArray()));
     }
 
     public Task SaveAsync(
@@ -129,7 +129,7 @@ public sealed class MediaOrderConfigurationProvider : IUmbfyPackageConfiguration
         ValidateOptionsResult result = _validator.Validate(Options.DefaultName, candidate);
         if (!result.Succeeded)
         {
-            throw new InvalidOperationException(string.Join("; ", result.Failures));
+            throw new InvalidOperationException(string.Join("; ", result.Failures ?? []));
         }
 
         _overrideStore.Set(candidate);
