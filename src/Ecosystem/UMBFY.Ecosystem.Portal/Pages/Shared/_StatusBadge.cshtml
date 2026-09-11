@@ -1,7 +1,7 @@
-@model string
+@model string?
 @{
-    string status = Model ?? "Unknown";
-    string normalized = status.Trim().ToLowerInvariant();
+    string status = string.IsNullOrWhiteSpace(Model) ? "Unknown" : Model.Trim();
+    string normalized = status.ToLowerInvariant();
     string tone = normalized switch
     {
         "active" or "healthy" or "open" or "resolved" or "published" or "owner" or "submitted" => "ok",
