@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 using UMBFY.Umbraco.Collaboration.Configuration;
+using UMBFY.Umbraco.Collaboration.Contracts;
 
 namespace UMBFY.Umbraco.Collaboration.Infrastructure;
 
@@ -10,10 +11,8 @@ namespace UMBFY.Umbraco.Collaboration.Infrastructure;
 /// Shared Redis multiplexer for Collaboration presence and SignalR scale-out.
 /// Connects lazily; outages degrade Collaboration without taking down Umbraco.
 /// </summary>
-public interface ICollaborationRedisConnection
+public interface ICollaborationRedisConnection : ICollaborationDistributedStatus
 {
-    bool IsDistributedEnabled { get; }
-
     string KeyPrefix { get; }
 
     string NodeId { get; }
@@ -51,6 +50,21 @@ public sealed class CollaborationRedisConnection : ICollaborationRedisConnection
     }
 
     public bool IsDistributedEnabled => _options.Enabled;
+
+    public bool IsStoreReachable
+    {
+        get
+        {
+            try
+            {
+                return TryGetMultiplexer()?.IsConnected == true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
 
     public string KeyPrefix { get; }
 

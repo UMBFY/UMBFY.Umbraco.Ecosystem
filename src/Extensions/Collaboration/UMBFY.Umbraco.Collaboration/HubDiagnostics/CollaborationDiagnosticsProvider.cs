@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Collaboration.Configuration;
-using UMBFY.Umbraco.Collaboration.Infrastructure;
+using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Shared.Diagnostics;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 
@@ -8,18 +8,19 @@ namespace UMBFY.Umbraco.Collaboration.HubDiagnostics;
 
 /// <summary>
 /// Collaboration diagnostics for Hub. Never exposes Redis connection strings or other secrets.
+/// Depends on <see cref="ICollaborationDistributedStatus"/> so HubDiagnostics stays Redis-free.
 /// </summary>
 public sealed class CollaborationDiagnosticsProvider : IUmbfyPackageDiagnosticsProvider
 {
     private readonly IOptionsMonitor<CollaborationOptions> _options;
-    private readonly ICollaborationRedisConnection _redis;
+    private readonly ICollaborationDistributedStatus _distributedStatus;
 
     public CollaborationDiagnosticsProvider(
         IOptionsMonitor<CollaborationOptions> options,
-        ICollaborationRedisConnection redis)
+        ICollaborationDistributedStatus distributedStatus)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _redis = redis ?? throw new ArgumentNullException(nameof(redis));
+        _distributedStatus = distributedStatus ?? throw new ArgumentNullException(nameof(distributedStatus));
     }
 
     public string PackageId => CollaborationConstants.PackageId;
@@ -35,15 +36,7 @@ public sealed class CollaborationDiagnosticsProvider : IUmbfyPackageDiagnosticsP
         bool redisConfigured = !string.IsNullOrWhiteSpace(current.Distributed.ConnectionString)
             || !string.IsNullOrWhiteSpace(current.Distributed.ConnectionStringName);
 
-        bool redisReachable = false;
-        try
-        {
-            redisReachable = _redis.TryGetMultiplexer()?.IsConnected == true;
-        }
-        catch
-        {
-            redisReachable = false;
-        }
+        bool redisReachable = _distributedStatus.IsStoreReachable;
 
         return Task.FromResult(new UmbfyDiagnosticsSnapshot
         {
