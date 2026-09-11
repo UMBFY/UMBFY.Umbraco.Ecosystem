@@ -16,6 +16,8 @@ public sealed class InstallationConfiguration : IEntityTypeConfiguration<Install
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.UmbracoVersion).HasMaxLength(64);
         builder.Property(x => x.HubVersion).HasMaxLength(64);
+        builder.Property(x => x.DisplayName).HasMaxLength(200);
+        builder.Property(x => x.Domain).HasMaxLength(253);
         builder.Property(x => x.CredentialHash).HasMaxLength(128).IsRequired();
         builder.Property(x => x.CredentialSalt).HasMaxLength(128).IsRequired();
         builder.HasOne(x => x.Organization)

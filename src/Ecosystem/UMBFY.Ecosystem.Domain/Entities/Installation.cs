@@ -10,6 +10,10 @@ public sealed class Installation
 
     public Guid InstallationKey { get; set; }
 
+    public string? DisplayName { get; set; }
+
+    public string? Domain { get; set; }
+
     public InstallationEnvironment Environment { get; set; } = InstallationEnvironment.Unknown;
 
     public string? UmbracoVersion { get; set; }

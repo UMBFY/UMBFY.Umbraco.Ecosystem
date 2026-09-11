@@ -36,6 +36,8 @@ public sealed class Organization
 
     public bool CanAcceptInstallations => Status == OrganizationStatus.Active;
 
+    public ICollection<OrganizationMembership> Memberships { get; set; } = new List<OrganizationMembership>();
+
     private void EnsureNotArchived()
     {
         if (Status == OrganizationStatus.Archived)
