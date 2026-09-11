@@ -11,5 +11,12 @@ public interface ICheckoutService
         Guid priceId,
         string successUrl,
         string cancelUrl,
+        bool startTrial = false,
+        CancellationToken cancellationToken = default);
+
+    Task CompleteTestCheckoutAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid checkoutSessionId,
         CancellationToken cancellationToken = default);
 }

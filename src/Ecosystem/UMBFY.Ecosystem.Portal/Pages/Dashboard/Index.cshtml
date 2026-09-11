@@ -54,10 +54,10 @@ else
     </div>
 
     <div class="metric-grid" aria-label="Account metrics">
-        <article class="metric-card"><p class="label">Installations</p><p class="metric-value">@d.Metrics.InstallationCount</p></article>
-        <article class="metric-card"><p class="label">Active packages</p><p class="metric-value">@d.Metrics.ActivePackageCount</p></article>
-        <article class="metric-card"><p class="label">License health</p><p class="metric-value metric-text">@d.Metrics.LicenseHealth.Replace("ExpiringSoon", "Expiring soon")</p></article>
-        <article class="metric-card"><p class="label">Open support</p><p class="metric-value">@d.Metrics.OpenSupportCount</p></article>
+        <article class="metric-card"><p class="label">Active subscriptions</p><p class="metric-value">@d.Metrics.ActiveSubscriptionCount</p></article>
+        <article class="metric-card"><p class="label">Active licenses</p><p class="metric-value">@d.Metrics.ActiveLicenseCount</p></article>
+        <article class="metric-card"><p class="label">Trials ending soon</p><p class="metric-value">@d.Metrics.TrialsEndingSoonCount</p></article>
+        <article class="metric-card"><p class="label">Payment attention</p><p class="metric-value">@d.Metrics.PaymentAttentionCount</p></article>
     </div>
 
     <div class="panel" aria-labelledby="installations-heading">

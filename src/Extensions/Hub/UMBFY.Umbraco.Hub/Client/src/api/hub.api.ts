@@ -9,6 +9,9 @@ export interface HubPackageDto {
   documentationUrl?: string | null;
   status: HubPackageStatus | string;
   capabilities: string[];
+  licenseStatus?: string | null;
+  licensePlan?: string | null;
+  manageSubscriptionUrl?: string | null;
 }
 
 export interface HubPackagesResponseDto {
@@ -361,5 +364,8 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     documentationUrl: (raw.documentationUrl ?? raw.DocumentationUrl ?? null) as string | null,
     status: String(raw.status ?? raw.Status ?? "Active"),
     capabilities: (raw.capabilities ?? raw.Capabilities ?? []) as string[],
+    licenseStatus: (raw.licenseStatus ?? raw.LicenseStatus ?? null) as string | null,
+    licensePlan: (raw.licensePlan ?? raw.LicensePlan ?? null) as string | null,
+    manageSubscriptionUrl: (raw.manageSubscriptionUrl ?? raw.ManageSubscriptionUrl ?? null) as string | null,
   };
 }

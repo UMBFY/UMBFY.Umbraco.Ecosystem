@@ -45,7 +45,16 @@ public sealed class SubscriptionService : ISubscriptionService
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return rows.Select(x => Map(x.sub, x.product, x.plan)).ToList();
+        Dictionary<Guid, int> assignedBySubscription = await LoadAssignedCountsAsync(
+                organizationId,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return rows.Select(x => Map(
+                x.sub,
+                x.product,
+                x.plan,
+                assignedBySubscription.GetValueOrDefault(x.sub.Id))).ToList();
     }
 
     public async Task<PortalSubscriptionDto?> GetAsync(
@@ -69,7 +78,17 @@ public sealed class SubscriptionService : ISubscriptionService
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return row is null ? null : Map(row.sub, row.product, row.plan);
+        if (row is null)
+        {
+            return null;
+        }
+
+        Dictionary<Guid, int> assignedBySubscription = await LoadAssignedCountsAsync(
+                organizationId,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return Map(row.sub, row.product, row.plan, assignedBySubscription.GetValueOrDefault(row.sub.Id));
     }
 
     public async Task<PortalSubscriptionDto> CancelAsync(
@@ -108,11 +127,34 @@ public sealed class SubscriptionService : ISubscriptionService
                 cancellationToken).ConfigureAwait(false);
         }
 
+        Entitlement? entitlement = await _db.Entitlements
+            .FirstOrDefaultAsync(
+                x => x.SourceId == subscription.Id
+                    && (x.SourceType == EntitlementSourceType.Subscription
+                        || x.SourceType == EntitlementSourceType.Trial),
+                cancellationToken)
+            .ConfigureAwait(false);
+
         if (!cancelAtPeriodEnd)
         {
             subscription.Status = SubscriptionStatus.Canceled;
             subscription.CanceledUtc = now;
             subscription.EffectiveEndUtc = now;
+            if (entitlement is not null)
+            {
+                entitlement.ValidUntilUtc = now;
+                entitlement.Status = EntitlementStatus.Expired;
+                entitlement.UpdatedUtc = now;
+            }
+        }
+        else
+        {
+            subscription.EffectiveEndUtc = subscription.CurrentPeriodEndUtc ?? now;
+            if (entitlement is not null)
+            {
+                entitlement.ValidUntilUtc = subscription.EffectiveEndUtc;
+                entitlement.UpdatedUtc = now;
+            }
         }
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -124,10 +166,38 @@ public sealed class SubscriptionService : ISubscriptionService
             .FirstOrDefaultAsync(x => x.Id == subscription.PlanId, cancellationToken)
             .ConfigureAwait(false);
 
-        return Map(subscription, product, plan);
+        Dictionary<Guid, int> assignedBySubscription = await LoadAssignedCountsAsync(
+                organizationId,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return Map(subscription, product, plan, assignedBySubscription.GetValueOrDefault(subscription.Id));
     }
 
-    private static PortalSubscriptionDto Map(OrgSubscription sub, Product? product, ProductPlan? plan) => new()
+    private async Task<Dictionary<Guid, int>> LoadAssignedCountsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from entitlement in _db.Entitlements.AsNoTracking()
+            join assignment in _db.EntitlementAssignments.AsNoTracking()
+                on entitlement.Id equals assignment.EntitlementId
+            where entitlement.OrganizationId == organizationId
+                && (entitlement.SourceType == EntitlementSourceType.Subscription
+                    || entitlement.SourceType == EntitlementSourceType.Trial)
+            group assignment by entitlement.SourceId into g
+            select new { SubscriptionId = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return rows.ToDictionary(x => x.SubscriptionId, x => x.Count);
+    }
+
+    private static PortalSubscriptionDto Map(
+        OrgSubscription sub,
+        Product? product,
+        ProductPlan? plan,
+        int assignedCount) => new()
     {
         Id = sub.Id,
         OrganizationId = sub.OrganizationId,
@@ -140,7 +210,12 @@ public sealed class SubscriptionService : ISubscriptionService
         CurrentPeriodStartUtc = sub.CurrentPeriodStartUtc,
         CurrentPeriodEndUtc = sub.CurrentPeriodEndUtc,
         CancelAtPeriodEnd = sub.CancelRequestedUtc is not null && sub.CanceledUtc is null,
+        CancelRequestedUtc = sub.CancelRequestedUtc,
+        EffectiveEndUtc = sub.EffectiveEndUtc,
         CanceledUtc = sub.CanceledUtc,
+        TrialEndsUtc = sub.TrialEndsUtc,
+        InstallationLimit = plan?.InstallationLimit ?? 0,
+        AssignedInstallationCount = assignedCount,
         CreatedUtc = sub.CreatedUtc,
     };
 }

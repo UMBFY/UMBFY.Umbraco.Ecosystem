@@ -1,0 +1,44 @@
+@page "/products"
+@model UMBFY.Ecosystem.Portal.Pages.Products.IndexModel
+@{
+    ViewData["Title"] = "Products";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Products</h1>
+        <p>Browse UMBFY packages available for your organization.</p>
+    </div>
+</div>
+
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+else if (Model.Products.Count == 0)
+{
+    <div class="state-panel state-empty">
+        <h2>No products available</h2>
+        <p>Active catalog products will appear here when published.</p>
+    </div>
+}
+else
+{
+    <div class="card-grid">
+        @foreach (var product in Model.Products)
+        {
+            <article class="soft-card">
+                <h2>@product.Name</h2>
+                <p class="muted">@(product.Description ?? product.Code)</p>
+                @if (product.FromAmountMinorUnits is long amount && !string.IsNullOrWhiteSpace(product.FromCurrency))
+                {
+                    <p>
+                        From @PortalMoneyDisplay.Format(amount, product.FromCurrency)
+                        / @PortalMoneyDisplay.IntervalLabel(product.FromBillingInterval)
+                    </p>
+                }
+                <a class="btn btn-secondary btn-sm" asp-page="/Products/Details" asp-route-id="@product.Id">View plans</a>
+            </article>
+        }
+    </div>
+}

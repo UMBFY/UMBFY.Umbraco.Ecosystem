@@ -1,0 +1,19 @@
+@page "/subscriptions/checkout-complete"
+@model UMBFY.Ecosystem.Portal.Pages.Subscriptions.CheckoutCompleteModel
+@{
+    ViewData["Title"] = "Checkout";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Checkout</h1>
+        <p>@(Model.Message ?? "Processing payment confirmation…")</p>
+    </div>
+</div>
+
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+
+<p><a class="btn btn-secondary btn-sm" asp-page="/Subscriptions/Index">View subscriptions</a></p>

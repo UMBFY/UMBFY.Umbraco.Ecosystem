@@ -65,6 +65,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<ILicenseIssuanceService, LicenseIssuanceService>();
+        services.AddScoped<IInstallationLicenseQueryService, InstallationLicenseQueryService>();
         services.AddScoped<ICommercialOutboxProcessor, CommercialOutboxProcessor>();
         services.AddScoped<ICommercialReconciliationService, CommercialReconciliationService>();
         services.AddHostedService<CommercialOutboxHostedService>();

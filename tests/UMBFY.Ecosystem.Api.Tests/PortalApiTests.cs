@@ -240,8 +240,11 @@ public sealed class PortalApiTests : IClassFixture<PortalApiFactory>
             var product = new Product
             {
                 Id = Guid.NewGuid(),
+                Code = "hub",
                 Sku = "UMBFY.Umbraco.Hub",
                 Name = "UMBFY Hub",
+                Status = ProductCatalogStatus.Active,
+                PackageId = "UMBFY.Umbraco.Hub",
                 CreatedUtc = DateTimeOffset.UtcNow,
                 UpdatedUtc = DateTimeOffset.UtcNow,
             };

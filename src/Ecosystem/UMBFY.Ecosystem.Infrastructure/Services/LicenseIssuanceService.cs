@@ -105,6 +105,7 @@ public sealed class LicenseIssuanceService : ILicenseIssuanceService
         ProductId = license.ProductId,
         ProductName = product.Name,
         ProductSku = product.Sku,
+        PackageId = license.PackageId ?? product.PackageId,
         Status = license.Status.ToString(),
         HumanStatus = PortalLicenseHumanStatus.FromLicense(license.Status, license.ValidToUtc, now),
         ValidFromUtc = license.ValidFromUtc,

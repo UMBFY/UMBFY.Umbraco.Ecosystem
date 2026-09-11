@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
@@ -54,6 +55,44 @@ public sealed class EntitlementService : IEntitlementService
             .ToDictionaryAsync(x => x.Id, cancellationToken)
             .ConfigureAwait(false);
 
+        List<EntitlementAssignment> assignments = await _db.EntitlementAssignments.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        Dictionary<Guid, Installation> installations = await _db.Installations.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId)
+            .ToDictionaryAsync(x => x.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        Dictionary<Guid, License> licensesByInstallation = await _db.Licenses.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId && x.InstallationId != null)
+            .ToDictionaryAsync(x => x.InstallationId!.Value, x => x, cancellationToken)
+            .ConfigureAwait(false);
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Dictionary<Guid, List<PortalEntitlementAssignmentDto>> assignmentsByEntitlement = assignments
+            .GroupBy(x => x.EntitlementId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(a =>
+                {
+                    licensesByInstallation.TryGetValue(a.InstallationId, out License? license);
+                    installations.TryGetValue(a.InstallationId, out Installation? installation);
+                    return new PortalEntitlementAssignmentDto
+                    {
+                        Id = a.Id,
+                        EntitlementId = a.EntitlementId,
+                        InstallationId = a.InstallationId,
+                        InstallationDisplayName = installation?.DisplayName,
+                        LicenseId = license?.Id,
+                        LicenseHumanStatus = license is null
+                            ? null
+                            : PortalLicenseHumanStatus.FromLicense(license.Status, license.ValidToUtc, now),
+                        AssignedUtc = a.AssignedUtc,
+                    };
+                }).ToList());
+
         return rows
             .Select(x => Map(
                 x.entitlement,
@@ -61,7 +100,8 @@ public sealed class EntitlementService : IEntitlementService
                 x.entitlement.PlanId is Guid planId && plans.TryGetValue(planId, out ProductPlan? plan)
                     ? plan
                     : null,
-                assignedCounts.GetValueOrDefault(x.entitlement.Id)))
+                assignedCounts.GetValueOrDefault(x.entitlement.Id),
+                assignmentsByEntitlement.GetValueOrDefault(x.entitlement.Id) ?? []))
             .ToList();
     }
 
@@ -93,11 +133,44 @@ public sealed class EntitlementService : IEntitlementService
             ? await _db.ProductPlans.AsNoTracking().FirstOrDefaultAsync(x => x.Id == planId, cancellationToken)
                 .ConfigureAwait(false)
             : null;
-        int assigned = await _db.EntitlementAssignments.AsNoTracking()
-            .CountAsync(x => x.EntitlementId == entitlementId, cancellationToken)
+
+        List<EntitlementAssignment> assignments = await _db.EntitlementAssignments.AsNoTracking()
+            .Where(x => x.EntitlementId == entitlementId)
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return Map(row.entitlement, row.product, plan, assigned);
+        Dictionary<Guid, Installation> installations = await _db.Installations.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId)
+            .ToDictionaryAsync(x => x.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        Dictionary<Guid, License> licenses = await _db.Licenses.AsNoTracking()
+            .Where(x => x.EntitlementId == entitlementId)
+            .ToDictionaryAsync(x => x.InstallationId ?? Guid.Empty, cancellationToken)
+            .ConfigureAwait(false);
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        IReadOnlyList<PortalEntitlementAssignmentDto> mappedAssignments = assignments
+            .Select(a =>
+            {
+                licenses.TryGetValue(a.InstallationId, out License? license);
+                installations.TryGetValue(a.InstallationId, out Installation? installation);
+                return new PortalEntitlementAssignmentDto
+                {
+                    Id = a.Id,
+                    EntitlementId = a.EntitlementId,
+                    InstallationId = a.InstallationId,
+                    InstallationDisplayName = installation?.DisplayName,
+                    LicenseId = license?.Id,
+                    LicenseHumanStatus = license is null
+                        ? null
+                        : PortalLicenseHumanStatus.FromLicense(license.Status, license.ValidToUtc, now),
+                    AssignedUtc = a.AssignedUtc,
+                };
+            })
+            .ToList();
+
+        return Map(row.entitlement, row.product, plan, assignments.Count, mappedAssignments);
     }
 
     public async Task<PortalEntitlementAssignmentDto> AssignInstallationAsync(
@@ -113,7 +186,8 @@ public sealed class EntitlementService : IEntitlementService
             throw new UnauthorizedAccessException("Not a member of this organization.");
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken)
+        await using var transaction = await _db.Database
+            .BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
             .ConfigureAwait(false);
 
         Entitlement entitlement = await _db.Entitlements
@@ -180,6 +254,7 @@ public sealed class EntitlementService : IEntitlementService
             InstallationId = installationId,
             InstallationDisplayName = installation.DisplayName,
             LicenseId = license.Id,
+            LicenseHumanStatus = license.HumanStatus,
             AssignedUtc = assignment.AssignedUtc,
         };
     }
@@ -206,6 +281,42 @@ public sealed class EntitlementService : IEntitlementService
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException("Assignment not found.");
 
+        await RemoveAssignmentAsync(assignment, entitlementId, installationId, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task UnassignAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid entitlementId,
+        Guid assignmentId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await _authz.EnsureMembershipAsync(userId, organizationId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new UnauthorizedAccessException("Not a member of this organization.");
+        }
+
+        EntitlementAssignment assignment = await _db.EntitlementAssignments
+            .FirstOrDefaultAsync(
+                x => x.Id == assignmentId
+                    && x.EntitlementId == entitlementId
+                    && x.OrganizationId == organizationId,
+                cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Assignment not found.");
+
+        await RemoveAssignmentAsync(assignment, entitlementId, assignment.InstallationId, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task RemoveAssignmentAsync(
+        EntitlementAssignment assignment,
+        Guid entitlementId,
+        Guid installationId,
+        CancellationToken cancellationToken)
+    {
         List<License> licenses = await _db.Licenses
             .Where(x => x.EntitlementId == entitlementId && x.InstallationId == installationId)
             .ToListAsync(cancellationToken)
@@ -226,20 +337,25 @@ public sealed class EntitlementService : IEntitlementService
         Entitlement entitlement,
         Product product,
         ProductPlan? plan,
-        int assignedCount) => new()
+        int assignedCount,
+        IReadOnlyList<PortalEntitlementAssignmentDto> assignments) => new()
     {
         Id = entitlement.Id,
         OrganizationId = entitlement.OrganizationId,
         ProductId = entitlement.ProductId,
         ProductName = product.Name,
-        OrgSubscriptionId = entitlement.SourceType == EntitlementSourceType.Subscription
+        PlanId = entitlement.PlanId,
+        PlanName = plan?.Name,
+        OrgSubscriptionId = entitlement.SourceType is EntitlementSourceType.Subscription or EntitlementSourceType.Trial
             ? entitlement.SourceId
             : null,
+        SourceType = entitlement.SourceType.ToString(),
         FeatureKey = plan?.EntitlementType ?? product.Code,
         Quantity = entitlement.InstallationLimit,
         AssignedQuantity = assignedCount,
         ValidFromUtc = entitlement.ValidFromUtc,
         ValidToUtc = entitlement.ValidUntilUtc,
         Status = entitlement.Status.ToString(),
+        Assignments = assignments,
     };
 }

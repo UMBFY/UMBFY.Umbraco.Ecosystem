@@ -28,4 +28,11 @@ public interface IEntitlementService
         Guid entitlementId,
         Guid installationId,
         CancellationToken cancellationToken = default);
+
+    Task UnassignAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid entitlementId,
+        Guid assignmentId,
+        CancellationToken cancellationToken = default);
 }

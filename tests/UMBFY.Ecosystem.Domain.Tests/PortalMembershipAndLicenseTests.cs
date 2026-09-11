@@ -39,7 +39,7 @@ public sealed class PortalMembershipAndLicenseTests
             PortalLicenseHumanStatus.Expired,
             PortalLicenseHumanStatus.FromLicense(LicenseStatus.Active, now.AddDays(-1), now));
         Assert.Equal(
-            PortalLicenseHumanStatus.Suspended,
+            PortalLicenseHumanStatus.Revoked,
             PortalLicenseHumanStatus.FromLicense(LicenseStatus.Revoked, now.AddDays(100), now));
         Assert.Equal(
             PortalLicenseHumanStatus.Trial,
@@ -48,7 +48,7 @@ public sealed class PortalMembershipAndLicenseTests
             PortalLicenseHumanStatus.Active,
             PortalLicenseHumanStatus.FromLicense(LicenseStatus.Active, null, now));
         Assert.Equal(
-            PortalLicenseHumanStatus.Suspended,
+            PortalLicenseHumanStatus.Grace,
             PortalLicenseHumanStatus.FromLicense(LicenseStatus.Grace, now.AddDays(30), now));
         Assert.Equal(
             PortalLicenseHumanStatus.Suspended,

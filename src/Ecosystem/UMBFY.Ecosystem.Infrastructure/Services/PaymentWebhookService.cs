@@ -211,6 +211,17 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
                 .ConfigureAwait(false);
             if (checkout is not null)
             {
+                if (Guid.TryParse(checkout.ClientReference, out Guid linkedSubscriptionId))
+                {
+                    OrgSubscription? linked = await _db.OrgSubscriptions
+                        .FirstOrDefaultAsync(x => x.Id == linkedSubscriptionId, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (linked is not null)
+                    {
+                        return linked;
+                    }
+                }
+
                 return await _db.OrgSubscriptions
                     .Where(x => x.OrganizationId == checkout.OrganizationId
                         && x.ProductId == checkout.ProductId

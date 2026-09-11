@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
@@ -15,17 +18,20 @@ public sealed class CheckoutService : ICheckoutService
     private readonly EcosystemDbContext _db;
     private readonly IPortalAuthorizationService _authz;
     private readonly PaymentProviderFactory _paymentProviders;
+    private readonly IPaymentWebhookService _webhooks;
     private readonly EcosystemCommerceOptions _commerceOptions;
 
     public CheckoutService(
         EcosystemDbContext db,
         IPortalAuthorizationService authz,
         PaymentProviderFactory paymentProviders,
+        IPaymentWebhookService webhooks,
         IOptions<EcosystemCommerceOptions> commerceOptions)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
         _paymentProviders = paymentProviders ?? throw new ArgumentNullException(nameof(paymentProviders));
+        _webhooks = webhooks ?? throw new ArgumentNullException(nameof(webhooks));
         _commerceOptions = commerceOptions?.Value ?? throw new ArgumentNullException(nameof(commerceOptions));
     }
 
@@ -36,6 +42,7 @@ public sealed class CheckoutService : ICheckoutService
         Guid priceId,
         string successUrl,
         string cancelUrl,
+        bool startTrial = false,
         CancellationToken cancellationToken = default)
     {
         if (!await _authz.EnsureMembershipAsync(userId, organizationId, cancellationToken: cancellationToken)
@@ -61,20 +68,26 @@ public sealed class CheckoutService : ICheckoutService
             throw new InvalidOperationException("Selected plan or product is not available.");
         }
 
+        if (catalog.price.PlanId != catalog.plan.Id)
+        {
+            throw new InvalidOperationException("Price does not belong to the selected plan.");
+        }
+
         DateTimeOffset now = DateTimeOffset.UtcNow;
         IPaymentProvider provider = _paymentProviders.Resolve();
         PaymentProviderKind providerKind = ResolveProviderKind(provider.ProviderName);
 
-        if (await TryStartTrialAsync(
-                organizationId,
-                catalog.plan,
-                catalog.product,
-                catalog.price,
-                providerKind,
-                now,
-                cancellationToken).ConfigureAwait(false) is { } trialResult)
+        if (startTrial)
         {
-            return trialResult;
+            return await StartTrialAsync(
+                    organizationId,
+                    catalog.plan,
+                    catalog.product,
+                    catalog.price,
+                    providerKind,
+                    now,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         Guid checkoutSessionId = Guid.NewGuid();
@@ -90,6 +103,7 @@ public sealed class CheckoutService : ICheckoutService
             UserId = userId,
             Provider = providerKind,
             Status = "Pending",
+            ClientReference = subscriptionId.ToString("D"),
             CreatedUtc = now,
             ExpiresUtc = now.AddHours(1),
         };
@@ -128,7 +142,7 @@ public sealed class CheckoutService : ICheckoutService
                         ? "year"
                         : "month",
                     ["productName"] = catalog.product.Name,
-                    ["subscriptionId"] = subscriptionId.ToString(),
+                    ["subscriptionId"] = subscriptionId.ToString("D"),
                 },
             },
             cancellationToken).ConfigureAwait(false);
@@ -144,10 +158,68 @@ public sealed class CheckoutService : ICheckoutService
             CheckoutSessionId = checkoutSessionId,
             CheckoutUrl = providerResult.CheckoutUrl,
             ExpiresUtc = providerResult.ExpiresUtc,
+            TrialStarted = false,
+            SubscriptionId = subscriptionId,
         };
     }
 
-    private async Task<PortalCheckoutResultDto?> TryStartTrialAsync(
+    public async Task CompleteTestCheckoutAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid checkoutSessionId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await _authz.EnsureMembershipAsync(userId, organizationId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new UnauthorizedAccessException("Not a member of this organization.");
+        }
+
+        if (!string.Equals(_commerceOptions.Provider, "Test", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Test checkout completion is only available for the Test payment provider.");
+        }
+
+        CheckoutSession session = await _db.CheckoutSessions.AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == checkoutSessionId && x.OrganizationId == organizationId,
+                cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Checkout session not found.");
+
+        if (string.Equals(session.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var payload = new
+        {
+            eventId = $"evt_test_{checkoutSessionId:N}",
+            type = "checkout.completed",
+            checkoutSessionId = checkoutSessionId.ToString("D"),
+            subscriptionId = session.ClientReference,
+            organizationId = organizationId.ToString("D"),
+            periodStart = now,
+            periodEnd = now.AddMonths(1),
+        };
+
+        string body = JsonSerializer.Serialize(payload);
+        byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
+        byte[] keyBytes = Encoding.UTF8.GetBytes(_commerceOptions.TestWebhookSecret);
+        string signature = Convert.ToHexString(HMACSHA256.HashData(keyBytes, bodyBytes)).ToLowerInvariant();
+
+        await _webhooks.HandleAsync(
+                new PaymentWebhookRequest
+                {
+                    Body = bodyBytes,
+                    SignatureHeader = signature,
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<PortalCheckoutResultDto> StartTrialAsync(
         Guid organizationId,
         ProductPlan plan,
         Product product,
@@ -156,9 +228,9 @@ public sealed class CheckoutService : ICheckoutService
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        if (plan.TrialDays <= 0 || plan.BillingType != BillingType.Trial)
+        if (plan.TrialDays <= 0)
         {
-            return null;
+            throw new InvalidOperationException("This plan does not offer a trial.");
         }
 
         if (_commerceOptions.TrialOncePerProductPerOrg
@@ -209,11 +281,17 @@ public sealed class CheckoutService : ICheckoutService
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
+        string portalBase = string.IsNullOrWhiteSpace(_commerceOptions.PublicPortalBaseUrl)
+            ? "/"
+            : _commerceOptions.PublicPortalBaseUrl.TrimEnd('/');
+
         return new PortalCheckoutResultDto
         {
             CheckoutSessionId = Guid.Empty,
-            CheckoutUrl = string.Empty,
+            CheckoutUrl = $"{portalBase}/subscriptions?trialStarted=1",
             ExpiresUtc = trialEnd,
+            TrialStarted = true,
+            SubscriptionId = subscriptionId,
         };
     }
 
