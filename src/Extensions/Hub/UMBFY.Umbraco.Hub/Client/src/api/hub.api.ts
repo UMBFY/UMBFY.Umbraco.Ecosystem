@@ -385,7 +385,9 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     securityUpdateAvailable: Boolean(raw.securityUpdateAvailable ?? raw.SecurityUpdateAvailable ?? false),
     criticalUpdateAvailable: Boolean(raw.criticalUpdateAvailable ?? raw.CriticalUpdateAvailable ?? false),
     breakingChange: Boolean(raw.breakingChange ?? raw.BreakingChange ?? false),
-    updateStatusAvailable: raw.updateStatusAvailable ?? raw.UpdateStatusAvailable ?? true,
+    updateStatusAvailable: Boolean(
+      raw.updateStatusAvailable ?? raw.UpdateStatusAvailable ?? true,
+    ),
     updateLastCheckedUtc: (raw.updateLastCheckedUtc ?? raw.UpdateLastCheckedUtc ?? null) as string | null,
   };
 }

@@ -1,5 +1,4 @@
 using UMBFY.Ecosystem.Application.Contracts;
-using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Services;
 using Xunit;

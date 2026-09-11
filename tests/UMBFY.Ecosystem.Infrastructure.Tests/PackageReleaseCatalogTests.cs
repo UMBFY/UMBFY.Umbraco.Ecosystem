@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 using UMBFY.Ecosystem.Infrastructure.Services;
@@ -21,11 +22,11 @@ public sealed class PackageReleaseCatalogTests : IAsyncLifetime
         await _connection.OpenAsync();
         var services = new ServiceCollection();
         services.AddDbContext<EcosystemDbContext>(o => o.UseSqlite(_connection));
+        services.AddSingleton<ICredentialHasher, Pbkdf2CredentialHasher>();
+        services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<IInstallationService, InstallationService>();
         services.AddScoped<IPackageReleaseCatalog, PackageReleaseCatalog>();
         services.AddScoped<IPackageReleasePublisher, PackageReleasePublisher>();
-        services.AddScoped<IInstallationService, InstallationService>();
-        services.AddSingleton<UMBFY.Ecosystem.Application.Security.ICredentialHasher, UMBFY.Ecosystem.Infrastructure.Services.Pbkdf2CredentialHasher>();
-        services.AddScoped<IOrganizationService, OrganizationService>();
         _provider = services.BuildServiceProvider();
 
         using IServiceScope scope = _provider.CreateScope();
