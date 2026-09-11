@@ -1,0 +1,20 @@
+{
+  "id": "UMBFY.Umbraco.Hub",
+  "name": "UMBFY Hub for Umbraco",
+  "version": "0.1.0",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "UMBFY Hub Bundle",
+      "alias": "UMBFY.Hub.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.Hub/umbfy-hub.js"
+    },
+    {
+      "name": "UMBFY Hub Entrypoint",
+      "alias": "UMBFY.Hub.Entrypoint",
+      "type": "backofficeEntryPoint",
+      "js": "/App_Plugins/UMBFY.Hub/umbfy-hub.js"
+    }
+  ]
+}

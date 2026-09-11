@@ -1,0 +1,44 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using UMBFY.Umbraco.Shared.Configuration;
+using UMBFY.Umbraco.Shared.Health;
+using UMBFY.Umbraco.Shared.PackageRegistry;
+using UMBFY.Umbraco.Shared.Support;
+
+namespace UMBFY.Umbraco.Hub.DependencyInjection;
+
+/// <summary>Ergonomic registration helpers for UMBFY packages that participate in the shared Hub.</summary>
+public static class UmbfyHubServiceCollectionExtensions
+{
+    public static IServiceCollection AddUmbfyPackage<TPackage>(this IServiceCollection services)
+        where TPackage : class, IUmbfyPackage
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUmbfyPackage, TPackage>());
+        return services;
+    }
+
+    public static IServiceCollection AddUmbfyPackageConfigurationProvider<TProvider>(this IServiceCollection services)
+        where TProvider : class, IUmbfyPackageConfigurationProvider
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUmbfyPackageConfigurationProvider, TProvider>());
+        return services;
+    }
+
+    public static IServiceCollection AddUmbfyPackageHealthProvider<TProvider>(this IServiceCollection services)
+        where TProvider : class, IUmbfyPackageHealthProvider
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUmbfyPackageHealthProvider, TProvider>());
+        return services;
+    }
+
+    public static IServiceCollection AddUmbfyPackageSupportProvider<TProvider>(this IServiceCollection services)
+        where TProvider : class, IUmbfyPackageSupportProvider
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUmbfyPackageSupportProvider, TProvider>());
+        return services;
+    }
+}

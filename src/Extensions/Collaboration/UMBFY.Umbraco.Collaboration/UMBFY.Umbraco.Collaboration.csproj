@@ -46,6 +46,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Remove="Client\**" />
     <Content Remove="packages.*.lock.json" />
     <None Remove="packages.*.lock.json" />

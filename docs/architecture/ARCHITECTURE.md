@@ -7,8 +7,8 @@ One repository for development and ecosystem validation; independently installab
 | Layer | Projects | Role |
 | --- | --- | --- |
 | Platform | `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core` | Real Umbraco validation host (18 by default, 17 via `-p:UmbracoChannel=17`) and host-only logic |
-| Shared | `UMBFY.Umbraco.Shared`, `@umbfy/umbraco-shared-backoffice` | Small reusable helpers. Not a design system |
-| Extensions | `src/Extensions/<Name>` | Independently buildable, packable, installable packages |
+| Shared | `UMBFY.Umbraco.Shared`, `@umbfy/umbraco-shared-backoffice` | Small reusable helpers and Hub package-registry contracts. Not a design system |
+| Extensions | `src/Extensions/<Name>` | Independently buildable, packable, installable packages (including `UMBFY.Umbraco.Hub`) |
 
 There is no umbrella NuGet package for the ecosystem.
 
@@ -44,17 +44,23 @@ Web -> Core
 Web -> Shared
 Web -> Extensions
 Core -> Shared
-Extension -> Shared   (only when required)
+Extension -> Shared   (package contracts + helpers)
+Extension -> Hub      (shared shell registration helpers; required for Hub participation)
 
 Extension -/-> Web
 Extension -/-> Core
-Extension -/-> Extension
+Extension -/-> sibling Extension packages
 Shared -/-> Web
 Shared -/-> Extension
+Hub -/-> sibling Extension packages
 Core -/-> Web
 ```
 
 `tests/UMBFY.Umbraco.Architecture.Tests` fails the build if these rules are broken.
+
+## Hub / package versioning
+
+Hub `1.x` is compatible with UMBFY packages `1.x` that implement the Shared registry and configuration contracts. Packages may depend on Shared + Hub only (not sibling packages). Breaking Hub shell or Shared contract changes require a major bump; additive configuration fields and new package capabilities stay within `1.x`.
 
 ## Identity example: Media Order
 

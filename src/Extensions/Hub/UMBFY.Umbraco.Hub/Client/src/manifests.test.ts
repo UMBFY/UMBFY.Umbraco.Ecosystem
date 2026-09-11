@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { manifests } from "./manifests.js";
+import { UMBFY_HUB_SECTION_ALIAS } from "./constants.js";
+
+describe("UMBFY Hub manifests", () => {
+  it("registers the UMBFY section and navigation views", () => {
+    const section = manifests.find((manifest) => manifest.type === "section");
+    expect(section?.alias).toBe(UMBFY_HUB_SECTION_ALIAS);
+
+    const views = manifests.filter((manifest) => manifest.type === "sectionView");
+    expect(views.map((view) => view.alias)).toEqual([
+      "UMBFY.Hub.SectionView.Overview",
+      "UMBFY.Hub.SectionView.Packages",
+      "UMBFY.Hub.SectionView.Configuration",
+      "UMBFY.Hub.SectionView.Support",
+      "UMBFY.Hub.SectionView.About",
+    ]);
+
+    for (const view of views) {
+      const condition = (view.conditions ?? [])[0] as { match?: string } | undefined;
+      expect(condition?.match).toBe(UMBFY_HUB_SECTION_ALIAS);
+    }
+  });
+
+  it("does not hard-code package product names in manifests", () => {
+    const serialized = JSON.stringify(manifests);
+    expect(serialized).not.toContain("Content Guard");
+    expect(serialized).not.toContain("Media Order");
+    expect(serialized).not.toContain("Collaboration");
+  });
+});
