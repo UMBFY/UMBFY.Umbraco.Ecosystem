@@ -74,7 +74,7 @@ public sealed class HubSupportPackageOptionResponseModel
 
 public sealed class HubFeedbackSubmitRequestModel
 {
-    public UmbfyFeedbackType Type { get; init; }
+    public string Type { get; init; } = nameof(UmbfyFeedbackType.GeneralFeedback);
 
     public string? PackageId { get; init; }
 
@@ -88,9 +88,9 @@ public sealed class HubFeedbackSubmitRequestModel
 
     public string? ActualBehavior { get; init; }
 
-    public UmbfyFeedbackSeverity? Severity { get; init; }
+    public string? Severity { get; init; }
 
-    public UmbfyFeedbackCategory? Category { get; init; }
+    public string? Category { get; init; }
 
     public string? DocumentationUrl { get; init; }
 

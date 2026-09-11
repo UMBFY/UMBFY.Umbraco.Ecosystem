@@ -114,18 +114,45 @@ public sealed class HubSupportController : ManagementApiControllerBase
             return Forbid();
         }
 
+        if (!Enum.TryParse(request.Type, ignoreCase: true, out UmbfyFeedbackType feedbackType))
+        {
+            return BadRequest(new { errors = new[] { "Type is invalid." } });
+        }
+
+        UmbfyFeedbackSeverity? severity = null;
+        if (!string.IsNullOrWhiteSpace(request.Severity))
+        {
+            if (!Enum.TryParse(request.Severity, ignoreCase: true, out UmbfyFeedbackSeverity parsedSeverity))
+            {
+                return BadRequest(new { errors = new[] { "Severity is invalid." } });
+            }
+
+            severity = parsedSeverity;
+        }
+
+        UmbfyFeedbackCategory? category = null;
+        if (!string.IsNullOrWhiteSpace(request.Category))
+        {
+            if (!Enum.TryParse(request.Category, ignoreCase: true, out UmbfyFeedbackCategory parsedCategory))
+            {
+                return BadRequest(new { errors = new[] { "Category is invalid." } });
+            }
+
+            category = parsedCategory;
+        }
+
         UmbfyFeedbackSubmitResult result = await _feedbackService.SubmitAsync(
             new UmbfyFeedbackSubmitRequest
             {
-                Type = request.Type,
+                Type = feedbackType,
                 PackageId = request.PackageId,
                 Title = request.Title,
                 Description = request.Description,
                 StepsToReproduce = request.StepsToReproduce,
                 ExpectedBehavior = request.ExpectedBehavior,
                 ActualBehavior = request.ActualBehavior,
-                Severity = request.Severity,
-                Category = request.Category,
+                Severity = severity,
+                Category = category,
                 DocumentationUrl = request.DocumentationUrl,
                 SuggestedCorrection = request.SuggestedCorrection,
                 ProblemUseCase = request.ProblemUseCase,

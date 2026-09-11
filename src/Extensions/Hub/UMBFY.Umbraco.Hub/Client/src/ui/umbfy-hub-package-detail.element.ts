@@ -3,10 +3,13 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
   fetchHubConfiguration,
+  fetchHubRating,
   saveHubConfiguration,
+  saveHubRating,
   type HubConfigurationDetailDto,
   type HubConfigurationFieldDto,
   type HubPackageDto,
+  type HubRatingDto,
 } from "../api/hub.api.js";
 
 type DetailTab = "overview" | "configuration" | "health" | "documentation" | "support";
@@ -36,6 +39,24 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
 
   @state()
   private _draft: Record<string, unknown> = {};
+
+  @state()
+  private _rating?: HubRatingDto;
+
+  @state()
+  private _ratingStars = 0;
+
+  @state()
+  private _ratingComment = "";
+
+  @state()
+  private _ratingSaving = false;
+
+  @state()
+  private _ratingMessage?: string;
+
+  @state()
+  private _ratingError?: string;
 
   #abort?: AbortController;
 
@@ -95,9 +116,7 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
             ? html`<p>${this.localize.term("umbfyHub_healthUnavailable")}</p>`
             : nothing}
           ${this._tab === "documentation" ? this.#renderDocs(pkg) : nothing}
-          ${this._tab === "support"
-            ? html`<p>${this.localize.term("umbfyHub_supportUnavailable")}</p>`
-            : nothing}
+          ${this._tab === "support" ? this.#renderSupport(pkg) : nothing}
         </div>
       </section>
     `;
@@ -115,6 +134,9 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
           this._tab = tab;
           if (tab === "configuration") {
             void this.#loadConfiguration();
+          }
+          if (tab === "support") {
+            void this.#loadRating();
           }
         }}
       >
@@ -158,6 +180,82 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
     }
   }
 
+  async #loadRating(): Promise<void> {
+    if (!this.package) {
+      return;
+    }
+
+    try {
+      const auth = await this.getContext(UMB_AUTH_CONTEXT);
+      if (!auth) {
+        throw new Error("Missing auth context");
+      }
+
+      const rating = await fetchHubRating(async () => auth.getOpenApiConfiguration(), this.package.id);
+      this._rating = rating;
+      this._ratingStars = rating.notRated ? 0 : (rating.stars ?? 0);
+      this._ratingComment = rating.comment ?? "";
+      this._ratingError = undefined;
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      this._ratingError =
+        status === 403
+          ? this.localize.term("umbfyHub_forbiddenSupport")
+          : this.localize.term("umbfyHub_loadError");
+      this._rating = undefined;
+    }
+  }
+
+  async #saveRating(): Promise<void> {
+    if (!this.package || this._ratingStars < 1 || this._ratingStars > 5) {
+      return;
+    }
+
+    this._ratingSaving = true;
+    this._ratingMessage = undefined;
+    this._ratingError = undefined;
+    try {
+      const auth = await this.getContext(UMB_AUTH_CONTEXT);
+      if (!auth) {
+        throw new Error("Missing auth context");
+      }
+
+      const rating = await saveHubRating(
+        async () => auth.getOpenApiConfiguration(),
+        this.package.id,
+        this._ratingStars,
+        this._ratingComment.trim() || null,
+      );
+      this._rating = rating;
+      this._ratingMessage = rating.submissionMessage || this.localize.term("umbfyHub_ratingSaved");
+    } catch {
+      this._ratingError = this.localize.term("umbfyHub_ratingSaveError");
+    } finally {
+      this._ratingSaving = false;
+    }
+  }
+
+  #openSupport(type: "Bug" | "FeatureRequest" | "GeneralFeedback"): void {
+    if (!this.package) {
+      return;
+    }
+
+    window.dispatchEvent(
+      new CustomEvent("umbfy-support-open", {
+        detail: { type, packageId: this.package.id },
+      }),
+    );
+
+    const path = window.location.pathname;
+    const next = path.includes("/view/")
+      ? path.replace(/\/view\/[^/]+/, "/view/support")
+      : path;
+    if (next !== path) {
+      history.pushState({}, "", next);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+  }
+
   async #save(): Promise<void> {
     if (!this.package || !this._config?.canConfigure) {
       return;
@@ -184,6 +282,110 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
     } finally {
       this._saving = false;
     }
+  }
+
+  #renderSupport(pkg: HubPackageDto) {
+    return html`
+      <div class="support">
+        <div class="support-actions">
+          <uui-button
+            look="primary"
+            label=${this.localize.term("umbfyHub_reportIssue")}
+            @click=${() => this.#openSupport("Bug")}
+          >
+            ${this.localize.term("umbfyHub_reportIssue")}
+          </uui-button>
+          <uui-button
+            look="secondary"
+            label=${this.localize.term("umbfyHub_requestFeature")}
+            @click=${() => this.#openSupport("FeatureRequest")}
+          >
+            ${this.localize.term("umbfyHub_requestFeature")}
+          </uui-button>
+          <uui-button
+            look="secondary"
+            label=${this.localize.term("umbfyHub_sendFeedback")}
+            @click=${() => this.#openSupport("GeneralFeedback")}
+          >
+            ${this.localize.term("umbfyHub_sendFeedback")}
+          </uui-button>
+        </div>
+
+        <section class="rating" aria-labelledby="hub-rating-title">
+          <h3 id="hub-rating-title">${this.localize.term("umbfyHub_ratePackage")}</h3>
+          ${this._ratingError
+            ? html`<p role="alert">${this._ratingError}</p>`
+            : html`
+                <p>
+                  ${this._rating?.notRated
+                    ? this.localize.term("umbfyHub_notRated")
+                    : this.localize.term("umbfyHub_yourRating")}
+                </p>
+                <div
+                  class="stars"
+                  role="radiogroup"
+                  aria-label=${this.localize.term("umbfyHub_starsLabel")}
+                >
+                  ${[1, 2, 3, 4, 5].map(
+                    (star) => html`
+                      <button
+                        type="button"
+                        class="star ${this._ratingStars >= star ? "selected" : ""}"
+                        role="radio"
+                        aria-checked=${this._ratingStars === star ? "true" : "false"}
+                        aria-label=${`${star}`}
+                        @click=${() => {
+                          this._ratingStars = star;
+                        }}
+                        @keydown=${(event: KeyboardEvent) => {
+                          if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+                            event.preventDefault();
+                            this._ratingStars = Math.min(5, (this._ratingStars || 1) + 1);
+                          }
+                          if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+                            event.preventDefault();
+                            this._ratingStars = Math.max(1, (this._ratingStars || 1) - 1);
+                          }
+                        }}
+                      >
+                        ${star}★
+                      </button>
+                    `,
+                  )}
+                </div>
+                <label class="field">
+                  <span>${this.localize.term("umbfyHub_ratingComment")}</span>
+                  <uui-textarea
+                    .value=${this._ratingComment}
+                    @input=${(event: Event) => {
+                      this._ratingComment = (event.target as HTMLTextAreaElement).value;
+                    }}
+                  ></uui-textarea>
+                </label>
+                ${this._ratingMessage
+                  ? html`<p class="success" role="status">${this._ratingMessage}</p>`
+                  : nothing}
+                <uui-button
+                  look="primary"
+                  label=${this.localize.term("umbfyHub_ratePackage")}
+                  .disabled=${this._ratingSaving || this._ratingStars < 1}
+                  @click=${() => void this.#saveRating()}
+                >
+                  ${this.localize.term("umbfyHub_ratePackage")}
+                </uui-button>
+              `}
+        </section>
+        ${pkg.documentationUrl
+          ? html`
+              <p>
+                <a href=${pkg.documentationUrl} target="_blank" rel="noopener noreferrer">
+                  ${this.localize.term("umbfyHub_openDocs")}
+                </a>
+              </p>
+            `
+          : nothing}
+      </div>
+    `;
   }
 
   #renderConfiguration() {
@@ -438,13 +640,43 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
       font-weight: 500;
     }
 
-    .config {
+    .config,
+    .support {
       display: flex;
       flex-direction: column;
       gap: var(--uui-size-space-5);
     }
 
-    .config h3 {
+    .support-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-2);
+    }
+
+    .stars {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-2);
+    }
+
+    .star {
+      border: 1px solid var(--uui-color-border);
+      background: var(--uui-color-surface);
+      padding: var(--uui-size-space-2) var(--uui-size-space-3);
+      cursor: pointer;
+    }
+
+    .star.selected {
+      border-color: var(--uui-color-current);
+      background: var(--uui-color-current);
+    }
+
+    .success {
+      color: var(--uui-color-positive);
+    }
+
+    .config h3,
+    .rating h3 {
       margin: 0 0 var(--uui-size-space-2);
     }
 
