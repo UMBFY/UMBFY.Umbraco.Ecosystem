@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.Shared.Diagnostics;
 using UMBFY.Umbraco.Shared.PackageRegistry;
@@ -13,14 +12,11 @@ public sealed class UmbfyHubDiagnosticsProvider : IUmbfyPackageDiagnosticsProvid
     private readonly IUmbfyPackageRegistry _registry;
     private readonly IUmbracoVersion? _umbracoVersion;
 
-    public UmbfyHubDiagnosticsProvider(IUmbfyPackageRegistry registry, IServiceProvider services)
-    {
-        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
-        ArgumentNullException.ThrowIfNull(services);
-        _umbracoVersion = services.GetService<IUmbracoVersion>();
-    }
-
-    public UmbfyHubDiagnosticsProvider(IUmbfyPackageRegistry registry, IUmbracoVersion? umbracoVersion)
+    /// <summary>
+    /// Single DI-facing constructor. Prefer injecting <see cref="IUmbracoVersion"/> from Umbraco;
+    /// tests may pass null.
+    /// </summary>
+    public UmbfyHubDiagnosticsProvider(IUmbfyPackageRegistry registry, IUmbracoVersion? umbracoVersion = null)
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _umbracoVersion = umbracoVersion;
