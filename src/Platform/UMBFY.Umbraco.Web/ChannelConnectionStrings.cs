@@ -10,7 +10,7 @@ internal static class ChannelConnectionStrings
     public const string ProviderConfigurationKey = "ConnectionStrings:umbracoDbDSN_ProviderName";
 
     public static string DefaultSqliteDatabaseFileName(string channel) =>
-        channel == "17" ? "Umbraco_v17.sqlite.db" : "Umbraco_v18.sqlite.db";
+        channel == "17" ? "Umbraco_v17_001.sqlite.db" : "Umbraco_v18_001.sqlite.db";
 
     public static string DefaultSqliteConnectionString(string channel) =>
         $"Data Source=|DataDirectory|/{DefaultSqliteDatabaseFileName(channel)};Cache=Shared;Foreign Keys=True;Pooling=True";
