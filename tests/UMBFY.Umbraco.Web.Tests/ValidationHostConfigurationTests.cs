@@ -36,11 +36,11 @@ public sealed class ValidationHostConfigurationTests
     [Fact]
     public void ChannelConnectionStrings_AreDefinedInCodePerChannel()
     {
-        Assert.Contains("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17"), StringComparison.Ordinal);
-        Assert.Contains("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("18"), StringComparison.Ordinal);
+        Assert.Contains("Umbraco_v17_001.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17"), StringComparison.Ordinal);
+        Assert.Contains("Umbraco_v18_001.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("18"), StringComparison.Ordinal);
         Assert.Equal("Microsoft.Data.Sqlite", UMBFY.Umbraco.Web.ChannelConnectionStrings.SqliteProviderName);
-        Assert.Equal("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("17"));
-        Assert.Equal("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("18"));
+        Assert.Equal("Umbraco_v17_001.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("17"));
+        Assert.Equal("Umbraco_v18_001.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("18"));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class ValidationHostConfigurationTests
         ConfigurationBuilder builder = new();
         UMBFY.Umbraco.Web.ChannelConnectionStrings.EnsureDefaults(builder.Build(), builder, "17");
         IConfiguration configuration = builder.Build();
-        Assert.Contains("Umbraco_v17.sqlite.db", configuration.GetConnectionString("umbracoDbDSN"), StringComparison.Ordinal);
+        Assert.Contains("Umbraco_v17_001.sqlite.db", configuration.GetConnectionString("umbracoDbDSN"), StringComparison.Ordinal);
         Assert.Equal("Microsoft.Data.Sqlite", configuration["ConnectionStrings:umbracoDbDSN_ProviderName"]);
     }
 
@@ -100,7 +100,7 @@ public sealed class ValidationHostConfigurationTests
         {
             string dsn = UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17");
             string? path = UMBFY.Umbraco.Web.UmbracoSqlitePath.ResolveFilePath(temp, dsn);
-            Assert.Contains(Path.Combine("umbraco", "Data", "Umbraco_v17.sqlite.db"), path);
+            Assert.Contains(Path.Combine("umbraco", "Data", "Umbraco_v17_001.sqlite.db"), path);
             UMBFY.Umbraco.Web.UmbracoSqlitePath.EnsureParentDirectory(temp, dsn);
             Assert.True(Directory.Exists(Path.Combine(temp, "umbraco", "Data")));
         }
