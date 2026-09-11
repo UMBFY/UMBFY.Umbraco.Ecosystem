@@ -47,5 +47,11 @@ public sealed class PortalMembershipAndLicenseTests
         Assert.Equal(
             PortalLicenseHumanStatus.Active,
             PortalLicenseHumanStatus.FromLicense(LicenseStatus.Active, null, now));
+        Assert.Equal(
+            PortalLicenseHumanStatus.Suspended,
+            PortalLicenseHumanStatus.FromLicense(LicenseStatus.Grace, now.AddDays(30), now));
+        Assert.Equal(
+            PortalLicenseHumanStatus.Suspended,
+            PortalLicenseHumanStatus.FromLicense(LicenseStatus.Suspended, now.AddDays(30), now));
     }
 }

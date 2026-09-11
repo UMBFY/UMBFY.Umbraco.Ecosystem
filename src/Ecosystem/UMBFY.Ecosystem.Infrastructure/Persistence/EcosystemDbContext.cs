@@ -26,9 +26,25 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<Product> Products => Set<Product>();
 
+    public DbSet<ProductPlan> ProductPlans => Set<ProductPlan>();
+
+    public DbSet<ProductPrice> ProductPrices => Set<ProductPrice>();
+
+    public DbSet<OrgSubscription> OrgSubscriptions => Set<OrgSubscription>();
+
+    public DbSet<Purchase> Purchases => Set<Purchase>();
+
+    public DbSet<CheckoutSession> CheckoutSessions => Set<CheckoutSession>();
+
     public DbSet<License> Licenses => Set<License>();
 
     public DbSet<Entitlement> Entitlements => Set<Entitlement>();
+
+    public DbSet<EntitlementAssignment> EntitlementAssignments => Set<EntitlementAssignment>();
+
+    public DbSet<ProcessedPaymentEvent> ProcessedPaymentEvents => Set<ProcessedPaymentEvent>();
+
+    public DbSet<CommercialOutboxMessage> CommercialOutboxMessages => Set<CommercialOutboxMessage>();
 
     public DbSet<PortalUser> PortalUsers => Set<PortalUser>();
 

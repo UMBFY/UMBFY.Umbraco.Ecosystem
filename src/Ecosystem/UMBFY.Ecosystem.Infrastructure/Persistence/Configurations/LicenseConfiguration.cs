@@ -11,6 +11,8 @@ public sealed class LicenseConfiguration : IEntityTypeConfiguration<License>
         builder.ToTable("Licenses");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+        builder.Property(x => x.PackageId).HasMaxLength(128);
         builder.HasIndex(x => new { x.OrganizationId, x.ProductId });
+        builder.HasIndex(x => new { x.EntitlementId, x.InstallationId }).IsUnique();
     }
 }

@@ -211,7 +211,7 @@ public static class PortalLicenseHumanStatus
 
     public static string FromLicense(LicenseStatus status, DateTimeOffset? validToUtc, DateTimeOffset utcNow)
     {
-        if (status == LicenseStatus.Revoked)
+        if (status == LicenseStatus.Revoked || status == LicenseStatus.Suspended)
         {
             return Suspended;
         }
@@ -220,6 +220,11 @@ public static class PortalLicenseHumanStatus
             || (validToUtc is { } ended && ended < utcNow))
         {
             return Expired;
+        }
+
+        if (status == LicenseStatus.Grace)
+        {
+            return Suspended;
         }
 
         if (validToUtc is { } ends
