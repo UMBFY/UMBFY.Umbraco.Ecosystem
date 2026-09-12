@@ -34,10 +34,17 @@ else if (Model.Detail is not null)
                 <p class="mono">@(payment.ProviderPaymentReference ?? "—")</p>
                 @if (payment.RefundableMinor > 0)
                 {
-                    <form method="post" asp-page-handler="Refund" asp-route-id="@invoice.Id" asp-route-paymentId="@payment.Id">
+                    <form method="post" asp-page-handler="Refund">
                         @Html.AntiForgeryToken()
-                        <div class="form-field"><label asp-for="AmountMinor">Amount minor</label><input asp-for="AmountMinor" class="form-control" value="@payment.RefundableMinor" /></div>
-                        <div class="form-field"><label asp-for="Reason">Reason</label><input asp-for="Reason" class="form-control" /></div>
+                        <input type="hidden" name="paymentId" value="@payment.Id" />
+                        <div class="form-field">
+                            <label for="amount-@payment.Id">Amount minor</label>
+                            <input id="amount-@payment.Id" name="AmountMinor" class="form-control" value="@payment.RefundableMinor" />
+                        </div>
+                        <div class="form-field">
+                            <label for="reason-@payment.Id">Reason</label>
+                            <input id="reason-@payment.Id" name="Reason" class="form-control" />
+                        </div>
                         <button type="submit" class="btn btn-primary">Refund</button>
                     </form>
                 }

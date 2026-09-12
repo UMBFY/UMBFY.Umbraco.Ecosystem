@@ -53,11 +53,17 @@ else
             {
                 <li>
                     <strong>@release.Version</strong>
-                    · @release.Channel
-                    · @(release.ReleasedUtc?.ToString("d MMM yyyy") ?? "Unreleased")
-                    · @release.SupportStatus
-                    @if (release.IsSecurityUpdate) { <span> · Security</span> }
-                    @if (release.IsBreakingChange) { <span> · Breaking</span> }
+                    <span> | </span>@release.Channel
+                    <span> | </span>@(release.ReleasedUtc?.ToString("d MMM yyyy") ?? "Unreleased")
+                    <span> | </span>@release.SupportStatus
+                    @if (release.IsSecurityUpdate)
+                    {
+                        <span> | Sec. update</span>
+                    }
+                    @if (release.IsBreakingChange)
+                    {
+                        <span> | Breaking change</span>
+                    }
                     @if (!string.IsNullOrWhiteSpace(release.Summary))
                     {
                         <p class="muted">@release.Summary</p>

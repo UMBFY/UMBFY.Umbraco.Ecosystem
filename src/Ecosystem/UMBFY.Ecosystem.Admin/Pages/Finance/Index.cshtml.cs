@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using UMBFY.Ecosystem.Admin.Clients;
-using UMBFY.Ecosystem.Admin.Security;
 using UMBFY.Ecosystem.Application.Contracts;
 
 namespace UMBFY.Ecosystem.Admin.Pages.Finance;
@@ -14,15 +13,18 @@ public class IndexModel : PageModel
 
     public AdminFinanceOverviewDto? Overview { get; private set; }
 
-    public BillingReconciliationReportDto? Reconciliation { get; private set; }
+    public IReadOnlyList<AdminDunningSummaryDto> OpenDunning { get; private set; } = [];
 
     public string? ErrorMessage { get; private set; }
+
+    public string? Banner { get; private set; }
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         try
         {
             Overview = await _api.GetFinanceOverviewAsync(cancellationToken).ConfigureAwait(false);
+            OpenDunning = await _api.ListFinanceDunningAsync("Open", 0, 20, cancellationToken).ConfigureAwait(false);
         }
         catch (AdminApiException ex)
         {
@@ -34,14 +36,18 @@ public class IndexModel : PageModel
     {
         try
         {
-            Reconciliation = await _api.RunFinanceReconciliationAsync(cancellationToken).ConfigureAwait(false);
-            Overview = await _api.GetFinanceOverviewAsync(cancellationToken).ConfigureAwait(false);
+            BillingReconciliationReportDto? report = await _api.RunFinanceReconciliationAsync(cancellationToken)
+                .ConfigureAwait(false);
+            Banner = report is null
+                ? "Reconciliation completed."
+                : "Reconciliation inspected " + report.InspectedInvoices + " invoices, repaired " + report.RepairedCount + ".";
         }
         catch (AdminApiException ex)
         {
             ErrorMessage = ex.Message;
         }
 
+        await OnGetAsync(cancellationToken).ConfigureAwait(false);
         return Page();
     }
 }

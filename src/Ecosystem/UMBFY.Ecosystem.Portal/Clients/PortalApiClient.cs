@@ -558,25 +558,6 @@ public sealed class PortalApiClient : IPortalApiClient
         }
     }
 
-    private async Task<T?> PutAsync<T>(string path, object body, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using HttpResponseMessage response = await _http
-                .PutAsJsonAsync(path, body, _json, cancellationToken)
-                .ConfigureAwait(false);
-            return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw CreateUnavailableException(ex);
-        }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw CreateUnavailableException(ex);
-        }
-    }
-
     private static PortalApiException CreateUnavailableException(Exception _) =>
         new(
             HttpStatusCode.ServiceUnavailable,
