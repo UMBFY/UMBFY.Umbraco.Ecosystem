@@ -1,0 +1,62 @@
+@page
+@model UMBFY.Ecosystem.Portal.Pages.Billing.InvoicesModel
+@{
+    ViewData["Title"] = "Invoices";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Invoices</h1>
+        <p>Paid, open, past due, and refunded invoices.</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" asp-page="/Billing/Index">Overview</a>
+</div>
+
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+else if (Model.Invoices.Count == 0)
+{
+    <div class="state-panel state-empty">
+        <h2>No invoices</h2>
+        <p>Invoices appear after checkout and renewals.</p>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <table class="data-table">
+            <thead>
+            <tr>
+                <th>Invoice</th>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var inv in Model.Invoices)
+            {
+                <tr>
+                    <td>@(inv.InvoiceNumber ?? inv.Id.ToString("N")[..8])</td>
+                    <td>@(inv.IssuedUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                    <td>@inv.Currency @((inv.TotalMinor / 100m).ToString("0.00"))</td>
+                    <td>@await Html.PartialAsync("_StatusBadge", inv.Status)</td>
+                    <td>
+                        @if (!string.IsNullOrWhiteSpace(inv.HostedInvoiceUrl))
+                        {
+                            <a href="@inv.HostedInvoiceUrl" rel="noopener" target="_blank">View invoice</a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(inv.ReceiptUrl))
+                        {
+                            <a href="@inv.ReceiptUrl" rel="noopener" target="_blank">Receipt</a>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

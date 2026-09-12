@@ -23,4 +23,17 @@ public sealed class EcosystemCommerceOptions
 
     /// <summary>HMAC key for test webhook signature validation.</summary>
     public string TestWebhookSecret { get; set; } = "test-webhook-secret";
+
+    /// <summary>Hosts allowed for hosted invoice / receipt URLs returned by payment providers.</summary>
+    public string[] TrustedInvoiceUrlHosts { get; set; } =
+    [
+        "checkout.stripe.com",
+        "invoice.stripe.com",
+        "pay.stripe.com",
+        "billing.stripe.com",
+        "files.stripe.com",
+    ];
+
+    /// <summary>Days before grace end to emit GraceEndingSoon notification hooks.</summary>
+    public int DunningGraceEndingSoonDays { get; set; } = 2;
 }

@@ -1,0 +1,30 @@
+@page "/finance/refunds"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.Refunds.IndexModel
+@{
+    ViewData["Title"] = "Refunds";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else
+{
+    <div class="panel">
+        <table class="data-table">
+            <thead><tr><th>Payment</th><th>Status</th><th>Amount</th><th>Reason</th><th>Requested</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Items)
+            {
+                <tr>
+                    <td class="mono">@row.PaymentId.ToString("N")[..8]</td>
+                    <td>@row.Status</td>
+                    <td>@row.AmountMinor @row.Currency</td>
+                    <td>@row.Reason</td>
+                    <td class="mono">@row.RequestedUtc.ToString("u")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

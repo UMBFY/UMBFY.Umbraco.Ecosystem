@@ -1,0 +1,73 @@
+@page
+@model UMBFY.Ecosystem.Portal.Pages.Billing.IndexModel
+@{
+    ViewData["Title"] = "Billing";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Billing</h1>
+        <p>Subscription status, tax details, and payment health.</p>
+    </div>
+    <div class="btn-row">
+        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Invoices">Invoices</a>
+        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Details">Billing details</a>
+        <a class="btn btn-primary btn-sm" asp-page="/Billing/PaymentMethod">Payment method</a>
+    </div>
+</div>
+
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+else if (Model.Overview is null)
+{
+    <div class="state-panel state-empty">
+        <h2>No billing profile yet</h2>
+        <p>Subscribe to a product to start billing.</p>
+        <a class="btn btn-primary btn-sm" asp-page="/Products/Index">Browse products</a>
+    </div>
+}
+else
+{
+    var o = Model.Overview;
+    <div class="card-grid">
+        <article class="soft-card">
+            <h2>Current subscription</h2>
+            <p>@(o.ProductName ?? "—") / @(o.PlanName ?? "—")</p>
+            <div>@await Html.PartialAsync("_StatusBadge", o.SubscriptionStatus ?? "None")</div>
+            @if (o.CancelsOnUtc is DateTimeOffset cancelOn)
+            {
+                <p class="item-meta">Cancels on @cancelOn.ToString("d MMM yyyy")</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(o.PendingPlanName))
+            {
+                <p class="item-meta">Pending plan: @o.PendingPlanName @(o.PendingChangeEffectiveUtc?.ToString("d MMM yyyy"))</p>
+            }
+            @if (o.InstallationLimitConflict)
+            {
+                <p class="item-meta">Installation limit requires action after plan change.</p>
+            }
+        </article>
+        <article class="soft-card">
+            <h2>Next billing</h2>
+            <p class="item-meta">@(o.NextBillingUtc?.ToString("d MMM yyyy") ?? "—")</p>
+            <p class="item-meta">
+                @(o.CurrentAmountMinor is long amount && !string.IsNullOrWhiteSpace(o.Currency)
+                    ? $"{o.Currency} {(amount / 100m):0.00}"
+                    : "—")
+            </p>
+            <p class="item-meta">Payment: @(o.PaymentStatus ?? "—")</p>
+        </article>
+        <article class="soft-card">
+            <h2>Tax / VAT</h2>
+            <p class="item-meta">Billing email: @(o.BillingEmail ?? "—")</p>
+            <p class="item-meta">Country: @(o.CountryCode ?? "—")</p>
+            <p class="item-meta">Tax ID: @(o.TaxId ?? "—") (@(o.TaxRegistrationType ?? "n/a"))</p>
+            @if (!string.IsNullOrWhiteSpace(o.DunningStatus))
+            {
+                <p class="item-meta">Dunning: @o.DunningStatus @(o.GraceEndsUtc is DateTimeOffset g ? $"(grace until {g:d MMM yyyy})" : "")</p>
+            }
+        </article>
+    </div>
+}

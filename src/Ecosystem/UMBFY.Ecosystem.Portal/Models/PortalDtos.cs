@@ -527,6 +527,150 @@ public sealed class PortalEntitlementAssignmentDto
     public DateTimeOffset AssignedUtc { get; init; }
 }
 
+public sealed class PortalBillingOverviewDto
+{
+    public Guid? SubscriptionId { get; init; }
+
+    public string? SubscriptionStatus { get; init; }
+
+    public string? ProductName { get; init; }
+
+    public string? PlanName { get; init; }
+
+    public DateTimeOffset? NextBillingUtc { get; init; }
+
+    public long? CurrentAmountMinor { get; init; }
+
+    public string? Currency { get; init; }
+
+    public string? PaymentStatus { get; init; }
+
+    public string? BillingEmail { get; init; }
+
+    public string? TaxId { get; init; }
+
+    public string? TaxRegistrationType { get; init; }
+
+    public string? CountryCode { get; init; }
+
+    public DateTimeOffset? CancelsOnUtc { get; init; }
+
+    public string? PendingPlanName { get; init; }
+
+    public DateTimeOffset? PendingChangeEffectiveUtc { get; init; }
+
+    public bool InstallationLimitConflict { get; init; }
+
+    public string? DunningStatus { get; init; }
+
+    public DateTimeOffset? GraceEndsUtc { get; init; }
+}
+
+public sealed class PortalBillingAccountDto
+{
+    public Guid OrganizationId { get; init; }
+
+    public string? LegalName { get; init; }
+
+    public string? BillingEmail { get; init; }
+
+    public string? AddressLine1 { get; init; }
+
+    public string? AddressLine2 { get; init; }
+
+    public string? City { get; init; }
+
+    public string? Region { get; init; }
+
+    public string? PostalCode { get; init; }
+
+    public string? CountryCode { get; init; }
+
+    public string? TaxId { get; init; }
+
+    public string? TaxRegistrationType { get; init; }
+
+    public bool TaxExempt { get; init; }
+
+    public string TaxVerificationStatus { get; init; } = "Unverified";
+}
+
+public sealed class PortalInvoiceSummaryDto
+{
+    public Guid Id { get; init; }
+
+    public string? InvoiceNumber { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+
+    public string Currency { get; init; } = "GBP";
+
+    public long TotalMinor { get; init; }
+
+    public DateTimeOffset? IssuedUtc { get; init; }
+
+    public string? HostedInvoiceUrl { get; init; }
+
+    public string? ReceiptUrl { get; init; }
+
+    public string? ProductName { get; init; }
+}
+
+public sealed class PortalInvoiceDetailDto
+{
+    public Guid Id { get; init; }
+
+    public string? InvoiceNumber { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+
+    public string Currency { get; init; } = "GBP";
+
+    public long SubtotalMinor { get; init; }
+
+    public long TaxMinor { get; init; }
+
+    public long DiscountMinor { get; init; }
+
+    public long TotalMinor { get; init; }
+
+    public long AmountPaidMinor { get; init; }
+
+    public long AmountDueMinor { get; init; }
+
+    public long AmountRefundedMinor { get; init; }
+
+    public DateTimeOffset? IssuedUtc { get; init; }
+
+    public DateTimeOffset? PaidUtc { get; init; }
+
+    public string? HostedInvoiceUrl { get; init; }
+
+    public string? ReceiptUrl { get; init; }
+
+    public IReadOnlyList<PortalInvoiceLineDto> Lines { get; init; } = [];
+}
+
+public sealed class PortalInvoiceLineDto
+{
+    public string Description { get; init; } = string.Empty;
+
+    public int Quantity { get; init; }
+
+    public long UnitAmountMinor { get; init; }
+
+    public long TotalMinor { get; init; }
+
+    public DateTimeOffset? PeriodStartUtc { get; init; }
+
+    public DateTimeOffset? PeriodEndUtc { get; init; }
+}
+
+public sealed class PortalPaymentMethodSessionDto
+{
+    public string Url { get; init; } = string.Empty;
+}
+
 public static class PortalMoneyDisplay
 {
     public static string Format(long amountMinor, string currency)

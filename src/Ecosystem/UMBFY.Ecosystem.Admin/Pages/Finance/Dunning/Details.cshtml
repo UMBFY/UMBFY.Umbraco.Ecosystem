@@ -1,0 +1,36 @@
+@page "/finance/dunning/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.Dunning.DetailsModel
+@{
+    ViewData["Title"] = "Dunning detail";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Banner))
+{
+    <div class="panel">@Model.Banner</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Detail is not null)
+{
+    var d = Model.Detail;
+    <div class="panel">
+        <p>Org: @(d.OrganizationName ?? d.OrganizationId.ToString())</p>
+        <p>Subscription: @d.SubscriptionId</p>
+        <p>Status: @d.Status</p>
+        <p>Attempts: @d.AttemptCount</p>
+        <p>Failure started: @d.FailureStartedUtc.ToString("u")</p>
+        <p>Grace ends: @(d.GraceEndsUtc?.ToString("u") ?? "—")</p>
+        <p>Entitlement: @(d.EntitlementStatus ?? "—")</p>
+        <p>Failure: @(d.FailureCategory ?? "—")</p>
+    </div>
+    <form method="post" asp-page-handler="Close" class="panel">
+        @Html.AntiForgeryToken()
+        <div class="form-field">
+            <label for="Reason">Reason</label>
+            <input id="Reason" name="Reason" class="form-control" value="@Model.Reason" />
+        </div>
+        <button type="submit" class="btn btn-primary">Close dunning case</button>
+    </form>
+}

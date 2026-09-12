@@ -360,3 +360,45 @@ public sealed class CommerceClient(IPortalApiClient api) : ICommerceClient
         CancellationToken cancellationToken = default) =>
         api.UnassignEntitlementAsync(organizationId, entitlementId, assignmentId, cancellationToken);
 }
+
+public interface IBillingClient
+{
+    Task<PortalBillingOverviewDto?> GetOverviewAsync(Guid organizationId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PortalInvoiceSummaryDto>> ListInvoicesAsync(Guid organizationId, CancellationToken cancellationToken = default);
+
+    Task<PortalInvoiceDetailDto?> GetInvoiceAsync(Guid organizationId, Guid invoiceId, CancellationToken cancellationToken = default);
+
+    Task<PortalBillingAccountDto?> GetAccountAsync(Guid organizationId, CancellationToken cancellationToken = default);
+
+    Task<PortalBillingAccountDto?> UpdateAccountAsync(Guid organizationId, object request, CancellationToken cancellationToken = default);
+
+    Task<PortalPaymentMethodSessionDto?> CreatePaymentMethodSessionAsync(
+        Guid organizationId,
+        string returnUrl,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class BillingClient(IPortalApiClient api) : IBillingClient
+{
+    public Task<PortalBillingOverviewDto?> GetOverviewAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
+        api.GetBillingOverviewAsync(organizationId, cancellationToken);
+
+    public Task<IReadOnlyList<PortalInvoiceSummaryDto>> ListInvoicesAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
+        api.ListBillingInvoicesAsync(organizationId, cancellationToken);
+
+    public Task<PortalInvoiceDetailDto?> GetInvoiceAsync(Guid organizationId, Guid invoiceId, CancellationToken cancellationToken = default) =>
+        api.GetBillingInvoiceAsync(organizationId, invoiceId, cancellationToken);
+
+    public Task<PortalBillingAccountDto?> GetAccountAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
+        api.GetBillingAccountAsync(organizationId, cancellationToken);
+
+    public Task<PortalBillingAccountDto?> UpdateAccountAsync(Guid organizationId, object request, CancellationToken cancellationToken = default) =>
+        api.UpdateBillingAccountAsync(organizationId, request, cancellationToken);
+
+    public Task<PortalPaymentMethodSessionDto?> CreatePaymentMethodSessionAsync(
+        Guid organizationId,
+        string returnUrl,
+        CancellationToken cancellationToken = default) =>
+        api.CreatePaymentMethodSessionAsync(organizationId, returnUrl, cancellationToken);
+}

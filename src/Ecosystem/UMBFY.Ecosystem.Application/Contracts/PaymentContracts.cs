@@ -8,6 +8,15 @@ public enum PaymentEventType
     SubscriptionCanceled = 3,
     PaymentSucceeded = 4,
     PaymentFailed = 5,
+    InvoiceCreated = 6,
+    InvoiceFinalized = 7,
+    InvoicePaid = 8,
+    InvoicePaymentFailed = 9,
+    InvoiceVoided = 10,
+    RefundCreated = 11,
+    RefundSucceeded = 12,
+    RefundFailed = 13,
+    CreditNoteCreated = 14,
 }
 
 public sealed class CreateCheckoutSessionRequest
@@ -61,9 +70,49 @@ public sealed class PaymentWebhookResult
 
     public Guid? CheckoutSessionId { get; init; }
 
+    public Guid? OrganizationId { get; init; }
+
     public string? ProviderSubscriptionReference { get; init; }
 
     public string? ProviderCustomerReference { get; init; }
+
+    public string? ProviderInvoiceReference { get; init; }
+
+    public string? ProviderPaymentReference { get; init; }
+
+    public string? ProviderRefundReference { get; init; }
+
+    public string? ProviderCreditNoteReference { get; init; }
+
+    public string? InvoiceNumber { get; init; }
+
+    public string? Currency { get; init; }
+
+    public long? SubtotalMinor { get; init; }
+
+    public long? TaxMinor { get; init; }
+
+    public long? DiscountMinor { get; init; }
+
+    public long? TotalMinor { get; init; }
+
+    public long? AmountPaidMinor { get; init; }
+
+    public bool? TaxInclusive { get; init; }
+
+    public string? TaxJurisdiction { get; init; }
+
+    public string? HostedInvoiceUrl { get; init; }
+
+    public string? ReceiptUrl { get; init; }
+
+    public string? FailureCategory { get; init; }
+
+    public string? PaymentMethodBrand { get; init; }
+
+    public string? PaymentMethodLast4 { get; init; }
+
+    public IReadOnlyList<PaymentWebhookLineItem> LineItems { get; init; } = [];
 
     public DateTimeOffset? PeriodStart { get; init; }
 
