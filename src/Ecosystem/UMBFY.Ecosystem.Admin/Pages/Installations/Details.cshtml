@@ -1,0 +1,36 @@
+@page "/installations/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Installations.DetailsModel
+@{
+    ViewData["Title"] = "Installation";
+}
+
+<p><a asp-page="./Index">← Installations</a></p>
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Detail is not null)
+{
+    var s = Model.Detail.Summary;
+    <div class="panel">
+        <h2>@(s.DisplayName ?? s.Domain ?? s.Id.ToString("D"))</h2>
+        <p class="muted">@s.OrganizationName · @s.Environment · Health @s.Health · Hub @s.HubVersion · Umbraco @s.UmbracoVersion</p>
+    </div>
+    <div class="panel">
+        <h2>Packages</h2>
+        <table class="data-table">
+            <thead><tr><th>Package</th><th>Installed</th><th>Latest</th><th>Update</th></tr></thead>
+            <tbody>
+            @foreach (var p in Model.Detail.Packages)
+            {
+                <tr>
+                    <td>@(p.PackageName ?? p.PackageId)</td>
+                    <td class="mono">@p.InstalledVersion</td>
+                    <td class="mono">@(p.LatestCompatibleVersion ?? "—")</td>
+                    <td>@p.UpdateStatus</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

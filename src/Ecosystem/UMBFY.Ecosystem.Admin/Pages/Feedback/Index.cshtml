@@ -1,0 +1,61 @@
+@page "/feedback"
+@model UMBFY.Ecosystem.Admin.Pages.Feedback.IndexModel
+@{
+    ViewData["Title"] = "Feedback";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+
+<div class="two-col">
+    <section class="panel">
+        <h2>Feedback</h2>
+        @if (Model.Feedback is null)
+        {
+            <p class="muted">No data.</p>
+        }
+        else
+        {
+            <table class="data-table">
+                <thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Package</th><th>Created</th></tr></thead>
+                <tbody>
+                @foreach (var row in Model.Feedback.Items)
+                {
+                    <tr>
+                        <td>@row.Title</td>
+                        <td>@row.Type</td>
+                        <td>@row.Status</td>
+                        <td class="mono">@(row.PackageId ?? "—")</td>
+                        <td class="mono">@row.CreatedUtc.ToString("u")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </section>
+    <section class="panel">
+        <h2>Ratings</h2>
+        @if (Model.Ratings.Count == 0)
+        {
+            <p class="muted">No ratings.</p>
+        }
+        else
+        {
+            <table class="data-table">
+                <thead><tr><th>Package</th><th>Avg</th><th>Count</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Ratings)
+                {
+                    <tr>
+                        <td class="mono">@r.PackageId</td>
+                        <td class="mono">@r.AverageScore.ToString("0.0")</td>
+                        <td class="mono">@r.ResponseCount</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>

@@ -1,0 +1,46 @@
+@page "/licensing/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Licensing.DetailsModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "License";
+}
+
+<p><a asp-page="./Index">← Licenses</a></p>
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="success-banner">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Item is not null)
+{
+    var l = Model.Item;
+    <div class="panel">
+        <h2>@(l.ProductName ?? l.PackageId ?? "License")</h2>
+        <p class="muted">@l.OrganizationName · Status @l.Status · Entitlement @(l.EntitlementStatus ?? "—")</p>
+        <p class="mono">Valid to @(l.ValidToUtc?.ToString("u") ?? "—") · Grace @(l.GraceUntilUtc?.ToString("u") ?? "—")</p>
+    </div>
+    @if (AdminSession.CanMutateLicenses)
+    {
+        <div class="panel stack">
+            <h2>Mutations (reason required)</h2>
+            <form method="post" asp-page-handler="Revoke" class="toolbar">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label for="revokeReason">Revoke reason</label><input id="revokeReason" name="reason" class="form-control" required /></div>
+                <button type="submit" class="btn btn-danger">Revoke</button>
+            </form>
+            <form method="post" asp-page-handler="Suspend" class="toolbar">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label for="suspendReason">Suspend reason</label><input id="suspendReason" name="reason" class="form-control" required /></div>
+                <button type="submit" class="btn btn-primary">Suspend</button>
+            </form>
+            <form method="post" asp-page-handler="Resume" class="toolbar">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label for="resumeReason">Resume reason</label><input id="resumeReason" name="reason" class="form-control" required /></div>
+                <button type="submit" class="btn btn-primary">Resume</button>
+            </form>
+        </div>
+    }
+}

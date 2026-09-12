@@ -1,0 +1,58 @@
+@page "/organizations/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Organizations.DetailsModel
+@{
+    ViewData["Title"] = Model.Detail?.Summary.Name ?? "Organization";
+}
+
+<p><a asp-page="./Index">← Organizations</a></p>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Detail is null)
+{
+    <p class="muted">Not found.</p>
+}
+else
+{
+    var d = Model.Detail;
+    <div class="panel">
+        <h2>@d.Summary.Name</h2>
+        <p class="muted">Status @d.Summary.Status · Created @d.Summary.CreatedUtc.ToString("u")</p>
+        @if (d.Warnings.Count > 0)
+        {
+            <ul>
+                @foreach (var w in d.Warnings)
+                {
+                    <li class="severity-warning">@w</li>
+                }
+            </ul>
+        }
+    </div>
+    <div class="two-col">
+        <section class="panel">
+            <h2>Members (@d.Members.Count)</h2>
+            <table class="data-table">
+                <thead><tr><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+                <tbody>
+                @foreach (var m in d.Members)
+                {
+                    <tr><td>@m.Email</td><td>@m.Role</td><td>@m.Status</td></tr>
+                }
+                </tbody>
+            </table>
+        </section>
+        <section class="panel">
+            <h2>Internal notes</h2>
+            @foreach (var n in d.InternalNotes)
+            {
+                <p><strong>@n.AuthorEmail</strong> <span class="muted mono">@n.CreatedUtc.ToString("u")</span><br />@n.Body</p>
+            }
+            @if (d.InternalNotes.Count == 0)
+            {
+                <p class="muted">No notes.</p>
+            }
+        </section>
+    </div>
+}

@@ -1,0 +1,49 @@
+@page "/operations"
+@model UMBFY.Ecosystem.Admin.Pages.Operations.IndexModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Operations";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="success-banner">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+
+<div class="panel">
+    <h2>Jobs</h2>
+    <table class="data-table">
+        <thead><tr><th>Job</th><th>Status</th><th>Pending</th><th>Failed</th><th>Last run</th><th>Last error</th></tr></thead>
+        <tbody>
+        @foreach (var job in Model.Jobs)
+        {
+            <tr>
+                <td class="mono">@job.JobType</td>
+                <td>@job.Status</td>
+                <td class="mono">@job.PendingCount</td>
+                <td class="mono">@job.FailedCount</td>
+                <td class="mono">@(job.LastRunUtc?.ToString("u") ?? "—")</td>
+                <td>@(job.LastErrorCategory ?? "—")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@if (AdminSession.CanRetryOperations)
+{
+    <div class="panel toolbar">
+        <form method="post" asp-page-handler="RetryOutbox">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">Retry outbox</button>
+        </form>
+        <form method="post" asp-page-handler="RetryReconciliation">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">Retry reconciliation</button>
+        </form>
+    </div>
+}

@@ -1,0 +1,38 @@
+@page "/installations"
+@model UMBFY.Ecosystem.Admin.Pages.Installations.IndexModel
+@{
+    ViewData["Title"] = "Installations";
+}
+
+<form method="get" class="toolbar">
+    <div class="form-field"><label for="query">Query</label><input id="query" name="query" class="form-control" value="@Model.Query" /></div>
+    <div class="form-field"><label for="health">Health</label><input id="health" name="health" class="form-control" value="@Model.Health" /></div>
+    <div class="form-field"><label for="environment">Environment</label><input id="environment" name="environment" class="form-control" value="@Model.EnvironmentFilter" /></div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+</form>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.PageData is not null)
+{
+    <div class="panel">
+        <table class="data-table">
+            <thead><tr><th>Name</th><th>Org</th><th>Env</th><th>Health</th><th>Last seen</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.PageData.Items)
+            {
+                <tr>
+                    <td>@(row.DisplayName ?? row.Domain ?? row.Id.ToString("D"))</td>
+                    <td>@(row.OrganizationName ?? "—")</td>
+                    <td>@row.Environment</td>
+                    <td><span class="badge badge-@(row.Health is "Healthy" ? "ok" : row.Health is "Stale" ? "warn" : "danger")">@row.Health</span></td>
+                    <td class="mono">@(row.LastSeenUtc?.ToString("u") ?? "—")</td>
+                    <td><a asp-page="./Details" asp-route-id="@row.Id">Open</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
