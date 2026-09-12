@@ -308,7 +308,19 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("AvailableUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ErrorCategory")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastAttemptUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("LastError")
@@ -333,6 +345,8 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CorrelationId");
 
                     b.HasIndex("Status", "AvailableUtc");
 
