@@ -103,6 +103,18 @@ public interface IAdminApiClient
 
     Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default);
 
+    Task<AdminOperationalStatusDto?> GetOperationsStatusAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminOutboxMessageDto>> ListOutboxAsync(CancellationToken cancellationToken = default);
+
+    Task<AdminBackupStatusDto?> GetBackupStatusAsync(CancellationToken cancellationToken = default);
+
+    Task AcknowledgeOutboxAsync(Guid messageId, CancellationToken cancellationToken = default);
+
+    Task TriggerBackupAsync(CancellationToken cancellationToken = default);
+
+    Task VerifyBackupAsync(CancellationToken cancellationToken = default);
+
     Task RetryOutboxAsync(CancellationToken cancellationToken = default);
 
     Task RetryReconciliationAsync(CancellationToken cancellationToken = default);
@@ -369,6 +381,27 @@ public sealed class AdminApiClient : IAdminApiClient
 
     public Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default) =>
         GetListAsync<AdminOperationJobDto>("api/admin/v1/operations/jobs", cancellationToken);
+
+    public Task<AdminOperationalStatusDto?> GetOperationsStatusAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminOperationalStatusDto>("api/admin/v1/operations/status", cancellationToken);
+
+    public Task<IReadOnlyList<AdminOutboxMessageDto>> ListOutboxAsync(CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminOutboxMessageDto>("api/admin/v1/operations/outbox", cancellationToken);
+
+    public Task<AdminBackupStatusDto?> GetBackupStatusAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminBackupStatusDto>("api/admin/v1/operations/backups", cancellationToken);
+
+    public async Task AcknowledgeOutboxAsync(Guid messageId, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/operations/outbox/{messageId:D}/acknowledge", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task TriggerBackupAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<object>("api/admin/v1/operations/backups/run", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task VerifyBackupAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<object>("api/admin/v1/operations/backups/verify", new { }, cancellationToken)
+            .ConfigureAwait(false);
 
     public async Task RetryOutboxAsync(CancellationToken cancellationToken = default) =>
         await PostAsync<object>("api/admin/v1/operations/outbox/retry", new { }, cancellationToken)

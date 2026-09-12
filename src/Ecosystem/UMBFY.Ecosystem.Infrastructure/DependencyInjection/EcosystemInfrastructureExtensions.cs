@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Infrastructure.Attachments;
+using UMBFY.Ecosystem.Infrastructure.Operations;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using UMBFY.Ecosystem.Infrastructure.Payments;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
@@ -26,6 +27,16 @@ public static class EcosystemInfrastructureExtensions
         services.Configure<EcosystemCommerceOptions>(configuration.GetSection(EcosystemCommerceOptions.SectionName));
         services.Configure<EcosystemReleaseOptions>(configuration.GetSection(EcosystemReleaseOptions.SectionName));
         services.Configure<EcosystemAdminOptions>(configuration.GetSection(EcosystemAdminOptions.SectionName));
+        services.Configure<EcosystemHostingOptions>(configuration.GetSection(EcosystemHostingOptions.SectionName));
+
+        services.AddSingleton<StartupValidationState>();
+        services.AddSingleton<IOperationalAlertSink, LoggingOperationalAlertSink>();
+        services.AddSingleton<IDatabaseBackupService, SqliteDatabaseBackupService>();
+        services.AddSingleton<ProductionStartupValidator>();
+        services.AddHealthChecks()
+            .AddCheck<CriticalConfigurationHealthCheck>("config", tags: ["ready"])
+            .AddCheck<OutboxStoreHealthCheck>("outbox", tags: ["ready"]);
+
 
         string connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=umbfy-ecosystem.db";
@@ -81,6 +92,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IPortalBillingService, PortalBillingService>();
         services.AddScoped<IAdminFinanceService, AdminFinanceService>();
         services.AddHostedService<CommercialOutboxHostedService>();
+        services.AddHostedService<DatabaseBackupHostedService>();
 
         services.AddSingleton<IAdminTokenService, AdminTokenService>();
         services.AddScoped<IAdminAuditService, AdminAuditService>();
