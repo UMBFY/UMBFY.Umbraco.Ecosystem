@@ -522,6 +522,14 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
           <dt>${this.localize.term("umbfyHub_status")}</dt>
           <dd>${pkg.status}</dd>
         </div>
+        ${pkg.licenseStatus
+          ? html`
+              <div>
+                <dt>License</dt>
+                <dd>${pkg.licenseStatus}${pkg.licensePlan ? ` · ${pkg.licensePlan}` : ""}</dd>
+              </div>
+            `
+          : nothing}
         <div class="wide">
           <dt>${this.localize.term("umbfyHub_capabilities")}</dt>
           <dd>
@@ -538,6 +546,15 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
             <p>
               <a href=${pkg.documentationUrl} target="_blank" rel="noopener noreferrer">
                 ${this.localize.term("umbfyHub_openDocs")}
+              </a>
+            </p>
+          `
+        : nothing}
+      ${pkg.manageSubscriptionUrl
+        ? html`
+            <p>
+              <a href=${pkg.manageSubscriptionUrl} target="_blank" rel="noopener noreferrer">
+                Manage subscription
               </a>
             </p>
           `

@@ -11,6 +11,7 @@ using UMBFY.Ecosystem.Api.Endpoints;
 using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Infrastructure.DependencyInjection;
 using UMBFY.Ecosystem.Infrastructure.Options;
+using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 using UMBFY.Ecosystem.Infrastructure.Seeding;
 using UMBFY.Ecosystem.Infrastructure.Services;
@@ -44,7 +45,7 @@ builder.Services.AddRateLimiter(options =>
 
     options.AddFixedWindowLimiter("api", limiter =>
     {
-        limiter.PermitLimit = 120;
+        limiter.PermitLimit = 10_000;
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
         limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
@@ -60,7 +61,7 @@ builder.Services.AddRateLimiter(options =>
             key,
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 20,
+                PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 20,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
@@ -135,8 +136,17 @@ using (IServiceScope scope = app.Services.CreateScope())
     await db.Database.MigrateAsync().ConfigureAwait(false);
     await CatalogPackageSeeder.SeedAsync(db).ConfigureAwait(false);
 
+    EcosystemCommerceOptions runtimeCommerce = scope.ServiceProvider
+        .GetRequiredService<IOptions<EcosystemCommerceOptions>>().Value;
+    bool allowCatalogSeed = (app.Environment.IsDevelopment() || runtimeCommerce.EnableDemoCatalogSeed)
+        && !app.Environment.IsProduction();
+    if (allowCatalogSeed)
+    {
+        await CommercialCatalogSeeder.SeedAsync(db).ConfigureAwait(false);
+    }
+
     EcosystemPortalOptions runtimePortal = scope.ServiceProvider
-        .GetRequiredService<Microsoft.Extensions.Options.IOptions<EcosystemPortalOptions>>().Value;
+        .GetRequiredService<IOptions<EcosystemPortalOptions>>().Value;
     bool allowDemoSeed = app.Environment.IsDevelopment()
         && runtimePortal.EnableDemoSeed
         && !app.Environment.IsProduction();

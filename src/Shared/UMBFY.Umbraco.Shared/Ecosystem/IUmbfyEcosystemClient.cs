@@ -23,6 +23,30 @@ public interface IUmbfyEcosystemClient
     Task<UmbfySubmissionResult> SubmitRatingAsync(
         UmbfyPackageRating rating,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UmbfyInstallationLicenseDto>> GetInstallationLicensesAsync(
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class UmbfyInstallationLicenseDto
+{
+    public Guid LicenseId { get; init; }
+
+    public required string PackageId { get; init; }
+
+    public required string ProductName { get; init; }
+
+    public string? PlanName { get; init; }
+
+    public required string Status { get; init; }
+
+    public required string HumanStatus { get; init; }
+
+    public DateTimeOffset? ValidFromUtc { get; init; }
+
+    public DateTimeOffset? ValidToUtc { get; init; }
+
+    public string? ManageSubscriptionUrl { get; init; }
 }
 
 public sealed class UmbfyInstallationRegistrationRequest

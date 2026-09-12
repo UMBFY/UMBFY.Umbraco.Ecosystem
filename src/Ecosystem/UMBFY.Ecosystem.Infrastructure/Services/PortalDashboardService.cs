@@ -137,6 +137,48 @@ public sealed class PortalDashboardService : IPortalDashboardService
             });
         }
 
+        List<OrgSubscription> subscriptions = await _db.OrgSubscriptions
+            .AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        int activeSubscriptionCount = subscriptions.Count(x =>
+            x.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing);
+        int trialsEndingSoon = subscriptions.Count(x =>
+            x.Status == SubscriptionStatus.Trialing
+            && x.TrialEndsUtc is { } ends
+            && ends <= now.AddDays(7)
+            && ends > now);
+        int paymentAttention = subscriptions.Count(x =>
+            x.Status is SubscriptionStatus.PastDue or SubscriptionStatus.Suspended);
+
+        foreach (OrgSubscription subscription in subscriptions.Where(x => x.Status == SubscriptionStatus.PastDue))
+        {
+            attention.Add(new PortalAttentionItemDto
+            {
+                Kind = "PaymentAttention",
+                Severity = "Warning",
+                Message = "A subscription payment needs attention.",
+                RelatedId = subscription.Id,
+            });
+        }
+
+        foreach (OrgSubscription subscription in subscriptions.Where(x =>
+                     x.Status == SubscriptionStatus.Trialing
+                     && x.TrialEndsUtc is { } ends
+                     && ends <= now.AddDays(7)
+                     && ends > now))
+        {
+            attention.Add(new PortalAttentionItemDto
+            {
+                Kind = "TrialEnding",
+                Severity = "Info",
+                Message = $"Trial ends {subscription.TrialEndsUtc:u}.",
+                RelatedId = subscription.Id,
+            });
+        }
+
         string healthStatus = attention.Count == 0 ? "Healthy" : "NeedsAttention";
 
         int activePackageCount = installations
@@ -145,18 +187,31 @@ public sealed class PortalDashboardService : IPortalDashboardService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Count();
 
+        int activeLicenseCount = licenses.Count(l =>
+        {
+            string human = PortalLicenseHumanStatus.FromLicense(l.Status, l.ValidToUtc, now);
+            return human is PortalLicenseHumanStatus.Active
+                or PortalLicenseHumanStatus.Trial
+                or PortalLicenseHumanStatus.Grace
+                or PortalLicenseHumanStatus.ExpiringSoon;
+        });
+
         string licenseHealth = "Healthy";
         if (licenses.Any(l =>
             {
                 string human = PortalLicenseHumanStatus.FromLicense(l.Status, l.ValidToUtc, now);
-                return human is PortalLicenseHumanStatus.Expired or PortalLicenseHumanStatus.Suspended or PortalLicenseHumanStatus.Invalid;
+                return human is PortalLicenseHumanStatus.Expired
+                    or PortalLicenseHumanStatus.Suspended
+                    or PortalLicenseHumanStatus.Revoked
+                    or PortalLicenseHumanStatus.Invalid;
             }))
         {
             licenseHealth = "Unhealthy";
         }
         else if (licenses.Any(l =>
                      PortalLicenseHumanStatus.FromLicense(l.Status, l.ValidToUtc, now)
-                     == PortalLicenseHumanStatus.ExpiringSoon))
+                     == PortalLicenseHumanStatus.ExpiringSoon)
+                 || paymentAttention > 0)
         {
             licenseHealth = "ExpiringSoon";
         }
@@ -178,6 +233,10 @@ public sealed class PortalDashboardService : IPortalDashboardService
                 LicenseCount = licenses.Count,
                 LicenseHealth = licenseHealth,
                 OpenSupportCount = openSupportCount,
+                ActiveSubscriptionCount = activeSubscriptionCount,
+                ActiveLicenseCount = activeLicenseCount,
+                TrialsEndingSoonCount = trialsEndingSoon,
+                PaymentAttentionCount = paymentAttention,
             },
             AttentionItems = attention,
             Installations = installations.Select(PortalInstallationService.Map).ToList(),

@@ -40,6 +40,23 @@ public static class PortalEndpoints
         orgs.MapGet("/{orgId:guid}/support/{submissionId:guid}", GetSupportAsync);
         orgs.MapPost("/{orgId:guid}/support", CreateSupportAsync);
 
+        orgs.MapPost("/{orgId:guid}/checkout", CreateCheckoutAsync);
+        orgs.MapPost("/{orgId:guid}/checkout/{checkoutSessionId:guid}/complete-test", CompleteTestCheckoutAsync);
+        orgs.MapGet("/{orgId:guid}/subscriptions", ListSubscriptionsAsync);
+        orgs.MapGet("/{orgId:guid}/subscriptions/{subscriptionId:guid}", GetSubscriptionAsync);
+        orgs.MapPost("/{orgId:guid}/subscriptions/{subscriptionId:guid}/cancel", CancelSubscriptionAsync);
+        orgs.MapGet("/{orgId:guid}/entitlements", ListEntitlementsAsync);
+        orgs.MapGet("/{orgId:guid}/entitlements/{entitlementId:guid}", GetEntitlementAsync);
+        orgs.MapPost("/{orgId:guid}/entitlements/{entitlementId:guid}/assignments", AssignEntitlementAsync);
+        orgs.MapDelete(
+            "/{orgId:guid}/entitlements/{entitlementId:guid}/assignments/{assignmentId:guid}",
+            UnassignEntitlementAsync);
+
+        RouteGroupBuilder products = portal.MapGroup("/products").RequireAuthorization(PortalAuthDefaults.Scheme);
+        products.MapGet("/", ListProductsAsync);
+        products.MapGet("/{productId:guid}", GetProductAsync);
+        products.MapGet("/{productId:guid}/plans", ListProductPlansAsync);
+
         return app;
     }
 
@@ -642,6 +659,283 @@ public static class PortalEndpoints
         }
     }
 
+    private static async Task<IResult> ListProductsAsync(
+        ICatalogService catalog,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<PortalProductDto> products = await catalog
+            .ListActiveProductsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(products);
+    }
+
+    private static async Task<IResult> GetProductAsync(
+        Guid productId,
+        ICatalogService catalog,
+        CancellationToken cancellationToken)
+    {
+        PortalProductDto? product = await catalog.GetProductAsync(productId, cancellationToken).ConfigureAwait(false);
+        return product is null ? Results.NotFound() : Results.Ok(product);
+    }
+
+    private static async Task<IResult> ListProductPlansAsync(
+        Guid productId,
+        ICatalogService catalog,
+        CancellationToken cancellationToken)
+    {
+        PortalProductDto? product = await catalog.GetProductAsync(productId, cancellationToken).ConfigureAwait(false);
+        if (product is null || !string.Equals(product.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        {
+            return Results.NotFound();
+        }
+
+        IReadOnlyList<PortalPlanDto> plans = await catalog.ListPlansAsync(productId, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(plans);
+    }
+
+    private static async Task<IResult> CreateCheckoutAsync(
+        Guid orgId,
+        PortalCheckoutBody body,
+        HttpContext httpContext,
+        ICheckoutService checkout,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (body.PlanId == Guid.Empty || body.PriceId == Guid.Empty)
+        {
+            return Results.BadRequest(new { error = "planId and priceId are required." });
+        }
+
+        string successUrl = string.IsNullOrWhiteSpace(body.SuccessUrl)
+            ? "/subscriptions?checkout=success"
+            : body.SuccessUrl!;
+        string cancelUrl = string.IsNullOrWhiteSpace(body.CancelUrl)
+            ? "/products?checkout=canceled"
+            : body.CancelUrl!;
+
+        try
+        {
+            PortalCheckoutResultDto result = await checkout.CreateCheckoutAsync(
+                    userId,
+                    orgId,
+                    body.PlanId,
+                    body.PriceId,
+                    successUrl,
+                    cancelUrl,
+                    body.StartTrial,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> CompleteTestCheckoutAsync(
+        Guid orgId,
+        Guid checkoutSessionId,
+        HttpContext httpContext,
+        ICheckoutService checkout,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await checkout
+                .CompleteTestCheckoutAsync(userId, orgId, checkoutSessionId, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new { completed = true });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListSubscriptionsAsync(
+        Guid orgId,
+        HttpContext httpContext,
+        ISubscriptionService subscriptions,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        IReadOnlyList<PortalSubscriptionDto> items = await subscriptions
+            .ListByOrgAsync(userId, orgId, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(items);
+    }
+
+    private static async Task<IResult> GetSubscriptionAsync(
+        Guid orgId,
+        Guid subscriptionId,
+        HttpContext httpContext,
+        ISubscriptionService subscriptions,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        PortalSubscriptionDto? item = await subscriptions
+            .GetAsync(userId, orgId, subscriptionId, cancellationToken)
+            .ConfigureAwait(false);
+        return item is null ? Results.NotFound() : Results.Ok(item);
+    }
+
+    private static async Task<IResult> CancelSubscriptionAsync(
+        Guid orgId,
+        Guid subscriptionId,
+        PortalCancelSubscriptionBody body,
+        HttpContext httpContext,
+        ISubscriptionService subscriptions,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            PortalSubscriptionDto result = await subscriptions
+                .CancelAsync(userId, orgId, subscriptionId, body.CancelAtPeriodEnd ?? true, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListEntitlementsAsync(
+        Guid orgId,
+        HttpContext httpContext,
+        IEntitlementService entitlements,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        IReadOnlyList<PortalEntitlementDto> items = await entitlements
+            .ListByOrgAsync(userId, orgId, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(items);
+    }
+
+    private static async Task<IResult> GetEntitlementAsync(
+        Guid orgId,
+        Guid entitlementId,
+        HttpContext httpContext,
+        IEntitlementService entitlements,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        PortalEntitlementDto? item = await entitlements
+            .GetAsync(userId, orgId, entitlementId, cancellationToken)
+            .ConfigureAwait(false);
+        return item is null ? Results.NotFound() : Results.Ok(item);
+    }
+
+    private static async Task<IResult> AssignEntitlementAsync(
+        Guid orgId,
+        Guid entitlementId,
+        PortalAssignBody body,
+        HttpContext httpContext,
+        IEntitlementService entitlements,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (body.InstallationId == Guid.Empty)
+        {
+            return Results.BadRequest(new { error = "installationId is required." });
+        }
+
+        try
+        {
+            PortalEntitlementAssignmentDto result = await entitlements
+                .AssignInstallationAsync(userId, orgId, entitlementId, body.InstallationId, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> UnassignEntitlementAsync(
+        Guid orgId,
+        Guid entitlementId,
+        Guid assignmentId,
+        HttpContext httpContext,
+        IEntitlementService entitlements,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await entitlements
+                .UnassignAsync(userId, orgId, entitlementId, assignmentId, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.NoContent();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(new { error = ex.Message });
+        }
+    }
+
     private static object MapAuth(PortalAuthResult result) => new
     {
         userId = result.UserId,
@@ -725,5 +1019,31 @@ public static class PortalEndpoints
         public string? PackageVersion { get; set; }
 
         public Guid? InstallationId { get; set; }
+    }
+
+    private sealed class PortalCheckoutBody
+    {
+        public Guid PlanId { get; set; }
+
+        public Guid PriceId { get; set; }
+
+        public bool StartTrial { get; set; }
+
+        public string? SuccessUrl { get; set; }
+
+        public string? CancelUrl { get; set; }
+
+        // Intentionally ignored — amounts come from catalog prices only.
+        public long? Amount { get; set; }
+    }
+
+    private sealed class PortalCancelSubscriptionBody
+    {
+        public bool? CancelAtPeriodEnd { get; set; }
+    }
+
+    private sealed class PortalAssignBody
+    {
+        public Guid InstallationId { get; set; }
     }
 }

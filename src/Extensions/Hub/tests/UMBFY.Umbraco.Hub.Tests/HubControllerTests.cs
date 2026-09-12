@@ -20,10 +20,10 @@ namespace UMBFY.Umbraco.Hub.Tests;
 public sealed class HubControllerTests
 {
     [Fact]
-    public void Authenticated_List_Returns_Registered_Packages()
+    public async Task Authenticated_List_Returns_Registered_Packages()
     {
         HubController controller = CreateController(user: CreateUser());
-        OkObjectResult result = Assert.IsType<OkObjectResult>(controller.GetPackages());
+        OkObjectResult result = Assert.IsType<OkObjectResult>(await controller.GetPackages(CancellationToken.None));
         HubPackagesResponseModel body = Assert.IsType<HubPackagesResponseModel>(result.Value);
 
         Assert.Equal(4, body.Total);
@@ -39,30 +39,31 @@ public sealed class HubControllerTests
     }
 
     [Fact]
-    public void Unauthenticated_Requests_Are_Denied()
+    public async Task Unauthenticated_Requests_Are_Denied()
     {
         HubController controller = CreateController(user: null);
-        Assert.IsType<UnauthorizedResult>(controller.GetPackages());
-        Assert.IsType<UnauthorizedResult>(controller.GetPackage(MediaOrderConstants.PackageId));
+        Assert.IsType<UnauthorizedResult>(await controller.GetPackages(CancellationToken.None));
+        Assert.IsType<UnauthorizedResult>(await controller.GetPackage(MediaOrderConstants.PackageId, CancellationToken.None));
         Assert.IsType<UnauthorizedResult>(controller.GetSummary());
         Assert.IsType<UnauthorizedResult>(controller.GetConfigurationPackages());
     }
 
     [Fact]
-    public void Get_Package_Returns_Details_And_Missing_Is_NotFound()
+    public async Task Get_Package_Returns_Details_And_Missing_Is_NotFound()
     {
         HubController controller = CreateController(user: CreateUser());
 
-        OkObjectResult ok = Assert.IsType<OkObjectResult>(controller.GetPackage(ContentGuardConstants.PackageId));
+        OkObjectResult ok = Assert.IsType<OkObjectResult>(
+            await controller.GetPackage(ContentGuardConstants.PackageId, CancellationToken.None));
         HubPackageResponseModel package = Assert.IsType<HubPackageResponseModel>(ok.Value);
         Assert.Equal("Content Guard", package.Name);
         Assert.Contains("Documentation", package.Capabilities);
         Assert.Contains("Configuration", package.Capabilities);
         Assert.Equal("https://docs.umbfy.com/content-guard/", package.DocumentationUrl);
 
-        Assert.IsType<NotFoundResult>(controller.GetPackage("UMBFY.Umbraco.Missing"));
-        Assert.IsType<NotFoundResult>(controller.GetPackage("../secret"));
-        Assert.IsType<NotFoundResult>(controller.GetPackage("bad/id"));
+        Assert.IsType<NotFoundResult>(await controller.GetPackage("UMBFY.Umbraco.Missing", CancellationToken.None));
+        Assert.IsType<NotFoundResult>(await controller.GetPackage("../secret", CancellationToken.None));
+        Assert.IsType<NotFoundResult>(await controller.GetPackage("bad/id", CancellationToken.None));
     }
 
     [Fact]
@@ -161,7 +162,7 @@ public sealed class HubControllerTests
             ],
             registry);
 
-        return new HubController(registry, catalog, new FakeBackOfficeSecurityAccessor(user));
+        return new HubController(registry, catalog, new FakeBackOfficeSecurityAccessor(user), new StubEcosystemClient());
     }
 
     private static IUser CreateUser(bool withConfigure = true)

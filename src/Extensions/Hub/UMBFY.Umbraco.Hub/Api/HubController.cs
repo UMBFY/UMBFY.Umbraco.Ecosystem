@@ -6,6 +6,7 @@ using UMBFY.Umbraco.Hub.Configuration;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.Diagnostics;
+using UMBFY.Umbraco.Shared.Ecosystem;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -23,22 +24,25 @@ public sealed class HubController : ManagementApiControllerBase
     private readonly IUmbfyPackageRegistry _registry;
     private readonly HubConfigurationCatalog _configurationCatalog;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
+    private readonly IUmbfyEcosystemClient _ecosystemClient;
 
     public HubController(
         IUmbfyPackageRegistry registry,
         HubConfigurationCatalog configurationCatalog,
-        IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
+        IUmbfyEcosystemClient ecosystemClient)
     {
         _registry = registry;
         _configurationCatalog = configurationCatalog;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
+        _ecosystemClient = ecosystemClient;
     }
 
     [HttpGet("packages")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(HubPackagesResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public IActionResult GetPackages()
+    public async Task<IActionResult> GetPackages(CancellationToken cancellationToken)
     {
         IUser? user = CurrentUser();
         if (!HubAccessEvaluator.CanViewHub(user))
@@ -47,9 +51,15 @@ public sealed class HubController : ManagementApiControllerBase
         }
 
         IReadOnlyList<UmbfyPackageInfo> packages = _registry.GetAll();
+        IReadOnlyDictionary<string, UmbfyInstallationLicenseDto> licenses = await LoadLicensesAsync(cancellationToken)
+            .ConfigureAwait(false);
         return Ok(new HubPackagesResponseModel
         {
-            Items = packages.Select(HubPackageResponseModel.From).ToArray(),
+            Items = packages
+                .Select(pkg => HubPackageResponseModel.From(
+                    pkg,
+                    licenses.TryGetValue(pkg.Id, out UmbfyInstallationLicenseDto? license) ? license : null))
+                .ToArray(),
             Total = packages.Count,
         });
     }
@@ -59,7 +69,7 @@ public sealed class HubController : ManagementApiControllerBase
     [ProducesResponseType(typeof(HubPackageResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public IActionResult GetPackage(string id)
+    public async Task<IActionResult> GetPackage(string id, CancellationToken cancellationToken)
     {
         IUser? user = CurrentUser();
         if (!HubAccessEvaluator.CanViewHub(user))
@@ -78,7 +88,10 @@ public sealed class HubController : ManagementApiControllerBase
             return NotFound();
         }
 
-        return Ok(HubPackageResponseModel.From(package));
+        IReadOnlyDictionary<string, UmbfyInstallationLicenseDto> licenses = await LoadLicensesAsync(cancellationToken)
+            .ConfigureAwait(false);
+        licenses.TryGetValue(package.Id, out UmbfyInstallationLicenseDto? license);
+        return Ok(HubPackageResponseModel.From(package, license));
     }
 
     [HttpGet("summary")]
@@ -230,6 +243,28 @@ public sealed class HubController : ManagementApiControllerBase
             Categories = definition.Categories.Select(MapCategory).ToArray(),
             Values = values.Values,
         });
+    }
+
+    private async Task<IReadOnlyDictionary<string, UmbfyInstallationLicenseDto>> LoadLicensesAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            IReadOnlyList<UmbfyInstallationLicenseDto> licenses = await _ecosystemClient
+                .GetInstallationLicensesAsync(cancellationToken)
+                .ConfigureAwait(false);
+            return licenses
+                .Where(x => !string.IsNullOrWhiteSpace(x.PackageId))
+                .GroupBy(x => x.PackageId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.First(),
+                    StringComparer.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return new Dictionary<string, UmbfyInstallationLicenseDto>(StringComparer.OrdinalIgnoreCase);
+        }
     }
 
     private IUser? CurrentUser() =>

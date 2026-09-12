@@ -10,7 +10,9 @@ public sealed class EntitlementConfiguration : IEntityTypeConfiguration<Entitlem
     {
         builder.ToTable("Entitlements");
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.FeatureKey).HasMaxLength(128).IsRequired();
-        builder.HasIndex(x => new { x.OrganizationId, x.FeatureKey });
+        builder.Property(x => x.SourceType).HasConversion<string>().HasMaxLength(32);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+        builder.HasIndex(x => new { x.OrganizationId, x.SourceType, x.SourceId }).IsUnique();
+        builder.HasIndex(x => new { x.OrganizationId, x.ProductId });
     }
 }

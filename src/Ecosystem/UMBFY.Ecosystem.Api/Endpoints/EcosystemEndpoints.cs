@@ -6,6 +6,7 @@ using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Infrastructure.Options;
+using UMBFY.Ecosystem.Infrastructure.Services;
 
 namespace UMBFY.Ecosystem.Api.Endpoints;
 
@@ -24,6 +25,12 @@ public static class EcosystemEndpoints
         v1.MapPut("/ratings/{packageId}", UpsertRatingAsync);
         v1.MapGet("/ratings/{packageId}", GetRatingAsync);
         v1.MapGet("/ratings/{packageId}/aggregate", GetRatingAggregateAsync);
+
+        v1.MapGet("/installations/{id:guid}/licenses", ListInstallationLicensesAsync);
+
+        app.MapPost("/api/ecosystem/v1/payments/webhook", PaymentWebhookAsync)
+            .RequireRateLimiting("api")
+            .AllowAnonymous();
 
         app.Map("/api/admin/v1/{**catchAll}", AdminDenied);
 
@@ -281,6 +288,62 @@ public static class EcosystemEndpoints
                 score5 = aggregate.Distribution.ElementAtOrDefault(5),
             },
         });
+    }
+
+    private static async Task<IResult> ListInstallationLicensesAsync(
+        Guid id,
+        HttpContext httpContext,
+        IInstallationLicenseQueryService licenses,
+        CancellationToken cancellationToken)
+    {
+        Guid authenticatedId = httpContext.GetInstallationId();
+        if (authenticatedId != id)
+        {
+            return Results.Json(new { error = "Installation mismatch." }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        IReadOnlyList<InstallationLicenseDto> items = await licenses
+            .ListForInstallationAsync(id, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(items);
+    }
+
+    private static async Task<IResult> PaymentWebhookAsync(
+        HttpContext httpContext,
+        IPaymentWebhookService webhooks,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Request.EnableBuffering();
+        using var memory = new MemoryStream();
+        await httpContext.Request.Body.CopyToAsync(memory, cancellationToken).ConfigureAwait(false);
+        if (memory.Length > 256 * 1024)
+        {
+            return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        }
+
+        string? signature = httpContext.Request.Headers["X-UMBFY-Test-Signature"].FirstOrDefault()
+            ?? httpContext.Request.Headers["Stripe-Signature"].FirstOrDefault();
+
+        var headers = httpContext.Request.Headers
+            .ToDictionary(x => x.Key, x => x.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            await webhooks.HandleAsync(
+                    new PaymentWebhookRequest
+                    {
+                        Body = memory.ToArray(),
+                        SignatureHeader = signature,
+                        Headers = headers,
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new { received = true });
+        }
+        catch (InvalidOperationException)
+        {
+            return Results.Unauthorized();
+        }
     }
 
     private static object MapPackage(CatalogPackage package) => new

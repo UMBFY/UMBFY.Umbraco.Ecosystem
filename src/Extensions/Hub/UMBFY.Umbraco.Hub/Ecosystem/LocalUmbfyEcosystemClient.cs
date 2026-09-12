@@ -42,4 +42,11 @@ public sealed class LocalUmbfyEcosystemClient : IUmbfyEcosystemClient
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(UmbfySubmissionResult.LocalOnly("Rating saved locally. Remote Ecosystem submission is not configured."));
     }
+
+    public Task<IReadOnlyList<UmbfyInstallationLicenseDto>> GetInstallationLicensesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<UmbfyInstallationLicenseDto>>([]);
+    }
 }

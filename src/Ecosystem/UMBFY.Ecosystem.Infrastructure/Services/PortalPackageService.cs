@@ -95,12 +95,17 @@ public sealed class PortalPackageService : IPortalPackageService
             from license in _db.Licenses.AsNoTracking()
             join product in _db.Products.AsNoTracking() on license.ProductId equals product.Id
             where license.OrganizationId == organizationId
-            select new { license, product.Sku })
+            select new
+            {
+                license,
+                LookupKey = license.PackageId ?? product.PackageId ?? product.Sku,
+            })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        Dictionary<string, string> licenseStatusBySku = licenses
-            .GroupBy(x => x.Sku, StringComparer.OrdinalIgnoreCase)
+        Dictionary<string, string> licenseStatusByPackage = licenses
+            .Where(x => !string.IsNullOrWhiteSpace(x.LookupKey))
+            .GroupBy(x => x.LookupKey!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 g => g.Key,
                 g => PortalLicenseHumanStatus.FromLicense(
@@ -114,7 +119,7 @@ public sealed class PortalPackageService : IPortalPackageService
         IEnumerable<PortalPackageDto> fromCatalog = catalog.Select(pkg =>
         {
             installedById.TryGetValue(pkg.PackageId, out List<string>? versions);
-            licenseStatusBySku.TryGetValue(pkg.PackageId, out string? humanStatus);
+            licenseStatusByPackage.TryGetValue(pkg.PackageId, out string? humanStatus);
             return new PortalPackageDto
             {
                 PackageId = pkg.PackageId,
@@ -135,7 +140,7 @@ public sealed class PortalPackageService : IPortalPackageService
             .Where(kv => packageId is null || string.Equals(kv.Key, packageId, StringComparison.OrdinalIgnoreCase))
             .Select(kv =>
             {
-                licenseStatusBySku.TryGetValue(kv.Key, out string? humanStatus);
+                licenseStatusByPackage.TryGetValue(kv.Key, out string? humanStatus);
                 return new PortalPackageDto
                 {
                     PackageId = kv.Key,

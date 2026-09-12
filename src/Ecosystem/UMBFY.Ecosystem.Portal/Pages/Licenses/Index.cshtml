@@ -8,9 +8,16 @@
 <div class="page-header">
     <div>
         <h1>Licenses</h1>
-        <p>License status across your entitled products.</p>
+        <p>Entitlements and license assignments for your organization.</p>
     </div>
 </div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Banner))
+{
+    <div class="panel attention-panel">
+        <p class="healthy-copy">@Model.Banner</p>
+    </div>
+}
 
 @if (Model.HasError)
 {
@@ -18,8 +25,71 @@
 }
 else
 {
+    <div class="panel">
+        <h2>Entitlements</h2>
+        @if (Model.Entitlements.Count == 0)
+        {
+            <div class="state-panel state-empty">
+                <h3>No entitlements</h3>
+                <p>Start a subscription or trial from Products to receive an entitlement.</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var entitlement in Model.Entitlements)
+            {
+                <article class="soft-card" style="margin-bottom:1rem;">
+                    <h3>@(entitlement.ProductName ?? "Product") @(entitlement.PlanName)</h3>
+                    <div>@await Html.PartialAsync("_StatusBadge", entitlement.Status)</div>
+                    <p class="item-meta">
+                        Source: @entitlement.SourceType
+                        | Allowed installations: @(entitlement.Quantity ?? 0)
+                        | Assigned: @entitlement.AssignedQuantity
+                    </p>
+                    @if (entitlement.Assignments.Count > 0)
+                    {
+                        <ul>
+                            @foreach (var assignment in entitlement.Assignments)
+                            {
+                                <li>
+                                    @(assignment.InstallationDisplayName ?? assignment.InstallationId.ToString("D"))
+                                    — @(assignment.LicenseHumanStatus ?? "Pending")
+                                    <form method="post" asp-page-handler="Unassign" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="entitlementId" value="@entitlement.Id" />
+                                        <input type="hidden" name="assignmentId" value="@assignment.Id" />
+                                        <button type="submit" class="btn btn-ghost btn-sm">Remove</button>
+                                    </form>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (entitlement.Status is "Active" or "Grace"
+                         && entitlement.AssignedQuantity < (entitlement.Quantity ?? 0)
+                         && Model.Installations.Count > 0)
+                    {
+                        <form method="post" asp-page-handler="Assign" class="stack-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="entitlementId" value="@entitlement.Id" />
+                            <label class="visually-hidden" for="installationId-@entitlement.Id">Installation</label>
+                            <select name="installationId" id="installationId-@entitlement.Id">
+                                @foreach (var installation in Model.Installations)
+                                {
+                                    <option value="@installation.Id">
+                                        @(installation.DisplayName ?? installation.Domain ?? installation.Id.ToString("D"))
+                                    </option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-primary btn-sm">Assign installation</button>
+                        </form>
+                    }
+                </article>
+            }
+        }
+    </div>
+
     <div class="filter-bar">
-        @foreach (var item in new[] { "All", "Active", "Trial", "Expiring", "Expired" })
+        @foreach (var item in new[] { "All", "Active", "Trial", "Grace", "Expiring", "Expired", "Suspended", "Revoked" })
         {
             <a class="filter-chip @(string.Equals(filter, item, StringComparison.OrdinalIgnoreCase) ? "is-active" : null)"
                asp-page="/Licenses/Index" asp-route-filter="@item">@item</a>
@@ -29,9 +99,9 @@ else
     @if (Model.Licenses.Count == 0)
     {
         <div class="state-panel state-empty">
-        <h2>No licenses</h2>
-        <p>No licenses match this filter for your organization.</p>
-    </div>
+            <h2>No licenses</h2>
+            <p>Assign an entitlement to an installation to issue a license automatically.</p>
+        </div>
     }
     else
     {

@@ -184,6 +184,64 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
             cancellationToken);
     }
 
+    public async Task<IReadOnlyList<UmbfyInstallationLicenseDto>> GetInstallationLicensesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (_httpClient.BaseAddress is null)
+        {
+            return [];
+        }
+
+        UmbfyEcosystemOptions options = _options.Value;
+        if (options.InstallationId is not { } installationId
+            || installationId == Guid.Empty
+            || options.InstallationKey is not { } key
+            || key == Guid.Empty
+            || string.IsNullOrWhiteSpace(options.Credential))
+        {
+            return [];
+        }
+
+        try
+        {
+            using HttpResponseMessage response = await SendWithRetriesAsync(
+                    () =>
+                    {
+                        HttpRequestMessage message = new(
+                            HttpMethod.Get,
+                            $"api/v1/installations/{installationId:D}/licenses");
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Key", key.ToString("D"));
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Credential", options.Credential);
+                        return message;
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogDebug(
+                    "UMBFY Ecosystem license fetch returned {StatusCode}.",
+                    (int)response.StatusCode);
+                return [];
+            }
+
+            List<UmbfyInstallationLicenseDto>? body = await response.Content
+                .ReadFromJsonAsync<List<UmbfyInstallationLicenseDto>>(JsonOptions, cancellationToken)
+                .ConfigureAwait(false);
+            return body ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested && ex is OperationCanceledException)
+            {
+                throw;
+            }
+
+            _logger.LogWarning(ex, "UMBFY Ecosystem license fetch failed.");
+            return [];
+        }
+    }
+
     private async Task<UmbfySubmissionResult> SendAuthenticatedAsync<T>(
         HttpMethod method,
         string relativePath,

@@ -1,0 +1,93 @@
+@page "/products/{id:guid}"
+@model UMBFY.Ecosystem.Portal.Pages.Products.DetailsModel
+@{
+    ViewData["Title"] = Model.Product?.Name ?? "Product";
+    var product = Model.Product;
+}
+
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+else if (product is null)
+{
+    <div>@await Html.PartialAsync("_LoadingState")</div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">Product</p>
+            <h1>@product.Name</h1>
+            <p class="lede">@(product.Description ?? "Choose a plan to subscribe or start a trial.")</p>
+        </div>
+        <a class="btn btn-ghost btn-sm" asp-page="/Products/Index">All products</a>
+    </div>
+
+    <div class="panel">
+        <h2>Overview</h2>
+        <p>@(product.Description ?? "No description provided.")</p>
+        @if (!string.IsNullOrWhiteSpace(product.DocumentationUrl))
+        {
+            <p><a href="@product.DocumentationUrl" rel="noopener noreferrer" target="_blank">Documentation</a></p>
+        }
+    </div>
+
+    <div class="panel">
+        <h2>Plans</h2>
+        @if (Model.Plans.Count == 0)
+        {
+            <div class="state-panel state-empty">
+                <h3>No plans</h3>
+                <p>No active plans are published for this product.</p>
+            </div>
+        }
+        else
+        {
+            <div class="card-grid">
+                @foreach (var plan in Model.Plans)
+                {
+                    var price = plan.Prices.FirstOrDefault();
+                    <article class="soft-card">
+                        <h3>@plan.Name</h3>
+                        <p class="muted">@(plan.Description ?? $"{plan.InstallationLimit} installation(s)")</p>
+                        @if (price is not null)
+                        {
+                            <p class="metric-value metric-text">
+                                @PortalMoneyDisplay.Format(price.AmountMinorUnits, price.Currency)
+                                / @PortalMoneyDisplay.IntervalLabel(price.BillingInterval)
+                            </p>
+                        }
+                        <p class="item-meta">Installations: @plan.InstallationLimit</p>
+                        @if (plan.TrialDays > 0)
+                        {
+                            <p class="item-meta">@plan.TrialDays-day trial available</p>
+                        }
+                        @if (price is not null)
+                        {
+                            <form method="post" asp-page-handler="StartSubscription" class="stack-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <input type="hidden" name="planId" value="@plan.Id" />
+                                <input type="hidden" name="priceId" value="@price.Id" />
+                                @if (plan.TrialDays > 0)
+                                {
+                                    <input type="hidden" name="startTrial" value="true" />
+                                    <button type="submit" class="btn btn-secondary btn-sm">Start trial</button>
+                                }
+                            </form>
+                            <form method="post" asp-page-handler="StartSubscription" class="stack-form" style="margin-top:0.5rem;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <input type="hidden" name="planId" value="@plan.Id" />
+                                <input type="hidden" name="priceId" value="@price.Id" />
+                                <input type="hidden" name="startTrial" value="false" />
+                                <button type="submit" class="btn btn-primary btn-sm">Start subscription</button>
+                            </form>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </div>
+}

@@ -60,6 +60,62 @@ public interface IPortalApiClient
     Task<PortalSupportDto?> GetSupportAsync(Guid organizationId, Guid submissionId, CancellationToken cancellationToken = default);
 
     Task<PortalSupportDto?> CreateSupportAsync(Guid organizationId, CreateSupportRequest request, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PortalProductDto>> ListProductsAsync(CancellationToken cancellationToken = default);
+
+    Task<PortalProductDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PortalPlanDto>> ListPlansAsync(Guid productId, CancellationToken cancellationToken = default);
+
+    Task<PortalCheckoutResultDto?> CreateCheckoutAsync(
+        Guid organizationId,
+        Guid planId,
+        Guid priceId,
+        bool startTrial,
+        string successUrl,
+        string cancelUrl,
+        CancellationToken cancellationToken = default);
+
+    Task CompleteTestCheckoutAsync(
+        Guid organizationId,
+        Guid checkoutSessionId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PortalSubscriptionDto>> ListSubscriptionsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalSubscriptionDto?> GetSubscriptionAsync(
+        Guid organizationId,
+        Guid subscriptionId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalSubscriptionDto?> CancelSubscriptionAsync(
+        Guid organizationId,
+        Guid subscriptionId,
+        bool cancelAtPeriodEnd,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PortalEntitlementDto>> ListEntitlementsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalEntitlementDto?> GetEntitlementAsync(
+        Guid organizationId,
+        Guid entitlementId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalEntitlementAssignmentDto?> AssignEntitlementAsync(
+        Guid organizationId,
+        Guid entitlementId,
+        Guid installationId,
+        CancellationToken cancellationToken = default);
+
+    Task UnassignEntitlementAsync(
+        Guid organizationId,
+        Guid entitlementId,
+        Guid assignmentId,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class PortalApiException : Exception
@@ -233,6 +289,102 @@ public sealed class PortalApiClient : IPortalApiClient
             $"api/portal/v1/organizations/{organizationId:D}/support",
             request,
             cancellationToken);
+
+    public Task<IReadOnlyList<PortalProductDto>> ListProductsAsync(CancellationToken cancellationToken = default) =>
+        GetListAsync<PortalProductDto>("api/portal/v1/products", cancellationToken);
+
+    public Task<PortalProductDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default) =>
+        GetAsync<PortalProductDto>($"api/portal/v1/products/{productId:D}", cancellationToken);
+
+    public Task<IReadOnlyList<PortalPlanDto>> ListPlansAsync(Guid productId, CancellationToken cancellationToken = default) =>
+        GetListAsync<PortalPlanDto>($"api/portal/v1/products/{productId:D}/plans", cancellationToken);
+
+    public Task<PortalCheckoutResultDto?> CreateCheckoutAsync(
+        Guid organizationId,
+        Guid planId,
+        Guid priceId,
+        bool startTrial,
+        string successUrl,
+        string cancelUrl,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<PortalCheckoutResultDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/checkout",
+            new { planId, priceId, startTrial, successUrl, cancelUrl },
+            cancellationToken);
+
+    public async Task CompleteTestCheckoutAsync(
+        Guid organizationId,
+        Guid checkoutSessionId,
+        CancellationToken cancellationToken = default) =>
+        await PostAsync<object>(
+                $"api/portal/v1/organizations/{organizationId:D}/checkout/{checkoutSessionId:D}/complete-test",
+                new { },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<IReadOnlyList<PortalSubscriptionDto>> ListSubscriptionsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<PortalSubscriptionDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/subscriptions",
+            cancellationToken);
+
+    public Task<PortalSubscriptionDto?> GetSubscriptionAsync(
+        Guid organizationId,
+        Guid subscriptionId,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalSubscriptionDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/subscriptions/{subscriptionId:D}",
+            cancellationToken);
+
+    public Task<PortalSubscriptionDto?> CancelSubscriptionAsync(
+        Guid organizationId,
+        Guid subscriptionId,
+        bool cancelAtPeriodEnd,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<PortalSubscriptionDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/subscriptions/{subscriptionId:D}/cancel",
+            new { cancelAtPeriodEnd },
+            cancellationToken);
+
+    public Task<IReadOnlyList<PortalEntitlementDto>> ListEntitlementsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<PortalEntitlementDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/entitlements",
+            cancellationToken);
+
+    public Task<PortalEntitlementDto?> GetEntitlementAsync(
+        Guid organizationId,
+        Guid entitlementId,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalEntitlementDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/entitlements/{entitlementId:D}",
+            cancellationToken);
+
+    public Task<PortalEntitlementAssignmentDto?> AssignEntitlementAsync(
+        Guid organizationId,
+        Guid entitlementId,
+        Guid installationId,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<PortalEntitlementAssignmentDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/entitlements/{entitlementId:D}/assignments",
+            new { installationId },
+            cancellationToken);
+
+    public async Task UnassignEntitlementAsync(
+        Guid organizationId,
+        Guid entitlementId,
+        Guid assignmentId,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await _http
+            .DeleteAsync(
+                $"api/portal/v1/organizations/{organizationId:D}/entitlements/{entitlementId:D}/assignments/{assignmentId:D}",
+                cancellationToken)
+            .ConfigureAwait(false);
+        await ReadAsync<object>(response, cancellationToken).ConfigureAwait(false);
+    }
 
     private async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken)
     {

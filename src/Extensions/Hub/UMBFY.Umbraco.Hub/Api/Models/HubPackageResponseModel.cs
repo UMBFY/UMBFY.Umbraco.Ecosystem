@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.Shared.Ecosystem;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 
 namespace UMBFY.Umbraco.Hub.Api.Models;
@@ -20,7 +21,15 @@ public sealed class HubPackageResponseModel
 
     public required IReadOnlyList<string> Capabilities { get; init; }
 
-    public static HubPackageResponseModel From(UmbfyPackageInfo package) =>
+    public string? LicenseStatus { get; init; }
+
+    public string? LicensePlan { get; init; }
+
+    public string? ManageSubscriptionUrl { get; init; }
+
+    public static HubPackageResponseModel From(
+        UmbfyPackageInfo package,
+        UmbfyInstallationLicenseDto? license = null) =>
         new()
         {
             Id = package.Id,
@@ -31,6 +40,9 @@ public sealed class HubPackageResponseModel
             DocumentationUrl = package.DocumentationUrl,
             Status = package.Status.ToString(),
             Capabilities = ExpandCapabilities(package.Capabilities),
+            LicenseStatus = license?.HumanStatus,
+            LicensePlan = license?.PlanName,
+            ManageSubscriptionUrl = license?.ManageSubscriptionUrl,
         };
 
     private static IReadOnlyList<string> ExpandCapabilities(UmbfyPackageCapabilities capabilities)
@@ -61,7 +73,6 @@ public sealed class HubPackageResponseModel
             names.Add(nameof(UmbfyPackageCapabilities.Support));
         }
 
-        // Licensing is reserved; intentionally omitted from public Hub responses until implemented.
         return names;
     }
 }

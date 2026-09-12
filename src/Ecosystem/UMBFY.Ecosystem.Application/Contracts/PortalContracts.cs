@@ -186,6 +186,14 @@ public sealed class PortalDashboardMetricsDto
     public string LicenseHealth { get; init; } = "Healthy";
 
     public int OpenSupportCount { get; init; }
+
+    public int ActiveSubscriptionCount { get; init; }
+
+    public int ActiveLicenseCount { get; init; }
+
+    public int TrialsEndingSoonCount { get; init; }
+
+    public int PaymentAttentionCount { get; init; }
 }
 
 public sealed class PortalAttentionItemDto
@@ -204,22 +212,34 @@ public static class PortalLicenseHumanStatus
 {
     public const string Active = "Active";
     public const string Trial = "Trial";
+    public const string Grace = "Grace";
     public const string ExpiringSoon = "ExpiringSoon";
     public const string Expired = "Expired";
     public const string Suspended = "Suspended";
+    public const string Revoked = "Revoked";
     public const string Invalid = "Invalid";
 
     public static string FromLicense(LicenseStatus status, DateTimeOffset? validToUtc, DateTimeOffset utcNow)
     {
         if (status == LicenseStatus.Revoked)
         {
+            return Revoked;
+        }
+
+        if (status == LicenseStatus.Suspended)
+        {
             return Suspended;
         }
 
         if (status == LicenseStatus.Expired
-            || (validToUtc is { } ended && ended < utcNow))
+            || (validToUtc is { } ended && ended < utcNow && status != LicenseStatus.Grace))
         {
             return Expired;
+        }
+
+        if (status == LicenseStatus.Grace)
+        {
+            return Grace;
         }
 
         if (validToUtc is { } ends

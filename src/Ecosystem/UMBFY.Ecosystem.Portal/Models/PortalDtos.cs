@@ -128,6 +128,14 @@ public sealed class PortalDashboardMetricsDto
     public string LicenseHealth { get; init; } = "Healthy";
 
     public int OpenSupportCount { get; init; }
+
+    public int ActiveSubscriptionCount { get; init; }
+
+    public int ActiveLicenseCount { get; init; }
+
+    public int TrialsEndingSoonCount { get; init; }
+
+    public int PaymentAttentionCount { get; init; }
 }
 
 public sealed class PortalAttentionItemDto
@@ -261,4 +269,200 @@ public sealed class CreateSupportRequest
     public string? PackageVersion { get; init; }
 
     public Guid? InstallationId { get; init; }
+}
+
+public sealed class PortalProductDto
+{
+    public Guid Id { get; init; }
+
+    public string Code { get; init; } = string.Empty;
+
+    public string Sku { get; init; } = string.Empty;
+
+    public string Name { get; init; } = string.Empty;
+
+    public string? Description { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+
+    public string? PackageId { get; init; }
+
+    public string? DocumentationUrl { get; init; }
+
+    public string? IconUrl { get; init; }
+
+    public long? FromAmountMinorUnits { get; init; }
+
+    public string? FromCurrency { get; init; }
+
+    public string? FromBillingInterval { get; init; }
+}
+
+public sealed class PortalPlanDto
+{
+    public Guid Id { get; init; }
+
+    public Guid ProductId { get; init; }
+
+    public string Code { get; init; } = string.Empty;
+
+    public string Name { get; init; } = string.Empty;
+
+    public string? Description { get; init; }
+
+    public string BillingType { get; init; } = string.Empty;
+
+    public string BillingInterval { get; init; } = string.Empty;
+
+    public int TrialDays { get; init; }
+
+    public int InstallationLimit { get; init; }
+
+    public string EntitlementType { get; init; } = string.Empty;
+
+    public string Status { get; init; } = string.Empty;
+
+    public IReadOnlyList<PortalPriceDto> Prices { get; init; } = [];
+}
+
+public sealed class PortalPriceDto
+{
+    public Guid Id { get; init; }
+
+    public Guid PlanId { get; init; }
+
+    public Guid ProductId { get; init; }
+
+    public long AmountMinorUnits { get; init; }
+
+    public string Currency { get; init; } = string.Empty;
+
+    public string BillingInterval { get; init; } = string.Empty;
+
+    public string Status { get; init; } = string.Empty;
+}
+
+public sealed class PortalCheckoutResultDto
+{
+    public Guid CheckoutSessionId { get; init; }
+
+    public string CheckoutUrl { get; init; } = string.Empty;
+
+    public DateTimeOffset? ExpiresUtc { get; init; }
+
+    public bool TrialStarted { get; init; }
+
+    public Guid? SubscriptionId { get; init; }
+}
+
+public sealed class PortalSubscriptionDto
+{
+    public Guid Id { get; init; }
+
+    public Guid OrganizationId { get; init; }
+
+    public Guid ProductId { get; init; }
+
+    public string? ProductName { get; init; }
+
+    public Guid PlanId { get; init; }
+
+    public string? PlanName { get; init; }
+
+    public Guid PriceId { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+
+    public DateTimeOffset? CurrentPeriodStartUtc { get; init; }
+
+    public DateTimeOffset? CurrentPeriodEndUtc { get; init; }
+
+    public bool CancelAtPeriodEnd { get; init; }
+
+    public DateTimeOffset? CancelRequestedUtc { get; init; }
+
+    public DateTimeOffset? EffectiveEndUtc { get; init; }
+
+    public DateTimeOffset? CanceledUtc { get; init; }
+
+    public DateTimeOffset? TrialEndsUtc { get; init; }
+
+    public int InstallationLimit { get; init; }
+
+    public int AssignedInstallationCount { get; init; }
+
+    public DateTimeOffset CreatedUtc { get; init; }
+}
+
+public sealed class PortalEntitlementDto
+{
+    public Guid Id { get; init; }
+
+    public Guid OrganizationId { get; init; }
+
+    public Guid? ProductId { get; init; }
+
+    public string? ProductName { get; init; }
+
+    public Guid? PlanId { get; init; }
+
+    public string? PlanName { get; init; }
+
+    public Guid? OrgSubscriptionId { get; init; }
+
+    public string SourceType { get; init; } = string.Empty;
+
+    public string FeatureKey { get; init; } = string.Empty;
+
+    public int? Quantity { get; init; }
+
+    public int AssignedQuantity { get; init; }
+
+    public DateTimeOffset? ValidFromUtc { get; init; }
+
+    public DateTimeOffset? ValidToUtc { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+
+    public IReadOnlyList<PortalEntitlementAssignmentDto> Assignments { get; init; } = [];
+}
+
+public sealed class PortalEntitlementAssignmentDto
+{
+    public Guid Id { get; init; }
+
+    public Guid EntitlementId { get; init; }
+
+    public Guid InstallationId { get; init; }
+
+    public string? InstallationDisplayName { get; init; }
+
+    public Guid? LicenseId { get; init; }
+
+    public string? LicenseHumanStatus { get; init; }
+
+    public DateTimeOffset AssignedUtc { get; init; }
+}
+
+public static class PortalMoneyDisplay
+{
+    public static string Format(long amountMinor, string currency)
+    {
+        decimal major = amountMinor / 100m;
+        return currency.ToUpperInvariant() switch
+        {
+            "GBP" => $"£{major:0.##}",
+            "EUR" => $"€{major:0.##}",
+            "USD" => $"${major:0.##}",
+            _ => $"{major:0.##} {currency.ToUpperInvariant()}",
+        };
+    }
+
+    public static string IntervalLabel(string? interval) =>
+        interval?.ToLowerInvariant() switch
+        {
+            "monthly" => "month",
+            "yearly" => "year",
+            _ => interval ?? string.Empty,
+        };
 }

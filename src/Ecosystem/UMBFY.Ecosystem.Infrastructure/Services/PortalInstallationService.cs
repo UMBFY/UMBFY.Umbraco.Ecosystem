@@ -116,12 +116,17 @@ public sealed class PortalInstallationService : IPortalInstallationService
             from license in _db.Licenses.AsNoTracking()
             join product in _db.Products.AsNoTracking() on license.ProductId equals product.Id
             where license.OrganizationId == organizationId
-            select new { license, product.Sku })
+            select new
+            {
+                license,
+                LookupKey = license.PackageId ?? product.PackageId ?? product.Sku,
+            })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         Dictionary<string, string> licenseStatuses = licenses
-            .GroupBy(x => x.Sku, StringComparer.OrdinalIgnoreCase)
+            .Where(x => !string.IsNullOrWhiteSpace(x.LookupKey))
+            .GroupBy(x => x.LookupKey!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 g => g.Key,
                 g =>

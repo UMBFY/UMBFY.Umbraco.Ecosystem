@@ -5,6 +5,7 @@ using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Infrastructure.Attachments;
 using UMBFY.Ecosystem.Infrastructure.Options;
+using UMBFY.Ecosystem.Infrastructure.Payments;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 using UMBFY.Ecosystem.Infrastructure.Services;
 
@@ -22,6 +23,7 @@ public static class EcosystemInfrastructureExtensions
         services.Configure<EcosystemDbOptions>(configuration.GetSection(EcosystemDbOptions.SectionName));
         services.Configure<EcosystemPortalOptions>(configuration.GetSection(EcosystemPortalOptions.SectionName));
         services.Configure<EcosystemEmailOptions>(configuration.GetSection(EcosystemEmailOptions.SectionName));
+        services.Configure<EcosystemCommerceOptions>(configuration.GetSection(EcosystemCommerceOptions.SectionName));
 
         string connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=umbfy-ecosystem.db";
@@ -50,6 +52,23 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IPortalPackageService, PortalPackageService>();
         services.AddScoped<IPortalSupportService, PortalSupportService>();
         services.AddSingleton<ISupportAttachmentStore, FileSupportAttachmentStore>();
+
+        services.AddHttpClient(nameof(StripePaymentProvider));
+        services.AddScoped<TestPaymentProvider>();
+        services.AddScoped<StripePaymentProvider>();
+        services.AddScoped<PaymentProviderFactory>();
+        services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<PaymentProviderFactory>().Resolve());
+
+        services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<ICheckoutService, CheckoutService>();
+        services.AddScoped<IPaymentWebhookService, PaymentWebhookService>();
+        services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IEntitlementService, EntitlementService>();
+        services.AddScoped<ILicenseIssuanceService, LicenseIssuanceService>();
+        services.AddScoped<IInstallationLicenseQueryService, InstallationLicenseQueryService>();
+        services.AddScoped<ICommercialOutboxProcessor, CommercialOutboxProcessor>();
+        services.AddScoped<ICommercialReconciliationService, CommercialReconciliationService>();
+        services.AddHostedService<CommercialOutboxHostedService>();
 
         return services;
     }
