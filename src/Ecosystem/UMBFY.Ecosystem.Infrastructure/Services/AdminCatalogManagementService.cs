@@ -642,12 +642,12 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
             publishableConfigured = true;
         }
 
-        DateTimeOffset? lastWebhook = await _db.ProcessedPaymentEvents.AsNoTracking()
+        List<DateTimeOffset> webhookTimes = await _db.ProcessedPaymentEvents.AsNoTracking()
             .Where(x => x.Provider == ToProviderKind(catalogProvider.ProviderName))
-            .OrderByDescending(x => x.ProcessedUtc)
-            .Select(x => (DateTimeOffset?)x.ProcessedUtc)
-            .FirstOrDefaultAsync(cancellationToken)
+            .Select(x => x.ProcessedUtc)
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        DateTimeOffset? lastWebhook = webhookTimes.Count == 0 ? null : webhookTimes.Max();
 
         string status = "NotConfigured";
         string? issue = null;
@@ -737,16 +737,14 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
     {
         take = Math.Clamp(take, 1, 200);
         List<ProcessedPaymentEvent> events = await _db.ProcessedPaymentEvents.AsNoTracking()
-            .OrderByDescending(x => x.ProcessedUtc)
-            .Take(take)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        events = events.OrderByDescending(x => x.ProcessedUtc).Take(take).ToList();
 
         List<PaymentRecord> recentPayments = await _db.PaymentRecords.AsNoTracking()
-            .OrderByDescending(x => x.CreatedUtc)
-            .Take(take)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        recentPayments = recentPayments.OrderByDescending(x => x.CreatedUtc).Take(take).ToList();
 
         List<AdminPaymentEventDto> rows = events.Select(e => new AdminPaymentEventDto
         {
