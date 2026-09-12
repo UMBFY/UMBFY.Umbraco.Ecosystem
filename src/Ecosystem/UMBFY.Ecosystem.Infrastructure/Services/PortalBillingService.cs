@@ -43,13 +43,14 @@ public sealed class PortalBillingService : IPortalBillingService
     {
         await EnsureMemberAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
 
-        OrgSubscription? subscription = await _db.OrgSubscriptions.AsNoTracking()
-            .Where(x => x.OrganizationId == organizationId
-                && x.Status != SubscriptionStatus.Canceled
-                && x.Status != SubscriptionStatus.Expired)
+        OrgSubscription? subscription = (await _db.OrgSubscriptions.AsNoTracking()
+                .Where(x => x.OrganizationId == organizationId
+                    && x.Status != SubscriptionStatus.Canceled
+                    && x.Status != SubscriptionStatus.Expired)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.UpdatedUtc)
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .FirstOrDefault();
 
         Product? product = null;
         ProductPlan? plan = null;
@@ -79,15 +80,16 @@ public sealed class PortalBillingService : IPortalBillingService
 
         DunningCase? dunning = subscription is null
             ? null
-            : await _db.DunningCases.AsNoTracking()
-                .Where(x => x.SubscriptionId == subscription.Id
-                    && (x.Status == DunningCaseStatus.Open
-                        || x.Status == DunningCaseStatus.Retrying
-                        || x.Status == DunningCaseStatus.Grace
-                        || x.Status == DunningCaseStatus.Exhausted))
+            : (await _db.DunningCases.AsNoTracking()
+                    .Where(x => x.SubscriptionId == subscription.Id
+                        && (x.Status == DunningCaseStatus.Open
+                            || x.Status == DunningCaseStatus.Retrying
+                            || x.Status == DunningCaseStatus.Grace
+                            || x.Status == DunningCaseStatus.Exhausted))
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false))
                 .OrderByDescending(x => x.CreatedUtc)
-                .FirstOrDefaultAsync(cancellationToken)
-                .ConfigureAwait(false);
+                .FirstOrDefault();
 
         bool limitConflict = false;
         if (subscription is not null)
@@ -137,12 +139,13 @@ public sealed class PortalBillingService : IPortalBillingService
     {
         await EnsureMemberAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
 
-        List<Invoice> invoices = await _db.Invoices.AsNoTracking()
-            .Where(x => x.OrganizationId == organizationId)
+        List<Invoice> invoices = (await _db.Invoices.AsNoTracking()
+                .Where(x => x.OrganizationId == organizationId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.IssuedUtc ?? x.CreatedUtc)
             .Take(100)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
         var productNames = new Dictionary<Guid, string>();
         foreach (Guid subscriptionId in invoices.Where(x => x.SubscriptionId.HasValue).Select(x => x.SubscriptionId!.Value).Distinct())
@@ -259,12 +262,13 @@ public sealed class PortalBillingService : IPortalBillingService
             throw new UnauthorizedAccessException("Owner or Admin role required.");
         }
 
-        OrgSubscription? subscription = await _db.OrgSubscriptions.AsNoTracking()
-            .Where(x => x.OrganizationId == organizationId
-                && x.ProviderCustomerReference != null)
+        OrgSubscription? subscription = (await _db.OrgSubscriptions.AsNoTracking()
+                .Where(x => x.OrganizationId == organizationId
+                    && x.ProviderCustomerReference != null)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.UpdatedUtc)
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .FirstOrDefault();
 
         string customerRef = subscription?.ProviderCustomerReference
             ?? $"cus_org_{organizationId:N}";

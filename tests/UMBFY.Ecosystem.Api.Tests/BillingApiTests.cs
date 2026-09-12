@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
@@ -365,7 +366,7 @@ public sealed class BillingApiTests
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
-        request.Headers.TryAddWithoutValidation("X-UMBFY-Signature", signature);
+        request.Headers.TryAddWithoutValidation("X-UMBFY-Test-Signature", signature);
         return await client.SendAsync(request);
     }
 

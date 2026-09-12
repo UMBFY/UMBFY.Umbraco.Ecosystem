@@ -38,7 +38,7 @@ public class RefundModel : PageModel
             Banner = refund is null
                 ? "Refund submitted."
                 : $"Refund {refund.Id} status {refund.Status}.";
-            return RedirectToPage("./Refunds");
+            return RedirectToPage("/Finance/Refunds/Index");
         }
         catch (AdminApiException ex)
         {

@@ -79,12 +79,13 @@ public sealed class AdminFinanceService : IAdminFinanceService
             query = query.Where(x => x.Status == parsed);
         }
 
-        List<Invoice> invoices = await query
+        List<Invoice> invoices = (await query
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.IssuedUtc ?? x.CreatedUtc)
             .Skip(skip)
             .Take(take)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
         Dictionary<Guid, string> orgNames = await LoadOrgNamesAsync(
                 invoices.Select(x => x.OrganizationId).Distinct(),
@@ -110,17 +111,19 @@ public sealed class AdminFinanceService : IAdminFinanceService
         Dictionary<Guid, string> orgNames = await LoadOrgNamesAsync([invoice.OrganizationId], cancellationToken)
             .ConfigureAwait(false);
 
-        List<PaymentRecord> payments = await _db.PaymentRecords.AsNoTracking()
-            .Where(x => x.InvoiceId == invoiceId)
+        List<PaymentRecord> payments = (await _db.PaymentRecords.AsNoTracking()
+                .Where(x => x.InvoiceId == invoiceId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.CreatedUtc)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
-        List<Refund> refunds = await _db.Refunds.AsNoTracking()
-            .Where(x => x.InvoiceId == invoiceId)
+        List<Refund> refunds = (await _db.Refunds.AsNoTracking()
+                .Where(x => x.InvoiceId == invoiceId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.RequestedUtc)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
         string? entitlementStatus = null;
         if (invoice.SubscriptionId is Guid subscriptionId)
@@ -161,12 +164,13 @@ public sealed class AdminFinanceService : IAdminFinanceService
         take = Math.Clamp(take <= 0 ? 50 : take, 1, 200);
         skip = Math.Max(0, skip);
 
-        List<PaymentRecord> payments = await _db.PaymentRecords.AsNoTracking()
+        List<PaymentRecord> payments = (await _db.PaymentRecords.AsNoTracking()
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.CreatedUtc)
             .Skip(skip)
             .Take(take)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
         return payments.Select(MapPayment).ToList();
     }
 
@@ -186,12 +190,13 @@ public sealed class AdminFinanceService : IAdminFinanceService
             query = query.Where(x => x.Status == parsed);
         }
 
-        List<DunningCase> cases = await query
+        List<DunningCase> cases = (await query
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.FailureStartedUtc)
             .Skip(skip)
             .Take(take)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
         Dictionary<Guid, string> orgNames = await LoadOrgNamesAsync(
                 cases.Select(x => x.OrganizationId).Distinct(),
@@ -282,12 +287,13 @@ public sealed class AdminFinanceService : IAdminFinanceService
         take = Math.Clamp(take <= 0 ? 50 : take, 1, 200);
         skip = Math.Max(0, skip);
 
-        List<Refund> refunds = await _db.Refunds.AsNoTracking()
+        List<Refund> refunds = (await _db.Refunds.AsNoTracking()
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.RequestedUtc)
             .Skip(skip)
             .Take(take)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
         return refunds.Select(MapRefund).ToList();
     }
 
