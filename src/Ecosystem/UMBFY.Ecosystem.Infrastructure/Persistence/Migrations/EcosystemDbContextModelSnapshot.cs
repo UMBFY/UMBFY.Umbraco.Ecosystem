@@ -7,11 +7,11 @@ using UMBFY.Ecosystem.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
+namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
+
+[DbContext(typeof(EcosystemDbContext))]
+partial class EcosystemDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(EcosystemDbContext))]
-    partial class EcosystemDbContextModelSnapshot : ModelSnapshot
-    {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
@@ -119,7 +119,6 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
                         .HasColumnType("BLOB");
 
                     b.Property<bool>("TaxExempt")
@@ -1248,6 +1247,71 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
                     b.ToTable("PackageUpdateNotificationStates", (string)null);
                 });
 
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PaymentProviderCatalogMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastSyncError")
+                        .HasMaxLength(1024)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastSyncedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PriceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderPriceReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderProductReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("Provider", "ProviderMode", "PriceId");
+
+                    b.HasIndex("Provider", "ProviderMode", "ProductId");
+
+                    b.ToTable("PaymentProviderCatalogMappings", (string)null);
+                });
+
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PaymentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1550,6 +1614,11 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1602,6 +1671,10 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FeaturesJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("InstallationLimit")
                         .HasColumnType("INTEGER");
 
@@ -1615,6 +1688,18 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("RequiresManualProvisioning")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Draft");
 
                     b.Property<int>("TrialDays")
                         .HasColumnType("INTEGER");
@@ -2171,4 +2256,4 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations
 #pragma warning restore 612, 618
         }
     }
-}
+
