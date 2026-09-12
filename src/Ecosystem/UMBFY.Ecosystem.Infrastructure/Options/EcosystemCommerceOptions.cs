@@ -19,6 +19,9 @@ public sealed class EcosystemCommerceOptions
 
     public string PublicPortalBaseUrl { get; set; } = string.Empty;
 
+    /// <summary>Public base URL of the Ecosystem API (used for webhook endpoint display).</summary>
+    public string PublicApiBaseUrl { get; set; } = string.Empty;
+
     public bool EnableDemoCatalogSeed { get; set; }
 
     /// <summary>HMAC key for test webhook signature validation.</summary>

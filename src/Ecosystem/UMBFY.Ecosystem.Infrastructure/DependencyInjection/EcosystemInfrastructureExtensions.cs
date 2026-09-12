@@ -61,6 +61,11 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<PaymentProviderFactory>();
         services.AddScoped<IPaymentProvider>(sp => sp.GetRequiredService<PaymentProviderFactory>().Resolve());
 
+        services.AddScoped<TestPaymentCatalogProvider>();
+        services.AddScoped<StripePaymentCatalogProvider>();
+        services.AddScoped<PaymentCatalogProviderFactory>();
+        services.AddScoped<IAdminCatalogManagementService, AdminCatalogManagementService>();
+
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
         services.AddScoped<IPaymentWebhookService, PaymentWebhookService>();

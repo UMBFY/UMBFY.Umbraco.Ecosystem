@@ -51,6 +51,10 @@ public sealed class PortalPlanDto
 
     public required string Status { get; init; }
 
+    public bool RequiresManualProvisioning { get; init; }
+
+    public IReadOnlyList<string> Features { get; init; } = [];
+
     public IReadOnlyList<PortalPriceDto> Prices { get; init; } = [];
 }
 

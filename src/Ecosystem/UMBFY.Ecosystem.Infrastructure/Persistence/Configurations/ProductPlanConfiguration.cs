@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using UMBFY.Ecosystem.Domain.Entities;
+using UMBFY.Ecosystem.Domain.Enums;
 
 namespace UMBFY.Ecosystem.Infrastructure.Persistence.Configurations;
 
@@ -16,6 +17,9 @@ public sealed class ProductPlanConfiguration : IEntityTypeConfiguration<ProductP
         builder.Property(x => x.BillingType).HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.BillingInterval).HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.EntitlementType).HasMaxLength(128).IsRequired();
+        builder.Property(x => x.FeaturesJson).HasMaxLength(8000);
+        builder.Property(x => x.RequiresManualProvisioning).HasDefaultValue(false);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).HasDefaultValue(ProductPlanStatus.Draft);
         builder.HasIndex(x => new { x.ProductId, x.Code }).IsUnique();
         builder.HasIndex(x => x.ProductId);
     }

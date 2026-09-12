@@ -2,7 +2,7 @@ using UMBFY.Ecosystem.Domain.Enums;
 
 namespace UMBFY.Ecosystem.Domain.Entities;
 
-/// <summary>Foundation product catalog entry (no enforcement).</summary>
+/// <summary>Foundation product catalog entry (UMBFY source of truth).</summary>
 public sealed class Product
 {
     public Guid Id { get; set; }
@@ -22,6 +22,8 @@ public sealed class Product
     public string? DocumentationUrl { get; set; }
 
     public string? IconUrl { get; set; }
+
+    public int SortOrder { get; set; }
 
     public DateTimeOffset CreatedUtc { get; set; }
 

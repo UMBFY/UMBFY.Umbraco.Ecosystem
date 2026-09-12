@@ -24,9 +24,24 @@ public sealed class ProductPlan
 
     public required string EntitlementType { get; set; }
 
-    public bool IsActive { get; set; } = true;
+    /// <summary>JSON array of marketing feature bullets. Not used for authorization.</summary>
+    public string? FeaturesJson { get; set; }
+
+    /// <summary>When true, customer portal shows contact-sales instead of checkout.</summary>
+    public bool RequiresManualProvisioning { get; set; }
+
+    public ProductPlanStatus Status { get; set; } = ProductPlanStatus.Draft;
+
+    /// <summary>Compatibility flag kept in sync with <see cref="Status"/> (Active = true).</summary>
+    public bool IsActive { get; set; }
 
     public DateTimeOffset CreatedUtc { get; set; }
 
     public DateTimeOffset UpdatedUtc { get; set; }
+
+    public void ApplyStatus(ProductPlanStatus status)
+    {
+        Status = status;
+        IsActive = status == ProductPlanStatus.Active;
+    }
 }
