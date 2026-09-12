@@ -1,0 +1,52 @@
+@page "/finance"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.IndexModel
+@{
+    ViewData["Title"] = "Finance";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Overview is not null)
+{
+    <div class="stat-row">
+        <div class="stat-card"><span class="stat-label">Past due invoices</span><strong>@Model.Overview.PastDueInvoiceCount</strong></div>
+        <div class="stat-card"><span class="stat-label">Open dunning</span><strong>@Model.Overview.OpenDunningCount</strong></div>
+        <div class="stat-card"><span class="stat-label">Failed refunds</span><strong>@Model.Overview.FailedRefundCount</strong></div>
+        <div class="stat-card"><span class="stat-label">Unreconciled drift</span><strong>@Model.Overview.UnreconciledDriftCount</strong></div>
+    </div>
+}
+
+<nav class="subnav" aria-label="Finance sections">
+    <a asp-page="/Finance/Invoices">Invoices</a>
+    <a asp-page="/Finance/Payments">Payments</a>
+    <a asp-page="/Finance/Dunning">Dunning</a>
+    <a asp-page="/Finance/Refunds">Refunds</a>
+</nav>
+
+@if (AdminSession.CanMutateFinance)
+{
+    <form method="post" asp-page-handler="Reconcile" class="toolbar">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-primary">Run billing reconciliation</button>
+    </form>
+}
+
+@if (Model.Reconciliation is not null)
+{
+    <div class="panel">
+        <h2 class="h5">Last reconciliation</h2>
+        <p>Inspected invoices @Model.Reconciliation.InspectedInvoices · payments @Model.Reconciliation.InspectedPayments · dunning @Model.Reconciliation.InspectedDunningCases</p>
+        <p>Drift @Model.Reconciliation.DriftCount · repaired @Model.Reconciliation.RepairedCount</p>
+        @if (Model.Reconciliation.Findings.Count > 0)
+        {
+            <ul>
+            @foreach (var finding in Model.Reconciliation.Findings)
+            {
+                <li>@finding</li>
+            }
+            </ul>
+        }
+    </div>
+}

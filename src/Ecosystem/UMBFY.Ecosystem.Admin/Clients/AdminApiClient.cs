@@ -127,6 +127,44 @@ public interface IAdminApiClient
         int skip,
         int take,
         CancellationToken cancellationToken = default);
+
+    Task<AdminFinanceOverviewDto?> GetFinanceOverviewAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminInvoiceSummaryDto>> ListFinanceInvoicesAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminInvoiceDetailDto?> GetFinanceInvoiceAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminPaymentSummaryDto>> ListFinancePaymentsAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminDunningSummaryDto>> ListFinanceDunningAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminDunningSummaryDto?> GetFinanceDunningAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task CloseFinanceDunningAsync(Guid id, string? reason, CancellationToken cancellationToken = default);
+
+    Task<AdminRefundSummaryDto?> CreateFinanceRefundAsync(
+        Guid paymentId,
+        long amountMinor,
+        string reason,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminRefundSummaryDto>> ListFinanceRefundsAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<BillingReconciliationReportDto?> RunFinanceReconciliationAsync(CancellationToken cancellationToken = default);
 }
 
 public sealed class AdminApiException : Exception
@@ -384,6 +422,66 @@ public sealed class AdminApiClient : IAdminApiClient
 
         return GetAsync<AdminPagedResultDto<AdminAuditEventDto>>(qs.ToString(), cancellationToken);
     }
+
+    public Task<AdminFinanceOverviewDto?> GetFinanceOverviewAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminFinanceOverviewDto>("api/admin/v1/finance/overview", cancellationToken);
+
+    public Task<IReadOnlyList<AdminInvoiceSummaryDto>> ListFinanceInvoicesAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/finance/invoices?skip={skip}&take={take}");
+        Append(qs, "status", status);
+        return GetListAsync<AdminInvoiceSummaryDto>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<AdminInvoiceDetailDto?> GetFinanceInvoiceAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminInvoiceDetailDto>($"api/admin/v1/finance/invoices/{id:D}", cancellationToken);
+
+    public Task<IReadOnlyList<AdminPaymentSummaryDto>> ListFinancePaymentsAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminPaymentSummaryDto>($"api/admin/v1/finance/payments?skip={skip}&take={take}", cancellationToken);
+
+    public Task<IReadOnlyList<AdminDunningSummaryDto>> ListFinanceDunningAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/finance/dunning?skip={skip}&take={take}");
+        Append(qs, "status", status);
+        return GetListAsync<AdminDunningSummaryDto>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<AdminDunningSummaryDto?> GetFinanceDunningAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminDunningSummaryDto>($"api/admin/v1/finance/dunning/{id:D}", cancellationToken);
+
+    public async Task CloseFinanceDunningAsync(Guid id, string? reason, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/finance/dunning/{id:D}/close", new { reason }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminRefundSummaryDto?> CreateFinanceRefundAsync(
+        Guid paymentId,
+        long amountMinor,
+        string reason,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminRefundSummaryDto>(
+            $"api/admin/v1/finance/payments/{paymentId:D}/refunds",
+            new { amountMinor, reason },
+            cancellationToken);
+
+    public Task<IReadOnlyList<AdminRefundSummaryDto>> ListFinanceRefundsAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminRefundSummaryDto>($"api/admin/v1/finance/refunds?skip={skip}&take={take}", cancellationToken);
+
+    public Task<BillingReconciliationReportDto?> RunFinanceReconciliationAsync(CancellationToken cancellationToken = default) =>
+        PostAsync<BillingReconciliationReportDto>("api/admin/v1/finance/reconciliation/run", new { }, cancellationToken);
 
     private static void Append(StringBuilder qs, string name, string? value)
     {

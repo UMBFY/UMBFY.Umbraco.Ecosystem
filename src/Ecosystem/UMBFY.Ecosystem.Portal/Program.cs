@@ -92,6 +92,7 @@ builder.Services.AddScoped<IAccountClient, AccountClient>();
 builder.Services.AddScoped<IDashboardClient, DashboardClient>();
 builder.Services.AddScoped<ICatalogClient, CatalogClient>();
 builder.Services.AddScoped<ICommerceClient, CommerceClient>();
+builder.Services.AddScoped<IBillingClient, BillingClient>();
 builder.Services.AddScoped<PortalSession>();
 
 WebApplication app = builder.Build();

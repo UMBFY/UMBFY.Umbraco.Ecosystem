@@ -122,12 +122,33 @@ public sealed class StripePaymentProvider : IPaymentProvider
         Guid? organizationId = TryParseGuid(data?.Metadata?.GetValueOrDefault("organizationId"));
         Guid? orgSubscriptionId = TryParseGuid(data?.Metadata?.GetValueOrDefault("subscriptionId"));
 
-        string? invoiceRef = data?.ObjectType == "invoice" ? data.Id : data?.Invoice;
-        string? paymentRef = data?.ObjectType == "payment_intent" || data?.ObjectType == "charge"
-            ? data.Id
-            : data?.PaymentIntent ?? data?.Charge;
-        string? refundRef = data?.ObjectType == "refund" ? data.Id : data?.Refund;
-        string? creditNoteRef = data?.ObjectType == "credit_note" ? data.Id : null;
+        IReadOnlyList<PaymentWebhookLineItem> lines = MapLines(data?.Lines?.Data);
+
+        string? invoiceRef = eventType switch
+        {
+            PaymentEventType.InvoiceCreated
+                or PaymentEventType.InvoiceFinalized
+                or PaymentEventType.InvoicePaid
+                or PaymentEventType.InvoicePaymentFailed
+                or PaymentEventType.InvoiceVoided => data?.Id,
+            _ => data?.Invoice,
+        };
+
+        string? paymentRef = data?.PaymentIntent ?? data?.Charge;
+        string? refundRef = eventType is PaymentEventType.RefundCreated
+            or PaymentEventType.RefundSucceeded
+            or PaymentEventType.RefundFailed
+            ? data?.Id
+            : null;
+        string? creditNoteRef = eventType == PaymentEventType.CreditNoteCreated ? data?.Id : null;
+
+        long? total = data?.Total ?? data?.AmountDue ?? data?.Amount;
+        long? amountPaid = data?.AmountPaid ?? data?.AmountReceived;
+        long? subtotal = data?.Subtotal;
+        long? tax = data?.Tax;
+        long? discount = data?.TotalDiscountAmounts is { Count: > 0 } discounts
+            ? discounts.Sum(x => x.Amount)
+            : data?.Discount;
 
         return Task.FromResult(new PaymentWebhookResult
         {
@@ -137,7 +158,12 @@ public sealed class StripePaymentProvider : IPaymentProvider
             CheckoutSessionId = checkoutSessionId,
             OrganizationId = organizationId,
             OrgSubscriptionId = orgSubscriptionId,
-            ProviderSubscriptionReference = data?.Subscription ?? (data?.ObjectType == "subscription" ? data.Id : null),
+            ProviderSubscriptionReference = data?.Subscription
+                ?? (eventType is PaymentEventType.SubscriptionCreated
+                    or PaymentEventType.SubscriptionUpdated
+                    or PaymentEventType.SubscriptionCanceled
+                    ? data?.Id
+                    : null),
             ProviderCustomerReference = data?.Customer,
             ProviderInvoiceReference = invoiceRef,
             ProviderPaymentReference = paymentRef,
@@ -145,18 +171,21 @@ public sealed class StripePaymentProvider : IPaymentProvider
             ProviderCreditNoteReference = creditNoteRef,
             InvoiceNumber = data?.Number,
             Currency = data?.Currency?.ToUpperInvariant(),
-            SubtotalMinor = data?.Subtotal,
-            TaxMinor = data?.Tax,
-            DiscountMinor = data?.TotalDiscountAmounts?.Sum(x => x.Amount) ?? data?.Discount,
-            TotalMinor = data?.Total ?? data?.Amount,
-            AmountPaidMinor = data?.AmountPaid ?? data?.AmountReceived,
+            SubtotalMinor = subtotal,
+            TaxMinor = tax,
+            DiscountMinor = discount,
+            TotalMinor = total,
+            AmountPaidMinor = amountPaid,
             TaxInclusive = data?.TaxInclusive,
-            TaxJurisdiction = data?.AccountCountry,
+            TaxJurisdiction = data?.CustomerTaxIds is { Count: > 0 } taxIds
+                ? taxIds[0].Country
+                : null,
             HostedInvoiceUrl = data?.HostedInvoiceUrl,
-            ReceiptUrl = data?.ReceiptUrl,
+            ReceiptUrl = data?.ReceiptUrl ?? data?.InvoicePdf,
             FailureCategory = data?.LastPaymentError?.Code ?? data?.BillingReason,
             PaymentMethodBrand = data?.PaymentMethodDetails?.Card?.Brand,
             PaymentMethodLast4 = data?.PaymentMethodDetails?.Card?.Last4,
+            LineItems = lines,
             PeriodStart = data?.CurrentPeriodStart is long start
                 ? DateTimeOffset.FromUnixTimeSeconds(start)
                 : data?.PeriodStart is long invoiceStart
@@ -189,6 +218,7 @@ public sealed class StripePaymentProvider : IPaymentProvider
                 ["cancel_at_period_end"] = "true",
             });
         }
+
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.StripeSecretKey);
 
         HttpClient client = _httpClientFactory.CreateClient(nameof(StripePaymentProvider));
@@ -205,9 +235,12 @@ public sealed class StripePaymentProvider : IPaymentProvider
         string providerInvoiceReference,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(providerInvoiceReference);
-        EnsureConfigured();
+        if (string.IsNullOrWhiteSpace(providerInvoiceReference))
+        {
+            return null;
+        }
 
+        EnsureConfigured();
         using HttpRequestMessage httpRequest = new(
             HttpMethod.Get,
             $"{StripeApiBase}invoices/{Uri.EscapeDataString(providerInvoiceReference)}");
@@ -224,11 +257,11 @@ public sealed class StripePaymentProvider : IPaymentProvider
         string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"Stripe get invoice failed: {body}");
+            throw new InvalidOperationException($"Stripe invoice lookup failed: {body}");
         }
 
         StripeEventData? invoice = JsonSerializer.Deserialize<StripeEventData>(body, JsonOptions);
-        return invoice is null ? null : MapInvoice(invoice);
+        return invoice is null ? null : MapProviderInvoice(invoice);
     }
 
     public async Task<IReadOnlyList<ProviderInvoiceDto>> ListInvoicesAsync(
@@ -237,15 +270,14 @@ public sealed class StripePaymentProvider : IPaymentProvider
         CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
-        take = Math.Clamp(take <= 0 ? 20 : take, 1, 100);
-
-        string url = $"{StripeApiBase}invoices?limit={take}";
+        take = Math.Clamp(take <= 0 ? 50 : take, 1, 100);
+        var query = new StringBuilder($"{StripeApiBase}invoices?limit={take}");
         if (!string.IsNullOrWhiteSpace(providerCustomerReference))
         {
-            url += $"&customer={Uri.EscapeDataString(providerCustomerReference)}";
+            query.Append("&customer=").Append(Uri.EscapeDataString(providerCustomerReference));
         }
 
-        using HttpRequestMessage httpRequest = new(HttpMethod.Get, url);
+        using HttpRequestMessage httpRequest = new(HttpMethod.Get, query.ToString());
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.StripeSecretKey);
 
         HttpClient client = _httpClientFactory.CreateClient(nameof(StripePaymentProvider));
@@ -254,11 +286,16 @@ public sealed class StripePaymentProvider : IPaymentProvider
         string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"Stripe list invoices failed: {body}");
+            throw new InvalidOperationException($"Stripe invoice list failed: {body}");
         }
 
-        StripeInvoiceListResponse? list = JsonSerializer.Deserialize<StripeInvoiceListResponse>(body, JsonOptions);
-        return list?.Data?.Select(MapInvoice).ToList() ?? [];
+        StripeListResponse? list = JsonSerializer.Deserialize<StripeListResponse>(body, JsonOptions);
+        if (list?.Data is null)
+        {
+            return [];
+        }
+
+        return list.Data.Select(MapProviderInvoice).ToList();
     }
 
     public async Task<ProviderRefundResult> CreateRefundAsync(
@@ -298,7 +335,7 @@ public sealed class StripePaymentProvider : IPaymentProvider
             throw new InvalidOperationException($"Stripe refund failed: {body}");
         }
 
-        StripeRefundResponse? refund = JsonSerializer.Deserialize<StripeRefundResponse>(body, JsonOptions);
+        StripeEventData? refund = JsonSerializer.Deserialize<StripeEventData>(body, JsonOptions);
         if (refund is null || string.IsNullOrWhiteSpace(refund.Id))
         {
             throw new InvalidOperationException("Stripe returned an invalid refund response.");
@@ -318,19 +355,25 @@ public sealed class StripePaymentProvider : IPaymentProvider
         string returnUrl,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(providerCustomerReference);
-        ArgumentException.ThrowIfNullOrWhiteSpace(returnUrl);
-        EnsureConfigured();
-
-        var form = new Dictionary<string, string>
+        if (string.IsNullOrWhiteSpace(providerCustomerReference))
         {
-            ["customer"] = providerCustomerReference,
-            ["return_url"] = returnUrl,
-        };
+            throw new ArgumentException("Customer reference is required.", nameof(providerCustomerReference));
+        }
+
+        if (string.IsNullOrWhiteSpace(returnUrl))
+        {
+            throw new ArgumentException("returnUrl is required.", nameof(returnUrl));
+        }
+
+        EnsureConfigured();
 
         using HttpRequestMessage httpRequest = new(HttpMethod.Post, $"{StripeApiBase}billing_portal/sessions")
         {
-            Content = new FormUrlEncodedContent(form),
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["customer"] = providerCustomerReference,
+                ["return_url"] = returnUrl,
+            }),
         };
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.StripeSecretKey);
 
@@ -340,19 +383,23 @@ public sealed class StripePaymentProvider : IPaymentProvider
         string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"Stripe billing portal session failed: {body}");
+            throw new InvalidOperationException($"Stripe payment method session failed: {body}");
         }
 
-        StripePortalSessionResponse? session = JsonSerializer.Deserialize<StripePortalSessionResponse>(body, JsonOptions);
+        StripeCheckoutSessionResponse? session = JsonSerializer.Deserialize<StripeCheckoutSessionResponse>(
+            body,
+            JsonOptions);
         if (session is null || string.IsNullOrWhiteSpace(session.Url))
         {
-            throw new InvalidOperationException("Stripe returned an invalid portal session response.");
+            throw new InvalidOperationException("Stripe returned an invalid billing portal session.");
         }
 
         return new ProviderPaymentMethodSessionResult
         {
             Url = session.Url,
-            ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1),
+            ExpiresUtc = session.ExpiresAt is long unix
+                ? DateTimeOffset.FromUnixTimeSeconds(unix)
+                : DateTimeOffset.UtcNow.AddHours(1),
         };
     }
 
@@ -365,7 +412,7 @@ public sealed class StripePaymentProvider : IPaymentProvider
         }
     }
 
-    private static ProviderInvoiceDto MapInvoice(StripeEventData invoice) =>
+    private static ProviderInvoiceDto MapProviderInvoice(StripeEventData invoice) =>
         new()
         {
             ProviderInvoiceReference = invoice.Id ?? string.Empty,
@@ -375,13 +422,12 @@ public sealed class StripePaymentProvider : IPaymentProvider
             SubtotalMinor = invoice.Subtotal ?? 0,
             TaxMinor = invoice.Tax ?? 0,
             DiscountMinor = invoice.TotalDiscountAmounts?.Sum(x => x.Amount) ?? invoice.Discount ?? 0,
-            TotalMinor = invoice.Total ?? 0,
+            TotalMinor = invoice.Total ?? invoice.AmountDue ?? 0,
             AmountPaidMinor = invoice.AmountPaid ?? 0,
             AmountDueMinor = invoice.AmountDue ?? Math.Max(0, (invoice.Total ?? 0) - (invoice.AmountPaid ?? 0)),
             TaxInclusive = invoice.TaxInclusive ?? false,
-            TaxJurisdiction = invoice.AccountCountry,
             HostedInvoiceUrl = invoice.HostedInvoiceUrl,
-            ReceiptUrl = invoice.ReceiptUrl,
+            ReceiptUrl = invoice.InvoicePdf,
             ProviderSubscriptionReference = invoice.Subscription,
             ProviderCustomerReference = invoice.Customer,
             ProviderPaymentReference = invoice.PaymentIntent ?? invoice.Charge,
@@ -394,7 +440,33 @@ public sealed class StripePaymentProvider : IPaymentProvider
             PaidUtc = invoice.StatusTransitions?.PaidAt is long paid
                 ? DateTimeOffset.FromUnixTimeSeconds(paid)
                 : null,
+            Lines = MapLines(invoice.Lines?.Data),
         };
+
+    private static IReadOnlyList<PaymentWebhookLineItem> MapLines(List<StripeInvoiceLine>? lines)
+    {
+        if (lines is null || lines.Count == 0)
+        {
+            return [];
+        }
+
+        return lines.Select(line => new PaymentWebhookLineItem
+        {
+            Description = line.Description ?? "Line",
+            Quantity = line.Quantity <= 0 ? 1 : line.Quantity,
+            UnitAmountMinor = line.UnitAmount ?? line.Amount ?? 0,
+            SubtotalMinor = line.Amount ?? 0,
+            TaxMinor = 0,
+            DiscountMinor = 0,
+            TotalMinor = line.Amount ?? 0,
+            PeriodStartUtc = line.Period?.Start is long start
+                ? DateTimeOffset.FromUnixTimeSeconds(start)
+                : null,
+            PeriodEndUtc = line.Period?.End is long end
+                ? DateTimeOffset.FromUnixTimeSeconds(end)
+                : null,
+        }).ToList();
+    }
 
     private static string GetMetadata(CreateCheckoutSessionRequest request, string key, string fallback) =>
         request.Metadata.TryGetValue(key, out string? value) && !string.IsNullOrWhiteSpace(value)
@@ -458,27 +530,6 @@ public sealed class StripePaymentProvider : IPaymentProvider
         public long? ExpiresAt { get; set; }
     }
 
-    private sealed class StripePortalSessionResponse
-    {
-        public string? Url { get; set; }
-    }
-
-    private sealed class StripeRefundResponse
-    {
-        public string? Id { get; set; }
-
-        public string? Status { get; set; }
-
-        public long? Amount { get; set; }
-
-        public string? Currency { get; set; }
-    }
-
-    private sealed class StripeInvoiceListResponse
-    {
-        public List<StripeEventData>? Data { get; set; }
-    }
-
     private sealed class StripeEventEnvelope
     {
         public string? Id { get; set; }
@@ -493,13 +544,20 @@ public sealed class StripePaymentProvider : IPaymentProvider
         public StripeEventData? Object { get; set; }
     }
 
+    private sealed class StripeListResponse
+    {
+        public List<StripeEventData>? Data { get; set; }
+    }
+
     private sealed class StripeEventData
     {
         public string? Id { get; set; }
 
         public string? Object { get; set; }
 
-        public string? ObjectType => Object;
+        public string? Status { get; set; }
+
+        public string? Number { get; set; }
 
         public string? Customer { get; set; }
 
@@ -507,19 +565,29 @@ public sealed class StripePaymentProvider : IPaymentProvider
 
         public string? Invoice { get; set; }
 
-        public string? PaymentIntent { get; set; }
-
         public string? Charge { get; set; }
 
-        public string? Refund { get; set; }
+        public string? PaymentIntent { get; set; }
 
         public string? ClientReferenceId { get; set; }
 
-        public string? Number { get; set; }
-
         public string? Currency { get; set; }
 
-        public string? Status { get; set; }
+        public string? HostedInvoiceUrl { get; set; }
+
+        public string? InvoicePdf { get; set; }
+
+        public string? ReceiptUrl { get; set; }
+
+        public string? BillingReason { get; set; }
+
+        public long? Amount { get; set; }
+
+        public long? AmountDue { get; set; }
+
+        public long? AmountPaid { get; set; }
+
+        public long? AmountReceived { get; set; }
 
         public long? Subtotal { get; set; }
 
@@ -529,23 +597,11 @@ public sealed class StripePaymentProvider : IPaymentProvider
 
         public long? Total { get; set; }
 
-        public long? Amount { get; set; }
-
-        public long? AmountPaid { get; set; }
-
-        public long? AmountDue { get; set; }
-
-        public long? AmountReceived { get; set; }
-
         public bool? TaxInclusive { get; set; }
 
-        public string? AccountCountry { get; set; }
+        public long? Created { get; set; }
 
-        public string? HostedInvoiceUrl { get; set; }
-
-        public string? ReceiptUrl { get; set; }
-
-        public string? BillingReason { get; set; }
+        public long? DueDate { get; set; }
 
         public long? CurrentPeriodStart { get; set; }
 
@@ -555,19 +611,44 @@ public sealed class StripePaymentProvider : IPaymentProvider
 
         public long? PeriodEnd { get; set; }
 
-        public long? Created { get; set; }
-
-        public long? DueDate { get; set; }
-
         public Dictionary<string, string>? Metadata { get; set; }
+
+        public StripeLinesWrapper? Lines { get; set; }
 
         public List<StripeDiscountAmount>? TotalDiscountAmounts { get; set; }
 
-        public StripeLastPaymentError? LastPaymentError { get; set; }
+        public List<StripeTaxId>? CustomerTaxIds { get; set; }
+
+        public StripePaymentError? LastPaymentError { get; set; }
 
         public StripePaymentMethodDetails? PaymentMethodDetails { get; set; }
 
         public StripeStatusTransitions? StatusTransitions { get; set; }
+    }
+
+    private sealed class StripeLinesWrapper
+    {
+        public List<StripeInvoiceLine>? Data { get; set; }
+    }
+
+    private sealed class StripeInvoiceLine
+    {
+        public string? Description { get; set; }
+
+        public int Quantity { get; set; }
+
+        public long? Amount { get; set; }
+
+        public long? UnitAmount { get; set; }
+
+        public StripePeriod? Period { get; set; }
+    }
+
+    private sealed class StripePeriod
+    {
+        public long? Start { get; set; }
+
+        public long? End { get; set; }
     }
 
     private sealed class StripeDiscountAmount
@@ -575,7 +656,12 @@ public sealed class StripePaymentProvider : IPaymentProvider
         public long Amount { get; set; }
     }
 
-    private sealed class StripeLastPaymentError
+    private sealed class StripeTaxId
+    {
+        public string? Country { get; set; }
+    }
+
+    private sealed class StripePaymentError
     {
         public string? Code { get; set; }
     }

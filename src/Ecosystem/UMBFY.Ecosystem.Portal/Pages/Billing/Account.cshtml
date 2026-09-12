@@ -1,0 +1,74 @@
+@page "/billing/account"
+@model UMBFY.Ecosystem.Portal.Pages.Billing.AccountModel
+@{
+    ViewData["Title"] = "Billing account";
+}
+
+<section class="page-header">
+    <div>
+        <h1>Billing account</h1>
+        <p class="muted">Legal name, tax details, and billing address. Admin or owner required to save.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Index">Back to billing</a>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(Model.Banner))
+{
+    <div class="alert alert-success">@Model.Banner</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+<form method="post" class="form-stack">
+    @Html.AntiForgeryToken()
+    <div class="form-field">
+        <label asp-for="LegalName">Legal name</label>
+        <input asp-for="LegalName" class="form-control" />
+    </div>
+    <div class="form-field">
+        <label asp-for="BillingEmail">Billing email</label>
+        <input asp-for="BillingEmail" class="form-control" type="email" />
+    </div>
+    <div class="form-field">
+        <label asp-for="AddressLine1">Address line 1</label>
+        <input asp-for="AddressLine1" class="form-control" />
+    </div>
+    <div class="form-field">
+        <label asp-for="AddressLine2">Address line 2</label>
+        <input asp-for="AddressLine2" class="form-control" />
+    </div>
+    <div class="form-field">
+        <label asp-for="City">City</label>
+        <input asp-for="City" class="form-control" />
+    </div>
+    <div class="form-field">
+        <label asp-for="Region">Region</label>
+        <input asp-for="Region" class="form-control" />
+    </div>
+    <div class="form-field">
+        <label asp-for="PostalCode">Postal code</label>
+        <input asp-for="PostalCode" class="form-control" />
+    </div>
+    <div class="form-field">
+        <label asp-for="CountryCode">Country (ISO-2)</label>
+        <input asp-for="CountryCode" class="form-control" maxlength="2" />
+    </div>
+    <div class="form-field">
+        <label asp-for="TaxId">Tax ID</label>
+        <input asp-for="TaxId" class="form-control" />
+    </div>
+    <div class="form-field">
+        <label asp-for="TaxRegistrationType">Tax registration type</label>
+        <input asp-for="TaxRegistrationType" class="form-control" />
+    </div>
+    <div class="form-check">
+        <input asp-for="TaxExempt" class="form-check-input" />
+        <label asp-for="TaxExempt" class="form-check-label">Tax exempt</label>
+    </div>
+    <p class="muted">Verification status: @Model.TaxVerificationStatus</p>
+    <button type="submit" class="btn btn-primary">Save billing account</button>
+</form>

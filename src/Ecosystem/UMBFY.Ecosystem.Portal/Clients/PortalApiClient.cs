@@ -126,6 +126,33 @@ public interface IPortalApiClient
         Guid entitlementId,
         Guid assignmentId,
         CancellationToken cancellationToken = default);
+
+    Task<PortalBillingOverviewDto?> GetBillingOverviewAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PortalInvoiceSummaryDto>> ListBillingInvoicesAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalInvoiceDetailDto?> GetBillingInvoiceAsync(
+        Guid organizationId,
+        Guid invoiceId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalBillingAccountDto?> GetBillingAccountAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalBillingAccountDto?> UpdateBillingAccountAsync(
+        Guid organizationId,
+        object request,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalPaymentMethodSessionDto?> CreatePaymentMethodSessionAsync(
+        Guid organizationId,
+        string returnUrl,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class PortalApiException : Exception
@@ -423,6 +450,53 @@ public sealed class PortalApiClient : IPortalApiClient
         }
     }
 
+    public Task<PortalBillingOverviewDto?> GetBillingOverviewAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalBillingOverviewDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/billing/overview",
+            cancellationToken);
+
+    public Task<IReadOnlyList<PortalInvoiceSummaryDto>> ListBillingInvoicesAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<PortalInvoiceSummaryDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/billing/invoices",
+            cancellationToken);
+
+    public Task<PortalInvoiceDetailDto?> GetBillingInvoiceAsync(
+        Guid organizationId,
+        Guid invoiceId,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalInvoiceDetailDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/billing/invoices/{invoiceId:D}",
+            cancellationToken);
+
+    public Task<PortalBillingAccountDto?> GetBillingAccountAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalBillingAccountDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/billing/account",
+            cancellationToken);
+
+    public Task<PortalBillingAccountDto?> UpdateBillingAccountAsync(
+        Guid organizationId,
+        object request,
+        CancellationToken cancellationToken = default) =>
+        PutAsync<PortalBillingAccountDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/billing/account",
+            request,
+            cancellationToken);
+
+    public Task<PortalPaymentMethodSessionDto?> CreatePaymentMethodSessionAsync(
+        Guid organizationId,
+        string returnUrl,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<PortalPaymentMethodSessionDto>(
+            $"api/portal/v1/organizations/{organizationId:D}/billing/payment-method-session",
+            new { returnUrl },
+            cancellationToken);
+
     private async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken)
     {
         try
@@ -452,6 +526,44 @@ public sealed class PortalApiClient : IPortalApiClient
         {
             using HttpResponseMessage response = await _http
                 .PostAsJsonAsync(path, body, _json, cancellationToken)
+                .ConfigureAwait(false);
+            return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw CreateUnavailableException(ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw CreateUnavailableException(ex);
+        }
+    }
+
+    private async Task<T?> PutAsync<T>(string path, object body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await _http
+                .PutAsJsonAsync(path, body, _json, cancellationToken)
+                .ConfigureAwait(false);
+            return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw CreateUnavailableException(ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw CreateUnavailableException(ex);
+        }
+    }
+
+    private async Task<T?> PutAsync<T>(string path, object body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using HttpResponseMessage response = await _http
+                .PutAsJsonAsync(path, body, _json, cancellationToken)
                 .ConfigureAwait(false);
             return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
         }

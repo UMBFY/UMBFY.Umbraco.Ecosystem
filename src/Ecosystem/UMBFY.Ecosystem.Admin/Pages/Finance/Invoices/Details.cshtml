@@ -1,0 +1,47 @@
+@page "/finance/invoices/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.Invoices.DetailsModel
+@{
+    ViewData["Title"] = "Invoice detail";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Banner))
+{
+    <div class="panel">@Model.Banner</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Detail is not null)
+{
+    var invoice = Model.Detail.Invoice;
+    <div class="panel">
+        <h2>@(invoice.InvoiceNumber ?? invoice.Id.ToString())</h2>
+        <p>Org: @(invoice.OrganizationName ?? invoice.OrganizationId.ToString())</p>
+        <p>Status: @invoice.Status</p>
+        <p>Total: @invoice.TotalMinor @invoice.Currency</p>
+        <p>Paid: @invoice.AmountPaidMinor / Refunded: @invoice.AmountRefundedMinor</p>
+        <p>Provider ref: @(Model.Detail.ProviderInvoiceReference ?? "—")</p>
+        <p>Entitlement: @(Model.Detail.EntitlementStatus ?? "—")</p>
+    </div>
+
+    <div class="panel">
+        <h3>Payments</h3>
+        @foreach (var payment in Model.Detail.Payments)
+        {
+            <div class="soft-card">
+                <p>@payment.Status — @payment.AmountMinor @payment.Currency (refundable @payment.RefundableMinor)</p>
+                <p class="mono">@(payment.ProviderPaymentReference ?? "—")</p>
+                @if (payment.RefundableMinor > 0)
+                {
+                    <form method="post" asp-page-handler="Refund" asp-route-id="@invoice.Id" asp-route-paymentId="@payment.Id">
+                        @Html.AntiForgeryToken()
+                        <div class="form-field"><label asp-for="AmountMinor">Amount minor</label><input asp-for="AmountMinor" class="form-control" value="@payment.RefundableMinor" /></div>
+                        <div class="form-field"><label asp-for="Reason">Reason</label><input asp-for="Reason" class="form-control" /></div>
+                        <button type="submit" class="btn btn-primary">Refund</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+}

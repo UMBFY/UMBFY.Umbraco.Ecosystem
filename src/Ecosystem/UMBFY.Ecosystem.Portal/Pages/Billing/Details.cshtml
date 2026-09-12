@@ -1,0 +1,38 @@
+@page "/billing/details"
+@model UMBFY.Ecosystem.Portal.Pages.Billing.DetailsModel
+@{
+    ViewData["Title"] = "Billing details";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Billing details</h1>
+        <p>Legal name, address, and tax identity for invoices.</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" asp-page="/Billing/Index">Overview</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Banner))
+{
+    <div class="panel attention-panel"><p class="healthy-copy">@Model.Banner</p></div>
+}
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+
+<form method="post" class="panel form-grid">
+    @Html.AntiForgeryToken()
+    <div class="form-field"><label asp-for="LegalName">Legal / company name</label><input asp-for="LegalName" class="form-control" maxlength="256" /></div>
+    <div class="form-field"><label asp-for="BillingEmail">Billing email</label><input asp-for="BillingEmail" class="form-control" maxlength="320" /></div>
+    <div class="form-field"><label asp-for="AddressLine1">Address line 1</label><input asp-for="AddressLine1" class="form-control" maxlength="200" /></div>
+    <div class="form-field"><label asp-for="AddressLine2">Address line 2</label><input asp-for="AddressLine2" class="form-control" maxlength="200" /></div>
+    <div class="form-field"><label asp-for="City">City</label><input asp-for="City" class="form-control" maxlength="100" /></div>
+    <div class="form-field"><label asp-for="Region">Region</label><input asp-for="Region" class="form-control" maxlength="100" /></div>
+    <div class="form-field"><label asp-for="PostalCode">Postal code</label><input asp-for="PostalCode" class="form-control" maxlength="32" /></div>
+    <div class="form-field"><label asp-for="CountryCode">Country (ISO)</label><input asp-for="CountryCode" class="form-control" maxlength="2" /></div>
+    <div class="form-field"><label asp-for="TaxId">Tax ID</label><input asp-for="TaxId" class="form-control" maxlength="64" /></div>
+    <div class="form-field"><label asp-for="TaxRegistrationType">Tax type</label><input asp-for="TaxRegistrationType" class="form-control" maxlength="32" placeholder="VAT / GST / EIN" /></div>
+    <div class="form-field"><label><input asp-for="TaxExempt" /> Tax exempt</label></div>
+    <button type="submit" class="btn btn-primary">Save</button>
+</form>
