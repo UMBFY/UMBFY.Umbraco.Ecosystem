@@ -48,12 +48,13 @@ public sealed class AdminNotificationQueryService : IAdminNotificationQueryServi
         }
 
         int total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
-        List<NotificationEvent> events = await query
+        List<NotificationEvent> events = (await query
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.CreatedUtc)
             .Skip(skip)
             .Take(take)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
         List<Guid> ids = events.Select(x => x.Id).ToList();
         List<NotificationDelivery> allDeliveries = await _db.NotificationDeliveries.AsNoTracking()
@@ -99,11 +100,12 @@ public sealed class AdminNotificationQueryService : IAdminNotificationQueryServi
             return null;
         }
 
-        List<NotificationDelivery> deliveries = await _db.NotificationDeliveries.AsNoTracking()
-            .Where(x => x.NotificationEventId == eventId)
+        List<NotificationDelivery> deliveries = (await _db.NotificationDeliveries.AsNoTracking()
+                .Where(x => x.NotificationEventId == eventId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.CreatedUtc)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
         return new NotificationEventDto
         {

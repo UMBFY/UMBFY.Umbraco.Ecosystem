@@ -31,12 +31,14 @@ public sealed class OnboardingStatusService : IOnboardingStatusService
         Guid? orgId = organizationId;
         if (orgId is null)
         {
-            orgId = await _db.OrganizationMemberships.AsNoTracking()
+            List<OrganizationMembership> memberships = await _db.OrganizationMemberships.AsNoTracking()
                 .Where(x => x.UserId == userId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            orgId = memberships
                 .OrderBy(x => x.CreatedUtc)
                 .Select(x => (Guid?)x.OrganizationId)
-                .FirstOrDefaultAsync(cancellationToken)
-                .ConfigureAwait(false);
+                .FirstOrDefault();
         }
 
         bool organizationExists = orgId is Guid oid
@@ -52,13 +54,13 @@ public sealed class OnboardingStatusService : IOnboardingStatusService
         if (orgId is Guid organization)
         {
             DateTimeOffset now = DateTimeOffset.UtcNow;
-            hasActiveEntitlement = await _db.Entitlements.AsNoTracking()
-                .AnyAsync(
-                    x => x.OrganizationId == organization
-                        && (x.Status == EntitlementStatus.Active || x.Status == EntitlementStatus.Grace)
-                        && (x.ValidUntilUtc == null || x.ValidUntilUtc > now),
-                    cancellationToken)
+            List<Entitlement> entitlements = await _db.Entitlements.AsNoTracking()
+                .Where(x => x.OrganizationId == organization)
+                .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
+            hasActiveEntitlement = entitlements.Any(x =>
+                (x.Status == EntitlementStatus.Active || x.Status == EntitlementStatus.Grace)
+                && (x.ValidUntilUtc is null || x.ValidUntilUtc > now));
 
             if (!hasActiveEntitlement)
             {
@@ -74,13 +76,11 @@ public sealed class OnboardingStatusService : IOnboardingStatusService
                 .AnyAsync(x => x.OrganizationId == organization, cancellationToken)
                 .ConfigureAwait(false);
 
-            hasAssignment = await (
-                    from a in _db.EntitlementAssignments.AsNoTracking()
-                    join e in _db.Entitlements.AsNoTracking() on a.EntitlementId equals e.Id
-                    where e.OrganizationId == organization
-                    select a.Id)
-                .AnyAsync(cancellationToken)
-                .ConfigureAwait(false);
+            List<Guid> entitlementIds = entitlements.Select(x => x.Id).ToList();
+            hasAssignment = entitlementIds.Count > 0
+                && await _db.EntitlementAssignments.AsNoTracking()
+                    .AnyAsync(x => entitlementIds.Contains(x.EntitlementId), cancellationToken)
+                    .ConfigureAwait(false);
 
             List<License> licenses = await _db.Licenses.AsNoTracking()
                 .Where(x => x.OrganizationId == organization)

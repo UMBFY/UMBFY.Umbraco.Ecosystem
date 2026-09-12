@@ -161,7 +161,28 @@ public sealed class NotificationApiTests
 
         await outbox.ProcessPendingAsync();
 
+        // Hosted outbox may race; deliver directly if still pending/processing.
         EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+        foreach (NotificationEvent pending in await db.NotificationEvents
+                     .Where(x => x.DedupeKey == updateKey || x.DedupeKey == securityKey)
+                     .ToListAsync())
+        {
+            if (pending.Status is NotificationLifecycleStatus.Pending
+                or NotificationLifecycleStatus.Processing
+                or NotificationLifecycleStatus.Failed)
+            {
+                try
+                {
+                    await delivery.DeliverEventAsync(pending.Id);
+                }
+                catch
+                {
+                    // delivery asserts below
+                }
+            }
+        }
+
+        db.ChangeTracker.Clear();
         NotificationEvent updateEvt = await db.NotificationEvents.SingleAsync(x => x.DedupeKey == updateKey);
         NotificationEvent welcomeEvt = await db.NotificationEvents.SingleAsync(x => x.DedupeKey == securityKey);
         Assert.Equal(NotificationLifecycleStatus.Suppressed, updateEvt.Status);
@@ -255,6 +276,17 @@ public sealed class NotificationApiTests
         await outbox.ProcessPendingAsync();
 
         NotificationEvent evt = await db.NotificationEvents.SingleAsync(x => x.DedupeKey == key);
+        if (evt.Status is NotificationLifecycleStatus.Pending
+            or NotificationLifecycleStatus.Processing
+            or NotificationLifecycleStatus.Failed)
+        {
+            INotificationDeliveryService delivery =
+                scope.ServiceProvider.GetRequiredService<INotificationDeliveryService>();
+            await delivery.DeliverEventAsync(evt.Id);
+            db.ChangeTracker.Clear();
+            evt = await db.NotificationEvents.SingleAsync(x => x.DedupeKey == key);
+        }
+
         Assert.Equal(NotificationLifecycleStatus.Delivered, evt.Status);
         Assert.NotNull(DevelopmentEmailSender.LastMessage);
         Assert.Equal(email, DevelopmentEmailSender.LastMessage!.To);

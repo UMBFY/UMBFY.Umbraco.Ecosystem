@@ -289,27 +289,31 @@ public sealed class NotificationDeliveryService : INotificationDeliveryService
                 return account!.BillingEmail.Trim();
             }
 
-            string? owner = await (
+            string? owner = (await (
                     from m in _db.OrganizationMemberships.AsNoTracking()
                     join u in _db.PortalUsers.AsNoTracking() on m.UserId equals u.Id
                     where m.OrganizationId == orgId && m.Role == OrganizationMembershipRole.Owner
-                    orderby m.CreatedUtc
-                    select u.Email)
-                .FirstOrDefaultAsync(cancellationToken)
-                .ConfigureAwait(false);
+                    select new { m.CreatedUtc, u.Email })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+                .OrderBy(x => x.CreatedUtc)
+                .Select(x => x.Email)
+                .FirstOrDefault();
             return string.IsNullOrWhiteSpace(owner) ? null : owner.Trim();
         }
 
         if (evt.OrganizationId is Guid organizationId)
         {
-            string? ownerEmail = await (
+            string? ownerEmail = (await (
                     from m in _db.OrganizationMemberships.AsNoTracking()
                     join u in _db.PortalUsers.AsNoTracking() on m.UserId equals u.Id
                     where m.OrganizationId == organizationId && m.Role == OrganizationMembershipRole.Owner
-                    orderby m.CreatedUtc
-                    select u.Email)
-                .FirstOrDefaultAsync(cancellationToken)
-                .ConfigureAwait(false);
+                    select new { m.CreatedUtc, u.Email })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+                .OrderBy(x => x.CreatedUtc)
+                .Select(x => x.Email)
+                .FirstOrDefault();
             return string.IsNullOrWhiteSpace(ownerEmail) ? null : ownerEmail.Trim();
         }
 
@@ -375,11 +379,13 @@ public sealed class NotificationDeliveryService : INotificationDeliveryService
         string? failureDetail,
         CancellationToken cancellationToken)
     {
-        NotificationDelivery? existing = await _db.NotificationDeliveries
+        List<NotificationDelivery> existingRows = await _db.NotificationDeliveries
             .Where(x => x.NotificationEventId == evt.Id && x.Channel == NotificationChannel.Email)
-            .OrderByDescending(x => x.CreatedUtc)
-            .FirstOrDefaultAsync(cancellationToken)
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        NotificationDelivery? existing = existingRows
+            .OrderByDescending(x => x.CreatedUtc)
+            .FirstOrDefault();
         if (existing is not null)
         {
             existing.Recipient = Truncate(recipient, 320);

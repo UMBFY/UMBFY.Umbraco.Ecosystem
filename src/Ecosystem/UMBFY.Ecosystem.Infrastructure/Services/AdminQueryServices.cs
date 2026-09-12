@@ -927,11 +927,12 @@ public sealed class AdminSupportOpsService : IAdminSupportOpsService
         IReadOnlyList<AdminInternalNoteDto> notes = await _notes
             .ListAsync("Support", submissionId.ToString("D"), cancellationToken)
             .ConfigureAwait(false);
-        List<SupportPublicReply> replies = await _db.SupportPublicReplies.AsNoTracking()
-            .Where(x => x.SupportSubmissionId == submissionId)
+        List<SupportPublicReply> replies = (await _db.SupportPublicReplies.AsNoTracking()
+                .Where(x => x.SupportSubmissionId == submissionId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderBy(x => x.CreatedUtc)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
         return new AdminSupportDetailDto
         {
