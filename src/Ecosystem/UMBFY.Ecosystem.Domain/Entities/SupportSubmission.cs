@@ -35,6 +35,10 @@ public sealed class SupportSubmission
 
     public DateTimeOffset UpdatedUtc { get; set; }
 
+    public Guid? AssignedOperatorId { get; set; }
+
+    public DateTimeOffset? AssignedUtc { get; set; }
+
     public Installation? Installation { get; set; }
 
     public ICollection<SupportAttachment> Attachments { get; set; } = new List<SupportAttachment>();

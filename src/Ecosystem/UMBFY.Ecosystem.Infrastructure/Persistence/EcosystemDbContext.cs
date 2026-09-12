@@ -60,6 +60,14 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<PortalAuthSession> PortalAuthSessions => Set<PortalAuthSession>();
 
+    public DbSet<UmbfyOperator> UmbfyOperators => Set<UmbfyOperator>();
+
+    public DbSet<OperatorAuthSession> OperatorAuthSessions => Set<OperatorAuthSession>();
+
+    public DbSet<AdminAuditEvent> AdminAuditEvents => Set<AdminAuditEvent>();
+
+    public DbSet<InternalNote> InternalNotes => Set<InternalNote>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);
