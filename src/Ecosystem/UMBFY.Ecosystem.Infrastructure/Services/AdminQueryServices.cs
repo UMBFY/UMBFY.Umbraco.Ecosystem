@@ -21,15 +21,18 @@ public sealed class AdminOrganizationQueryService : IAdminOrganizationQueryServi
     private readonly EcosystemDbContext _db;
     private readonly EcosystemAdminOptions _options;
     private readonly IAdminInternalNoteService _notes;
+    private readonly IOnboardingStatusService _onboarding;
 
     public AdminOrganizationQueryService(
         EcosystemDbContext db,
         IOptions<EcosystemAdminOptions> options,
-        IAdminInternalNoteService notes)
+        IAdminInternalNoteService notes,
+        IOnboardingStatusService onboarding)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _notes = notes ?? throw new ArgumentNullException(nameof(notes));
+        _onboarding = onboarding ?? throw new ArgumentNullException(nameof(onboarding));
     }
 
     public async Task<AdminPagedResultDto<AdminOrganizationSummaryDto>> SearchAsync(
@@ -165,6 +168,21 @@ public sealed class AdminOrganizationQueryService : IAdminOrganizationQueryServi
             warnings.Add("One or more installations are offline or have never checked in.");
         }
 
+        Guid? ownerUserId = members
+            .Where(m => string.Equals(m.Role, nameof(OrganizationMembershipRole.Owner), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(m.Role, "Owner", StringComparison.OrdinalIgnoreCase))
+            .Select(m => (Guid?)m.UserId)
+            .FirstOrDefault()
+            ?? members.Select(m => (Guid?)m.UserId).FirstOrDefault();
+
+        OnboardingStatusDto? onboarding = null;
+        if (ownerUserId is Guid uid)
+        {
+            onboarding = await _onboarding
+                .GetAsync(uid, organizationId, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         return new AdminOrganizationDetailDto
         {
             Summary = summary,
@@ -175,6 +193,7 @@ public sealed class AdminOrganizationQueryService : IAdminOrganizationQueryServi
             Support = supportDtos,
             InternalNotes = notes,
             Warnings = warnings,
+            Onboarding = onboarding,
         };
     }
 

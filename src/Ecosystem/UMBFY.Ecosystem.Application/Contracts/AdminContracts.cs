@@ -76,6 +76,9 @@ public sealed class AdminOrganizationDetailDto
     public required IReadOnlyList<AdminSupportSummaryDto> Support { get; init; }
     public required IReadOnlyList<AdminInternalNoteDto> InternalNotes { get; init; }
     public required IReadOnlyList<string> Warnings { get; init; }
+
+    /// <summary>Projected first-run onboarding checklist for support visibility.</summary>
+    public OnboardingStatusDto? Onboarding { get; init; }
 }
 
 public sealed class AdminMemberDto

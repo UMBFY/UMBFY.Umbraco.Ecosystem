@@ -11,6 +11,12 @@ public sealed class UmbfyEcosystemOptions
     /// <summary>Optional HTTPS base URL for remote submission.</summary>
     public string? BaseUrl { get; set; }
 
+    /// <summary>
+    /// Public Customer Portal origin used for Hub deep links (licenses, updates, support).
+    /// Must be an absolute https URL in production. Never derived from request Host headers.
+    /// </summary>
+    public string? PublicPortalBaseUrl { get; set; }
+
     /// <summary>Bounded HTTP timeout in seconds. Default 15.</summary>
     public int TimeoutSeconds { get; set; } = 15;
 

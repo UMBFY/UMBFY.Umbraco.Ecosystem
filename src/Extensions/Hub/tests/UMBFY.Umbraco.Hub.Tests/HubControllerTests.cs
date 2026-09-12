@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.ContentGuard;
@@ -66,6 +67,20 @@ public sealed class HubControllerTests
         Assert.IsType<NotFoundResult>(await controller.GetPackage("UMBFY.Umbraco.Missing", CancellationToken.None));
         Assert.IsType<NotFoundResult>(await controller.GetPackage("../secret", CancellationToken.None));
         Assert.IsType<NotFoundResult>(await controller.GetPackage("bad/id", CancellationToken.None));
+    }
+
+
+    [Fact]
+    public void Summary_Includes_Portal_Deep_Links_When_Configured()
+    {
+        HubController controller = CreateController(user: CreateUser());
+        OkObjectResult result = Assert.IsType<OkObjectResult>(controller.GetSummary());
+        HubSummaryResponseModel summary = Assert.IsType<HubSummaryResponseModel>(result.Value);
+
+        Assert.Equal("https://portal.umbfy.test", summary.PortalBaseUrl);
+        Assert.Equal("https://portal.umbfy.test/licenses", summary.PortalLicensesUrl);
+        Assert.Equal("https://portal.umbfy.test/support", summary.PortalSupportUrl);
+        Assert.False(summary.IsConnected);
     }
 
     [Fact]
@@ -169,7 +184,11 @@ public sealed class HubControllerTests
             catalog,
             new FakeBackOfficeSecurityAccessor(user),
             new StubEcosystemClient(),
-            new StubPackageUpdateService());
+            new StubPackageUpdateService(),
+            Options.Create(new UmbfyEcosystemOptions
+            {
+                PublicPortalBaseUrl = "https://portal.umbfy.test",
+            }));
     }
 
     private static IUser CreateUser(bool withConfigure = true)

@@ -124,6 +124,65 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
             `
           : nothing}
 
+        ${!this._loading && !this._error && this._summary?.portalBaseUrl
+          ? html`
+              <uui-box class="portal">
+                <h2>${this.localize.term("umbfyHub_portalActionsTitle")}</h2>
+                <p>
+                  ${this._summary.isConnected
+                    ? html`<strong>${this.localize.term("umbfyHub_portalConnected")}</strong>
+                        ${this._summary.organizationId
+                          ? html` · Org <span class="mono">${this._summary.organizationId}</span>`
+                          : nothing}`
+                    : html`<strong>${this.localize.term("umbfyHub_portalNotConnected")}</strong>`}
+                </p>
+                <p class="hint">${this.localize.term("umbfyHub_portalConnectionHint")}</p>
+                <div class="portal-actions" role="group" aria-label=${this.localize.term("umbfyHub_portalActionsTitle")}>
+                  ${!this._summary.isConnected && this._summary.portalInstallationsUrl
+                    ? html`<uui-button
+                        look="primary"
+                        href=${this._summary.portalInstallationsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        label=${this.localize.term("umbfyHub_openPortalConnect")}
+                        >${this.localize.term("umbfyHub_openPortalConnect")}</uui-button
+                      >`
+                    : nothing}
+                  ${this._summary.portalLicensesUrl
+                    ? html`<uui-button
+                        look="secondary"
+                        href=${this._summary.portalLicensesUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        label=${this.localize.term("umbfyHub_openPortalLicenses")}
+                        >${this.localize.term("umbfyHub_openPortalLicenses")}</uui-button
+                      >`
+                    : nothing}
+                  ${this._summary.portalUpdatesUrl
+                    ? html`<uui-button
+                        look="secondary"
+                        href=${this._summary.portalUpdatesUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        label=${this.localize.term("umbfyHub_openPortalUpdates")}
+                        >${this.localize.term("umbfyHub_openPortalUpdates")}</uui-button
+                      >`
+                    : nothing}
+                  ${this._summary.portalSupportUrl
+                    ? html`<uui-button
+                        look="secondary"
+                        href=${this._summary.portalSupportUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        label=${this.localize.term("umbfyHub_openPortalSupport")}
+                        >${this.localize.term("umbfyHub_openPortalSupport")}</uui-button
+                      >`
+                    : nothing}
+                </div>
+              </uui-box>
+            `
+          : nothing}
+
         ${!this._loading && !this._error && selected
           ? html`
               <umbfy-hub-package-detail
@@ -209,6 +268,27 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
       gap: var(--uui-size-space-4);
+    }
+
+    .portal h2 {
+      margin: 0 0 var(--uui-size-space-2);
+      font-size: var(--uui-type-h5-size, 1.1rem);
+    }
+
+    .portal .hint {
+      color: var(--uui-color-text-alt);
+      margin: 0 0 var(--uui-size-space-4);
+    }
+
+    .portal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-3);
+    }
+
+    .mono {
+      font-family: var(--uui-font-family-monospace, monospace);
+      font-size: var(--uui-type-small-size);
     }
   `;
 }
