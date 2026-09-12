@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Admin;
 using UMBFY.Ecosystem.Admin.Clients;
 using UMBFY.Ecosystem.Admin.Security;
@@ -17,6 +18,16 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
+
+if (builder.Environment.IsProduction())
+{
+    string? apiBaseUrl = builder.Configuration.GetSection(AdminOptions.SectionName)["ApiBaseUrl"];
+    if (string.IsNullOrWhiteSpace(apiBaseUrl) || IsLocalhostUrl(apiBaseUrl))
+    {
+        throw new InvalidOperationException(
+            "Admin:ApiBaseUrl must be set to a non-localhost URL in Production.");
+    }
+}
 
 builder.Services.AddRazorPages();
 builder.Services.AddAntiforgery(options =>
@@ -60,34 +71,37 @@ builder.Services.AddAuthorization(options =>
         .Build();
 });
 
+builder.Services.AddTransient<CorrelationIdHandler>();
 builder.Services.AddTransient<AdminAuthHandler>();
 builder.Services.AddHttpClient("AdminApiAnonymous", (sp, client) =>
 {
-    AdminOptions options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AdminOptions>>().Value;
+    AdminOptions options = sp.GetRequiredService<IOptions<AdminOptions>>().Value;
     string baseUrl = string.IsNullOrWhiteSpace(options.ApiBaseUrl)
         ? "http://localhost:5088/"
         : options.ApiBaseUrl.TrimEnd('/') + "/";
     client.BaseAddress = new Uri(baseUrl);
     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     client.Timeout = TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 5, 60));
-});
+}).AddHttpMessageHandler<CorrelationIdHandler>();
 
 builder.Services.AddHttpClient<IAdminApiClient, AdminApiClient>((sp, client) =>
 {
-    AdminOptions options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AdminOptions>>().Value;
+    AdminOptions options = sp.GetRequiredService<IOptions<AdminOptions>>().Value;
     string baseUrl = string.IsNullOrWhiteSpace(options.ApiBaseUrl)
         ? "http://localhost:5088/"
         : options.ApiBaseUrl.TrimEnd('/') + "/";
     client.BaseAddress = new Uri(baseUrl);
     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     client.Timeout = TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 5, 60));
-}).AddHttpMessageHandler<AdminAuthHandler>();
+}).AddHttpMessageHandler<CorrelationIdHandler>()
+    .AddHttpMessageHandler<AdminAuthHandler>();
 
 builder.Services.AddScoped<AdminSession>();
 
 WebApplication app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseMiddleware<AdminCorrelationMiddleware>();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -127,8 +141,52 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Health: Admin stays LIVE when API is down, but NOT READY (deliberate policy).
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
+    .AllowAnonymous();
+
+app.MapGet("/health/ready", async (
+    IHttpClientFactory httpClientFactory,
+    IOptions<AdminOptions> adminOptions,
+    CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(adminOptions.Value.ApiBaseUrl))
+    {
+        return Results.Json(new { status = "not_ready", reason = "ApiBaseUrl_not_configured" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    try
+    {
+        HttpClient client = httpClientFactory.CreateClient("AdminApiAnonymous");
+        using HttpResponseMessage response = await client
+            .GetAsync("health/live", cancellationToken)
+            .ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return Results.Ok(new { status = "ready" });
+        }
+
+        return Results.Json(
+            new { status = "not_ready", reason = "api_unreachable" },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch
+    {
+        return Results.Json(
+            new { status = "not_ready", reason = "api_unreachable" },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}).AllowAnonymous();
+
 app.MapRazorPages();
 
 await app.RunAsync().ConfigureAwait(false);
+
+static bool IsLocalhostUrl(string url) =>
+    url.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+    || url.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+    || url.Contains("0.0.0.0", StringComparison.OrdinalIgnoreCase)
+    || url.Contains("[::1]", StringComparison.OrdinalIgnoreCase);
 
 public partial class Program;
