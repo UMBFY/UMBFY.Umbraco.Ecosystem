@@ -48,6 +48,8 @@ public class DetailsModel : PortalPageModel
     [BindProperty]
     public bool TaxExempt { get; set; }
 
+    public string TaxVerificationStatus { get; private set; } = "Unverified";
+
     public string? Banner { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
@@ -80,6 +82,7 @@ public class DetailsModel : PortalPageModel
                 TaxId = account.TaxId;
                 TaxRegistrationType = account.TaxRegistrationType;
                 TaxExempt = account.TaxExempt;
+                TaxVerificationStatus = account.TaxVerificationStatus;
             }
         }
         catch (PortalApiException ex)
