@@ -51,6 +51,15 @@ else
                     <article class="soft-card">
                         <h3>@plan.Name</h3>
                         <p class="muted">@(plan.Description ?? $"{plan.InstallationLimit} installation(s)")</p>
+                        @if (plan.Features.Count > 0)
+                        {
+                            <ul class="feature-list">
+                                @foreach (var feature in plan.Features)
+                                {
+                                    <li>@feature</li>
+                                }
+                            </ul>
+                        }
                         @if (price is not null)
                         {
                             <p class="metric-value metric-text">
@@ -59,11 +68,16 @@ else
                             </p>
                         }
                         <p class="item-meta">Installations: @plan.InstallationLimit</p>
-                        @if (plan.TrialDays > 0)
+                        @if (plan.TrialDays > 0 && !plan.RequiresManualProvisioning)
                         {
                             <p class="item-meta">@plan.TrialDays-day trial available</p>
                         }
-                        @if (price is not null)
+                        @if (plan.RequiresManualProvisioning)
+                        {
+                            <p class="item-meta">Sales-assisted provisioning</p>
+                            <a class="btn btn-primary btn-sm" href="mailto:sales@umbfy.com?subject=@Uri.EscapeDataString($"Contact sales: {plan.Name}")">Contact Sales</a>
+                        }
+                        else if (price is not null)
                         {
                             <form method="post" asp-page-handler="StartSubscription" class="stack-form">
                                 @Html.AntiForgeryToken()

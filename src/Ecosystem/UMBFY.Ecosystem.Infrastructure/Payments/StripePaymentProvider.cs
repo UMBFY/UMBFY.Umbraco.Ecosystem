@@ -48,12 +48,22 @@ public sealed class StripePaymentProvider : IPaymentProvider
             ["metadata[productId]"] = request.ProductId.ToString(),
             ["metadata[planId]"] = request.PlanId.ToString(),
             ["metadata[priceId]"] = request.PriceId.ToString(),
-            ["line_items[0][price_data][currency]"] = GetMetadata(request, "currency", "gbp"),
-            ["line_items[0][price_data][unit_amount]"] = GetMetadata(request, "amountMinor", "0"),
-            ["line_items[0][price_data][recurring][interval]"] = GetMetadata(request, "billingInterval", "month"),
-            ["line_items[0][price_data][product_data][name]"] = GetMetadata(request, "productName", "UMBFY Product"),
             ["line_items[0][quantity]"] = "1",
         };
+
+        string? providerPriceReference = GetMetadataOrNull(request, "providerPriceReference")
+            ?? GetMetadataOrNull(request, "price");
+        if (!string.IsNullOrWhiteSpace(providerPriceReference))
+        {
+            form["line_items[0][price]"] = providerPriceReference;
+        }
+        else
+        {
+            form["line_items[0][price_data][currency]"] = GetMetadata(request, "currency", "gbp");
+            form["line_items[0][price_data][unit_amount]"] = GetMetadata(request, "amountMinor", "0");
+            form["line_items[0][price_data][recurring][interval]"] = GetMetadata(request, "billingInterval", "month");
+            form["line_items[0][price_data][product_data][name]"] = GetMetadata(request, "productName", "UMBFY Product");
+        }
 
         if (!string.IsNullOrWhiteSpace(request.CustomerEmail))
         {
@@ -475,9 +485,12 @@ public sealed class StripePaymentProvider : IPaymentProvider
     }
 
     private static string GetMetadata(CreateCheckoutSessionRequest request, string key, string fallback) =>
+        GetMetadataOrNull(request, key) ?? fallback;
+
+    private static string? GetMetadataOrNull(CreateCheckoutSessionRequest request, string key) =>
         request.Metadata.TryGetValue(key, out string? value) && !string.IsNullOrWhiteSpace(value)
             ? value
-            : fallback;
+            : null;
 
     private static Guid? TryParseGuid(string? value) =>
         Guid.TryParse(value, out Guid id) ? id : null;

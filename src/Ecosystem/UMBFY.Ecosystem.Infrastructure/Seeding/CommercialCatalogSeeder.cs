@@ -83,11 +83,16 @@ public static class CommercialCatalogSeeder
                         TrialDays = trialDays,
                         InstallationLimit = planCode == "pro" ? 10 : 3,
                         EntitlementType = productSeed.Code,
-                        IsActive = true,
                         CreatedUtc = now,
                         UpdatedUtc = now,
                     };
+                    plan.ApplyStatus(ProductPlanStatus.Active);
                     db.ProductPlans.Add(plan);
+                }
+                else
+                {
+                    plan.ApplyStatus(ProductPlanStatus.Active);
+                    plan.UpdatedUtc = now;
                 }
 
                 bool hasPrice = await db.ProductPrices

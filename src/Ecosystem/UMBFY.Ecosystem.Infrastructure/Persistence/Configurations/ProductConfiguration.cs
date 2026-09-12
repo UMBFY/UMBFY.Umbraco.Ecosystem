@@ -18,6 +18,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.PackageId).HasMaxLength(128);
         builder.Property(x => x.DocumentationUrl).HasMaxLength(2048);
         builder.Property(x => x.IconUrl).HasMaxLength(2048);
+        builder.Property(x => x.SortOrder).HasDefaultValue(0);
         builder.HasIndex(x => x.Sku).IsUnique();
         builder.HasIndex(x => x.Code).IsUnique();
     }

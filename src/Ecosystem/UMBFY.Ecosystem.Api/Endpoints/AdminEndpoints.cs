@@ -33,6 +33,10 @@ public static class AdminEndpoints
         read.MapGet("/feedback", ListFeedbackAsync);
         read.MapGet("/ratings", ListRatingsAsync);
         read.MapGet("/products", ListProductsAsync);
+        read.MapGet("/products/{id:guid}", GetProductAsync);
+        read.MapGet("/plans/{id:guid}", GetPlanAsync);
+        read.MapGet("/payment-providers/{provider}/status", GetPaymentProviderStatusAsync);
+        read.MapGet("/payment-providers/events", ListPaymentEventsAsync);
         read.MapGet("/operations/jobs", ListJobsAsync);
         read.MapGet("/notes", ListNotesAsync);
         read.MapGet("/audit", QueryAuditAsync);
@@ -43,6 +47,19 @@ public static class AdminEndpoints
         support.MapPost("/notes", AddNoteAsync);
 
         RouteGroupBuilder finance = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminFinance);
+        finance.MapPost("/products", CreateProductAsync);
+        finance.MapPut("/products/{id:guid}", UpdateProductAsync);
+        finance.MapPost("/products/{id:guid}/activate", ActivateProductAsync);
+        finance.MapPost("/products/{id:guid}/retire", RetireProductAsync);
+        finance.MapPost("/products/{id:guid}/plans", CreatePlanAsync);
+        finance.MapPut("/plans/{id:guid}", UpdatePlanAsync);
+        finance.MapPost("/plans/{id:guid}/activate", ActivatePlanAsync);
+        finance.MapPost("/plans/{id:guid}/retire", RetirePlanAsync);
+        finance.MapPost("/plans/{id:guid}/prices", CreatePriceAsync);
+        finance.MapPost("/prices/{id:guid}/publish", PublishPriceAsync);
+        finance.MapPost("/prices/{id:guid}/retire", RetirePriceAsync);
+        finance.MapPost("/prices/{id:guid}/sync", SyncPriceAsync);
+        finance.MapPost("/payment-providers/{provider}/test", TestPaymentProviderAsync);
         finance.MapPost("/subscriptions/reconcile", ReconcileSubscriptionsAsync);
         finance.MapPost("/licenses/{id:guid}/reconcile", ReconcileLicenseAsync);
         finance.MapGet("/finance/overview", GetFinanceOverviewAsync);
@@ -602,13 +619,423 @@ public static class AdminEndpoints
     }
 
     private static async Task<IResult> ListProductsAsync(
-        IAdminCatalogQueryService catalog,
+        IAdminCatalogManagementService catalog,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<AdminProductSummaryDto> products = await catalog
             .ListProductsAsync(cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(products);
+    }
+
+    private static async Task<IResult> GetProductAsync(
+        Guid id,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        AdminProductDetailDto? product = await catalog.GetProductAsync(id, cancellationToken)
+            .ConfigureAwait(false);
+        return product is null ? Results.NotFound() : Results.Ok(product);
+    }
+
+    private static async Task<IResult> CreateProductAsync(
+        HttpContext httpContext,
+        CreateAdminProductRequest body,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminProductDetailDto product = await catalog
+                .CreateProductAsync(operatorId, email, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(product);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> UpdateProductAsync(
+        Guid id,
+        HttpContext httpContext,
+        UpdateAdminProductRequest body,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminProductDetailDto product = await catalog
+                .UpdateProductAsync(operatorId, email, id, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(product);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ActivateProductAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await catalog.ActivateProductAsync(operatorId, email, id, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { activated = true });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> RetireProductAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await catalog.RetireProductAsync(operatorId, email, id, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { retired = true });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> GetPlanAsync(
+        Guid id,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        AdminPlanDetailDto? plan = await catalog.GetPlanAsync(id, cancellationToken).ConfigureAwait(false);
+        return plan is null ? Results.NotFound() : Results.Ok(plan);
+    }
+
+    private static async Task<IResult> CreatePlanAsync(
+        Guid id,
+        HttpContext httpContext,
+        CreateAdminPlanRequest body,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminPlanDetailDto plan = await catalog
+                .CreatePlanAsync(operatorId, email, id, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(plan);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> UpdatePlanAsync(
+        Guid id,
+        HttpContext httpContext,
+        UpdateAdminPlanRequest body,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminPlanDetailDto plan = await catalog
+                .UpdatePlanAsync(operatorId, email, id, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(plan);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ActivatePlanAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await catalog.ActivatePlanAsync(operatorId, email, id, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { activated = true });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> RetirePlanAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await catalog.RetirePlanAsync(operatorId, email, id, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { retired = true });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> CreatePriceAsync(
+        Guid id,
+        HttpContext httpContext,
+        CreateAdminPriceRequest body,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminPriceSummaryDto price = await catalog
+                .CreatePriceAsync(operatorId, email, id, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(price);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> PublishPriceAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminPriceSummaryDto price = await catalog
+                .PublishPriceAsync(operatorId, email, id, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(price);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> RetirePriceAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await catalog.RetirePriceAsync(operatorId, email, id, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { retired = true });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> SyncPriceAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminPriceSummaryDto price = await catalog
+                .SyncPriceAsync(operatorId, email, id, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(price);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> GetPaymentProviderStatusAsync(
+        string provider,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            AdminPaymentProviderStatusDto status = await catalog
+                .GetPaymentProviderStatusAsync(provider, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(status);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> TestPaymentProviderAsync(
+        string provider,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminPaymentProviderTestResultDto result = await catalog
+                .TestPaymentProviderAsync(operatorId, email, provider, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListPaymentEventsAsync(
+        int? take,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminPaymentEventDto> events = await catalog
+            .ListPaymentEventsAsync(take ?? 50, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(events);
     }
 
     private static async Task<IResult> ListJobsAsync(

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
@@ -21,7 +22,8 @@ public sealed class CatalogService : ICatalogService
     {
         List<Product> products = await _db.Products.AsNoTracking()
             .Where(x => x.Status == ProductCatalogStatus.Active)
-            .OrderBy(x => x.Name)
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Name)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -55,7 +57,9 @@ public sealed class CatalogService : ICatalogService
         CancellationToken cancellationToken = default)
     {
         List<ProductPlan> plans = await _db.ProductPlans.AsNoTracking()
-            .Where(x => x.ProductId == productId && x.IsActive)
+            .Where(x => x.ProductId == productId
+                && (x.Status == ProductPlanStatus.Active
+                    || (x.IsActive && x.Status != ProductPlanStatus.Retired)))
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -120,7 +124,8 @@ public sealed class CatalogService : ICatalogService
             from price in _db.ProductPrices.AsNoTracking()
             join plan in _db.ProductPlans.AsNoTracking() on price.PlanId equals plan.Id
             where productIds.Contains(plan.ProductId)
-                && plan.IsActive
+                && (plan.Status == ProductPlanStatus.Active
+                    || (plan.IsActive && plan.Status != ProductPlanStatus.Retired))
                 && price.Status == ProductPriceStatus.Active
             select new { plan.ProductId, price })
             .ToListAsync(cancellationToken)
@@ -161,7 +166,9 @@ public sealed class CatalogService : ICatalogService
         TrialDays = plan.TrialDays,
         InstallationLimit = plan.InstallationLimit,
         EntitlementType = plan.EntitlementType,
-        Status = plan.IsActive ? "Active" : "Inactive",
+        Status = ResolvePlanStatus(plan),
+        RequiresManualProvisioning = plan.RequiresManualProvisioning,
+        Features = DeserializeFeatures(plan.FeaturesJson),
         Prices = prices.Select(p => MapPrice(p, plan)).ToList(),
     };
 
@@ -175,4 +182,26 @@ public sealed class CatalogService : ICatalogService
         BillingInterval = price.BillingInterval.ToString(),
         Status = price.Status.ToString(),
     };
+
+    private static string ResolvePlanStatus(ProductPlan plan) =>
+        plan.Status == ProductPlanStatus.Active || plan.IsActive
+            ? nameof(ProductPlanStatus.Active)
+            : plan.Status.ToString();
+
+    private static IReadOnlyList<string> DeserializeFeatures(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
 }

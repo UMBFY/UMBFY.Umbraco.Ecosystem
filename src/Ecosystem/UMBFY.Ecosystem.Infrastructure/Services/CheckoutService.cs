@@ -134,16 +134,7 @@ public sealed class CheckoutService : ICheckoutService
                 CheckoutSessionId = checkoutSessionId,
                 SuccessUrl = successUrl,
                 CancelUrl = cancelUrl,
-                Metadata = new Dictionary<string, string>
-                {
-                    ["currency"] = catalog.price.Currency.ToLowerInvariant(),
-                    ["amountMinor"] = catalog.price.AmountMinor.ToString(),
-                    ["billingInterval"] = catalog.price.BillingInterval == BillingInterval.Yearly
-                        ? "year"
-                        : "month",
-                    ["productName"] = catalog.product.Name,
-                    ["subscriptionId"] = subscriptionId.ToString("D"),
-                },
+                Metadata = BuildCheckoutMetadata(catalog.product, catalog.price, subscriptionId),
             },
             cancellationToken).ConfigureAwait(false);
 
@@ -318,6 +309,30 @@ public sealed class CheckoutService : ICheckoutService
                     && x.SourceType == EntitlementSourceType.Trial,
                 cancellationToken)
             .ConfigureAwait(false);
+
+    private static Dictionary<string, string> BuildCheckoutMetadata(
+        Product product,
+        ProductPrice price,
+        Guid subscriptionId)
+    {
+        var metadata = new Dictionary<string, string>
+        {
+            ["currency"] = price.Currency.ToLowerInvariant(),
+            ["amountMinor"] = price.AmountMinor.ToString(),
+            ["billingInterval"] = price.BillingInterval == BillingInterval.Yearly
+                ? "year"
+                : "month",
+            ["productName"] = product.Name,
+            ["subscriptionId"] = subscriptionId.ToString("D"),
+        };
+
+        if (!string.IsNullOrWhiteSpace(price.ProviderPriceReference))
+        {
+            metadata["providerPriceReference"] = price.ProviderPriceReference;
+        }
+
+        return metadata;
+    }
 
     private static PaymentProviderKind ResolveProviderKind(string providerName) =>
         string.Equals(providerName, "Stripe", StringComparison.OrdinalIgnoreCase)

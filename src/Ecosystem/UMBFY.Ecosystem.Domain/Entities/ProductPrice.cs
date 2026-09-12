@@ -16,7 +16,7 @@ public sealed class ProductPrice
 
     public string? ProviderPriceReference { get; set; }
 
-    public ProductPriceStatus Status { get; set; } = ProductPriceStatus.Active;
+    public ProductPriceStatus Status { get; set; } = ProductPriceStatus.Draft;
 
     public DateTimeOffset EffectiveFromUtc { get; set; }
 

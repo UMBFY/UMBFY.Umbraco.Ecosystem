@@ -134,6 +134,27 @@ if (string.IsNullOrWhiteSpace(adminSigningKey) || adminSigningKey.Length < 32)
     adminOptions.JwtSigningKey = adminSigningKey;
 }
 
+EcosystemCommerceOptions commerceOptions = builder.Configuration
+    .GetSection(EcosystemCommerceOptions.SectionName)
+    .Get<EcosystemCommerceOptions>() ?? new EcosystemCommerceOptions();
+
+if (builder.Environment.IsProduction())
+{
+    if (string.Equals(commerceOptions.Provider, "Test", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException(
+            "Ecosystem:Commerce:Provider cannot be 'Test' in Production. Configure Stripe (or another live provider).");
+    }
+
+    if (string.Equals(commerceOptions.Provider, "Stripe", StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrWhiteSpace(commerceOptions.StripeSecretKey)
+        && commerceOptions.StripeSecretKey.StartsWith("sk_test_", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "Ecosystem:Commerce:StripeSecretKey appears to be a test key (sk_test_*) while running in Production. Use a live secret key.");
+    }
+}
+
 builder.Services
     .AddAuthentication(options =>
     {

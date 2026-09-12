@@ -1,0 +1,229 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using UMBFY.Ecosystem.Admin.Clients;
+using UMBFY.Ecosystem.Admin.Security;
+using UMBFY.Ecosystem.Application.Contracts;
+
+namespace UMBFY.Ecosystem.Admin.Pages.Commerce.Plans;
+
+public class DetailsModel : PageModel
+{
+    private readonly IAdminApiClient _api;
+    private readonly AdminSession _session;
+
+    public DetailsModel(IAdminApiClient api, AdminSession session)
+    {
+        _api = api;
+        _session = session;
+    }
+
+    [BindProperty(SupportsGet = true)]
+    public Guid Id { get; set; }
+
+    public AdminPlanDetailDto? Item { get; private set; }
+
+    public string? ErrorMessage { get; private set; }
+
+    public string? Message { get; private set; }
+
+    [BindProperty]
+    public string Currency { get; set; } = "GBP";
+
+    [BindProperty]
+    public long AmountMinor { get; set; }
+
+    [BindProperty]
+    public string BillingInterval { get; set; } = "Monthly";
+
+    [BindProperty]
+    public string? ConfirmText { get; set; }
+
+    [BindProperty]
+    public Guid PriceId { get; set; }
+
+    public async Task OnGetAsync(CancellationToken cancellationToken)
+    {
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IActionResult> OnPostActivateAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            await _api.ActivatePlanAsync(Id, cancellationToken).ConfigureAwait(false);
+            Message = "Plan activated.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostRetireAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            await _api.RetirePlanAsync(Id, cancellationToken).ConfigureAwait(false);
+            Message = "Plan retired.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAddPriceAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            await _api.CreatePriceAsync(
+                    Id,
+                    new CreateAdminPriceRequest
+                    {
+                        Currency = Currency.Trim(),
+                        AmountMinor = AmountMinor,
+                        BillingInterval = BillingInterval.Trim(),
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            Message = "Price created as draft.";
+            AmountMinor = 0;
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostPublishPriceAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        if (!string.Equals(ConfirmText?.Trim(), "PUBLISH", StringComparison.Ordinal))
+        {
+            ErrorMessage = "Type PUBLISH to confirm publishing this price.";
+            await LoadAsync(cancellationToken).ConfigureAwait(false);
+            return Page();
+        }
+
+        try
+        {
+            AdminPriceSummaryDto? price = await _api.PublishPriceAsync(PriceId, cancellationToken).ConfigureAwait(false);
+            Message = price is null
+                ? "Price published."
+                : $"Price published ({price.Status}, sync {price.SyncStatus}).";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostRetirePriceAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        if (!string.Equals(ConfirmText?.Trim(), "RETIRE", StringComparison.Ordinal))
+        {
+            ErrorMessage = "Type RETIRE to confirm retiring this price.";
+            await LoadAsync(cancellationToken).ConfigureAwait(false);
+            return Page();
+        }
+
+        try
+        {
+            await _api.RetirePriceAsync(PriceId, cancellationToken).ConfigureAwait(false);
+            Message = "Price retired.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostSyncPriceAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            AdminPriceSummaryDto? price = await _api.SyncPriceAsync(PriceId, cancellationToken).ConfigureAwait(false);
+            Message = price is null
+                ? "Price synced."
+                : $"Price sync {price.SyncStatus}{(string.IsNullOrWhiteSpace(price.ProviderPriceReference) ? "" : $" · {price.ProviderPriceReference}")}.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    private bool EnsureFinance()
+    {
+        if (_session.CanMutateFinance)
+        {
+            return true;
+        }
+
+        ErrorMessage = "Finance role required for this action.";
+        return false;
+    }
+
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            Item = await _api.GetPlanAsync(Id, cancellationToken).ConfigureAwait(false);
+            if (Item is null)
+            {
+                ErrorMessage ??= "Plan not found.";
+            }
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage ??= ex.Message;
+        }
+    }
+}
