@@ -662,11 +662,17 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         else if (secretConfigured && webhookConfigured)
         {
             status = "Connected";
+            if (string.IsNullOrWhiteSpace(_commerce.PublicApiBaseUrl))
+            {
+                issue = "Set Ecosystem:Commerce:PublicApiBaseUrl so the Stripe webhook endpoint URL can be displayed and registered.";
+            }
         }
         else if (secretConfigured)
         {
             status = "PartiallyConfigured";
-            issue = "Webhook signing secret is not configured.";
+            issue = string.IsNullOrWhiteSpace(_commerce.PublicApiBaseUrl)
+                ? "Webhook signing secret is not configured. Also set Ecosystem:Commerce:PublicApiBaseUrl for the Stripe webhook endpoint URL."
+                : "Webhook signing secret is not configured.";
         }
         else
         {

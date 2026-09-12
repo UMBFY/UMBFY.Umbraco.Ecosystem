@@ -101,6 +101,40 @@ public interface IAdminApiClient
 
     Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default);
 
+    Task<AdminProductDetailDto?> GetProductAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminProductDetailDto?> CreateProductAsync(CreateAdminProductRequest request, CancellationToken cancellationToken = default);
+
+    Task<AdminProductDetailDto?> UpdateProductAsync(Guid id, UpdateAdminProductRequest request, CancellationToken cancellationToken = default);
+
+    Task ActivateProductAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task RetireProductAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminPlanDetailDto?> CreatePlanAsync(Guid productId, CreateAdminPlanRequest request, CancellationToken cancellationToken = default);
+
+    Task<AdminPlanDetailDto?> GetPlanAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminPlanDetailDto?> UpdatePlanAsync(Guid id, UpdateAdminPlanRequest request, CancellationToken cancellationToken = default);
+
+    Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task RetirePlanAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminPriceSummaryDto?> CreatePriceAsync(Guid planId, CreateAdminPriceRequest request, CancellationToken cancellationToken = default);
+
+    Task<AdminPriceSummaryDto?> PublishPriceAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task RetirePriceAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminPriceSummaryDto?> SyncPriceAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminPaymentProviderStatusDto?> GetPaymentProviderStatusAsync(string provider, CancellationToken cancellationToken = default);
+
+    Task<AdminPaymentProviderTestResultDto?> TestPaymentProviderAsync(string provider, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminPaymentEventDto>> ListPaymentEventsAsync(int take = 50, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default);
 
     Task RetryOutboxAsync(CancellationToken cancellationToken = default);
@@ -376,6 +410,87 @@ public sealed class AdminApiClient : IAdminApiClient
     public Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default) =>
         GetListAsync<AdminProductSummaryDto>("api/admin/v1/products", cancellationToken);
 
+    public Task<AdminProductDetailDto?> GetProductAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminProductDetailDto>($"api/admin/v1/products/{id:D}", cancellationToken);
+
+    public Task<AdminProductDetailDto?> CreateProductAsync(
+        CreateAdminProductRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminProductDetailDto>("api/admin/v1/products", request, cancellationToken);
+
+    public Task<AdminProductDetailDto?> UpdateProductAsync(
+        Guid id,
+        UpdateAdminProductRequest request,
+        CancellationToken cancellationToken = default) =>
+        PutAsync<AdminProductDetailDto>($"api/admin/v1/products/{id:D}", request, cancellationToken);
+
+    public async Task ActivateProductAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/products/{id:D}/activate", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task RetireProductAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/products/{id:D}/retire", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminPlanDetailDto?> CreatePlanAsync(
+        Guid productId,
+        CreateAdminPlanRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminPlanDetailDto>($"api/admin/v1/products/{productId:D}/plans", request, cancellationToken);
+
+    public Task<AdminPlanDetailDto?> GetPlanAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}", cancellationToken);
+
+    public Task<AdminPlanDetailDto?> UpdatePlanAsync(
+        Guid id,
+        UpdateAdminPlanRequest request,
+        CancellationToken cancellationToken = default) =>
+        PutAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}", request, cancellationToken);
+
+    public async Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/plans/{id:D}/activate", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task RetirePlanAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/plans/{id:D}/retire", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminPriceSummaryDto?> CreatePriceAsync(
+        Guid planId,
+        CreateAdminPriceRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminPriceSummaryDto>($"api/admin/v1/plans/{planId:D}/prices", request, cancellationToken);
+
+    public Task<AdminPriceSummaryDto?> PublishPriceAsync(Guid id, CancellationToken cancellationToken = default) =>
+        PostAsync<AdminPriceSummaryDto>($"api/admin/v1/prices/{id:D}/publish", new { }, cancellationToken);
+
+    public async Task RetirePriceAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/prices/{id:D}/retire", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminPriceSummaryDto?> SyncPriceAsync(Guid id, CancellationToken cancellationToken = default) =>
+        PostAsync<AdminPriceSummaryDto>($"api/admin/v1/prices/{id:D}/sync", new { }, cancellationToken);
+
+    public Task<AdminPaymentProviderStatusDto?> GetPaymentProviderStatusAsync(
+        string provider,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<AdminPaymentProviderStatusDto>(
+            $"api/admin/v1/payment-providers/{Uri.EscapeDataString(provider)}/status",
+            cancellationToken);
+
+    public Task<AdminPaymentProviderTestResultDto?> TestPaymentProviderAsync(
+        string provider,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminPaymentProviderTestResultDto>(
+            $"api/admin/v1/payment-providers/{Uri.EscapeDataString(provider)}/test",
+            new { },
+            cancellationToken);
+
+    public Task<IReadOnlyList<AdminPaymentEventDto>> ListPaymentEventsAsync(
+        int take = 50,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminPaymentEventDto>($"api/admin/v1/payment-providers/events?take={take}", cancellationToken);
+
     public Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default) =>
         GetListAsync<AdminOperationJobDto>("api/admin/v1/operations/jobs", cancellationToken);
 
@@ -538,6 +653,19 @@ public sealed class AdminApiClient : IAdminApiClient
         using HttpResponseMessage response = await _http
             .PostAsJsonAsync(path, body, _json, cancellationToken)
             .ConfigureAwait(false);
+        return await ReadResponseAsync<T>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<T?> PutAsync<T>(string path, object body, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http
+            .PutAsJsonAsync(path, body, _json, cancellationToken)
+            .ConfigureAwait(false);
+        return await ReadResponseAsync<T>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<T?> ReadResponseAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         await EnsureSuccessAsync(response).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NoContent
             || response.Content.Headers.ContentLength == 0)
