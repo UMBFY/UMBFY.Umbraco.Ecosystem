@@ -113,6 +113,55 @@ public sealed class PortalDashboardDto
     public IReadOnlyList<PortalInstallationDto> Installations { get; init; } = [];
 
     public IReadOnlyList<PortalSupportDto> RecentSupport { get; init; } = [];
+
+    public OnboardingStatusDto? Onboarding { get; init; }
+}
+
+public sealed class OnboardingStatusDto
+{
+    public bool EmailVerified { get; init; }
+
+    public bool OrganizationExists { get; init; }
+
+    public bool HasActiveEntitlement { get; init; }
+
+    public bool HasRegisteredInstallation { get; init; }
+
+    public bool HasAssignment { get; init; }
+
+    public bool HasActiveLicense { get; init; }
+
+    public int CompletedCount { get; init; }
+
+    public int TotalCount { get; init; }
+
+    public bool IsComplete { get; init; }
+
+    public IReadOnlyList<OnboardingStepDto> Steps { get; init; } = [];
+}
+
+public sealed class OnboardingStepDto
+{
+    public string Key { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string Description { get; init; } = string.Empty;
+
+    public bool Completed { get; init; }
+
+    public string? Href { get; init; }
+}
+
+public sealed class NotificationPreferenceDto
+{
+    public string Category { get; init; } = string.Empty;
+
+    public bool EmailEnabled { get; init; }
+
+    public bool Mandatory { get; init; }
+
+    public DateTimeOffset? UpdatedUtc { get; init; }
 }
 
 public sealed class PortalDashboardMetricsDto

@@ -19,6 +19,7 @@ public sealed class CheckoutService : ICheckoutService
     private readonly IPortalAuthorizationService _authz;
     private readonly PaymentProviderFactory _paymentProviders;
     private readonly IPaymentWebhookService _webhooks;
+    private readonly INotificationPublisher _notifications;
     private readonly EcosystemCommerceOptions _commerceOptions;
 
     public CheckoutService(
@@ -26,12 +27,14 @@ public sealed class CheckoutService : ICheckoutService
         IPortalAuthorizationService authz,
         PaymentProviderFactory paymentProviders,
         IPaymentWebhookService webhooks,
+        INotificationPublisher notifications,
         IOptions<EcosystemCommerceOptions> commerceOptions)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
         _paymentProviders = paymentProviders ?? throw new ArgumentNullException(nameof(paymentProviders));
         _webhooks = webhooks ?? throw new ArgumentNullException(nameof(webhooks));
+        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
         _commerceOptions = commerceOptions?.Value ?? throw new ArgumentNullException(nameof(commerceOptions));
     }
 
@@ -283,6 +286,22 @@ public sealed class CheckoutService : ICheckoutService
         CommercialOutboxHelper.EnqueueEntitlementActivated(_db, entitlement.Id, now);
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await _notifications.PublishAsync(
+                new NotificationPublishRequest(
+                    NotificationEventTypes.TrialStarted,
+                    $"TrialStarted:{subscriptionId:N}",
+                    OrganizationId: organizationId,
+                    RelatedEntityType: "OrgSubscription",
+                    RelatedEntityId: subscriptionId.ToString("D")),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Notification failures must not fail trial start.
+        }
 
         string portalBase = string.IsNullOrWhiteSpace(_commerceOptions.PublicPortalBaseUrl)
             ? "/"

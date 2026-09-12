@@ -48,6 +48,11 @@ export default {
     supportSubtitle: "Report issues, request features, send feedback, and rate packages locally.",
     aboutBody:
       "UMBFY Hub is the shared backoffice home for the UMBFY Umbraco ecosystem. Packages register themselves through a shared registry so the Hub never hard-codes package names.",
+    portalActionsTitle: "Customer portal",
+    portalConnectionHint: "Manage connection, licenses, updates, and support in the UMBFY portal.",
+    openPortalLicenses: "Open licenses",
+    openPortalUpdates: "Open package updates",
+    openPortalSupport: "Open support",
     packageNotFound: "Package not found.",
     reportIssue: "Report issue",
     requestFeature: "Request feature",

@@ -19,6 +19,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
     private readonly IBillingLedgerService _ledger;
     private readonly IDunningService _dunning;
     private readonly IRefundService _refunds;
+    private readonly INotificationPublisher _notifications;
 
     public PaymentWebhookService(
         EcosystemDbContext db,
@@ -26,7 +27,8 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
         IOptions<EcosystemCommerceOptions> commerceOptions,
         IBillingLedgerService ledger,
         IDunningService dunning,
-        IRefundService refunds)
+        IRefundService refunds,
+        INotificationPublisher notifications)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _paymentProviders = paymentProviders ?? throw new ArgumentNullException(nameof(paymentProviders));
@@ -34,6 +36,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
         _ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
         _dunning = dunning ?? throw new ArgumentNullException(nameof(dunning));
         _refunds = refunds ?? throw new ArgumentNullException(nameof(refunds));
+        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
     }
 
     public async Task HandleAsync(PaymentWebhookRequest request, CancellationToken cancellationToken = default)
@@ -179,6 +182,8 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
                 .ConfigureAwait(false)
             : null;
 
+        bool convertingFromTrial = subscription.Status == SubscriptionStatus.Trialing
+            || (subscription.TrialEndsUtc is not null && subscription.Status != SubscriptionStatus.Active);
         subscription.Status = subscription.TrialEndsUtc is { } trialEnd && trialEnd > now
             ? SubscriptionStatus.Trialing
             : SubscriptionStatus.Active;
@@ -198,6 +203,25 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
         Entitlement entitlement = await UpsertSubscriptionEntitlementAsync(subscription, now, cancellationToken)
             .ConfigureAwait(false);
         CommercialOutboxHelper.EnqueueEntitlementActivated(_db, entitlement.Id, now);
+
+        string eventType = convertingFromTrial && subscription.Status == SubscriptionStatus.Active
+            ? NotificationEventTypes.TrialConverted
+            : NotificationEventTypes.SubscriptionStarted;
+        try
+        {
+            await _notifications.PublishAsync(
+                new NotificationPublishRequest(
+                    eventType,
+                    $"{eventType}:{subscription.Id:N}",
+                    OrganizationId: subscription.OrganizationId,
+                    RelatedEntityType: "OrgSubscription",
+                    RelatedEntityId: subscription.Id.ToString("D")),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // best effort
+        }
     }
 
     private async Task CancelSubscriptionAsync(

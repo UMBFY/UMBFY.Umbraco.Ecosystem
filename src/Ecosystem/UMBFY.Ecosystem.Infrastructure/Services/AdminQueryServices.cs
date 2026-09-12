@@ -851,15 +851,18 @@ public sealed class AdminSupportOpsService : IAdminSupportOpsService
     private readonly EcosystemDbContext _db;
     private readonly IAdminAuditService _audit;
     private readonly IAdminInternalNoteService _notes;
+    private readonly INotificationPublisher _notifications;
 
     public AdminSupportOpsService(
         EcosystemDbContext db,
         IAdminAuditService audit,
-        IAdminInternalNoteService notes)
+        IAdminInternalNoteService notes,
+        INotificationPublisher notifications)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _audit = audit ?? throw new ArgumentNullException(nameof(audit));
         _notes = notes ?? throw new ArgumentNullException(nameof(notes));
+        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
     }
 
     public async Task<AdminPagedResultDto<AdminSupportSummaryDto>> ListAsync(
@@ -924,6 +927,11 @@ public sealed class AdminSupportOpsService : IAdminSupportOpsService
         IReadOnlyList<AdminInternalNoteDto> notes = await _notes
             .ListAsync("Support", submissionId.ToString("D"), cancellationToken)
             .ConfigureAwait(false);
+        List<SupportPublicReply> replies = await _db.SupportPublicReplies.AsNoTracking()
+            .Where(x => x.SupportSubmissionId == submissionId)
+            .OrderBy(x => x.CreatedUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         return new AdminSupportDetailDto
         {
@@ -931,6 +939,15 @@ public sealed class AdminSupportOpsService : IAdminSupportOpsService
             Description = row.Description,
             DiagnosticsIncluded = row.DiagnosticsIncluded,
             InternalNotes = notes,
+            PublicReplies = replies.Select(r => new SupportPublicReplyDto
+            {
+                Id = r.Id,
+                SupportSubmissionId = r.SupportSubmissionId,
+                Body = r.Body,
+                AuthorOperatorId = r.AuthorOperatorId,
+                AuthorOperatorEmail = r.AuthorOperatorEmail,
+                CreatedUtc = r.CreatedUtc,
+            }).ToList(),
         };
     }
 
@@ -952,6 +969,32 @@ public sealed class AdminSupportOpsService : IAdminSupportOpsService
         row.Status = parsed;
         row.UpdatedUtc = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            string eventType = parsed == SupportSubmissionStatus.Resolved
+                ? NotificationEventTypes.SupportResolved
+                : NotificationEventTypes.SupportStatusChanged;
+            await _notifications.PublishAsync(
+                    new NotificationPublishRequest(
+                        eventType,
+                        $"{eventType}:{submissionId:N}:{parsed}",
+                        OrganizationId: row.OrganizationId,
+                        InstallationId: row.InstallationId,
+                        RelatedEntityType: "SupportSubmission",
+                        RelatedEntityId: submissionId.ToString("D"),
+                        PayloadJson: System.Text.Json.JsonSerializer.Serialize(new
+                        {
+                            SupportTitle = row.Title,
+                            Status = parsed.ToString(),
+                        })),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            // best effort
+        }
+
         await _audit.WriteAsync(
                 operatorId,
                 operatorEmail,
@@ -1003,6 +1046,72 @@ public sealed class AdminSupportOpsService : IAdminSupportOpsService
                 detailJson: $"{{\"assigneeOperatorId\":\"{assigneeOperatorId:D}\"}}",
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    public async Task<SupportPublicReplyDto> AddPublicReplyAsync(
+        Guid operatorId,
+        string operatorEmail,
+        Guid submissionId,
+        string body,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(body);
+        SupportSubmission row = await _db.SupportSubmissions
+            .FirstAsync(x => x.Id == submissionId, cancellationToken)
+            .ConfigureAwait(false);
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var reply = new SupportPublicReply
+        {
+            Id = Guid.NewGuid(),
+            SupportSubmissionId = submissionId,
+            Body = body.Trim(),
+            AuthorOperatorId = operatorId,
+            AuthorOperatorEmail = operatorEmail,
+            CreatedUtc = now,
+        };
+        _db.SupportPublicReplies.Add(reply);
+        row.UpdatedUtc = now;
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await _notifications.PublishAsync(
+                    new NotificationPublishRequest(
+                        NotificationEventTypes.SupportReplyAdded,
+                        $"SupportReply:{reply.Id:N}",
+                        OrganizationId: row.OrganizationId,
+                        InstallationId: row.InstallationId,
+                        RelatedEntityType: "SupportSubmission",
+                        RelatedEntityId: submissionId.ToString("D"),
+                        PayloadJson: System.Text.Json.JsonSerializer.Serialize(new { SupportTitle = row.Title })),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            // best effort
+        }
+
+        await _audit.WriteAsync(
+                operatorId,
+                operatorEmail,
+                "Admin.Support.PublicReply",
+                "Support",
+                submissionId.ToString("D"),
+                AdminAuditOutcome.Succeeded,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return new SupportPublicReplyDto
+        {
+            Id = reply.Id,
+            SupportSubmissionId = reply.SupportSubmissionId,
+            Body = reply.Body,
+            AuthorOperatorId = reply.AuthorOperatorId,
+            AuthorOperatorEmail = reply.AuthorOperatorEmail,
+            CreatedUtc = reply.CreatedUtc,
+        };
     }
 }
 

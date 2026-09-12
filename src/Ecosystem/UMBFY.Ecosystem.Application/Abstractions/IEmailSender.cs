@@ -14,6 +14,8 @@ public sealed class EmailMessage
     public required string Subject { get; init; }
 
     public required string PlainTextBody { get; init; }
+
+    public string? HtmlBody { get; init; }
 }
 
 public interface ISecurityAuditLogger

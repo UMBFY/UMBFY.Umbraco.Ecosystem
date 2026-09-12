@@ -11,10 +11,12 @@ namespace UMBFY.Ecosystem.Infrastructure.Services;
 public sealed class SupportSubmissionService : ISupportSubmissionService
 {
     private readonly EcosystemDbContext _db;
+    private readonly INotificationPublisher _notifications;
 
-    public SupportSubmissionService(EcosystemDbContext db)
+    public SupportSubmissionService(EcosystemDbContext db, INotificationPublisher notifications)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
     }
 
     public async Task<SupportSubmission> CreateAsync(
@@ -66,6 +68,21 @@ public sealed class SupportSubmissionService : ISupportSubmissionService
         try
         {
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await _notifications.PublishAsync(
+                    new NotificationPublishRequest(
+                        NotificationEventTypes.SupportRequestCreated,
+                        $"SupportCreated:{submission.Id:N}",
+                        OrganizationId: submission.OrganizationId,
+                        InstallationId: submission.InstallationId,
+                        PackageId: submission.PackageId,
+                        RelatedEntityType: "SupportSubmission",
+                        RelatedEntityId: submission.Id.ToString("D"),
+                        PayloadJson: System.Text.Json.JsonSerializer.Serialize(new { SupportTitle = submission.Title })),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch { }
             return submission;
         }
         catch (DbUpdateException)

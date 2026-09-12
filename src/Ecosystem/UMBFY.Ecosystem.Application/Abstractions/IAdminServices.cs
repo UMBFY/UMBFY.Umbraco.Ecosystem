@@ -117,6 +117,14 @@ public interface IAdminSupportOpsService
     Task SetStatusAsync(Guid operatorId, string operatorEmail, Guid submissionId, string status, CancellationToken cancellationToken = default);
 
     Task AssignAsync(Guid operatorId, string operatorEmail, Guid submissionId, Guid assigneeOperatorId, CancellationToken cancellationToken = default);
+
+    /// <summary>Creates a customer-visible reply and publishes SupportReplyAdded. Internal notes must not use this path.</summary>
+    Task<SupportPublicReplyDto> AddPublicReplyAsync(
+        Guid operatorId,
+        string operatorEmail,
+        Guid submissionId,
+        string body,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IAdminFeedbackQueryService

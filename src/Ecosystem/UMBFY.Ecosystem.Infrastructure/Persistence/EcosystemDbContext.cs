@@ -86,6 +86,14 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<BillingNotificationHook> BillingNotificationHooks => Set<BillingNotificationHook>();
 
+    public DbSet<NotificationEvent> NotificationEvents => Set<NotificationEvent>();
+
+    public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
+
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+
+    public DbSet<SupportPublicReply> SupportPublicReplies => Set<SupportPublicReply>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);

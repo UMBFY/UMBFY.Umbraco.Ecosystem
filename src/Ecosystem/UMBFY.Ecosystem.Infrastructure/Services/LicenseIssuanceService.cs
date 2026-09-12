@@ -10,10 +10,12 @@ namespace UMBFY.Ecosystem.Infrastructure.Services;
 public sealed class LicenseIssuanceService : ILicenseIssuanceService
 {
     private readonly EcosystemDbContext _db;
+    private readonly INotificationPublisher _notifications;
 
-    public LicenseIssuanceService(EcosystemDbContext db)
+    public LicenseIssuanceService(EcosystemDbContext db, INotificationPublisher notifications)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
     }
 
     public async Task<PortalCommerceLicenseDto> EnsureLicenseForAssignmentAsync(
@@ -71,7 +73,43 @@ public sealed class LicenseIssuanceService : ILicenseIssuanceService
             license.UpdatedUtc = now;
         }
 
+        bool created = license.CreatedUtc == now;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (created)
+            {
+                await _notifications.PublishAsync(
+                    new NotificationPublishRequest(
+                        NotificationEventTypes.LicenseIssued,
+                        $"LicenseIssued:{license.Id:N}",
+                        OrganizationId: license.OrganizationId,
+                        InstallationId: license.InstallationId,
+                        PackageId: license.PackageId,
+                        RelatedEntityType: "License",
+                        RelatedEntityId: license.Id.ToString("D")),
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            if (license.Status is LicenseStatus.Active or LicenseStatus.Trial)
+            {
+                await _notifications.PublishAsync(
+                    new NotificationPublishRequest(
+                        NotificationEventTypes.LicenseActivated,
+                        $"LicenseActivated:{license.Id:N}",
+                        OrganizationId: license.OrganizationId,
+                        InstallationId: license.InstallationId,
+                        PackageId: license.PackageId,
+                        RelatedEntityType: "License",
+                        RelatedEntityId: license.Id.ToString("D")),
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            // best effort
+        }
+
         return Map(license, row.product, row.assignment.Id, now);
     }
 

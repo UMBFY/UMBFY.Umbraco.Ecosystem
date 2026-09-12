@@ -9,6 +9,7 @@ internal static class CommercialOutboxTypes
 {
     public const string EntitlementActivated = "EntitlementActivated";
     public const string AssignmentCreated = "AssignmentCreated";
+    public const string DeliverNotification = "DeliverNotification";
 }
 
 internal static class CommercialOutboxHelper
@@ -38,6 +39,23 @@ internal static class CommercialOutboxHelper
             Type = CommercialOutboxTypes.AssignmentCreated,
             AggregateId = entitlementAssignmentId,
             PayloadJson = JsonSerializer.Serialize(new { entitlementAssignmentId }),
+            Status = CommercialOutboxStatus.Pending,
+            CreatedUtc = now,
+            AvailableUtc = now,
+        });
+    }
+
+    public static void EnqueueDeliverNotification(
+        EcosystemDbContext db,
+        Guid notificationEventId,
+        DateTimeOffset now)
+    {
+        db.CommercialOutboxMessages.Add(new CommercialOutboxMessage
+        {
+            Id = Guid.NewGuid(),
+            Type = CommercialOutboxTypes.DeliverNotification,
+            AggregateId = notificationEventId,
+            PayloadJson = JsonSerializer.Serialize(new { notificationEventId }),
             Status = CommercialOutboxStatus.Pending,
             CreatedUtc = now,
             AvailableUtc = now,
