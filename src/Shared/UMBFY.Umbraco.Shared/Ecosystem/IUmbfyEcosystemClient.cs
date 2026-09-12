@@ -26,6 +26,13 @@ public interface IUmbfyEcosystemClient
 
     Task<IReadOnlyList<UmbfyInstallationLicenseDto>> GetInstallationLicensesAsync(
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetches package update evaluations for this installation from the Ecosystem catalog.
+    /// Returns <see cref="UmbfyInstallationUpdatesDto.UpdateStatusAvailable"/> = false when remote is unavailable.
+    /// </summary>
+    Task<UmbfyInstallationUpdatesDto> GetInstallationUpdatesAsync(
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class UmbfyInstallationLicenseDto
@@ -113,4 +120,64 @@ public sealed class UmbfyInstallationHeartbeatRequest
     public string? Environment { get; init; }
 
     public IReadOnlyList<UmbfyInstalledPackageDto> Packages { get; init; } = [];
+}
+
+public sealed class UmbfyInstallationUpdatesDto
+{
+    public Guid InstallationId { get; init; }
+
+    public string? UmbracoVersion { get; init; }
+
+    public string? HubVersion { get; init; }
+
+    public string PreferredChannel { get; init; } = "Stable";
+
+    public IReadOnlyList<UmbfyPackageUpdateEvaluationDto> Packages { get; init; } = [];
+
+    public DateTimeOffset EvaluatedUtc { get; init; }
+
+    /// <summary>False when Ecosystem API is unreachable; never treat as Current.</summary>
+    public bool UpdateStatusAvailable { get; init; }
+
+    public DateTimeOffset? LastCheckedUtc { get; init; }
+
+    public static UmbfyInstallationUpdatesDto Unavailable(DateTimeOffset? lastCheckedUtc = null) =>
+        new()
+        {
+            UpdateStatusAvailable = false,
+            EvaluatedUtc = DateTimeOffset.UtcNow,
+            LastCheckedUtc = lastCheckedUtc,
+            Packages = [],
+        };
+}
+
+public sealed class UmbfyPackageUpdateEvaluationDto
+{
+    public required string PackageId { get; init; }
+
+    public string? PackageName { get; init; }
+
+    public required string Status { get; init; }
+
+    public string? InstalledVersion { get; init; }
+
+    public string? LatestCompatibleVersion { get; init; }
+
+    public string? LatestStableVersion { get; init; }
+
+    public string? LatestPreviewVersion { get; init; }
+
+    public string Channel { get; init; } = "Stable";
+
+    public bool SecurityUpdateAvailable { get; init; }
+
+    public bool CriticalUpdateAvailable { get; init; }
+
+    public bool BreakingChange { get; init; }
+
+    public string Reason { get; init; } = string.Empty;
+
+    public string? ReleaseNotesSummary { get; init; }
+
+    public Guid? RecommendedReleaseId { get; init; }
 }

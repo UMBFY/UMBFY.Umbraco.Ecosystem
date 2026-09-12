@@ -531,6 +531,24 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
             `
           : nothing}
         <div class="wide">
+          <dt>Package updates</dt>
+          <dd>
+            ${pkg.updateStatusAvailable === false
+              ? html`Update status unavailable${pkg.updateLastCheckedUtc
+                  ? html`<br /><span class="muted">Last checked: ${pkg.updateLastCheckedUtc}</span>`
+                  : nothing}`
+              : html`
+                  <strong>${pkg.securityUpdateAvailable ? "Security update available" : (pkg.updateStatus ?? "Unknown")}</strong>
+                  ${pkg.latestCompatibleVersion
+                    ? html`<br />Installed ${pkg.version} · Latest compatible ${pkg.latestCompatibleVersion}`
+                    : html`<br />Installed ${pkg.version}`}
+                  ${pkg.breakingChange ? html`<br />Major update — review upgrade guide` : nothing}
+                  ${pkg.updateReason ? html`<br />${pkg.updateReason}` : nothing}
+                  ${pkg.releaseNotesSummary ? html`<br />${pkg.releaseNotesSummary}` : nothing}
+                `}
+          </dd>
+        </div>
+        <div class="wide">
           <dt>${this.localize.term("umbfyHub_capabilities")}</dt>
           <dd>
             ${pkg.capabilities.length

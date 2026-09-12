@@ -12,5 +12,7 @@ public sealed class InstallationPackageConfiguration : IEntityTypeConfiguration<
         builder.HasKey(x => new { x.InstallationId, x.PackageId });
         builder.Property(x => x.PackageId).HasMaxLength(128).IsRequired();
         builder.Property(x => x.Version).HasMaxLength(64).IsRequired();
+        builder.Property(x => x.LastReportedHubVersion).HasMaxLength(64);
+        builder.Property(x => x.LastReportedUmbracoVersion).HasMaxLength(64);
     }
 }

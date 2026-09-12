@@ -242,6 +242,79 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
         }
     }
 
+    public async Task<UmbfyInstallationUpdatesDto> GetInstallationUpdatesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (_httpClient.BaseAddress is null)
+        {
+            return UmbfyInstallationUpdatesDto.Unavailable();
+        }
+
+        UmbfyEcosystemOptions options = _options.Value;
+        if (options.InstallationId is not { } installationId
+            || installationId == Guid.Empty
+            || options.InstallationKey is not { } key
+            || key == Guid.Empty
+            || string.IsNullOrWhiteSpace(options.Credential))
+        {
+            return UmbfyInstallationUpdatesDto.Unavailable();
+        }
+
+        try
+        {
+            using HttpResponseMessage response = await SendWithRetriesAsync(
+                    () =>
+                    {
+                        HttpRequestMessage message = new(
+                            HttpMethod.Get,
+                            $"api/v1/installations/{installationId:D}/updates");
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Key", key.ToString("D"));
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Credential", options.Credential);
+                        return message;
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogDebug(
+                    "UMBFY Ecosystem updates fetch returned {StatusCode}.",
+                    (int)response.StatusCode);
+                return UmbfyInstallationUpdatesDto.Unavailable();
+            }
+
+            UmbfyInstallationUpdatesDto? body = await response.Content
+                .ReadFromJsonAsync<UmbfyInstallationUpdatesDto>(JsonOptions, cancellationToken)
+                .ConfigureAwait(false);
+            if (body is null)
+            {
+                return UmbfyInstallationUpdatesDto.Unavailable();
+            }
+
+            return new UmbfyInstallationUpdatesDto
+            {
+                InstallationId = body.InstallationId == Guid.Empty ? installationId : body.InstallationId,
+                UmbracoVersion = body.UmbracoVersion,
+                HubVersion = body.HubVersion,
+                PreferredChannel = body.PreferredChannel,
+                Packages = body.Packages ?? [],
+                EvaluatedUtc = body.EvaluatedUtc == default ? DateTimeOffset.UtcNow : body.EvaluatedUtc,
+                UpdateStatusAvailable = true,
+                LastCheckedUtc = DateTimeOffset.UtcNow,
+            };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested && ex is OperationCanceledException)
+            {
+                throw;
+            }
+
+            _logger.LogWarning(ex, "UMBFY Ecosystem updates fetch failed.");
+            return UmbfyInstallationUpdatesDto.Unavailable();
+        }
+    }
+
     private async Task<UmbfySubmissionResult> SendAuthenticatedAsync<T>(
         HttpMethod method,
         string relativePath,

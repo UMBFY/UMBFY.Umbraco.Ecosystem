@@ -12,6 +12,15 @@ export interface HubPackageDto {
   licenseStatus?: string | null;
   licensePlan?: string | null;
   manageSubscriptionUrl?: string | null;
+  updateStatus?: string | null;
+  latestCompatibleVersion?: string | null;
+  updateReason?: string | null;
+  releaseNotesSummary?: string | null;
+  securityUpdateAvailable?: boolean;
+  criticalUpdateAvailable?: boolean;
+  breakingChange?: boolean;
+  updateStatusAvailable?: boolean;
+  updateLastCheckedUtc?: string | null;
 }
 
 export interface HubPackagesResponseDto {
@@ -367,5 +376,18 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     licenseStatus: (raw.licenseStatus ?? raw.LicenseStatus ?? null) as string | null,
     licensePlan: (raw.licensePlan ?? raw.LicensePlan ?? null) as string | null,
     manageSubscriptionUrl: (raw.manageSubscriptionUrl ?? raw.ManageSubscriptionUrl ?? null) as string | null,
+    updateStatus: (raw.updateStatus ?? raw.UpdateStatus ?? null) as string | null,
+    latestCompatibleVersion: (raw.latestCompatibleVersion ?? raw.LatestCompatibleVersion ?? null) as
+      | string
+      | null,
+    updateReason: (raw.updateReason ?? raw.UpdateReason ?? null) as string | null,
+    releaseNotesSummary: (raw.releaseNotesSummary ?? raw.ReleaseNotesSummary ?? null) as string | null,
+    securityUpdateAvailable: Boolean(raw.securityUpdateAvailable ?? raw.SecurityUpdateAvailable ?? false),
+    criticalUpdateAvailable: Boolean(raw.criticalUpdateAvailable ?? raw.CriticalUpdateAvailable ?? false),
+    breakingChange: Boolean(raw.breakingChange ?? raw.BreakingChange ?? false),
+    updateStatusAvailable: Boolean(
+      raw.updateStatusAvailable ?? raw.UpdateStatusAvailable ?? true,
+    ),
+    updateLastCheckedUtc: (raw.updateLastCheckedUtc ?? raw.UpdateLastCheckedUtc ?? null) as string | null,
   };
 }

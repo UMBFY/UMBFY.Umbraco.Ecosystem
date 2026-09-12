@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.Hub.Api.Models;
 using UMBFY.Umbraco.Hub.Configuration;
+using UMBFY.Umbraco.Hub.Ecosystem;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.Diagnostics;
@@ -25,17 +26,20 @@ public sealed class HubController : ManagementApiControllerBase
     private readonly HubConfigurationCatalog _configurationCatalog;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IUmbfyEcosystemClient _ecosystemClient;
+    private readonly IUmbfyPackageUpdateService _updateService;
 
     public HubController(
         IUmbfyPackageRegistry registry,
         HubConfigurationCatalog configurationCatalog,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
-        IUmbfyEcosystemClient ecosystemClient)
+        IUmbfyEcosystemClient ecosystemClient,
+        IUmbfyPackageUpdateService updateService)
     {
         _registry = registry;
         _configurationCatalog = configurationCatalog;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _ecosystemClient = ecosystemClient;
+        _updateService = updateService;
     }
 
     [HttpGet("packages")]
@@ -53,12 +57,20 @@ public sealed class HubController : ManagementApiControllerBase
         IReadOnlyList<UmbfyPackageInfo> packages = _registry.GetAll();
         IReadOnlyDictionary<string, UmbfyInstallationLicenseDto> licenses = await LoadLicensesAsync(cancellationToken)
             .ConfigureAwait(false);
+        UmbfyInstallationUpdatesDto updates = await _updateService
+            .GetUpdatesAsync(cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyDictionary<string, UmbfyPackageUpdateEvaluationDto> updateMap = IndexUpdates(updates);
+
         return Ok(new HubPackagesResponseModel
         {
             Items = packages
                 .Select(pkg => HubPackageResponseModel.From(
                     pkg,
-                    licenses.TryGetValue(pkg.Id, out UmbfyInstallationLicenseDto? license) ? license : null))
+                    licenses.TryGetValue(pkg.Id, out UmbfyInstallationLicenseDto? license) ? license : null,
+                    updateMap.TryGetValue(pkg.Id, out UmbfyPackageUpdateEvaluationDto? update) ? update : null,
+                    updates.UpdateStatusAvailable,
+                    updates.LastCheckedUtc ?? updates.EvaluatedUtc))
                 .ToArray(),
             Total = packages.Count,
         });
@@ -91,7 +103,33 @@ public sealed class HubController : ManagementApiControllerBase
         IReadOnlyDictionary<string, UmbfyInstallationLicenseDto> licenses = await LoadLicensesAsync(cancellationToken)
             .ConfigureAwait(false);
         licenses.TryGetValue(package.Id, out UmbfyInstallationLicenseDto? license);
-        return Ok(HubPackageResponseModel.From(package, license));
+        UmbfyInstallationUpdatesDto updates = await _updateService
+            .GetUpdatesAsync(cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyDictionary<string, UmbfyPackageUpdateEvaluationDto> updateMap = IndexUpdates(updates);
+        updateMap.TryGetValue(package.Id, out UmbfyPackageUpdateEvaluationDto? update);
+        return Ok(HubPackageResponseModel.From(
+            package,
+            license,
+            update,
+            updates.UpdateStatusAvailable,
+            updates.LastCheckedUtc ?? updates.EvaluatedUtc));
+    }
+
+    [HttpPost("packages/updates/refresh")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(HubPackagesResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RefreshPackageUpdates(CancellationToken cancellationToken)
+    {
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
+        {
+            return Unauthorized();
+        }
+
+        await _updateService.GetUpdatesAsync(forceRefresh: true, cancellationToken).ConfigureAwait(false);
+        return await GetPackages(cancellationToken).ConfigureAwait(false);
     }
 
     [HttpGet("summary")]
@@ -266,6 +304,13 @@ public sealed class HubController : ManagementApiControllerBase
             return new Dictionary<string, UmbfyInstallationLicenseDto>(StringComparer.OrdinalIgnoreCase);
         }
     }
+
+    private static IReadOnlyDictionary<string, UmbfyPackageUpdateEvaluationDto> IndexUpdates(
+        UmbfyInstallationUpdatesDto updates) =>
+        updates.Packages
+            .Where(x => !string.IsNullOrWhiteSpace(x.PackageId))
+            .GroupBy(x => x.PackageId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     private IUser? CurrentUser() =>
         _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser;

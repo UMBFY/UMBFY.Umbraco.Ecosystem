@@ -25,6 +25,7 @@ else
     </div>
     <nav class="subnav" aria-label="Package sections">
         <a class="is-active" href="#overview">Overview</a>
+        <a href="#releases">Releases</a>
         <a href="#installations">Installations</a>
         <a href="#license">License</a>
         @if (!string.IsNullOrWhiteSpace(pkg.DocumentationUrl))
@@ -38,6 +39,37 @@ else
         <div><span class="label">Catalog status</span><p>@pkg.CatalogStatus</p></div>
         <div><span class="label">Latest stable</span><p>@(pkg.LatestStableVersion ?? "-")</p></div>
         <div><span class="label">Installed versions</span><p>@(pkg.InstalledVersions.Count == 0 ? "-" : string.Join(", ", pkg.InstalledVersions))</p></div>
+    </div>
+    <div id="releases" class="panel">
+        <h2>Release history</h2>
+        @if (Model.Releases.Count == 0)
+        {
+            <p class="muted">No published releases are registered for this package yet.</p>
+        }
+        else
+        {
+            <ul class="attention-list">
+            @foreach (var release in Model.Releases)
+            {
+                <li>
+                    <strong>@release.Version</strong>
+                    · @release.Channel
+                    · @(release.ReleasedUtc?.ToString("d MMM yyyy") ?? "Unreleased")
+                    · @release.SupportStatus
+                    @if (release.IsSecurityUpdate) { <span> · Security</span> }
+                    @if (release.IsBreakingChange) { <span> · Breaking</span> }
+                    @if (!string.IsNullOrWhiteSpace(release.Summary))
+                    {
+                        <p class="muted">@release.Summary</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(release.ChangesMarkdown))
+                    {
+                        <pre class="muted">@release.ChangesMarkdown</pre>
+                    }
+                </li>
+            }
+            </ul>
+        }
     </div>
     <div id="installations" class="panel">
         <h2>Installations</h2>

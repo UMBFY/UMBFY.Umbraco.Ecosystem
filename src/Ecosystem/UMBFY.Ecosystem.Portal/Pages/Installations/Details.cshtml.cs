@@ -16,6 +16,7 @@ public class DetailsModel : PortalPageModel
     public Guid Id { get; set; }
 
     public PortalInstallationDto? Installation { get; private set; }
+    public PortalInstallationUpdatesDto? Updates { get; private set; }
     public string ActiveTab { get; private set; } = "overview";
 
     public async Task<IActionResult> OnGetAsync(string? tab, CancellationToken cancellationToken)
@@ -27,7 +28,16 @@ public class DetailsModel : PortalPageModel
         try
         {
             Installation = await _installations.GetAsync(OrganizationId, Id, cancellationToken).ConfigureAwait(false);
-            if (Installation is null) ErrorMessage = "Installation was not found or you do not have access.";
+            if (Installation is null)
+            {
+                ErrorMessage = "Installation was not found or you do not have access.";
+            }
+            else if (ActiveTab is "updates" or "packages")
+            {
+                Updates = await _installations
+                    .GetUpdatesAsync(OrganizationId, Id, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (PortalApiException ex)
         {

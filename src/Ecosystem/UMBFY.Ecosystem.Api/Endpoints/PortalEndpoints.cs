@@ -35,6 +35,8 @@ public static class PortalEndpoints
         orgs.MapGet("/{orgId:guid}/installations/{installationId:guid}", GetInstallationAsync);
         orgs.MapGet("/{orgId:guid}/packages", ListPackagesAsync);
         orgs.MapGet("/{orgId:guid}/packages/{packageId}", GetPackageAsync);
+        orgs.MapGet("/{orgId:guid}/packages/{packageId}/releases", ListOrgPackageReleasesAsync);
+        orgs.MapGet("/{orgId:guid}/installations/{installationId:guid}/updates", GetOrgInstallationUpdatesAsync);
         orgs.MapGet("/{orgId:guid}/licenses", ListLicensesAsync);
         orgs.MapGet("/{orgId:guid}/support", ListSupportAsync);
         orgs.MapGet("/{orgId:guid}/support/{submissionId:guid}", GetSupportAsync);
@@ -535,6 +537,63 @@ public static class PortalEndpoints
             .GetOrgPackageAsync(userId, orgId, packageId, cancellationToken)
             .ConfigureAwait(false);
         return item is null ? Results.NotFound() : Results.Ok(item);
+    }
+
+    private static async Task<IResult> ListOrgPackageReleasesAsync(
+        Guid orgId,
+        string packageId,
+        HttpContext httpContext,
+        IPortalAuthorizationService authz,
+        IPackageReleaseCatalog catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!await authz.EnsureMembershipAsync(userId, orgId, cancellationToken: cancellationToken).ConfigureAwait(false))
+        {
+            return Results.Json(new { error = "Not a member of this organization." }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        IReadOnlyList<PackageReleaseDto> releases = await catalog
+            .ListPublishedAsync(packageId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(releases);
+    }
+
+    private static async Task<IResult> GetOrgInstallationUpdatesAsync(
+        Guid orgId,
+        Guid installationId,
+        HttpContext httpContext,
+        IPortalAuthorizationService authz,
+        IPortalInstallationService installations,
+        IPackageUpdateEvaluator evaluator,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!await authz.EnsureMembershipAsync(userId, orgId, cancellationToken: cancellationToken).ConfigureAwait(false))
+        {
+            return Results.Json(new { error = "Not a member of this organization." }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        PortalInstallationDto? installation = await installations
+            .GetAsync(userId, orgId, installationId, cancellationToken)
+            .ConfigureAwait(false);
+        if (installation is null)
+        {
+            return Results.NotFound();
+        }
+
+        InstallationUpdatesDto updates = await evaluator
+            .EvaluateInstallationAsync(installationId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(updates);
     }
 
     private static async Task<IResult> ListLicensesAsync(

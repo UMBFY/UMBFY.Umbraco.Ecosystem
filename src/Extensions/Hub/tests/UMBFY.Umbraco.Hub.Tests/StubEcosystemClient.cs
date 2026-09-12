@@ -29,4 +29,8 @@ internal sealed class StubEcosystemClient : IUmbfyEcosystemClient
     public Task<IReadOnlyList<UmbfyInstallationLicenseDto>> GetInstallationLicensesAsync(
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<UmbfyInstallationLicenseDto>>([]);
+
+    public Task<UmbfyInstallationUpdatesDto> GetInstallationUpdatesAsync(
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(UmbfyInstallationUpdatesDto.Unavailable());
 }

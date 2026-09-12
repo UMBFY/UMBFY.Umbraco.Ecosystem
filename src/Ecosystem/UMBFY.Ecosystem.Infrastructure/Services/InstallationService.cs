@@ -74,6 +74,11 @@ public sealed class InstallationService : IInstallationService
                 InstallationId = installation.Id,
                 PackageId = package.PackageId.Trim(),
                 Version = package.Version.Trim(),
+                FirstSeenUtc = now,
+                LastSeenUtc = now,
+                LastReportedHubVersion = installation.HubVersion,
+                LastReportedUmbracoVersion = installation.UmbracoVersion,
+                ReportingStatus = InstallationPackageReportingStatus.Reported,
             });
         }
 
@@ -123,8 +128,11 @@ public sealed class InstallationService : IInstallationService
 
         if (request.Packages.Count > 0)
         {
-            _db.InstallationPackages.RemoveRange(installation.Packages);
-            installation.Packages.Clear();
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            Dictionary<string, InstallationPackage> existing = installation.Packages
+                .ToDictionary(x => x.PackageId, StringComparer.OrdinalIgnoreCase);
+
+            HashSet<string> reported = new(StringComparer.OrdinalIgnoreCase);
             foreach (InstallationPackageDto package in request.Packages)
             {
                 if (string.IsNullOrWhiteSpace(package.PackageId) || string.IsNullOrWhiteSpace(package.Version))
@@ -132,12 +140,39 @@ public sealed class InstallationService : IInstallationService
                     continue;
                 }
 
-                installation.Packages.Add(new InstallationPackage
+                string packageId = package.PackageId.Trim();
+                string version = package.Version.Trim();
+                reported.Add(packageId);
+
+                if (existing.TryGetValue(packageId, out InstallationPackage? current))
                 {
-                    InstallationId = installation.Id,
-                    PackageId = package.PackageId.Trim(),
-                    Version = package.Version.Trim(),
-                });
+                    current.Version = version;
+                    current.LastSeenUtc = now;
+                    current.ReportingStatus = InstallationPackageReportingStatus.Reported;
+                    current.LastReportedHubVersion = installation.HubVersion;
+                    current.LastReportedUmbracoVersion = installation.UmbracoVersion;
+                }
+                else
+                {
+                    installation.Packages.Add(new InstallationPackage
+                    {
+                        InstallationId = installation.Id,
+                        PackageId = packageId,
+                        Version = version,
+                        FirstSeenUtc = now,
+                        LastSeenUtc = now,
+                        LastReportedHubVersion = installation.HubVersion,
+                        LastReportedUmbracoVersion = installation.UmbracoVersion,
+                        ReportingStatus = InstallationPackageReportingStatus.Reported,
+                    });
+                }
+            }
+
+            foreach (InstallationPackage leftover in installation.Packages
+                         .Where(x => !reported.Contains(x.PackageId)))
+            {
+                leftover.ReportingStatus = InstallationPackageReportingStatus.NotCurrentlyReported;
+                leftover.LastSeenUtc = now;
             }
         }
 

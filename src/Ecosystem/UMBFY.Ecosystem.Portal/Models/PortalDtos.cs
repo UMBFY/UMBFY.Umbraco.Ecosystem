@@ -185,6 +185,89 @@ public sealed class PortalInstallationPackageDto
     public string? LicenseHumanStatus { get; init; }
 }
 
+public sealed class PortalPackageReleaseDto
+{
+    public Guid Id { get; init; }
+
+    public string PackageId { get; init; } = string.Empty;
+
+    public string Version { get; init; } = string.Empty;
+
+    public string Channel { get; init; } = string.Empty;
+
+    public string Status { get; init; } = string.Empty;
+
+    public string SupportStatus { get; init; } = string.Empty;
+
+    public DateTimeOffset? ReleasedUtc { get; init; }
+
+    public string SupportedUmbracoRange { get; init; } = string.Empty;
+
+    public string? MinimumHubVersion { get; init; }
+
+    public string? Summary { get; init; }
+
+    public string? ChangesMarkdown { get; init; }
+
+    public string? FixesMarkdown { get; init; }
+
+    public string? BreakingChangesMarkdown { get; init; }
+
+    public string? UpgradeNotesMarkdown { get; init; }
+
+    public string? ChangelogUrl { get; init; }
+
+    public bool IsSecurityUpdate { get; init; }
+
+    public bool IsCritical { get; init; }
+
+    public bool IsBreakingChange { get; init; }
+}
+
+public sealed class PortalPackageUpdateEvaluationDto
+{
+    public string PackageId { get; init; } = string.Empty;
+
+    public string? PackageName { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+
+    public string? InstalledVersion { get; init; }
+
+    public string? LatestCompatibleVersion { get; init; }
+
+    public string? LatestStableVersion { get; init; }
+
+    public string Channel { get; init; } = "Stable";
+
+    public bool SecurityUpdateAvailable { get; init; }
+
+    public bool CriticalUpdateAvailable { get; init; }
+
+    public bool BreakingChange { get; init; }
+
+    public string Reason { get; init; } = string.Empty;
+
+    public string? ReleaseNotesSummary { get; init; }
+}
+
+public sealed class PortalInstallationUpdatesDto
+{
+    public Guid InstallationId { get; init; }
+
+    public string? UmbracoVersion { get; init; }
+
+    public string? HubVersion { get; init; }
+
+    public string PreferredChannel { get; init; } = "Stable";
+
+    public IReadOnlyList<PortalPackageUpdateEvaluationDto> Packages { get; init; } = [];
+
+    public DateTimeOffset EvaluatedUtc { get; init; }
+
+    public bool UpdateStatusAvailable { get; init; } = true;
+}
+
 public sealed class PortalPackageDto
 {
     public string PackageId { get; init; } = string.Empty;

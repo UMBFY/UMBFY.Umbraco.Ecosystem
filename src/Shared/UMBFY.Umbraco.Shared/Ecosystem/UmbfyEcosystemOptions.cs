@@ -25,4 +25,15 @@ public sealed class UmbfyEcosystemOptions
 
     /// <summary>Remote organization id after registration.</summary>
     public Guid? OrganizationId { get; set; }
+
+    /// <summary>
+    /// Bounded cache TTL (minutes) for installation update evaluations. Default 180 (3 hours).
+    /// </summary>
+    public int UpdateCacheMinutes { get; set; } = 180;
+
+    /// <summary>
+    /// Interval (hours) between Hub → Ecosystem heartbeats that report installed package versions.
+    /// Default 6. Minimum effective interval is 1 hour.
+    /// </summary>
+    public int HeartbeatIntervalHours { get; set; } = 6;
 }

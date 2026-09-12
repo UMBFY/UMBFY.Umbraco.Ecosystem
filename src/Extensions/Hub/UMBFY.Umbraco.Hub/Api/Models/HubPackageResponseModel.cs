@@ -27,9 +27,30 @@ public sealed class HubPackageResponseModel
 
     public string? ManageSubscriptionUrl { get; init; }
 
+    public string? UpdateStatus { get; init; }
+
+    public string? LatestCompatibleVersion { get; init; }
+
+    public string? UpdateReason { get; init; }
+
+    public string? ReleaseNotesSummary { get; init; }
+
+    public bool SecurityUpdateAvailable { get; init; }
+
+    public bool CriticalUpdateAvailable { get; init; }
+
+    public bool BreakingChange { get; init; }
+
+    public bool UpdateStatusAvailable { get; init; } = true;
+
+    public DateTimeOffset? UpdateLastCheckedUtc { get; init; }
+
     public static HubPackageResponseModel From(
         UmbfyPackageInfo package,
-        UmbfyInstallationLicenseDto? license = null) =>
+        UmbfyInstallationLicenseDto? license = null,
+        UmbfyPackageUpdateEvaluationDto? update = null,
+        bool updateStatusAvailable = true,
+        DateTimeOffset? updateLastCheckedUtc = null) =>
         new()
         {
             Id = package.Id,
@@ -43,6 +64,19 @@ public sealed class HubPackageResponseModel
             LicenseStatus = license?.HumanStatus,
             LicensePlan = license?.PlanName,
             ManageSubscriptionUrl = license?.ManageSubscriptionUrl,
+            UpdateStatus = updateStatusAvailable
+                ? (update?.Status ?? "UnknownVersion")
+                : "Unavailable",
+            LatestCompatibleVersion = update?.LatestCompatibleVersion,
+            UpdateReason = updateStatusAvailable
+                ? update?.Reason
+                : "Update status unavailable.",
+            ReleaseNotesSummary = update?.ReleaseNotesSummary,
+            SecurityUpdateAvailable = updateStatusAvailable && (update?.SecurityUpdateAvailable ?? false),
+            CriticalUpdateAvailable = updateStatusAvailable && (update?.CriticalUpdateAvailable ?? false),
+            BreakingChange = updateStatusAvailable && (update?.BreakingChange ?? false),
+            UpdateStatusAvailable = updateStatusAvailable,
+            UpdateLastCheckedUtc = updateLastCheckedUtc,
         };
 
     private static IReadOnlyList<string> ExpandCapabilities(UmbfyPackageCapabilities capabilities)

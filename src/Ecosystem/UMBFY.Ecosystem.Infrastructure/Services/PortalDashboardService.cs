@@ -18,11 +18,16 @@ public sealed class PortalDashboardService : IPortalDashboardService
 
     private readonly EcosystemDbContext _db;
     private readonly IPortalAuthorizationService _authz;
+    private readonly IPackageUpdateEvaluator _updateEvaluator;
 
-    public PortalDashboardService(EcosystemDbContext db, IPortalAuthorizationService authz)
+    public PortalDashboardService(
+        EcosystemDbContext db,
+        IPortalAuthorizationService authz,
+        IPackageUpdateEvaluator updateEvaluator)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
+        _updateEvaluator = updateEvaluator ?? throw new ArgumentNullException(nameof(updateEvaluator));
     }
 
     public async Task<PortalDashboardDto?> GetDashboardAsync(
@@ -176,6 +181,75 @@ public sealed class PortalDashboardService : IPortalDashboardService
                 Severity = "Info",
                 Message = $"Trial ends {subscription.TrialEndsUtc:u}.",
                 RelatedId = subscription.Id,
+            });
+        }
+
+        int packageUpdateCount = 0;
+        int securityUpdateCount = 0;
+        int unsupportedCount = 0;
+        foreach (Installation installation in installations)
+        {
+            try
+            {
+                InstallationUpdatesDto updates = await _updateEvaluator
+                    .EvaluateInstallationAsync(installation.Id, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                foreach (PackageUpdateEvaluationDto pkg in updates.Packages)
+                {
+                    if (pkg.SecurityUpdateAvailable || pkg.CriticalUpdateAvailable)
+                    {
+                        securityUpdateCount++;
+                    }
+
+                    if (pkg.Status is nameof(PackageUpdateStatus.UpdateAvailable)
+                        or nameof(PackageUpdateStatus.PreviewAvailable)
+                        or nameof(PackageUpdateStatus.Unsupported))
+                    {
+                        packageUpdateCount++;
+                    }
+
+                    if (pkg.Status == nameof(PackageUpdateStatus.Unsupported))
+                    {
+                        unsupportedCount++;
+                    }
+                }
+            }
+            catch
+            {
+                // Dashboard must not fail if an installation evaluation errors.
+            }
+        }
+
+        if (securityUpdateCount > 0)
+        {
+            attention.Insert(0, new PortalAttentionItemDto
+            {
+                Kind = "SecurityUpdate",
+                Severity = "Error",
+                Message = $"{securityUpdateCount} security update{(securityUpdateCount == 1 ? "" : "s")} available.",
+                RelatedId = null,
+            });
+        }
+
+        if (unsupportedCount > 0)
+        {
+            attention.Insert(securityUpdateCount > 0 ? 1 : 0, new PortalAttentionItemDto
+            {
+                Kind = "UnsupportedPackage",
+                Severity = "Warning",
+                Message = $"{unsupportedCount} installed package version{(unsupportedCount == 1 ? " is" : "s are")} no longer supported.",
+                RelatedId = null,
+            });
+        }
+
+        if (packageUpdateCount > 0)
+        {
+            attention.Add(new PortalAttentionItemDto
+            {
+                Kind = "PackageUpdates",
+                Severity = "Info",
+                Message = $"{packageUpdateCount} package update{(packageUpdateCount == 1 ? "" : "s")} available.",
+                RelatedId = null,
             });
         }
 
