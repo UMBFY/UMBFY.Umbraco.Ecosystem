@@ -200,7 +200,15 @@ public sealed class PortalBillingService : IPortalBillingService
             return null;
         }
 
-        return new PortalInvoiceDetailDto
+        
+        List<CreditNote> creditNotes = (await _db.CreditNotes.AsNoTracking()
+                .Where(x => x.InvoiceId == invoiceId && x.OrganizationId == organizationId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .OrderByDescending(x => x.CreatedUtc)
+            .ToList();
+
+return new PortalInvoiceDetailDto
         {
             Id = invoice.Id,
             InvoiceNumber = invoice.InvoiceNumber,
@@ -213,6 +221,8 @@ public sealed class PortalBillingService : IPortalBillingService
             AmountPaidMinor = invoice.AmountPaidMinor,
             AmountDueMinor = invoice.AmountDueMinor,
             AmountRefundedMinor = invoice.AmountRefundedMinor,
+            TaxInclusive = invoice.TaxInclusive,
+            TaxJurisdiction = invoice.TaxJurisdiction,
             IssuedUtc = invoice.IssuedUtc,
             PaidUtc = invoice.PaidUtc,
             HostedInvoiceUrl = BillingUrlGuard.Sanitize(invoice.HostedInvoiceUrl, _options, _environment),
@@ -222,9 +232,22 @@ public sealed class PortalBillingService : IPortalBillingService
                 Description = line.Description,
                 Quantity = line.Quantity,
                 UnitAmountMinor = line.UnitAmountMinor,
+                TaxMinor = line.TaxMinor,
                 TotalMinor = line.TotalMinor,
                 PeriodStartUtc = line.PeriodStartUtc,
                 PeriodEndUtc = line.PeriodEndUtc,
+            }).ToList(),
+            CreditNotes = creditNotes.Select(note => new CreditNoteSummaryDto
+            {
+                Id = note.Id,
+                InvoiceId = note.InvoiceId,
+                OrganizationId = note.OrganizationId,
+                Status = note.Status.ToString(),
+                Currency = note.Currency,
+                AmountMinor = note.AmountMinor,
+                Reason = note.Reason,
+                ProviderCreditNoteReference = note.ProviderCreditNoteReference,
+                CreatedUtc = note.CreatedUtc,
             }).ToList(),
         };
     }

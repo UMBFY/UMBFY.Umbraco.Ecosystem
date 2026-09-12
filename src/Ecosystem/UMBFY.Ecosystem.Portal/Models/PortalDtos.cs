@@ -640,6 +640,10 @@ public sealed class PortalInvoiceDetailDto
 
     public long AmountRefundedMinor { get; init; }
 
+    public bool TaxInclusive { get; init; }
+
+    public string? TaxJurisdiction { get; init; }
+
     public DateTimeOffset? IssuedUtc { get; init; }
 
     public DateTimeOffset? PaidUtc { get; init; }
@@ -649,6 +653,8 @@ public sealed class PortalInvoiceDetailDto
     public string? ReceiptUrl { get; init; }
 
     public IReadOnlyList<PortalInvoiceLineDto> Lines { get; init; } = [];
+
+    public IReadOnlyList<CreditNoteSummaryDto> CreditNotes { get; init; } = [];
 }
 
 public sealed class PortalInvoiceLineDto
@@ -658,6 +664,8 @@ public sealed class PortalInvoiceLineDto
     public int Quantity { get; init; }
 
     public long UnitAmountMinor { get; init; }
+
+    public long TaxMinor { get; init; }
 
     public long TotalMinor { get; init; }
 
@@ -692,4 +700,26 @@ public static class PortalMoneyDisplay
             "yearly" => "year",
             _ => interval ?? string.Empty,
         };
+}
+
+
+public sealed class CreditNoteSummaryDto
+{
+    public Guid Id { get; init; }
+
+    public Guid InvoiceId { get; init; }
+
+    public Guid OrganizationId { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+
+    public string Currency { get; init; } = "GBP";
+
+    public long AmountMinor { get; init; }
+
+    public string? Reason { get; init; }
+
+    public string? ProviderCreditNoteReference { get; init; }
+
+    public DateTimeOffset CreatedUtc { get; init; }
 }

@@ -52,4 +52,34 @@ public class DetailsModel : PageModel
 
         return await OnGetAsync(id, cancellationToken).ConfigureAwait(false);
     }
+
+    public async Task<IActionResult> OnPostSuspendAsync(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _api.SuspendFinanceDunningAsync(id, cancellationToken).ConfigureAwait(false);
+            Banner = "Entitlement suspended for non-payment.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        return await OnGetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IActionResult> OnPostRestoreAsync(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _api.RestoreFinanceDunningAsync(id, cancellationToken).ConfigureAwait(false);
+            Banner = "Entitlement restored.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        return await OnGetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
 }

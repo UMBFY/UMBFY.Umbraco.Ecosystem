@@ -60,6 +60,10 @@
         <input id="TaxId" name="TaxId" class="form-control" maxlength="64" value="@Model.TaxId" />
     </div>
     <div class="form-field">
+        <label>Tax ID verification</label>
+        <p class="muted">@Model.TaxVerificationStatus</p>
+    </div>
+    <div class="form-field">
         <label for="TaxRegistrationType">Tax type</label>
         <input id="TaxRegistrationType" name="TaxRegistrationType" class="form-control" maxlength="32" placeholder="VAT / GST / EIN" value="@Model.TaxRegistrationType" />
     </div>

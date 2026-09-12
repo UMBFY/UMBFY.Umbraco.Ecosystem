@@ -52,6 +52,9 @@ public static class AdminEndpoints
         finance.MapGet("/finance/dunning", ListFinanceDunningAsync);
         finance.MapGet("/finance/dunning/{id:guid}", GetFinanceDunningAsync);
         finance.MapPost("/finance/dunning/{id:guid}/close", CloseFinanceDunningAsync);
+        finance.MapPost("/finance/dunning/{id:guid}/suspend", SuspendFinanceDunningAsync);
+        finance.MapPost("/finance/dunning/{id:guid}/restore", RestoreFinanceDunningAsync);
+        finance.MapGet("/finance/credit-notes", ListFinanceCreditNotesAsync);
         finance.MapPost("/finance/payments/{paymentId:guid}/refunds", CreateFinanceRefundAsync);
         finance.MapGet("/finance/refunds", ListFinanceRefundsAsync);
         finance.MapPost("/finance/reconciliation/run", RunFinanceReconciliationAsync);
@@ -790,6 +793,65 @@ public static class AdminEndpoints
         {
             return Results.NotFound(new { error = ex.Message });
         }
+    }
+
+
+    private static async Task<IResult> SuspendFinanceDunningAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await finance.SuspendEntitlementForDunningAsync(operatorId, email, id, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new { suspended = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> RestoreFinanceDunningAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await finance.RestoreEntitlementForDunningAsync(operatorId, email, id, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new { restored = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListFinanceCreditNotesAsync(
+        int? skip,
+        int? take,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<CreditNoteSummaryDto> list = await finance
+            .ListCreditNotesAsync(ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(list);
     }
 
     private static async Task<IResult> CreateFinanceRefundAsync(

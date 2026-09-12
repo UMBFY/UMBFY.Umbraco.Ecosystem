@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Domain.Commerce;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
@@ -96,8 +97,7 @@ public sealed class BillingAccountService : IBillingAccountService
 
         if (request.TaxId is not null)
         {
-            account.TaxId = Bound(request.TaxId, 64);
-            account.TaxVerificationStatus = TaxIdVerificationStatus.Pending;
+            account.TaxId = TaxIdRules.Normalize(Bound(request.TaxId, 64));
         }
 
         if (request.TaxRegistrationType is not null)
@@ -108,6 +108,14 @@ public sealed class BillingAccountService : IBillingAccountService
         if (request.TaxExempt is bool taxExempt)
         {
             account.TaxExempt = taxExempt;
+        }
+
+        if (request.TaxId is not null || request.TaxExempt is not null || request.CountryCode is not null)
+        {
+            account.TaxVerificationStatus = TaxIdRules.Evaluate(
+                account.CountryCode,
+                account.TaxId,
+                account.TaxExempt);
         }
 
         account.UpdatedUtc = now;

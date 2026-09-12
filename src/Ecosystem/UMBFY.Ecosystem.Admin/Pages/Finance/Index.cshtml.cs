@@ -24,7 +24,11 @@ public class IndexModel : PageModel
         try
         {
             Overview = await _api.GetFinanceOverviewAsync(cancellationToken).ConfigureAwait(false);
-            OpenDunning = await _api.ListFinanceDunningAsync("Open", 0, 20, cancellationToken).ConfigureAwait(false);
+            var dunning = await _api.ListFinanceDunningAsync(null, 0, 50, cancellationToken).ConfigureAwait(false);
+            OpenDunning = dunning
+                .Where(x => x.Status is "Open" or "Retrying" or "Grace")
+                .Take(20)
+                .ToList();
         }
         catch (AdminApiException ex)
         {

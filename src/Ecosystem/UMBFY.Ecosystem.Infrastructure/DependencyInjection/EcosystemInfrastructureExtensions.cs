@@ -80,7 +80,9 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IBillingReconciliationService, BillingReconciliationService>();
         services.AddScoped<IPortalBillingService, PortalBillingService>();
         services.AddScoped<IAdminFinanceService, AdminFinanceService>();
+        services.AddScoped<IBillingNotificationDeliveryService, BillingNotificationDeliveryService>();
         services.AddHostedService<CommercialOutboxHostedService>();
+        services.AddHostedService<DunningBillingHostedService>();
 
         services.AddSingleton<IAdminTokenService, AdminTokenService>();
         services.AddScoped<IAdminAuditService, AdminAuditService>();

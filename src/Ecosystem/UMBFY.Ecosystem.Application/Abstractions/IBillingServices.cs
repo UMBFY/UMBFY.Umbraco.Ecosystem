@@ -112,4 +112,15 @@ public interface IAdminFinanceService
         string operatorEmail,
         Guid dunningId,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CreditNoteSummaryDto>> ListCreditNotesAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+}
+
+
+public interface IBillingNotificationDeliveryService
+{
+    Task<int> DeliverPendingAsync(CancellationToken cancellationToken = default);
 }

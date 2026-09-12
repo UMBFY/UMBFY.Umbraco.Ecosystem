@@ -23,6 +23,23 @@ else if (Model.Detail is not null)
         <p>Paid: @invoice.AmountPaidMinor / Refunded: @invoice.AmountRefundedMinor</p>
         <p>Provider ref: @(Model.Detail.ProviderInvoiceReference ?? "—")</p>
         <p>Entitlement: @(Model.Detail.EntitlementStatus ?? "—")</p>
+        <p>Tax: @Model.Detail.TaxMinor @invoice.Currency (@(Model.Detail.TaxInclusive ? "inclusive" : "exclusive"))</p>
+        <p>Tax jurisdiction: @(Model.Detail.TaxJurisdiction ?? "—")</p>
+    </div>
+
+    <div class="panel">
+        <h3>Credit notes</h3>
+        @if (Model.Detail.CreditNotes.Count == 0)
+        {
+            <p class="muted">No credit notes.</p>
+        }
+        else
+        {
+            @foreach (var note in Model.Detail.CreditNotes)
+            {
+                <p>@note.Status — @note.AmountMinor @note.Currency — @(note.Reason ?? "—")</p>
+            }
+        }
     </div>
 
     <div class="panel">

@@ -25,6 +25,7 @@ else if (Model.Overview is not null)
         <a class="btn btn-secondary" asp-page="/Finance/Payments">Payments</a>
         <a class="btn btn-secondary" asp-page="/Finance/Dunning/Index">Dunning</a>
         <a class="btn btn-secondary" asp-page="/Finance/Refunds/Index">Refunds</a>
+        <a class="btn btn-secondary" asp-page="/Finance/CreditNotes/Index">Credit notes</a>
         <form method="post" asp-page-handler="Reconcile">
             @Html.AntiForgeryToken()
             <button type="submit" class="btn btn-primary">Run reconciliation</button>

@@ -450,21 +450,27 @@ public sealed class StripePaymentProvider : IPaymentProvider
             return [];
         }
 
-        return lines.Select(line => new PaymentWebhookLineItem
+        return lines.Select(line =>
         {
-            Description = line.Description ?? "Line",
-            Quantity = line.Quantity <= 0 ? 1 : line.Quantity,
-            UnitAmountMinor = line.UnitAmount ?? line.Amount ?? 0,
-            SubtotalMinor = line.Amount ?? 0,
-            TaxMinor = 0,
-            DiscountMinor = 0,
-            TotalMinor = line.Amount ?? 0,
-            PeriodStartUtc = line.Period?.Start is long start
-                ? DateTimeOffset.FromUnixTimeSeconds(start)
-                : null,
-            PeriodEndUtc = line.Period?.End is long end
-                ? DateTimeOffset.FromUnixTimeSeconds(end)
-                : null,
+            long taxMinor = line.TaxAmounts?.Sum(t => t.Amount) ?? 0;
+            long subtotalMinor = line.AmountExcludingTax ?? Math.Max(0, (line.Amount ?? 0) - taxMinor);
+            long totalMinor = line.Amount ?? (subtotalMinor + taxMinor);
+            return new PaymentWebhookLineItem
+            {
+                Description = line.Description ?? "Line",
+                Quantity = line.Quantity <= 0 ? 1 : line.Quantity,
+                UnitAmountMinor = line.UnitAmount ?? (line.Quantity > 0 ? subtotalMinor / line.Quantity : subtotalMinor),
+                SubtotalMinor = subtotalMinor,
+                TaxMinor = taxMinor,
+                DiscountMinor = 0,
+                TotalMinor = totalMinor,
+                PeriodStartUtc = line.Period?.Start is long start
+                    ? DateTimeOffset.FromUnixTimeSeconds(start)
+                    : null,
+                PeriodEndUtc = line.Period?.End is long end
+                    ? DateTimeOffset.FromUnixTimeSeconds(end)
+                    : null,
+            };
         }).ToList();
     }
 
@@ -639,9 +645,18 @@ public sealed class StripePaymentProvider : IPaymentProvider
 
         public long? Amount { get; set; }
 
+        public long? AmountExcludingTax { get; set; }
+
         public long? UnitAmount { get; set; }
 
+        public List<StripeTaxAmount>? TaxAmounts { get; set; }
+
         public StripePeriod? Period { get; set; }
+    }
+
+    private sealed class StripeTaxAmount
+    {
+        public long Amount { get; set; }
     }
 
     private sealed class StripePeriod

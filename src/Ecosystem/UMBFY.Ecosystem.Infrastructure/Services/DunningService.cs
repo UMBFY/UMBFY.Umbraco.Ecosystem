@@ -47,7 +47,7 @@ public sealed class DunningService : IDunningService
                 OrganizationId = organizationId,
                 SubscriptionId = subscriptionId,
                 InvoiceId = invoiceId,
-                Status = DunningCaseStatus.Open,
+                Status = DunningCaseStatus.Grace,
                 FailureStartedUtc = now,
                 AttemptCount = 1,
                 LastAttemptUtc = now,
@@ -84,13 +84,11 @@ public sealed class DunningService : IDunningService
             dunning.NextAttemptUtc = now.AddDays(1);
             dunning.InvoiceId ??= invoiceId;
             dunning.FailureCategory = Truncate(failureCategory, 64) ?? dunning.FailureCategory;
-            dunning.Status = dunning.AttemptCount >= 2 ? DunningCaseStatus.Retrying : DunningCaseStatus.Open;
+            dunning.Status = dunning.AttemptCount >= 2 ? DunningCaseStatus.Retrying : DunningCaseStatus.Grace;
             if (dunning.GraceEndsUtc is null)
             {
                 dunning.GraceEndsUtc = now.AddDays(graceDays);
             }
-
-            dunning.Status = DunningCaseStatus.Grace;
             dunning.UpdatedUtc = now;
         }
 
@@ -221,7 +219,9 @@ public sealed class DunningService : IDunningService
         // Grace ending soon hooks
         DateTimeOffset soon = now.AddDays(Math.Max(1, _options.DunningGraceEndingSoonDays));
         List<DunningCase> endingSoon = (await _db.DunningCases
-                .Where(x => x.Status == DunningCaseStatus.Grace)
+                .Where(x => x.Status == DunningCaseStatus.Grace
+                    || x.Status == DunningCaseStatus.Retrying
+                    || x.Status == DunningCaseStatus.Open)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false))
             .Where(x => x.GraceEndsUtc is DateTimeOffset ends && ends > now && ends <= soon)
