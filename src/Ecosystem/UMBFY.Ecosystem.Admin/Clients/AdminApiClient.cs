@@ -141,6 +141,19 @@ public interface IAdminApiClient
 
     Task RetryReconciliationAsync(CancellationToken cancellationToken = default);
 
+    Task<AdminPagedResultDto<AdminNotificationListItemDto>?> ListNotificationsAsync(
+        string? status,
+        string? eventType,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<NotificationEventDto?> GetNotificationAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task RetryNotificationAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<SupportPublicReplyDto?> AddSupportPublicReplyAsync(Guid id, string body, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AdminInternalNoteDto>> ListNotesAsync(
         string targetType,
         string targetId,
@@ -396,6 +409,12 @@ public sealed class AdminApiClient : IAdminApiClient
         await PostAsync<object>($"api/admin/v1/support/{id:D}/assign", new { operatorId }, cancellationToken)
             .ConfigureAwait(false);
 
+    public Task<SupportPublicReplyDto?> AddSupportPublicReplyAsync(
+        Guid id,
+        string body,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<SupportPublicReplyDto>($"api/admin/v1/support/{id:D}/public-replies", new { body }, cancellationToken);
+
     public Task<AdminPagedResultDto<AdminFeedbackSummaryDto>?> ListFeedbackAsync(
         int skip,
         int take,
@@ -500,6 +519,35 @@ public sealed class AdminApiClient : IAdminApiClient
 
     public async Task RetryReconciliationAsync(CancellationToken cancellationToken = default) =>
         await PostAsync<object>("api/admin/v1/operations/reconciliation/retry", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminPagedResultDto<AdminNotificationListItemDto>?> ListNotificationsAsync(
+        string? status,
+        string? eventType,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder("api/admin/v1/notifications?");
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            qs.Append("status=").Append(Uri.EscapeDataString(status)).Append('&');
+        }
+
+        if (!string.IsNullOrWhiteSpace(eventType))
+        {
+            qs.Append("eventType=").Append(Uri.EscapeDataString(eventType)).Append('&');
+        }
+
+        qs.Append("skip=").Append(skip).Append("&take=").Append(take);
+        return GetAsync<AdminPagedResultDto<AdminNotificationListItemDto>>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<NotificationEventDto?> GetNotificationAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<NotificationEventDto>($"api/admin/v1/notifications/{id:D}", cancellationToken);
+
+    public async Task RetryNotificationAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/notifications/{id:D}/retry", new { }, cancellationToken)
             .ConfigureAwait(false);
 
     public Task<IReadOnlyList<AdminInternalNoteDto>> ListNotesAsync(

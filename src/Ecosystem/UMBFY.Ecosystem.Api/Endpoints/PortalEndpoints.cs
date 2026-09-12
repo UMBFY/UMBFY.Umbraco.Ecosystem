@@ -26,6 +26,11 @@ public static class PortalEndpoints
         auth.MapPost("/sessions/revoke-others", RevokeOtherSessionsAsync).RequireAuthorization(PortalAuthDefaults.Scheme);
         auth.MapPost("/logout", LogoutAsync).RequireAuthorization(PortalAuthDefaults.Scheme);
 
+        RouteGroupBuilder me = portal.MapGroup("/me").RequireAuthorization(PortalAuthDefaults.Scheme);
+        me.MapGet("/notification-preferences", GetNotificationPreferencesAsync);
+        me.MapPut("/notification-preferences", UpdateNotificationPreferencesAsync);
+        me.MapGet("/onboarding", GetOnboardingAsync);
+
         RouteGroupBuilder orgs = portal.MapGroup("/organizations").RequireAuthorization(PortalAuthDefaults.Scheme);
         orgs.MapGet("/", ListOrganizationsAsync);
         orgs.MapGet("/{orgId:guid}", GetOrganizationAsync);
@@ -260,6 +265,56 @@ public static class PortalEndpoints
 
         PortalUserDto? user = await auth.GetUserAsync(userId, cancellationToken).ConfigureAwait(false);
         return user is null ? Results.Unauthorized() : Results.Ok(user);
+    }
+
+    private static async Task<IResult> GetNotificationPreferencesAsync(
+        HttpContext httpContext,
+        INotificationPreferenceService preferences,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        IReadOnlyList<NotificationPreferenceDto> list = await preferences
+            .GetAsync(userId, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(list);
+    }
+
+    private static async Task<IResult> UpdateNotificationPreferencesAsync(
+        HttpContext httpContext,
+        List<NotificationPreferenceUpdateRequest> body,
+        INotificationPreferenceService preferences,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        IReadOnlyList<NotificationPreferenceDto> list = await preferences
+            .UpdateAsync(userId, body ?? [], cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(list);
+    }
+
+    private static async Task<IResult> GetOnboardingAsync(
+        Guid? organizationId,
+        HttpContext httpContext,
+        IOnboardingStatusService onboarding,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        OnboardingStatusDto status = await onboarding
+            .GetAsync(userId, organizationId, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(status);
     }
 
     private static async Task<IResult> ChangePasswordAsync(

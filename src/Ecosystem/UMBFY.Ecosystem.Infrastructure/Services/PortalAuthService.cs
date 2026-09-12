@@ -22,6 +22,7 @@ public sealed class PortalAuthService : IPortalAuthService
     private readonly IPortalSecurityTokenService _securityTokens;
     private readonly IEmailSender _email;
     private readonly ISecurityAuditLogger _audit;
+    private readonly INotificationPublisher _notifications;
     private readonly EcosystemPortalOptions _options;
     private readonly ILogger<PortalAuthService> _logger;
 
@@ -32,6 +33,7 @@ public sealed class PortalAuthService : IPortalAuthService
         IPortalSecurityTokenService securityTokens,
         IEmailSender email,
         ISecurityAuditLogger audit,
+        INotificationPublisher notifications,
         IOptions<EcosystemPortalOptions> options,
         ILogger<PortalAuthService> logger)
     {
@@ -41,6 +43,7 @@ public sealed class PortalAuthService : IPortalAuthService
         _securityTokens = securityTokens ?? throw new ArgumentNullException(nameof(securityTokens));
         _email = email ?? throw new ArgumentNullException(nameof(email));
         _audit = audit ?? throw new ArgumentNullException(nameof(audit));
+        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -125,6 +128,14 @@ public sealed class PortalAuthService : IPortalAuthService
             .ConfigureAwait(false);
 
         await SendVerificationEmailAsync(user.Email, rawToken, cancellationToken).ConfigureAwait(false);
+        await TryPublishAsync(
+            new NotificationPublishRequest(
+                NotificationEventTypes.EmailVerificationRequested,
+                $"EmailVerification:{user.Id:N}:{DateTimeOffset.UtcNow:yyyyMMddHHmm}",
+                OrganizationId: organization.Id,
+                UserId: user.Id,
+                PayloadJson: System.Text.Json.JsonSerializer.Serialize(new { SyncSent = true })),
+            cancellationToken).ConfigureAwait(false);
         await _audit.WriteAsync(
             new SecurityAuditEvent
             {
@@ -296,6 +307,18 @@ public sealed class PortalAuthService : IPortalAuthService
 
         user.UpdatedUtc = now;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await TryPublishAsync(
+            new NotificationPublishRequest(
+                NotificationEventTypes.EmailVerified,
+                $"EmailVerified:{user.Id:N}",
+                UserId: user.Id),
+            cancellationToken).ConfigureAwait(false);
+        await TryPublishAsync(
+            new NotificationPublishRequest(
+                NotificationEventTypes.Welcome,
+                $"Welcome:{user.Id:N}",
+                UserId: user.Id),
+            cancellationToken).ConfigureAwait(false);
         await _audit.WriteAsync(
             new SecurityAuditEvent
             {
@@ -328,6 +351,13 @@ public sealed class PortalAuthService : IPortalAuthService
                 cancellationToken)
             .ConfigureAwait(false);
         await SendVerificationEmailAsync(user.Email, rawToken, cancellationToken).ConfigureAwait(false);
+        await TryPublishAsync(
+            new NotificationPublishRequest(
+                NotificationEventTypes.EmailVerificationRequested,
+                $"EmailVerificationResend:{user.Id:N}:{DateTimeOffset.UtcNow:yyyyMMddHHmmss}",
+                UserId: user.Id,
+                PayloadJson: System.Text.Json.JsonSerializer.Serialize(new { SyncSent = true })),
+            cancellationToken).ConfigureAwait(false);
         await _audit.WriteAsync(
             new SecurityAuditEvent
             {
@@ -750,6 +780,22 @@ public sealed class PortalAuthService : IPortalAuthService
                     $"A password reset was requested for your UMBFY account.\n\nReset your password:\n{link}\n\nIf you did not request this, ignore this message.",
             },
             cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task TryPublishAsync(NotificationPublishRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _notifications.PublishAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed publishing notification {EventType} DedupeKey={DedupeKey}",
+                request.EventType,
+                request.DedupeKey);
+        }
     }
 
     private static void ValidateRegistration(

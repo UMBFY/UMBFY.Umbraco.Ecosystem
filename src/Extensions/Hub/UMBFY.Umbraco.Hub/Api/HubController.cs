@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Hub.Api.Models;
 using UMBFY.Umbraco.Hub.Configuration;
 using UMBFY.Umbraco.Hub.Ecosystem;
@@ -27,19 +28,22 @@ public sealed class HubController : ManagementApiControllerBase
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IUmbfyEcosystemClient _ecosystemClient;
     private readonly IUmbfyPackageUpdateService _updateService;
+    private readonly UmbfyEcosystemOptions _ecosystemOptions;
 
     public HubController(
         IUmbfyPackageRegistry registry,
         HubConfigurationCatalog configurationCatalog,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IUmbfyEcosystemClient ecosystemClient,
-        IUmbfyPackageUpdateService updateService)
+        IUmbfyPackageUpdateService updateService,
+        IOptions<UmbfyEcosystemOptions> ecosystemOptions)
     {
         _registry = registry;
         _configurationCatalog = configurationCatalog;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _ecosystemClient = ecosystemClient;
         _updateService = updateService;
+        _ecosystemOptions = ecosystemOptions?.Value ?? throw new ArgumentNullException(nameof(ecosystemOptions));
     }
 
     [HttpGet("packages")]
@@ -65,7 +69,7 @@ public sealed class HubController : ManagementApiControllerBase
         return Ok(new HubPackagesResponseModel
         {
             Items = packages
-                .Select(pkg => HubPackageResponseModel.From(
+                .Select(pkg => MapPackage(
                     pkg,
                     licenses.TryGetValue(pkg.Id, out UmbfyInstallationLicenseDto? license) ? license : null,
                     updateMap.TryGetValue(pkg.Id, out UmbfyPackageUpdateEvaluationDto? update) ? update : null,
@@ -108,7 +112,7 @@ public sealed class HubController : ManagementApiControllerBase
             .ConfigureAwait(false);
         IReadOnlyDictionary<string, UmbfyPackageUpdateEvaluationDto> updateMap = IndexUpdates(updates);
         updateMap.TryGetValue(package.Id, out UmbfyPackageUpdateEvaluationDto? update);
-        return Ok(HubPackageResponseModel.From(
+        return Ok(MapPackage(
             package,
             license,
             update,
@@ -148,6 +152,11 @@ public sealed class HubController : ManagementApiControllerBase
             _registry,
             UmbfyPackageVersion.FromType(typeof(HubUmbfyPackage)));
 
+        string? portalBase = NormalizePortalBaseUrl(_ecosystemOptions.PublicPortalBaseUrl);
+        bool isConnected = _ecosystemOptions.InstallationKey is Guid key
+            && key != Guid.Empty
+            && !string.IsNullOrWhiteSpace(_ecosystemOptions.Credential);
+
         return Ok(new HubSummaryResponseModel
         {
             HubVersion = summary.HubVersion,
@@ -156,6 +165,14 @@ public sealed class HubController : ManagementApiControllerBase
             WarningPackageCount = summary.WarningPackageCount,
             ErrorPackageCount = summary.ErrorPackageCount,
             DisabledPackageCount = summary.DisabledPackageCount,
+            PortalBaseUrl = portalBase,
+            IsConnected = isConnected,
+            OrganizationId = isConnected ? _ecosystemOptions.OrganizationId : null,
+            InstallationId = isConnected ? _ecosystemOptions.InstallationId : null,
+            PortalLicensesUrl = BuildPortalUrl(portalBase, "/licenses"),
+            PortalUpdatesUrl = BuildPortalUrl(portalBase, "/installations"),
+            PortalSupportUrl = BuildPortalUrl(portalBase, "/support"),
+            PortalInstallationsUrl = BuildPortalUrl(portalBase, "/installations"),
         });
     }
 
@@ -281,6 +298,86 @@ public sealed class HubController : ManagementApiControllerBase
             Categories = definition.Categories.Select(MapCategory).ToArray(),
             Values = values.Values,
         });
+    }
+
+
+    private HubPackageResponseModel MapPackage(
+        UmbfyPackageInfo package,
+        UmbfyInstallationLicenseDto? license,
+        UmbfyPackageUpdateEvaluationDto? update,
+        bool updateStatusAvailable,
+        DateTimeOffset? updateLastCheckedUtc)
+    {
+        HubPackageResponseModel model = HubPackageResponseModel.From(
+            package,
+            license,
+            update,
+            updateStatusAvailable,
+            updateLastCheckedUtc);
+
+        if (!string.IsNullOrWhiteSpace(model.ManageSubscriptionUrl))
+        {
+            return model;
+        }
+
+        string? portalLicenses = BuildPortalUrl(
+            NormalizePortalBaseUrl(_ecosystemOptions.PublicPortalBaseUrl),
+            "/licenses");
+        if (string.IsNullOrWhiteSpace(portalLicenses))
+        {
+            return model;
+        }
+
+        return new HubPackageResponseModel
+        {
+            Id = model.Id,
+            Name = model.Name,
+            Description = model.Description,
+            Version = model.Version,
+            Icon = model.Icon,
+            DocumentationUrl = model.DocumentationUrl,
+            Status = model.Status,
+            Capabilities = model.Capabilities,
+            LicenseStatus = model.LicenseStatus,
+            LicensePlan = model.LicensePlan,
+            ManageSubscriptionUrl = portalLicenses,
+            UpdateStatus = model.UpdateStatus,
+            LatestCompatibleVersion = model.LatestCompatibleVersion,
+            UpdateReason = model.UpdateReason,
+            ReleaseNotesSummary = model.ReleaseNotesSummary,
+            SecurityUpdateAvailable = model.SecurityUpdateAvailable,
+            CriticalUpdateAvailable = model.CriticalUpdateAvailable,
+            BreakingChange = model.BreakingChange,
+            UpdateStatusAvailable = model.UpdateStatusAvailable,
+            UpdateLastCheckedUtc = model.UpdateLastCheckedUtc,
+        };
+    }
+
+    private static string? NormalizePortalBaseUrl(string? configured)
+    {
+        if (string.IsNullOrWhiteSpace(configured))
+        {
+            return null;
+        }
+
+        string trimmed = configured.Trim().TrimEnd('/');
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri)
+            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            return null;
+        }
+
+        return trimmed;
+    }
+
+    private static string? BuildPortalUrl(string? portalBase, string path)
+    {
+        if (string.IsNullOrWhiteSpace(portalBase))
+        {
+            return null;
+        }
+
+        return portalBase.TrimEnd('/') + path;
     }
 
     private async Task<IReadOnlyDictionary<string, UmbfyInstallationLicenseDto>> LoadLicensesAsync(

@@ -53,6 +53,32 @@ else
         }
     </div>
 
+    @if (d.Onboarding is not null && !d.Onboarding.IsComplete)
+    {
+        <div class="panel" aria-labelledby="onboarding-heading">
+            <div class="panel-head">
+                <h2 id="onboarding-heading">Get started</h2>
+                <span class="muted">@d.Onboarding.CompletedCount / @d.Onboarding.TotalCount</span>
+            </div>
+            <ul class="attention-list">
+                @foreach (var step in d.Onboarding.Steps)
+                {
+                    <li class="attention-item">
+                        <span class="attention-mark" aria-hidden="true">@(step.Completed ? "✓" : "○")</span>
+                        <span>
+                            <strong>@step.Title</strong>
+                            <span class="muted"> — @step.Description</span>
+                            @if (!step.Completed && !string.IsNullOrWhiteSpace(step.Href))
+                            {
+                                <a href="@step.Href">Continue</a>
+                            }
+                        </span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
     <div class="metric-grid" aria-label="Account metrics">
         <article class="metric-card"><p class="label">Active subscriptions</p><p class="metric-value">@d.Metrics.ActiveSubscriptionCount</p></article>
         <article class="metric-card"><p class="label">Active licenses</p><p class="metric-value">@d.Metrics.ActiveLicenseCount</p></article>

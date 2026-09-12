@@ -42,8 +42,25 @@ else if (Model.Detail is not null)
                 <div class="form-field"><label>Internal note</label><textarea name="body" class="form-control" rows="3" required></textarea></div>
                 <button type="submit" class="btn btn-primary">Add note</button>
             </form>
+            <form method="post" asp-page-handler="PublicReply" class="stack">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label>Public reply (notifies customer)</label><textarea name="body" class="form-control" rows="3" required></textarea></div>
+                <button type="submit" class="btn btn-primary">Send public reply</button>
+            </form>
         </div>
     }
+
+    <div class="panel">
+        <h2>Public replies</h2>
+        @foreach (var r in Model.Detail.PublicReplies)
+        {
+            <p><strong>@(r.AuthorOperatorEmail ?? "operator")</strong> <span class="muted mono">@r.CreatedUtc.ToString("u")</span><br />@r.Body</p>
+        }
+        @if (Model.Detail.PublicReplies.Count == 0)
+        {
+            <p class="muted">No public replies.</p>
+        }
+    </div>
 
     <div class="panel">
         <h2>Internal notes</h2>

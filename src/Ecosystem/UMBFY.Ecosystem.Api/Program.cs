@@ -155,6 +155,16 @@ if (builder.Environment.IsProduction())
     }
 }
 
+// Critical readiness: Production email Provider must be configured for lifecycle notifications.
+EcosystemEmailOptions emailOptions = builder.Configuration
+    .GetSection(EcosystemEmailOptions.SectionName)
+    .Get<EcosystemEmailOptions>() ?? new EcosystemEmailOptions();
+if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(emailOptions.Provider))
+{
+    throw new InvalidOperationException(
+        "Critical readiness: Ecosystem:Email:Provider must be configured in Production for notification delivery.");
+}
+
 builder.Services
     .AddAuthentication(options =>
     {

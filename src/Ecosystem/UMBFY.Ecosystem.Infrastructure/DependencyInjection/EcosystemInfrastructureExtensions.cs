@@ -26,6 +26,7 @@ public static class EcosystemInfrastructureExtensions
         services.Configure<EcosystemCommerceOptions>(configuration.GetSection(EcosystemCommerceOptions.SectionName));
         services.Configure<EcosystemReleaseOptions>(configuration.GetSection(EcosystemReleaseOptions.SectionName));
         services.Configure<EcosystemAdminOptions>(configuration.GetSection(EcosystemAdminOptions.SectionName));
+        services.Configure<EcosystemNotificationOptions>(configuration.GetSection(EcosystemNotificationOptions.SectionName));
 
         string connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=umbfy-ecosystem.db";
@@ -39,6 +40,12 @@ public static class EcosystemInfrastructureExtensions
         services.AddSingleton<IEmailSender>(sp =>
             EcosystemEmailSenderFactory.Create(sp, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<EcosystemEmailOptions>>()));
         services.AddSingleton<ISecurityAuditLogger, SecurityAuditLogger>();
+        services.AddSingleton<INotificationTemplateRenderer, NotificationTemplateRenderer>();
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddScoped<INotificationDeliveryService, NotificationDeliveryService>();
+        services.AddScoped<IOnboardingStatusService, OnboardingStatusService>();
+        services.AddScoped<INotificationPreferenceService, NotificationPreferenceService>();
+        services.AddScoped<IAdminNotificationQueryService, AdminNotificationQueryService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IInstallationService, InstallationService>();
         services.AddScoped<IPackageCatalogService, PackageCatalogService>();
@@ -88,6 +95,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IBillingNotificationDeliveryService, BillingNotificationDeliveryService>();
         services.AddHostedService<CommercialOutboxHostedService>();
         services.AddHostedService<DunningBillingHostedService>();
+        services.AddHostedService<NotificationSchedulerService>();
 
         services.AddSingleton<IAdminTokenService, AdminTokenService>();
         services.AddScoped<IAdminAuditService, AdminAuditService>();

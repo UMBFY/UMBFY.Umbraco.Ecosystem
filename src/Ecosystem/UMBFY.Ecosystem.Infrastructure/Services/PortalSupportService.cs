@@ -11,11 +11,13 @@ public sealed class PortalSupportService : IPortalSupportService
 {
     private readonly EcosystemDbContext _db;
     private readonly IPortalAuthorizationService _authz;
+    private readonly INotificationPublisher _notifications;
 
-    public PortalSupportService(EcosystemDbContext db, IPortalAuthorizationService authz)
+    public PortalSupportService(EcosystemDbContext db, IPortalAuthorizationService authz, INotificationPublisher notifications)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
+        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
     }
 
     public async Task<IReadOnlyList<PortalSupportDto>> ListByOrgAsync(

@@ -45,6 +45,12 @@ public interface IPortalApiClient
 
     Task<PortalDashboardDto?> GetDashboardAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<NotificationPreferenceDto>> GetNotificationPreferencesAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<NotificationPreferenceDto>> UpdateNotificationPreferencesAsync(
+        IReadOnlyList<NotificationPreferenceDto> updates,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PortalInstallationDto>> ListInstallationsAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
     Task<PortalInstallationDto?> GetInstallationAsync(Guid organizationId, Guid installationId, CancellationToken cancellationToken = default);
@@ -268,6 +274,22 @@ public sealed class PortalApiClient : IPortalApiClient
 
     public Task<PortalDashboardDto?> GetDashboardAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
         GetAsync<PortalDashboardDto>($"api/portal/v1/organizations/{organizationId:D}/dashboard", cancellationToken);
+
+    public Task<IReadOnlyList<NotificationPreferenceDto>> GetNotificationPreferencesAsync(
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<NotificationPreferenceDto>("api/portal/v1/me/notification-preferences", cancellationToken);
+
+    public async Task<IReadOnlyList<NotificationPreferenceDto>> UpdateNotificationPreferencesAsync(
+        IReadOnlyList<NotificationPreferenceDto> updates,
+        CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<NotificationPreferenceDto>? result = await PutAsync<IReadOnlyList<NotificationPreferenceDto>>(
+                "api/portal/v1/me/notification-preferences",
+                updates.Select(x => new { category = x.Category, emailEnabled = x.EmailEnabled }).ToList(),
+                cancellationToken)
+            .ConfigureAwait(false);
+        return result ?? [];
+    }
 
     public Task<IReadOnlyList<PortalInstallationDto>> ListInstallationsAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
         GetListAsync<PortalInstallationDto>($"api/portal/v1/organizations/{organizationId:D}/installations", cancellationToken);

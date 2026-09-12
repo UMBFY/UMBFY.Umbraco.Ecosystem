@@ -1,0 +1,59 @@
+@page "/settings/notifications"
+@model UMBFY.Ecosystem.Portal.Pages.Settings.NotificationsModel
+@{
+    ViewData["Title"] = "Notification preferences";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Notifications</h1>
+        <p>Choose which email categories you receive. Account security cannot be disabled.</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="state-panel state-ok" role="status" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
+        <p style="margin:0;">@Model.StatusMessage</p>
+    </div>
+}
+
+@if (Model.HasError)
+{
+    <div class="state-panel state-error" role="alert"><p>@Model.ErrorMessage</p></div>
+}
+else
+{
+    <div class="panel">
+        <form method="post" class="stack">
+            @Html.AntiForgeryToken()
+            @for (int i = 0; i < Model.Preferences.Count; i++)
+            {
+                var pref = Model.Preferences[i];
+                <div class="detail-item" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:0.75rem 0;border-bottom:1px solid rgba(0,0,0,0.08);">
+                    <div>
+                        <strong>@pref.Category</strong>
+                        @if (pref.Mandatory)
+                        {
+                            <span class="muted"> (required)</span>
+                        }
+                        <input type="hidden" name="Preferences[@i].Category" value="@pref.Category" />
+                    </div>
+                    <label class="muted" style="display:flex;align-items:center;gap:0.5rem;margin:0;">
+                        <input type="checkbox"
+                               name="Preferences[@i].EmailEnabled"
+                               value="true"
+                               @(pref.EmailEnabled ? "checked" : null)
+                               @(pref.Mandatory ? "disabled" : null) />
+                        Email
+                    </label>
+                    @if (pref.Mandatory)
+                    {
+                        <input type="hidden" name="Preferences[@i].EmailEnabled" value="true" />
+                    }
+                </div>
+            }
+            <button type="submit" class="btn btn-primary" style="margin-top:1rem;">Save preferences</button>
+        </form>
+    </div>
+}

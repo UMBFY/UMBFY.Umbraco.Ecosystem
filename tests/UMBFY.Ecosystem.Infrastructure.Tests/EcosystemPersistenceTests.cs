@@ -21,8 +21,10 @@ public sealed class EcosystemPersistenceTests : IAsyncLifetime
         _connection = new SqliteConnection("Data Source=:memory:");
         await _connection.OpenAsync();
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddDbContext<EcosystemDbContext>(o => o.UseSqlite(_connection));
         services.AddSingleton<ICredentialHasher, Pbkdf2CredentialHasher>();
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IInstallationService, InstallationService>();
         services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();

@@ -227,6 +227,36 @@ public sealed class AdminApiTests
         Assert.NotEqual(firstPageName, secondPageName);
     }
 
+    [Fact]
+    public async Task Organization_Detail_Includes_Onboarding_Projection()
+    {
+        HttpClient client = _factory.CreateClient();
+        DevelopmentEmailSender.LastMessage = null;
+        string email = $"admin-onb-{Guid.NewGuid():N}@example.com";
+        await RegisterAndVerifyPortalAsync(client, email, "Onboard User", "Onboard Org", "Password12345!");
+
+        Guid organizationId;
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Organization org = await db.Organizations.AsNoTracking()
+                .SingleAsync(x => x.Name == "Onboard Org");
+            organizationId = org.Id;
+        }
+
+        AdminAuthDto auth = await LoginOperatorAsync(client, AdminOperatorSeeder.DemoEmail, AdminOperatorSeeder.DemoPassword);
+        using var authed = AuthedClient(auth.AccessToken);
+        using HttpResponseMessage detail = await authed.GetAsync($"/api/admin/v1/organizations/{organizationId:D}");
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        using JsonDocument doc = JsonDocument.Parse(await detail.Content.ReadAsStringAsync());
+        Assert.True(doc.RootElement.TryGetProperty("onboarding", out JsonElement onboarding));
+        Assert.True(onboarding.GetProperty("emailVerified").GetBoolean());
+        Assert.True(onboarding.GetProperty("organizationExists").GetBoolean());
+        Assert.False(onboarding.GetProperty("hasRegisteredInstallation").GetBoolean());
+        Assert.False(onboarding.GetProperty("isComplete").GetBoolean());
+        Assert.True(onboarding.GetProperty("completedCount").GetInt32() >= 2);
+    }
+
     private HttpClient AuthedClient(string accessToken)
     {
         HttpClient client = _factory.CreateClient();

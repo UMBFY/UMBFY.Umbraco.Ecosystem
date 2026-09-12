@@ -76,6 +76,9 @@ public sealed class AdminOrganizationDetailDto
     public required IReadOnlyList<AdminSupportSummaryDto> Support { get; init; }
     public required IReadOnlyList<AdminInternalNoteDto> InternalNotes { get; init; }
     public required IReadOnlyList<string> Warnings { get; init; }
+
+    /// <summary>Projected first-run onboarding checklist for support visibility.</summary>
+    public OnboardingStatusDto? Onboarding { get; init; }
 }
 
 public sealed class AdminMemberDto
@@ -188,6 +191,17 @@ public sealed class AdminSupportDetailDto
     public required string Description { get; init; }
     public bool DiagnosticsIncluded { get; init; }
     public required IReadOnlyList<AdminInternalNoteDto> InternalNotes { get; init; }
+    public IReadOnlyList<SupportPublicReplyDto> PublicReplies { get; init; } = [];
+}
+
+public sealed class SupportPublicReplyDto
+{
+    public Guid Id { get; init; }
+    public Guid SupportSubmissionId { get; init; }
+    public required string Body { get; init; }
+    public Guid? AuthorOperatorId { get; init; }
+    public string? AuthorOperatorEmail { get; init; }
+    public DateTimeOffset CreatedUtc { get; init; }
 }
 
 public sealed class AdminInternalNoteDto

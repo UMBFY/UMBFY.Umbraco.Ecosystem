@@ -11,11 +11,16 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
 {
     private readonly EcosystemDbContext _db;
     private readonly ILicenseIssuanceService _licenseIssuance;
+    private readonly INotificationDeliveryService _notificationDelivery;
 
-    public CommercialOutboxProcessor(EcosystemDbContext db, ILicenseIssuanceService licenseIssuance)
+    public CommercialOutboxProcessor(
+        EcosystemDbContext db,
+        ILicenseIssuanceService licenseIssuance,
+        INotificationDeliveryService notificationDelivery)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _licenseIssuance = licenseIssuance ?? throw new ArgumentNullException(nameof(licenseIssuance));
+        _notificationDelivery = notificationDelivery ?? throw new ArgumentNullException(nameof(notificationDelivery));
     }
 
     public async Task ProcessPendingAsync(CancellationToken cancellationToken = default)
@@ -47,6 +52,11 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
                         break;
                     case CommercialOutboxTypes.AssignmentCreated:
                         await ProcessAssignmentCreatedAsync(message, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case CommercialOutboxTypes.DeliverNotification:
+                        await _notificationDelivery
+                            .ProcessOutboxPayloadAsync(message.PayloadJson, cancellationToken)
+                            .ConfigureAwait(false);
                         break;
                 }
 

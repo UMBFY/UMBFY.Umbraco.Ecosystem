@@ -12,10 +12,12 @@ namespace UMBFY.Ecosystem.Infrastructure.Services;
 public sealed class PackageReleasePublisher : IPackageReleasePublisher
 {
     private readonly EcosystemDbContext _db;
+    private readonly INotificationPublisher _notifications;
 
-    public PackageReleasePublisher(EcosystemDbContext db)
+    public PackageReleasePublisher(EcosystemDbContext db, INotificationPublisher notifications)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
     }
 
     public async Task<PackageReleaseDto> UpsertDraftOrPublishAsync(
@@ -76,6 +78,10 @@ public sealed class PackageReleasePublisher : IPackageReleasePublisher
             }
 
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (existing.Status == ReleasePublicationStatus.Published && (existing.IsCritical || existing.IsSecurityUpdate))
+            {
+                await NotifyInstallationsAsync(existing, cancellationToken).ConfigureAwait(false);
+            }
             return PackageReleaseCatalog.Map(existing);
         }
 
@@ -102,6 +108,10 @@ public sealed class PackageReleasePublisher : IPackageReleasePublisher
 
         _db.PackageReleases.Add(release);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        if (release.Status == ReleasePublicationStatus.Published && (release.IsCritical || release.IsSecurityUpdate))
+        {
+            await NotifyInstallationsAsync(release, cancellationToken).ConfigureAwait(false);
+        }
         return PackageReleaseCatalog.Map(release);
     }
 
@@ -115,6 +125,7 @@ public sealed class PackageReleasePublisher : IPackageReleasePublisher
 
         PublishInternal(release, DateTimeOffset.UtcNow);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await NotifyInstallationsAsync(release, cancellationToken).ConfigureAwait(false);
         return PackageReleaseCatalog.Map(release);
     }
 
@@ -158,6 +169,91 @@ public sealed class PackageReleasePublisher : IPackageReleasePublisher
         release.PublishedUtc ??= now;
         release.ReleasedUtc ??= now;
         release.UpdatedUtc = now;
+    }
+
+    private async Task NotifyInstallationsAsync(PackageRelease release, CancellationToken cancellationToken)
+    {
+        if (!release.IsCritical && !release.IsSecurityUpdate)
+        {
+            return;
+        }
+
+        List<InstallationPackage> installed = await _db.InstallationPackages.AsNoTracking()
+            .Where(x => x.PackageId == release.PackageId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (installed.Count == 0)
+        {
+            return;
+        }
+
+        List<Guid> installationIds = installed.Select(i => i.InstallationId).Distinct().ToList();
+        Dictionary<Guid, Guid> installationOrgs = await _db.Installations.AsNoTracking()
+            .Where(x => installationIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.OrganizationId, cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (InstallationPackage pkg in installed)
+        {
+            if (!installationOrgs.TryGetValue(pkg.InstallationId, out Guid orgId))
+            {
+                continue;
+            }
+
+            if (release.IsSecurityUpdate)
+            {
+                try
+                {
+                    await _notifications.PublishAsync(
+                            new NotificationPublishRequest(
+                                NotificationEventTypes.SecurityUpdateAvailable,
+                                $"SecurityUpdate:{pkg.InstallationId:N}:{release.PackageId}:{release.Id:N}",
+                                OrganizationId: orgId,
+                                InstallationId: pkg.InstallationId,
+                                PackageId: release.PackageId,
+                                RelatedEntityType: "PackageRelease",
+                                RelatedEntityId: release.Id.ToString("D"),
+                                PayloadJson: System.Text.Json.JsonSerializer.Serialize(new
+                                {
+                                    Version = release.Version,
+                                    PackageId = release.PackageId,
+                                })),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    // best effort
+                }
+            }
+
+            if (release.IsCritical)
+            {
+                try
+                {
+                    await _notifications.PublishAsync(
+                            new NotificationPublishRequest(
+                                NotificationEventTypes.CriticalUpdateAvailable,
+                                $"CriticalUpdate:{pkg.InstallationId:N}:{release.PackageId}:{release.Id:N}",
+                                OrganizationId: orgId,
+                                InstallationId: pkg.InstallationId,
+                                PackageId: release.PackageId,
+                                RelatedEntityType: "PackageRelease",
+                                RelatedEntityId: release.Id.ToString("D"),
+                                PayloadJson: System.Text.Json.JsonSerializer.Serialize(new
+                                {
+                                    Version = release.Version,
+                                    PackageId = release.PackageId,
+                                })),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    // best effort
+                }
+            }
+        }
     }
 
     private static void ApplyMutableFields(

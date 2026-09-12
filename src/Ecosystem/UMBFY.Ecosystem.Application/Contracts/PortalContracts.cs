@@ -171,6 +171,8 @@ public sealed class PortalDashboardDto
     public IReadOnlyList<PortalInstallationDto> Installations { get; init; } = [];
 
     public IReadOnlyList<PortalSupportDto> RecentSupport { get; init; } = [];
+
+    public OnboardingStatusDto? Onboarding { get; init; }
 }
 
 public sealed class PortalDashboardMetricsDto

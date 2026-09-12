@@ -40,10 +40,13 @@ public static class AdminEndpoints
         read.MapGet("/operations/jobs", ListJobsAsync);
         read.MapGet("/notes", ListNotesAsync);
         read.MapGet("/audit", QueryAuditAsync);
+        read.MapGet("/notifications", ListNotificationsAsync);
+        read.MapGet("/notifications/{id:guid}", GetNotificationAsync);
 
         RouteGroupBuilder support = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminSupport);
         support.MapPost("/support/{id:guid}/status", SetSupportStatusAsync);
         support.MapPost("/support/{id:guid}/assign", AssignSupportAsync);
+        support.MapPost("/support/{id:guid}/public-replies", AddSupportPublicReplyAsync);
         support.MapPost("/notes", AddNoteAsync);
 
         RouteGroupBuilder finance = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminFinance);
@@ -82,6 +85,7 @@ public static class AdminEndpoints
         licenseOps.MapPost("/licenses/{id:guid}/resume", ResumeLicenseAsync);
         licenseOps.MapPost("/operations/outbox/retry", RetryOutboxAsync);
         licenseOps.MapPost("/operations/reconciliation/retry", RetryReconciliationAsync);
+        licenseOps.MapPost("/notifications/{id:guid}/retry", RetryNotificationAsync);
 
         RouteGroupBuilder releases = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminReleaseManager);
         releases.MapPost("/releases", UpsertReleaseAsync);
@@ -594,6 +598,80 @@ public static class AdminEndpoints
         {
             return Results.BadRequest(new { error = ex.Message });
         }
+    }
+
+    private static async Task<IResult> AddSupportPublicReplyAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminPublicReplyBody body,
+        IAdminSupportOpsService support,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Body))
+        {
+            return Results.BadRequest(new { error = "body is required." });
+        }
+
+        try
+        {
+            SupportPublicReplyDto reply = await support
+                .AddPublicReplyAsync(operatorId, email, id, body.Body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(reply);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListNotificationsAsync(
+        string? status,
+        string? eventType,
+        int? skip,
+        int? take,
+        IAdminNotificationQueryService notifications,
+        CancellationToken cancellationToken)
+    {
+        (IReadOnlyList<AdminNotificationListItemDto> items, int total) = await notifications
+            .ListAsync(status, eventType, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(new AdminPagedResultDto<AdminNotificationListItemDto>
+        {
+            Items = items,
+            Total = total,
+            Skip = ClampSkip(skip),
+            Take = ClampTake(take),
+        });
+    }
+
+    private static async Task<IResult> GetNotificationAsync(
+        Guid id,
+        IAdminNotificationQueryService notifications,
+        CancellationToken cancellationToken)
+    {
+        NotificationEventDto? dto = await notifications.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
+    }
+
+    private static async Task<IResult> RetryNotificationAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminNotificationQueryService notifications,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        bool ok = await notifications.RetryAsync(id, operatorId, email, cancellationToken).ConfigureAwait(false);
+        return ok ? Results.Ok(new { retried = true }) : Results.NotFound();
     }
 
     private static async Task<IResult> ListFeedbackAsync(
@@ -1398,6 +1476,11 @@ public static class AdminEndpoints
     private sealed class AdminAssignBody
     {
         public Guid OperatorId { get; set; }
+    }
+
+    private sealed class AdminPublicReplyBody
+    {
+        public string? Body { get; set; }
     }
 
     private sealed class AdminNoteBody

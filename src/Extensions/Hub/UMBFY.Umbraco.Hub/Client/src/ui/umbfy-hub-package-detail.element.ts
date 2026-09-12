@@ -572,7 +572,9 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
         ? html`
             <p>
               <a href=${pkg.manageSubscriptionUrl} target="_blank" rel="noopener noreferrer">
-                Manage subscription
+                ${pkg.licenseStatus
+                  ? this.localize.term("umbfyHub_manageSubscription")
+                  : this.localize.term("umbfyHub_licenseRequired")}
               </a>
             </p>
           `

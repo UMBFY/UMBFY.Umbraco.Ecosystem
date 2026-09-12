@@ -19,15 +19,18 @@ public sealed class PortalDashboardService : IPortalDashboardService
     private readonly EcosystemDbContext _db;
     private readonly IPortalAuthorizationService _authz;
     private readonly IPackageUpdateEvaluator _updateEvaluator;
+    private readonly IOnboardingStatusService _onboarding;
 
     public PortalDashboardService(
         EcosystemDbContext db,
         IPortalAuthorizationService authz,
-        IPackageUpdateEvaluator updateEvaluator)
+        IPackageUpdateEvaluator updateEvaluator,
+        IOnboardingStatusService onboarding)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
         _updateEvaluator = updateEvaluator ?? throw new ArgumentNullException(nameof(updateEvaluator));
+        _onboarding = onboarding ?? throw new ArgumentNullException(nameof(onboarding));
     }
 
     public async Task<PortalDashboardDto?> GetDashboardAsync(
@@ -294,6 +297,10 @@ public sealed class PortalDashboardService : IPortalDashboardService
             licenseHealth = "None";
         }
 
+        OnboardingStatusDto onboarding = await _onboarding
+            .GetAsync(userId, organizationId, cancellationToken)
+            .ConfigureAwait(false);
+
         return new PortalDashboardDto
         {
             OrganizationId = organization.Id,
@@ -315,6 +322,7 @@ public sealed class PortalDashboardService : IPortalDashboardService
             AttentionItems = attention,
             Installations = installations.Select(PortalInstallationService.Map).ToList(),
             RecentSupport = recentSupport.Select(PortalSupportService.Map).ToList(),
+            Onboarding = onboarding,
         };
     }
 }

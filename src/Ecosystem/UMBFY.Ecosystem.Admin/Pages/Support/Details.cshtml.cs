@@ -71,6 +71,22 @@ public class DetailsModel : PageModel
         return Page();
     }
 
+    public async Task<IActionResult> OnPostPublicReplyAsync(string body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _api.AddSupportPublicReplyAsync(Id, body, cancellationToken).ConfigureAwait(false);
+            Message = "Public reply sent.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         try

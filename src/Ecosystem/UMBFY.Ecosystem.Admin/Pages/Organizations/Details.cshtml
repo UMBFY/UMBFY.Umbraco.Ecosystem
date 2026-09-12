@@ -30,6 +30,23 @@ else
             </ul>
         }
     </div>
+
+    @if (d.Onboarding is not null)
+    {
+        var o = d.Onboarding;
+        <div class="panel">
+            <h2>Onboarding</h2>
+            <ul class="checklist">
+                <li>@(o.EmailVerified ? "✓" : "✗") Email verified</li>
+                <li>@(o.OrganizationExists ? "✓" : "✗") Organization ready</li>
+                <li>@(o.HasActiveEntitlement ? "✓" : "✗") Package / subscription active</li>
+                <li>@(o.HasRegisteredInstallation ? "✓" : "✗") Installation connected</li>
+                <li>@(o.HasAssignment ? "✓" : "✗") Entitlement assigned</li>
+                <li>@(o.HasActiveLicense ? "✓" : "✗") License active</li>
+            </ul>
+            <p class="muted">@o.CompletedCount / @o.TotalCount complete@(o.IsComplete ? " — done" : "")</p>
+        </div>
+    }
     <div class="two-col">
         <section class="panel">
             <h2>Members (@d.Members.Count)</h2>

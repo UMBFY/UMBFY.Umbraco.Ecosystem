@@ -35,6 +35,14 @@ export interface HubSummaryDto {
   warningPackageCount: number;
   errorPackageCount: number;
   disabledPackageCount: number;
+  portalBaseUrl?: string | null;
+  isConnected?: boolean;
+  organizationId?: string | null;
+  installationId?: string | null;
+  portalLicensesUrl?: string | null;
+  portalUpdatesUrl?: string | null;
+  portalSupportUrl?: string | null;
+  portalInstallationsUrl?: string | null;
 }
 
 export interface HubConfigurationListItemDto {
@@ -141,11 +149,12 @@ export function fetchHubPackage(
   return hubFetch<HubPackageDto>(getConfig, `packages/${encoded}`, { signal });
 }
 
-export function fetchHubSummary(
+export async function fetchHubSummary(
   getConfig: HubAuthConfigProvider,
   signal?: AbortSignal,
 ): Promise<HubSummaryDto> {
-  return hubFetch<HubSummaryDto>(getConfig, "summary", { signal });
+  const raw = await hubFetch<Record<string, unknown>>(getConfig, "summary", { signal });
+  return normalizeSummary(raw);
 }
 
 export function fetchHubConfigurationList(
@@ -363,6 +372,28 @@ export function fetchHubPackageDiagnostics(
 }
 
 /** ASP.NET Core default JSON uses camelCase; tolerate PascalCase in tests/mocks. */
+
+export function normalizeSummary(raw: Record<string, unknown>): HubSummaryDto {
+  return {
+    hubVersion: String(raw.hubVersion ?? raw.HubVersion ?? ""),
+    installedPackageCount: Number(raw.installedPackageCount ?? raw.InstalledPackageCount ?? 0),
+    activePackageCount: Number(raw.activePackageCount ?? raw.ActivePackageCount ?? 0),
+    warningPackageCount: Number(raw.warningPackageCount ?? raw.WarningPackageCount ?? 0),
+    errorPackageCount: Number(raw.errorPackageCount ?? raw.ErrorPackageCount ?? 0),
+    disabledPackageCount: Number(raw.disabledPackageCount ?? raw.DisabledPackageCount ?? 0),
+    portalBaseUrl: (raw.portalBaseUrl ?? raw.PortalBaseUrl ?? null) as string | null,
+    isConnected: Boolean(raw.isConnected ?? raw.IsConnected ?? false),
+    organizationId: (raw.organizationId ?? raw.OrganizationId ?? null) as string | null,
+    installationId: (raw.installationId ?? raw.InstallationId ?? null) as string | null,
+    portalLicensesUrl: (raw.portalLicensesUrl ?? raw.PortalLicensesUrl ?? null) as string | null,
+    portalUpdatesUrl: (raw.portalUpdatesUrl ?? raw.PortalUpdatesUrl ?? null) as string | null,
+    portalSupportUrl: (raw.portalSupportUrl ?? raw.PortalSupportUrl ?? null) as string | null,
+    portalInstallationsUrl: (raw.portalInstallationsUrl ?? raw.PortalInstallationsUrl ?? null) as
+      | string
+      | null,
+  };
+}
+
 export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
   return {
     id: String(raw.id ?? raw.Id ?? ""),

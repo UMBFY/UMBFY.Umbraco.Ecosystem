@@ -35,6 +35,36 @@ public sealed class EcosystemEmailOptions
 {
     public const string SectionName = "Ecosystem:Email";
 
-    /// <summary>When empty in Production, email sending fails honestly.</summary>
+    /// <summary>When empty in Production, email sending fails honestly. Critical readiness: Production must set Provider.</summary>
     public string Provider { get; set; } = string.Empty;
+
+    public string FromAddress { get; set; } = "noreply@umbfy.com";
+
+    public string FromName { get; set; } = "UMBFY";
+
+    public string SupportUrl { get; set; } = string.Empty;
+
+    public string DocsUrl { get; set; } = string.Empty;
+
+    /// <summary>Optional SMTP host when Provider=Smtp.</summary>
+    public string? SmtpHost { get; set; }
+
+    public int SmtpPort { get; set; } = 587;
+
+    public string? SmtpUsername { get; set; }
+
+    public string? SmtpPassword { get; set; }
+
+    public bool SmtpEnableSsl { get; set; } = true;
+}
+
+public sealed class EcosystemNotificationOptions
+{
+    public const string SectionName = "Ecosystem:Notifications";
+
+    public int[] TrialEndingDays { get; set; } = [7, 3, 1];
+
+    public int GraceEndingSoonDays { get; set; } = 2;
+
+    public int MaxDeliveryAttempts { get; set; } = 8;
 }
