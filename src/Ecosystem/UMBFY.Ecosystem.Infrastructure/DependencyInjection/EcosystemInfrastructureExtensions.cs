@@ -73,6 +73,13 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IPackageReleasePublisher, PackageReleasePublisher>();
         services.AddScoped<ICommercialOutboxProcessor, CommercialOutboxProcessor>();
         services.AddScoped<ICommercialReconciliationService, CommercialReconciliationService>();
+        services.AddScoped<IBillingAccountService, BillingAccountService>();
+        services.AddScoped<IBillingLedgerService, BillingLedgerService>();
+        services.AddScoped<IDunningService, DunningService>();
+        services.AddScoped<IRefundService, RefundService>();
+        services.AddScoped<IBillingReconciliationService, BillingReconciliationService>();
+        services.AddScoped<IPortalBillingService, PortalBillingService>();
+        services.AddScoped<IAdminFinanceService, AdminFinanceService>();
         services.AddHostedService<CommercialOutboxHostedService>();
 
         services.AddSingleton<IAdminTokenService, AdminTokenService>();

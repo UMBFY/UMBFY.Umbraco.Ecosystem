@@ -54,6 +54,13 @@ public static class PortalEndpoints
             "/{orgId:guid}/entitlements/{entitlementId:guid}/assignments/{assignmentId:guid}",
             UnassignEntitlementAsync);
 
+        orgs.MapGet("/{orgId:guid}/billing/overview", GetBillingOverviewAsync);
+        orgs.MapGet("/{orgId:guid}/billing/invoices", ListBillingInvoicesAsync);
+        orgs.MapGet("/{orgId:guid}/billing/invoices/{invoiceId:guid}", GetBillingInvoiceAsync);
+        orgs.MapGet("/{orgId:guid}/billing/account", GetBillingAccountAsync);
+        orgs.MapPut("/{orgId:guid}/billing/account", UpdateBillingAccountAsync);
+        orgs.MapPost("/{orgId:guid}/billing/payment-method-session", CreatePaymentMethodSessionAsync);
+
         RouteGroupBuilder products = portal.MapGroup("/products").RequireAuthorization(PortalAuthDefaults.Scheme);
         products.MapGet("/", ListProductsAsync);
         products.MapGet("/{productId:guid}", GetProductAsync);
@@ -995,6 +1002,166 @@ public static class PortalEndpoints
         }
     }
 
+    private static async Task<IResult> GetBillingOverviewAsync(
+        Guid orgId,
+        HttpContext httpContext,
+        IPortalBillingService billing,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            PortalBillingOverviewDto dto = await billing
+                .GetOverviewAsync(userId, orgId, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(dto);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+    }
+
+    private static async Task<IResult> ListBillingInvoicesAsync(
+        Guid orgId,
+        HttpContext httpContext,
+        IPortalBillingService billing,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            IReadOnlyList<PortalInvoiceSummaryDto> invoices = await billing
+                .ListInvoicesAsync(userId, orgId, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(invoices);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+    }
+
+    private static async Task<IResult> GetBillingInvoiceAsync(
+        Guid orgId,
+        Guid invoiceId,
+        HttpContext httpContext,
+        IPortalBillingService billing,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            PortalInvoiceDetailDto? invoice = await billing
+                .GetInvoiceAsync(userId, orgId, invoiceId, cancellationToken)
+                .ConfigureAwait(false);
+            return invoice is null ? Results.NotFound() : Results.Ok(invoice);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+    }
+
+    private static async Task<IResult> GetBillingAccountAsync(
+        Guid orgId,
+        HttpContext httpContext,
+        IPortalBillingService billing,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            BillingAccountDto account = await billing
+                .GetAccountAsync(userId, orgId, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(account);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+    }
+
+    private static async Task<IResult> UpdateBillingAccountAsync(
+        Guid orgId,
+        UpdateBillingAccountRequest body,
+        HttpContext httpContext,
+        IPortalBillingService billing,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            BillingAccountDto account = await billing
+                .UpdateAccountAsync(userId, orgId, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(account);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> CreatePaymentMethodSessionAsync(
+        Guid orgId,
+        PortalPaymentMethodSessionBody body,
+        HttpContext httpContext,
+        IPortalBillingService billing,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.ReturnUrl))
+        {
+            return Results.BadRequest(new { error = "returnUrl is required." });
+        }
+
+        try
+        {
+            ProviderPaymentMethodSessionResult session = await billing
+                .CreatePaymentMethodSessionAsync(userId, orgId, body.ReturnUrl, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(session);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
     private static object MapAuth(PortalAuthResult result) => new
     {
         userId = result.UserId,
@@ -1104,5 +1271,10 @@ public static class PortalEndpoints
     private sealed class PortalAssignBody
     {
         public Guid InstallationId { get; set; }
+    }
+
+    private sealed class PortalPaymentMethodSessionBody
+    {
+        public string? ReturnUrl { get; set; }
     }
 }

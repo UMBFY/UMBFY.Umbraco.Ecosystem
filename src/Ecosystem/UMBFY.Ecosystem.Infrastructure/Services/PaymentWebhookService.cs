@@ -16,15 +16,24 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
     private readonly EcosystemDbContext _db;
     private readonly PaymentProviderFactory _paymentProviders;
     private readonly EcosystemCommerceOptions _commerceOptions;
+    private readonly IBillingLedgerService _ledger;
+    private readonly IDunningService _dunning;
+    private readonly IRefundService _refunds;
 
     public PaymentWebhookService(
         EcosystemDbContext db,
         PaymentProviderFactory paymentProviders,
-        IOptions<EcosystemCommerceOptions> commerceOptions)
+        IOptions<EcosystemCommerceOptions> commerceOptions,
+        IBillingLedgerService ledger,
+        IDunningService dunning,
+        IRefundService refunds)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _paymentProviders = paymentProviders ?? throw new ArgumentNullException(nameof(paymentProviders));
         _commerceOptions = commerceOptions?.Value ?? throw new ArgumentNullException(nameof(commerceOptions));
+        _ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
+        _dunning = dunning ?? throw new ArgumentNullException(nameof(dunning));
+        _refunds = refunds ?? throw new ArgumentNullException(nameof(refunds));
     }
 
     public async Task HandleAsync(PaymentWebhookRequest request, CancellationToken cancellationToken = default)
@@ -57,15 +66,36 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
         {
             case PaymentEventType.CheckoutCompleted:
             case PaymentEventType.SubscriptionCreated:
-            case PaymentEventType.PaymentSucceeded:
             case PaymentEventType.SubscriptionUpdated:
                 await ActivateSubscriptionAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                break;
+            case PaymentEventType.PaymentSucceeded:
+            case PaymentEventType.InvoicePaid:
+                await ActivateSubscriptionAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                await RecoverDunningIfPossibleAsync(result, now, cancellationToken).ConfigureAwait(false);
                 break;
             case PaymentEventType.SubscriptionCanceled:
                 await CancelSubscriptionAsync(result, now, cancellationToken).ConfigureAwait(false);
                 break;
             case PaymentEventType.PaymentFailed:
+            case PaymentEventType.InvoicePaymentFailed:
                 await MarkPastDueAsync(result, now, cancellationToken).ConfigureAwait(false);
+                await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                await OpenDunningIfPossibleAsync(result, now, cancellationToken).ConfigureAwait(false);
+                break;
+            case PaymentEventType.InvoiceCreated:
+            case PaymentEventType.InvoiceFinalized:
+            case PaymentEventType.InvoiceVoided:
+            case PaymentEventType.CreditNoteCreated:
+                await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                break;
+            case PaymentEventType.RefundCreated:
+            case PaymentEventType.RefundSucceeded:
+            case PaymentEventType.RefundFailed:
+                await _refunds.ApplyProviderRefundWebhookAsync(result, providerKind, now, cancellationToken)
+                    .ConfigureAwait(false);
                 break;
         }
 
@@ -82,6 +112,53 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task OpenDunningIfPossibleAsync(
+        PaymentWebhookResult result,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        OrgSubscription? subscription = await ResolveSubscriptionAsync(result, cancellationToken)
+            .ConfigureAwait(false);
+        if (subscription is null)
+        {
+            return;
+        }
+
+        Guid? invoiceId = null;
+        if (!string.IsNullOrWhiteSpace(result.ProviderInvoiceReference))
+        {
+            invoiceId = await _db.Invoices.AsNoTracking()
+                .Where(x => x.ProviderInvoiceReference == result.ProviderInvoiceReference)
+                .Select(x => (Guid?)x.Id)
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await _dunning.OpenOrUpdateForFailureAsync(
+                subscription.OrganizationId,
+                subscription.Id,
+                invoiceId,
+                result.FailureCategory,
+                now,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task RecoverDunningIfPossibleAsync(
+        PaymentWebhookResult result,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        OrgSubscription? subscription = await ResolveSubscriptionAsync(result, cancellationToken)
+            .ConfigureAwait(false);
+        if (subscription is null)
+        {
+            return;
+        }
+
+        await _dunning.RecoverAsync(subscription.Id, now, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task ActivateSubscriptionAsync(
@@ -279,9 +356,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             _db.Entitlements.Add(entitlement);
         }
 
-        entitlement.Status = subscription.Status == SubscriptionStatus.Trialing
-            ? EntitlementStatus.Active
-            : EntitlementStatus.Active;
+        entitlement.Status = EntitlementStatus.Active;
         entitlement.ValidFromUtc = subscription.CurrentPeriodStartUtc ?? now;
         entitlement.ValidUntilUtc = subscription.CurrentPeriodEndUtc;
         entitlement.InstallationLimit = plan?.InstallationLimit ?? 1;

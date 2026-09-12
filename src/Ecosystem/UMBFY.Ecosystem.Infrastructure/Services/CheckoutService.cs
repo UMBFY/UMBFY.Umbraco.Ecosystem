@@ -193,6 +193,8 @@ public sealed class CheckoutService : ICheckoutService
         }
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        string invoiceRef = $"in_test_{checkoutSessionId:N}";
+        string paymentRef = $"pi_test_{checkoutSessionId:N}";
         var payload = new
         {
             eventId = $"evt_test_{checkoutSessionId:N}",
@@ -200,6 +202,16 @@ public sealed class CheckoutService : ICheckoutService
             checkoutSessionId = checkoutSessionId.ToString("D"),
             subscriptionId = session.ClientReference,
             organizationId = organizationId.ToString("D"),
+            providerInvoiceReference = invoiceRef,
+            providerPaymentReference = paymentRef,
+            invoiceNumber = $"TEST-{checkoutSessionId.ToString("N")[..8]}",
+            currency = "GBP",
+            subtotalMinor = 0L,
+            taxMinor = 0L,
+            discountMinor = 0L,
+            totalMinor = 0L,
+            amountPaidMinor = 0L,
+            hostedInvoiceUrl = $"https://invoice.stripe.com/test/{invoiceRef}",
             periodStart = now,
             periodEnd = now.AddMonths(1),
         };

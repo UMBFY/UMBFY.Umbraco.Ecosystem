@@ -15,6 +15,7 @@ public sealed class OrgSubscriptionConfiguration : IEntityTypeConfiguration<OrgS
         builder.Property(x => x.ProviderCustomerReference).HasMaxLength(256);
         builder.Property(x => x.ProviderSubscriptionReference).HasMaxLength(256);
         builder.Property(x => x.ProviderCheckoutSessionReference).HasMaxLength(256);
+        builder.Property(x => x.ProviderChangeReference).HasMaxLength(256);
         builder.HasIndex(x => x.OrganizationId);
         builder.HasIndex(x => x.ProviderSubscriptionReference).IsUnique();
     }

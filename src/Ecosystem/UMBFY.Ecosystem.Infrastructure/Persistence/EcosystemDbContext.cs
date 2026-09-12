@@ -68,6 +68,22 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<InternalNote> InternalNotes => Set<InternalNote>();
 
+    public DbSet<BillingAccount> BillingAccounts => Set<BillingAccount>();
+
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+
+    public DbSet<PaymentRecord> PaymentRecords => Set<PaymentRecord>();
+
+    public DbSet<Refund> Refunds => Set<Refund>();
+
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+
+    public DbSet<DunningCase> DunningCases => Set<DunningCase>();
+
+    public DbSet<BillingNotificationHook> BillingNotificationHooks => Set<BillingNotificationHook>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);

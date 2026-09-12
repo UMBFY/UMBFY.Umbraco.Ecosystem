@@ -45,6 +45,16 @@ public static class AdminEndpoints
         RouteGroupBuilder finance = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminFinance);
         finance.MapPost("/subscriptions/reconcile", ReconcileSubscriptionsAsync);
         finance.MapPost("/licenses/{id:guid}/reconcile", ReconcileLicenseAsync);
+        finance.MapGet("/finance/overview", GetFinanceOverviewAsync);
+        finance.MapGet("/finance/invoices", ListFinanceInvoicesAsync);
+        finance.MapGet("/finance/invoices/{id:guid}", GetFinanceInvoiceAsync);
+        finance.MapGet("/finance/payments", ListFinancePaymentsAsync);
+        finance.MapGet("/finance/dunning", ListFinanceDunningAsync);
+        finance.MapGet("/finance/dunning/{id:guid}", GetFinanceDunningAsync);
+        finance.MapPost("/finance/dunning/{id:guid}/close", CloseFinanceDunningAsync);
+        finance.MapPost("/finance/payments/{paymentId:guid}/refunds", CreateFinanceRefundAsync);
+        finance.MapGet("/finance/refunds", ListFinanceRefundsAsync);
+        finance.MapPost("/finance/reconciliation/run", RunFinanceReconciliationAsync);
 
         RouteGroupBuilder licenseOps = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminOperations);
         licenseOps.MapPost("/licenses/{id:guid}/revoke", RevokeLicenseAsync);
@@ -692,6 +702,151 @@ public static class AdminEndpoints
             .QueryAsync(operatorEmail, action, targetType, fromUtc, toUtc, ClampSkip(skip), ClampTake(take), cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(page);
+    }
+
+    private static async Task<IResult> GetFinanceOverviewAsync(
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        AdminFinanceOverviewDto dto = await finance.GetOverviewAsync(cancellationToken).ConfigureAwait(false);
+        return Results.Ok(dto);
+    }
+
+    private static async Task<IResult> ListFinanceInvoicesAsync(
+        string? status,
+        int? skip,
+        int? take,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminInvoiceSummaryDto> list = await finance
+            .ListInvoicesAsync(status, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(list);
+    }
+
+    private static async Task<IResult> GetFinanceInvoiceAsync(
+        Guid id,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        AdminInvoiceDetailDto? dto = await finance.GetInvoiceAsync(id, cancellationToken).ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
+    }
+
+    private static async Task<IResult> ListFinancePaymentsAsync(
+        int? skip,
+        int? take,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminPaymentSummaryDto> list = await finance
+            .ListPaymentsAsync(ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(list);
+    }
+
+    private static async Task<IResult> ListFinanceDunningAsync(
+        string? status,
+        int? skip,
+        int? take,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminDunningSummaryDto> list = await finance
+            .ListDunningAsync(status, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(list);
+    }
+
+    private static async Task<IResult> GetFinanceDunningAsync(
+        Guid id,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        AdminDunningSummaryDto? dto = await finance.GetDunningAsync(id, cancellationToken).ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
+    }
+
+    private static async Task<IResult> CloseFinanceDunningAsync(
+        Guid id,
+        AdminReasonBody body,
+        HttpContext httpContext,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await finance.CloseDunningAsync(operatorId, email, id, body.Reason, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new { closed = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> CreateFinanceRefundAsync(
+        Guid paymentId,
+        CreateRefundRequest body,
+        HttpContext httpContext,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminRefundSummaryDto refund = await finance
+                .CreateRefundAsync(operatorId, email, paymentId, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(refund);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListFinanceRefundsAsync(
+        int? skip,
+        int? take,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminRefundSummaryDto> list = await finance
+            .ListRefundsAsync(ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(list);
+    }
+
+    private static async Task<IResult> RunFinanceReconciliationAsync(
+        HttpContext httpContext,
+        IAdminFinanceService finance,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        BillingReconciliationReportDto report = await finance
+            .RunReconciliationAsync(operatorId, email, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(report);
     }
 
     private static bool TryGetOperator(HttpContext httpContext, out Guid operatorId, out string email)

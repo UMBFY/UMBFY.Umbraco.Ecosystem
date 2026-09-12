@@ -9,10 +9,14 @@ namespace UMBFY.Ecosystem.Infrastructure.Services;
 public sealed class CommercialReconciliationService : ICommercialReconciliationService
 {
     private readonly EcosystemDbContext _db;
+    private readonly IBillingReconciliationService _billingReconciliation;
 
-    public CommercialReconciliationService(EcosystemDbContext db)
+    public CommercialReconciliationService(
+        EcosystemDbContext db,
+        IBillingReconciliationService billingReconciliation)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _billingReconciliation = billingReconciliation ?? throw new ArgumentNullException(nameof(billingReconciliation));
     }
 
     public async Task ReconcileAsync(CancellationToken cancellationToken = default)
@@ -21,6 +25,7 @@ public sealed class CommercialReconciliationService : ICommercialReconciliationS
         await EnsureEntitlementsForActiveSubscriptionsAsync(now, cancellationToken).ConfigureAwait(false);
         await ExpireStaleEntitlementsAsync(now, cancellationToken).ConfigureAwait(false);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await _billingReconciliation.ReconcileAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task EnsureEntitlementsForActiveSubscriptionsAsync(
