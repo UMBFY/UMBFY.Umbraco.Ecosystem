@@ -262,12 +262,13 @@ public sealed class PortalBillingService : IPortalBillingService
             throw new UnauthorizedAccessException("Owner or Admin role required.");
         }
 
-        OrgSubscription? subscription = await _db.OrgSubscriptions.AsNoTracking()
-            .Where(x => x.OrganizationId == organizationId
-                && x.ProviderCustomerReference != null)
+        OrgSubscription? subscription = (await _db.OrgSubscriptions.AsNoTracking()
+                .Where(x => x.OrganizationId == organizationId
+                    && x.ProviderCustomerReference != null)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
             .OrderByDescending(x => x.UpdatedUtc)
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .FirstOrDefault();
 
         string customerRef = subscription?.ProviderCustomerReference
             ?? $"cus_org_{organizationId:N}";
