@@ -29,6 +29,8 @@ else
         <dt>Paid</dt><dd>@(Model.Invoice.PaidUtc?.ToString("u") ?? "—")</dd>
         <dt>Subtotal</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.SubtotalMinor, Model.Invoice.Currency)</dd>
         <dt>Tax</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.TaxMinor, Model.Invoice.Currency)</dd>
+        <dt>Tax inclusive</dt><dd>@(Model.Invoice.TaxInclusive ? "Yes" : "No")</dd>
+        <dt>Tax jurisdiction</dt><dd>@(Model.Invoice.TaxJurisdiction ?? "—")</dd>
         <dt>Discount</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.DiscountMinor, Model.Invoice.Currency)</dd>
         <dt>Total</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.TotalMinor, Model.Invoice.Currency)</dd>
         <dt>Paid amount</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.AmountPaidMinor, Model.Invoice.Currency)</dd>
@@ -53,7 +55,7 @@ else
     else
     {
         <table class="table">
-            <thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Total</th></tr></thead>
+            <thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Tax</th><th>Total</th></tr></thead>
             <tbody>
             @foreach (var line in Model.Invoice.Lines)
             {
@@ -61,10 +63,26 @@ else
                     <td>@line.Description</td>
                     <td>@line.Quantity</td>
                     <td>@PortalMoneyDisplay.Format(line.UnitAmountMinor, Model.Invoice.Currency)</td>
+                    <td>@PortalMoneyDisplay.Format(line.TaxMinor, Model.Invoice.Currency)</td>
                     <td>@PortalMoneyDisplay.Format(line.TotalMinor, Model.Invoice.Currency)</td>
                 </tr>
             }
             </tbody>
         </table>
+    }
+
+    <h2 class="h5 mt-4">Credit notes</h2>
+    @if (Model.Invoice.CreditNotes.Count == 0)
+    {
+        <p class="muted">No credit notes.</p>
+    }
+    else
+    {
+        <ul>
+        @foreach (var note in Model.Invoice.CreditNotes)
+        {
+            <li>@note.Status — @PortalMoneyDisplay.Format(note.AmountMinor, note.Currency) — @(note.Reason ?? "—")</li>
+        }
+        </ul>
     }
 }

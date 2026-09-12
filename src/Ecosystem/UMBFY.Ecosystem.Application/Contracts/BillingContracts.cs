@@ -144,11 +144,14 @@ public sealed class PortalInvoiceDetailDto
     public long AmountPaidMinor { get; init; }
     public long AmountDueMinor { get; init; }
     public long AmountRefundedMinor { get; init; }
+    public bool TaxInclusive { get; init; }
+    public string? TaxJurisdiction { get; init; }
     public DateTimeOffset? IssuedUtc { get; init; }
     public DateTimeOffset? PaidUtc { get; init; }
     public string? HostedInvoiceUrl { get; init; }
     public string? ReceiptUrl { get; init; }
     public IReadOnlyList<PortalInvoiceLineDto> Lines { get; init; } = [];
+    public IReadOnlyList<CreditNoteSummaryDto> CreditNotes { get; init; } = [];
 }
 
 public sealed class PortalInvoiceLineDto
@@ -156,6 +159,7 @@ public sealed class PortalInvoiceLineDto
     public required string Description { get; init; }
     public int Quantity { get; init; }
     public long UnitAmountMinor { get; init; }
+    public long TaxMinor { get; init; }
     public long TotalMinor { get; init; }
     public DateTimeOffset? PeriodStartUtc { get; init; }
     public DateTimeOffset? PeriodEndUtc { get; init; }
@@ -196,9 +200,26 @@ public sealed class AdminInvoiceDetailDto
     public IReadOnlyList<PortalInvoiceLineDto> Lines { get; init; } = [];
     public IReadOnlyList<AdminPaymentSummaryDto> Payments { get; init; } = [];
     public IReadOnlyList<AdminRefundSummaryDto> Refunds { get; init; } = [];
+    public IReadOnlyList<CreditNoteSummaryDto> CreditNotes { get; init; } = [];
     public string? ProviderInvoiceReference { get; init; }
     public string? HostedInvoiceUrl { get; init; }
     public string? EntitlementStatus { get; init; }
+    public long TaxMinor { get; init; }
+    public bool TaxInclusive { get; init; }
+    public string? TaxJurisdiction { get; init; }
+}
+
+public sealed class CreditNoteSummaryDto
+{
+    public required Guid Id { get; init; }
+    public required Guid InvoiceId { get; init; }
+    public required Guid OrganizationId { get; init; }
+    public required string Status { get; init; }
+    public required string Currency { get; init; }
+    public long AmountMinor { get; init; }
+    public string? Reason { get; init; }
+    public string? ProviderCreditNoteReference { get; init; }
+    public DateTimeOffset CreatedUtc { get; init; }
 }
 
 public sealed class AdminPaymentSummaryDto

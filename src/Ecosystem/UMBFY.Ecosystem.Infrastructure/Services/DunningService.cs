@@ -89,8 +89,6 @@ public sealed class DunningService : IDunningService
             {
                 dunning.GraceEndsUtc = now.AddDays(graceDays);
             }
-
-            dunning.Status = DunningCaseStatus.Grace;
             dunning.UpdatedUtc = now;
         }
 

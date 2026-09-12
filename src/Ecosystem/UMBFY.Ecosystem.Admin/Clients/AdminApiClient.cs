@@ -153,6 +153,15 @@ public interface IAdminApiClient
 
     Task CloseFinanceDunningAsync(Guid id, string? reason, CancellationToken cancellationToken = default);
 
+    Task SuspendFinanceDunningAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task RestoreFinanceDunningAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CreditNoteSummaryDto>> ListFinanceCreditNotesAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
     Task<AdminRefundSummaryDto?> CreateFinanceRefundAsync(
         Guid paymentId,
         long amountMinor,
@@ -490,6 +499,21 @@ public sealed class AdminApiClient : IAdminApiClient
             qs.Append('&').Append(name).Append('=').Append(Uri.EscapeDataString(value));
         }
     }
+
+
+    public async Task SuspendFinanceDunningAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/finance/dunning/{id:D}/suspend", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task RestoreFinanceDunningAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/finance/dunning/{id:D}/restore", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<IReadOnlyList<CreditNoteSummaryDto>> ListFinanceCreditNotesAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<CreditNoteSummaryDto>($"api/admin/v1/finance/credit-notes?skip={skip}&take={take}", cancellationToken);
 
     private async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken)
     {

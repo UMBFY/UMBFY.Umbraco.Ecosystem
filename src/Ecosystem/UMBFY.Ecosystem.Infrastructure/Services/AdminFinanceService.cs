@@ -54,12 +54,47 @@ public sealed class AdminFinanceService : IAdminFinanceService
             .CountAsync(x => x.Status == RefundStatus.Failed, cancellationToken)
             .ConfigureAwait(false);
 
-        return new AdminFinanceOverviewDto
+        
+        int pendingRefunds = await _db.Refunds.AsNoTracking()
+            .CountAsync(x => x.Status == RefundStatus.Pending, cancellationToken)
+            .ConfigureAwait(false);
+        List<DunningCase> openDunningCases = await _db.DunningCases.AsNoTracking()
+            .Where(x => x.Status == DunningCaseStatus.Open
+                || x.Status == DunningCaseStatus.Retrying
+                || x.Status == DunningCaseStatus.Grace
+                || x.Status == DunningCaseStatus.Exhausted)
+            .Take(200)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        int entitlementDrift = 0;
+        foreach (DunningCase dunning in openDunningCases)
+        {
+            Entitlement? entitlement = await _db.Entitlements.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    x => x.SourceType == EntitlementSourceType.Subscription
+                        && x.SourceId == dunning.SubscriptionId,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (dunning.Status is DunningCaseStatus.Open or DunningCaseStatus.Retrying or DunningCaseStatus.Grace
+                && entitlement is { Status: EntitlementStatus.Active })
+            {
+                entitlementDrift++;
+            }
+            else if (dunning.Status == DunningCaseStatus.Exhausted
+                && entitlement is { Status: EntitlementStatus.Active or EntitlementStatus.Grace })
+            {
+                entitlementDrift++;
+            }
+        }
+
+        int unreconciledDrift = pendingRefunds + entitlementDrift;
+
+return new AdminFinanceOverviewDto
         {
             PastDueInvoiceCount = pastDue,
             OpenDunningCount = openDunning,
             FailedRefundCount = failedRefunds,
-            UnreconciledDriftCount = 0,
+            UnreconciledDriftCount = unreconciledDrift,
         };
     }
 
@@ -136,7 +171,15 @@ public sealed class AdminFinanceService : IAdminFinanceService
             entitlementStatus = entitlement?.Status.ToString();
         }
 
-        return new AdminInvoiceDetailDto
+        
+        List<CreditNote> creditNotes = (await _db.CreditNotes.AsNoTracking()
+                .Where(x => x.InvoiceId == invoiceId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .OrderByDescending(x => x.CreatedUtc)
+            .ToList();
+
+return new AdminInvoiceDetailDto
         {
             Invoice = MapInvoice(invoice, orgNames),
             Lines = invoice.Lines.Select(line => new PortalInvoiceLineDto
@@ -144,15 +187,20 @@ public sealed class AdminFinanceService : IAdminFinanceService
                 Description = line.Description,
                 Quantity = line.Quantity,
                 UnitAmountMinor = line.UnitAmountMinor,
+                TaxMinor = line.TaxMinor,
                 TotalMinor = line.TotalMinor,
                 PeriodStartUtc = line.PeriodStartUtc,
                 PeriodEndUtc = line.PeriodEndUtc,
             }).ToList(),
             Payments = payments.Select(MapPayment).ToList(),
+            CreditNotes = creditNotes.Select(MapCreditNote).ToList(),
             Refunds = refunds.Select(MapRefund).ToList(),
             ProviderInvoiceReference = invoice.ProviderInvoiceReference,
             HostedInvoiceUrl = BillingUrlGuard.Sanitize(invoice.HostedInvoiceUrl, _options, _environment),
             EntitlementStatus = entitlementStatus,
+            TaxMinor = invoice.TaxMinor,
+            TaxInclusive = invoice.TaxInclusive,
+            TaxJurisdiction = invoice.TaxJurisdiction,
         };
     }
 
@@ -454,4 +502,37 @@ public sealed class AdminFinanceService : IAdminFinanceService
             FailureCategory = item.FailureCategory,
             EntitlementStatus = entitlementStatus,
         };
+
+    public async Task<IReadOnlyList<CreditNoteSummaryDto>> ListCreditNotesAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        take = Math.Clamp(take <= 0 ? 50 : take, 1, 200);
+        skip = Math.Max(0, skip);
+
+        List<CreditNote> notes = (await _db.CreditNotes.AsNoTracking()
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .OrderByDescending(x => x.CreatedUtc)
+            .Skip(skip)
+            .Take(take)
+            .ToList();
+        return notes.Select(MapCreditNote).ToList();
+    }
+
+    private static CreditNoteSummaryDto MapCreditNote(CreditNote note) =>
+        new()
+        {
+            Id = note.Id,
+            InvoiceId = note.InvoiceId,
+            OrganizationId = note.OrganizationId,
+            Status = note.Status.ToString(),
+            Currency = note.Currency,
+            AmountMinor = note.AmountMinor,
+            Reason = note.Reason,
+            ProviderCreditNoteReference = note.ProviderCreditNoteReference,
+            CreatedUtc = note.CreatedUtc,
+        };
+
 }

@@ -334,6 +334,211 @@ public sealed class BillingApiTests
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenInvoices.StatusCode);
     }
 
+
+
+    [Fact]
+    public async Task BillingAccount_TaxId_Format_Is_Verified_Or_Failed()
+    {
+        HttpClient client = _factory.CreateClient();
+        AuthDto auth = await RegisterVerifyLoginAsync(client, $"tax-{Guid.NewGuid():N}@example.com", "Tax User", "Tax Org", "Password12345!");
+        using var authed = Authed(auth.AccessToken);
+
+        using HttpResponseMessage ok = await authed.PutAsJsonAsync(
+            $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/billing/account",
+            new
+            {
+                legalName = "Tax Ltd",
+                billingEmail = "billing@tax.test",
+                countryCode = "GB",
+                taxId = "GB123456789",
+                taxRegistrationType = "VAT",
+            });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        using JsonDocument okDoc = JsonDocument.Parse(await ok.Content.ReadAsStringAsync());
+        Assert.Equal("Verified", okDoc.RootElement.GetProperty("taxVerificationStatus").GetString());
+        Assert.Equal("GB123456789", okDoc.RootElement.GetProperty("taxId").GetString());
+
+        using HttpResponseMessage bad = await authed.PutAsJsonAsync(
+            $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/billing/account",
+            new { taxId = "NOT-A-VAT" });
+        Assert.Equal(HttpStatusCode.OK, bad.StatusCode);
+        using JsonDocument badDoc = JsonDocument.Parse(await bad.Content.ReadAsStringAsync());
+        Assert.Equal("Failed", badDoc.RootElement.GetProperty("taxVerificationStatus").GetString());
+    }
+
+    [Fact]
+    public async Task CreditNotes_And_Tax_Metadata_Surface_On_Invoice_And_Admin_List()
+    {
+        HttpClient client = _factory.CreateClient();
+        AuthDto auth = await RegisterVerifyLoginAsync(client, $"cn-{Guid.NewGuid():N}@example.com", "CN User", "CN Org", "Password12345!");
+        CatalogSlice catalog = await LoadActiveCatalogAsync();
+        using var authed = Authed(auth.AccessToken);
+        CheckoutDto checkout = await StartCheckoutAsync(authed, auth.DefaultOrganizationId, catalog);
+        await CompleteTestCheckoutAsync(authed, auth.DefaultOrganizationId, checkout.CheckoutSessionId);
+        Guid subscriptionId = checkout.SubscriptionId ?? Guid.Empty;
+
+        string invoiceRef = $"in_cn_{Guid.NewGuid():N}";
+        string paidBody = JsonSerializer.Serialize(new
+        {
+            eventId = $"evt_cn_paid_{Guid.NewGuid():N}",
+            type = "invoice.paid",
+            organizationId = auth.DefaultOrganizationId.ToString("D"),
+            subscriptionId = subscriptionId.ToString("D"),
+            providerSubscriptionReference = subscriptionId.ToString("D"),
+            providerInvoiceReference = invoiceRef,
+            providerPaymentReference = $"pi_cn_{Guid.NewGuid():N}",
+            invoiceNumber = "INV-CN",
+            currency = "GBP",
+            subtotalMinor = 2500L,
+            taxMinor = 400L,
+            discountMinor = 0L,
+            totalMinor = 2900L,
+            amountPaidMinor = 2900L,
+            taxInclusive = false,
+            taxJurisdiction = "GB",
+            hostedInvoiceUrl = $"https://invoice.stripe.com/i/{invoiceRef}",
+            lines = new[]
+            {
+                new
+                {
+                    description = "Plan",
+                    quantity = 1,
+                    unitAmountMinor = 2500L,
+                    subtotalMinor = 2500L,
+                    taxMinor = 400L,
+                    discountMinor = 0L,
+                    totalMinor = 2900L,
+                },
+            },
+        });
+        Assert.Equal(HttpStatusCode.OK, (await PostWebhookAsync(paidBody)).StatusCode);
+
+        string creditRef = $"cn_{Guid.NewGuid():N}";
+        string creditBody = JsonSerializer.Serialize(new
+        {
+            eventId = $"evt_cn_{Guid.NewGuid():N}",
+            type = "credit_note.created",
+            organizationId = auth.DefaultOrganizationId.ToString("D"),
+            providerInvoiceReference = invoiceRef,
+            providerCreditNoteReference = creditRef,
+            currency = "GBP",
+            totalMinor = 500L,
+        });
+        Assert.Equal(HttpStatusCode.OK, (await PostWebhookAsync(creditBody)).StatusCode);
+
+        Guid invoiceId;
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Invoice invoice = await db.Invoices.FirstAsync(x => x.ProviderInvoiceReference == invoiceRef);
+            invoiceId = invoice.Id;
+            Assert.Equal(400, invoice.TaxMinor);
+            Assert.Equal("GB", invoice.TaxJurisdiction);
+            Assert.False(invoice.TaxInclusive);
+            Assert.True(await db.CreditNotes.AnyAsync(x => x.ProviderCreditNoteReference == creditRef));
+        }
+
+        using HttpResponseMessage portalInvoice = await authed.GetAsync(
+            $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/billing/invoices/{invoiceId:D}");
+        Assert.Equal(HttpStatusCode.OK, portalInvoice.StatusCode);
+        using JsonDocument portalDoc = JsonDocument.Parse(await portalInvoice.Content.ReadAsStringAsync());
+        Assert.Equal(400, portalDoc.RootElement.GetProperty("taxMinor").GetInt64());
+        Assert.Equal("GB", portalDoc.RootElement.GetProperty("taxJurisdiction").GetString());
+        Assert.True(portalDoc.RootElement.GetProperty("creditNotes").GetArrayLength() >= 1);
+
+        await EnsureOperatorAsync("finance-cn@umbfy.local", "FinancePass12!", OperatorRole.Finance);
+        AdminAuthDto finance = await LoginOperatorAsync(client, "finance-cn@umbfy.local", "FinancePass12!");
+        using var financeClient = Authed(finance.AccessToken);
+        using HttpResponseMessage notes = await financeClient.GetAsync("/api/admin/v1/finance/credit-notes?skip=0&take=50");
+        Assert.Equal(HttpStatusCode.OK, notes.StatusCode);
+        using JsonDocument notesDoc = JsonDocument.Parse(await notes.Content.ReadAsStringAsync());
+        Assert.True(notesDoc.RootElement.GetArrayLength() >= 1);
+
+        using HttpResponseMessage adminInvoice = await financeClient.GetAsync($"/api/admin/v1/finance/invoices/{invoiceId:D}");
+        Assert.Equal(HttpStatusCode.OK, adminInvoice.StatusCode);
+        using JsonDocument adminDoc = JsonDocument.Parse(await adminInvoice.Content.ReadAsStringAsync());
+        Assert.Equal(400, adminDoc.RootElement.GetProperty("taxMinor").GetInt64());
+        Assert.True(adminDoc.RootElement.GetProperty("creditNotes").GetArrayLength() >= 1);
+    }
+
+    [Fact]
+    public async Task Dunning_Suspend_Restore_And_Notification_Delivery()
+    {
+        HttpClient client = _factory.CreateClient();
+        AuthDto auth = await RegisterVerifyLoginAsync(client, $"dn2-{Guid.NewGuid():N}@example.com", "Dun2", "Dun2 Org", "Password12345!");
+        CatalogSlice catalog = await LoadActiveCatalogAsync();
+        using var authed = Authed(auth.AccessToken);
+        CheckoutDto checkout = await StartCheckoutAsync(authed, auth.DefaultOrganizationId, catalog);
+        await CompleteTestCheckoutAsync(authed, auth.DefaultOrganizationId, checkout.CheckoutSessionId);
+        Guid subscriptionId = checkout.SubscriptionId ?? Guid.Empty;
+
+        using HttpResponseMessage account = await authed.PutAsJsonAsync(
+            $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/billing/account",
+            new { billingEmail = "billing-dun@example.com", legalName = "Dun2 Ltd", countryCode = "GB" });
+        Assert.Equal(HttpStatusCode.OK, account.StatusCode);
+
+        string failBody = BuildInvoiceWebhook(
+            $"evt_fail2_{Guid.NewGuid():N}",
+            "invoice.payment_failed",
+            auth.DefaultOrganizationId,
+            subscriptionId,
+            $"in_fail2_{Guid.NewGuid():N}",
+            $"pi_fail2_{Guid.NewGuid():N}",
+            "INV-FAIL2",
+            totalMinor: 2900,
+            amountPaidMinor: 0,
+            failureCategory: "card_declined");
+        Assert.Equal(HttpStatusCode.OK, (await PostWebhookAsync(failBody)).StatusCode);
+
+        Guid dunningId;
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            DunningCase dunning = await db.DunningCases.FirstAsync(x => x.SubscriptionId == subscriptionId);
+            dunningId = dunning.Id;
+            Assert.True(await db.BillingNotificationHooks.AnyAsync(
+                x => x.OrganizationId == auth.DefaultOrganizationId && x.DeliveredUtc == null));
+        }
+
+        await EnsureOperatorAsync("finance-dun@umbfy.local", "FinancePass12!", OperatorRole.Finance);
+        AdminAuthDto finance = await LoginOperatorAsync(client, "finance-dun@umbfy.local", "FinancePass12!");
+        using var financeClient = Authed(finance.AccessToken);
+
+        using HttpResponseMessage suspend = await financeClient.PostAsJsonAsync(
+            $"/api/admin/v1/finance/dunning/{dunningId:D}/suspend",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, suspend.StatusCode);
+
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Entitlement ent = await db.Entitlements.FirstAsync(
+                x => x.SourceType == EntitlementSourceType.Subscription && x.SourceId == subscriptionId);
+            Assert.Equal(EntitlementStatus.Suspended, ent.Status);
+            DunningCase dunning = await db.DunningCases.FirstAsync(x => x.Id == dunningId);
+            Assert.Equal(DunningCaseStatus.Exhausted, dunning.Status);
+        }
+
+        using HttpResponseMessage restore = await financeClient.PostAsJsonAsync(
+            $"/api/admin/v1/finance/dunning/{dunningId:D}/restore",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, restore.StatusCode);
+
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Entitlement ent = await db.Entitlements.FirstAsync(
+                x => x.SourceType == EntitlementSourceType.Subscription && x.SourceId == subscriptionId);
+            Assert.Equal(EntitlementStatus.Active, ent.Status);
+
+            IBillingNotificationDeliveryService delivery = scope.ServiceProvider.GetRequiredService<IBillingNotificationDeliveryService>();
+            int delivered = await delivery.DeliverPendingAsync();
+            Assert.True(delivered >= 1);
+            Assert.True(await db.BillingNotificationHooks.AnyAsync(
+                x => x.OrganizationId == auth.DefaultOrganizationId && x.DeliveredUtc != null));
+        }
+    }
+
     private HttpClient Authed(string token)
     {
         HttpClient client = _factory.CreateClient();

@@ -25,6 +25,16 @@ else if (Model.Detail is not null)
         <p>Entitlement: @(d.EntitlementStatus ?? "—")</p>
         <p>Failure: @(d.FailureCategory ?? "—")</p>
     </div>
+    <div class="panel toolbar">
+        <form method="post" asp-page-handler="Suspend" style="display:inline">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-secondary">Suspend entitlement now</button>
+        </form>
+        <form method="post" asp-page-handler="Restore" style="display:inline">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-secondary">Restore entitlement</button>
+        </form>
+    </div>
     <form method="post" asp-page-handler="Close" class="panel">
         @Html.AntiForgeryToken()
         <div class="form-field">
