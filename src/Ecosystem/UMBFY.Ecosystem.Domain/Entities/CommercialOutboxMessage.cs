@@ -18,9 +18,15 @@ public sealed class CommercialOutboxMessage
 
     public string? LastError { get; set; }
 
+    public OperationalErrorCategory ErrorCategory { get; set; } = OperationalErrorCategory.None;
+
+    public string? CorrelationId { get; set; }
+
     public DateTimeOffset CreatedUtc { get; set; }
 
     public DateTimeOffset? ProcessedUtc { get; set; }
+
+    public DateTimeOffset? LastAttemptUtc { get; set; }
 
     public DateTimeOffset AvailableUtc { get; set; }
 }

@@ -6,4 +6,5 @@ public enum CommercialOutboxStatus
     Processing = 1,
     Completed = 2,
     Failed = 3,
+    DeadLetter = 4,
 }
