@@ -2,7 +2,7 @@
   "profiles": {
     "UMBFY.Ecosystem.Api": {
       "commandName": "Project",
-      "applicationUrl": "https://localhost:5188;http://localhost:5187",
+      "applicationUrl": "https://localhost:5089;http://localhost:5088",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
