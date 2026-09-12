@@ -141,10 +141,10 @@ public sealed class EcosystemApiTests : IClassFixture<EcosystemApiFactory>
         using HttpResponseMessage cross = await otherClient.GetAsync($"/api/v1/support/submissions/{created.Id}");
         Assert.Equal(HttpStatusCode.Forbidden, cross.StatusCode);
 
-        using HttpResponseMessage admin = await client.GetAsync("/api/admin/v1/anywhere");
+        using HttpResponseMessage admin = await client.GetAsync("/api/admin/v1/dashboard");
         Assert.Equal(HttpStatusCode.Unauthorized, admin.StatusCode);
 
-using HttpResponseMessage aggregate = await authed.GetAsync("/api/v1/ratings/UMBFY.Umbraco.Hub/aggregate");
+        using HttpResponseMessage aggregate = await authed.GetAsync("/api/v1/ratings/UMBFY.Umbraco.Hub/aggregate");
         Assert.Equal(HttpStatusCode.OK, aggregate.StatusCode);
         using JsonDocument aggregateDoc = JsonDocument.Parse(await aggregate.Content.ReadAsStringAsync());
         Assert.True(aggregateDoc.RootElement.GetProperty("count").GetInt32() >= 1);
