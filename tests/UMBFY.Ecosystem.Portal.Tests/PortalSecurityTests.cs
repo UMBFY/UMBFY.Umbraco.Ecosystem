@@ -14,6 +14,7 @@ public sealed class PortalProductionFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
+        builder.UseSetting("UMBFY:Portal:ApiBaseUrl", "https://api.umbfy.com/");
     }
 }
 
