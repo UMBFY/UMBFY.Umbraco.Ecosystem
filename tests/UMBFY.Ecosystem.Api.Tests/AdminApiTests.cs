@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
@@ -370,13 +371,13 @@ public sealed class AdminApiTests
             "/api/portal/v1/auth/register",
             new { email, displayName, password, organizationName = orgName });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-        string? body = DevelopmentEmailSender.LastMessage;
-        Assert.False(string.IsNullOrWhiteSpace(body));
+        EmailMessage? message = DevelopmentEmailSender.LastMessage;
+        Assert.NotNull(message);
         System.Text.RegularExpressions.Match match = System.Text.RegularExpressions.Regex.Match(
-            body!,
-            @"token=([A-Za-z0-9\-_=]+)");
+            message.PlainTextBody,
+            @"token=([A-Za-z0-9_\-]+)");
         Assert.True(match.Success);
-        string token = match.Groups[1].Value;
+        string token = Uri.UnescapeDataString(match.Groups[1].Value);
         using HttpResponseMessage verify = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/verify-email",
             new { email, token });

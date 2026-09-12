@@ -174,12 +174,10 @@ public sealed class AdminDashboardService : IAdminDashboardService
 
         List<AdminAuditEvent> recent = await _db.AdminAuditEvents
             .AsNoTracking()
-            .OrderByDescending(x => x.TimestampUtc)
-            .Take(10)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // SQLite-safe ordering fallback if provider ignored OrderBy on DateTimeOffset.
+        // SQLite does not support DateTimeOffset ORDER BY server-side.
         recent = recent.OrderByDescending(x => x.TimestampUtc).Take(10).ToList();
 
         return new AdminDashboardDto
