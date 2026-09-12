@@ -21,7 +21,7 @@ public sealed class BillingAccountConfiguration : IEntityTypeConfiguration<Billi
         builder.Property(x => x.TaxId).HasMaxLength(64);
         builder.Property(x => x.TaxRegistrationType).HasMaxLength(32);
         builder.Property(x => x.TaxVerificationStatus).HasConversion<string>().HasMaxLength(32);
-        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+        builder.Property(x => x.RowVersion).HasColumnType("BLOB");
         builder.HasIndex(x => x.OrganizationId).IsUnique();
     }
 }

@@ -162,12 +162,14 @@ public sealed class DunningService : IDunningService
 
     public async Task ExhaustGraceAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
-        List<DunningCase> expired = await _db.DunningCases
-            .Where(x => (x.Status == DunningCaseStatus.Grace || x.Status == DunningCaseStatus.Retrying || x.Status == DunningCaseStatus.Open)
-                && x.GraceEndsUtc != null
-                && x.GraceEndsUtc < now)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        List<DunningCase> expired = (await _db.DunningCases
+                .Where(x => x.Status == DunningCaseStatus.Grace
+                    || x.Status == DunningCaseStatus.Retrying
+                    || x.Status == DunningCaseStatus.Open)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .Where(x => x.GraceEndsUtc is DateTimeOffset ends && ends < now)
+            .ToList();
 
         foreach (DunningCase dunning in expired)
         {
@@ -218,13 +220,12 @@ public sealed class DunningService : IDunningService
 
         // Grace ending soon hooks
         DateTimeOffset soon = now.AddDays(Math.Max(1, _options.DunningGraceEndingSoonDays));
-        List<DunningCase> endingSoon = await _db.DunningCases
-            .Where(x => x.Status == DunningCaseStatus.Grace
-                && x.GraceEndsUtc != null
-                && x.GraceEndsUtc > now
-                && x.GraceEndsUtc <= soon)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        List<DunningCase> endingSoon = (await _db.DunningCases
+                .Where(x => x.Status == DunningCaseStatus.Grace)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .Where(x => x.GraceEndsUtc is DateTimeOffset ends && ends > now && ends <= soon)
+            .ToList();
         foreach (DunningCase dunning in endingSoon)
         {
             await EnqueueHookAsync(

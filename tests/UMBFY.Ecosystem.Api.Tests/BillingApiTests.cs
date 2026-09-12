@@ -178,9 +178,11 @@ public sealed class BillingApiTests
             Entitlement ent = await db.Entitlements.FirstAsync(
                 x => x.SourceType == EntitlementSourceType.Subscription && x.SourceId == subscriptionId);
             Assert.Equal(EntitlementStatus.Active, ent.Status);
-            DunningCase dunning = await db.DunningCases
+            DunningCase dunning = (await db.DunningCases
+                    .Where(x => x.SubscriptionId == subscriptionId)
+                    .ToListAsync())
                 .OrderByDescending(x => x.CreatedUtc)
-                .FirstAsync(x => x.SubscriptionId == subscriptionId);
+                .First();
             Assert.Equal(DunningCaseStatus.Recovered, dunning.Status);
         }
     }
