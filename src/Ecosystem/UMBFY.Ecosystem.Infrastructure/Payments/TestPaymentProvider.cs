@@ -227,10 +227,9 @@ public sealed class TestPaymentProvider : IPaymentProvider
             throw new ArgumentException("A valid absolute returnUrl is required.", nameof(returnUrl));
         }
 
-        string separator = returnUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
         return Task.FromResult(new ProviderPaymentMethodSessionResult
         {
-            Url = $"{returnUrl}{separator}testPaymentMethodUpdate=1&customer={Uri.EscapeDataString(providerCustomerReference)}",
+            Url = $"https://pay.stripe.com/test/setup/{Uri.EscapeDataString(providerCustomerReference)}",
             ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1),
         });
     }
