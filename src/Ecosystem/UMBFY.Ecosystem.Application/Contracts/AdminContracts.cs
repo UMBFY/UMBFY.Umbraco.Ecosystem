@@ -1,5 +1,3 @@
-using UMBFY.Ecosystem.Domain.Enums;
-
 namespace UMBFY.Ecosystem.Application.Contracts;
 
 public sealed class AdminAuthResponseDto

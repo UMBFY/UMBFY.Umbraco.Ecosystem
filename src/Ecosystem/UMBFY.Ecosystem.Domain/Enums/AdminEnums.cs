@@ -1,5 +1,3 @@
-using System;
-
 namespace UMBFY.Ecosystem.Domain.Enums;
 
 public enum OperatorRole
