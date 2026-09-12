@@ -39,6 +39,15 @@ public sealed class OrgSubscription
 
     public DateTimeOffset? TrialEndsUtc { get; set; }
 
+    /// <summary>Scheduled plan change (e.g. downgrade at period end).</summary>
+    public Guid? PendingPlanId { get; set; }
+
+    public Guid? PendingPriceId { get; set; }
+
+    public DateTimeOffset? PendingChangeEffectiveUtc { get; set; }
+
+    public string? ProviderChangeReference { get; set; }
+
     public DateTimeOffset CreatedUtc { get; set; }
 
     public DateTimeOffset UpdatedUtc { get; set; }
