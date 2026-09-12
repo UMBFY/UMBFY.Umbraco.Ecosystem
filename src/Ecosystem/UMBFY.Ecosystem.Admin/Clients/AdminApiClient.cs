@@ -1,0 +1,459 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using UMBFY.Ecosystem.Application.Contracts;
+
+namespace UMBFY.Ecosystem.Admin.Clients;
+
+public interface IAdminApiClient
+{
+    Task<AdminAuthResponseDto?> LoginAsync(string email, string password, CancellationToken cancellationToken = default);
+
+    Task<AdminAuthResponseDto?> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default);
+
+    Task LogoutAsync(Guid? sessionId, CancellationToken cancellationToken = default);
+
+    Task<AdminOperatorDto?> MeAsync(CancellationToken cancellationToken = default);
+
+    Task<AdminDashboardDto?> GetDashboardAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminSearchResultDto>> SearchAsync(string query, CancellationToken cancellationToken = default);
+
+    Task<AdminPagedResultDto<AdminOrganizationSummaryDto>?> ListOrganizationsAsync(
+        string? query,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminOrganizationDetailDto?> GetOrganizationAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminPagedResultDto<AdminInstallationSummaryDto>?> ListInstallationsAsync(
+        string? health,
+        string? environment,
+        string? query,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminInstallationDetailDto?> GetInstallationAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminPagedResultDto<AdminSubscriptionSummaryDto>?> ListSubscriptionsAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminSubscriptionSummaryDto?> GetSubscriptionAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task ReconcileSubscriptionsAsync(Guid? subscriptionId, string? reason, CancellationToken cancellationToken = default);
+
+    Task<AdminPagedResultDto<AdminLicenseSummaryDto>?> ListLicensesAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminLicenseSummaryDto?> GetLicenseAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task RevokeLicenseAsync(Guid id, string reason, CancellationToken cancellationToken = default);
+
+    Task SuspendLicenseAsync(Guid id, string reason, CancellationToken cancellationToken = default);
+
+    Task ResumeLicenseAsync(Guid id, string reason, CancellationToken cancellationToken = default);
+
+    Task ReconcileLicenseAsync(Guid id, string? reason, CancellationToken cancellationToken = default);
+
+    Task<AdminPagedResultDto<AdminReleaseSummaryDto>?> ListReleasesAsync(
+        string? packageId,
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminReleaseSummaryDto?> UpsertReleaseAsync(
+        PublishPackageReleaseRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task PublishReleaseAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task DeprecateReleaseAsync(Guid id, string? reason, CancellationToken cancellationToken = default);
+
+    Task WithdrawReleaseAsync(Guid id, string reason, CancellationToken cancellationToken = default);
+
+    Task<AdminPagedResultDto<AdminSupportSummaryDto>?> ListSupportAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminSupportDetailDto?> GetSupportAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task SetSupportStatusAsync(Guid id, string status, CancellationToken cancellationToken = default);
+
+    Task AssignSupportAsync(Guid id, Guid operatorId, CancellationToken cancellationToken = default);
+
+    Task<AdminPagedResultDto<AdminFeedbackSummaryDto>?> ListFeedbackAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminRatingSummaryDto>> ListRatingsAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default);
+
+    Task RetryOutboxAsync(CancellationToken cancellationToken = default);
+
+    Task RetryReconciliationAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminInternalNoteDto>> ListNotesAsync(
+        string targetType,
+        string targetId,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminInternalNoteDto?> AddNoteAsync(
+        string targetType,
+        string targetId,
+        string body,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminPagedResultDto<AdminAuditEventDto>?> QueryAuditAsync(
+        string? operatorEmail,
+        string? action,
+        string? targetType,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class AdminApiException : Exception
+{
+    public AdminApiException(HttpStatusCode statusCode, string message)
+        : base(message)
+    {
+        StatusCode = statusCode;
+    }
+
+    public HttpStatusCode StatusCode { get; }
+}
+
+public sealed class AdminApiClient : IAdminApiClient
+{
+    private readonly HttpClient _http;
+    private readonly JsonSerializerOptions _json;
+
+    public AdminApiClient(HttpClient http, JsonSerializerOptions json)
+    {
+        _http = http;
+        _json = json;
+    }
+
+    public Task<AdminAuthResponseDto?> LoginAsync(string email, string password, CancellationToken cancellationToken = default) =>
+        PostAsync<AdminAuthResponseDto>("api/admin/v1/auth/login", new { email, password }, cancellationToken);
+
+    public Task<AdminAuthResponseDto?> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default) =>
+        PostAsync<AdminAuthResponseDto>("api/admin/v1/auth/refresh", new { refreshToken }, cancellationToken);
+
+    public async Task LogoutAsync(Guid? sessionId, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>(
+                "api/admin/v1/auth/logout",
+                new { sessionId = sessionId ?? Guid.Empty, currentSessionId = sessionId ?? Guid.Empty },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminOperatorDto?> MeAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminOperatorDto>("api/admin/v1/auth/me", cancellationToken);
+
+    public Task<AdminDashboardDto?> GetDashboardAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminDashboardDto>("api/admin/v1/dashboard", cancellationToken);
+
+    public Task<IReadOnlyList<AdminSearchResultDto>> SearchAsync(string query, CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminSearchResultDto>($"api/admin/v1/search?q={Uri.EscapeDataString(query)}", cancellationToken);
+
+    public Task<AdminPagedResultDto<AdminOrganizationSummaryDto>?> ListOrganizationsAsync(
+        string? query,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/organizations?skip={skip}&take={take}");
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            qs.Append("&query=").Append(Uri.EscapeDataString(query));
+        }
+
+        return GetAsync<AdminPagedResultDto<AdminOrganizationSummaryDto>>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<AdminOrganizationDetailDto?> GetOrganizationAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminOrganizationDetailDto>($"api/admin/v1/organizations/{id:D}", cancellationToken);
+
+    public Task<AdminPagedResultDto<AdminInstallationSummaryDto>?> ListInstallationsAsync(
+        string? health,
+        string? environment,
+        string? query,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/installations?skip={skip}&take={take}");
+        Append(qs, "health", health);
+        Append(qs, "environment", environment);
+        Append(qs, "query", query);
+        return GetAsync<AdminPagedResultDto<AdminInstallationSummaryDto>>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<AdminInstallationDetailDto?> GetInstallationAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminInstallationDetailDto>($"api/admin/v1/installations/{id:D}", cancellationToken);
+
+    public Task<AdminPagedResultDto<AdminSubscriptionSummaryDto>?> ListSubscriptionsAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/subscriptions?skip={skip}&take={take}");
+        Append(qs, "status", status);
+        return GetAsync<AdminPagedResultDto<AdminSubscriptionSummaryDto>>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<AdminSubscriptionSummaryDto?> GetSubscriptionAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminSubscriptionSummaryDto>($"api/admin/v1/subscriptions/{id:D}", cancellationToken);
+
+    public async Task ReconcileSubscriptionsAsync(
+        Guid? subscriptionId,
+        string? reason,
+        CancellationToken cancellationToken = default) =>
+        await PostAsync<object>(
+                "api/admin/v1/subscriptions/reconcile",
+                new { subscriptionId, reason },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminPagedResultDto<AdminLicenseSummaryDto>?> ListLicensesAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/licenses?skip={skip}&take={take}");
+        Append(qs, "status", status);
+        return GetAsync<AdminPagedResultDto<AdminLicenseSummaryDto>>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<AdminLicenseSummaryDto?> GetLicenseAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminLicenseSummaryDto>($"api/admin/v1/licenses/{id:D}", cancellationToken);
+
+    public async Task RevokeLicenseAsync(Guid id, string reason, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/licenses/{id:D}/revoke", new { reason }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task SuspendLicenseAsync(Guid id, string reason, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/licenses/{id:D}/suspend", new { reason }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task ResumeLicenseAsync(Guid id, string reason, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/licenses/{id:D}/resume", new { reason }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task ReconcileLicenseAsync(Guid id, string? reason, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/licenses/{id:D}/reconcile", new { reason }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminPagedResultDto<AdminReleaseSummaryDto>?> ListReleasesAsync(
+        string? packageId,
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/releases?skip={skip}&take={take}");
+        Append(qs, "packageId", packageId);
+        Append(qs, "status", status);
+        return GetAsync<AdminPagedResultDto<AdminReleaseSummaryDto>>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<AdminReleaseSummaryDto?> UpsertReleaseAsync(
+        PublishPackageReleaseRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminReleaseSummaryDto>("api/admin/v1/releases", request, cancellationToken);
+
+    public async Task PublishReleaseAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/releases/{id:D}/publish", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task DeprecateReleaseAsync(Guid id, string? reason, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/releases/{id:D}/deprecate", new { reason }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task WithdrawReleaseAsync(Guid id, string reason, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/releases/{id:D}/withdraw", new { reason }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminPagedResultDto<AdminSupportSummaryDto>?> ListSupportAsync(
+        string? status,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/support?skip={skip}&take={take}");
+        Append(qs, "status", status);
+        return GetAsync<AdminPagedResultDto<AdminSupportSummaryDto>>(qs.ToString(), cancellationToken);
+    }
+
+    public Task<AdminSupportDetailDto?> GetSupportAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminSupportDetailDto>($"api/admin/v1/support/{id:D}", cancellationToken);
+
+    public async Task SetSupportStatusAsync(Guid id, string status, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/support/{id:D}/status", new { status }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task AssignSupportAsync(Guid id, Guid operatorId, CancellationToken cancellationToken = default) =>
+        await PostAsync<object>($"api/admin/v1/support/{id:D}/assign", new { operatorId }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<AdminPagedResultDto<AdminFeedbackSummaryDto>?> ListFeedbackAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<AdminPagedResultDto<AdminFeedbackSummaryDto>>(
+            $"api/admin/v1/feedback?skip={skip}&take={take}",
+            cancellationToken);
+
+    public Task<IReadOnlyList<AdminRatingSummaryDto>> ListRatingsAsync(CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminRatingSummaryDto>("api/admin/v1/ratings", cancellationToken);
+
+    public Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminProductSummaryDto>("api/admin/v1/products", cancellationToken);
+
+    public Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminOperationJobDto>("api/admin/v1/operations/jobs", cancellationToken);
+
+    public async Task RetryOutboxAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<object>("api/admin/v1/operations/outbox/retry", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task RetryReconciliationAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<object>("api/admin/v1/operations/reconciliation/retry", new { }, cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<IReadOnlyList<AdminInternalNoteDto>> ListNotesAsync(
+        string targetType,
+        string targetId,
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminInternalNoteDto>(
+            $"api/admin/v1/notes?targetType={Uri.EscapeDataString(targetType)}&targetId={Uri.EscapeDataString(targetId)}",
+            cancellationToken);
+
+    public Task<AdminInternalNoteDto?> AddNoteAsync(
+        string targetType,
+        string targetId,
+        string body,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminInternalNoteDto>(
+            "api/admin/v1/notes",
+            new { targetType, targetId, body },
+            cancellationToken);
+
+    public Task<AdminPagedResultDto<AdminAuditEventDto>?> QueryAuditAsync(
+        string? operatorEmail,
+        string? action,
+        string? targetType,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var qs = new StringBuilder($"api/admin/v1/audit?skip={skip}&take={take}");
+        Append(qs, "operatorEmail", operatorEmail);
+        Append(qs, "action", action);
+        Append(qs, "targetType", targetType);
+        if (fromUtc is not null)
+        {
+            qs.Append("&fromUtc=").Append(Uri.EscapeDataString(fromUtc.Value.ToString("O")));
+        }
+
+        if (toUtc is not null)
+        {
+            qs.Append("&toUtc=").Append(Uri.EscapeDataString(toUtc.Value.ToString("O")));
+        }
+
+        return GetAsync<AdminPagedResultDto<AdminAuditEventDto>>(qs.ToString(), cancellationToken);
+    }
+
+    private static void Append(StringBuilder qs, string name, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            qs.Append('&').Append(name).Append('=').Append(Uri.EscapeDataString(value));
+        }
+    }
+
+    private async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.GetAsync(path, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return default;
+        }
+
+        return await response.Content.ReadFromJsonAsync<T>(_json, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<T>> GetListAsync<T>(string path, CancellationToken cancellationToken)
+    {
+        T[]? items = await GetAsync<T[]>(path, cancellationToken).ConfigureAwait(false);
+        return items ?? [];
+    }
+
+    private async Task<T?> PostAsync<T>(string path, object body, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http
+            .PostAsJsonAsync(path, body, _json, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureSuccessAsync(response).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NoContent
+            || response.Content.Headers.ContentLength == 0)
+        {
+            return default;
+        }
+
+        string raw = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return default;
+        }
+
+        return JsonSerializer.Deserialize<T>(raw, _json);
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        string message = body;
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("error", out JsonElement error))
+            {
+                message = error.GetString() ?? body;
+            }
+        }
+        catch
+        {
+            // keep raw body
+        }
+
+        throw new AdminApiException(response.StatusCode, string.IsNullOrWhiteSpace(message) ? response.ReasonPhrase ?? "Request failed." : message);
+    }
+}

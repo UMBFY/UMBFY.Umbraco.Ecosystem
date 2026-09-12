@@ -1,0 +1,58 @@
+@inject AdminSession AdminSession
+@{
+    string currentPath = Context.Request.Path.Value ?? string.Empty;
+    string NavClass(string segment) =>
+        currentPath.StartsWith(segment, StringComparison.OrdinalIgnoreCase) ? "nav-link is-active" : "nav-link";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] | UMBFY Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/admin.css" />
+</head>
+<body class="admin-body">
+    <div class="admin-shell">
+        <aside class="admin-sidebar" aria-label="Primary">
+            <div class="sidebar-brand">
+                <a asp-page="/Dashboard/Index" class="brand-mark">UMBFY Admin</a>
+                <span class="brand-sub">Operations</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a class="@NavClass("/dashboard")" asp-page="/Dashboard/Index">Dashboard</a>
+                <a class="@NavClass("/organizations")" asp-page="/Organizations/Index">Organizations</a>
+                <a class="@NavClass("/installations")" asp-page="/Installations/Index">Installations</a>
+                <a class="@NavClass("/commerce")" asp-page="/Commerce/Subscriptions/Index">Subscriptions</a>
+                <a class="@NavClass("/licensing")" asp-page="/Licensing/Index">Licenses</a>
+                <a class="@NavClass("/releases")" asp-page="/Releases/Index">Releases</a>
+                <a class="@NavClass("/support")" asp-page="/Support/Index">Support</a>
+                <a class="@NavClass("/feedback")" asp-page="/Feedback/Index">Feedback</a>
+                <a class="@NavClass("/operations")" asp-page="/Operations/Index">Operations</a>
+                <a class="@NavClass("/audit")" asp-page="/Audit/Index">Audit</a>
+            </nav>
+            <div class="sidebar-foot">
+                <div class="operator-meta">
+                    <strong>@(AdminSession.DisplayName ?? "Operator")</strong>
+                    <span>@(AdminSession.Role ?? "—")</span>
+                </div>
+                <form method="post" asp-page="/Account/Logout">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-ghost">Log out</button>
+                </form>
+            </div>
+        </aside>
+        <main class="admin-main">
+            <header class="admin-topbar">
+                <h1 class="page-title">@ViewData["Title"]</h1>
+            </header>
+            <div class="admin-content">
+                @RenderBody()
+            </div>
+        </main>
+    </div>
+</body>
+</html>

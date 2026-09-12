@@ -25,6 +25,7 @@ public static class EcosystemInfrastructureExtensions
         services.Configure<EcosystemEmailOptions>(configuration.GetSection(EcosystemEmailOptions.SectionName));
         services.Configure<EcosystemCommerceOptions>(configuration.GetSection(EcosystemCommerceOptions.SectionName));
         services.Configure<EcosystemReleaseOptions>(configuration.GetSection(EcosystemReleaseOptions.SectionName));
+        services.Configure<EcosystemAdminOptions>(configuration.GetSection(EcosystemAdminOptions.SectionName));
 
         string connectionString = configuration.GetConnectionString("Default")
             ?? "Data Source=umbfy-ecosystem.db";
@@ -73,6 +74,22 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<ICommercialOutboxProcessor, CommercialOutboxProcessor>();
         services.AddScoped<ICommercialReconciliationService, CommercialReconciliationService>();
         services.AddHostedService<CommercialOutboxHostedService>();
+
+        services.AddSingleton<IAdminTokenService, AdminTokenService>();
+        services.AddScoped<IAdminAuditService, AdminAuditService>();
+        services.AddScoped<IAdminAuthService, AdminAuthService>();
+        services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+        services.AddScoped<IAdminInternalNoteService, AdminInternalNoteService>();
+        services.AddScoped<IAdminOrganizationQueryService, AdminOrganizationQueryService>();
+        services.AddScoped<IAdminInstallationQueryService, AdminInstallationQueryService>();
+        services.AddScoped<IAdminCommerceQueryService, AdminCommerceQueryService>();
+        services.AddScoped<IAdminLicenseOpsService, AdminLicenseOpsService>();
+        services.AddScoped<IAdminReleaseOpsService, AdminReleaseOpsService>();
+        services.AddScoped<IAdminSupportOpsService, AdminSupportOpsService>();
+        services.AddScoped<IAdminFeedbackQueryService, AdminFeedbackQueryService>();
+        services.AddScoped<IAdminCatalogQueryService, AdminCatalogQueryService>();
+        services.AddScoped<IAdminOperationsService, AdminOperationsService>();
+        services.AddScoped<IAdminSearchService, AdminSearchService>();
 
         return services;
     }

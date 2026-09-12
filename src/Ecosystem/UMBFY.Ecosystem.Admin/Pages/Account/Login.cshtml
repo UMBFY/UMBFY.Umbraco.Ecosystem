@@ -1,0 +1,38 @@
+@page "/account/login"
+@model UMBFY.Ecosystem.Admin.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "Admin sign in";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-card">
+    <h1>UMBFY Admin</h1>
+    <p class="muted">Sign in with your operator account.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="error-banner" role="alert">@Model.ErrorMessage</div>
+    }
+
+    <form method="post" class="form-grid">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <div class="form-field">
+            <label for="Input_Email">Email</label>
+            <input id="Input_Email" name="Input.Email" type="email" class="form-control" autocomplete="username" maxlength="320" value="@Model.Input.Email" />
+        </div>
+        <div class="form-field">
+            <label for="Input_Password">Password</label>
+            <input id="Input_Password" name="Input.Password" type="password" class="form-control" autocomplete="current-password" maxlength="128" />
+        </div>
+        <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+
+    @if (Model.ShowDemoCredentials)
+    {
+        <div class="demo-creds">
+            <strong>Development demo</strong>
+            <p class="muted" style="margin:0.35rem 0 0;">Email <code>ops@umbfy.local</code> · Password <code>OpsPassword12!</code> · SuperAdmin</p>
+        </div>
+    }
+</div>

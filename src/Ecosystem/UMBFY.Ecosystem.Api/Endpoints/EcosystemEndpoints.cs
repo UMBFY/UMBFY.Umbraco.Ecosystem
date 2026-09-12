@@ -39,13 +39,8 @@ public static class EcosystemEndpoints
         ecosystem.MapGet("/installations/{installationId:guid}/updates", GetEcosystemInstallationUpdatesAsync);
         ecosystem.MapPost("/releases", PublishReleaseAsync).AllowAnonymous();
 
-        app.Map("/api/admin/v1/{**catchAll}", AdminDenied);
-
         return app;
     }
-
-    private static IResult AdminDenied() =>
-        Results.Json(new { error = "Admin endpoints are not available." }, statusCode: StatusCodes.Status401Unauthorized);
 
     private static async Task<IResult> RegisterAsync(
         RegisterInstallationBody body,

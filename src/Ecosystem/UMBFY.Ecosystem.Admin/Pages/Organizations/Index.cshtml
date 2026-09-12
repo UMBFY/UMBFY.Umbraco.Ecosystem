@@ -1,0 +1,53 @@
+@page "/organizations"
+@model UMBFY.Ecosystem.Admin.Pages.Organizations.IndexModel
+@{
+    ViewData["Title"] = "Organizations";
+}
+
+<form method="get" class="toolbar">
+    <div class="form-field">
+        <label for="query">Search</label>
+        <input id="query" name="query" class="form-control" value="@Model.Query" />
+    </div>
+    <button type="submit" class="btn btn-primary">Search</button>
+</form>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.PageData is null)
+{
+    <p class="muted">No data.</p>
+}
+else
+{
+    <div class="panel">
+        <p class="muted">Showing @Model.PageData.Items.Count of @Model.PageData.Total</p>
+        <table class="data-table">
+            <thead>
+            <tr>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Members</th>
+                <th>Installations</th>
+                <th>Support</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var org in Model.PageData.Items)
+            {
+                <tr>
+                    <td>@org.Name</td>
+                    <td><span class="badge badge-muted">@org.Status</span></td>
+                    <td class="mono">@org.MemberCount</td>
+                    <td class="mono">@org.InstallationCount</td>
+                    <td class="mono">@org.OpenSupportCount</td>
+                    <td><a asp-page="./Details" asp-route-id="@org.Id">Open</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

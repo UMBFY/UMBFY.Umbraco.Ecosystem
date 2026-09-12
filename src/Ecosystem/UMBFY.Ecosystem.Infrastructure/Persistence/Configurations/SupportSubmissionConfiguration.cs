@@ -17,6 +17,9 @@ public sealed class SupportSubmissionConfiguration : IEntityTypeConfiguration<Su
         builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.Severity).HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+        builder.Property(x => x.AssignedOperatorId);
+        builder.Property(x => x.AssignedUtc);
+        builder.HasIndex(x => x.AssignedOperatorId);
         builder.HasIndex(x => new { x.InstallationId, x.ClientSubmissionId }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.ClientSubmissionId });
         builder.HasOne(x => x.Installation)

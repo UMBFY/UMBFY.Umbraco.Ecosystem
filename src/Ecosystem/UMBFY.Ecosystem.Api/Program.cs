@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using UMBFY.Ecosystem.Api.Auth;
 using UMBFY.Ecosystem.Api.Endpoints;
 using UMBFY.Ecosystem.Application.Security;
+using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.DependencyInjection;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using Microsoft.Extensions.Options;
@@ -67,6 +68,22 @@ builder.Services.AddRateLimiter(options =>
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
             });
     });
+
+    options.AddPolicy("admin-auth", httpContext =>
+    {
+        string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        string path = httpContext.Request.Path.Value?.ToLowerInvariant() ?? "/";
+        string key = $"admin:{path}:{ip}";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            key,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 15,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            });
+    });
 });
 builder.Services.AddHealthChecks()
     .AddCheck<EcosystemDbHealthCheck>("db");
@@ -94,8 +111,53 @@ if (string.IsNullOrWhiteSpace(signingKey) || signingKey.Length < 32)
     portalOptions.JwtSigningKey = signingKey;
 }
 
+EcosystemAdminOptions adminOptions = builder.Configuration
+    .GetSection(EcosystemAdminOptions.SectionName)
+    .Get<EcosystemAdminOptions>() ?? new EcosystemAdminOptions();
+
+if (builder.Environment.IsProduction()
+    && (string.IsNullOrWhiteSpace(adminOptions.JwtSigningKey) || adminOptions.JwtSigningKey.Length < 32))
+{
+    throw new InvalidOperationException(
+        "Ecosystem:Admin:JwtSigningKey must be configured with at least 32 characters in Production.");
+}
+
+string adminSigningKey = adminOptions.JwtSigningKey;
+if (string.IsNullOrWhiteSpace(adminSigningKey) || adminSigningKey.Length < 32)
+{
+    if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Test"))
+    {
+        throw new InvalidOperationException("Ecosystem:Admin:JwtSigningKey is required.");
+    }
+
+    adminSigningKey = "dev-only-umbfy-admin-signing-key-32b!!";
+    adminOptions.JwtSigningKey = adminSigningKey;
+}
+
 builder.Services
-    .AddAuthentication()
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = "SmartBearer";
+        options.DefaultChallengeScheme = "SmartBearer";
+    })
+    .AddPolicyScheme("SmartBearer", "SmartBearer", options =>
+    {
+        options.ForwardDefaultSelector = context =>
+        {
+            string path = context.Request.Path.Value ?? string.Empty;
+            if (path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdminAuthDefaults.Scheme;
+            }
+
+            if (path.StartsWith("/api/portal/", StringComparison.OrdinalIgnoreCase))
+            {
+                return PortalAuthDefaults.Scheme;
+            }
+
+            return PortalAuthDefaults.Scheme;
+        };
+    })
     .AddJwtBearer(PortalAuthDefaults.Scheme, options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -111,6 +173,22 @@ builder.Services
             NameClaimType = PortalTokenService.UserIdClaimType,
             ClockSkew = TimeSpan.FromMinutes(1),
         };
+    })
+    .AddJwtBearer(AdminAuthDefaults.Scheme, options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateIssuerSigningKey = true,
+            ValidateLifetime = true,
+            RequireSignedTokens = true,
+            ValidIssuer = adminOptions.JwtIssuer,
+            ValidAudience = adminOptions.JwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(adminSigningKey)),
+            NameClaimType = AdminTokenService.OperatorIdClaimType,
+            ClockSkew = TimeSpan.FromMinutes(1),
+        };
     });
 builder.Services.AddAuthorization(options =>
 {
@@ -119,6 +197,31 @@ builder.Services.AddAuthorization(options =>
         policy.AddAuthenticationSchemes(PortalAuthDefaults.Scheme);
         policy.RequireAuthenticatedUser();
     });
+
+    options.AddPolicy(AdminAuthDefaults.AdminRead, policy =>
+        AdminAuthDefaults.RequireMinimumRole(policy, OperatorRole.ReadOnly));
+
+    options.AddPolicy(AdminAuthDefaults.AdminSupport, policy =>
+        AdminAuthDefaults.RequireMinimumRole(policy, OperatorRole.Support));
+
+    options.AddPolicy(AdminAuthDefaults.AdminFinance, policy =>
+        AdminAuthDefaults.RequireAnyRole(
+            policy,
+            OperatorRole.Finance,
+            OperatorRole.Operations,
+            OperatorRole.SuperAdmin));
+
+    options.AddPolicy(AdminAuthDefaults.AdminReleaseManager, policy =>
+        AdminAuthDefaults.RequireAnyRole(
+            policy,
+            OperatorRole.ReleaseManager,
+            OperatorRole.SuperAdmin));
+
+    options.AddPolicy(AdminAuthDefaults.AdminOperations, policy =>
+        AdminAuthDefaults.RequireMinimumRole(policy, OperatorRole.Operations));
+
+    options.AddPolicy(AdminAuthDefaults.AdminSuperAdmin, policy =>
+        AdminAuthDefaults.RequireMinimumRole(policy, OperatorRole.SuperAdmin));
 });
 
 WebApplication app = builder.Build();
@@ -167,12 +270,27 @@ using (IServiceScope scope = app.Services.CreateScope())
             .SeedAsync(db, hasher, loggerFactory.CreateLogger("PortalDemoSeeder"))
             .ConfigureAwait(false);
     }
+
+    EcosystemAdminOptions runtimeAdmin = scope.ServiceProvider
+        .GetRequiredService<IOptions<EcosystemAdminOptions>>().Value;
+    bool allowAdminSeed = app.Environment.IsDevelopment()
+        && runtimeAdmin.EnableDemoOperatorSeed
+        && !app.Environment.IsProduction();
+    if (allowAdminSeed)
+    {
+        ICredentialHasher hasher = scope.ServiceProvider.GetRequiredService<ICredentialHasher>();
+        ILoggerFactory loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
+        await AdminOperatorSeeder
+            .SeedAsync(db, hasher, loggerFactory.CreateLogger("AdminOperatorSeeder"))
+            .ConfigureAwait(false);
+    }
 }
 
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<PortalSecurityStampMiddleware>();
+app.UseMiddleware<AdminSecurityStampMiddleware>();
 app.UseMiddleware<InstallationAuthMiddleware>();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
@@ -182,6 +300,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 });
 app.MapEcosystemEndpoints();
 app.MapPortalEndpoints();
+app.MapAdminEndpoints();
 
 await app.RunAsync().ConfigureAwait(false);
 

@@ -1,0 +1,767 @@
+using System.Security.Claims;
+using UMBFY.Ecosystem.Api.Auth;
+using UMBFY.Ecosystem.Application.Abstractions;
+using UMBFY.Ecosystem.Application.Contracts;
+namespace UMBFY.Ecosystem.Api.Endpoints;
+
+public static class AdminEndpoints
+{
+    public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder admin = app.MapGroup("/api/admin/v1").RequireRateLimiting("api");
+
+        RouteGroupBuilder auth = admin.MapGroup("/auth").RequireRateLimiting("admin-auth");
+        auth.MapPost("/login", LoginAsync);
+        auth.MapPost("/refresh", RefreshAsync);
+        auth.MapPost("/logout", LogoutAsync).RequireAuthorization(AdminAuthDefaults.AdminRead);
+        auth.MapGet("/me", MeAsync).RequireAuthorization(AdminAuthDefaults.AdminRead);
+
+        RouteGroupBuilder read = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminRead);
+        read.MapGet("/dashboard", GetDashboardAsync);
+        read.MapGet("/search", SearchAsync);
+        read.MapGet("/organizations", ListOrganizationsAsync);
+        read.MapGet("/organizations/{id:guid}", GetOrganizationAsync);
+        read.MapGet("/installations", ListInstallationsAsync);
+        read.MapGet("/installations/{id:guid}", GetInstallationAsync);
+        read.MapGet("/subscriptions", ListSubscriptionsAsync);
+        read.MapGet("/subscriptions/{id:guid}", GetSubscriptionAsync);
+        read.MapGet("/licenses", ListLicensesAsync);
+        read.MapGet("/licenses/{id:guid}", GetLicenseAsync);
+        read.MapGet("/releases", ListReleasesAsync);
+        read.MapGet("/support", ListSupportAsync);
+        read.MapGet("/support/{id:guid}", GetSupportAsync);
+        read.MapGet("/feedback", ListFeedbackAsync);
+        read.MapGet("/ratings", ListRatingsAsync);
+        read.MapGet("/products", ListProductsAsync);
+        read.MapGet("/operations/jobs", ListJobsAsync);
+        read.MapGet("/notes", ListNotesAsync);
+        read.MapGet("/audit", QueryAuditAsync);
+
+        RouteGroupBuilder support = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminSupport);
+        support.MapPost("/support/{id:guid}/status", SetSupportStatusAsync);
+        support.MapPost("/support/{id:guid}/assign", AssignSupportAsync);
+        support.MapPost("/notes", AddNoteAsync);
+
+        RouteGroupBuilder finance = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminFinance);
+        finance.MapPost("/subscriptions/reconcile", ReconcileSubscriptionsAsync);
+        finance.MapPost("/licenses/{id:guid}/reconcile", ReconcileLicenseAsync);
+
+        RouteGroupBuilder licenseOps = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminOperations);
+        licenseOps.MapPost("/licenses/{id:guid}/revoke", RevokeLicenseAsync);
+        licenseOps.MapPost("/licenses/{id:guid}/suspend", SuspendLicenseAsync);
+        licenseOps.MapPost("/licenses/{id:guid}/resume", ResumeLicenseAsync);
+        licenseOps.MapPost("/operations/outbox/retry", RetryOutboxAsync);
+        licenseOps.MapPost("/operations/reconciliation/retry", RetryReconciliationAsync);
+
+        RouteGroupBuilder releases = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminReleaseManager);
+        releases.MapPost("/releases", UpsertReleaseAsync);
+        releases.MapPost("/releases/{id:guid}/publish", PublishReleaseAsync);
+        releases.MapPost("/releases/{id:guid}/deprecate", DeprecateReleaseAsync);
+        releases.MapPost("/releases/{id:guid}/withdraw", WithdrawReleaseAsync);
+
+        return app;
+    }
+
+    private static async Task<IResult> LoginAsync(
+        HttpContext httpContext,
+        AdminLoginBody body,
+        IAdminAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrWhiteSpace(body.Password))
+        {
+            return Results.BadRequest(new { error = "email and password are required." });
+        }
+
+        AdminAuthResponseDto? result = await auth
+            .LoginAsync(
+                body.Email,
+                body.Password,
+                httpContext.Connection.RemoteIpAddress?.ToString(),
+                httpContext.Request.Headers.UserAgent.ToString(),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return result is null
+            ? Results.Json(new { error = "Invalid email or password." }, statusCode: StatusCodes.Status401Unauthorized)
+            : Results.Ok(result);
+    }
+
+    private static async Task<IResult> RefreshAsync(
+        AdminRefreshBody body,
+        IAdminAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.RefreshToken))
+        {
+            return Results.BadRequest(new { error = "refreshToken is required." });
+        }
+
+        AdminAuthResponseDto? result = await auth
+            .RefreshAsync(body.RefreshToken, cancellationToken)
+            .ConfigureAwait(false);
+
+        return result is null
+            ? Results.Json(new { error = "Invalid or expired refresh token." }, statusCode: StatusCodes.Status401Unauthorized)
+            : Results.Ok(result);
+    }
+
+    private static async Task<IResult> LogoutAsync(
+        HttpContext httpContext,
+        AdminSessionBody body,
+        IAdminAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetAdminOperatorId(out Guid operatorId))
+        {
+            return Results.Unauthorized();
+        }
+
+        Guid sessionId = body.SessionId != Guid.Empty ? body.SessionId : body.CurrentSessionId;
+        if (sessionId != Guid.Empty)
+        {
+            await auth.LogoutAsync(sessionId, operatorId, cancellationToken).ConfigureAwait(false);
+        }
+
+        return Results.Ok(new { loggedOut = true });
+    }
+
+    private static async Task<IResult> MeAsync(
+        HttpContext httpContext,
+        IAdminAuthService auth,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetAdminOperatorId(out Guid operatorId))
+        {
+            return Results.Unauthorized();
+        }
+
+        AdminOperatorDto? me = await auth.GetMeAsync(operatorId, cancellationToken).ConfigureAwait(false);
+        return me is null ? Results.Unauthorized() : Results.Ok(me);
+    }
+
+    private static async Task<IResult> GetDashboardAsync(
+        IAdminDashboardService dashboard,
+        CancellationToken cancellationToken)
+    {
+        AdminDashboardDto dto = await dashboard.GetAsync(cancellationToken).ConfigureAwait(false);
+        return Results.Ok(dto);
+    }
+
+    private static async Task<IResult> SearchAsync(
+        string? q,
+        IAdminSearchService search,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(q))
+        {
+            return Results.Ok(Array.Empty<AdminSearchResultDto>());
+        }
+
+        IReadOnlyList<AdminSearchResultDto> results = await search
+            .SearchAsync(q, 20, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(results);
+    }
+
+    private static async Task<IResult> ListOrganizationsAsync(
+        string? query,
+        int? skip,
+        int? take,
+        IAdminOrganizationQueryService orgs,
+        CancellationToken cancellationToken)
+    {
+        AdminPagedResultDto<AdminOrganizationSummaryDto> page = await orgs
+            .SearchAsync(query, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static async Task<IResult> GetOrganizationAsync(
+        Guid id,
+        IAdminOrganizationQueryService orgs,
+        CancellationToken cancellationToken)
+    {
+        AdminOrganizationDetailDto? dto = await orgs.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
+    }
+
+    private static async Task<IResult> ListInstallationsAsync(
+        string? health,
+        string? environment,
+        string? query,
+        int? skip,
+        int? take,
+        IAdminInstallationQueryService installations,
+        CancellationToken cancellationToken)
+    {
+        AdminPagedResultDto<AdminInstallationSummaryDto> page = await installations
+            .ListAsync(health, environment, query, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static async Task<IResult> GetInstallationAsync(
+        Guid id,
+        IAdminInstallationQueryService installations,
+        CancellationToken cancellationToken)
+    {
+        AdminInstallationDetailDto? dto = await installations.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
+    }
+
+    private static async Task<IResult> ListSubscriptionsAsync(
+        string? status,
+        int? skip,
+        int? take,
+        IAdminCommerceQueryService commerce,
+        CancellationToken cancellationToken)
+    {
+        AdminPagedResultDto<AdminSubscriptionSummaryDto> page = await commerce
+            .ListSubscriptionsAsync(status, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static async Task<IResult> GetSubscriptionAsync(
+        Guid id,
+        IAdminCommerceQueryService commerce,
+        CancellationToken cancellationToken)
+    {
+        AdminSubscriptionSummaryDto? dto = await commerce
+            .GetSubscriptionAsync(id, cancellationToken)
+            .ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
+    }
+
+    private static async Task<IResult> ReconcileSubscriptionsAsync(
+        HttpContext httpContext,
+        AdminReconcileBody body,
+        IAdminCommerceQueryService commerce,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await commerce
+            .RetryReconciliationAsync(operatorId, email, body.SubscriptionId, body.Reason, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(new { reconciled = true });
+    }
+
+    private static async Task<IResult> ListLicensesAsync(
+        string? status,
+        int? skip,
+        int? take,
+        IAdminLicenseOpsService licenses,
+        CancellationToken cancellationToken)
+    {
+        AdminPagedResultDto<AdminLicenseSummaryDto> page = await licenses
+            .ListAsync(status, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static async Task<IResult> GetLicenseAsync(
+        Guid id,
+        IAdminLicenseOpsService licenses,
+        CancellationToken cancellationToken)
+    {
+        AdminLicenseSummaryDto? dto = await licenses.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
+    }
+
+    private static async Task<IResult> RevokeLicenseAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminReasonBody body,
+        IAdminLicenseOpsService licenses,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Reason))
+        {
+            return Results.BadRequest(new { error = "reason is required." });
+        }
+
+        try
+        {
+            await licenses.RevokeAsync(operatorId, email, id, body.Reason, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { revoked = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> SuspendLicenseAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminReasonBody body,
+        IAdminLicenseOpsService licenses,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Reason))
+        {
+            return Results.BadRequest(new { error = "reason is required." });
+        }
+
+        try
+        {
+            await licenses.SuspendAsync(operatorId, email, id, body.Reason, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { suspended = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ResumeLicenseAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminReasonBody body,
+        IAdminLicenseOpsService licenses,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Reason))
+        {
+            return Results.BadRequest(new { error = "reason is required." });
+        }
+
+        try
+        {
+            await licenses.ResumeAsync(operatorId, email, id, body.Reason, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { resumed = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ReconcileLicenseAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminReasonBody body,
+        IAdminLicenseOpsService licenses,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await licenses.ReconcileAsync(operatorId, email, id, body.Reason, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { reconciled = true });
+    }
+
+    private static async Task<IResult> ListReleasesAsync(
+        string? packageId,
+        string? status,
+        int? skip,
+        int? take,
+        IAdminReleaseOpsService releases,
+        CancellationToken cancellationToken)
+    {
+        AdminPagedResultDto<AdminReleaseSummaryDto> page = await releases
+            .ListAsync(packageId, status, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static async Task<IResult> UpsertReleaseAsync(
+        HttpContext httpContext,
+        PublishPackageReleaseRequest body,
+        IAdminReleaseOpsService releases,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminReleaseSummaryDto dto = await releases
+                .UpsertDraftOrPublishAsync(operatorId, email, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(dto);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> PublishReleaseAsync(
+        Guid id,
+        HttpContext httpContext,
+        IAdminReleaseOpsService releases,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await releases.PublishAsync(operatorId, email, id, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { published = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> DeprecateReleaseAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminReasonBody body,
+        IAdminReleaseOpsService releases,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await releases.DeprecateAsync(operatorId, email, id, body.Reason, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { deprecated = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> WithdrawReleaseAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminReasonBody body,
+        IAdminReleaseOpsService releases,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Reason))
+        {
+            return Results.BadRequest(new { error = "reason is required." });
+        }
+
+        try
+        {
+            await releases.WithdrawAsync(operatorId, email, id, body.Reason, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { withdrawn = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListSupportAsync(
+        string? status,
+        int? skip,
+        int? take,
+        IAdminSupportOpsService support,
+        CancellationToken cancellationToken)
+    {
+        AdminPagedResultDto<AdminSupportSummaryDto> page = await support
+            .ListAsync(status, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static async Task<IResult> GetSupportAsync(
+        Guid id,
+        IAdminSupportOpsService support,
+        CancellationToken cancellationToken)
+    {
+        AdminSupportDetailDto? dto = await support.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
+    }
+
+    private static async Task<IResult> SetSupportStatusAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminStatusBody body,
+        IAdminSupportOpsService support,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Status))
+        {
+            return Results.BadRequest(new { error = "status is required." });
+        }
+
+        try
+        {
+            await support.SetStatusAsync(operatorId, email, id, body.Status, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { updated = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> AssignSupportAsync(
+        Guid id,
+        HttpContext httpContext,
+        AdminAssignBody body,
+        IAdminSupportOpsService support,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (body.OperatorId == Guid.Empty)
+        {
+            return Results.BadRequest(new { error = "operatorId is required." });
+        }
+
+        try
+        {
+            await support.AssignAsync(operatorId, email, id, body.OperatorId, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new { assigned = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> ListFeedbackAsync(
+        int? skip,
+        int? take,
+        IAdminFeedbackQueryService feedback,
+        CancellationToken cancellationToken)
+    {
+        AdminPagedResultDto<AdminFeedbackSummaryDto> page = await feedback
+            .ListAsync(ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static async Task<IResult> ListRatingsAsync(
+        IAdminFeedbackQueryService feedback,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminRatingSummaryDto> ratings = await feedback
+            .RatingsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(ratings);
+    }
+
+    private static async Task<IResult> ListProductsAsync(
+        IAdminCatalogQueryService catalog,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminProductSummaryDto> products = await catalog
+            .ListProductsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(products);
+    }
+
+    private static async Task<IResult> ListJobsAsync(
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminOperationJobDto> jobs = await operations
+            .ListJobsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(jobs);
+    }
+
+    private static async Task<IResult> RetryOutboxAsync(
+        HttpContext httpContext,
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await operations.RetryOutboxAsync(operatorId, email, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { retried = true });
+    }
+
+    private static async Task<IResult> RetryReconciliationAsync(
+        HttpContext httpContext,
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await operations.RetryReconciliationAsync(operatorId, email, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { retried = true });
+    }
+
+    private static async Task<IResult> ListNotesAsync(
+        string? targetType,
+        string? targetId,
+        IAdminInternalNoteService notes,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(targetType) || string.IsNullOrWhiteSpace(targetId))
+        {
+            return Results.BadRequest(new { error = "targetType and targetId are required." });
+        }
+
+        IReadOnlyList<AdminInternalNoteDto> list = await notes
+            .ListAsync(targetType, targetId, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(list);
+    }
+
+    private static async Task<IResult> AddNoteAsync(
+        HttpContext httpContext,
+        AdminNoteBody body,
+        IAdminInternalNoteService notes,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.TargetType)
+            || string.IsNullOrWhiteSpace(body.TargetId)
+            || string.IsNullOrWhiteSpace(body.Body))
+        {
+            return Results.BadRequest(new { error = "targetType, targetId, and body are required." });
+        }
+
+        AdminInternalNoteDto note = await notes
+            .AddAsync(operatorId, email, body.TargetType, body.TargetId, body.Body, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(note);
+    }
+
+    private static async Task<IResult> QueryAuditAsync(
+        string? operatorEmail,
+        string? action,
+        string? targetType,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int? skip,
+        int? take,
+        IAdminAuditService audit,
+        CancellationToken cancellationToken)
+    {
+        AdminPagedResultDto<AdminAuditEventDto> page = await audit
+            .QueryAsync(operatorEmail, action, targetType, fromUtc, toUtc, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static bool TryGetOperator(HttpContext httpContext, out Guid operatorId, out string email)
+    {
+        email = httpContext.GetAdminOperatorEmail() ?? string.Empty;
+        if (!httpContext.TryGetAdminOperatorId(out operatorId) || string.IsNullOrWhiteSpace(email))
+        {
+            // Fall back to role claim email if missing — still require operator id.
+            if (operatorId != Guid.Empty && string.IsNullOrWhiteSpace(email))
+            {
+                email = httpContext.User.FindFirstValue(ClaimTypes.Email)
+                    ?? httpContext.User.Identity?.Name
+                    ?? string.Empty;
+            }
+        }
+
+        return operatorId != Guid.Empty && !string.IsNullOrWhiteSpace(email);
+    }
+
+    private static int ClampSkip(int? skip) => Math.Max(0, skip ?? 0);
+
+    private static int ClampTake(int? take) => Math.Clamp(take ?? 50, 1, 200);
+
+    private sealed class AdminLoginBody
+    {
+        public string? Email { get; set; }
+
+        public string? Password { get; set; }
+    }
+
+    private sealed class AdminRefreshBody
+    {
+        public string? RefreshToken { get; set; }
+    }
+
+    private sealed class AdminSessionBody
+    {
+        public Guid SessionId { get; set; }
+
+        public Guid CurrentSessionId { get; set; }
+    }
+
+    private sealed class AdminReasonBody
+    {
+        public string? Reason { get; set; }
+    }
+
+    private sealed class AdminReconcileBody
+    {
+        public Guid? SubscriptionId { get; set; }
+
+        public string? Reason { get; set; }
+    }
+
+    private sealed class AdminStatusBody
+    {
+        public string? Status { get; set; }
+    }
+
+    private sealed class AdminAssignBody
+    {
+        public Guid OperatorId { get; set; }
+    }
+
+    private sealed class AdminNoteBody
+    {
+        public string? TargetType { get; set; }
+
+        public string? TargetId { get; set; }
+
+        public string? Body { get; set; }
+    }
+}
