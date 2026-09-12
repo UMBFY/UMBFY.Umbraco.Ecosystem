@@ -27,15 +27,14 @@ public sealed class DunningService : IDunningService
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        DunningCase? dunning = (await _db.DunningCases
-                .Where(x => x.SubscriptionId == subscriptionId
-                    && x.Status != DunningCaseStatus.Recovered
-                    && x.Status != DunningCaseStatus.Closed
-                    && x.Status != DunningCaseStatus.Exhausted)
-                .ToListAsync(cancellationToken)
-                .ConfigureAwait(false))
+        DunningCase? dunning = await _db.DunningCases
+            .Where(x => x.SubscriptionId == subscriptionId
+                && x.Status != DunningCaseStatus.Recovered
+                && x.Status != DunningCaseStatus.Closed
+                && x.Status != DunningCaseStatus.Exhausted)
             .OrderByDescending(x => x.CreatedUtc)
-            .FirstOrDefault();
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         int graceDays = Math.Max(1, _options.PastDueGraceDays);
 
