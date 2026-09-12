@@ -404,18 +404,40 @@ public sealed class PortalApiClient : IPortalApiClient
         Guid assignmentId,
         CancellationToken cancellationToken = default)
     {
-        using HttpResponseMessage response = await _http
-            .DeleteAsync(
-                $"api/portal/v1/organizations/{organizationId:D}/entitlements/{entitlementId:D}/assignments/{assignmentId:D}",
-                cancellationToken)
-            .ConfigureAwait(false);
-        await ReadAsync<object>(response, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using HttpResponseMessage response = await _http
+                .DeleteAsync(
+                    $"api/portal/v1/organizations/{organizationId:D}/entitlements/{entitlementId:D}/assignments/{assignmentId:D}",
+                    cancellationToken)
+                .ConfigureAwait(false);
+            await ReadAsync<object>(response, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw CreateUnavailableException(ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw CreateUnavailableException(ex);
+        }
     }
 
     private async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.GetAsync(path, cancellationToken).ConfigureAwait(false);
-        return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using HttpResponseMessage response = await _http.GetAsync(path, cancellationToken).ConfigureAwait(false);
+            return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw CreateUnavailableException(ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw CreateUnavailableException(ex);
+        }
     }
 
     private async Task<IReadOnlyList<T>> GetListAsync<T>(string path, CancellationToken cancellationToken)
@@ -426,11 +448,28 @@ public sealed class PortalApiClient : IPortalApiClient
 
     private async Task<T?> PostAsync<T>(string path, object body, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http
-            .PostAsJsonAsync(path, body, _json, cancellationToken)
-            .ConfigureAwait(false);
-        return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using HttpResponseMessage response = await _http
+                .PostAsJsonAsync(path, body, _json, cancellationToken)
+                .ConfigureAwait(false);
+            return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw CreateUnavailableException(ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw CreateUnavailableException(ex);
+        }
     }
+
+    private static PortalApiException CreateUnavailableException(Exception _) =>
+        new(
+            HttpStatusCode.ServiceUnavailable,
+            "The UMBFY Ecosystem API is unavailable. Start UMBFY.Ecosystem.Api (http://localhost:5088) and try again.",
+            "api_unavailable");
 
     private async Task<T?> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
