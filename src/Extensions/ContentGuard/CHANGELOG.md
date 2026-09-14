@@ -1,5 +1,16 @@
 # Changelog
 
+
+## Unreleased
+
+### Added
+- Universal property reference provider architecture (contracts, registry, resolver, generic JSON/UDI fallback).
+- Public `AddContentGuardReferenceProvider<T>()` registration for custom/third-party editors.
+- Developer docs: `docs/CUSTOM-PROPERTY-EDITOR-REFERENCES.md`.
+
+### Fixed
+- Multi URL Picker `unique: null` / wrong JSON token kinds no longer throw during dependency rebuild.
+
 All notable changes to UMBFY Content Guard will be documented in this file.
 
 ## [1.0.0] — 2026-09-05
