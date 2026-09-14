@@ -70,6 +70,9 @@ public sealed class MultiUrlPickerScanner : IContentDependencyScanner
         try
         {
             using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                return;
+
             foreach (var item in doc.RootElement.EnumerateArray())
                 TryAddLink(item, results);
         }
@@ -84,10 +87,14 @@ public sealed class MultiUrlPickerScanner : IContentDependencyScanner
         try
         {
             using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return;
+
             TryAddLink(doc.RootElement, results);
         }
         catch (JsonException)
         {
+            // Malformed Multi URL Picker values must not fabricate edges.
         }
     }
 
@@ -226,19 +233,26 @@ public sealed class MultiUrlPickerScanner : IContentDependencyScanner
         return false;
     }
 
+    /// <summary>
+    /// Reads a GUID identity field from persisted Multi URL Picker JSON.
+    /// Persisted CMS data is untrusted: missing/null/wrong-type/invalid values return false
+    /// and must never throw (<see cref="JsonElement.TryGetGuid"/> throws on <see cref="JsonValueKind.Null"/>).
+    /// </summary>
     private static bool TryGetGuidProperty(JsonElement element, string name, out Guid key)
     {
         key = Guid.Empty;
-        if (!element.TryGetProperty(name, out var prop))
+
+        if (element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(name, out var prop)
+            || prop.ValueKind != JsonValueKind.String)
+        {
             return false;
+        }
 
-        if (prop.ValueKind == JsonValueKind.String && Guid.TryParse(prop.GetString(), out key) && key != Guid.Empty)
-            return true;
-
-        if (prop.TryGetGuid(out key) && key != Guid.Empty)
-            return true;
-
-        return false;
+        var value = prop.GetString();
+        return !string.IsNullOrWhiteSpace(value)
+            && Guid.TryParse(value, out key)
+            && key != Guid.Empty;
     }
 
     private static bool IsMediaType(string? type) =>
