@@ -5,6 +5,8 @@ using UMBFY.Umbraco.ContentGuard.Dependencies.Engine;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Notifications;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Persistence;
+using UMBFY.Umbraco.ContentGuard.Dependencies.References;
+using UMBFY.Umbraco.ContentGuard.Dependencies.References.Providers;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Findings;
@@ -52,6 +54,15 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IContentDependencyScanner, BlockListScanner>();
         builder.Services.AddSingleton<IContentDependencyScanner, BlockGridScanner>();
         builder.Services.AddSingleton<IContentDependencyScanner, RichTextScanner>();
+        builder.Services.AddOptions<ContentGuardReferenceOptions>()
+            .Bind(builder.Config.GetSection(ContentGuardReferenceOptions.SectionName));
+        builder.Services.AddSingleton<IReferenceTargetCatalog, UmbracoReferenceTargetCatalog>();
+        builder.Services.AddSingleton<IContentGuardReferenceResolver, ContentGuardReferenceResolver>();
+        builder.Services.AddSingleton<IContentGuardReferenceProvider, BuiltInScannerReferenceProvider>();
+        builder.Services.AddSingleton<IContentGuardReferenceProvider, GenericJsonReferenceProvider>();
+        builder.Services.AddSingleton<IContentGuardReferenceProvider, GenericStringReferenceProvider>();
+        builder.Services.AddSingleton<IContentGuardReferenceProviderRegistry, ContentGuardReferenceProviderRegistry>();
+        builder.Services.AddSingleton<IContentGuardReferencePipeline, ContentGuardReferencePipeline>();
         builder.Services.AddSingleton<IDependencyEngine, DependencyEngine>();
 
         builder.Services.AddSingleton<IDependencyIndexStore, NPocoDependencyIndexStore>();

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
+using UMBFY.Umbraco.ContentGuard.Dependencies.References;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Scanners;
 using Umbraco.Cms.Core.Models;
 
@@ -11,17 +12,20 @@ public sealed class DependencyEngine : IDependencyEngine
     private readonly IElementPropertySchema _elementPropertySchema;
     private readonly ILogger<DependencyEngine> _logger;
     private readonly TraversalLimits _limits;
+    private readonly IContentGuardReferencePipeline? _referencePipeline;
 
     public DependencyEngine(
         IEnumerable<IContentDependencyScanner> scanners,
         IElementPropertySchema elementPropertySchema,
         ILogger<DependencyEngine> logger,
-        TraversalLimits? limits = null)
+        TraversalLimits? limits = null,
+        IContentGuardReferencePipeline? referencePipeline = null)
     {
         _scanners = scanners.ToList();
         _elementPropertySchema = elementPropertySchema;
         _logger = logger;
         _limits = limits ?? new TraversalLimits();
+        _referencePipeline = referencePipeline;
     }
 
     public DependencyResult AnalyzeContent(IContent content) =>
@@ -74,6 +78,50 @@ public sealed class DependencyEngine : IDependencyEngine
 
     private void ScanProperty(PropertyScanContext context, TraversalState state, int depth)
     {
+        // Custom Complete providers (priority >= 1000) may fully own a property editor.
+        if (_referencePipeline is not null)
+        {
+            try
+            {
+                var exclusive = _referencePipeline.TryExtractExclusive(context);
+                if (exclusive is not null)
+                {
+                    foreach (var dep in exclusive)
+                    {
+                        if (!state.TryAdd(dep))
+                            return;
+                    }
+
+                    // Nested scanners may still apply when a custom provider completes a wrapper editor.
+                    foreach (var scanner in _scanners)
+                    {
+                        if (scanner is INestedContentScanner nestedScanner
+                            && scanner.CanScan(context.PropertyEditorAlias)
+                            && depth < _limits.MaxDepth)
+                        {
+                            var elements = nestedScanner.ExtractElements(context);
+                            TraverseNestedElements(context.ContentKey, elements, context.Culture, state, depth + 1);
+                        }
+                    }
+
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Content Guard reference pipeline exclusive extract failed on property {PropertyAlias}",
+                    context.PropertyAlias);
+                state.AddDiagnostic(new ScannerDiagnostic(
+                    "UMBFY.ContentGuard.ReferencePipeline",
+                    context.PropertyAlias,
+                    $"Reference pipeline failed: {ex.Message}",
+                    DiagnosticSeverity.Error));
+            }
+        }
+
+        var handledByScanner = false;
         foreach (var scanner in _scanners)
         {
             if (state.Truncated)
@@ -81,6 +129,8 @@ public sealed class DependencyEngine : IDependencyEngine
 
             if (!scanner.CanScan(context.PropertyEditorAlias))
                 continue;
+
+            handledByScanner = true;
 
             try
             {
@@ -109,6 +159,31 @@ public sealed class DependencyEngine : IDependencyEngine
                     scanner.Alias,
                     context.PropertyAlias,
                     $"Scanner failed: {ex.Message}",
+                    DiagnosticSeverity.Error));
+            }
+        }
+
+        // Unknown/custom editors: generic/string providers discover recognizable Umbraco references.
+        if (!handledByScanner && _referencePipeline is not null)
+        {
+            try
+            {
+                foreach (var dep in _referencePipeline.ExtractFallback(context))
+                {
+                    if (!state.TryAdd(dep))
+                        return;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Content Guard reference pipeline fallback failed on property {PropertyAlias}",
+                    context.PropertyAlias);
+                state.AddDiagnostic(new ScannerDiagnostic(
+                    "UMBFY.ContentGuard.ReferencePipeline",
+                    context.PropertyAlias,
+                    $"Reference fallback failed: {ex.Message}",
                     DiagnosticSeverity.Error));
             }
         }
