@@ -40,7 +40,11 @@ public sealed class UniversalReferenceProviderTests
         var registry = new ContentGuardReferenceProviderRegistry(
             providers,
             NullLogger<ContentGuardReferenceProviderRegistry>.Instance);
-        var resolver = new ContentGuardReferenceResolver(new PassthroughReferenceTargetCatalog());
+        // Verifying catalog: generic GUID heuristics require live kind checks.
+        var catalog = new HashSetCatalog(
+            content: [ContentA, ContentB],
+            media: [MediaA]);
+        var resolver = new ContentGuardReferenceResolver(catalog);
         var pipeline = new ContentGuardReferencePipeline(registry, resolver);
 
         return new DependencyEngine(
@@ -165,6 +169,21 @@ public sealed class UniversalReferenceProviderTests
         Assert.Equal(2, result.Dependencies.Length);
         Assert.Contains(result.Dependencies, d => d.Target.Key == ContentA);
         Assert.Contains(result.Dependencies, d => d.Target.Key == ContentB);
+    }
+
+    private sealed class HashSetCatalog : IReferenceTargetCatalog
+    {
+        private readonly HashSet<Guid> _content;
+        private readonly HashSet<Guid> _media;
+
+        public HashSetCatalog(IEnumerable<Guid> content, IEnumerable<Guid> media)
+        {
+            _content = content.ToHashSet();
+            _media = media.ToHashSet();
+        }
+
+        public bool ContentExists(Guid key) => _content.Contains(key);
+        public bool MediaExists(Guid key) => _media.Contains(key);
     }
 
     private sealed class ProductPickerReferenceProvider : IContentGuardReferenceProvider

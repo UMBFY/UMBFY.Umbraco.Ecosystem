@@ -54,15 +54,16 @@ public sealed class GenericJsonReferenceProvider : IContentGuardReferenceProvide
     public ReferenceProviderResult Extract(PropertyReferenceContext context)
     {
         var walk = StructuredJsonWalker.Walk(context.RawValue, _options);
-        if (walk.Nodes.Count == 0)
-            return ReferenceProviderResult.NotHandled;
-
+        var candidateLimitHit = false;
         var candidates = new List<ReferenceCandidate>();
 
         foreach (var node in walk.Nodes)
         {
             if (candidates.Count >= _options.MaxCandidates)
+            {
+                candidateLimitHit = true;
                 break;
+            }
 
             if (node.ValueKind != JsonValueKind.String)
                 continue;
@@ -82,9 +83,16 @@ public sealed class GenericJsonReferenceProvider : IContentGuardReferenceProvide
             }
         }
 
-        return candidates.Count == 0
-            ? ReferenceProviderResult.NotHandled
-            : ReferenceProviderResult.Supplemental(candidates);
+        var safety = walk.SafetyLimitReached || candidateLimitHit;
+        if (candidates.Count == 0)
+        {
+            // Still surface parse/safety diagnostics for empty walks (e.g. malformed JSON).
+            if (walk.MalformedValues > 0 || safety)
+                return ReferenceProviderResult.Supplemental([], walk.MalformedValues, safety);
+            return ReferenceProviderResult.NotHandled;
+        }
+
+        return ReferenceProviderResult.Supplemental(candidates, walk.MalformedValues, safety);
     }
 
     private bool TryAddUdi(string text, string path, List<ReferenceCandidate> candidates)
