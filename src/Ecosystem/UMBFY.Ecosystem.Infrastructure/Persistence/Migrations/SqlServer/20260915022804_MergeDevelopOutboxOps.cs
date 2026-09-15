@@ -1,11 +1,11 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
+namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.SqlServer;
 
 /// <inheritdoc />
-public partial class AddOutboxOperationalFields : Migration
+public partial class MergeDevelopOutboxOps : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -13,14 +13,14 @@ public partial class AddOutboxOperationalFields : Migration
         migrationBuilder.AddColumn<string>(
             name: "CorrelationId",
             table: "CommercialOutboxMessages",
-            type: "TEXT",
+            type: "nvarchar(64)",
             maxLength: 64,
             nullable: true);
 
         migrationBuilder.AddColumn<string>(
             name: "ErrorCategory",
             table: "CommercialOutboxMessages",
-            type: "TEXT",
+            type: "nvarchar(64)",
             maxLength: 64,
             nullable: false,
             defaultValue: "");
@@ -28,7 +28,7 @@ public partial class AddOutboxOperationalFields : Migration
         migrationBuilder.AddColumn<DateTimeOffset>(
             name: "LastAttemptUtc",
             table: "CommercialOutboxMessages",
-            type: "TEXT",
+            type: "datetimeoffset",
             nullable: true);
 
         migrationBuilder.CreateIndex(

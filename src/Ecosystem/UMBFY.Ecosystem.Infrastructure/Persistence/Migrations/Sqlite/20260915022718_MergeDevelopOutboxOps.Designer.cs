@@ -8,11 +8,11 @@ using UMBFY.Ecosystem.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
+namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.Sqlite;
 
     [DbContext(typeof(EcosystemDbContext))]
-    [Migration("20260912061706_AddOutboxOperationalFields")]
-    partial class AddOutboxOperationalFields
+    [Migration("20260915022718_MergeDevelopOutboxOps")]
+    partial class MergeDevelopOutboxOps
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -122,6 +122,7 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                         .HasColumnType("TEXT");
 
                     b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
                         .HasColumnType("BLOB");
 
                     b.Property<bool>("TaxExempt")
@@ -408,6 +409,7 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
 
                     b.HasIndex("Provider", "ProviderCreditNoteReference")
                         .IsUnique()
+                        .HasDatabaseName("IX_CreditNotes_Provider_ProviderCreditNoteReference")
                         .HasFilter("\"ProviderCreditNoteReference\" IS NOT NULL");
 
                     b.ToTable("CreditNotes", (string)null);
@@ -800,6 +802,7 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
 
                     b.HasIndex("Provider", "ProviderInvoiceReference")
                         .IsUnique()
+                        .HasDatabaseName("IX_Invoices_Provider_ProviderInvoiceReference")
                         .HasFilter("\"ProviderInvoiceReference\" IS NOT NULL");
 
                     b.ToTable("Invoices", (string)null);
@@ -909,6 +912,188 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                     b.HasIndex("OrganizationId", "ProductId");
 
                     b.ToTable("Licenses", (string)null);
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FailureCategory")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FailureDetail")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("NotificationEventId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("SentUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TemplateKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotificationEventId");
+
+                    b.HasIndex("Status", "CreatedUtc");
+
+                    b.ToTable("NotificationDeliveries", (string)null);
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DedupeKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("DeliveredUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("InstallationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastAttemptUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastErrorCategory")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("OccurredUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PackageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PayloadVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RelatedEntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RelatedEntityType")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DedupeKey")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("Status", "CreatedUtc");
+
+                    b.ToTable("NotificationEvents", (string)null);
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EmailEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Category")
+                        .IsUnique();
+
+                    b.ToTable("NotificationPreferences", (string)null);
                 });
 
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OperatorAuthSession", b =>
@@ -1264,6 +1449,71 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                     b.ToTable("PackageUpdateNotificationStates", (string)null);
                 });
 
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PaymentProviderCatalogMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastSyncError")
+                        .HasMaxLength(1024)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastSyncedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PriceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderPriceReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderProductReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("Provider", "ProviderMode", "PriceId");
+
+                    b.HasIndex("Provider", "ProviderMode", "ProductId");
+
+                    b.ToTable("PaymentProviderCatalogMappings", (string)null);
+                });
+
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PaymentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1333,6 +1583,7 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
 
                     b.HasIndex("Provider", "ProviderPaymentReference")
                         .IsUnique()
+                        .HasDatabaseName("IX_PaymentRecords_Provider_ProviderPaymentReference")
                         .HasFilter("\"ProviderPaymentReference\" IS NOT NULL");
 
                     b.ToTable("PaymentRecords", (string)null);
@@ -1566,6 +1817,11 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1618,6 +1874,10 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FeaturesJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("InstallationLimit")
                         .HasColumnType("INTEGER");
 
@@ -1631,6 +1891,18 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("RequiresManualProvisioning")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Draft");
 
                     b.Property<int>("TrialDays")
                         .HasColumnType("INTEGER");
@@ -1854,6 +2126,7 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
 
                     b.HasIndex("Provider", "ProviderRefundReference")
                         .IsUnique()
+                        .HasDatabaseName("IX_Refunds_Provider_ProviderRefundReference")
                         .HasFilter("\"ProviderRefundReference\" IS NOT NULL");
 
                     b.ToTable("Refunds", (string)null);
@@ -1897,6 +2170,37 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                     b.HasIndex("SubmissionId");
 
                     b.ToTable("SupportAttachments", (string)null);
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportPublicReply", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AuthorOperatorEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("AuthorOperatorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SupportSubmissionId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupportSubmissionId");
+
+                    b.ToTable("SupportPublicReplies", (string)null);
                 });
 
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", b =>
@@ -2067,6 +2371,17 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", "NotificationEvent")
+                        .WithMany("Deliveries")
+                        .HasForeignKey("NotificationEventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("NotificationEvent");
+                });
+
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OperatorAuthSession", b =>
                 {
                     b.HasOne("UMBFY.Ecosystem.Domain.Entities.UmbfyOperator", "Operator")
@@ -2159,6 +2474,11 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Invoice", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", b =>
+                {
+                    b.Navigation("Deliveries");
                 });
 
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Organization", b =>

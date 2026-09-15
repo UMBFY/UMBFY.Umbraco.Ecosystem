@@ -1246,6 +1246,7 @@ public sealed class AdminOperationsService : IAdminOperationsService
     private readonly ICommercialReconciliationService _reconciliation;
     private readonly IAdminAuditService _audit;
     private readonly IDatabaseBackupService _backups;
+    private readonly EcosystemDatabaseOptions _databaseOptions;
     private readonly IOperationalAlertSink _alerts;
     private readonly StartupValidationState _startup;
 
@@ -1255,6 +1256,7 @@ public sealed class AdminOperationsService : IAdminOperationsService
         ICommercialReconciliationService reconciliation,
         IAdminAuditService audit,
         IDatabaseBackupService backups,
+        Microsoft.Extensions.Options.IOptions<EcosystemDatabaseOptions> databaseOptions,
         IOperationalAlertSink alerts,
         StartupValidationState startup)
     {
@@ -1263,6 +1265,7 @@ public sealed class AdminOperationsService : IAdminOperationsService
         _reconciliation = reconciliation ?? throw new ArgumentNullException(nameof(reconciliation));
         _audit = audit ?? throw new ArgumentNullException(nameof(audit));
         _backups = backups ?? throw new ArgumentNullException(nameof(backups));
+        _databaseOptions = databaseOptions?.Value ?? throw new ArgumentNullException(nameof(databaseOptions));
         _alerts = alerts ?? throw new ArgumentNullException(nameof(alerts));
         _startup = startup ?? throw new ArgumentNullException(nameof(startup));
     }
@@ -1318,6 +1321,32 @@ public sealed class AdminOperationsService : IAdminOperationsService
         ];
     }
 
+    public async Task<AdminDatabaseStatusDto> GetDatabaseStatusAsync(
+        CancellationToken cancellationToken = default)
+    {
+        DatabaseBackupCapabilityDto capability =
+            await _backups.GetCapabilityAsync(cancellationToken).ConfigureAwait(false);
+        DatabaseBackupStatusDto status =
+            await _backups.GetStatusAsync(cancellationToken).ConfigureAwait(false);
+
+        bool canConnect = await _db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
+
+        return new AdminDatabaseStatusDto
+        {
+            Provider = _databaseOptions.Provider.ToString(),
+            Status = canConnect ? "Healthy" : "Unavailable",
+            BackupMode = capability.BackupMode,
+            SupportsAppInitiatedBackup = capability.SupportsAppInitiatedBackup,
+            SupportsManagedPointInTimeRestore = capability.SupportsManagedPointInTimeRestore,
+            Notes = capability.Notes ?? status.Notes,
+            LastSuccessfulBackupUtc = status.LastSuccessfulBackupUtc,
+            LastFailedBackupUtc = status.LastFailedBackupUtc,
+            LastBackupFileName = status.LastBackupFileName,
+            LastBackupVerificationUtc = status.LastVerificationUtc,
+            LastBackupVerificationSucceeded = status.LastVerificationSucceeded,
+        };
+    }
+
     public async Task<AdminOperationalStatusDto> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         bool dbOk = await _db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -1333,19 +1362,24 @@ public sealed class AdminOperationsService : IAdminOperationsService
             .Select(x => (DateTimeOffset?)x.CreatedUtc)
             .DefaultIfEmpty()
             .Min();
+        DatabaseBackupCapabilityDto capability =
+            await _backups.GetCapabilityAsync(cancellationToken).ConfigureAwait(false);
         DatabaseBackupStatusDto backup = await _backups.GetStatusAsync(cancellationToken).ConfigureAwait(false);
         IReadOnlyList<OperationalAlertStateDto> alerts = await _alerts.ListActiveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         string outboxStatus = dead > 0 ? "degraded" : pending > 0 ? "busy" : "healthy";
-        string backupStatus = backup.LastFailedBackupUtc > backup.LastSuccessfulBackupUtc
-            ? "failed"
-            : backup.LastSuccessfulBackupUtc is null ? "unknown" : "healthy";
+        string backupStatus = capability.SupportsManagedPointInTimeRestore
+            ? "managed"
+            : backup.LastFailedBackupUtc > backup.LastSuccessfulBackupUtc
+                ? "failed"
+                : backup.LastSuccessfulBackupUtc is null ? "unknown" : "healthy";
 
         return new AdminOperationalStatusDto
         {
             ApiStatus = _startup.IsValid ? "healthy" : "unhealthy",
             DatabaseStatus = dbOk ? "healthy" : "unavailable",
+            DatabaseProvider = _databaseOptions.Provider.ToString(),
             OutboxStatus = outboxStatus,
             OutboxPending = pending,
             OutboxDeadLetter = dead,
@@ -1353,9 +1387,10 @@ public sealed class AdminOperationsService : IAdminOperationsService
                 ? 0
                 : Math.Max(0, (DateTimeOffset.UtcNow - oldest.Value).TotalSeconds),
             BackupStatus = backupStatus,
+            BackupMode = capability.BackupMode,
             LastSuccessfulBackupUtc = backup.LastSuccessfulBackupUtc,
-            LastRestoreVerificationUtc = backup.LastRestoreVerificationUtc,
-            LastRestoreVerificationSucceeded = backup.LastRestoreVerificationSucceeded,
+            LastRestoreVerificationUtc = backup.LastVerificationUtc,
+            LastRestoreVerificationSucceeded = backup.LastVerificationSucceeded,
             ActiveAlerts = alerts.Select(a => new AdminOperationalAlertDto
             {
                 DedupeKey = a.DedupeKey,
@@ -1483,16 +1518,28 @@ public sealed class AdminOperationsService : IAdminOperationsService
 
     public async Task<AdminBackupStatusDto> GetBackupStatusAsync(CancellationToken cancellationToken = default)
     {
+        DatabaseBackupCapabilityDto capability =
+            await _backups.GetCapabilityAsync(cancellationToken).ConfigureAwait(false);
         DatabaseBackupStatusDto status = await _backups.GetStatusAsync(cancellationToken).ConfigureAwait(false);
         return new AdminBackupStatusDto
         {
+            Provider = capability.Provider,
+            BackupMode = capability.BackupMode,
+            Status = status.Status,
+            SupportsAppInitiatedBackup = capability.SupportsAppInitiatedBackup,
+            SupportsManagedPointInTimeRestore = capability.SupportsManagedPointInTimeRestore,
             LastSuccessfulBackupUtc = status.LastSuccessfulBackupUtc,
             LastFailedBackupUtc = status.LastFailedBackupUtc,
             LastBackupFileName = status.LastBackupFileName,
-            LastRestoreVerificationUtc = status.LastRestoreVerificationUtc,
-            LastRestoreVerificationSucceeded = status.LastRestoreVerificationSucceeded,
-            RetentionDays = status.RetentionDays,
-            ProviderHint = status.ProviderHint,
+            LastRestoreVerificationUtc = status.LastVerificationUtc,
+            LastRestoreVerificationSucceeded = status.LastVerificationSucceeded,
+            RetentionDays = _databaseOptions.Provider == EcosystemDatabaseProvider.Sqlite
+                ? Math.Max(1, _databaseOptions.SqliteBackupRetentionDays)
+                : 0,
+            ProviderHint = capability.SupportsManagedPointInTimeRestore
+                ? "managed-sql"
+                : "sqlite-file-copy",
+            Notes = capability.Notes ?? status.Notes,
         };
     }
 
@@ -1501,7 +1548,7 @@ public sealed class AdminOperationsService : IAdminOperationsService
         string operatorEmail,
         CancellationToken cancellationToken = default)
     {
-        DatabaseBackupResult result = await _backups.CreateBackupAsync(cancellationToken).ConfigureAwait(false);
+        DatabaseBackupResultDto result = await _backups.CreateBackupAsync(cancellationToken).ConfigureAwait(false);
         await _audit.WriteAsync(
                 operatorId,
                 operatorEmail,
@@ -1522,8 +1569,8 @@ public sealed class AdminOperationsService : IAdminOperationsService
         string operatorEmail,
         CancellationToken cancellationToken = default)
     {
-        DatabaseRestoreVerificationResult result = await _backups
-            .VerifyLatestBackupAsync(cancellationToken)
+        DatabaseBackupVerificationDto result = await _backups
+            .VerifyConfigurationAsync(cancellationToken)
             .ConfigureAwait(false);
         await _audit.WriteAsync(
                 operatorId,
@@ -1536,7 +1583,7 @@ public sealed class AdminOperationsService : IAdminOperationsService
             .ConfigureAwait(false);
         if (!result.Succeeded)
         {
-            throw new InvalidOperationException(result.ErrorMessage ?? "Restore verification failed.");
+            throw new InvalidOperationException(result.ErrorMessage ?? "Backup configuration verification failed.");
         }
     }
 }

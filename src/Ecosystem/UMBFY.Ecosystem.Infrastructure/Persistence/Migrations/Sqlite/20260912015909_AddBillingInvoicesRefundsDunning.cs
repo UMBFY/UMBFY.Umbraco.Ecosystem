@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
+namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.Sqlite;
 
 /// <inheritdoc />
 public partial class AddBillingInvoicesRefundsDunning : Migration

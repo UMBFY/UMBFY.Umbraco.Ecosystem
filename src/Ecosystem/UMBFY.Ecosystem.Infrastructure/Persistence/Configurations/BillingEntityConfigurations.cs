@@ -21,7 +21,8 @@ public sealed class BillingAccountConfiguration : IEntityTypeConfiguration<Billi
         builder.Property(x => x.TaxId).HasMaxLength(64);
         builder.Property(x => x.TaxRegistrationType).HasMaxLength(32);
         builder.Property(x => x.TaxVerificationStatus).HasConversion<string>().HasMaxLength(32);
-        builder.Property(x => x.RowVersion).HasColumnType("BLOB");
+        // RowVersion column type is provider-specific (configured in EcosystemDbContext.OnModelCreating).
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
         builder.HasIndex(x => x.OrganizationId).IsUnique();
     }
 }
@@ -42,9 +43,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(x => x.ReceiptUrl).HasMaxLength(2048);
         builder.HasIndex(x => x.OrganizationId);
         builder.HasIndex(x => x.SubscriptionId);
-        builder.HasIndex(x => new { x.Provider, x.ProviderInvoiceReference })
-            .IsUnique()
-            .HasFilter("\"ProviderInvoiceReference\" IS NOT NULL");
+        // Filtered unique provider-reference index is configured in EcosystemDbContext (provider-specific).
         builder.HasMany(x => x.Lines)
             .WithOne()
             .HasForeignKey(x => x.InvoiceId)
@@ -78,9 +77,7 @@ public sealed class PaymentRecordConfiguration : IEntityTypeConfiguration<Paymen
         builder.Property(x => x.PaymentMethodLast4).HasMaxLength(4);
         builder.HasIndex(x => x.OrganizationId);
         builder.HasIndex(x => x.InvoiceId);
-        builder.HasIndex(x => new { x.Provider, x.ProviderPaymentReference })
-            .IsUnique()
-            .HasFilter("\"ProviderPaymentReference\" IS NOT NULL");
+        // Filtered unique provider-reference index is configured in EcosystemDbContext (provider-specific).
     }
 }
 
@@ -97,9 +94,7 @@ public sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
         builder.HasIndex(x => x.OrganizationId);
         builder.HasIndex(x => x.PaymentId);
-        builder.HasIndex(x => new { x.Provider, x.ProviderRefundReference })
-            .IsUnique()
-            .HasFilter("\"ProviderRefundReference\" IS NOT NULL");
+        // Filtered unique provider-reference index is configured in EcosystemDbContext (provider-specific).
     }
 }
 
@@ -116,9 +111,7 @@ public sealed class CreditNoteConfiguration : IEntityTypeConfiguration<CreditNot
         builder.Property(x => x.Reason).HasMaxLength(512);
         builder.HasIndex(x => x.OrganizationId);
         builder.HasIndex(x => x.InvoiceId);
-        builder.HasIndex(x => new { x.Provider, x.ProviderCreditNoteReference })
-            .IsUnique()
-            .HasFilter("\"ProviderCreditNoteReference\" IS NOT NULL");
+        // Filtered unique provider-reference index is configured in EcosystemDbContext (provider-specific).
     }
 }
 

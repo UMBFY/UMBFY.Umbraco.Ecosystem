@@ -92,9 +92,13 @@ public sealed class ProductionOpsTests
         string tempRoot = Path.Combine(Path.GetTempPath(), "umbfy-hub10-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempRoot);
         string dbPath = Path.Combine(tempRoot, "source.db");
-        await File.WriteAllBytesAsync(
-            dbPath,
-            [0x53, 0x51, 0x4C, 0x69, 0x74, 0x65, 0x20, 0x66, 0x6F, 0x72, 0x6D, 0x61, 0x74, 0x20, 0x33, 0x00]);
+        await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath}"))
+        {
+            await connection.OpenAsync();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = "CREATE TABLE organizations (Id TEXT PRIMARY KEY);";
+            await cmd.ExecuteNonQueryAsync();
+        }
 
         try
         {
@@ -105,30 +109,32 @@ public sealed class ProductionOpsTests
                 })
                 .Build();
 
-            var hosting = MsOptions.Create(new EcosystemHostingOptions
+            string backupDir = Path.Combine(tempRoot, "backups");
+            var databaseOptions = MsOptions.Create(new EcosystemDatabaseOptions
             {
-                BackupDirectory = Path.Combine(tempRoot, "backups"),
-                BackupRetentionDays = 7,
-                AlertCooldownMinutes = 1,
+                Provider = EcosystemDatabaseProvider.Sqlite,
+                SqliteBackupDirectory = backupDir,
+                SqliteBackupRetentionDays = 7,
             });
 
-            var alerts = new LoggingOperationalAlertSink(NullLogger<LoggingOperationalAlertSink>.Instance, hosting);
             var service = new SqliteDatabaseBackupService(
                 configuration,
-                hosting,
-                alerts,
+                databaseOptions,
                 NullLogger<SqliteDatabaseBackupService>.Instance);
 
-            DatabaseBackupResult backup = await service.CreateBackupAsync();
+            DatabaseBackupResultDto backup = await service.CreateBackupAsync();
             Assert.True(backup.Succeeded, backup.ErrorMessage);
             Assert.False(string.IsNullOrWhiteSpace(backup.BackupFileName));
 
-            DatabaseRestoreVerificationResult verify = await service.VerifyLatestBackupAsync();
+            string backupPath = Path.Combine(backupDir, backup.BackupFileName!);
+            await File.WriteAllBytesAsync(backupPath, [0x00, 0x01, 0x02, 0x03]);
+
+            DatabaseBackupVerificationDto verify = await service.VerifyConfigurationAsync();
             Assert.False(verify.Succeeded);
 
             DatabaseBackupStatusDto status = await service.GetStatusAsync();
             Assert.NotNull(status.LastSuccessfulBackupUtc);
-            Assert.Equal(false, status.LastRestoreVerificationSucceeded);
+            Assert.Equal(false, status.LastVerificationSucceeded);
         }
         finally
         {

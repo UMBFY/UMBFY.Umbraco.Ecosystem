@@ -97,6 +97,88 @@ public sealed class EcosystemDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);
+        ApplyProviderSpecificModel(modelBuilder);
         base.OnModelCreating(modelBuilder);
+    }
+
+    /// <summary>
+    /// SQL Server vs SQLite differences that must not leak into Domain.
+    /// Documented provider-specific paths: RowVersion type, filtered unique indexes.
+    /// </summary>
+    private void ApplyProviderSpecificModel(ModelBuilder modelBuilder)
+    {
+        bool sqlServer = Database.IsSqlServer();
+        bool sqlite = Database.IsSqlite();
+
+        if (sqlServer)
+        {
+            modelBuilder.Entity<BillingAccount>()
+                .Property(x => x.RowVersion)
+                .IsRowVersion();
+
+            ApplySqlServerFilteredUniques(modelBuilder);
+        }
+        else if (sqlite)
+        {
+            modelBuilder.Entity<BillingAccount>()
+                .Property(x => x.RowVersion)
+                .HasColumnType("BLOB");
+
+            ApplySqliteFilteredUniques(modelBuilder);
+        }
+    }
+
+    private static void ApplySqlServerFilteredUniques(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Invoice>()
+            .HasIndex(x => new { x.Provider, x.ProviderInvoiceReference })
+            .IsUnique()
+            .HasDatabaseName("IX_Invoices_Provider_ProviderInvoiceReference")
+            .HasFilter("[ProviderInvoiceReference] IS NOT NULL");
+
+        modelBuilder.Entity<PaymentRecord>()
+            .HasIndex(x => new { x.Provider, x.ProviderPaymentReference })
+            .IsUnique()
+            .HasDatabaseName("IX_PaymentRecords_Provider_ProviderPaymentReference")
+            .HasFilter("[ProviderPaymentReference] IS NOT NULL");
+
+        modelBuilder.Entity<Refund>()
+            .HasIndex(x => new { x.Provider, x.ProviderRefundReference })
+            .IsUnique()
+            .HasDatabaseName("IX_Refunds_Provider_ProviderRefundReference")
+            .HasFilter("[ProviderRefundReference] IS NOT NULL");
+
+        modelBuilder.Entity<CreditNote>()
+            .HasIndex(x => new { x.Provider, x.ProviderCreditNoteReference })
+            .IsUnique()
+            .HasDatabaseName("IX_CreditNotes_Provider_ProviderCreditNoteReference")
+            .HasFilter("[ProviderCreditNoteReference] IS NOT NULL");
+    }
+
+    private static void ApplySqliteFilteredUniques(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Invoice>()
+            .HasIndex(x => new { x.Provider, x.ProviderInvoiceReference })
+            .IsUnique()
+            .HasDatabaseName("IX_Invoices_Provider_ProviderInvoiceReference")
+            .HasFilter("\"ProviderInvoiceReference\" IS NOT NULL");
+
+        modelBuilder.Entity<PaymentRecord>()
+            .HasIndex(x => new { x.Provider, x.ProviderPaymentReference })
+            .IsUnique()
+            .HasDatabaseName("IX_PaymentRecords_Provider_ProviderPaymentReference")
+            .HasFilter("\"ProviderPaymentReference\" IS NOT NULL");
+
+        modelBuilder.Entity<Refund>()
+            .HasIndex(x => new { x.Provider, x.ProviderRefundReference })
+            .IsUnique()
+            .HasDatabaseName("IX_Refunds_Provider_ProviderRefundReference")
+            .HasFilter("\"ProviderRefundReference\" IS NOT NULL");
+
+        modelBuilder.Entity<CreditNote>()
+            .HasIndex(x => new { x.Provider, x.ProviderCreditNoteReference })
+            .IsUnique()
+            .HasDatabaseName("IX_CreditNotes_Provider_ProviderCreditNoteReference")
+            .HasFilter("\"ProviderCreditNoteReference\" IS NOT NULL");
     }
 }

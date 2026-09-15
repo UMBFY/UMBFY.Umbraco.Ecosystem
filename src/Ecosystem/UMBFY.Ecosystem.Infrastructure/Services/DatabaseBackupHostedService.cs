@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using UMBFY.Ecosystem.Infrastructure.Operations;
+using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Infrastructure.Options;
 
 namespace UMBFY.Ecosystem.Infrastructure.Services;
@@ -12,7 +12,6 @@ public sealed class DatabaseBackupHostedService : BackgroundService
     private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<DatabaseBackupHostedService> _logger;
-    private readonly EcosystemHostingOptions _options;
 
     public DatabaseBackupHostedService(
         IServiceScopeFactory scopeFactory,
@@ -20,7 +19,7 @@ public sealed class DatabaseBackupHostedService : BackgroundService
         ILogger<DatabaseBackupHostedService> logger)
     {
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
-        _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+        _ = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -42,10 +41,21 @@ public sealed class DatabaseBackupHostedService : BackgroundService
             {
                 using IServiceScope scope = _scopeFactory.CreateScope();
                 IDatabaseBackupService backups = scope.ServiceProvider.GetRequiredService<IDatabaseBackupService>();
-                DatabaseBackupResult result = await backups.CreateBackupAsync(stoppingToken).ConfigureAwait(false);
-                if (result.Succeeded)
+                DatabaseBackupCapabilityDto capability =
+                    await backups.GetCapabilityAsync(stoppingToken).ConfigureAwait(false);
+                if (!capability.SupportsAppInitiatedBackup)
                 {
-                    await backups.VerifyLatestBackupAsync(stoppingToken).ConfigureAwait(false);
+                    // SQL Server / managed providers: observe only; no app file copy.
+                    await backups.VerifyConfigurationAsync(stoppingToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    DatabaseBackupResultDto result =
+                        await backups.CreateBackupAsync(stoppingToken).ConfigureAwait(false);
+                    if (result.Succeeded)
+                    {
+                        await backups.VerifyConfigurationAsync(stoppingToken).ConfigureAwait(false);
+                    }
                 }
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)

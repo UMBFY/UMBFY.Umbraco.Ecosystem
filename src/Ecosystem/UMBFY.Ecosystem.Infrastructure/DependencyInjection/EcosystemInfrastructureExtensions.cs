@@ -22,6 +22,7 @@ public static class EcosystemInfrastructureExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.Configure<EcosystemDbOptions>(configuration.GetSection(EcosystemDbOptions.SectionName));
+        services.Configure<EcosystemDatabaseOptions>(configuration.GetSection(EcosystemDatabaseOptions.SectionName));
         services.Configure<EcosystemPortalOptions>(configuration.GetSection(EcosystemPortalOptions.SectionName));
         services.Configure<EcosystemEmailOptions>(configuration.GetSection(EcosystemEmailOptions.SectionName));
         services.Configure<EcosystemCommerceOptions>(configuration.GetSection(EcosystemCommerceOptions.SectionName));
@@ -32,18 +33,40 @@ public static class EcosystemInfrastructureExtensions
 
         services.AddSingleton<StartupValidationState>();
         services.AddSingleton<IOperationalAlertSink, LoggingOperationalAlertSink>();
-        services.AddSingleton<IDatabaseBackupService, SqliteDatabaseBackupService>();
         services.AddSingleton<ProductionStartupValidator>();
         services.AddHealthChecks()
             .AddCheck<CriticalConfigurationHealthCheck>("config", tags: ["ready"])
             .AddCheck<OutboxStoreHealthCheck>("outbox", tags: ["ready"]);
 
 
-        string connectionString = configuration.GetConnectionString("Default")
-            ?? "Data Source=umbfy-ecosystem.db";
+        services.AddSingleton<EcosystemDatabaseStartupValidator>();
+        services.AddScoped<IDatabaseBackupService>(sp =>
+        {
+            EcosystemDatabaseOptions dbOptions =
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<EcosystemDatabaseOptions>>().Value;
+            return dbOptions.Provider switch
+            {
+                EcosystemDatabaseProvider.Sqlite =>
+                    ActivatorUtilities.CreateInstance<SqliteDatabaseBackupService>(sp),
+                EcosystemDatabaseProvider.SqlServer =>
+                    ActivatorUtilities.CreateInstance<ManagedSqlDatabaseBackupService>(sp),
+                _ => throw new InvalidOperationException(
+                    $"Unsupported Ecosystem:Database:Provider '{dbOptions.Provider}'."),
+            };
+        });
 
-        services.AddDbContext<EcosystemDbContext>(options =>
-            ConfigureProvider(options, connectionString));
+        services.AddDbContext<EcosystemDbContext>((sp, options) =>
+        {
+            EcosystemDatabaseOptions dbOptions =
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<EcosystemDatabaseOptions>>().Value;
+            Microsoft.Extensions.Hosting.IHostEnvironment env =
+                sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>();
+            string connectionString = EcosystemDatabaseValidator.ResolveConnectionString(
+                dbOptions,
+                configuration.GetConnectionString("Default"),
+                env);
+            EcosystemDbContextConfiguration.Configure(options, dbOptions, connectionString);
+        });
 
         services.AddSingleton<ICredentialHasher, Pbkdf2CredentialHasher>();
         services.AddSingleton<IPortalTokenService, PortalTokenService>();
@@ -128,36 +151,25 @@ public static class EcosystemInfrastructureExtensions
         return services;
     }
 
+    /// <summary>
+    /// Legacy connection-string sniffing for design-time tooling only.
+    /// Runtime wiring must use <see cref="EcosystemDbContextConfiguration"/>.
+    /// </summary>
+    [Obsolete("Use EcosystemDbContextConfiguration with Ecosystem:Database:Provider.")]
     public static void ConfigureProvider(DbContextOptionsBuilder options, string connectionString)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        if (IsSqlServer(connectionString))
+        if (connectionString.Contains("Initial Catalog=", StringComparison.OrdinalIgnoreCase)
+            || (connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase)
+                && !connectionString.Contains(".db", StringComparison.OrdinalIgnoreCase)))
         {
             options.UseSqlServer(connectionString);
             return;
         }
 
-        if (IsPostgres(connectionString))
-        {
-            options.UseNpgsql(connectionString);
-            return;
-        }
-
         options.UseSqlite(connectionString);
     }
-
-    private static bool IsSqlServer(string connectionString) =>
-        connectionString.Contains("Initial Catalog=", StringComparison.OrdinalIgnoreCase)
-        || (connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase)
-            && !connectionString.Contains(".db", StringComparison.OrdinalIgnoreCase))
-        || (connectionString.Contains("Data Source=", StringComparison.OrdinalIgnoreCase)
-            && connectionString.Contains("Database=", StringComparison.OrdinalIgnoreCase)
-            && !connectionString.Contains(".db", StringComparison.OrdinalIgnoreCase));
-
-    private static bool IsPostgres(string connectionString) =>
-        connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
-        || connectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)
-        || connectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase);
 }
+

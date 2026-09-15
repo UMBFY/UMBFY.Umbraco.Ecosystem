@@ -17,6 +17,8 @@ public class IndexModel : PageModel
 
     public AdminOperationalStatusDto? Status { get; private set; }
 
+    public AdminDatabaseStatusDto? DatabaseStatus { get; private set; }
+
     public string? ErrorMessage { get; private set; }
 
     public string? Message { get; private set; }
@@ -93,7 +95,7 @@ public class IndexModel : PageModel
         try
         {
             await _api.VerifyBackupAsync(cancellationToken).ConfigureAwait(false);
-            Message = "Backup restore verification passed.";
+            Message = "Backup configuration verification passed.";
         }
         catch (AdminApiException ex)
         {
@@ -110,6 +112,7 @@ public class IndexModel : PageModel
         {
             Jobs = await _api.ListJobsAsync(cancellationToken).ConfigureAwait(false);
             Status = await _api.GetOperationsStatusAsync(cancellationToken).ConfigureAwait(false);
+            DatabaseStatus = await _api.GetDatabaseStatusAsync(cancellationToken).ConfigureAwait(false);
             Outbox = await _api.ListOutboxAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (AdminApiException ex)

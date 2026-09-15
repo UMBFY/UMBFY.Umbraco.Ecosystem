@@ -8,17 +8,17 @@ using UMBFY.Ecosystem.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
+namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.Sqlite;
 
     [DbContext(typeof(EcosystemDbContext))]
-    [Migration("20260911105027_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20260911114949_AddPortalIdentity")]
+    partial class AddPortalIdentity
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.8");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
 
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CatalogPackage", b =>
                 {
@@ -122,6 +122,14 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                     b.Property<string>("CredentialSalt")
                         .IsRequired()
                         .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Domain")
+                        .HasMaxLength(253)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Environment")
@@ -243,6 +251,84 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                     b.HasIndex("Name");
 
                     b.ToTable("Organizations", (string)null);
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OrganizationMembership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("OrganizationId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("OrganizationMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastLoginUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PasswordSalt")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("PortalUsers", (string)null);
                 });
 
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Product", b =>
@@ -385,7 +471,7 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                     b.Property<string>("DiagnosticsJson")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("InstallationId")
+                    b.Property<Guid?>("InstallationId")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("OrganizationId")
@@ -426,6 +512,8 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                     b.HasIndex("InstallationId", "ClientSubmissionId")
                         .IsUnique();
 
+                    b.HasIndex("OrganizationId", "ClientSubmissionId");
+
                     b.ToTable("SupportSubmissions", (string)null);
                 });
 
@@ -449,6 +537,25 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                         .IsRequired();
 
                     b.Navigation("Installation");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OrganizationMembership", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.Organization", "Organization")
+                        .WithMany("Memberships")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.PortalUser", "User")
+                        .WithMany("Memberships")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Rating", b =>
@@ -478,8 +585,7 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
                     b.HasOne("UMBFY.Ecosystem.Domain.Entities.Installation", "Installation")
                         .WithMany()
                         .HasForeignKey("InstallationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Installation");
                 });
@@ -487,6 +593,16 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Installation", b =>
                 {
                     b.Navigation("Packages");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Organization", b =>
+                {
+                    b.Navigation("Memberships");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalUser", b =>
+                {
+                    b.Navigation("Memberships");
                 });
 
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", b =>

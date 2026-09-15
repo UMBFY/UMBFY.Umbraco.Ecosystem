@@ -38,6 +38,7 @@ public static class AdminEndpoints
         read.MapGet("/payment-providers/{provider}/status", GetPaymentProviderStatusAsync);
         read.MapGet("/payment-providers/events", ListPaymentEventsAsync);
         read.MapGet("/operations/jobs", ListJobsAsync);
+        read.MapGet("/operations/database", GetDatabaseStatusAsync);
         read.MapGet("/operations/status", GetOperationsStatusAsync);
         read.MapGet("/operations/outbox", ListOutboxAsync);
         read.MapGet("/operations/backups", GetBackupStatusAsync);
@@ -1130,6 +1131,16 @@ public static class AdminEndpoints
             .ListJobsAsync(cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(jobs);
+    }
+
+    private static async Task<IResult> GetDatabaseStatusAsync(
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        AdminDatabaseStatusDto status = await operations
+            .GetDatabaseStatusAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(status);
     }
 
     private static async Task<IResult> GetOperationsStatusAsync(

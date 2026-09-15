@@ -265,6 +265,21 @@ public sealed class AdminOperationJobDto
     public bool CanRetry { get; init; }
 }
 
+public sealed class AdminDatabaseStatusDto
+{
+    public required string Provider { get; init; }
+    public required string Status { get; init; }
+    public required string BackupMode { get; init; }
+    public bool SupportsAppInitiatedBackup { get; init; }
+    public bool SupportsManagedPointInTimeRestore { get; init; }
+    public string? Notes { get; init; }
+    public DateTimeOffset? LastSuccessfulBackupUtc { get; init; }
+    public DateTimeOffset? LastFailedBackupUtc { get; init; }
+    public string? LastBackupFileName { get; init; }
+    public DateTimeOffset? LastBackupVerificationUtc { get; init; }
+    public bool? LastBackupVerificationSucceeded { get; init; }
+}
+
 public sealed class AdminOperationalStatusDto
 {
     public required string ApiStatus { get; init; }
@@ -274,6 +289,8 @@ public sealed class AdminOperationalStatusDto
     public int OutboxDeadLetter { get; init; }
     public double OutboxOldestPendingSeconds { get; init; }
     public required string BackupStatus { get; init; }
+    public required string BackupMode { get; init; }
+    public required string DatabaseProvider { get; init; }
     public DateTimeOffset? LastSuccessfulBackupUtc { get; init; }
     public DateTimeOffset? LastRestoreVerificationUtc { get; init; }
     public bool? LastRestoreVerificationSucceeded { get; init; }
@@ -307,6 +324,11 @@ public sealed class AdminOutboxMessageDto
 
 public sealed class AdminBackupStatusDto
 {
+    public required string Provider { get; init; }
+    public required string BackupMode { get; init; }
+    public required string Status { get; init; }
+    public bool SupportsAppInitiatedBackup { get; init; }
+    public bool SupportsManagedPointInTimeRestore { get; init; }
     public DateTimeOffset? LastSuccessfulBackupUtc { get; init; }
     public DateTimeOffset? LastFailedBackupUtc { get; init; }
     public string? LastBackupFileName { get; init; }
@@ -314,6 +336,7 @@ public sealed class AdminBackupStatusDto
     public bool? LastRestoreVerificationSucceeded { get; init; }
     public int RetentionDays { get; init; }
     public required string ProviderHint { get; init; }
+    public string? Notes { get; init; }
 }
 
 public sealed class AdminFeedbackSummaryDto

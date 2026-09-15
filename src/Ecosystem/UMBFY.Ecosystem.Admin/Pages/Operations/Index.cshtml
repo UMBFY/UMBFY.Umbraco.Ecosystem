@@ -21,13 +21,47 @@
         <table class="data-table">
             <tbody>
             <tr><th>API</th><td>@Model.Status.ApiStatus</td></tr>
-            <tr><th>Database</th><td>@Model.Status.DatabaseStatus</td></tr>
+            <tr><th>Database</th><td>@Model.Status.DatabaseStatus (@Model.Status.DatabaseProvider)</td></tr>
             <tr><th>Outbox</th><td>@Model.Status.OutboxStatus (pending @Model.Status.OutboxPending, dead-letter @Model.Status.OutboxDeadLetter)</td></tr>
-            <tr><th>Backups</th><td>@Model.Status.BackupStatus</td></tr>
+            <tr><th>Backups</th><td>@Model.Status.BackupStatus (@Model.Status.BackupMode)</td></tr>
             <tr><th>Last successful backup</th><td class="mono">@(Model.Status.LastSuccessfulBackupUtc?.ToString("u") ?? "—")</td></tr>
             <tr><th>Last restore verification</th><td class="mono">@(Model.Status.LastRestoreVerificationUtc?.ToString("u") ?? "—") @(Model.Status.LastRestoreVerificationSucceeded is null ? "" : Model.Status.LastRestoreVerificationSucceeded.Value ? "PASS" : "FAIL")</td></tr>
             </tbody>
         </table>
+    </div>
+}
+
+@if (Model.DatabaseStatus is not null)
+{
+    <div class="panel">
+        <h2>Database</h2>
+        <dl class="kv-list">
+            <dt>Database provider</dt>
+            <dd class="mono">@Model.DatabaseStatus.Provider</dd>
+            <dt>Database status</dt>
+            <dd>@Model.DatabaseStatus.Status</dd>
+            <dt>Backup mode</dt>
+            <dd>@Model.DatabaseStatus.BackupMode</dd>
+            <dt>PITR</dt>
+            <dd>@(Model.DatabaseStatus.SupportsManagedPointInTimeRestore ? "Configured (hosting-managed)" : "Not applicable")</dd>
+            <dt>App-initiated backup</dt>
+            <dd>@(Model.DatabaseStatus.SupportsAppInitiatedBackup ? "Supported" : "Not supported")</dd>
+            <dt>Last successful backup</dt>
+            <dd class="mono">@(Model.DatabaseStatus.LastSuccessfulBackupUtc?.ToString("u") ?? "—")</dd>
+            <dt>Last restore verify</dt>
+            <dd class="mono">
+                @(Model.DatabaseStatus.LastBackupVerificationUtc?.ToString("u") ?? "—")
+                @if (Model.DatabaseStatus.LastBackupVerificationSucceeded is bool ok)
+                {
+                    <span> (@(ok ? "succeeded" : "failed"))</span>
+                }
+            </dd>
+            @if (!string.IsNullOrWhiteSpace(Model.DatabaseStatus.Notes))
+            {
+                <dt>Notes</dt>
+                <dd>@Model.DatabaseStatus.Notes</dd>
+            }
+        </dl>
     </div>
 }
 
@@ -103,7 +137,7 @@
         </form>
         <form method="post" asp-page-handler="VerifyBackup">
             @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-primary">Verify latest backup</button>
+            <button type="submit" class="btn btn-primary">Verify backup configuration</button>
         </form>
     </div>
 }

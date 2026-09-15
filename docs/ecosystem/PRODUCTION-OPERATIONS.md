@@ -2,6 +2,44 @@
 
 Operational guide for the three Ecosystem hosts: **API**, **Customer Portal**, and **Admin Portal**.
 
+## Production database
+
+**SQL Server / Azure SQL is required in Production.**
+
+| Environment | Provider | Notes |
+|---|---|---|
+| Development / tests | SQLite allowed | Fast local iteration |
+| Production | SQL Server required | Prefer Azure SQL for hosted production |
+
+Configure:
+
+```json
+{
+  "ConnectionStrings": {
+    "Default": "<set via secret store / env — never commit>"
+  },
+  "Ecosystem": {
+    "Database": {
+      "Provider": "SqlServer",
+      "ApplyMigrationsOnStartup": false,
+      "SqlServerMaxRetryCount": 5,
+      "SqlServerMaxRetryDelaySeconds": 30,
+      "ManagedBackupNotes": "Azure SQL PITR retention = 7–35 days (set in portal)."
+    }
+  }
+}
+```
+
+Production startup **rejects**:
+
+- `Provider=Sqlite`
+- missing `ConnectionStrings:Default`
+- SQLite file fallback (`Data Source=umbfy-ecosystem.db`)
+- LocalDB
+- `Encrypt=False` / optional encryption
+
+Never log connection strings.
+
 ## Topology
 
 ```text
@@ -27,7 +65,7 @@ Default local ports: API `5088`, Portal `5175`, Admin `5195`. Containers expose 
 
 | Host | `/health/live` | `/health/ready` |
 | --- | --- | --- |
-| API | Process up | DB + critical config (+ outbox store) |
+| API | Process up | DB + critical config (+ outbox store); connectivity, pending migrations, outbox access — without exposing server/database names |
 | Portal | Process up | `Portal:ApiBaseUrl` set **and** API `/health/live` reachable |
 | Admin | Process up | `Admin:ApiBaseUrl` set **and** API `/health/live` reachable |
 
@@ -39,26 +77,46 @@ Smoke check: `scripts/ecosystem-smoke-health.sh`.
 
 ## Configuration validation
 
-Production startup on the API runs `ProductionStartupValidator`:
+Production startup on the API runs `EcosystemDatabaseStartupValidator` and `ProductionStartupValidator`:
 
-- **Required (fatal in Production):** connection string (non-dev SQLite), Portal/Admin JWT signing keys, public HTTPS origins, Stripe secrets when commerce is enabled with Stripe, demo seeds disabled.
+- **Database (fatal in Production):** `Provider=SqlServer`, non-dev connection string, encryption requirements.
+- **Required (fatal in Production):** Portal/Admin JWT signing keys, public HTTPS origins, Stripe secrets when commerce is enabled with Stripe, demo seeds disabled.
 - **Degraded (non-fatal):** missing email provider, commerce disabled, Development email in Production.
 
 Portal/Admin reject localhost `ApiBaseUrl` at startup when `ASPNETCORE_ENVIRONMENT=Production`.
 
+## EF Core wiring
+
+Provider selection is centralized in `EcosystemDbContextConfiguration`.
+
+- SQLite → `UseSqlite` + SQLite migration assembly filter
+- SQL Server → `UseSqlServer` + `EnableRetryOnFailure` + SQL Server migration assembly filter
+
+Do not call `UseSqlite` / `UseSqlServer` from application services.
+
 ## Migrations
 
-Controlled by `Ecosystem:Hosting:ApplyMigrationsOnStartup` (default `true`).
+Controlled by `Ecosystem:Database:ApplyMigrationsOnStartup` (default `true`). Prefer the Database options over legacy hosting-only knobs.
 
 - **Enabled:** API applies EF migrations before accepting ready traffic.
 - **Disabled:** operate an external migrate step in the deploy pipeline; API still requires a connectable database at startup.
 
 Prefer disabling startup migrate for blue/green or multi-instance rollouts where only one job should migrate.
 
+SQL Server migrations live under `Persistence/Migrations/SqlServer`. SQLite migrations remain under `Persistence/Migrations/Sqlite`.
+
+## DateTimeOffset / outbox
+
+SQL Server translates `DateTimeOffset` comparisons server-side. The commercial outbox uses SQL filters on SQL Server and keeps SQLite client-side filtering only where EF translation is unreliable. Stuck-lease recovery and dead-letter alerting remain enabled for both providers.
+
+## Money
+
+Financial amounts are stored as `long` minor units (`bigint`). Do not introduce floating-point money columns.
+
 ## Graceful startup and shutdown
 
-1. Validate configuration (fail fast on fatal Production errors).
-2. Optionally migrate.
+1. Validate database provider + production configuration (fail fast on fatal Production errors).
+2. Optionally migrate (`Ecosystem:Database:ApplyMigrationsOnStartup`).
 3. Seed only when explicitly allowed and never in Production demo modes.
 4. Map endpoints and listen.
 
@@ -87,7 +145,13 @@ Configure operational **goals** per environment; they are planning targets, not 
 
 | Goal | Typical starting point | Knobs |
 | --- | --- | --- |
-| RPO | ≤ 24h (SQLite file backup cadence) | backup schedule / provider PITR |
-| RTO | ≤ 4h (restore + verify + cutover) | runbooks in [DISASTER-RECOVERY.md](./DISASTER-RECOVERY.md), [BACKUP-RESTORE.md](./BACKUP-RESTORE.md) |
+| RPO | Azure SQL PITR window / provider retention | hosting portal + [BACKUP-RESTORE.md](./BACKUP-RESTORE.md) |
+| RTO | ≤ 4h (restore + verify + cutover) | runbooks in [DISASTER-RECOVERY.md](./DISASTER-RECOVERY.md) |
 
-Tune to business needs; measure restore drills rather than assuming defaults.
+Tune to business needs; measure restore drills rather than assuming defaults. Do not plan Production RPO around SQLite file-copy cadence.
+
+## Related docs
+
+- [BACKUP-RESTORE.md](./BACKUP-RESTORE.md)
+- [DISASTER-RECOVERY.md](./DISASTER-RECOVERY.md)
+- [../release/HUB-V1-PRODUCTION-CHECKLIST.md](../release/HUB-V1-PRODUCTION-CHECKLIST.md)

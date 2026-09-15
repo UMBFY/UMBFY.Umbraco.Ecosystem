@@ -41,17 +41,34 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
         await RefreshMetricsAndDetectStuckAsync(cancellationToken).ConfigureAwait(false);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        // SQLite cannot translate DateTimeOffset comparisons; filter AvailableUtc in-memory.
-        List<Guid> candidateIds = (await _db.CommercialOutboxMessages
+        List<Guid> candidateIds;
+
+        if (_db.Database.IsSqlServer())
+        {
+            // SQL Server translates DateTimeOffset comparisons server-side.
+            candidateIds = await _db.CommercialOutboxMessages
                 .AsNoTracking()
-                .Where(x => x.Status == CommercialOutboxStatus.Pending)
+                .Where(x => x.Status == CommercialOutboxStatus.Pending && x.AvailableUtc <= now)
+                .OrderBy(x => x.CreatedUtc)
+                .Take(20)
+                .Select(x => x.Id)
                 .ToListAsync(cancellationToken)
-                .ConfigureAwait(false))
-            .Where(x => x.AvailableUtc <= now)
-            .OrderBy(x => x.CreatedUtc)
-            .Select(x => x.Id)
-            .Take(20)
-            .ToList();
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            // SQLite: DateTimeOffset comparisons are not reliably translated — filter in memory.
+            candidateIds = (await _db.CommercialOutboxMessages
+                    .AsNoTracking()
+                    .Where(x => x.Status == CommercialOutboxStatus.Pending)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false))
+                .Where(x => x.AvailableUtc <= now)
+                .OrderBy(x => x.CreatedUtc)
+                .Select(x => x.Id)
+                .Take(20)
+                .ToList();
+        }
 
         foreach (Guid id in candidateIds)
         {
