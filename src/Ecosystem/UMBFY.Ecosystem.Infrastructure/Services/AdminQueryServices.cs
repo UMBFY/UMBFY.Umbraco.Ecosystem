@@ -4,6 +4,7 @@ using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
+using UMBFY.Ecosystem.Infrastructure.Operations;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 
@@ -1246,6 +1247,8 @@ public sealed class AdminOperationsService : IAdminOperationsService
     private readonly IAdminAuditService _audit;
     private readonly IDatabaseBackupService _backups;
     private readonly EcosystemDatabaseOptions _databaseOptions;
+    private readonly IOperationalAlertSink _alerts;
+    private readonly StartupValidationState _startup;
 
     public AdminOperationsService(
         EcosystemDbContext db,
@@ -1253,7 +1256,9 @@ public sealed class AdminOperationsService : IAdminOperationsService
         ICommercialReconciliationService reconciliation,
         IAdminAuditService audit,
         IDatabaseBackupService backups,
-        Microsoft.Extensions.Options.IOptions<EcosystemDatabaseOptions> databaseOptions)
+        Microsoft.Extensions.Options.IOptions<EcosystemDatabaseOptions> databaseOptions,
+        IOperationalAlertSink alerts,
+        StartupValidationState startup)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
@@ -1261,6 +1266,8 @@ public sealed class AdminOperationsService : IAdminOperationsService
         _audit = audit ?? throw new ArgumentNullException(nameof(audit));
         _backups = backups ?? throw new ArgumentNullException(nameof(backups));
         _databaseOptions = databaseOptions?.Value ?? throw new ArgumentNullException(nameof(databaseOptions));
+        _alerts = alerts ?? throw new ArgumentNullException(nameof(alerts));
+        _startup = startup ?? throw new ArgumentNullException(nameof(startup));
     }
 
     public async Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(
@@ -1272,15 +1279,19 @@ public sealed class AdminOperationsService : IAdminOperationsService
             .ConfigureAwait(false);
 
         int pending = messages.Count(x => x.Status == CommercialOutboxStatus.Pending);
-        int failed = messages.Count(x => x.Status == CommercialOutboxStatus.Failed);
+        int failed = messages.Count(x =>
+            x.Status is CommercialOutboxStatus.Failed or CommercialOutboxStatus.DeadLetter);
+        int dead = messages.Count(x => x.Status == CommercialOutboxStatus.DeadLetter);
         DateTimeOffset? lastOutbox = messages
-            .Select(x => x.ProcessedUtc ?? x.CreatedUtc)
+            .Select(x => x.ProcessedUtc ?? x.LastAttemptUtc ?? x.CreatedUtc)
             .DefaultIfEmpty()
             .Max();
         string? lastError = messages
-            .Where(x => x.Status == CommercialOutboxStatus.Failed && !string.IsNullOrWhiteSpace(x.LastError))
-            .OrderByDescending(x => x.CreatedUtc)
-            .Select(x => x.LastError)
+            .Where(x => x.Status is CommercialOutboxStatus.Failed or CommercialOutboxStatus.DeadLetter)
+            .OrderByDescending(x => x.LastAttemptUtc ?? x.CreatedUtc)
+            .Select(x => x.ErrorCategory == OperationalErrorCategory.None
+                ? x.LastError
+                : x.ErrorCategory.ToString())
             .FirstOrDefault();
 
         return
@@ -1288,11 +1299,12 @@ public sealed class AdminOperationsService : IAdminOperationsService
             new AdminOperationJobDto
             {
                 JobType = "CommercialOutbox",
-                Status = failed > 0 ? "Failed" : pending > 0 ? "Pending" : "Idle",
+                Status = dead > 0 ? "DeadLetter" : failed > 0 ? "Failed" : pending > 0 ? "Pending" : "Idle",
                 LastRunUtc = lastOutbox == default(DateTimeOffset) ? null : lastOutbox,
                 PendingCount = pending,
                 FailedCount = failed,
-                LastErrorCategory = lastError is null ? null : "Outbox",
+                DeadLetterCount = dead,
+                LastErrorCategory = lastError,
                 CanRetry = pending > 0 || failed > 0,
             },
             new AdminOperationJobDto
@@ -1302,6 +1314,7 @@ public sealed class AdminOperationsService : IAdminOperationsService
                 LastRunUtc = null,
                 PendingCount = 0,
                 FailedCount = 0,
+                DeadLetterCount = 0,
                 LastErrorCategory = null,
                 CanRetry = true,
             },
@@ -1326,9 +1339,128 @@ public sealed class AdminOperationsService : IAdminOperationsService
             SupportsAppInitiatedBackup = capability.SupportsAppInitiatedBackup,
             SupportsManagedPointInTimeRestore = capability.SupportsManagedPointInTimeRestore,
             Notes = capability.Notes ?? status.Notes,
+            LastSuccessfulBackupUtc = status.LastSuccessfulBackupUtc,
+            LastFailedBackupUtc = status.LastFailedBackupUtc,
+            LastBackupFileName = status.LastBackupFileName,
             LastBackupVerificationUtc = status.LastVerificationUtc,
             LastBackupVerificationSucceeded = status.LastVerificationSucceeded,
         };
+    }
+
+    public async Task<AdminOperationalStatusDto> GetStatusAsync(CancellationToken cancellationToken = default)
+    {
+        bool dbOk = await _db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
+        List<CommercialOutboxMessage> open = await _db.CommercialOutboxMessages
+            .AsNoTracking()
+            .Where(x => x.Status != CommercialOutboxStatus.Completed)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        int pending = open.Count(x => x.Status == CommercialOutboxStatus.Pending);
+        int dead = open.Count(x => x.Status == CommercialOutboxStatus.DeadLetter);
+        DateTimeOffset? oldest = open
+            .Where(x => x.Status == CommercialOutboxStatus.Pending)
+            .Select(x => (DateTimeOffset?)x.CreatedUtc)
+            .DefaultIfEmpty()
+            .Min();
+        DatabaseBackupCapabilityDto capability =
+            await _backups.GetCapabilityAsync(cancellationToken).ConfigureAwait(false);
+        DatabaseBackupStatusDto backup = await _backups.GetStatusAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<OperationalAlertStateDto> alerts = await _alerts.ListActiveAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        string outboxStatus = dead > 0 ? "degraded" : pending > 0 ? "busy" : "healthy";
+        string backupStatus = capability.SupportsManagedPointInTimeRestore
+            ? "managed"
+            : backup.LastFailedBackupUtc > backup.LastSuccessfulBackupUtc
+                ? "failed"
+                : backup.LastSuccessfulBackupUtc is null ? "unknown" : "healthy";
+
+        return new AdminOperationalStatusDto
+        {
+            ApiStatus = _startup.IsValid ? "healthy" : "unhealthy",
+            DatabaseStatus = dbOk ? "healthy" : "unavailable",
+            DatabaseProvider = _databaseOptions.Provider.ToString(),
+            OutboxStatus = outboxStatus,
+            OutboxPending = pending,
+            OutboxDeadLetter = dead,
+            OutboxOldestPendingSeconds = oldest is null
+                ? 0
+                : Math.Max(0, (DateTimeOffset.UtcNow - oldest.Value).TotalSeconds),
+            BackupStatus = backupStatus,
+            BackupMode = capability.BackupMode,
+            LastSuccessfulBackupUtc = backup.LastSuccessfulBackupUtc,
+            LastRestoreVerificationUtc = backup.LastVerificationUtc,
+            LastRestoreVerificationSucceeded = backup.LastVerificationSucceeded,
+            ActiveAlerts = alerts.Select(a => new AdminOperationalAlertDto
+            {
+                DedupeKey = a.DedupeKey,
+                Title = a.Title,
+                Severity = a.Severity,
+                Category = a.Category,
+                Count = a.Count,
+                LastSeenUtc = a.LastSeenUtc,
+            }).ToList(),
+        };
+    }
+
+    public async Task<IReadOnlyList<AdminOutboxMessageDto>> ListOutboxAsync(
+        int take = 50,
+        CancellationToken cancellationToken = default)
+    {
+        take = Math.Clamp(take, 1, 200);
+        List<CommercialOutboxMessage> messages = await _db.CommercialOutboxMessages
+            .AsNoTracking()
+            .Where(x => x.Status != CommercialOutboxStatus.Completed)
+            .OrderByDescending(x => x.CreatedUtc)
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return messages.Select(x => new AdminOutboxMessageDto
+        {
+            Id = x.Id,
+            Type = x.Type,
+            Status = x.Status.ToString(),
+            Attempts = x.Attempts,
+            CreatedUtc = x.CreatedUtc,
+            LastAttemptUtc = x.LastAttemptUtc,
+            ErrorCategory = x.ErrorCategory == OperationalErrorCategory.None
+                ? null
+                : x.ErrorCategory.ToString(),
+            CorrelationId = x.CorrelationId,
+            TargetReference = x.AggregateId == Guid.Empty ? null : x.AggregateId.ToString("D"),
+            CanRetry = x.Status is CommercialOutboxStatus.Failed or CommercialOutboxStatus.DeadLetter
+                or CommercialOutboxStatus.Pending,
+            CanAcknowledge = x.Status == CommercialOutboxStatus.DeadLetter,
+        }).ToList();
+    }
+
+    public async Task AcknowledgeOutboxAsync(
+        Guid messageId,
+        Guid operatorId,
+        string operatorEmail,
+        CancellationToken cancellationToken = default)
+    {
+        CommercialOutboxMessage? message = await _db.CommercialOutboxMessages
+            .FirstOrDefaultAsync(x => x.Id == messageId, cancellationToken)
+            .ConfigureAwait(false);
+        if (message is null || message.Status != CommercialOutboxStatus.DeadLetter)
+        {
+            return;
+        }
+
+        message.Status = CommercialOutboxStatus.Failed;
+        message.LastError = "Acknowledged by operator.";
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await _audit.WriteAsync(
+                operatorId,
+                operatorEmail,
+                "Admin.Ops.AcknowledgeOutbox",
+                "CommercialOutbox",
+                messageId.ToString("D"),
+                AdminAuditOutcome.Succeeded,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task RetryOutboxAsync(
@@ -1337,7 +1469,8 @@ public sealed class AdminOperationsService : IAdminOperationsService
         CancellationToken cancellationToken = default)
     {
         List<CommercialOutboxMessage> failed = await _db.CommercialOutboxMessages
-            .Where(x => x.Status == CommercialOutboxStatus.Failed)
+            .Where(x => x.Status == CommercialOutboxStatus.Failed
+                || x.Status == CommercialOutboxStatus.DeadLetter)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -1346,6 +1479,7 @@ public sealed class AdminOperationsService : IAdminOperationsService
             message.Status = CommercialOutboxStatus.Pending;
             message.AvailableUtc = now;
             message.LastError = null;
+            message.ErrorCategory = OperationalErrorCategory.None;
         }
 
         if (failed.Count > 0)
@@ -1380,6 +1514,77 @@ public sealed class AdminOperationsService : IAdminOperationsService
                 AdminAuditOutcome.Succeeded,
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    public async Task<AdminBackupStatusDto> GetBackupStatusAsync(CancellationToken cancellationToken = default)
+    {
+        DatabaseBackupCapabilityDto capability =
+            await _backups.GetCapabilityAsync(cancellationToken).ConfigureAwait(false);
+        DatabaseBackupStatusDto status = await _backups.GetStatusAsync(cancellationToken).ConfigureAwait(false);
+        return new AdminBackupStatusDto
+        {
+            Provider = capability.Provider,
+            BackupMode = capability.BackupMode,
+            Status = status.Status,
+            SupportsAppInitiatedBackup = capability.SupportsAppInitiatedBackup,
+            SupportsManagedPointInTimeRestore = capability.SupportsManagedPointInTimeRestore,
+            LastSuccessfulBackupUtc = status.LastSuccessfulBackupUtc,
+            LastFailedBackupUtc = status.LastFailedBackupUtc,
+            LastBackupFileName = status.LastBackupFileName,
+            LastRestoreVerificationUtc = status.LastVerificationUtc,
+            LastRestoreVerificationSucceeded = status.LastVerificationSucceeded,
+            RetentionDays = _databaseOptions.Provider == EcosystemDatabaseProvider.Sqlite
+                ? Math.Max(1, _databaseOptions.SqliteBackupRetentionDays)
+                : 0,
+            ProviderHint = capability.SupportsManagedPointInTimeRestore
+                ? "managed-sql"
+                : "sqlite-file-copy",
+            Notes = capability.Notes ?? status.Notes,
+        };
+    }
+
+    public async Task TriggerBackupAsync(
+        Guid operatorId,
+        string operatorEmail,
+        CancellationToken cancellationToken = default)
+    {
+        DatabaseBackupResultDto result = await _backups.CreateBackupAsync(cancellationToken).ConfigureAwait(false);
+        await _audit.WriteAsync(
+                operatorId,
+                operatorEmail,
+                "Admin.Ops.Backup",
+                "DatabaseBackup",
+                result.BackupFileName,
+                result.Succeeded ? AdminAuditOutcome.Succeeded : AdminAuditOutcome.Failed,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(result.ErrorMessage ?? "Backup failed.");
+        }
+    }
+
+    public async Task VerifyBackupAsync(
+        Guid operatorId,
+        string operatorEmail,
+        CancellationToken cancellationToken = default)
+    {
+        DatabaseBackupVerificationDto result = await _backups
+            .VerifyConfigurationAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await _audit.WriteAsync(
+                operatorId,
+                operatorEmail,
+                "Admin.Ops.VerifyBackup",
+                "DatabaseBackup",
+                null,
+                result.Succeeded ? AdminAuditOutcome.Succeeded : AdminAuditOutcome.Failed,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(result.ErrorMessage ?? "Backup configuration verification failed.");
+        }
     }
 }
 

@@ -61,6 +61,15 @@ jobs:
           test -f src/Ecosystem/UMBFY.Ecosystem.Api/UMBFY.Ecosystem.Api.csproj
           test -f src/Ecosystem/UMBFY.Ecosystem.Api/Dockerfile
           test -f src/Ecosystem/UMBFY.Ecosystem.Portal/UMBFY.Ecosystem.Portal.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Portal/Dockerfile
+          test -f src/Ecosystem/UMBFY.Ecosystem.Admin/UMBFY.Ecosystem.Admin.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Admin/Dockerfile
+
+      - name: Publish Ecosystem hosts (Release)
+        run: |
+          dotnet publish src/Ecosystem/UMBFY.Ecosystem.Api/UMBFY.Ecosystem.Api.csproj -c Release -o /tmp/ecosystem-publish/api --no-restore
+          dotnet publish src/Ecosystem/UMBFY.Ecosystem.Portal/UMBFY.Ecosystem.Portal.csproj -c Release -o /tmp/ecosystem-publish/portal
+          dotnet publish src/Ecosystem/UMBFY.Ecosystem.Admin/UMBFY.Ecosystem.Admin.csproj -c Release -o /tmp/ecosystem-publish/admin
 
   ecosystem-sqlserver:
     runs-on: ubuntu-latest

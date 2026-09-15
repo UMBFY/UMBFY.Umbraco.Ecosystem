@@ -39,6 +39,9 @@ public static class AdminEndpoints
         read.MapGet("/payment-providers/events", ListPaymentEventsAsync);
         read.MapGet("/operations/jobs", ListJobsAsync);
         read.MapGet("/operations/database", GetDatabaseStatusAsync);
+        read.MapGet("/operations/status", GetOperationsStatusAsync);
+        read.MapGet("/operations/outbox", ListOutboxAsync);
+        read.MapGet("/operations/backups", GetBackupStatusAsync);
         read.MapGet("/notes", ListNotesAsync);
         read.MapGet("/audit", QueryAuditAsync);
         read.MapGet("/notifications", ListNotificationsAsync);
@@ -87,6 +90,9 @@ public static class AdminEndpoints
         licenseOps.MapPost("/operations/outbox/retry", RetryOutboxAsync);
         licenseOps.MapPost("/operations/reconciliation/retry", RetryReconciliationAsync);
         licenseOps.MapPost("/notifications/{id:guid}/retry", RetryNotificationAsync);
+        licenseOps.MapPost("/operations/outbox/{messageId:guid}/acknowledge", AcknowledgeOutboxAsync);
+        licenseOps.MapPost("/operations/backups/run", TriggerBackupAsync);
+        licenseOps.MapPost("/operations/backups/verify", VerifyBackupAsync);
 
         RouteGroupBuilder releases = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminReleaseManager);
         releases.MapPost("/releases", UpsertReleaseAsync);
@@ -1137,6 +1143,37 @@ public static class AdminEndpoints
         return Results.Ok(status);
     }
 
+    private static async Task<IResult> GetOperationsStatusAsync(
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        AdminOperationalStatusDto status = await operations
+            .GetStatusAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(status);
+    }
+
+    private static async Task<IResult> ListOutboxAsync(
+        int? take,
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminOutboxMessageDto> messages = await operations
+            .ListOutboxAsync(take ?? 50, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(messages);
+    }
+
+    private static async Task<IResult> GetBackupStatusAsync(
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        AdminBackupStatusDto status = await operations
+            .GetBackupStatusAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(status);
+    }
+
     private static async Task<IResult> RetryOutboxAsync(
         HttpContext httpContext,
         IAdminOperationsService operations,
@@ -1163,6 +1200,50 @@ public static class AdminEndpoints
 
         await operations.RetryReconciliationAsync(operatorId, email, cancellationToken).ConfigureAwait(false);
         return Results.Ok(new { retried = true });
+    }
+
+    private static async Task<IResult> AcknowledgeOutboxAsync(
+        Guid messageId,
+        HttpContext httpContext,
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await operations.AcknowledgeOutboxAsync(messageId, operatorId, email, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(new { acknowledged = true });
+    }
+
+    private static async Task<IResult> TriggerBackupAsync(
+        HttpContext httpContext,
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await operations.TriggerBackupAsync(operatorId, email, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { triggered = true });
+    }
+
+    private static async Task<IResult> VerifyBackupAsync(
+        HttpContext httpContext,
+        IAdminOperationsService operations,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await operations.VerifyBackupAsync(operatorId, email, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { verified = true });
     }
 
     private static async Task<IResult> ListNotesAsync(

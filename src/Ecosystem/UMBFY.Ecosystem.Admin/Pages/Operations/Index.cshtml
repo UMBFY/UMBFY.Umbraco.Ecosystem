@@ -14,6 +14,23 @@
     <div class="error-banner">@Model.ErrorMessage</div>
 }
 
+@if (Model.Status is not null)
+{
+    <div class="panel">
+        <h2>Service health</h2>
+        <table class="data-table">
+            <tbody>
+            <tr><th>API</th><td>@Model.Status.ApiStatus</td></tr>
+            <tr><th>Database</th><td>@Model.Status.DatabaseStatus (@Model.Status.DatabaseProvider)</td></tr>
+            <tr><th>Outbox</th><td>@Model.Status.OutboxStatus (pending @Model.Status.OutboxPending, dead-letter @Model.Status.OutboxDeadLetter)</td></tr>
+            <tr><th>Backups</th><td>@Model.Status.BackupStatus (@Model.Status.BackupMode)</td></tr>
+            <tr><th>Last successful backup</th><td class="mono">@(Model.Status.LastSuccessfulBackupUtc?.ToString("u") ?? "—")</td></tr>
+            <tr><th>Last restore verification</th><td class="mono">@(Model.Status.LastRestoreVerificationUtc?.ToString("u") ?? "—") @(Model.Status.LastRestoreVerificationSucceeded is null ? "" : Model.Status.LastRestoreVerificationSucceeded.Value ? "PASS" : "FAIL")</td></tr>
+            </tbody>
+        </table>
+    </div>
+}
+
 @if (Model.DatabaseStatus is not null)
 {
     <div class="panel">
@@ -29,6 +46,8 @@
             <dd>@(Model.DatabaseStatus.SupportsManagedPointInTimeRestore ? "Configured (hosting-managed)" : "Not applicable")</dd>
             <dt>App-initiated backup</dt>
             <dd>@(Model.DatabaseStatus.SupportsAppInitiatedBackup ? "Supported" : "Not supported")</dd>
+            <dt>Last successful backup</dt>
+            <dd class="mono">@(Model.DatabaseStatus.LastSuccessfulBackupUtc?.ToString("u") ?? "—")</dd>
             <dt>Last restore verify</dt>
             <dd class="mono">
                 @(Model.DatabaseStatus.LastBackupVerificationUtc?.ToString("u") ?? "—")
@@ -49,7 +68,7 @@
 <div class="panel">
     <h2>Jobs</h2>
     <table class="data-table">
-        <thead><tr><th>Job</th><th>Status</th><th>Pending</th><th>Failed</th><th>Last run</th><th>Last error</th></tr></thead>
+        <thead><tr><th>Job</th><th>Status</th><th>Pending</th><th>Failed</th><th>Dead letter</th><th>Last run</th><th>Last error</th></tr></thead>
         <tbody>
         @foreach (var job in Model.Jobs)
         {
@@ -58,6 +77,7 @@
                 <td>@job.Status</td>
                 <td class="mono">@job.PendingCount</td>
                 <td class="mono">@job.FailedCount</td>
+                <td class="mono">@job.DeadLetterCount</td>
                 <td class="mono">@(job.LastRunUtc?.ToString("u") ?? "—")</td>
                 <td>@(job.LastErrorCategory ?? "—")</td>
             </tr>
@@ -65,6 +85,40 @@
         </tbody>
     </table>
 </div>
+
+@if (Model.Outbox.Count > 0)
+{
+    <div class="panel">
+        <h2>Outbox</h2>
+        <table class="data-table">
+            <thead><tr><th>Type</th><th>Status</th><th>Attempts</th><th>Created</th><th>Last attempt</th><th>Category</th><th>Correlation</th><th>Target</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var item in Model.Outbox)
+            {
+                <tr>
+                    <td class="mono">@item.Type</td>
+                    <td>@item.Status</td>
+                    <td class="mono">@item.Attempts</td>
+                    <td class="mono">@item.CreatedUtc.ToString("u")</td>
+                    <td class="mono">@(item.LastAttemptUtc?.ToString("u") ?? "—")</td>
+                    <td>@(item.ErrorCategory ?? "—")</td>
+                    <td class="mono">@(item.CorrelationId ?? "—")</td>
+                    <td class="mono">@(item.TargetReference ?? "—")</td>
+                    <td>
+                        @if (AdminSession.CanRetryOperations && item.CanAcknowledge)
+                        {
+                            <form method="post" asp-page-handler="AcknowledgeOutbox" asp-route-messageId="@item.Id">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn">Acknowledge</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
 
 @if (AdminSession.CanRetryOperations)
 {
@@ -76,6 +130,14 @@
         <form method="post" asp-page-handler="RetryReconciliation">
             @Html.AntiForgeryToken()
             <button type="submit" class="btn btn-primary">Retry reconciliation</button>
+        </form>
+        <form method="post" asp-page-handler="TriggerBackup">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">Run backup</button>
+        </form>
+        <form method="post" asp-page-handler="VerifyBackup">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">Verify backup configuration</button>
         </form>
     </div>
 }

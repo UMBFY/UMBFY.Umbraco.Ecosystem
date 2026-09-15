@@ -13,7 +13,10 @@ public sealed class CommercialOutboxMessageConfiguration : IEntityTypeConfigurat
         builder.Property(x => x.Type).HasMaxLength(128).IsRequired();
         builder.Property(x => x.PayloadJson).IsRequired();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+        builder.Property(x => x.ErrorCategory).HasConversion<string>().HasMaxLength(64);
+        builder.Property(x => x.CorrelationId).HasMaxLength(64);
         builder.Property(x => x.LastError).HasMaxLength(4000);
         builder.HasIndex(x => new { x.Status, x.AvailableUtc });
+        builder.HasIndex(x => x.CorrelationId);
     }
 }

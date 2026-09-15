@@ -260,6 +260,7 @@ public sealed class AdminOperationJobDto
     public DateTimeOffset? LastRunUtc { get; init; }
     public int PendingCount { get; init; }
     public int FailedCount { get; init; }
+    public int DeadLetterCount { get; init; }
     public string? LastErrorCategory { get; init; }
     public bool CanRetry { get; init; }
 }
@@ -272,8 +273,70 @@ public sealed class AdminDatabaseStatusDto
     public bool SupportsAppInitiatedBackup { get; init; }
     public bool SupportsManagedPointInTimeRestore { get; init; }
     public string? Notes { get; init; }
+    public DateTimeOffset? LastSuccessfulBackupUtc { get; init; }
+    public DateTimeOffset? LastFailedBackupUtc { get; init; }
+    public string? LastBackupFileName { get; init; }
     public DateTimeOffset? LastBackupVerificationUtc { get; init; }
     public bool? LastBackupVerificationSucceeded { get; init; }
+}
+
+public sealed class AdminOperationalStatusDto
+{
+    public required string ApiStatus { get; init; }
+    public required string DatabaseStatus { get; init; }
+    public required string OutboxStatus { get; init; }
+    public int OutboxPending { get; init; }
+    public int OutboxDeadLetter { get; init; }
+    public double OutboxOldestPendingSeconds { get; init; }
+    public required string BackupStatus { get; init; }
+    public required string BackupMode { get; init; }
+    public required string DatabaseProvider { get; init; }
+    public DateTimeOffset? LastSuccessfulBackupUtc { get; init; }
+    public DateTimeOffset? LastRestoreVerificationUtc { get; init; }
+    public bool? LastRestoreVerificationSucceeded { get; init; }
+    public IReadOnlyList<AdminOperationalAlertDto> ActiveAlerts { get; init; } = [];
+}
+
+public sealed class AdminOperationalAlertDto
+{
+    public required string DedupeKey { get; init; }
+    public required string Title { get; init; }
+    public required string Severity { get; init; }
+    public required string Category { get; init; }
+    public int Count { get; init; }
+    public DateTimeOffset LastSeenUtc { get; init; }
+}
+
+public sealed class AdminOutboxMessageDto
+{
+    public Guid Id { get; init; }
+    public required string Type { get; init; }
+    public required string Status { get; init; }
+    public int Attempts { get; init; }
+    public DateTimeOffset CreatedUtc { get; init; }
+    public DateTimeOffset? LastAttemptUtc { get; init; }
+    public string? ErrorCategory { get; init; }
+    public string? CorrelationId { get; init; }
+    public string? TargetReference { get; init; }
+    public bool CanRetry { get; init; }
+    public bool CanAcknowledge { get; init; }
+}
+
+public sealed class AdminBackupStatusDto
+{
+    public required string Provider { get; init; }
+    public required string BackupMode { get; init; }
+    public required string Status { get; init; }
+    public bool SupportsAppInitiatedBackup { get; init; }
+    public bool SupportsManagedPointInTimeRestore { get; init; }
+    public DateTimeOffset? LastSuccessfulBackupUtc { get; init; }
+    public DateTimeOffset? LastFailedBackupUtc { get; init; }
+    public string? LastBackupFileName { get; init; }
+    public DateTimeOffset? LastRestoreVerificationUtc { get; init; }
+    public bool? LastRestoreVerificationSucceeded { get; init; }
+    public int RetentionDays { get; init; }
+    public required string ProviderHint { get; init; }
+    public string? Notes { get; init; }
 }
 
 public sealed class AdminFeedbackSummaryDto

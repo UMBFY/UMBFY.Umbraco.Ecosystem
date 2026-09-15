@@ -145,9 +145,21 @@ public interface IAdminOperationsService
 
     Task<AdminDatabaseStatusDto> GetDatabaseStatusAsync(CancellationToken cancellationToken = default);
 
+    Task<AdminOperationalStatusDto> GetStatusAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AdminOutboxMessageDto>> ListOutboxAsync(int take = 50, CancellationToken cancellationToken = default);
+
+    Task AcknowledgeOutboxAsync(Guid messageId, Guid operatorId, string operatorEmail, CancellationToken cancellationToken = default);
+
     Task RetryOutboxAsync(Guid operatorId, string operatorEmail, CancellationToken cancellationToken = default);
 
     Task RetryReconciliationAsync(Guid operatorId, string operatorEmail, CancellationToken cancellationToken = default);
+
+    Task<AdminBackupStatusDto> GetBackupStatusAsync(CancellationToken cancellationToken = default);
+
+    Task TriggerBackupAsync(Guid operatorId, string operatorEmail, CancellationToken cancellationToken = default);
+
+    Task VerifyBackupAsync(Guid operatorId, string operatorEmail, CancellationToken cancellationToken = default);
 }
 
 public interface IAdminInternalNoteService

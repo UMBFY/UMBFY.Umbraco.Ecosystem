@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -11,6 +12,7 @@ using UMBFY.Ecosystem.Api.Endpoints;
 using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.DependencyInjection;
+using UMBFY.Ecosystem.Infrastructure.Operations;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
@@ -25,13 +27,39 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
 });
 builder.Services.AddEcosystemInfrastructure(builder.Configuration);
+
+EcosystemHostingOptions hostingOptions = builder.Configuration
+    .GetSection(EcosystemHostingOptions.SectionName)
+    .Get<EcosystemHostingOptions>() ?? new EcosystemHostingOptions();
+
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     // Clear defaults so unknown proxies are not trusted until configured.
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
+    foreach (string raw in hostingOptions.TrustedProxyAddresses)
+    {
+        if (IPAddress.TryParse(raw.Trim(), out IPAddress? ip))
+        {
+            options.KnownProxies.Add(ip);
+        }
+    }
 });
+
+if (hostingOptions.CorsAllowedOrigins.Length > 0)
+{
+    builder.Services.AddCors(options =>
+    {
+        options.AddPolicy("ecosystem", policy =>
+        {
+            policy.WithOrigins(hostingOptions.CorsAllowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        });
+    });
+}
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -86,7 +114,7 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 builder.Services.AddHealthChecks()
-    .AddCheck<EcosystemDbHealthCheck>("db");
+    .AddCheck<EcosystemDbHealthCheck>("db", tags: ["ready"]);
 
 EcosystemPortalOptions portalOptions = builder.Configuration
     .GetSection(EcosystemPortalOptions.SectionName)
@@ -263,10 +291,30 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<RequestMetricsMiddleware>();
+
+if (hostingOptions.CorsAllowedOrigins.Length > 0)
+{
+    app.UseCors("ecosystem");
+}
 
 using (IServiceScope scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<EcosystemDatabaseStartupValidator>().Validate();
+
+    ProductionStartupValidator validator = scope.ServiceProvider.GetRequiredService<ProductionStartupValidator>();
+    StartupValidationState validationState = scope.ServiceProvider.GetRequiredService<StartupValidationState>();
+    try
+    {
+        ProductionStartupReport report = validator.Validate();
+        validationState.MarkValidated(report);
+    }
+    catch (InvalidOperationException ex)
+    {
+        validationState.MarkFailed(ex.Message);
+        throw;
+    }
 
     EcosystemDatabaseOptions databaseOptions = scope.ServiceProvider
         .GetRequiredService<IOptions<EcosystemDatabaseOptions>>().Value;
@@ -340,8 +388,21 @@ app.UseMiddleware<InstallationAuthMiddleware>();
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
-    Predicate = check => check.Name == "db",
+    Predicate = check => check.Tags.Contains("ready") || check.Name is "db" or "config" or "outbox",
+    ResponseWriter = SanitizedHealthCheckResponseWriter.WriteAsync,
 });
+app.MapGet("/internal/version", (IOptions<EcosystemHostingOptions> hosting, IHostEnvironment env) =>
+{
+    EcosystemHostingOptions h = hosting.Value;
+    return Results.Ok(new
+    {
+        service = "UMBFY.Ecosystem.Api",
+        environment = env.EnvironmentName,
+        version = h.BuildVersion ?? "local",
+        commitSha = h.BuildCommitSha ?? "unknown",
+        buildTimeUtc = h.BuildTimeUtc,
+    });
+}).RequireAuthorization(AdminAuthDefaults.AdminRead);
 app.MapEcosystemEndpoints();
 app.MapPortalEndpoints();
 app.MapAdminEndpoints();

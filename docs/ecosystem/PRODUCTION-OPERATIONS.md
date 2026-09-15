@@ -1,5 +1,7 @@
 # Ecosystem production operations
 
+Operational guide for the three Ecosystem hosts: **API**, **Customer Portal**, and **Admin Portal**.
+
 ## Production database
 
 **SQL Server / Azure SQL is required in Production.**
@@ -38,6 +40,51 @@ Production startup **rejects**:
 
 Never log connection strings.
 
+## Topology
+
+```text
+                   ┌─────────────────────┐
+  browsers ───────►│ Customer Portal     │──HTTP──► Ecosystem API
+                   │ (cookie session)    │         │
+                   └─────────────────────┘         │
+                   ┌─────────────────────┐         │
+  operators ──────►│ Admin Portal        │──HTTP──►│
+                   │ (cookie session)    │         ▼
+                   └─────────────────────┘    ┌──────────┐
+  sites / agents ───────────────────────────►│ Database │
+                                              └──────────┘
+```
+
+- **API** owns identity, commerce, billing, packages, support, and persistence.
+- **Portal** and **Admin** are thin UI hosts that call the API; they do not open the database.
+- Place a reverse proxy (TLS termination) in front of all three. Configure forwarded headers and trusted proxies on the API via `Ecosystem:Hosting:TrustedProxyAddresses`.
+
+Default local ports: API `5088`, Portal `5175`, Admin `5195`. Containers expose `8080`.
+
+## Health probes
+
+| Host | `/health/live` | `/health/ready` |
+| --- | --- | --- |
+| API | Process up | DB + critical config (+ outbox store); connectivity, pending migrations, outbox access — without exposing server/database names |
+| Portal | Process up | `Portal:ApiBaseUrl` set **and** API `/health/live` reachable |
+| Admin | Process up | `Admin:ApiBaseUrl` set **and** API `/health/live` reachable |
+
+**Policy:** Portal and Admin stay **LIVE** when the API is down, but report **NOT READY** (HTTP 503). Load balancers should use `live` for process restarts and `ready` for traffic admission.
+
+Anonymous access is required on health endpoints (hosts use an authenticated fallback policy).
+
+Smoke check: `scripts/ecosystem-smoke-health.sh`.
+
+## Configuration validation
+
+Production startup on the API runs `EcosystemDatabaseStartupValidator` and `ProductionStartupValidator`:
+
+- **Database (fatal in Production):** `Provider=SqlServer`, non-dev connection string, encryption requirements.
+- **Required (fatal in Production):** Portal/Admin JWT signing keys, public HTTPS origins, Stripe secrets when commerce is enabled with Stripe, demo seeds disabled.
+- **Degraded (non-fatal):** missing email provider, commerce disabled, Development email in Production.
+
+Portal/Admin reject localhost `ApiBaseUrl` at startup when `ASPNETCORE_ENVIRONMENT=Production`.
+
 ## EF Core wiring
 
 Provider selection is centralized in `EcosystemDbContextConfiguration`.
@@ -47,40 +94,61 @@ Provider selection is centralized in `EcosystemDbContextConfiguration`.
 
 Do not call `UseSqlite` / `UseSqlServer` from application services.
 
-## Migrations policy
+## Migrations
 
-Preferred Production approach:
+Controlled by `Ecosystem:Database:ApplyMigrationsOnStartup` (default `true`). Prefer the Database options over legacy hosting-only knobs.
 
-1. Run `dotnet ef database update` (or equivalent deploy step) against SQL Server **before** traffic.
-2. Set `Ecosystem:Database:ApplyMigrationsOnStartup=false` for multi-instance hosts.
+- **Enabled:** API applies EF migrations before accepting ready traffic.
+- **Disabled:** operate an external migrate step in the deploy pipeline; API still requires a connectable database at startup.
 
-`ApplyMigrationsOnStartup=true` remains acceptable for single-instance / controlled rollouts, but is not the preferred multi-instance policy.
+Prefer disabling startup migrate for blue/green or multi-instance rollouts where only one job should migrate.
 
-SQL Server migrations live under:
-
-`Persistence/Migrations/SqlServer`
-
-SQLite migrations remain under:
-
-`Persistence/Migrations/Sqlite`
+SQL Server migrations live under `Persistence/Migrations/SqlServer`. SQLite migrations remain under `Persistence/Migrations/Sqlite`.
 
 ## DateTimeOffset / outbox
 
-SQL Server translates `DateTimeOffset` comparisons server-side. The commercial outbox uses SQL filters on SQL Server and keeps SQLite client-side filtering only where EF translation is unreliable.
+SQL Server translates `DateTimeOffset` comparisons server-side. The commercial outbox uses SQL filters on SQL Server and keeps SQLite client-side filtering only where EF translation is unreliable. Stuck-lease recovery and dead-letter alerting remain enabled for both providers.
 
 ## Money
 
 Financial amounts are stored as `long` minor units (`bigint`). Do not introduce floating-point money columns.
 
-## Health / readiness
+## Graceful startup and shutdown
 
-`/health/ready` checks:
+1. Validate database provider + production configuration (fail fast on fatal Production errors).
+2. Optionally migrate (`Ecosystem:Database:ApplyMigrationsOnStartup`).
+3. Seed only when explicitly allowed and never in Production demo modes.
+4. Map endpoints and listen.
 
-- connectivity
-- pending migrations
-- outbox table access
+On SIGTERM / stop, ASP.NET Core drains in-flight requests. Background work (outbox processor, backup hosted service) should respect cancellation. Keep probe timeouts shorter than the platform drain window.
 
-It does **not** expose server or database names.
+## CORS and forwarded headers
+
+- CORS is off unless `Ecosystem:Hosting:CorsAllowedOrigins` is non-empty (browser clients calling the API directly).
+- Forwarded headers honor `X-Forwarded-For` / `X-Forwarded-Proto`. Trust only configured proxy addresses on the API.
+- Portal and Admin also enable forwarded headers for cookie secure / scheme correctness behind TLS terminators.
+
+## Secrets rotation
+
+Rotate without downtime:
+
+1. Deploy dual-valid secrets where the stack supports it (JWT: short overlap by accepting previous key only if you add dual-key support; otherwise schedule a brief session invalidate).
+2. Stripe webhook secret: update provider then API config, or accept both during cutover if your provider allows.
+3. Connection strings / storage credentials: rotate provider-side first, then hosts.
+4. Never commit secrets; use environment variables or a secret store. `appsettings.json` holds empty placeholders only.
+
+After rotation, confirm `/health/ready` and a login + authenticated API call with a fresh correlation id (`X-Correlation-ID`).
+
+## RPO / RTO (goals, not SLAs)
+
+Configure operational **goals** per environment; they are planning targets, not contractual SLAs:
+
+| Goal | Typical starting point | Knobs |
+| --- | --- | --- |
+| RPO | Azure SQL PITR window / provider retention | hosting portal + [BACKUP-RESTORE.md](./BACKUP-RESTORE.md) |
+| RTO | ≤ 4h (restore + verify + cutover) | runbooks in [DISASTER-RECOVERY.md](./DISASTER-RECOVERY.md) |
+
+Tune to business needs; measure restore drills rather than assuming defaults. Do not plan Production RPO around SQLite file-copy cadence.
 
 ## Related docs
 

@@ -29,6 +29,15 @@ public static class EcosystemInfrastructureExtensions
         services.Configure<EcosystemReleaseOptions>(configuration.GetSection(EcosystemReleaseOptions.SectionName));
         services.Configure<EcosystemAdminOptions>(configuration.GetSection(EcosystemAdminOptions.SectionName));
         services.Configure<EcosystemNotificationOptions>(configuration.GetSection(EcosystemNotificationOptions.SectionName));
+        services.Configure<EcosystemHostingOptions>(configuration.GetSection(EcosystemHostingOptions.SectionName));
+
+        services.AddSingleton<StartupValidationState>();
+        services.AddSingleton<IOperationalAlertSink, LoggingOperationalAlertSink>();
+        services.AddSingleton<ProductionStartupValidator>();
+        services.AddHealthChecks()
+            .AddCheck<CriticalConfigurationHealthCheck>("config", tags: ["ready"])
+            .AddCheck<OutboxStoreHealthCheck>("outbox", tags: ["ready"]);
+
 
         services.AddSingleton<EcosystemDatabaseStartupValidator>();
         services.AddScoped<IDatabaseBackupService>(sp =>
@@ -121,6 +130,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddHostedService<CommercialOutboxHostedService>();
         services.AddHostedService<DunningBillingHostedService>();
         services.AddHostedService<NotificationSchedulerService>();
+        services.AddHostedService<DatabaseBackupHostedService>();
 
         services.AddSingleton<IAdminTokenService, AdminTokenService>();
         services.AddScoped<IAdminAuditService, AdminAuditService>();
