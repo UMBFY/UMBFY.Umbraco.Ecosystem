@@ -5,7 +5,7 @@
 | **Version** | Hub / Ecosystem V1 (HUB-12) |
 | **Date** | 2026-09-15 |
 | **Branch** | `cursor/hub-12-commercial-e2e-release-gate-5f6f` |
-| **Commit** | `fcbe359b58d1ae4ce2ba9a2654b36bbacf1042b8` |
+| **Commit** | `926d66e1e3bcad472193b1b4ec167845eef04eec` |
 | **Environment validated** | Automated Test host (Test payment provider, Development email, SQLite) |
 | **Launch decision** | **READY_WITH_EXTERNAL_SETUP** |
 
