@@ -26,16 +26,33 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
     public async Task ProcessPendingAsync(CancellationToken cancellationToken = default)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        List<CommercialOutboxMessage> messages = await _db.CommercialOutboxMessages
-            .Where(x => x.Status == CommercialOutboxStatus.Pending)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        List<CommercialOutboxMessage> messages;
 
-        messages = messages
-            .Where(x => x.AvailableUtc <= now)
-            .OrderBy(x => x.CreatedUtc)
-            .Take(20)
-            .ToList();
+        if (_db.Database.IsSqlServer())
+        {
+            // SQL Server translates DateTimeOffset comparisons server-side.
+            messages = await _db.CommercialOutboxMessages
+                .Where(x => x.Status == CommercialOutboxStatus.Pending && x.AvailableUtc <= now)
+                .OrderBy(x => x.CreatedUtc)
+                .Take(20)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            // SQLite: DateTimeOffset comparisons are not reliably translated — filter in memory.
+            // Documented provider-specific path (see docs/ecosystem/PRODUCTION-OPERATIONS.md).
+            messages = await _db.CommercialOutboxMessages
+                .Where(x => x.Status == CommercialOutboxStatus.Pending)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            messages = messages
+                .Where(x => x.AvailableUtc <= now)
+                .OrderBy(x => x.CreatedUtc)
+                .Take(20)
+                .ToList();
+        }
 
         foreach (CommercialOutboxMessage message in messages)
         {

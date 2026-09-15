@@ -137,6 +137,8 @@ public interface IAdminApiClient
 
     Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default);
 
+    Task<AdminDatabaseStatusDto?> GetDatabaseStatusAsync(CancellationToken cancellationToken = default);
+
     Task RetryOutboxAsync(CancellationToken cancellationToken = default);
 
     Task RetryReconciliationAsync(CancellationToken cancellationToken = default);
@@ -512,6 +514,9 @@ public sealed class AdminApiClient : IAdminApiClient
 
     public Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default) =>
         GetListAsync<AdminOperationJobDto>("api/admin/v1/operations/jobs", cancellationToken);
+
+    public Task<AdminDatabaseStatusDto?> GetDatabaseStatusAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminDatabaseStatusDto>("api/admin/v1/operations/database", cancellationToken);
 
     public async Task RetryOutboxAsync(CancellationToken cancellationToken = default) =>
         await PostAsync<object>("api/admin/v1/operations/outbox/retry", new { }, cancellationToken)

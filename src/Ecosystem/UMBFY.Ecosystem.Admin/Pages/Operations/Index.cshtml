@@ -14,6 +14,38 @@
     <div class="error-banner">@Model.ErrorMessage</div>
 }
 
+@if (Model.DatabaseStatus is not null)
+{
+    <div class="panel">
+        <h2>Database</h2>
+        <dl class="kv-list">
+            <dt>Database provider</dt>
+            <dd class="mono">@Model.DatabaseStatus.Provider</dd>
+            <dt>Database status</dt>
+            <dd>@Model.DatabaseStatus.Status</dd>
+            <dt>Backup mode</dt>
+            <dd>@Model.DatabaseStatus.BackupMode</dd>
+            <dt>PITR</dt>
+            <dd>@(Model.DatabaseStatus.SupportsManagedPointInTimeRestore ? "Configured (hosting-managed)" : "Not applicable")</dd>
+            <dt>App-initiated backup</dt>
+            <dd>@(Model.DatabaseStatus.SupportsAppInitiatedBackup ? "Supported" : "Not supported")</dd>
+            <dt>Last restore verify</dt>
+            <dd class="mono">
+                @(Model.DatabaseStatus.LastBackupVerificationUtc?.ToString("u") ?? "—")
+                @if (Model.DatabaseStatus.LastBackupVerificationSucceeded is bool ok)
+                {
+                    <span> (@(ok ? "succeeded" : "failed"))</span>
+                }
+            </dd>
+            @if (!string.IsNullOrWhiteSpace(Model.DatabaseStatus.Notes))
+            {
+                <dt>Notes</dt>
+                <dd>@Model.DatabaseStatus.Notes</dd>
+            }
+        </dl>
+    </div>
+}
+
 <div class="panel">
     <h2>Jobs</h2>
     <table class="data-table">

@@ -212,6 +212,9 @@ PublishScripts/
 # Ecosystem package guides (not NuGet restore folders)
 !docs/packages/
 !docs/packages/**
+# Release checklists live under docs/release (not build Release/)
+!docs/release/
+!docs/release/**
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config
 # NuGet v3's project.json files produces more ignorable files

@@ -167,6 +167,24 @@ p { margin: 0 0 0.85rem; color: var(--muted); }
 .data-table tr:hover td { background: #f8fafc; }
 .mono { font-family: var(--mono); font-size: 0.85rem; }
 
+.kv-list {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) 1fr;
+  gap: 0.45rem 1rem;
+  margin: 0;
+}
+.kv-list dt {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.kv-list dd {
+  margin: 0;
+}
+
 .badge {
   display: inline-block;
   padding: 0.15rem 0.45rem;

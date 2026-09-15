@@ -8,7 +8,7 @@ using UMBFY.Ecosystem.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations;
+namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.Sqlite;
 [DbContext(typeof(EcosystemDbContext))]
 [Migration("20260912082659_AddAdminCommerceCatalogManagement")]
 partial class AddAdminCommerceCatalogManagement

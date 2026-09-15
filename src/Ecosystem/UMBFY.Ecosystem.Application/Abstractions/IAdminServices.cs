@@ -143,6 +143,8 @@ public interface IAdminOperationsService
 {
     Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(CancellationToken cancellationToken = default);
 
+    Task<AdminDatabaseStatusDto> GetDatabaseStatusAsync(CancellationToken cancellationToken = default);
+
     Task RetryOutboxAsync(Guid operatorId, string operatorEmail, CancellationToken cancellationToken = default);
 
     Task RetryReconciliationAsync(Guid operatorId, string operatorEmail, CancellationToken cancellationToken = default);

@@ -266,8 +266,21 @@ app.UseForwardedHeaders();
 
 using (IServiceScope scope = app.Services.CreateScope())
 {
+    scope.ServiceProvider.GetRequiredService<EcosystemDatabaseStartupValidator>().Validate();
+
+    EcosystemDatabaseOptions databaseOptions = scope.ServiceProvider
+        .GetRequiredService<IOptions<EcosystemDatabaseOptions>>().Value;
     EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
-    await db.Database.MigrateAsync().ConfigureAwait(false);
+    if (databaseOptions.ApplyMigrationsOnStartup)
+    {
+        await db.Database.MigrateAsync().ConfigureAwait(false);
+    }
+    else if (!await db.Database.CanConnectAsync().ConfigureAwait(false))
+    {
+        throw new InvalidOperationException(
+            "Database unavailable and Ecosystem:Database:ApplyMigrationsOnStartup is false.");
+    }
+
     await CatalogPackageSeeder.SeedAsync(db).ConfigureAwait(false);
 
     EcosystemCommerceOptions runtimeCommerce = scope.ServiceProvider
@@ -350,9 +363,34 @@ internal sealed class EcosystemDbHealthCheck : IHealthCheck
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
-        bool canConnect = await _db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
-        return canConnect
-            ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Unhealthy("Database unavailable.");
+        try
+        {
+            bool canConnect = await _db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
+            if (!canConnect)
+            {
+                return HealthCheckResult.Unhealthy("Database unavailable.");
+            }
+
+            // Schema + outbox access without exposing server/database names.
+            _ = await _db.CommercialOutboxMessages
+                .AsNoTracking()
+                .Take(1)
+                .CountAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            IEnumerable<string> pending = await _db.Database
+                .GetPendingMigrationsAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (pending.Any())
+            {
+                return HealthCheckResult.Degraded("Database schema migrations pending.");
+            }
+
+            return HealthCheckResult.Healthy("Database connectivity and schema OK.");
+        }
+        catch (Exception)
+        {
+            return HealthCheckResult.Unhealthy("Database readiness check failed.");
+        }
     }
 }

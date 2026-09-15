@@ -1244,17 +1244,23 @@ public sealed class AdminOperationsService : IAdminOperationsService
     private readonly ICommercialOutboxProcessor _outbox;
     private readonly ICommercialReconciliationService _reconciliation;
     private readonly IAdminAuditService _audit;
+    private readonly IDatabaseBackupService _backups;
+    private readonly EcosystemDatabaseOptions _databaseOptions;
 
     public AdminOperationsService(
         EcosystemDbContext db,
         ICommercialOutboxProcessor outbox,
         ICommercialReconciliationService reconciliation,
-        IAdminAuditService audit)
+        IAdminAuditService audit,
+        IDatabaseBackupService backups,
+        Microsoft.Extensions.Options.IOptions<EcosystemDatabaseOptions> databaseOptions)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
         _reconciliation = reconciliation ?? throw new ArgumentNullException(nameof(reconciliation));
         _audit = audit ?? throw new ArgumentNullException(nameof(audit));
+        _backups = backups ?? throw new ArgumentNullException(nameof(backups));
+        _databaseOptions = databaseOptions?.Value ?? throw new ArgumentNullException(nameof(databaseOptions));
     }
 
     public async Task<IReadOnlyList<AdminOperationJobDto>> ListJobsAsync(
@@ -1300,6 +1306,29 @@ public sealed class AdminOperationsService : IAdminOperationsService
                 CanRetry = true,
             },
         ];
+    }
+
+    public async Task<AdminDatabaseStatusDto> GetDatabaseStatusAsync(
+        CancellationToken cancellationToken = default)
+    {
+        DatabaseBackupCapabilityDto capability =
+            await _backups.GetCapabilityAsync(cancellationToken).ConfigureAwait(false);
+        DatabaseBackupStatusDto status =
+            await _backups.GetStatusAsync(cancellationToken).ConfigureAwait(false);
+
+        bool canConnect = await _db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
+
+        return new AdminDatabaseStatusDto
+        {
+            Provider = _databaseOptions.Provider.ToString(),
+            Status = canConnect ? "Healthy" : "Unavailable",
+            BackupMode = capability.BackupMode,
+            SupportsAppInitiatedBackup = capability.SupportsAppInitiatedBackup,
+            SupportsManagedPointInTimeRestore = capability.SupportsManagedPointInTimeRestore,
+            Notes = capability.Notes ?? status.Notes,
+            LastBackupVerificationUtc = status.LastVerificationUtc,
+            LastBackupVerificationSucceeded = status.LastVerificationSucceeded,
+        };
     }
 
     public async Task RetryOutboxAsync(

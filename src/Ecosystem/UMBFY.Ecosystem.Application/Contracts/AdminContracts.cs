@@ -264,6 +264,18 @@ public sealed class AdminOperationJobDto
     public bool CanRetry { get; init; }
 }
 
+public sealed class AdminDatabaseStatusDto
+{
+    public required string Provider { get; init; }
+    public required string Status { get; init; }
+    public required string BackupMode { get; init; }
+    public bool SupportsAppInitiatedBackup { get; init; }
+    public bool SupportsManagedPointInTimeRestore { get; init; }
+    public string? Notes { get; init; }
+    public DateTimeOffset? LastBackupVerificationUtc { get; init; }
+    public bool? LastBackupVerificationSucceeded { get; init; }
+}
+
 public sealed class AdminFeedbackSummaryDto
 {
     public Guid Id { get; init; }

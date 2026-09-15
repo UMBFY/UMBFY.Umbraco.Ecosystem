@@ -23,8 +23,14 @@ public sealed class EcosystemApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll(typeof(DbContextOptions<EcosystemDbContext>));
             services.RemoveAll(typeof(EcosystemDbContext));
-            services.AddDbContext<EcosystemDbContext>(options =>
-                options.UseSqlite($"Data Source={_dbPath}"));
+            services.AddDbContext<EcosystemDbContext>((_, options) =>
+                EcosystemDbContextConfiguration.Configure(
+                    options,
+                    new UMBFY.Ecosystem.Infrastructure.Options.EcosystemDatabaseOptions
+                    {
+                        Provider = UMBFY.Ecosystem.Infrastructure.Options.EcosystemDatabaseProvider.Sqlite,
+                    },
+                    $"Data Source={_dbPath}"));
         });
     }
 
