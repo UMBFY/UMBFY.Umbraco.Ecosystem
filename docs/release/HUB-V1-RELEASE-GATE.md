@@ -5,7 +5,7 @@
 | **Version** | Hub / Ecosystem V1 (HUB-12) |
 | **Date** | 2026-09-15 |
 | **Branch** | `cursor/hub-12-commercial-e2e-release-gate-5f6f` |
-| **Commit** | see branch HEAD after HUB-12 commits land |
+| **Commit** | `fcbe359b58d1ae4ce2ba9a2654b36bbacf1042b8` |
 | **Environment validated** | Automated Test host (Test payment provider, Development email, SQLite) |
 | **Launch decision** | **READY_WITH_EXTERNAL_SETUP** |
 
