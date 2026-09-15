@@ -4,6 +4,14 @@ using Umbraco.Cms.Core;
 
 namespace UMBFY.Umbraco.ContentGuard.Dependencies.References;
 
+/// <summary>
+/// Proves reference candidates according to an explicit trust model:
+/// <list type="bullet">
+/// <item><description>Authoritative UDIs retain typed edges even when the target is currently missing (broken-reference detection).</description></item>
+/// <item><description>Explicit custom/specialized candidates with <see cref="ReferenceCandidate.KnownTargetKey"/> are trusted as provided.</description></item>
+/// <item><description>Generic heuristic GUID candidates (e.g. JSON <c>contentKey</c>/<c>mediaKey</c>) must verify the expected target kind via <see cref="IReferenceTargetCatalog"/>.</description></item>
+/// </list>
+/// </summary>
 public sealed class ContentGuardReferenceResolver : IContentGuardReferenceResolver
 {
     private readonly IReferenceTargetCatalog _catalog;
@@ -19,6 +27,7 @@ public sealed class ContentGuardReferenceResolver : IContentGuardReferenceResolv
 
     public ResolvedReference? Resolve(ReferenceCandidate candidate, PropertyReferenceContext context)
     {
+        // Specialized / custom providers that already proved a target.
         if (candidate.KnownTargetKey is Guid known && known != Guid.Empty)
         {
             var kind = MapHint(candidate.KnownTargetKind ?? candidate.TargetHint);
@@ -34,13 +43,17 @@ public sealed class ContentGuardReferenceResolver : IContentGuardReferenceResolv
 
         return candidate.IdentityKind switch
         {
-            ReferenceIdentityKind.Udi => ResolveUdi(candidate),
-            ReferenceIdentityKind.Guid => ResolveGuid(candidate),
+            ReferenceIdentityKind.Udi => ResolveAuthoritativeUdi(candidate),
+            ReferenceIdentityKind.Guid => ResolveGenericGuid(candidate),
             _ => null,
         };
     }
 
-    private static ResolvedReference? ResolveUdi(ReferenceCandidate candidate)
+    /// <summary>
+    /// Document/media UDIs are authoritative typed identities. Missing targets are retained so
+    /// Content Guard can surface broken references (same semantics as built-in scanners).
+    /// </summary>
+    private static ResolvedReference? ResolveAuthoritativeUdi(ReferenceCandidate candidate)
     {
         if (!UdiParser.TryParse(candidate.RawIdentity, out var udi) || udi is not GuidUdi guidUdi)
             return null;
@@ -57,20 +70,26 @@ public sealed class ContentGuardReferenceResolver : IContentGuardReferenceResolv
         return null;
     }
 
-    private ResolvedReference? ResolveGuid(ReferenceCandidate candidate)
+    /// <summary>
+    /// Generic named GUID heuristics require live catalog verification of the expected kind.
+    /// A contentKey that only exists as Media (or nowhere) does not become a Content edge.
+    /// </summary>
+    private ResolvedReference? ResolveGenericGuid(ReferenceCandidate candidate)
     {
         if (!Guid.TryParse(candidate.RawIdentity, out var key) || key == Guid.Empty)
             return null;
 
-        // High-confidence named fields create edges without requiring a live catalog hit,
-        // matching Content Picker scanner semantics (missing targets remain indexed).
-        if (candidate.TargetHint == ReferenceTargetHint.Media && candidate.Confidence >= ReferenceConfidence.High)
-            return new ResolvedReference(key, DependencyTargetKind.Media, DependencyType.MediaReference, candidate);
+        if (candidate.Confidence < ReferenceConfidence.High)
+            return null;
 
-        if (candidate.TargetHint == ReferenceTargetHint.Content && candidate.Confidence >= ReferenceConfidence.High)
-            return new ResolvedReference(key, DependencyTargetKind.Content, DependencyType.ContentReference, candidate);
-
-        return null;
+        return candidate.TargetHint switch
+        {
+            ReferenceTargetHint.Content when _catalog.ContentExists(key)
+                => new ResolvedReference(key, DependencyTargetKind.Content, DependencyType.ContentReference, candidate),
+            ReferenceTargetHint.Media when _catalog.MediaExists(key)
+                => new ResolvedReference(key, DependencyTargetKind.Media, DependencyType.MediaReference, candidate),
+            _ => null,
+        };
     }
 
     private static DependencyTargetKind MapHint(ReferenceTargetHint hint) =>
