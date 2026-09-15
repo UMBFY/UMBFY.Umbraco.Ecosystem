@@ -41,14 +41,17 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
         await RefreshMetricsAndDetectStuckAsync(cancellationToken).ConfigureAwait(false);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        List<Guid> candidateIds = await _db.CommercialOutboxMessages
-            .AsNoTracking()
-            .Where(x => x.Status == CommercialOutboxStatus.Pending && x.AvailableUtc <= now)
+        // SQLite cannot translate DateTimeOffset comparisons; filter AvailableUtc in-memory.
+        List<Guid> candidateIds = (await _db.CommercialOutboxMessages
+                .AsNoTracking()
+                .Where(x => x.Status == CommercialOutboxStatus.Pending)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .Where(x => x.AvailableUtc <= now)
             .OrderBy(x => x.CreatedUtc)
             .Select(x => x.Id)
             .Take(20)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ToList();
 
         foreach (Guid id in candidateIds)
         {
@@ -201,17 +204,24 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
         }
 
         DateTimeOffset leaseCutoff = now.AddMinutes(-stuckMinutes);
-        await _db.CommercialOutboxMessages
-            .Where(x => x.Status == CommercialOutboxStatus.Processing
-                && x.LastAttemptUtc != null
-                && x.LastAttemptUtc < leaseCutoff)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(x => x.Status, CommercialOutboxStatus.Pending)
-                    .SetProperty(x => x.AvailableUtc, now)
-                    .SetProperty(x => x.LastError, "Recovered after abandoned processing lease."),
-                cancellationToken)
+        List<CommercialOutboxMessage> processing = await _db.CommercialOutboxMessages
+            .Where(x => x.Status == CommercialOutboxStatus.Processing)
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        bool recoveredLease = false;
+        foreach (CommercialOutboxMessage abandoned in processing.Where(x =>
+                     x.LastAttemptUtc is not null && x.LastAttemptUtc < leaseCutoff))
+        {
+            abandoned.Status = CommercialOutboxStatus.Pending;
+            abandoned.AvailableUtc = now;
+            abandoned.LastError = "Recovered after abandoned processing lease.";
+            recoveredLease = true;
+        }
+
+        if (recoveredLease)
+        {
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task ProcessEntitlementActivatedAsync(

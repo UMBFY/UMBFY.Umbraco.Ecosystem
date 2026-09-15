@@ -32,7 +32,23 @@ Expected behavior for HUB-10.11 failure scenarios. Pair with [PRODUCTION-OPERATI
 
 **Expected:** No half-ready traffic. Fix configuration via secret store / env, redeploy. Prefer fail-closed over serving with development secrets.
 
-## Scenario F — Host or region loss (full stack)
+## Scenario F — License signing unavailable
+
+**Symptoms:** Assignment/outbox license issuance fails; Hub reports license status temporarily unavailable (or cached/offline policy if explicitly configured). API may remain READY depending on whether signing is gated as critical at startup.
+
+**Expected:** Hub must **not** claim Active when status cannot be verified unless an explicit offline cache policy permits it. Restore signing material from the secret store; retry dead-lettered license outbox work; re-check Hub after successful issuance.
+
+**Detection / impact / action / recovery / validation:** Alerts + Admin license/outbox views → customers cannot activate new assignments → restore keys (do not embed in images) → retry outbox → confirm Active license in Admin and Hub.
+
+## Scenario G — Mid-job process restart
+
+**Symptoms:** API/container recycled during license issuance, notification delivery, billing reconciliation, refund, or update processing.
+
+**Expected:** Durable outbox / processed-event tables resume work. Side-effects remain idempotent (no duplicate entitlements, refunds, or notification spam). Dead-letters surface in Admin ops if retries exhaust.
+
+**Detection / impact / action / recovery / validation:** Restart logs + outbox backlog → brief delay in side-effects → allow processor drain; retry dead-letters only after dependency fix → spot-check entity counts and notification dedupe keys.
+
+## Scenario H — Host or region loss (full stack)
 
 **Symptoms:** All probes fail for the affected region.
 
