@@ -305,16 +305,9 @@ public sealed class DependencyIndexTests
         var first = index.RebuildAsync();
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        var secondStarted = false;
-        var second = Task.Run(async () =>
-        {
-            secondStarted = true;
-            await index.RebuildAsync();
-        });
-
-        await Task.Delay(50);
-        Assert.True(secondStarted);
-        // Second must still be waiting on the rebuild gate while first holds it.
+        // Start the second rebuild on this call stack until it awaits the gate.
+        // Avoid Task.Run + short Delay — that race flakes under CI load.
+        var second = index.RebuildAsync();
         Assert.False(second.IsCompleted);
 
         gate.SetResult();
