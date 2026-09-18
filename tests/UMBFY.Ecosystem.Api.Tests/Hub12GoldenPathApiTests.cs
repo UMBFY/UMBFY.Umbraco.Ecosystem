@@ -87,7 +87,7 @@ public sealed class Hub12GoldenPathApiTests
         Assert.Equal("Active", entitlement.Status, ignoreCase: true);
 
         InstallDto installation = await RegisterInstallationAsync(client);
-        await AttachInstallationToOrgAsync(installation.InstallationId, auth.DefaultOrganizationId);
+        await ClaimInstallationViaActivationAsync(installation, auth);
 
         using HttpResponseMessage assign = await portal.PostAsJsonAsync(
             $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/entitlements/{entitlement.Id}/assignments",
@@ -400,14 +400,26 @@ public sealed class Hub12GoldenPathApiTests
         return installation;
     }
 
-    private async Task AttachInstallationToOrgAsync(Guid installationId, Guid organizationId)
+    private async Task ClaimInstallationViaActivationAsync(
+        InstallDto installation,
+        AuthDto auth)
     {
-        using IServiceScope scope = _factory.Services.CreateScope();
-        EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
-        Installation entity = await db.Installations.FirstAsync(x => x.Id == installationId);
-        entity.OrganizationId = organizationId;
-        entity.DisplayName = "Hub12 Production";
-        await db.SaveChangesAsync();
+        using HttpClient hub = _factory.CreateClient();
+        hub.DefaultRequestHeaders.Add("X-UMBFY-Installation-Key", installation.InstallationKey.ToString("D"));
+        hub.DefaultRequestHeaders.Add("X-UMBFY-Installation-Credential", installation.Credential);
+
+        using HttpResponseMessage start = await hub.PostAsJsonAsync(
+            "/api/v1/installations/activation/start",
+            new { displayName = "Hub12 Production" });
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        using JsonDocument startDoc = JsonDocument.Parse(await start.Content.ReadAsStringAsync());
+        string code = startDoc.RootElement.GetProperty("activationUrl").GetString()!.Split("/activation/")[^1];
+
+        using HttpClient portal = Authed(auth.AccessToken);
+        using HttpResponseMessage confirm = await portal.PostAsJsonAsync(
+            $"/api/portal/v1/activation/{Uri.EscapeDataString(code)}/confirm",
+            new { organizationId = auth.DefaultOrganizationId, displayName = "Hub12 Production" });
+        Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
     }
 
     private async Task<AuthDto> RegisterVerifyLoginAsync(
@@ -560,5 +572,9 @@ public sealed class Hub12GoldenPathApiTests
     private sealed class InstallDto
     {
         public Guid InstallationId { get; set; }
+
+        public Guid InstallationKey { get; set; }
+
+        public string Credential { get; set; } = string.Empty;
     }
 }

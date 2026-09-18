@@ -57,7 +57,7 @@ else
             Umbraco @(Model.Activation.UmbracoVersion ?? "unknown")
             · Hub @(Model.Activation.HubVersion ?? "unknown")
         </p>
-        <p class="muted">Expires @PortalDisplay.RelativeTime(Model.Activation.ExpiresUtc)</p>
+        <p class="muted">Expires @Model.Activation.ExpiresUtc.UtcDateTime.ToString("u") UTC</p>
 
         <form method="post" class="activation-form">
             @Html.AntiForgeryToken()
