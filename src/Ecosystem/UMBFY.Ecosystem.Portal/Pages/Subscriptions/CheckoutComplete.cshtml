@@ -16,4 +16,11 @@
     <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
 }
 
-<p><a class="btn btn-secondary btn-sm" asp-page="/Subscriptions/Index">View subscriptions</a></p>
+<div class="panel attention-panel">
+    <h2>@Model.ContinuationTitle</h2>
+    <p class="healthy-copy">@Model.ContinuationDescription</p>
+    <p>
+        <a class="btn btn-primary btn-sm" href="@Model.ContinuationHref">@Model.ContinuationCta</a>
+        <a class="btn btn-secondary btn-sm" asp-page="/Subscriptions/Index">View subscriptions</a>
+    </p>
+</div>

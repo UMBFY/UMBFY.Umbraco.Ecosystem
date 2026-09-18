@@ -71,6 +71,10 @@ public static class PortalEndpoints
         products.MapGet("/{productId:guid}", GetProductAsync);
         products.MapGet("/{productId:guid}/plans", ListProductPlansAsync);
 
+        RouteGroupBuilder activation = portal.MapGroup("/activation").RequireAuthorization(PortalAuthDefaults.Scheme);
+        activation.MapGet("/{code}", GetActivationAsync);
+        activation.MapPost("/{code}/confirm", ConfirmActivationAsync);
+
         return app;
     }
 
@@ -815,6 +819,80 @@ public static class PortalEndpoints
         return Results.Ok(plans);
     }
 
+    private static async Task<IResult> GetActivationAsync(
+        string code,
+        IInstallationActivationService activation,
+        CancellationToken cancellationToken)
+    {
+        InstallationActivationPendingDto? pending = await activation
+            .GetPendingActivationAsync(code, cancellationToken)
+            .ConfigureAwait(false);
+        return pending is null
+            ? Results.NotFound(new { error = "Activation code is invalid or expired." })
+            : Results.Ok(new
+            {
+                installationId = pending.InstallationId,
+                installationKey = pending.InstallationKey,
+                displayName = pending.DisplayName,
+                domain = pending.Domain,
+                environment = pending.Environment,
+                umbracoVersion = pending.UmbracoVersion,
+                hubVersion = pending.HubVersion,
+                expiresUtc = pending.ExpiresUtc,
+                status = pending.Status,
+            });
+    }
+
+    private static async Task<IResult> ConfirmActivationAsync(
+        string code,
+        PortalConfirmActivationBody body,
+        HttpContext httpContext,
+        IInstallationActivationService activation,
+        CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (body.OrganizationId == Guid.Empty)
+        {
+            return Results.BadRequest(new { error = "organizationId is required." });
+        }
+
+        try
+        {
+            InstallationActivationConfirmResult result = await activation
+                .ConfirmActivationAsync(
+                    userId,
+                    body.OrganizationId,
+                    code,
+                    new InstallationActivationConfirmRequest
+                    {
+                        OrganizationId = body.OrganizationId,
+                        DisplayName = body.DisplayName,
+                        Domain = body.Domain,
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return Results.Ok(new
+            {
+                installationId = result.InstallationId,
+                organizationId = result.OrganizationId,
+                status = result.Status,
+            });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
     private static async Task<IResult> CreateCheckoutAsync(
         Guid orgId,
         PortalCheckoutBody body,
@@ -1326,6 +1404,15 @@ public static class PortalEndpoints
     private sealed class PortalAssignBody
     {
         public Guid InstallationId { get; set; }
+    }
+
+    private sealed class PortalConfirmActivationBody
+    {
+        public Guid OrganizationId { get; set; }
+
+        public string? DisplayName { get; set; }
+
+        public string? Domain { get; set; }
     }
 
     private sealed class PortalPaymentMethodSessionBody

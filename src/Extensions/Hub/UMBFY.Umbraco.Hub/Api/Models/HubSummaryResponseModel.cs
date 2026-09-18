@@ -17,7 +17,7 @@ public sealed class HubSummaryResponseModel
     /// <summary>Configured Customer Portal origin for deep links. Null when not configured.</summary>
     public string? PortalBaseUrl { get; init; }
 
-    /// <summary>True when this installation is registered with Ecosystem credentials.</summary>
+    /// <summary>True when this installation is claimed by a customer organization.</summary>
     public bool IsConnected { get; init; }
 
     /// <summary>Remote organization id after connection. Never includes secrets.</summary>

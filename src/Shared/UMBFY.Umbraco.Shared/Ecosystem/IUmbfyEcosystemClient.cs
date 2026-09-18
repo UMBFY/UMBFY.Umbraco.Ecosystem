@@ -33,6 +33,74 @@ public interface IUmbfyEcosystemClient
     /// </summary>
     Task<UmbfyInstallationUpdatesDto> GetInstallationUpdatesAsync(
         CancellationToken cancellationToken = default);
+
+    Task<UmbfyActivationStartResult> StartActivationAsync(
+        UmbfyActivationStartRequest? request = null,
+        CancellationToken cancellationToken = default);
+
+    Task<UmbfyActivationStatusDto> GetActivationStatusAsync(
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class UmbfyActivationStartRequest
+{
+    public string? DisplayName { get; init; }
+
+    public string? Domain { get; init; }
+}
+
+public sealed class UmbfyActivationStartResult
+{
+    public bool Succeeded { get; init; }
+
+    public string Message { get; init; } = string.Empty;
+
+    public Guid? ActivationRequestId { get; init; }
+
+    public string? ActivationUrl { get; init; }
+
+    public DateTimeOffset? ExpiresUtc { get; init; }
+
+    public string? Status { get; init; }
+
+    public static UmbfyActivationStartResult Ok(
+        Guid activationRequestId,
+        string activationUrl,
+        DateTimeOffset expiresUtc,
+        string status) =>
+        new()
+        {
+            Succeeded = true,
+            Message = "Activation started.",
+            ActivationRequestId = activationRequestId,
+            ActivationUrl = activationUrl,
+            ExpiresUtc = expiresUtc,
+            Status = status,
+        };
+
+    public static UmbfyActivationStartResult Failed(string message) =>
+        new() { Succeeded = false, Message = message };
+}
+
+public sealed class UmbfyActivationStatusDto
+{
+    public Guid InstallationId { get; init; }
+
+    public Guid? OrganizationId { get; init; }
+
+    public bool IsConnected { get; init; }
+
+    public string Status { get; init; } = "Unclaimed";
+
+    public DateTimeOffset? PendingExpiresUtc { get; init; }
+
+    public static UmbfyActivationStatusDto Unavailable() =>
+        new()
+        {
+            InstallationId = Guid.Empty,
+            IsConnected = false,
+            Status = "Unavailable",
+        };
 }
 
 public sealed class UmbfyInstallationLicenseDto

@@ -71,6 +71,15 @@ public sealed class CachedUmbfyPackageUpdateServiceTests
         public Task<UmbfyInstallationUpdatesDto> GetInstallationUpdatesAsync(
             CancellationToken cancellationToken = default) =>
             Task.FromResult(UmbfyInstallationUpdatesDto.Unavailable());
+
+        public Task<UmbfyActivationStartResult> StartActivationAsync(
+            UmbfyActivationStartRequest? request = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(UmbfyActivationStartResult.Failed("offline"));
+
+        public Task<UmbfyActivationStatusDto> GetActivationStatusAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(UmbfyActivationStatusDto.Unavailable());
     }
 
     private sealed class CountingClient : IUmbfyEcosystemClient
@@ -123,5 +132,14 @@ public sealed class CachedUmbfyPackageUpdateServiceTests
                 ],
             });
         }
+
+        public Task<UmbfyActivationStartResult> StartActivationAsync(
+            UmbfyActivationStartRequest? request = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(UmbfyActivationStartResult.Failed("n/a"));
+
+        public Task<UmbfyActivationStatusDto> GetActivationStatusAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(UmbfyActivationStatusDto.Unavailable());
     }
 }

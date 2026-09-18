@@ -56,6 +56,10 @@ else
     {
         <div class="panel">
             <h2>Packages</h2>
+            @if (!string.IsNullOrWhiteSpace(Model.Banner))
+            {
+                <p class="healthy-copy">@Model.Banner</p>
+            }
             @if (inst.Packages.Count == 0)
             {
                 <div class="state-panel state-empty">
@@ -69,6 +73,7 @@ else
                 @foreach (var pkg in inst.Packages)
                 {
                     var evaluation = Model.Updates?.Packages.FirstOrDefault(x => string.Equals(x.PackageId, pkg.PackageId, StringComparison.OrdinalIgnoreCase));
+                    var activatable = Model.FindActivatableEntitlement(pkg.PackageId);
                     <article class="soft-card">
                         <h3>@(pkg.Name ?? pkg.PackageId)</h3>
                         <p class="muted">Installed @pkg.Version</p>
@@ -84,6 +89,18 @@ else
                         @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
                         {
                             <p><span class="label">License</span> @await Html.PartialAsync("_StatusBadge", pkg.LicenseHumanStatus)</p>
+                        }
+                        else
+                        {
+                            <p class="muted">Not activated on this site</p>
+                        }
+                        @if (activatable is not null)
+                        {
+                            <form method="post" asp-page-handler="Activate" class="stack-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="entitlementId" value="@activatable.Id" />
+                                <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                            </form>
                         }
                         <a asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">View details</a>
                     </article>

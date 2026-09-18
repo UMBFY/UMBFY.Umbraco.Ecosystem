@@ -315,6 +315,131 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
         }
     }
 
+    public async Task<UmbfyActivationStartResult> StartActivationAsync(
+        UmbfyActivationStartRequest? request = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (_httpClient.BaseAddress is null)
+        {
+            return UmbfyActivationStartResult.Failed("Remote Ecosystem base URL is not configured.");
+        }
+
+        UmbfyEcosystemOptions options = _options.Value;
+        if (options.InstallationKey is not { } key
+            || key == Guid.Empty
+            || string.IsNullOrWhiteSpace(options.Credential))
+        {
+            return UmbfyActivationStartResult.Failed("Installation credentials are not configured.");
+        }
+
+        try
+        {
+            using HttpResponseMessage response = await SendWithRetriesAsync(
+                    () =>
+                    {
+                        HttpRequestMessage message = new(HttpMethod.Post, "api/v1/installations/activation/start")
+                        {
+                            Content = JsonContent.Create(
+                                new
+                                {
+                                    displayName = request?.DisplayName,
+                                    domain = request?.Domain,
+                                },
+                                options: JsonOptions),
+                        };
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Key", key.ToString("D"));
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Credential", options.Credential);
+                        return message;
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                string? error = await TryReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
+                return UmbfyActivationStartResult.Failed(
+                    error ?? $"Remote Ecosystem returned {(int)response.StatusCode}.");
+            }
+
+            ActivationStartResponse? body = await response.Content
+                .ReadFromJsonAsync<ActivationStartResponse>(JsonOptions, cancellationToken)
+                .ConfigureAwait(false);
+            if (body is null
+                || string.IsNullOrWhiteSpace(body.ActivationUrl)
+                || body.ActivationRequestId == Guid.Empty)
+            {
+                return UmbfyActivationStartResult.Failed("Remote Ecosystem activation response was incomplete.");
+            }
+
+            return UmbfyActivationStartResult.Ok(
+                body.ActivationRequestId,
+                body.ActivationUrl,
+                body.ExpiresUtc,
+                body.Status ?? "Pending");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested && ex is OperationCanceledException)
+            {
+                throw;
+            }
+
+            _logger.LogWarning(ex, "UMBFY Ecosystem activation start failed.");
+            return UmbfyActivationStartResult.Failed("Remote Ecosystem is unavailable.");
+        }
+    }
+
+    public async Task<UmbfyActivationStatusDto> GetActivationStatusAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (_httpClient.BaseAddress is null)
+        {
+            return UmbfyActivationStatusDto.Unavailable();
+        }
+
+        UmbfyEcosystemOptions options = _options.Value;
+        if (options.InstallationKey is not { } key
+            || key == Guid.Empty
+            || string.IsNullOrWhiteSpace(options.Credential))
+        {
+            return UmbfyActivationStatusDto.Unavailable();
+        }
+
+        try
+        {
+            using HttpResponseMessage response = await SendWithRetriesAsync(
+                    () =>
+                    {
+                        HttpRequestMessage message = new(HttpMethod.Get, "api/v1/installations/activation/status");
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Key", key.ToString("D"));
+                        message.Headers.TryAddWithoutValidation("X-UMBFY-Installation-Credential", options.Credential);
+                        return message;
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return UmbfyActivationStatusDto.Unavailable();
+            }
+
+            UmbfyActivationStatusDto? body = await response.Content
+                .ReadFromJsonAsync<UmbfyActivationStatusDto>(JsonOptions, cancellationToken)
+                .ConfigureAwait(false);
+            return body ?? UmbfyActivationStatusDto.Unavailable();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested && ex is OperationCanceledException)
+            {
+                throw;
+            }
+
+            _logger.LogWarning(ex, "UMBFY Ecosystem activation status poll failed.");
+            return UmbfyActivationStatusDto.Unavailable();
+        }
+    }
+
     private async Task<UmbfySubmissionResult> SendAuthenticatedAsync<T>(
         HttpMethod method,
         string relativePath,
@@ -467,6 +592,26 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
             && string.IsNullOrEmpty(uri.UserInfo);
     }
 
+    private static async Task<string?> TryReadErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (document.RootElement.TryGetProperty("error", out JsonElement errorElement))
+            {
+                return errorElement.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            // optional
+        }
+
+        return null;
+    }
+
     private sealed class RegisterResponse
     {
         public Guid InstallationId { get; set; }
@@ -476,5 +621,16 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
         public string? Credential { get; set; }
 
         public Guid OrganizationId { get; set; }
+    }
+
+    private sealed class ActivationStartResponse
+    {
+        public Guid ActivationRequestId { get; set; }
+
+        public string? ActivationUrl { get; set; }
+
+        public DateTimeOffset ExpiresUtc { get; set; }
+
+        public string? Status { get; set; }
     }
 }

@@ -140,7 +140,7 @@ public sealed class HubController : ManagementApiControllerBase
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(HubSummaryResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public IActionResult GetSummary()
+    public async Task<IActionResult> GetSummary(CancellationToken cancellationToken)
     {
         IUser? user = CurrentUser();
         if (!HubAccessEvaluator.CanViewHub(user))
@@ -153,9 +153,33 @@ public sealed class HubController : ManagementApiControllerBase
             UmbfyPackageVersion.FromType(typeof(HubUmbfyPackage)));
 
         string? portalBase = NormalizePortalBaseUrl(_ecosystemOptions.PublicPortalBaseUrl);
-        bool isConnected = _ecosystemOptions.InstallationKey is Guid key
+        bool hasCredentials = _ecosystemOptions.InstallationKey is Guid key
             && key != Guid.Empty
             && !string.IsNullOrWhiteSpace(_ecosystemOptions.Credential);
+
+        bool isConnected = false;
+        Guid? organizationId = null;
+        Guid? installationId = hasCredentials ? _ecosystemOptions.InstallationId : null;
+
+        if (hasCredentials)
+        {
+            try
+            {
+                UmbfyActivationStatusDto status = await _ecosystemClient
+                    .GetActivationStatusAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                isConnected = status.IsConnected;
+                organizationId = status.IsConnected ? status.OrganizationId : null;
+                if (status.InstallationId != Guid.Empty)
+                {
+                    installationId = status.InstallationId;
+                }
+            }
+            catch
+            {
+                isConnected = false;
+            }
+        }
 
         return Ok(new HubSummaryResponseModel
         {
@@ -167,12 +191,77 @@ public sealed class HubController : ManagementApiControllerBase
             DisabledPackageCount = summary.DisabledPackageCount,
             PortalBaseUrl = portalBase,
             IsConnected = isConnected,
-            OrganizationId = isConnected ? _ecosystemOptions.OrganizationId : null,
-            InstallationId = isConnected ? _ecosystemOptions.InstallationId : null,
+            OrganizationId = isConnected ? organizationId ?? _ecosystemOptions.OrganizationId : null,
+            InstallationId = isConnected ? installationId : null,
             PortalLicensesUrl = BuildPortalUrl(portalBase, "/licenses"),
             PortalUpdatesUrl = BuildPortalUrl(portalBase, "/installations"),
             PortalSupportUrl = BuildPortalUrl(portalBase, "/support"),
             PortalInstallationsUrl = BuildPortalUrl(portalBase, "/installations"),
+        });
+    }
+
+    [HttpPost("activation/start")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(HubActivationStartResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> StartActivation(
+        [FromBody] HubActivationStartRequestModel? request,
+        CancellationToken cancellationToken)
+    {
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
+        {
+            return Unauthorized();
+        }
+
+        UmbfyActivationStartResult result = await _ecosystemClient
+            .StartActivationAsync(
+                new UmbfyActivationStartRequest
+                {
+                    DisplayName = request?.DisplayName,
+                    Domain = request?.Domain,
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!result.Succeeded || string.IsNullOrWhiteSpace(result.ActivationUrl))
+        {
+            return BadRequest(new { error = result.Message });
+        }
+
+        return Ok(new HubActivationStartResponseModel
+        {
+            ActivationRequestId = result.ActivationRequestId,
+            ActivationUrl = result.ActivationUrl,
+            ExpiresUtc = result.ExpiresUtc,
+            Status = result.Status,
+        });
+    }
+
+    [HttpGet("activation/status")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(HubActivationStatusResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetActivationStatus(CancellationToken cancellationToken)
+    {
+        IUser? user = CurrentUser();
+        if (!HubAccessEvaluator.CanViewHub(user))
+        {
+            return Unauthorized();
+        }
+
+        UmbfyActivationStatusDto status = await _ecosystemClient
+            .GetActivationStatusAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return Ok(new HubActivationStatusResponseModel
+        {
+            InstallationId = status.InstallationId,
+            OrganizationId = status.OrganizationId,
+            IsConnected = status.IsConnected,
+            Status = status.Status,
+            PendingExpiresUtc = status.PendingExpiresUtc,
         });
     }
 

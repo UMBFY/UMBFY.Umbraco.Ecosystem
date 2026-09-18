@@ -37,5 +37,6 @@ public sealed class Installation
     public ICollection<InstallationPackage> Packages { get; set; } = new List<InstallationPackage>();
 
     public bool CanAuthenticate =>
-        Status == InstallationStatus.Active && !CredentialRevoked;
+        (Status == InstallationStatus.Active || Status == InstallationStatus.PendingClaim)
+        && !CredentialRevoked;
 }

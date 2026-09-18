@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.ContentGuard.Api.Models;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
+using UMBFY.Umbraco.ContentGuard.Licensing;
+using UMBFY.Umbraco.Shared.Licensing;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Security;
@@ -18,17 +20,20 @@ public sealed class ContentGuardIndexController : ManagementApiControllerBase
 {
     private readonly IContentGuardIndexRebuildCoordinator _rebuild;
     private readonly IContentGuardIndexAdminAccess _adminAccess;
+    private readonly IContentGuardLicenseGate _licenseGate;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly ILogger<ContentGuardIndexController> _logger;
 
     public ContentGuardIndexController(
         IContentGuardIndexRebuildCoordinator rebuild,
         IContentGuardIndexAdminAccess adminAccess,
+        IContentGuardLicenseGate licenseGate,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         ILogger<ContentGuardIndexController> logger)
     {
         _rebuild = rebuild;
         _adminAccess = adminAccess;
+        _licenseGate = licenseGate;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _logger = logger;
     }
@@ -45,8 +50,12 @@ public sealed class ContentGuardIndexController : ManagementApiControllerBase
 
         try
         {
+            UmbfyLicenseInfo license = await ContentGuardLicenseResponses
+                .EvaluateSafeAsync(_licenseGate, cancellationToken)
+                .ConfigureAwait(false);
             var status = await _rebuild.GetStatusAsync(cancellationToken).ConfigureAwait(false);
-            return Ok(MapStatus(status, _adminAccess.CanRebuildIndex(user)));
+            bool canRebuild = _adminAccess.CanRebuildIndex(user) && license.IsUsable;
+            return Ok(MapStatus(status, canRebuild, license));
         }
         catch (OperationCanceledException)
         {
@@ -75,13 +84,20 @@ public sealed class ContentGuardIndexController : ManagementApiControllerBase
 
         try
         {
+            UmbfyLicenseInfo license = await ContentGuardLicenseResponses
+                .EvaluateSafeAsync(_licenseGate, cancellationToken)
+                .ConfigureAwait(false);
+            IActionResult? disabled = ContentGuardLicenseResponses.DisabledIfUnusable(license);
+            if (disabled is not null)
+                return disabled;
+
             var status = await _rebuild.RequestRebuildAsync(cancellationToken).ConfigureAwait(false);
             var payload = new ContentGuardIndexRebuildResponseModel
             {
                 Acceptance = status.Acceptance == ContentGuardIndexRebuildAcceptance.Accepted
                     ? "accepted"
                     : "alreadyRunning",
-                Index = MapStatus(status, canRebuild: true),
+                Index = MapStatus(status, canRebuild: true, license),
             };
             return Accepted(payload);
         }
@@ -98,7 +114,8 @@ public sealed class ContentGuardIndexController : ManagementApiControllerBase
 
     private static ContentGuardIndexStatusResponseModel MapStatus(
         ContentGuardIndexRebuildStatus status,
-        bool canRebuild)
+        bool canRebuild,
+        UmbfyLicenseInfo license)
     {
         var rebuildRequired = !status.IsHealthy && !status.IsRebuilding;
         return new ContentGuardIndexStatusResponseModel
@@ -114,6 +131,7 @@ public sealed class ContentGuardIndexController : ManagementApiControllerBase
             LastErrorSummary = status.LastErrorSummary,
             SchemaVersion = status.SchemaVersion,
             CanRebuild = canRebuild,
+            License = ContentGuardLicenseResponses.Map(license),
         };
     }
 

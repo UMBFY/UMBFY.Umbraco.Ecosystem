@@ -157,6 +157,52 @@ export async function fetchHubSummary(
   return normalizeSummary(raw);
 }
 
+export interface HubActivationStartDto {
+  activationRequestId?: string | null;
+  activationUrl: string;
+  expiresUtc?: string | null;
+  status?: string | null;
+}
+
+export interface HubActivationStatusDto {
+  installationId?: string | null;
+  organizationId?: string | null;
+  isConnected: boolean;
+  status: string;
+  pendingExpiresUtc?: string | null;
+}
+
+export async function startHubActivation(
+  getConfig: HubAuthConfigProvider,
+  signal?: AbortSignal,
+): Promise<HubActivationStartDto> {
+  const raw = await hubFetch<Record<string, unknown>>(getConfig, "activation/start", {
+    method: "POST",
+    body: JSON.stringify({}),
+    signal,
+  });
+  return {
+    activationRequestId: (raw.activationRequestId ?? raw.ActivationRequestId ?? null) as string | null,
+    activationUrl: String(raw.activationUrl ?? raw.ActivationUrl ?? ""),
+    expiresUtc: (raw.expiresUtc ?? raw.ExpiresUtc ?? null) as string | null,
+    status: (raw.status ?? raw.Status ?? null) as string | null,
+  };
+}
+
+export async function fetchHubActivationStatus(
+  getConfig: HubAuthConfigProvider,
+  signal?: AbortSignal,
+): Promise<HubActivationStatusDto> {
+  const raw = await hubFetch<Record<string, unknown>>(getConfig, "activation/status", { signal });
+  return {
+    installationId: (raw.installationId ?? raw.InstallationId ?? null) as string | null,
+    organizationId: (raw.organizationId ?? raw.OrganizationId ?? null) as string | null,
+    isConnected: Boolean(raw.isConnected ?? raw.IsConnected ?? false),
+    status: String(raw.status ?? raw.Status ?? "Unclaimed"),
+    pendingExpiresUtc: (raw.pendingExpiresUtc ?? raw.PendingExpiresUtc ?? null) as string | null,
+  };
+}
+
 export function fetchHubConfigurationList(
   getConfig: HubAuthConfigProvider,
   signal?: AbortSignal,

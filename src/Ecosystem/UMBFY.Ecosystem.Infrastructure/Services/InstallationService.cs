@@ -54,7 +54,7 @@ public sealed class InstallationService : IInstallationService
             Environment = request.Environment,
             UmbracoVersion = TrimOrNull(request.UmbracoVersion),
             HubVersion = TrimOrNull(request.HubVersion),
-            Status = InstallationStatus.Active,
+            Status = InstallationStatus.PendingClaim,
             CreatedUtc = now,
             LastSeenUtc = now,
             CredentialHash = hash,

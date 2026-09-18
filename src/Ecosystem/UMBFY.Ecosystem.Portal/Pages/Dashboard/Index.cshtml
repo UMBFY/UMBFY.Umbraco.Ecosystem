@@ -30,6 +30,19 @@ else
         </div>
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(Model.NextActionTitle))
+    {
+        <div class="panel attention-panel" aria-labelledby="next-action-heading">
+            <h2 id="next-action-heading">Next step</h2>
+            <p><strong>@Model.NextActionTitle</strong></p>
+            <p class="healthy-copy">@Model.NextActionDescription</p>
+            @if (!string.IsNullOrWhiteSpace(Model.NextActionHref))
+            {
+                <p><a class="btn btn-primary btn-sm" href="@Model.NextActionHref">Continue</a></p>
+            }
+        </div>
+    }
+
     <div class="panel attention-panel" aria-labelledby="attention-heading">
         <h2 id="attention-heading">Needs attention</h2>
         @if (d.HealthStatus == "Healthy" || d.AttentionItems.Count == 0)

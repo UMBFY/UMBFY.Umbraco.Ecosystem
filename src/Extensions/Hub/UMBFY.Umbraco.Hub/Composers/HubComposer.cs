@@ -10,6 +10,7 @@ using UMBFY.Umbraco.Hub.Persistence;
 using UMBFY.Umbraco.Hub.Services;
 using UMBFY.Umbraco.Shared.Ecosystem;
 using UMBFY.Umbraco.Shared.Feedback;
+using UMBFY.Umbraco.Shared.Licensing;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 using UMBFY.Umbraco.Shared.Ratings;
 using Umbraco.Cms.Core.Composing;
@@ -56,6 +57,7 @@ public sealed class HubComposer : IComposer
         });
 
         builder.Services.TryAddSingleton<IUmbfyPackageUpdateService, CachedUmbfyPackageUpdateService>();
+        builder.Services.TryAddSingleton<IUmbfyLicenseContext, CachedUmbfyLicenseContext>();
 
         builder.Services.AddHttpClient(nameof(HttpUmbfyEcosystemClient));
         builder.Services.AddHostedService<UmbfyEcosystemRegistrationHostedService>();

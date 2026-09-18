@@ -223,6 +223,36 @@ public sealed class PortalInstallationDto
     public IReadOnlyList<PortalInstallationPackageDto> Packages { get; init; } = [];
 }
 
+public sealed class PortalActivationPendingDto
+{
+    public Guid InstallationId { get; init; }
+
+    public Guid InstallationKey { get; init; }
+
+    public string? DisplayName { get; init; }
+
+    public string? Domain { get; init; }
+
+    public string? Environment { get; init; }
+
+    public string? UmbracoVersion { get; init; }
+
+    public string? HubVersion { get; init; }
+
+    public DateTimeOffset ExpiresUtc { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+}
+
+public sealed class PortalActivationConfirmResultDto
+{
+    public Guid InstallationId { get; init; }
+
+    public Guid OrganizationId { get; init; }
+
+    public string Status { get; init; } = string.Empty;
+}
+
 public sealed class PortalInstallationPackageDto
 {
     public string PackageId { get; init; } = string.Empty;

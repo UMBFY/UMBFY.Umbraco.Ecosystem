@@ -47,7 +47,7 @@ public sealed class HubControllerTests
         HubController controller = CreateController(user: null);
         Assert.IsType<UnauthorizedResult>(await controller.GetPackages(CancellationToken.None));
         Assert.IsType<UnauthorizedResult>(await controller.GetPackage(MediaOrderConstants.PackageId, CancellationToken.None));
-        Assert.IsType<UnauthorizedResult>(controller.GetSummary());
+        Assert.IsType<UnauthorizedResult>(await controller.GetSummary(CancellationToken.None));
         Assert.IsType<UnauthorizedResult>(controller.GetConfigurationPackages());
     }
 
@@ -71,10 +71,10 @@ public sealed class HubControllerTests
 
 
     [Fact]
-    public void Summary_Includes_Portal_Deep_Links_When_Configured()
+    public async Task Summary_Includes_Portal_Deep_Links_When_Configured()
     {
         HubController controller = CreateController(user: CreateUser());
-        OkObjectResult result = Assert.IsType<OkObjectResult>(controller.GetSummary());
+        OkObjectResult result = Assert.IsType<OkObjectResult>(await controller.GetSummary(CancellationToken.None));
         HubSummaryResponseModel summary = Assert.IsType<HubSummaryResponseModel>(result.Value);
 
         Assert.Equal("https://portal.umbfy.test", summary.PortalBaseUrl);
@@ -84,10 +84,10 @@ public sealed class HubControllerTests
     }
 
     [Fact]
-    public void Summary_Values_Match_Registry()
+    public async Task Summary_Values_Match_Registry()
     {
         HubController controller = CreateController(user: CreateUser());
-        OkObjectResult result = Assert.IsType<OkObjectResult>(controller.GetSummary());
+        OkObjectResult result = Assert.IsType<OkObjectResult>(await controller.GetSummary(CancellationToken.None));
         HubSummaryResponseModel summary = Assert.IsType<HubSummaryResponseModel>(result.Value);
 
         Assert.Equal(4, summary.InstalledPackageCount);
