@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
 using UMBFY.Ecosystem.Domain.Entities;
@@ -189,77 +190,81 @@ public sealed class EntitlementService : IEntitlementService
             throw new UnauthorizedAccessException("Not a member of this organization.");
         }
 
-        await using var transaction = await _db.Database
-            .BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
-            .ConfigureAwait(false);
-
-        Entitlement entitlement = await _db.Entitlements
-            .FirstOrDefaultAsync(
-                x => x.Id == entitlementId && x.OrganizationId == organizationId,
-                cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new InvalidOperationException("Entitlement not found.");
-
-        if (entitlement.Status is not (EntitlementStatus.Active or EntitlementStatus.Grace))
+        IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            throw new InvalidOperationException("Entitlement is not active.");
-        }
+            await using var transaction = await _db.Database
+                .BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+                .ConfigureAwait(false);
 
-        Installation installation = await _db.Installations
-            .FirstOrDefaultAsync(
-                x => x.Id == installationId && x.OrganizationId == organizationId,
-                cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new InvalidOperationException("Installation does not belong to this organization.");
+            Entitlement entitlement = await _db.Entitlements
+                .FirstOrDefaultAsync(
+                    x => x.Id == entitlementId && x.OrganizationId == organizationId,
+                    cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException("Entitlement not found.");
 
-        bool duplicate = await _db.EntitlementAssignments
-            .AnyAsync(
-                x => x.EntitlementId == entitlementId && x.InstallationId == installationId,
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (duplicate)
-        {
-            throw new InvalidOperationException("Installation is already assigned to this entitlement.");
-        }
+            if (entitlement.Status is not (EntitlementStatus.Active or EntitlementStatus.Grace))
+            {
+                throw new InvalidOperationException("Entitlement is not active.");
+            }
 
-        int assignedCount = await _db.EntitlementAssignments
-            .CountAsync(x => x.EntitlementId == entitlementId, cancellationToken)
-            .ConfigureAwait(false);
-        if (assignedCount >= entitlement.InstallationLimit)
-        {
-            throw new InvalidOperationException("Installation limit reached for this entitlement.");
-        }
+            Installation installation = await _db.Installations
+                .FirstOrDefaultAsync(
+                    x => x.Id == installationId && x.OrganizationId == organizationId,
+                    cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException("Installation does not belong to this organization.");
 
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        var assignment = new EntitlementAssignment
-        {
-            Id = Guid.NewGuid(),
-            EntitlementId = entitlementId,
-            OrganizationId = organizationId,
-            InstallationId = installationId,
-            AssignedUtc = now,
-            CreatedUtc = now,
-        };
-        _db.EntitlementAssignments.Add(assignment);
-        CommercialOutboxHelper.EnqueueAssignmentCreated(_db, assignment.Id, now);
+            bool duplicate = await _db.EntitlementAssignments
+                .AnyAsync(
+                    x => x.EntitlementId == entitlementId && x.InstallationId == installationId,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (duplicate)
+            {
+                throw new InvalidOperationException("Installation is already assigned to this entitlement.");
+            }
 
-        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            int assignedCount = await _db.EntitlementAssignments
+                .CountAsync(x => x.EntitlementId == entitlementId, cancellationToken)
+                .ConfigureAwait(false);
+            if (assignedCount >= entitlement.InstallationLimit)
+            {
+                throw new InvalidOperationException("Installation limit reached for this entitlement.");
+            }
 
-        PortalCommerceLicenseDto license = await _licenseIssuance
-            .EnsureLicenseForAssignmentAsync(assignment.Id, cancellationToken)
-            .ConfigureAwait(false);
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            var assignment = new EntitlementAssignment
+            {
+                Id = Guid.NewGuid(),
+                EntitlementId = entitlementId,
+                OrganizationId = organizationId,
+                InstallationId = installationId,
+                AssignedUtc = now,
+                CreatedUtc = now,
+            };
+            _db.EntitlementAssignments.Add(assignment);
+            CommercialOutboxHelper.EnqueueAssignmentCreated(_db, assignment.Id, now);
 
-        return new PortalEntitlementAssignmentDto
-        {
-            Id = assignment.Id,
-            EntitlementId = entitlementId,
-            InstallationId = installationId,
-            InstallationDisplayName = installation.DisplayName,
-            LicenseId = license.Id,
-            LicenseHumanStatus = license.HumanStatus,
-            AssignedUtc = assignment.AssignedUtc,
-        };
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+            PortalCommerceLicenseDto license = await _licenseIssuance
+                .EnsureLicenseForAssignmentAsync(assignment.Id, cancellationToken)
+                .ConfigureAwait(false);
+
+            return new PortalEntitlementAssignmentDto
+            {
+                Id = assignment.Id,
+                EntitlementId = entitlementId,
+                InstallationId = installationId,
+                InstallationDisplayName = installation.DisplayName,
+                LicenseId = license.Id,
+                LicenseHumanStatus = license.HumanStatus,
+                AssignedUtc = assignment.AssignedUtc,
+            };
+        }).ConfigureAwait(false);
     }
 
     public async Task UnassignInstallationAsync(

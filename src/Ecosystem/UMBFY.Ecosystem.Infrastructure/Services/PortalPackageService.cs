@@ -156,9 +156,16 @@ public sealed class PortalPackageService : IPortalPackageService
                 };
             });
 
-        return fromCatalog
-            .Concat(fromInstallOnly)
-            .Where(x => x.Installed || x.HasLicense)
+        IEnumerable<PortalPackageDto> combined = fromCatalog.Concat(fromInstallOnly);
+
+        // List view: only packages the org has installed or licensed.
+        // Detail lookup by packageId: also return catalog entries so purchase/install CTAs can render.
+        if (packageId is null)
+        {
+            combined = combined.Where(x => x.Installed || x.HasLicense);
+        }
+
+        return combined
             .OrderBy(x => x.Name)
             .ToList();
     }

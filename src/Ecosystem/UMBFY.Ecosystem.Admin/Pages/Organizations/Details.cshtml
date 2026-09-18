@@ -23,6 +23,10 @@ else
         @if (!string.IsNullOrWhiteSpace(Model.Diagnosis))
         {
             <p class="diagnosis"><strong>Diagnosis:</strong> @Model.Diagnosis</p>
+            @if (Model.ShowOperationsRetryLink)
+            {
+                <p><a asp-page="/Operations/Index">Open Operations — retry outbox / reconciliation</a></p>
+            }
         }
         @if (d.Warnings.Count > 0)
         {

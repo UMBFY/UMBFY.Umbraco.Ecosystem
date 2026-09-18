@@ -55,6 +55,21 @@ else
         {
             <p><a href="@product.DocumentationUrl" rel="noopener noreferrer" target="_blank">Documentation</a></p>
         }
+        @{
+            var capacityEntitlement = Model.Entitlements.FirstOrDefault(e =>
+                e.ProductId == product.Id
+                && e.Status is "Active" or "Grace" or "Trial");
+        }
+        @if (capacityEntitlement is not null)
+        {
+            var included = capacityEntitlement.Quantity ?? 0;
+            var active = capacityEntitlement.AssignedQuantity;
+            var available = Math.Max(0, included - active);
+            <p class="item-meta">
+                @(capacityEntitlement.PlanName ?? product.Name):
+                @included sites included · Active sites: @active · Available sites: @available
+            </p>
+        }
     </div>
 
     <div class="panel">
