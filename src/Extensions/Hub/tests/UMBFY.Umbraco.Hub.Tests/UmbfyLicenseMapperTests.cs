@@ -1,0 +1,71 @@
+using UMBFY.Umbraco.Shared.Ecosystem;
+using UMBFY.Umbraco.Shared.Licensing;
+using Xunit;
+
+namespace UMBFY.Umbraco.Hub.Tests;
+
+public sealed class UmbfyLicenseMapperTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 9, 18, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData("Active", null, UmbfyLicenseState.Active, true)]
+    [InlineData("Trial", null, UmbfyLicenseState.Trial, true)]
+    [InlineData("Grace", null, UmbfyLicenseState.Grace, true)]
+    [InlineData("Expired", null, UmbfyLicenseState.Expired, false)]
+    [InlineData("Suspended", null, UmbfyLicenseState.Suspended, false)]
+    [InlineData("Revoked", null, UmbfyLicenseState.Revoked, false)]
+    [InlineData("Invalid", null, UmbfyLicenseState.Revoked, false)]
+    [InlineData("ExpiringSoon", null, UmbfyLicenseState.Active, true)]
+    [InlineData("Unavailable", null, UmbfyLicenseState.Unavailable, false)]
+    [InlineData("Unlicensed", null, UmbfyLicenseState.Unlicensed, false)]
+    [InlineData("", "Active", UmbfyLicenseState.Active, true)]
+    [InlineData(null, "Trial", UmbfyLicenseState.Trial, true)]
+    [InlineData("weird-token", null, UmbfyLicenseState.Unknown, false)]
+    public void MapState_MapsKnownTokens(
+        string? status,
+        string? humanStatus,
+        UmbfyLicenseState expected,
+        bool usable)
+    {
+        UmbfyLicenseState state = UmbfyLicenseMapper.MapState(status, humanStatus, validToUtc: null, Now);
+        Assert.Equal(expected, state);
+        Assert.Equal(usable, UmbfyLicenseMapper.IsUsableState(state));
+    }
+
+    [Fact]
+    public void MapState_ActivePastValidTo_BecomesExpired()
+    {
+        UmbfyLicenseState state = UmbfyLicenseMapper.MapState(
+            "Active",
+            "Active",
+            Now.AddDays(-1),
+            Now);
+        Assert.Equal(UmbfyLicenseState.Expired, state);
+        Assert.False(UmbfyLicenseMapper.IsUsableState(state));
+    }
+
+    [Fact]
+    public void FromInstallationLicense_MapsDtoFields()
+    {
+        var dto = new UmbfyInstallationLicenseDto
+        {
+            LicenseId = Guid.NewGuid(),
+            PackageId = "UMBFY.Umbraco.ContentGuard",
+            ProductName = "Content Guard",
+            PlanName = "Pro",
+            Status = "Active",
+            HumanStatus = "ExpiringSoon",
+            ValidFromUtc = Now.AddDays(-30),
+            ValidToUtc = Now.AddDays(10),
+            ManageSubscriptionUrl = "https://portal.example/subscriptions",
+        };
+
+        UmbfyLicenseInfo info = UmbfyLicenseMapper.FromInstallationLicense(dto, Now);
+        Assert.Equal(UmbfyLicenseState.Active, info.State);
+        Assert.True(info.IsUsable);
+        Assert.Equal("Pro", info.PlanName);
+        Assert.Equal(dto.ManageSubscriptionUrl, info.ManageSubscriptionUrl);
+        Assert.Contains("ends soon", info.Reason, StringComparison.OrdinalIgnoreCase);
+    }
+}

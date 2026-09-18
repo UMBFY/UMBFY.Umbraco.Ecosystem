@@ -14,6 +14,9 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<Installation> Installations => Set<Installation>();
 
+    public DbSet<InstallationActivationRequest> InstallationActivationRequests =>
+        Set<InstallationActivationRequest>();
+
     public DbSet<InstallationPackage> InstallationPackages => Set<InstallationPackage>();
 
     public DbSet<CatalogPackage> CatalogPackages => Set<CatalogPackage>();

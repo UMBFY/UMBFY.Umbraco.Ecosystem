@@ -14,2503 +14,2577 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.SqlServer;
 partial class EcosystemDbContextModelSnapshot : ModelSnapshot
 {
     protected override void BuildModel(ModelBuilder modelBuilder)
-    {
-        #pragma warning disable 612, 618
-                    modelBuilder
-                        .HasAnnotation("ProductVersion", "10.0.10")
-                        .HasAnnotation("Relational:MaxIdentifierLength", 128);
+        {
+#pragma warning disable 612, 618
+            modelBuilder
+                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-                    SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.AdminAuditEvent", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.AdminAuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Action")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<string>("CorrelationId")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("DetailJson")
-                                .HasColumnType("nvarchar(max)");
+                    b.Property<string>("DetailJson")
+                        .HasColumnType("nvarchar(max)");
 
-                            b.Property<string>("OperatorEmail")
-                                .HasMaxLength(320)
-                                .HasColumnType("nvarchar(320)");
+                    b.Property<string>("OperatorEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
-                            b.Property<Guid?>("OperatorId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("OperatorId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<int>("Outcome")
-                                .HasColumnType("int");
+                    b.Property<int>("Outcome")
+                        .HasColumnType("int");
 
-                            b.Property<string>("Reason")
-                                .HasMaxLength(2000)
-                                .HasColumnType("nvarchar(2000)");
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
-                            b.Property<string>("TargetId")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("TargetId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("TargetType")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("TimestampUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("TimestampUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("TimestampUtc");
+                    b.HasIndex("TimestampUtc");
 
-                            b.HasIndex("Action", "TimestampUtc");
+                    b.HasIndex("Action", "TimestampUtc");
 
-                            b.HasIndex("TargetType", "TargetId");
+                    b.HasIndex("TargetType", "TargetId");
 
-                            b.ToTable("AdminAuditEvents", (string)null);
-                        });
+                    b.ToTable("AdminAuditEvents", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.BillingAccount", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.BillingAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("BillingEmail")
-                                .IsRequired()
-                                .HasMaxLength(320)
-                                .HasColumnType("nvarchar(320)");
+                    b.Property<string>("BillingEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
-                            b.Property<string>("City")
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
-                            b.Property<string>("CountryCode")
-                                .HasMaxLength(2)
-                                .HasColumnType("nvarchar(2)");
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("LegalName")
-                                .IsRequired()
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<string>("Line1")
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.Property<string>("Line1")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<string>("Line2")
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.Property<string>("Line2")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("PostalCode")
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("PostalCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Region")
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
+                    b.Property<string>("Region")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
-                            b.Property<byte[]>("RowVersion")
-                                .IsConcurrencyToken()
-                                .ValueGeneratedOnAddOrUpdate()
-                                .HasColumnType("rowversion");
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
-                            b.Property<bool>("TaxExempt")
-                                .HasColumnType("bit");
+                    b.Property<bool>("TaxExempt")
+                        .HasColumnType("bit");
 
-                            b.Property<string>("TaxId")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("TaxRegistrationType")
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("TaxRegistrationType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("TaxVerificationStatus")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("TaxVerificationStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("OrganizationId")
-                                .IsUnique();
+                    b.HasIndex("OrganizationId")
+                        .IsUnique();
 
-                            b.ToTable("BillingAccounts", (string)null);
-                        });
+                    b.ToTable("BillingAccounts", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.BillingNotificationHook", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.BillingNotificationHook", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("DeliveredUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("DeliveredUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid?>("DunningCaseId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("DunningCaseId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Kind")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("PayloadKey")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("PayloadKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<Guid?>("SubscriptionId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("SubscriptionId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("OrganizationId");
+                    b.HasIndex("OrganizationId");
 
-                            b.HasIndex("PayloadKey")
-                                .IsUnique();
+                    b.HasIndex("PayloadKey")
+                        .IsUnique();
 
-                            b.ToTable("BillingNotificationHooks", (string)null);
-                        });
+                    b.ToTable("BillingNotificationHooks", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CatalogPackage", b =>
-                        {
-                            b.Property<string>("PackageId")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CatalogPackage", b =>
+                {
+                    b.Property<string>("PackageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Description")
-                                .HasMaxLength(4000)
-                                .HasColumnType("nvarchar(4000)");
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
-                            b.Property<string>("DocumentationUrl")
-                                .HasMaxLength(500)
-                                .HasColumnType("nvarchar(500)");
+                    b.Property<string>("DocumentationUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
-                            b.Property<string>("LatestStableVersion")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("LatestStableVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("Name")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("SupportedUmbracoVersions")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("SupportedUmbracoVersions")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("PackageId");
+                    b.HasKey("PackageId");
 
-                            b.ToTable("CatalogPackages", (string)null);
-                        });
+                    b.ToTable("CatalogPackages", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CheckoutSession", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CheckoutSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("CheckoutUrl")
-                                .HasMaxLength(2048)
-                                .HasColumnType("nvarchar(2048)");
+                    b.Property<string>("CheckoutUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
-                            b.Property<string>("ClientReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<string>("ClientReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<DateTimeOffset?>("CompletedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("CompletedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("ExpiresUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("ExpiresUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("PlanId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("PriceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("PriceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("ProductId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("ProviderSessionReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<string>("ProviderSessionReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<Guid>("UserId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("OrganizationId");
+                    b.HasIndex("OrganizationId");
 
-                            b.HasIndex("ProviderSessionReference");
+                    b.HasIndex("ProviderSessionReference");
 
-                            b.ToTable("CheckoutSessions", (string)null);
-                        });
+                    b.ToTable("CheckoutSessions", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CommercialOutboxMessage", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CommercialOutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("AggregateId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("AggregateId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<int>("Attempts")
-                                .HasColumnType("int");
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
 
-                            b.Property<DateTimeOffset>("AvailableUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("AvailableUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("CorrelationId")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("ErrorCategory")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("ErrorCategory")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset?>("LastAttemptUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("LastAttemptUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("LastError")
-                                .HasMaxLength(4000)
-                                .HasColumnType("nvarchar(4000)");
+                    b.Property<string>("LastError")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
-                            b.Property<string>("PayloadJson")
-                                .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
-                            b.Property<DateTimeOffset?>("ProcessedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("ProcessedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Type")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("CorrelationId");
+                    b.HasIndex("CorrelationId");
 
-                            b.HasIndex("Status", "AvailableUtc");
+                    b.HasIndex("Status", "AvailableUtc");
 
-                            b.ToTable("CommercialOutboxMessages", (string)null);
-                        });
+                    b.ToTable("CommercialOutboxMessages", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CreditNote", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.CreditNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<long>("AmountMinor")
-                                .HasColumnType("bigint");
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Currency")
-                                .IsRequired()
-                                .HasMaxLength(3)
-                                .HasColumnType("nvarchar(3)");
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
 
-                            b.Property<Guid>("InvoiceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("ProviderCreditNoteReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<string>("ProviderCreditNoteReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<string>("Reason")
-                                .HasMaxLength(512)
-                                .HasColumnType("nvarchar(512)");
+                    b.Property<string>("Reason")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("InvoiceId");
+                    b.HasIndex("InvoiceId");
 
-                            b.HasIndex("OrganizationId");
+                    b.HasIndex("OrganizationId");
 
-                            b.HasIndex("Provider", "ProviderCreditNoteReference")
-                                .IsUnique()
-                                .HasDatabaseName("IX_CreditNotes_Provider_ProviderCreditNoteReference")
-                                .HasFilter("[ProviderCreditNoteReference] IS NOT NULL");
+                    b.HasIndex("Provider", "ProviderCreditNoteReference")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CreditNotes_Provider_ProviderCreditNoteReference")
+                        .HasFilter("[ProviderCreditNoteReference] IS NOT NULL");
 
-                            b.ToTable("CreditNotes", (string)null);
-                        });
+                    b.ToTable("CreditNotes", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.DunningCase", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.DunningCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<int>("AttemptCount")
-                                .HasColumnType("int");
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("FailureCategory")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("FailureCategory")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("FailureStartedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("FailureStartedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("GraceEndsUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("GraceEndsUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid?>("InvoiceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("LastAttemptUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("LastAttemptUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("NextAttemptUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("NextAttemptUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("ResolvedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("ResolvedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<Guid>("SubscriptionId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("OrganizationId");
+                    b.HasIndex("OrganizationId");
 
-                            b.HasIndex("SubscriptionId", "Status");
+                    b.HasIndex("SubscriptionId", "Status");
 
-                            b.ToTable("DunningCases", (string)null);
-                        });
+                    b.ToTable("DunningCases", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Entitlement", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Entitlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<int>("InstallationLimit")
-                                .HasColumnType("int");
+                    b.Property<int>("InstallationLimit")
+                        .HasColumnType("int");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("PlanId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("PlanId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("ProductId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("SourceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("SourceType")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("ValidFromUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("ValidFromUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("ValidUntilUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("ValidUntilUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("OrganizationId", "ProductId");
+                    b.HasIndex("OrganizationId", "ProductId");
 
-                            b.HasIndex("OrganizationId", "SourceType", "SourceId")
-                                .IsUnique();
+                    b.HasIndex("OrganizationId", "SourceType", "SourceId")
+                        .IsUnique();
 
-                            b.ToTable("Entitlements", (string)null);
-                        });
+                    b.ToTable("Entitlements", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.EntitlementAssignment", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.EntitlementAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("AssignedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("AssignedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("EntitlementId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("EntitlementId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("InstallationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("OrganizationId");
+                    b.HasIndex("OrganizationId");
 
-                            b.HasIndex("EntitlementId", "InstallationId")
-                                .IsUnique();
+                    b.HasIndex("EntitlementId", "InstallationId")
+                        .IsUnique();
 
-                            b.ToTable("EntitlementAssignments", (string)null);
-                        });
+                    b.ToTable("EntitlementAssignments", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Installation", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Installation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("CredentialHash")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("CredentialHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<bool>("CredentialRevoked")
-                                .HasColumnType("bit");
+                    b.Property<bool>("CredentialRevoked")
+                        .HasColumnType("bit");
 
-                            b.Property<string>("CredentialSalt")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("CredentialSalt")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<string>("DisplayName")
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<string>("Domain")
-                                .HasMaxLength(253)
-                                .HasColumnType("nvarchar(253)");
+                    b.Property<string>("Domain")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)");
 
-                            b.Property<string>("Environment")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("HubVersion")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("HubVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<Guid>("InstallationKey")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("InstallationKey")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("LastSeenUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("LastSeenUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("UmbracoVersion")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("UmbracoVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("InstallationKey")
-                                .IsUnique();
+                    b.HasIndex("InstallationKey")
+                        .IsUnique();
 
-                            b.HasIndex("OrganizationId");
+                    b.HasIndex("OrganizationId");
 
-                            b.ToTable("Installations", (string)null);
-                        });
+                    b.ToTable("Installations", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InstallationPackage", b =>
-                        {
-                            b.Property<Guid>("InstallationId")
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InstallationActivationRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("PackageId")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset>("FirstSeenUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("ConsumedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("LastReportedHubVersion")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("LastReportedUmbracoVersion")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<DateTimeOffset>("LastSeenUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Domain")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)");
 
-                            b.Property<int>("ReportingStatus")
-                                .HasColumnType("int");
+                    b.Property<string>("Environment")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Version")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<DateTimeOffset>("ExpiresUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("InstallationId", "PackageId");
+                    b.Property<string>("HubVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.ToTable("InstallationPackages", (string)null);
-                        });
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InternalNote", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Nonce")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("AuthorEmail")
-                                .IsRequired()
-                                .HasMaxLength(320)
-                                .HasColumnType("nvarchar(320)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<Guid>("AuthorOperatorId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("UmbracoVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("Body")
-                                .IsRequired()
-                                .HasMaxLength(4000)
-                                .HasColumnType("nvarchar(4000)");
+                    b.HasKey("Id");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("CodeHash")
+                        .IsUnique();
 
-                            b.Property<string>("TargetId")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.HasIndex("InstallationId", "Status");
 
-                            b.Property<string>("TargetType")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.ToTable("InstallationActivationRequests", (string)null);
+                });
 
-                            b.HasKey("Id");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InstallationPackage", b =>
+                {
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("TargetType", "TargetId", "CreatedUtc");
+                    b.Property<string>("PackageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.ToTable("InternalNotes", (string)null);
-                        });
+                    b.Property<DateTimeOffset>("FirstSeenUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Invoice", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("LastReportedHubVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<long>("AmountDueMinor")
-                                .HasColumnType("bigint");
+                    b.Property<string>("LastReportedUmbracoVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<long>("AmountPaidMinor")
-                                .HasColumnType("bigint");
+                    b.Property<DateTimeOffset>("LastSeenUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<long>("AmountRefundedMinor")
-                                .HasColumnType("bigint");
+                    b.Property<int>("ReportingStatus")
+                        .HasColumnType("int");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("Currency")
-                                .IsRequired()
-                                .HasMaxLength(3)
-                                .HasColumnType("nvarchar(3)");
+                    b.HasKey("InstallationId", "PackageId");
 
-                            b.Property<long>("DiscountMinor")
-                                .HasColumnType("bigint");
+                    b.ToTable("InstallationPackages", (string)null);
+                });
 
-                            b.Property<DateTimeOffset?>("DueUtc")
-                                .HasColumnType("datetimeoffset");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InternalNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("FinalizedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("AuthorEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
-                            b.Property<string>("HostedInvoiceUrl")
-                                .HasMaxLength(2048)
-                                .HasColumnType("nvarchar(2048)");
+                    b.Property<Guid>("AuthorOperatorId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("InvoiceNumber")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
-                            b.Property<bool>("IsFinalized")
-                                .HasColumnType("bit");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("IssuedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("TargetId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset?>("PaidUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.HasIndex("TargetType", "TargetId", "CreatedUtc");
 
-                            b.Property<string>("ProviderInvoiceReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.ToTable("InternalNotes", (string)null);
+                });
 
-                            b.Property<Guid?>("PurchaseId")
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Invoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("ReceiptUrl")
-                                .HasMaxLength(2048)
-                                .HasColumnType("nvarchar(2048)");
+                    b.Property<long>("AmountDueMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<long>("AmountPaidMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<Guid?>("SubscriptionId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<long>("AmountRefundedMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<long>("SubtotalMinor")
-                                .HasColumnType("bigint");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<bool>("TaxInclusive")
-                                .HasColumnType("bit");
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
 
-                            b.Property<string>("TaxJurisdiction")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<long>("TaxMinor")
-                                .HasColumnType("bigint");
+                    b.Property<DateTimeOffset?>("DueUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<long>("TotalMinor")
-                                .HasColumnType("bigint");
+                    b.Property<DateTimeOffset?>("FinalizedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("HostedInvoiceUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
-                            b.HasKey("Id");
+                    b.Property<string>("InvoiceNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.HasIndex("OrganizationId");
+                    b.Property<bool>("IsFinalized")
+                        .HasColumnType("bit");
 
-                            b.HasIndex("SubscriptionId");
+                    b.Property<DateTimeOffset?>("IssuedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("Provider", "ProviderInvoiceReference")
-                                .IsUnique()
-                                .HasDatabaseName("IX_Invoices_Provider_ProviderInvoiceReference")
-                                .HasFilter("[ProviderInvoiceReference] IS NOT NULL");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.ToTable("Invoices", (string)null);
-                        });
+                    b.Property<DateTimeOffset?>("PaidUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InvoiceLine", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Description")
-                                .IsRequired()
-                                .HasMaxLength(512)
-                                .HasColumnType("nvarchar(512)");
+                    b.Property<string>("ProviderInvoiceReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<long>("DiscountMinor")
-                                .HasColumnType("bigint");
+                    b.Property<Guid?>("PurchaseId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("InvoiceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("ReceiptUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
-                            b.Property<DateTimeOffset?>("PeriodEndUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset?>("PeriodStartUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid?>("SubscriptionId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("PlanId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<long>("SubtotalMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<Guid?>("ProductId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<bool>("TaxInclusive")
+                        .HasColumnType("bit");
 
-                            b.Property<int>("Quantity")
-                                .HasColumnType("int");
+                    b.Property<string>("TaxJurisdiction")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<long>("SubtotalMinor")
-                                .HasColumnType("bigint");
+                    b.Property<long>("TaxMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<long>("TaxMinor")
-                                .HasColumnType("bigint");
+                    b.Property<long>("TotalMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<long>("TotalMinor")
-                                .HasColumnType("bigint");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<long>("UnitAmountMinor")
-                                .HasColumnType("bigint");
+                    b.HasKey("Id");
 
-                            b.HasKey("Id");
+                    b.HasIndex("OrganizationId");
 
-                            b.HasIndex("InvoiceId");
+                    b.HasIndex("SubscriptionId");
 
-                            b.ToTable("InvoiceLines", (string)null);
-                        });
+                    b.HasIndex("Provider", "ProviderInvoiceReference")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Invoices_Provider_ProviderInvoiceReference")
+                        .HasFilter("[ProviderInvoiceReference] IS NOT NULL");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.License", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.ToTable("Invoices", (string)null);
+                });
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InvoiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("EntitlementId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
-                            b.Property<DateTimeOffset?>("GraceUntilUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<Guid?>("InstallationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset?>("PeriodEndUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("PackageId")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<DateTimeOffset?>("PeriodStartUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid?>("PlanId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("PlanId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("ProductId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<long>("SubtotalMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<DateTimeOffset?>("ValidFromUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<long>("TaxMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<DateTimeOffset?>("ValidToUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<long>("TotalMinor")
+                        .HasColumnType("bigint");
 
-                            b.HasKey("Id");
+                    b.Property<long>("UnitAmountMinor")
+                        .HasColumnType("bigint");
 
-                            b.HasIndex("EntitlementId", "InstallationId")
-                                .IsUnique()
-                                .HasFilter("[EntitlementId] IS NOT NULL AND [InstallationId] IS NOT NULL");
+                    b.HasKey("Id");
 
-                            b.HasIndex("OrganizationId", "ProductId");
+                    b.HasIndex("InvoiceId");
 
-                            b.ToTable("Licenses", (string)null);
-                        });
+                    b.ToTable("InvoiceLines", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationDelivery", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.License", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<int>("AttemptCount")
-                                .HasColumnType("int");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Channel")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<Guid?>("EntitlementId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("CorrelationId")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<DateTimeOffset?>("GraceUntilUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid?>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("FailureCategory")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("FailureDetail")
-                                .HasMaxLength(4000)
-                                .HasColumnType("nvarchar(4000)");
+                    b.Property<string>("PackageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<Guid>("NotificationEventId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("PlanId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("ProviderMessageId")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Recipient")
-                                .IsRequired()
-                                .HasMaxLength(320)
-                                .HasColumnType("nvarchar(320)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset?>("SentUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<DateTimeOffset?>("ValidFromUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("TemplateKey")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<DateTimeOffset?>("ValidToUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.HasKey("Id");
+                    b.HasIndex("EntitlementId", "InstallationId")
+                        .IsUnique()
+                        .HasFilter("[EntitlementId] IS NOT NULL AND [InstallationId] IS NOT NULL");
 
-                            b.HasIndex("NotificationEventId");
+                    b.HasIndex("OrganizationId", "ProductId");
 
-                            b.HasIndex("Status", "CreatedUtc");
+                    b.ToTable("Licenses", (string)null);
+                });
 
-                            b.ToTable("NotificationDeliveries", (string)null);
-                        });
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int");
 
-                            b.Property<int>("AttemptCount")
-                                .HasColumnType("int");
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("CorrelationId")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("DedupeKey")
-                                .IsRequired()
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<string>("FailureCategory")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset?>("DeliveredUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("FailureDetail")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
-                            b.Property<string>("EventType")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<Guid>("NotificationEventId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("InstallationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<DateTimeOffset?>("LastAttemptUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
-                            b.Property<string>("LastError")
-                                .HasMaxLength(4000)
-                                .HasColumnType("nvarchar(4000)");
+                    b.Property<DateTimeOffset?>("SentUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("LastErrorCategory")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset>("OccurredUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("TemplateKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<Guid?>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("PackageId")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.HasKey("Id");
 
-                            b.Property<string>("PayloadJson")
-                                .IsRequired()
-                                .HasColumnType("nvarchar(max)");
+                    b.HasIndex("NotificationEventId");
 
-                            b.Property<int>("PayloadVersion")
-                                .HasColumnType("int");
+                    b.HasIndex("Status", "CreatedUtc");
 
-                            b.Property<string>("RelatedEntityId")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.ToTable("NotificationDeliveries", (string)null);
+                });
 
-                            b.Property<string>("RelatedEntityType")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int");
 
-                            b.Property<Guid?>("UserId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.HasKey("Id");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("DedupeKey")
-                                .IsUnique();
+                    b.Property<string>("DedupeKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.HasIndex("OrganizationId");
+                    b.Property<DateTimeOffset?>("DeliveredUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("Status", "CreatedUtc");
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.ToTable("NotificationEvents", (string)null);
-                        });
+                    b.Property<Guid?>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationPreference", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset?>("LastAttemptUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Category")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("LastError")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
-                            b.Property<bool>("EmailEnabled")
-                                .HasColumnType("bit");
+                    b.Property<string>("LastErrorCategory")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("OccurredUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("UserId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasKey("Id");
+                    b.Property<string>("PackageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.HasIndex("UserId", "Category")
-                                .IsUnique();
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
-                            b.ToTable("NotificationPreferences", (string)null);
-                        });
+                    b.Property<int>("PayloadVersion")
+                        .HasColumnType("int");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OperatorAuthSession", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("RelatedEntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("CreatedIp")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("RelatedEntityType")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset>("ExpiresUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("OperatorId")
-                                .HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
 
-                            b.Property<string>("RefreshTokenHash")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.HasIndex("DedupeKey")
+                        .IsUnique();
 
-                            b.Property<DateTimeOffset?>("RevokedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("OrganizationId");
 
-                            b.Property<string>("UserAgent")
-                                .HasMaxLength(512)
-                                .HasColumnType("nvarchar(512)");
+                    b.HasIndex("Status", "CreatedUtc");
 
-                            b.HasKey("Id");
+                    b.ToTable("NotificationEvents", (string)null);
+                });
 
-                            b.HasIndex("OperatorId");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("RefreshTokenHash");
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.ToTable("OperatorAuthSessions", (string)null);
-                        });
+                    b.Property<bool>("EmailEnabled")
+                        .HasColumnType("bit");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OrgSubscription", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("CancelRequestedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("CanceledUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("UserId", "Category")
+                        .IsUnique();
 
-                            b.Property<DateTimeOffset?>("CurrentPeriodEndUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.ToTable("NotificationPreferences", (string)null);
+                });
 
-                            b.Property<DateTimeOffset?>("CurrentPeriodStartUtc")
-                                .HasColumnType("datetimeoffset");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OperatorAuthSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("EffectiveEndUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("CreatedIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("PendingChangeEffectiveUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("ExpiresUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid?>("PendingPlanId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("OperatorId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("PendingPriceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("RefreshTokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<Guid>("PlanId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset?>("RevokedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("PriceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
-                            b.Property<Guid>("ProductId")
-                                .HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.HasIndex("OperatorId");
 
-                            b.Property<string>("ProviderChangeReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.HasIndex("RefreshTokenHash");
 
-                            b.Property<string>("ProviderCheckoutSessionReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.ToTable("OperatorAuthSessions", (string)null);
+                });
 
-                            b.Property<string>("ProviderCustomerReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OrgSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("ProviderSubscriptionReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<DateTimeOffset?>("CancelRequestedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("StartedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("CanceledUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("TrialEndsUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("CurrentPeriodEndUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("CurrentPeriodStartUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.Property<DateTimeOffset?>("EffectiveEndUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("OrganizationId");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("ProviderSubscriptionReference")
-                                .IsUnique()
-                                .HasFilter("[ProviderSubscriptionReference] IS NOT NULL");
+                    b.Property<DateTimeOffset?>("PendingChangeEffectiveUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.ToTable("OrgSubscriptions", (string)null);
-                        });
+                    b.Property<Guid?>("PendingPlanId")
+                        .HasColumnType("uniqueidentifier");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Organization", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("PendingPriceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Name")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.Property<Guid>("PriceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.HasKey("Id");
+                    b.Property<string>("ProviderChangeReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.HasIndex("Name");
+                    b.Property<string>("ProviderCheckoutSessionReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.ToTable("Organizations", (string)null);
-                        });
+                    b.Property<string>("ProviderCustomerReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OrganizationMembership", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("ProviderSubscriptionReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("StartedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Role")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<DateTimeOffset?>("TrialEndsUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("UserId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("UserId");
+                    b.HasIndex("OrganizationId");
 
-                            b.HasIndex("OrganizationId", "UserId")
-                                .IsUnique();
+                    b.HasIndex("ProviderSubscriptionReference")
+                        .IsUnique()
+                        .HasFilter("[ProviderSubscriptionReference] IS NOT NULL");
 
-                            b.ToTable("OrganizationMemberships", (string)null);
-                        });
+                    b.ToTable("OrgSubscriptions", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PackageChannelPreference", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Organization", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("InstallationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<int>("PreferredChannel")
-                                .HasColumnType("int");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("OrganizationId", "InstallationId")
-                                .IsUnique()
-                                .HasFilter("[InstallationId] IS NOT NULL");
+                    b.HasIndex("Name");
 
-                            b.ToTable("PackageChannelPreferences", (string)null);
-                        });
+                    b.ToTable("Organizations", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PackageRelease", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OrganizationMembership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("BreakingChangesMarkdown")
-                                .HasColumnType("nvarchar(max)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("ChangelogUrl")
-                                .HasMaxLength(2048)
-                                .HasColumnType("nvarchar(2048)");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("ChangesMarkdown")
-                                .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<int>("Channel")
-                                .HasColumnType("int");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.Property<string>("FixesMarkdown")
-                                .HasColumnType("nvarchar(max)");
+                    b.HasIndex("UserId");
 
-                            b.Property<bool>("IsBreakingChange")
-                                .HasColumnType("bit");
+                    b.HasIndex("OrganizationId", "UserId")
+                        .IsUnique();
 
-                            b.Property<bool>("IsCritical")
-                                .HasColumnType("bit");
+                    b.ToTable("OrganizationMemberships", (string)null);
+                });
 
-                            b.Property<bool>("IsSecurityUpdate")
-                                .HasColumnType("bit");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PackageChannelPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("MinimumHubVersion")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<Guid?>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("NugetPackageId")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("PackageDownloadUrl")
-                                .HasMaxLength(2048)
-                                .HasColumnType("nvarchar(2048)");
+                    b.Property<int>("PreferredChannel")
+                        .HasColumnType("int");
 
-                            b.Property<string>("PackageId")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("PublishedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.Property<DateTimeOffset?>("ReleasedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("OrganizationId", "InstallationId")
+                        .IsUnique()
+                        .HasFilter("[InstallationId] IS NOT NULL");
 
-                            b.Property<int>("Status")
-                                .HasColumnType("int");
+                    b.ToTable("PackageChannelPreferences", (string)null);
+                });
 
-                            b.Property<string>("Summary")
-                                .HasMaxLength(2000)
-                                .HasColumnType("nvarchar(2000)");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PackageRelease", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<int>("SupportStatus")
-                                .HasColumnType("int");
+                    b.Property<string>("BreakingChangesMarkdown")
+                        .HasColumnType("nvarchar(max)");
 
-                            b.Property<string>("SupportedUmbracoRange")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("ChangelogUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("ChangesMarkdown")
+                        .HasColumnType("nvarchar(max)");
 
-                            b.Property<string>("UpgradeNotesMarkdown")
-                                .HasColumnType("nvarchar(max)");
+                    b.Property<int>("Channel")
+                        .HasColumnType("int");
 
-                            b.Property<string>("Version")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.Property<string>("FixesMarkdown")
+                        .HasColumnType("nvarchar(max)");
 
-                            b.HasIndex("PackageId", "Version")
-                                .IsUnique();
+                    b.Property<bool>("IsBreakingChange")
+                        .HasColumnType("bit");
 
-                            b.HasIndex("PackageId", "Status", "Channel");
+                    b.Property<bool>("IsCritical")
+                        .HasColumnType("bit");
 
-                            b.ToTable("PackageReleases", (string)null);
-                        });
+                    b.Property<bool>("IsSecurityUpdate")
+                        .HasColumnType("bit");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PackageUpdateNotificationState", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("MinimumHubVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset?>("AcknowledgedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("NugetPackageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset?>("DismissedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("PackageDownloadUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
-                            b.Property<DateTimeOffset>("FirstSeenUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("PackageId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<Guid>("InstallationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset?>("PublishedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("LastSeenUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("ReleasedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
-                            b.Property<string>("PackageId")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("Summary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
-                            b.Property<int>("Status")
-                                .HasColumnType("int");
+                    b.Property<int>("SupportStatus")
+                        .HasColumnType("int");
 
-                            b.Property<string>("TargetVersion")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("SupportedUmbracoRange")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.HasKey("Id");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("InstallationId", "PackageId", "TargetVersion")
-                                .IsUnique();
+                    b.Property<string>("UpgradeNotesMarkdown")
+                        .HasColumnType("nvarchar(max)");
 
-                            b.ToTable("PackageUpdateNotificationStates", (string)null);
-                        });
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PaymentProviderCatalogMapping", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("PackageId", "Version")
+                        .IsUnique();
 
-                            b.Property<string>("IdempotencyKey")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.HasIndex("PackageId", "Status", "Channel");
 
-                            b.Property<string>("LastSyncError")
-                                .HasMaxLength(1024)
-                                .HasColumnType("nvarchar(1024)");
+                    b.ToTable("PackageReleases", (string)null);
+                });
 
-                            b.Property<DateTimeOffset?>("LastSyncedUtc")
-                                .HasColumnType("datetimeoffset");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PackageUpdateNotificationState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("PriceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset?>("AcknowledgedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid?>("ProductId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset?>("DismissedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<DateTimeOffset>("FirstSeenUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("ProviderMode")
-                                .IsRequired()
-                                .HasMaxLength(16)
-                                .HasColumnType("nvarchar(16)");
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("ProviderPriceReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<DateTimeOffset>("LastSeenUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("ProviderProductReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("SyncStatus")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("PackageId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
-                            b.HasKey("Id");
+                    b.Property<string>("TargetVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.HasIndex("IdempotencyKey")
-                                .IsUnique();
+                    b.HasKey("Id");
 
-                            b.HasIndex("Provider", "ProviderMode", "PriceId");
+                    b.HasIndex("InstallationId", "PackageId", "TargetVersion")
+                        .IsUnique();
 
-                            b.HasIndex("Provider", "ProviderMode", "ProductId");
+                    b.ToTable("PackageUpdateNotificationStates", (string)null);
+                });
 
-                            b.ToTable("PaymentProviderCatalogMappings", (string)null);
-                        });
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PaymentProviderCatalogMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PaymentRecord", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<long>("AmountMinor")
-                                .HasColumnType("bigint");
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<long>("AmountRefundedMinor")
-                                .HasColumnType("bigint");
+                    b.Property<string>("LastSyncError")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("LastSyncedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Currency")
-                                .IsRequired()
-                                .HasMaxLength(3)
-                                .HasColumnType("nvarchar(3)");
+                    b.Property<Guid?>("PriceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("FailureCategory")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("InvoiceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("ProviderMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
-                            b.Property<DateTimeOffset?>("PaidUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("ProviderPriceReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<string>("PaymentMethodBrand")
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("ProviderProductReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<string>("PaymentMethodLast4")
-                                .HasMaxLength(4)
-                                .HasColumnType("nvarchar(4)");
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("ProviderPaymentReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.HasKey("Id");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
 
-                            b.Property<Guid?>("SubscriptionId")
-                                .HasColumnType("uniqueidentifier");
+                    b.HasIndex("Provider", "ProviderMode", "PriceId");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("Provider", "ProviderMode", "ProductId");
 
-                            b.HasKey("Id");
+                    b.ToTable("PaymentProviderCatalogMappings", (string)null);
+                });
 
-                            b.HasIndex("InvoiceId");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PaymentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("OrganizationId");
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
 
-                            b.HasIndex("Provider", "ProviderPaymentReference")
-                                .IsUnique()
-                                .HasDatabaseName("IX_PaymentRecords_Provider_ProviderPaymentReference")
-                                .HasFilter("[ProviderPaymentReference] IS NOT NULL");
+                    b.Property<long>("AmountRefundedMinor")
+                        .HasColumnType("bigint");
 
-                            b.ToTable("PaymentRecords", (string)null);
-                        });
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalAuthSession", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("FailureCategory")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("ExpiresUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("IpAddress")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("LastSeenUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("PaidUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("RefreshTokenHash")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("PaymentMethodBrand")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<DateTimeOffset?>("RevokedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("PaymentMethodLast4")
+                        .HasMaxLength(4)
+                        .HasColumnType("nvarchar(4)");
 
-                            b.Property<string>("SecurityStamp")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("UserAgent")
-                                .HasMaxLength(512)
-                                .HasColumnType("nvarchar(512)");
+                    b.Property<string>("ProviderPaymentReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.Property<Guid>("UserId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.HasKey("Id");
+                    b.Property<Guid?>("SubscriptionId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("RefreshTokenHash")
-                                .IsUnique();
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("UserId");
+                    b.HasKey("Id");
 
-                            b.ToTable("PortalAuthSessions", (string)null);
-                        });
+                    b.HasIndex("InvoiceId");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalSecurityToken", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.HasIndex("OrganizationId");
 
-                            b.Property<DateTimeOffset?>("ConsumedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("Provider", "ProviderPaymentReference")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PaymentRecords_Provider_ProviderPaymentReference")
+                        .HasFilter("[ProviderPaymentReference] IS NOT NULL");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.ToTable("PaymentRecords", (string)null);
+                });
 
-                            b.Property<DateTimeOffset>("ExpiresUtc")
-                                .HasColumnType("datetimeoffset");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalAuthSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Purpose")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("TokenHash")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<DateTimeOffset>("ExpiresUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<Guid>("UserId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.HasKey("Id");
+                    b.Property<DateTimeOffset?>("LastSeenUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("UserId", "Purpose", "TokenHash");
+                    b.Property<string>("RefreshTokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.ToTable("PortalSecurityTokens", (string)null);
-                        });
+                    b.Property<DateTimeOffset?>("RevokedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalUser", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
-                            b.Property<string>("DisplayName")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Email")
-                                .IsRequired()
-                                .HasMaxLength(320)
-                                .HasColumnType("nvarchar(320)");
+                    b.HasKey("Id");
 
-                            b.Property<DateTimeOffset?>("EmailVerifiedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("RefreshTokenHash")
+                        .IsUnique();
 
-                            b.Property<int>("FailedLoginCount")
-                                .HasColumnType("int");
+                    b.HasIndex("UserId");
 
-                            b.Property<DateTimeOffset?>("LastLoginUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.ToTable("PortalAuthSessions", (string)null);
+                });
 
-                            b.Property<DateTimeOffset?>("LockoutEndUtc")
-                                .HasColumnType("datetimeoffset");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalSecurityToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("PasswordChangedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("ConsumedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("PasswordHash")
-                                .IsRequired()
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("PasswordSalt")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<DateTimeOffset>("ExpiresUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("SecurityStamp")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasKey("Id");
+                    b.HasKey("Id");
 
-                            b.HasIndex("Email")
-                                .IsUnique();
+                    b.HasIndex("UserId", "Purpose", "TokenHash");
 
-                            b.ToTable("PortalUsers", (string)null);
-                        });
+                    b.ToTable("PortalSecurityTokens", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.ProcessedPaymentEvent", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("EventType")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<string>("PayloadHash")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
-                            b.Property<DateTimeOffset>("ProcessedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset?>("EmailVerifiedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<int>("FailedLoginCount")
+                        .HasColumnType("int");
 
-                            b.Property<string>("ProviderEventId")
-                                .IsRequired()
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<DateTimeOffset?>("LastLoginUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.Property<DateTimeOffset?>("LockoutEndUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("Provider", "ProviderEventId")
-                                .IsUnique();
+                    b.Property<DateTimeOffset?>("PasswordChangedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.ToTable("ProcessedPaymentEvents", (string)null);
-                        });
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Product", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("PasswordSalt")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<string>("Code")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Description")
-                                .HasMaxLength(4000)
-                                .HasColumnType("nvarchar(4000)");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("DocumentationUrl")
-                                .HasMaxLength(2048)
-                                .HasColumnType("nvarchar(2048)");
+                    b.HasKey("Id");
 
-                            b.Property<string>("IconUrl")
-                                .HasMaxLength(2048)
-                                .HasColumnType("nvarchar(2048)");
+                    b.HasIndex("Email")
+                        .IsUnique();
 
-                            b.Property<string>("Name")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.ToTable("PortalUsers", (string)null);
+                });
 
-                            b.Property<string>("PackageId")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.ProcessedPaymentEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Sku")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<int>("SortOrder")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("int")
-                                .HasDefaultValue(0);
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("PayloadHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("ProcessedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasKey("Id");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.HasIndex("Code")
-                                .IsUnique();
+                    b.Property<string>("ProviderEventId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.HasIndex("Sku")
-                                .IsUnique();
+                    b.HasKey("Id");
 
-                            b.ToTable("Products", (string)null);
-                        });
+                    b.HasIndex("Provider", "ProviderEventId")
+                        .IsUnique();
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.ProductPlan", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.ToTable("ProcessedPaymentEvents", (string)null);
+                });
 
-                            b.Property<string>("BillingInterval")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Product", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("BillingType")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("Code")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
-                            b.Property<string>("Description")
-                                .HasMaxLength(4000)
-                                .HasColumnType("nvarchar(4000)");
+                    b.Property<string>("DocumentationUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
-                            b.Property<string>("EntitlementType")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("IconUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
-                            b.Property<string>("FeaturesJson")
-                                .HasMaxLength(8000)
-                                .HasColumnType("nvarchar(max)");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<int>("InstallationLimit")
-                                .HasColumnType("int");
+                    b.Property<string>("PackageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<bool>("IsActive")
-                                .HasColumnType("bit");
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("Name")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
-                            b.Property<Guid>("ProductId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<bool>("RequiresManualProvisioning")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("bit")
-                                .HasDefaultValue(false);
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .ValueGeneratedOnAdd()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)")
-                                .HasDefaultValue("Draft");
+                    b.HasKey("Id");
 
-                            b.Property<int>("TrialDays")
-                                .HasColumnType("int");
+                    b.HasIndex("Code")
+                        .IsUnique();
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("Sku")
+                        .IsUnique();
 
-                            b.HasKey("Id");
+                    b.ToTable("Products", (string)null);
+                });
 
-                            b.HasIndex("ProductId");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.ProductPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("ProductId", "Code")
-                                .IsUnique();
+                    b.Property<string>("BillingInterval")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.ToTable("ProductPlans", (string)null);
-                        });
+                    b.Property<string>("BillingType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.ProductPrice", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<long>("AmountMinor")
-                                .HasColumnType("bigint");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("BillingInterval")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("EntitlementType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<string>("Currency")
-                                .IsRequired()
-                                .HasMaxLength(3)
-                                .HasColumnType("nvarchar(3)");
+                    b.Property<string>("FeaturesJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
 
-                            b.Property<DateTimeOffset>("EffectiveFromUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<int>("InstallationLimit")
+                        .HasColumnType("int");
 
-                            b.Property<DateTimeOffset?>("EffectiveUntilUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
 
-                            b.Property<Guid>("PlanId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<string>("ProviderPriceReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<bool>("RequiresManualProvisioning")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("Draft");
 
-                            b.HasKey("Id");
+                    b.Property<int>("TrialDays")
+                        .HasColumnType("int");
 
-                            b.HasIndex("PlanId");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.ToTable("ProductPrices", (string)null);
-                        });
+                    b.HasKey("Id");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Purchase", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.HasIndex("ProductId");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("ProductId", "Code")
+                        .IsUnique();
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.ToTable("ProductPlans", (string)null);
+                });
 
-                            b.Property<Guid>("PlanId")
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.ProductPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("PriceId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
 
-                            b.Property<Guid>("ProductId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("BillingInterval")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("ProviderReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
 
-                            b.Property<DateTimeOffset?>("PurchasedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("EffectiveFromUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<DateTimeOffset?>("EffectiveUntilUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasKey("Id");
+                    b.Property<string>("ProviderPriceReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.HasIndex("OrganizationId");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.ToTable("Purchases", (string)null);
-                        });
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Rating", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
 
-                            b.Property<string>("Comment")
-                                .HasMaxLength(2000)
-                                .HasColumnType("nvarchar(2000)");
+                    b.HasIndex("PlanId");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.ToTable("ProductPrices", (string)null);
+                });
 
-                            b.Property<Guid>("InstallationId")
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Purchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("PackageId")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<int>("Score")
-                                .HasColumnType("int");
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid>("PriceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("UserKeyHash")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasKey("Id");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.HasIndex("InstallationId", "PackageId", "UserKeyHash")
-                                .IsUnique();
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.ToTable("Ratings", (string)null);
-                        });
+                    b.Property<DateTimeOffset?>("PurchasedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Refund", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<long>("AmountMinor")
-                                .HasColumnType("bigint");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset?>("CompletedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("OrganizationId");
 
-                            b.Property<string>("Currency")
-                                .IsRequired()
-                                .HasMaxLength(3)
-                                .HasColumnType("nvarchar(3)");
+                    b.ToTable("Purchases", (string)null);
+                });
 
-                            b.Property<Guid?>("InvoiceId")
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Rating", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
-                            b.Property<Guid>("PaymentId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Provider")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("ProviderRefundReference")
-                                .HasMaxLength(256)
-                                .HasColumnType("nvarchar(256)");
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Reason")
-                                .IsRequired()
-                                .HasMaxLength(512)
-                                .HasColumnType("nvarchar(512)");
+                    b.Property<string>("PackageId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<Guid?>("RequestedByOperatorId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<int>("Score")
+                        .HasColumnType("int");
 
-                            b.Property<DateTimeOffset>("RequestedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<string>("UserKeyHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.HasKey("Id");
+                    b.HasIndex("InstallationId", "PackageId", "UserKeyHash")
+                        .IsUnique();
 
-                            b.HasIndex("OrganizationId");
+                    b.ToTable("Ratings", (string)null);
+                });
 
-                            b.HasIndex("PaymentId");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Refund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("Provider", "ProviderRefundReference")
-                                .IsUnique()
-                                .HasDatabaseName("IX_Refunds_Provider_ProviderRefundReference")
-                                .HasFilter("[ProviderRefundReference] IS NOT NULL");
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
 
-                            b.ToTable("Refunds", (string)null);
-                        });
+                    b.Property<DateTimeOffset?>("CompletedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportAttachment", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("ContentType")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("OriginalFileName")
-                                .IsRequired()
-                                .HasMaxLength(260)
-                                .HasColumnType("nvarchar(260)");
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<long>("SizeBytes")
-                                .HasColumnType("bigint");
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("StorageKey")
-                                .IsRequired()
-                                .HasMaxLength(260)
-                                .HasColumnType("nvarchar(260)");
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<Guid>("SubmissionId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("ProviderRefundReference")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                            b.HasKey("Id");
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
-                            b.HasIndex("StorageKey")
-                                .IsUnique();
+                    b.Property<Guid?>("RequestedByOperatorId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("SubmissionId");
+                    b.Property<DateTimeOffset>("RequestedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.ToTable("SupportAttachments", (string)null);
-                        });
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportPublicReply", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("AuthorOperatorEmail")
-                                .HasMaxLength(320)
-                                .HasColumnType("nvarchar(320)");
+                    b.HasKey("Id");
 
-                            b.Property<Guid?>("AuthorOperatorId")
-                                .HasColumnType("uniqueidentifier");
+                    b.HasIndex("OrganizationId");
 
-                            b.Property<string>("Body")
-                                .IsRequired()
-                                .HasMaxLength(8000)
-                                .HasColumnType("nvarchar(max)");
+                    b.HasIndex("PaymentId");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasIndex("Provider", "ProviderRefundReference")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Refunds_Provider_ProviderRefundReference")
+                        .HasFilter("[ProviderRefundReference] IS NOT NULL");
 
-                            b.Property<Guid>("SupportSubmissionId")
-                                .HasColumnType("uniqueidentifier");
+                    b.ToTable("Refunds", (string)null);
+                });
 
-                            b.HasKey("Id");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("SupportSubmissionId");
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.ToTable("SupportPublicReplies", (string)null);
-                        });
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
 
-                            b.Property<Guid?>("AssignedOperatorId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
 
-                            b.Property<DateTimeOffset?>("AssignedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
 
-                            b.Property<Guid>("ClientSubmissionId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.Property<string>("Description")
-                                .IsRequired()
-                                .HasMaxLength(8000)
-                                .HasColumnType("nvarchar(max)");
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
 
-                            b.Property<bool>("DiagnosticsIncluded")
-                                .HasColumnType("bit");
+                    b.HasIndex("SubmissionId");
 
-                            b.Property<string>("DiagnosticsJson")
-                                .HasColumnType("nvarchar(max)");
+                    b.ToTable("SupportAttachments", (string)null);
+                });
 
-                            b.Property<Guid?>("InstallationId")
-                                .HasColumnType("uniqueidentifier");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportPublicReply", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<Guid?>("OrganizationId")
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("AuthorOperatorEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
-                            b.Property<string>("PackageId")
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<Guid?>("AuthorOperatorId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("PackageVersion")
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
 
-                            b.Property<string>("Severity")
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<string>("Status")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.Property<Guid>("SupportSubmissionId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<string>("Title")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.HasKey("Id");
 
-                            b.Property<string>("Type")
-                                .IsRequired()
-                                .HasMaxLength(32)
-                                .HasColumnType("nvarchar(32)");
+                    b.HasIndex("SupportSubmissionId");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.ToTable("SupportPublicReplies", (string)null);
+                });
 
-                            b.HasKey("Id");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("AssignedOperatorId");
+                    b.Property<Guid?>("AssignedOperatorId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.HasIndex("InstallationId", "ClientSubmissionId")
-                                .IsUnique()
-                                .HasFilter("[InstallationId] IS NOT NULL");
+                    b.Property<DateTimeOffset?>("AssignedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.HasIndex("OrganizationId", "ClientSubmissionId");
+                    b.Property<Guid>("ClientSubmissionId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.ToTable("SupportSubmissions", (string)null);
-                        });
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.UmbfyOperator", b =>
-                        {
-                            b.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uniqueidentifier");
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
 
-                            b.Property<DateTimeOffset>("CreatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<bool>("DiagnosticsIncluded")
+                        .HasColumnType("bit");
 
-                            b.Property<string>("DisplayName")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                    b.Property<string>("DiagnosticsJson")
+                        .HasColumnType("nvarchar(max)");
 
-                            b.Property<string>("Email")
-                                .IsRequired()
-                                .HasMaxLength(320)
-                                .HasColumnType("nvarchar(320)");
+                    b.Property<Guid?>("InstallationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<int>("FailedLoginCount")
-                                .HasColumnType("int");
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
 
-                            b.Property<DateTimeOffset?>("LastLoginUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("PackageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.Property<DateTimeOffset?>("LockoutEndUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.Property<string>("PackageVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Property<string>("PasswordHash")
-                                .IsRequired()
-                                .HasMaxLength(512)
-                                .HasColumnType("nvarchar(512)");
+                    b.Property<string>("Severity")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<string>("PasswordSalt")
-                                .IsRequired()
-                                .HasMaxLength(128)
-                                .HasColumnType("nvarchar(128)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<int>("Role")
-                                .HasColumnType("int");
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                            b.Property<string>("SecurityStamp")
-                                .IsRequired()
-                                .HasMaxLength(64)
-                                .HasColumnType("nvarchar(64)");
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
-                            b.Property<int>("Status")
-                                .HasColumnType("int");
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Property<DateTimeOffset>("UpdatedUtc")
-                                .HasColumnType("datetimeoffset");
+                    b.HasKey("Id");
 
-                            b.HasKey("Id");
+                    b.HasIndex("AssignedOperatorId");
 
-                            b.HasIndex("Email")
-                                .IsUnique();
+                    b.HasIndex("InstallationId", "ClientSubmissionId")
+                        .IsUnique()
+                        .HasFilter("[InstallationId] IS NOT NULL");
 
-                            b.ToTable("UmbfyOperators", (string)null);
-                        });
+                    b.HasIndex("OrganizationId", "ClientSubmissionId");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Installation", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.Organization", "Organization")
-                                .WithMany()
-                                .HasForeignKey("OrganizationId")
-                                .OnDelete(DeleteBehavior.Restrict)
-                                .IsRequired();
+                    b.ToTable("SupportSubmissions", (string)null);
+                });
 
-                            b.Navigation("Organization");
-                        });
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.UmbfyOperator", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InstallationPackage", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.Installation", "Installation")
-                                .WithMany("Packages")
-                                .HasForeignKey("InstallationId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Navigation("Installation");
-                        });
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InvoiceLine", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.Invoice", null)
-                                .WithMany("Lines")
-                                .HasForeignKey("InvoiceId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
-                        });
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationDelivery", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", "NotificationEvent")
-                                .WithMany("Deliveries")
-                                .HasForeignKey("NotificationEventId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
+                    b.Property<int>("FailedLoginCount")
+                        .HasColumnType("int");
 
-                            b.Navigation("NotificationEvent");
-                        });
+                    b.Property<DateTimeOffset?>("LastLoginUtc")
+                        .HasColumnType("datetimeoffset");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OperatorAuthSession", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.UmbfyOperator", "Operator")
-                                .WithMany("Sessions")
-                                .HasForeignKey("OperatorId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
+                    b.Property<DateTimeOffset?>("LockoutEndUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Navigation("Operator");
-                        });
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OrganizationMembership", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.Organization", "Organization")
-                                .WithMany("Memberships")
-                                .HasForeignKey("OrganizationId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
+                    b.Property<string>("PasswordSalt")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.PortalUser", "User")
-                                .WithMany("Memberships")
-                                .HasForeignKey("UserId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
 
-                            b.Navigation("Organization");
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                            b.Navigation("User");
-                        });
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalAuthSession", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.PortalUser", "User")
-                                .WithMany("AuthSessions")
-                                .HasForeignKey("UserId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("datetimeoffset");
 
-                            b.Navigation("User");
-                        });
+                    b.HasKey("Id");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalSecurityToken", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.PortalUser", "User")
-                                .WithMany("SecurityTokens")
-                                .HasForeignKey("UserId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
+                    b.HasIndex("Email")
+                        .IsUnique();
 
-                            b.Navigation("User");
-                        });
+                    b.ToTable("UmbfyOperators", (string)null);
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Rating", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.Installation", "Installation")
-                                .WithMany()
-                                .HasForeignKey("InstallationId")
-                                .OnDelete(DeleteBehavior.Restrict)
-                                .IsRequired();
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Installation", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                            b.Navigation("Installation");
-                        });
+                    b.Navigation("Organization");
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportAttachment", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", "Submission")
-                                .WithMany("Attachments")
-                                .HasForeignKey("SubmissionId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InstallationActivationRequest", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.Installation", "Installation")
+                        .WithMany()
+                        .HasForeignKey("InstallationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                            b.Navigation("Submission");
-                        });
+                    b.Navigation("Installation");
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", b =>
-                        {
-                            b.HasOne("UMBFY.Ecosystem.Domain.Entities.Installation", "Installation")
-                                .WithMany()
-                                .HasForeignKey("InstallationId")
-                                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InstallationPackage", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.Installation", "Installation")
+                        .WithMany("Packages")
+                        .HasForeignKey("InstallationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                            b.Navigation("Installation");
-                        });
+                    b.Navigation("Installation");
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Installation", b =>
-                        {
-                            b.Navigation("Packages");
-                        });
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.InvoiceLine", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.Invoice", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Invoice", b =>
-                        {
-                            b.Navigation("Lines");
-                        });
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", "NotificationEvent")
+                        .WithMany("Deliveries")
+                        .HasForeignKey("NotificationEventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", b =>
-                        {
-                            b.Navigation("Deliveries");
-                        });
+                    b.Navigation("NotificationEvent");
+                });
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Organization", b =>
-                        {
-                            b.Navigation("Memberships");
-                        });
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OperatorAuthSession", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.UmbfyOperator", "Operator")
+                        .WithMany("Sessions")
+                        .HasForeignKey("OperatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalUser", b =>
-                        {
-                            b.Navigation("AuthSessions");
+                    b.Navigation("Operator");
+                });
 
-                            b.Navigation("Memberships");
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.OrganizationMembership", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.Organization", "Organization")
+                        .WithMany("Memberships")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                            b.Navigation("SecurityTokens");
-                        });
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.PortalUser", "User")
+                        .WithMany("Memberships")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", b =>
-                        {
-                            b.Navigation("Attachments");
-                        });
+                    b.Navigation("Organization");
 
-                    modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.UmbfyOperator", b =>
-                        {
-                            b.Navigation("Sessions");
-                        });
-        #pragma warning restore 612, 618
-    }
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalAuthSession", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.PortalUser", "User")
+                        .WithMany("AuthSessions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalSecurityToken", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.PortalUser", "User")
+                        .WithMany("SecurityTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Rating", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.Installation", "Installation")
+                        .WithMany()
+                        .HasForeignKey("InstallationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Installation");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportAttachment", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", "Submission")
+                        .WithMany("Attachments")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", b =>
+                {
+                    b.HasOne("UMBFY.Ecosystem.Domain.Entities.Installation", "Installation")
+                        .WithMany()
+                        .HasForeignKey("InstallationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Installation");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Installation", b =>
+                {
+                    b.Navigation("Packages");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Invoice", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.NotificationEvent", b =>
+                {
+                    b.Navigation("Deliveries");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.Organization", b =>
+                {
+                    b.Navigation("Memberships");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalUser", b =>
+                {
+                    b.Navigation("AuthSessions");
+
+                    b.Navigation("Memberships");
+
+                    b.Navigation("SecurityTokens");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.SupportSubmission", b =>
+                {
+                    b.Navigation("Attachments");
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.UmbfyOperator", b =>
+                {
+                    b.Navigation("Sessions");
+                });
+#pragma warning restore 612, 618
+        }
 }

@@ -56,4 +56,19 @@ public sealed class LocalUmbfyEcosystemClient : IUmbfyEcosystemClient
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(UmbfyInstallationUpdatesDto.Unavailable());
     }
+
+    public Task<UmbfyActivationStartResult> StartActivationAsync(
+        UmbfyActivationStartRequest? request = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(UmbfyActivationStartResult.Failed("Remote Ecosystem is not configured."));
+    }
+
+    public Task<UmbfyActivationStatusDto> GetActivationStatusAsync(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(UmbfyActivationStatusDto.Unavailable());
+    }
 }

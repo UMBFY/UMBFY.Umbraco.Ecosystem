@@ -82,6 +82,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IAdminNotificationQueryService, AdminNotificationQueryService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IInstallationService, InstallationService>();
+        services.AddScoped<IInstallationActivationService, InstallationActivationService>();
         services.AddScoped<IPackageCatalogService, PackageCatalogService>();
         services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();
         services.AddScoped<IRatingService, RatingService>();

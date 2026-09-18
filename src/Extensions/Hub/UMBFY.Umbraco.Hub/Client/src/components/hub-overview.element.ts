@@ -2,8 +2,10 @@ import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffic
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
+  fetchHubActivationStatus,
   fetchHubPackages,
   fetchHubSummary,
+  startHubActivation,
   type HubPackageDto,
   type HubSummaryDto,
 } from "../api/hub.api.js";
@@ -29,7 +31,14 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
   @state()
   private _selectedId?: string;
 
+  @state()
+  private _connecting = false;
+
+  @state()
+  private _connectError?: string;
+
   #abort?: AbortController;
+  #pollTimer?: number;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -38,6 +47,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
 
   override disconnectedCallback(): void {
     this.#abort?.abort();
+    this.#stopPolling();
     super.disconnectedCallback();
   }
 
@@ -70,6 +80,68 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
       this._summary = undefined;
     } finally {
       this._loading = false;
+    }
+  }
+
+  async #connect(): Promise<void> {
+    this._connecting = true;
+    this._connectError = undefined;
+    try {
+      const auth = await this.getContext(UMB_AUTH_CONTEXT);
+      if (!auth) {
+        throw new Error("Missing auth context");
+      }
+
+      const getConfig = async () => auth.getOpenApiConfiguration();
+      const started = await startHubActivation(getConfig);
+      if (!started.activationUrl) {
+        throw new Error("Activation URL was empty.");
+      }
+
+      window.open(started.activationUrl, "_blank", "noopener,noreferrer");
+      this.#startPolling(getConfig);
+    } catch (error) {
+      this._connectError =
+        error instanceof Error ? error.message : this.localize.term("umbfyHub_connectError");
+      this._connecting = false;
+    }
+  }
+
+  #startPolling(getConfig: () => Promise<{ base?: string; token: () => Promise<string | undefined>; credentials?: RequestCredentials }>): void {
+    this.#stopPolling();
+    const startedAt = Date.now();
+    const maxMs = 16 * 60 * 1000;
+
+    const tick = async () => {
+      try {
+        const status = await fetchHubActivationStatus(getConfig);
+        if (status.isConnected) {
+          this.#stopPolling();
+          this._connecting = false;
+          await this.#load();
+          return;
+        }
+      } catch {
+        // keep polling until timeout
+      }
+
+      if (Date.now() - startedAt > maxMs) {
+        this.#stopPolling();
+        this._connecting = false;
+        this._connectError = this.localize.term("umbfyHub_connectTimeout");
+        return;
+      }
+
+      this.#pollTimer = window.setTimeout(() => void tick(), 2500);
+    };
+
+    this.#pollTimer = window.setTimeout(() => void tick(), 2500);
+  }
+
+  #stopPolling(): void {
+    if (this.#pollTimer) {
+      window.clearTimeout(this.#pollTimer);
+      this.#pollTimer = undefined;
     }
   }
 
@@ -137,13 +209,18 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
                     : html`<strong>${this.localize.term("umbfyHub_portalNotConnected")}</strong>`}
                 </p>
                 <p class="hint">${this.localize.term("umbfyHub_portalConnectionHint")}</p>
+                ${this._connectError
+                  ? html`<p role="alert" class="hint">${this._connectError}</p>`
+                  : nothing}
+                ${this._connecting
+                  ? html`<p role="status" class="hint">${this.localize.term("umbfyHub_connecting")}</p>`
+                  : nothing}
                 <div class="portal-actions" role="group" aria-label=${this.localize.term("umbfyHub_portalActionsTitle")}>
-                  ${!this._summary.isConnected && this._summary.portalInstallationsUrl
+                  ${!this._summary.isConnected
                     ? html`<uui-button
                         look="primary"
-                        href=${this._summary.portalInstallationsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        .disabled=${this._connecting}
+                        @click=${() => void this.#connect()}
                         label=${this.localize.term("umbfyHub_openPortalConnect")}
                         >${this.localize.term("umbfyHub_openPortalConnect")}</uui-button
                       >`

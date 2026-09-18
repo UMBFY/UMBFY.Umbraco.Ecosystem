@@ -55,6 +55,15 @@ public interface IPortalApiClient
 
     Task<PortalInstallationDto?> GetInstallationAsync(Guid organizationId, Guid installationId, CancellationToken cancellationToken = default);
 
+    Task<PortalActivationPendingDto?> GetActivationAsync(string code, CancellationToken cancellationToken = default);
+
+    Task<PortalActivationConfirmResultDto?> ConfirmActivationAsync(
+        string code,
+        Guid organizationId,
+        string? displayName = null,
+        string? domain = null,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PortalPackageDto>> ListPackagesAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
     Task<PortalPackageDto?> GetPackageAsync(Guid organizationId, string packageId, CancellationToken cancellationToken = default);
@@ -300,6 +309,24 @@ public sealed class PortalApiClient : IPortalApiClient
         CancellationToken cancellationToken = default) =>
         GetAsync<PortalInstallationDto>(
             $"api/portal/v1/organizations/{organizationId:D}/installations/{installationId:D}",
+            cancellationToken);
+
+    public Task<PortalActivationPendingDto?> GetActivationAsync(
+        string code,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalActivationPendingDto>(
+            $"api/portal/v1/activation/{Uri.EscapeDataString(code)}",
+            cancellationToken);
+
+    public Task<PortalActivationConfirmResultDto?> ConfirmActivationAsync(
+        string code,
+        Guid organizationId,
+        string? displayName = null,
+        string? domain = null,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<PortalActivationConfirmResultDto>(
+            $"api/portal/v1/activation/{Uri.EscapeDataString(code)}/confirm",
+            new { organizationId, displayName, domain },
             cancellationToken);
 
     public Task<IReadOnlyList<PortalPackageDto>> ListPackagesAsync(Guid organizationId, CancellationToken cancellationToken = default) =>

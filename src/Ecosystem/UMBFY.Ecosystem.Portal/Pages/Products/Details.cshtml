@@ -21,8 +21,32 @@ else
             <h1>@product.Name</h1>
             <p class="lede">@(product.Description ?? "Choose a plan to subscribe or start a trial.")</p>
         </div>
-        <a class="btn btn-ghost btn-sm" asp-page="/Products/Index">All products</a>
+        <div class="header-actions">
+            @if (Model.PrimaryAction == "Activate" && Model.ActivatableEntitlement is not null && Model.ActivationTarget is not null)
+            {
+                <form method="post" asp-page-handler="Activate" class="stack-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="entitlementId" value="@Model.ActivatableEntitlement.Id" />
+                    <input type="hidden" name="installationId" value="@Model.ActivationTarget.Id" />
+                    <input type="hidden" name="productId" value="@product.Id" />
+                    <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                </form>
+            }
+            else if (Model.PrimaryAction == "Manage")
+            {
+                <a class="btn btn-primary btn-sm" asp-page="/Subscriptions/Index">Manage</a>
+                <a class="btn btn-secondary btn-sm" asp-page="/Licenses/Index">Licenses</a>
+            }
+            <a class="btn btn-ghost btn-sm" asp-page="/Products/Index">All products</a>
+        </div>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+    {
+        <div class="panel attention-panel">
+            <p class="healthy-copy">@Model.StatusMessage</p>
+        </div>
+    }
 
     <div class="panel">
         <h2>Overview</h2>
@@ -30,6 +54,21 @@ else
         @if (!string.IsNullOrWhiteSpace(product.DocumentationUrl))
         {
             <p><a href="@product.DocumentationUrl" rel="noopener noreferrer" target="_blank">Documentation</a></p>
+        }
+        @{
+            var capacityEntitlement = Model.Entitlements.FirstOrDefault(e =>
+                e.ProductId == product.Id
+                && e.Status is "Active" or "Grace" or "Trial");
+        }
+        @if (capacityEntitlement is not null)
+        {
+            var included = capacityEntitlement.Quantity ?? 0;
+            var active = capacityEntitlement.AssignedQuantity;
+            var available = Math.Max(0, included - active);
+            <p class="item-meta">
+                @(capacityEntitlement.PlanName ?? product.Name):
+                @included sites included · Active sites: @active · Available sites: @available
+            </p>
         }
     </div>
 
@@ -50,7 +89,7 @@ else
                     var price = plan.Prices.FirstOrDefault();
                     <article class="soft-card">
                         <h3>@plan.Name</h3>
-                        <p class="muted">@(plan.Description ?? $"{plan.InstallationLimit} installation(s)")</p>
+                        <p class="muted">@(plan.Description ?? $"{plan.InstallationLimit} site(s) included")</p>
                         @if (plan.Features.Count > 0)
                         {
                             <ul class="feature-list">
@@ -67,7 +106,7 @@ else
                                 / @PortalMoneyDisplay.IntervalLabel(price.BillingInterval)
                             </p>
                         }
-                        <p class="item-meta">Installations: @plan.InstallationLimit</p>
+                        <p class="item-meta">Sites included: @plan.InstallationLimit</p>
                         @if (plan.TrialDays > 0 && !plan.RequiresManualProvisioning)
                         {
                             <p class="item-meta">@plan.TrialDays-day trial available</p>
@@ -76,6 +115,20 @@ else
                         {
                             <p class="item-meta">Sales-assisted provisioning</p>
                             <a class="btn btn-primary btn-sm" href="mailto:sales@umbfy.com?subject=@Uri.EscapeDataString($"Contact sales: {plan.Name}")">Contact Sales</a>
+                        }
+                        else if (Model.PrimaryAction == "Manage")
+                        {
+                            <a class="btn btn-secondary btn-sm" asp-page="/Subscriptions/Index">Manage subscription</a>
+                        }
+                        else if (Model.PrimaryAction == "Activate" && Model.ActivatableEntitlement is not null && Model.ActivationTarget is not null)
+                        {
+                            <form method="post" asp-page-handler="Activate" class="stack-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="entitlementId" value="@Model.ActivatableEntitlement.Id" />
+                                <input type="hidden" name="installationId" value="@Model.ActivationTarget.Id" />
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <button type="submit" class="btn btn-primary btn-sm">Activate on site</button>
+                            </form>
                         }
                         else if (price is not null)
                         {
@@ -96,7 +149,7 @@ else
                                 <input type="hidden" name="planId" value="@plan.Id" />
                                 <input type="hidden" name="priceId" value="@price.Id" />
                                 <input type="hidden" name="startTrial" value="false" />
-                                <button type="submit" class="btn btn-primary btn-sm">Start subscription</button>
+                                <button type="submit" class="btn btn-primary btn-sm">Buy</button>
                             </form>
                         }
                     </article>

@@ -61,6 +61,20 @@ public sealed class PortalSmokeTests : IClassFixture<PortalWebApplicationFactory
     }
 
     [Fact]
+    public async Task Unauthorized_licenses_redirects_to_login()
+    {
+        HttpClient client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+        });
+
+        using HttpResponseMessage response = await client.GetAsync("/licenses");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        Assert.Contains("/account/login", response.Headers.Location!.OriginalString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Root_anonymous_redirects_to_login()
     {
         HttpClient client = _factory.CreateClient(new WebApplicationFactoryClientOptions

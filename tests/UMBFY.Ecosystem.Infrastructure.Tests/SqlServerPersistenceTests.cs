@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.MsSql;
 using UMBFY.Ecosystem.Application.Abstractions;
+using UMBFY.Ecosystem.Application.Contracts;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Operations;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
+using UMBFY.Ecosystem.Infrastructure.Services;
 using Xunit;
 
 namespace UMBFY.Ecosystem.Infrastructure.Tests;
@@ -306,6 +308,352 @@ public sealed class SqlServerPersistenceTests
             await _fixture.DropDatabaseAsync(restoreDb);
             await _fixture.DropDatabaseAsync(sourceDb);
         }
+    }
+
+    [Fact]
+    public async Task InstallationActivationRequest_Persists_And_RoundTrips()
+    {
+        await using EcosystemDbContext db = await _fixture.CreateMigratedContextAsync();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        var organization = new Organization
+        {
+            Id = Guid.NewGuid(),
+            Name = "Activation Org",
+            Status = OrganizationStatus.Active,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        };
+        var installation = new Installation
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = organization.Id,
+            InstallationKey = Guid.NewGuid(),
+            DisplayName = "Prod Site",
+            Domain = "example.com",
+            Environment = InstallationEnvironment.Production,
+            UmbracoVersion = "17.6.0",
+            HubVersion = "1.0.0",
+            Status = InstallationStatus.PendingClaim,
+            CreatedUtc = now,
+            CredentialHash = "hash",
+            CredentialSalt = "salt",
+        };
+        var activation = new InstallationActivationRequest
+        {
+            Id = Guid.NewGuid(),
+            CodeHash = Convert.ToHexString(Guid.NewGuid().ToByteArray()),
+            InstallationId = installation.Id,
+            CreatedUtc = now,
+            ExpiresUtc = now.AddMinutes(15),
+            Status = InstallationActivationStatus.Pending,
+            DisplayName = installation.DisplayName,
+            Domain = installation.Domain,
+            Environment = installation.Environment,
+            UmbracoVersion = installation.UmbracoVersion,
+            HubVersion = installation.HubVersion,
+            Nonce = Convert.ToHexString(Guid.NewGuid().ToByteArray()),
+        };
+
+        db.Organizations.Add(organization);
+        db.Installations.Add(installation);
+        db.InstallationActivationRequests.Add(activation);
+        await db.SaveChangesAsync();
+
+        InstallationActivationRequest reloaded = await db.InstallationActivationRequests.AsNoTracking()
+            .SingleAsync(x => x.Id == activation.Id);
+        Assert.Equal(InstallationActivationStatus.Pending, reloaded.Status);
+        Assert.Equal(activation.CodeHash, reloaded.CodeHash);
+        Assert.Equal(installation.Id, reloaded.InstallationId);
+        Assert.True(reloaded.IsPending(now.AddMinutes(1)));
+        Assert.False(reloaded.IsPending(now.AddMinutes(20)));
+    }
+
+    [Fact]
+    public async Task Concurrent_Final_Slot_Assignment_Allows_Exactly_One_On_SqlServer()
+    {
+        string databaseName = $"umbfy_race_{Guid.NewGuid():N}";
+        await using EcosystemDbContext seed = await _fixture.CreateMigratedContextAsync(databaseName);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        Guid orgId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        Guid productId = Guid.NewGuid();
+        Guid planId = Guid.NewGuid();
+        Guid entitlementId = Guid.NewGuid();
+        Guid installA = Guid.NewGuid();
+        Guid installB = Guid.NewGuid();
+
+        seed.Organizations.Add(new Organization
+        {
+            Id = orgId,
+            Name = "Race Org",
+            Status = OrganizationStatus.Active,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        seed.Products.Add(new Product
+        {
+            Id = productId,
+            Sku = "SKU-RACE",
+            Code = $"race-{Guid.NewGuid():N}"[..20],
+            Name = "Race Product",
+            Status = ProductCatalogStatus.Active,
+            PackageId = "UMBFY.Umbraco.ContentGuard",
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        seed.ProductPlans.Add(new ProductPlan
+        {
+            Id = planId,
+            ProductId = productId,
+            Code = "solo",
+            Name = "Solo",
+            BillingType = BillingType.Subscription,
+            BillingInterval = BillingInterval.Monthly,
+            InstallationLimit = 1,
+            EntitlementType = "site",
+            Status = ProductPlanStatus.Active,
+            IsActive = true,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        seed.Entitlements.Add(new Entitlement
+        {
+            Id = entitlementId,
+            OrganizationId = orgId,
+            ProductId = productId,
+            PlanId = planId,
+            SourceType = EntitlementSourceType.ManualGrant,
+            SourceId = Guid.NewGuid(),
+            Status = EntitlementStatus.Active,
+            ValidFromUtc = now,
+            ValidUntilUtc = now.AddMonths(1),
+            InstallationLimit = 1,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        seed.Installations.AddRange(
+            new Installation
+            {
+                Id = installA,
+                OrganizationId = orgId,
+                InstallationKey = Guid.NewGuid(),
+                DisplayName = "Site A",
+                Domain = "a.example.com",
+                Environment = InstallationEnvironment.Production,
+                Status = InstallationStatus.Active,
+                CreatedUtc = now,
+                CredentialHash = "a",
+                CredentialSalt = "a",
+            },
+            new Installation
+            {
+                Id = installB,
+                OrganizationId = orgId,
+                InstallationKey = Guid.NewGuid(),
+                DisplayName = "Site B",
+                Domain = "b.example.com",
+                Environment = InstallationEnvironment.Production,
+                Status = InstallationStatus.Active,
+                CreatedUtc = now,
+                CredentialHash = "b",
+                CredentialSalt = "b",
+            });
+        await seed.SaveChangesAsync();
+        await seed.DisposeAsync();
+
+        var authz = new AlwaysAllowPortalAuthorization();
+        var licenseStub = new StubLicenseIssuance();
+
+        await using EcosystemDbContext dbA = _fixture.CreateContext(databaseName);
+        await using EcosystemDbContext dbB = _fixture.CreateContext(databaseName);
+        var serviceA = new EntitlementService(dbA, authz, licenseStub);
+        var serviceB = new EntitlementService(dbB, authz, licenseStub);
+
+        Task<Exception?> raceA = RunAssignAsync(serviceA, userId, orgId, entitlementId, installA);
+        Task<Exception?> raceB = RunAssignAsync(serviceB, userId, orgId, entitlementId, installB);
+        Exception?[] outcomes = await Task.WhenAll(raceA, raceB);
+
+        int succeeded = outcomes.Count(x => x is null);
+        int rejected = outcomes.Count(x => x is InvalidOperationException);
+        Assert.Equal(1, succeeded);
+        Assert.Equal(1, rejected);
+        Assert.Contains(
+            outcomes.OfType<InvalidOperationException>(),
+            ex => ex.Message.Contains("limit", StringComparison.OrdinalIgnoreCase));
+
+        await using EcosystemDbContext verify = _fixture.CreateContext(databaseName);
+        int assignments = await verify.EntitlementAssignments.CountAsync(x => x.EntitlementId == entitlementId);
+        Assert.Equal(1, assignments);
+        Assert.Equal(1, licenseStub.IssuedCount);
+    }
+
+    [Fact]
+    public async Task Assignment_Then_License_Issuance_Persists_On_SqlServer()
+    {
+        await using EcosystemDbContext db = await _fixture.CreateMigratedContextAsync();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        Guid orgId = Guid.NewGuid();
+        Guid productId = Guid.NewGuid();
+        Guid planId = Guid.NewGuid();
+        Guid entitlementId = Guid.NewGuid();
+        Guid installationId = Guid.NewGuid();
+        Guid assignmentId = Guid.NewGuid();
+
+        db.Organizations.Add(new Organization
+        {
+            Id = orgId,
+            Name = "License Org",
+            Status = OrganizationStatus.Active,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        db.Products.Add(new Product
+        {
+            Id = productId,
+            Sku = "SKU-LIC",
+            Code = $"lic-{Guid.NewGuid():N}"[..20],
+            Name = "Licensed Product",
+            Status = ProductCatalogStatus.Active,
+            PackageId = "UMBFY.Umbraco.ContentGuard",
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        db.ProductPlans.Add(new ProductPlan
+        {
+            Id = planId,
+            ProductId = productId,
+            Code = "pro",
+            Name = "Pro",
+            BillingType = BillingType.Subscription,
+            BillingInterval = BillingInterval.Monthly,
+            InstallationLimit = 3,
+            EntitlementType = "site",
+            Status = ProductPlanStatus.Active,
+            IsActive = true,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        db.Entitlements.Add(new Entitlement
+        {
+            Id = entitlementId,
+            OrganizationId = orgId,
+            ProductId = productId,
+            PlanId = planId,
+            SourceType = EntitlementSourceType.ManualGrant,
+            SourceId = Guid.NewGuid(),
+            Status = EntitlementStatus.Active,
+            ValidFromUtc = now,
+            ValidUntilUtc = now.AddMonths(1),
+            InstallationLimit = 3,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        db.Installations.Add(new Installation
+        {
+            Id = installationId,
+            OrganizationId = orgId,
+            InstallationKey = Guid.NewGuid(),
+            DisplayName = "Licensed Site",
+            Domain = "licensed.example.com",
+            Environment = InstallationEnvironment.Production,
+            Status = InstallationStatus.Active,
+            CreatedUtc = now,
+            CredentialHash = "h",
+            CredentialSalt = "s",
+        });
+        db.EntitlementAssignments.Add(new EntitlementAssignment
+        {
+            Id = assignmentId,
+            EntitlementId = entitlementId,
+            OrganizationId = orgId,
+            InstallationId = installationId,
+            AssignedUtc = now,
+            CreatedUtc = now,
+        });
+        db.CommercialOutboxMessages.Add(new CommercialOutboxMessage
+        {
+            Id = Guid.NewGuid(),
+            Type = "EntitlementAssignmentCreated",
+            AggregateId = assignmentId,
+            PayloadJson = "{}",
+            Status = CommercialOutboxStatus.Pending,
+            CreatedUtc = now,
+            AvailableUtc = now.AddMinutes(-1),
+        });
+        await db.SaveChangesAsync();
+
+        var issuance = new LicenseIssuanceService(db, new NoOpNotificationPublisher());
+        PortalCommerceLicenseDto license = await issuance.EnsureLicenseForAssignmentAsync(assignmentId);
+
+        Assert.Equal(orgId, license.OrganizationId);
+        Assert.Equal(productId, license.ProductId);
+        Assert.Equal(installationId, license.InstallationId);
+        Assert.Equal(entitlementId, license.EntitlementId);
+        Assert.Equal(1, await db.Licenses.CountAsync(x => x.EntitlementId == entitlementId));
+        Assert.Equal(1, await db.CommercialOutboxMessages.CountAsync(
+            x => x.AggregateId == assignmentId && x.Type == "EntitlementAssignmentCreated"));
+    }
+
+    private static async Task<Exception?> RunAssignAsync(
+        EntitlementService service,
+        Guid userId,
+        Guid organizationId,
+        Guid entitlementId,
+        Guid installationId)
+    {
+        try
+        {
+            await service.AssignInstallationAsync(userId, organizationId, entitlementId, installationId);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+    }
+
+    private sealed class AlwaysAllowPortalAuthorization : IPortalAuthorizationService
+    {
+        public Task<bool> EnsureMembershipAsync(
+            Guid userId,
+            Guid organizationId,
+            OrganizationMembershipRole? minRole = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+    }
+
+    private sealed class StubLicenseIssuance : ILicenseIssuanceService
+    {
+        private int _issued;
+
+        public int IssuedCount => Volatile.Read(ref _issued);
+
+        public Task<PortalCommerceLicenseDto> EnsureLicenseForAssignmentAsync(
+            Guid entitlementAssignmentId,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _issued);
+            return Task.FromResult(new PortalCommerceLicenseDto
+            {
+                Id = Guid.NewGuid(),
+                OrganizationId = Guid.Empty,
+                ProductId = Guid.Empty,
+                Status = "Active",
+                HumanStatus = "Active",
+                EntitlementAssignmentId = entitlementAssignmentId,
+            });
+        }
+    }
+
+    private sealed class NoOpNotificationPublisher : INotificationPublisher
+    {
+        public Task<bool> PublishAsync(
+            NotificationPublishRequest request,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
     }
 }
 

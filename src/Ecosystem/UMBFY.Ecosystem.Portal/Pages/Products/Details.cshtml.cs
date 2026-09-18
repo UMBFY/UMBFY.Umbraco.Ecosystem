@@ -9,23 +9,38 @@ public class DetailsModel : PortalPageModel
 {
     private readonly ICatalogClient _catalog;
     private readonly ICommerceClient _commerce;
+    private readonly IInstallationClient _installations;
 
     public DetailsModel(
         PortalSession session,
         IOrganizationClient organizations,
         ICatalogClient catalog,
-        ICommerceClient commerce)
+        ICommerceClient commerce,
+        IInstallationClient installations)
         : base(session, organizations)
     {
         _catalog = catalog;
         _commerce = commerce;
+        _installations = installations;
     }
 
     public PortalProductDto? Product { get; private set; }
 
     public IReadOnlyList<PortalPlanDto> Plans { get; private set; } = [];
 
+    public IReadOnlyList<PortalSubscriptionDto> Subscriptions { get; private set; } = [];
+
+    public IReadOnlyList<PortalEntitlementDto> Entitlements { get; private set; } = [];
+
+    public IReadOnlyList<PortalInstallationDto> Installations { get; private set; } = [];
+
     public string? StatusMessage { get; private set; }
+
+    public string PrimaryAction { get; private set; } = "Buy";
+
+    public PortalEntitlementDto? ActivatableEntitlement { get; private set; }
+
+    public PortalInstallationDto? ActivationTarget { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -49,6 +64,13 @@ public class DetailsModel : PortalPageModel
             }
 
             Plans = await _catalog.ListPlansAsync(id, cancellationToken).ConfigureAwait(false);
+            Subscriptions = await _commerce.ListSubscriptionsAsync(OrganizationId, cancellationToken)
+                .ConfigureAwait(false);
+            Entitlements = await _commerce.ListEntitlementsAsync(OrganizationId, cancellationToken)
+                .ConfigureAwait(false);
+            Installations = await _installations.ListAsync(OrganizationId, cancellationToken)
+                .ConfigureAwait(false);
+            ResolveContextualAction();
         }
         catch (PortalApiException ex)
         {
@@ -109,5 +131,79 @@ public class DetailsModel : PortalPageModel
             ErrorMessage = ex.Message;
             return await OnGetAsync(productId, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    public async Task<IActionResult> OnPostActivateAsync(
+        Guid entitlementId,
+        Guid installationId,
+        Guid productId,
+        CancellationToken cancellationToken)
+    {
+        IActionResult? gate = await EnsureOrganizationAsync(cancellationToken).ConfigureAwait(false);
+        if (gate is not null)
+        {
+            return gate;
+        }
+
+        try
+        {
+            await _commerce.AssignEntitlementAsync(OrganizationId, entitlementId, installationId, cancellationToken)
+                .ConfigureAwait(false);
+            StatusMessage = "Activated on your connected site.";
+        }
+        catch (PortalApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        return await OnGetAsync(productId, cancellationToken).ConfigureAwait(false);
+    }
+
+    private void ResolveContextualAction()
+    {
+        if (Product is null)
+        {
+            PrimaryAction = "Buy";
+            return;
+        }
+
+        bool hasSubscription = Subscriptions.Any(s =>
+            s.ProductId == Product.Id
+            && s.Status is "Active" or "Trialing" or "PastDue" or "Grace");
+
+        PortalEntitlementDto? entitlement = Entitlements.FirstOrDefault(e =>
+            e.ProductId == Product.Id
+            && e.Status is "Active" or "Grace" or "Trial"
+            && (e.Quantity ?? 0) > e.AssignedQuantity);
+
+        if (entitlement is not null && Installations.Count > 0)
+        {
+            // Prefer an installation that reports this package and is not yet licensed.
+            string? packageId = Product.PackageId;
+            PortalInstallationDto? target = Installations.FirstOrDefault(i =>
+                !string.IsNullOrWhiteSpace(packageId)
+                && i.Packages.Any(p =>
+                    string.Equals(p.PackageId, packageId, StringComparison.OrdinalIgnoreCase)
+                    && (string.IsNullOrWhiteSpace(p.LicenseHumanStatus)
+                        || p.LicenseHumanStatus is not ("Active" or "Trial" or "Grace" or "ExpiringSoon"))))
+                ?? Installations.FirstOrDefault(i =>
+                    entitlement.Assignments.All(a => a.InstallationId != i.Id));
+
+            if (target is not null)
+            {
+                PrimaryAction = "Activate";
+                ActivatableEntitlement = entitlement;
+                ActivationTarget = target;
+                return;
+            }
+        }
+
+        if (hasSubscription || Entitlements.Any(e => e.ProductId == Product.Id))
+        {
+            PrimaryAction = "Manage";
+            return;
+        }
+
+        PrimaryAction = "Buy";
     }
 }

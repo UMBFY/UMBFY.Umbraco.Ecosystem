@@ -42,4 +42,16 @@ public sealed class UmbfyEcosystemOptions
     /// Default 6. Minimum effective interval is 1 hour.
     /// </summary>
     public int HeartbeatIntervalHours { get; set; } = 6;
+
+    /// <summary>
+    /// Bounded cache TTL (minutes) for installation license evaluations. Default 60.
+    /// Refresh is async; never block Umbraco boot with a synchronous remote call.
+    /// </summary>
+    public int LicenseCacheMinutes { get; set; } = 60;
+
+    /// <summary>
+    /// Bounded offline window (hours) where a previously validated usable license remains usable
+    /// when Ecosystem is unreachable. Default 72. Past this window → Unavailable/Expired.
+    /// </summary>
+    public int LicenseOfflineWindowHours { get; set; } = 72;
 }

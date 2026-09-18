@@ -35,6 +35,13 @@ public sealed class HeartbeatBody
     public List<PackageInventoryBody>? Packages { get; set; }
 }
 
+public sealed class StartActivationBody
+{
+    public string? DisplayName { get; set; }
+
+    public string? Domain { get; set; }
+}
+
 public sealed class SupportSubmissionBody
 {
     public Guid ClientSubmissionId { get; set; }

@@ -18,6 +18,8 @@ public static class EcosystemEndpoints
 
         v1.MapPost("/installations/register", RegisterAsync);
         v1.MapPost("/installations/{id:guid}/heartbeat", HeartbeatAsync);
+        v1.MapPost("/installations/activation/start", StartActivationAsync);
+        v1.MapGet("/installations/activation/status", GetActivationStatusAsync);
         v1.MapGet("/packages", ListPackagesAsync);
         v1.MapGet("/packages/{packageId}", GetPackageAsync);
         v1.MapPost("/support/submissions", CreateSupportAsync);
@@ -121,6 +123,60 @@ public static class EcosystemEndpoints
             cancellationToken).ConfigureAwait(false);
 
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> StartActivationAsync(
+        StartActivationBody? body,
+        IInstallationActivationService activation,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Guid installationId = httpContext.GetInstallationId();
+        try
+        {
+            InstallationActivationStartResult result = await activation
+                .StartActivationAsync(
+                    installationId,
+                    new InstallationActivationStartRequest
+                    {
+                        DisplayName = body?.DisplayName,
+                        Domain = body?.Domain,
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return Results.Ok(new
+            {
+                activationRequestId = result.ActivationRequestId,
+                activationUrl = result.ActivationUrl,
+                expiresUtc = result.ExpiresUtc,
+                status = result.Status,
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> GetActivationStatusAsync(
+        IInstallationActivationService activation,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        Guid installationId = httpContext.GetInstallationId();
+        InstallationActivationStatusDto status = await activation
+            .PollActivationStatusAsync(installationId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return Results.Ok(new
+        {
+            installationId = status.InstallationId,
+            organizationId = status.OrganizationId,
+            isConnected = status.IsConnected,
+            status = status.Status,
+            pendingExpiresUtc = status.PendingExpiresUtc,
+        });
     }
 
     private static async Task<IResult> ListPackagesAsync(

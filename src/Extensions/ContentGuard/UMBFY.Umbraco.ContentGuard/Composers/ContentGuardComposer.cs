@@ -14,6 +14,7 @@ using UMBFY.Umbraco.ContentGuard.Impact;
 using UMBFY.Umbraco.ContentGuard.HubConfiguration;
 using UMBFY.Umbraco.ContentGuard.HubDiagnostics;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
+using UMBFY.Umbraco.ContentGuard.Licensing;
 using UMBFY.Umbraco.ContentGuard.Policy;
 using UMBFY.Umbraco.ContentGuard.PublishGuard;
 using UMBFY.Umbraco.ContentGuard.Realtime;
@@ -41,6 +42,7 @@ public sealed class ContentGuardComposer : IComposer
         builder.Services.AddSingleton<IConfigureOptions<ContentGuardOptions>, ContentGuardOptionsOverrideConfigurer>();
 
         builder.Services.AddSingleton<IContentGuardModule, ContentGuardModule>();
+        builder.Services.AddSingleton<IContentGuardLicenseGate, ContentGuardLicenseGate>();
         builder.Services.AddUmbfyPackage<ContentGuardUmbfyPackage>();
         builder.Services.AddUmbfyPackageConfigurationProvider<ContentGuardConfigurationProvider>();
         builder.Services.AddUmbfyPackageDiagnosticsProvider<ContentGuardDiagnosticsProvider>();

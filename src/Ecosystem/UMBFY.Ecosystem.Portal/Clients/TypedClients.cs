@@ -132,6 +132,15 @@ public interface IInstallationClient
         Guid organizationId,
         Guid installationId,
         CancellationToken cancellationToken = default);
+
+    Task<PortalActivationPendingDto?> GetActivationAsync(string code, CancellationToken cancellationToken = default);
+
+    Task<PortalActivationConfirmResultDto?> ConfirmActivationAsync(
+        string code,
+        Guid organizationId,
+        string? displayName = null,
+        string? domain = null,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class InstallationClient(IPortalApiClient api) : IInstallationClient
@@ -150,6 +159,17 @@ public sealed class InstallationClient(IPortalApiClient api) : IInstallationClie
         Guid installationId,
         CancellationToken cancellationToken = default) =>
         api.GetInstallationUpdatesAsync(organizationId, installationId, cancellationToken);
+
+    public Task<PortalActivationPendingDto?> GetActivationAsync(string code, CancellationToken cancellationToken = default) =>
+        api.GetActivationAsync(code, cancellationToken);
+
+    public Task<PortalActivationConfirmResultDto?> ConfirmActivationAsync(
+        string code,
+        Guid organizationId,
+        string? displayName = null,
+        string? domain = null,
+        CancellationToken cancellationToken = default) =>
+        api.ConfirmActivationAsync(code, organizationId, displayName, domain, cancellationToken);
 }
 
 public interface IPackageClient
