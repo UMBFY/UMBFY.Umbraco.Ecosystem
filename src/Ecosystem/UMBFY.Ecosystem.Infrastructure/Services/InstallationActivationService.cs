@@ -292,11 +292,13 @@ public sealed class InstallationActivationService : IInstallationActivationServi
         }
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        InstallationActivationRequest? pending = await _db.InstallationActivationRequests
+        List<InstallationActivationRequest> pendingRows = await _db.InstallationActivationRequests
             .Where(x => x.InstallationId == installationId && x.Status == InstallationActivationStatus.Pending)
-            .OrderByDescending(x => x.CreatedUtc)
-            .FirstOrDefaultAsync(cancellationToken)
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        InstallationActivationRequest? pending = pendingRows
+            .OrderByDescending(x => x.CreatedUtc)
+            .FirstOrDefault();
 
         if (pending is not null)
         {
