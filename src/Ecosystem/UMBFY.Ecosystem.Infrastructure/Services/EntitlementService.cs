@@ -191,7 +191,7 @@ public sealed class EntitlementService : IEntitlementService
         }
 
         IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        AssignedInstallationCommit commit = await strategy.ExecuteAsync(async () =>
         {
             await using var transaction = await _db.Database
                 .BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
@@ -216,14 +216,19 @@ public sealed class EntitlementService : IEntitlementService
                 .ConfigureAwait(false)
                 ?? throw new InvalidOperationException("Installation does not belong to this organization.");
 
-            bool duplicate = await _db.EntitlementAssignments
-                .AnyAsync(
+            EntitlementAssignment? existing = await _db.EntitlementAssignments
+                .FirstOrDefaultAsync(
                     x => x.EntitlementId == entitlementId && x.InstallationId == installationId,
                     cancellationToken)
                 .ConfigureAwait(false);
-            if (duplicate)
+            if (existing is not null)
             {
-                throw new InvalidOperationException("Installation is already assigned to this entitlement.");
+                // Idempotent retry path: assignment already committed; do not create another.
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return new AssignedInstallationCommit(
+                    existing.Id,
+                    installation.DisplayName,
+                    existing.AssignedUtc);
             }
 
             int assignedCount = await _db.EntitlementAssignments
@@ -250,22 +255,34 @@ public sealed class EntitlementService : IEntitlementService
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
-            PortalCommerceLicenseDto license = await _licenseIssuance
-                .EnsureLicenseForAssignmentAsync(assignment.Id, cancellationToken)
-                .ConfigureAwait(false);
-
-            return new PortalEntitlementAssignmentDto
-            {
-                Id = assignment.Id,
-                EntitlementId = entitlementId,
-                InstallationId = installationId,
-                InstallationDisplayName = installation.DisplayName,
-                LicenseId = license.Id,
-                LicenseHumanStatus = license.HumanStatus,
-                AssignedUtc = assignment.AssignedUtc,
-            };
+            return new AssignedInstallationCommit(
+                assignment.Id,
+                installation.DisplayName,
+                assignment.AssignedUtc);
         }).ConfigureAwait(false);
+
+        // License issuance is intentionally outside the assignment execution-strategy delegate
+        // so a post-commit transient failure cannot replay the Serializable assignment transaction.
+        PortalCommerceLicenseDto license = await _licenseIssuance
+            .EnsureLicenseForAssignmentAsync(commit.AssignmentId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new PortalEntitlementAssignmentDto
+        {
+            Id = commit.AssignmentId,
+            EntitlementId = entitlementId,
+            InstallationId = installationId,
+            InstallationDisplayName = commit.InstallationDisplayName,
+            LicenseId = license.Id,
+            LicenseHumanStatus = license.HumanStatus,
+            AssignedUtc = commit.AssignedUtc,
+        };
     }
+
+    private readonly record struct AssignedInstallationCommit(
+        Guid AssignmentId,
+        string? InstallationDisplayName,
+        DateTimeOffset AssignedUtc);
 
     public async Task UnassignInstallationAsync(
         Guid userId,

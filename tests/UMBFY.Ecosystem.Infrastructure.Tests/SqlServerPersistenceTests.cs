@@ -576,7 +576,7 @@ public sealed class SqlServerPersistenceTests
         db.CommercialOutboxMessages.Add(new CommercialOutboxMessage
         {
             Id = Guid.NewGuid(),
-            Type = "EntitlementAssignmentCreated",
+            Type = "AssignmentCreated",
             AggregateId = assignmentId,
             PayloadJson = "{}",
             Status = CommercialOutboxStatus.Pending,
@@ -594,7 +594,298 @@ public sealed class SqlServerPersistenceTests
         Assert.Equal(entitlementId, license.EntitlementId);
         Assert.Equal(1, await db.Licenses.CountAsync(x => x.EntitlementId == entitlementId));
         Assert.Equal(1, await db.CommercialOutboxMessages.CountAsync(
-            x => x.AggregateId == assignmentId && x.Type == "EntitlementAssignmentCreated"));
+            x => x.AggregateId == assignmentId && x.Type == "AssignmentCreated"));
+    }
+
+    [Fact]
+    public async Task Concurrent_Activation_Confirm_Allows_Exactly_One_Winner_On_SqlServer()
+    {
+        string databaseName = $"umbfy_act_race_{Guid.NewGuid():N}";
+        await using EcosystemDbContext seed = await _fixture.CreateMigratedContextAsync(databaseName);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        Guid orphanOrgId = Guid.NewGuid();
+        Guid orgA = Guid.NewGuid();
+        Guid orgB = Guid.NewGuid();
+        Guid userA = Guid.NewGuid();
+        Guid userB = Guid.NewGuid();
+        Guid installationId = Guid.NewGuid();
+        Guid activationId = Guid.NewGuid();
+        string rawCode = Convert.ToBase64String(Guid.NewGuid().ToByteArray())
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+        string codeHash = Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(rawCode)));
+
+        seed.Organizations.AddRange(
+            new Organization
+            {
+                Id = orphanOrgId,
+                Name = "Orphan Placeholder",
+                Status = OrganizationStatus.Active,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            },
+            new Organization
+            {
+                Id = orgA,
+                Name = "Org A",
+                Status = OrganizationStatus.Active,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            },
+            new Organization
+            {
+                Id = orgB,
+                Name = "Org B",
+                Status = OrganizationStatus.Active,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            });
+        seed.PortalUsers.AddRange(
+            CreatePortalUser(userA, "a@example.com", now),
+            CreatePortalUser(userB, "b@example.com", now));
+        seed.OrganizationMemberships.AddRange(
+            new OrganizationMembership
+            {
+                Id = Guid.NewGuid(),
+                OrganizationId = orgA,
+                UserId = userA,
+                Role = OrganizationMembershipRole.Owner,
+                CreatedUtc = now,
+            },
+            new OrganizationMembership
+            {
+                Id = Guid.NewGuid(),
+                OrganizationId = orgB,
+                UserId = userB,
+                Role = OrganizationMembershipRole.Owner,
+                CreatedUtc = now,
+            });
+        seed.Installations.Add(new Installation
+        {
+            Id = installationId,
+            OrganizationId = orphanOrgId,
+            InstallationKey = Guid.NewGuid(),
+            DisplayName = "Race Site",
+            Domain = "race.example.com",
+            Environment = InstallationEnvironment.Production,
+            Status = InstallationStatus.PendingClaim,
+            CreatedUtc = now,
+            CredentialHash = "h",
+            CredentialSalt = "s",
+        });
+        seed.InstallationActivationRequests.Add(new InstallationActivationRequest
+        {
+            Id = activationId,
+            CodeHash = codeHash,
+            InstallationId = installationId,
+            CreatedUtc = now,
+            ExpiresUtc = now.AddMinutes(15),
+            Status = InstallationActivationStatus.Pending,
+            DisplayName = "Race Site",
+            Domain = "race.example.com",
+            Environment = InstallationEnvironment.Production,
+            Nonce = Convert.ToHexString(Guid.NewGuid().ToByteArray()),
+        });
+        await seed.SaveChangesAsync();
+        await seed.DisposeAsync();
+
+        var authz = new AlwaysAllowPortalAuthorization();
+        var portalOptions = Microsoft.Extensions.Options.Options.Create(new EcosystemPortalOptions
+        {
+            PublicPortalBaseUrl = "https://portal.example.com",
+        });
+        var commerceOptions = Microsoft.Extensions.Options.Options.Create(new EcosystemCommerceOptions());
+
+        await using EcosystemDbContext dbA = _fixture.CreateContext(databaseName);
+        await using EcosystemDbContext dbB = _fixture.CreateContext(databaseName);
+        var serviceA = new InstallationActivationService(dbA, authz, portalOptions, commerceOptions);
+        var serviceB = new InstallationActivationService(dbB, authz, portalOptions, commerceOptions);
+
+        Task<Exception?> raceA = RunConfirmAsync(serviceA, userA, orgA, rawCode);
+        Task<Exception?> raceB = RunConfirmAsync(serviceB, userB, orgB, rawCode);
+        Exception?[] outcomes = await Task.WhenAll(raceA, raceB);
+
+        int succeeded = outcomes.Count(x => x is null);
+        int rejected = outcomes.Count(x =>
+            x is InvalidOperationException ioe
+            && ioe.Message.Contains("already been used", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(1, succeeded);
+        Assert.Equal(1, rejected);
+
+        await using EcosystemDbContext verify = _fixture.CreateContext(databaseName);
+        InstallationActivationRequest activation = await verify.InstallationActivationRequests
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == activationId);
+        Assert.Equal(InstallationActivationStatus.Consumed, activation.Status);
+        Assert.NotNull(activation.ConsumedUtc);
+
+        Installation installation = await verify.Installations.AsNoTracking()
+            .SingleAsync(x => x.Id == installationId);
+        Assert.Equal(InstallationStatus.Active, installation.Status);
+        Assert.True(installation.OrganizationId == orgA || installation.OrganizationId == orgB);
+        Assert.False(installation.OrganizationId == orgA && installation.OrganizationId == orgB);
+
+        Guid winner = installation.OrganizationId;
+        Guid loser = winner == orgA ? orgB : orgA;
+        Assert.NotEqual(loser, installation.OrganizationId);
+        Assert.Equal(1, await verify.Installations.CountAsync(x => x.Id == installationId && x.OrganizationId == winner));
+        Assert.Equal(0, await verify.Installations.CountAsync(x => x.Id == installationId && x.OrganizationId == loser));
+    }
+
+    [Fact]
+    public async Task PostCommit_License_Issuance_Failure_Does_Not_Duplicate_Assignment_On_SqlServer()
+    {
+        string databaseName = $"umbfy_lic_fail_{Guid.NewGuid():N}";
+        await using EcosystemDbContext seed = await _fixture.CreateMigratedContextAsync(databaseName);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        Guid orgId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        Guid productId = Guid.NewGuid();
+        Guid planId = Guid.NewGuid();
+        Guid entitlementId = Guid.NewGuid();
+        Guid installationId = Guid.NewGuid();
+
+        seed.Organizations.Add(new Organization
+        {
+            Id = orgId,
+            Name = "License Fail Org",
+            Status = OrganizationStatus.Active,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        seed.Products.Add(new Product
+        {
+            Id = productId,
+            Sku = "SKU-FAIL",
+            Code = $"fail-{Guid.NewGuid():N}"[..20],
+            Name = "Fail Product",
+            Status = ProductCatalogStatus.Active,
+            PackageId = "UMBFY.Umbraco.ContentGuard",
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        seed.ProductPlans.Add(new ProductPlan
+        {
+            Id = planId,
+            ProductId = productId,
+            Code = "solo",
+            Name = "Solo",
+            BillingType = BillingType.Subscription,
+            BillingInterval = BillingInterval.Monthly,
+            InstallationLimit = 1,
+            EntitlementType = "site",
+            Status = ProductPlanStatus.Active,
+            IsActive = true,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        seed.Entitlements.Add(new Entitlement
+        {
+            Id = entitlementId,
+            OrganizationId = orgId,
+            ProductId = productId,
+            PlanId = planId,
+            SourceType = EntitlementSourceType.ManualGrant,
+            SourceId = Guid.NewGuid(),
+            Status = EntitlementStatus.Active,
+            ValidFromUtc = now,
+            ValidUntilUtc = now.AddMonths(1),
+            InstallationLimit = 1,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        seed.Installations.Add(new Installation
+        {
+            Id = installationId,
+            OrganizationId = orgId,
+            InstallationKey = Guid.NewGuid(),
+            DisplayName = "Fail Site",
+            Domain = "fail.example.com",
+            Environment = InstallationEnvironment.Production,
+            Status = InstallationStatus.Active,
+            CreatedUtc = now,
+            CredentialHash = "h",
+            CredentialSalt = "s",
+        });
+        await seed.SaveChangesAsync();
+        await seed.DisposeAsync();
+
+        await using EcosystemDbContext db = _fixture.CreateContext(databaseName);
+        var authz = new AlwaysAllowPortalAuthorization();
+        var realIssuance = new LicenseIssuanceService(db, new NoOpNotificationPublisher());
+        var failOnce = new FailFirstThenInnerLicenseIssuance(realIssuance);
+        var service = new EntitlementService(db, authz, failOnce);
+
+        InvalidOperationException first = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.AssignInstallationAsync(userId, orgId, entitlementId, installationId));
+        Assert.Contains("transient", first.Message, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(1, await db.EntitlementAssignments.CountAsync(x => x.EntitlementId == entitlementId));
+        Assert.Equal(1, await db.CommercialOutboxMessages.CountAsync(
+            x => x.Type == "AssignmentCreated"));
+        Assert.Equal(0, await db.Licenses.CountAsync(x => x.EntitlementId == entitlementId));
+        Assert.Equal(1, failOnce.CallCount);
+
+        // Customer retry: idempotent assignment reuse + successful issuance.
+        PortalEntitlementAssignmentDto retry = await service.AssignInstallationAsync(
+            userId,
+            orgId,
+            entitlementId,
+            installationId);
+        Assert.NotEqual(Guid.Empty, retry.Id);
+        Assert.NotNull(retry.LicenseId);
+        Assert.Equal(1, await db.EntitlementAssignments.CountAsync(x => x.EntitlementId == entitlementId));
+        Assert.Equal(1, await db.CommercialOutboxMessages.CountAsync(
+            x => x.Type == "AssignmentCreated"));
+        Assert.Equal(1, await db.Licenses.CountAsync(x => x.EntitlementId == entitlementId));
+        Assert.Equal(2, failOnce.CallCount);
+
+        // EnsureLicense remains idempotent.
+        Guid assignmentId = (await db.EntitlementAssignments.SingleAsync(x => x.EntitlementId == entitlementId)).Id;
+        PortalCommerceLicenseDto again = await realIssuance.EnsureLicenseForAssignmentAsync(assignmentId);
+        Assert.Equal(retry.LicenseId, again.Id);
+        Assert.Equal(1, await db.Licenses.CountAsync(x => x.EntitlementId == entitlementId));
+    }
+
+    private static PortalUser CreatePortalUser(Guid id, string email, DateTimeOffset now) =>
+        new()
+        {
+            Id = id,
+            Email = email,
+            DisplayName = email,
+            PasswordHash = "hash",
+            PasswordSalt = "salt",
+            SecurityStamp = PortalUser.CreateSecurityStamp(),
+            Status = PortalUserStatus.Active,
+            EmailVerifiedUtc = now,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        };
+
+    private static async Task<Exception?> RunConfirmAsync(
+        InstallationActivationService service,
+        Guid userId,
+        Guid organizationId,
+        string rawCode)
+    {
+        try
+        {
+            await service.ConfirmActivationAsync(
+                userId,
+                organizationId,
+                rawCode,
+                new InstallationActivationConfirmRequest { OrganizationId = organizationId });
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
     }
 
     private static async Task<Exception?> RunAssignAsync(
@@ -645,6 +936,29 @@ public sealed class SqlServerPersistenceTests
                 HumanStatus = "Active",
                 EntitlementAssignmentId = entitlementAssignmentId,
             });
+        }
+    }
+
+    private sealed class FailFirstThenInnerLicenseIssuance : ILicenseIssuanceService
+    {
+        private readonly ILicenseIssuanceService _inner;
+        private int _calls;
+
+        public FailFirstThenInnerLicenseIssuance(ILicenseIssuanceService inner) =>
+            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+
+        public int CallCount => Volatile.Read(ref _calls);
+
+        public Task<PortalCommerceLicenseDto> EnsureLicenseForAssignmentAsync(
+            Guid entitlementAssignmentId,
+            CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _calls) == 1)
+            {
+                throw new InvalidOperationException("Simulated transient license issuance failure.");
+            }
+
+            return _inner.EnsureLicenseForAssignmentAsync(entitlementAssignmentId, cancellationToken);
         }
     }
 
