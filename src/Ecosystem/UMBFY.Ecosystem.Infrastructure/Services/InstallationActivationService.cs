@@ -1,6 +1,8 @@
+using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
@@ -177,6 +179,7 @@ public sealed class InstallationActivationService : IInstallationActivationServi
         }
 
         Organization organization = await _db.Organizations
+            .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == organizationId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException("Organization not found.");
@@ -186,89 +189,112 @@ public sealed class InstallationActivationService : IInstallationActivationServi
             throw new InvalidOperationException("Organization cannot accept installations.");
         }
 
-        InstallationActivationRequest activation = await FindByRawCodeAsync(rawCode, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new InvalidOperationException("Activation code is invalid.");
-
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        if (activation.Status == InstallationActivationStatus.Pending && activation.ExpiresUtc <= now)
+        string codeHash = HashCode(rawCode.Trim());
+        IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            activation.Status = InstallationActivationStatus.Expired;
-            activation.ConsumedUtc ??= now;
-            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            throw new InvalidOperationException("Activation code has expired.");
-        }
-
-        if (activation.Status == InstallationActivationStatus.Consumed)
-        {
-            throw new InvalidOperationException("Activation code has already been used.");
-        }
-
-        if (!activation.IsPending(now))
-        {
-            throw new InvalidOperationException("Activation code is no longer valid.");
-        }
-
-        Installation installation = await _db.Installations
-            .FirstAsync(x => x.Id == activation.InstallationId, cancellationToken)
-            .ConfigureAwait(false);
-
-        Guid previousOrgId = installation.OrganizationId;
-        if (await IsClaimedAsync(previousOrgId, cancellationToken).ConfigureAwait(false)
-            && previousOrgId != organizationId)
-        {
-            throw new InvalidOperationException("Installation is already connected to another organization.");
-        }
-
-        installation.OrganizationId = organizationId;
-        installation.Status = InstallationStatus.Active;
-        if (!string.IsNullOrWhiteSpace(request?.DisplayName))
-        {
-            installation.DisplayName = request.DisplayName.Trim();
-        }
-        else if (!string.IsNullOrWhiteSpace(activation.DisplayName) && string.IsNullOrWhiteSpace(installation.DisplayName))
-        {
-            installation.DisplayName = activation.DisplayName;
-        }
-
-        if (!string.IsNullOrWhiteSpace(request?.Domain))
-        {
-            installation.Domain = request.Domain.Trim();
-        }
-        else if (!string.IsNullOrWhiteSpace(activation.Domain) && string.IsNullOrWhiteSpace(installation.Domain))
-        {
-            installation.Domain = activation.Domain;
-        }
-
-        activation.Status = InstallationActivationStatus.Consumed;
-        activation.ConsumedUtc = now;
-
-        List<InstallationActivationRequest> otherPending = await _db.InstallationActivationRequests
-            .Where(x => x.InstallationId == installation.Id
-                && x.Id != activation.Id
-                && x.Status == InstallationActivationStatus.Pending)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-        foreach (InstallationActivationRequest leftover in otherPending)
-        {
-            leftover.Status = InstallationActivationStatus.Revoked;
-            leftover.ConsumedUtc ??= now;
-        }
-
-        if (previousOrgId != organizationId)
-        {
-            await TryArchiveOrphanOrganizationAsync(previousOrgId, installation.Id, now, cancellationToken)
+            await using IDbContextTransaction transaction = await _db.Database
+                .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
                 .ConfigureAwait(false);
-        }
 
-        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            DateTimeOffset now = DateTimeOffset.UtcNow;
 
-        return new InstallationActivationConfirmResult
-        {
-            InstallationId = installation.Id,
-            OrganizationId = organizationId,
-            Status = InstallationActivationStatusNames.Connected,
-        };
+            InstallationActivationRequest? activation = await _db.InstallationActivationRequests
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.CodeHash == codeHash, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException("Activation code is invalid.");
+
+            if (activation.Status == InstallationActivationStatus.Pending && activation.ExpiresUtc <= now)
+            {
+                await MarkActivationExpiredAtomicallyAsync(activation.Id, now, cancellationToken)
+                    .ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                throw new InvalidOperationException("Activation code has expired.");
+            }
+
+            if (activation.Status == InstallationActivationStatus.Consumed)
+            {
+                throw new InvalidOperationException("Activation code has already been used.");
+            }
+
+            if (activation.Status != InstallationActivationStatus.Pending
+                || activation.ConsumedUtc is not null
+                || activation.ExpiresUtc <= now)
+            {
+                throw new InvalidOperationException("Activation code is no longer valid.");
+            }
+
+            Installation installation = await _db.Installations
+                .FirstAsync(x => x.Id == activation.InstallationId, cancellationToken)
+                .ConfigureAwait(false);
+
+            Guid previousOrgId = installation.OrganizationId;
+            if (await IsClaimedAsync(previousOrgId, cancellationToken).ConfigureAwait(false)
+                && previousOrgId != organizationId)
+            {
+                throw new InvalidOperationException("Installation is already connected to another organization.");
+            }
+
+            // Atomic claim: exactly one concurrent confirm can transition Pending → Consumed.
+            int claimed = await ClaimActivationAtomicallyAsync(activation.Id, now, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (claimed != 1)
+            {
+                throw new InvalidOperationException("Activation code has already been used.");
+            }
+
+            installation.OrganizationId = organizationId;
+            installation.Status = InstallationStatus.Active;
+            if (!string.IsNullOrWhiteSpace(request?.DisplayName))
+            {
+                installation.DisplayName = request.DisplayName.Trim();
+            }
+            else if (!string.IsNullOrWhiteSpace(activation.DisplayName)
+                && string.IsNullOrWhiteSpace(installation.DisplayName))
+            {
+                installation.DisplayName = activation.DisplayName;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request?.Domain))
+            {
+                installation.Domain = request.Domain.Trim();
+            }
+            else if (!string.IsNullOrWhiteSpace(activation.Domain)
+                && string.IsNullOrWhiteSpace(installation.Domain))
+            {
+                installation.Domain = activation.Domain;
+            }
+
+            List<InstallationActivationRequest> otherPending = await _db.InstallationActivationRequests
+                .Where(x => x.InstallationId == installation.Id
+                    && x.Id != activation.Id
+                    && x.Status == InstallationActivationStatus.Pending)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (InstallationActivationRequest leftover in otherPending)
+            {
+                leftover.Status = InstallationActivationStatus.Revoked;
+                leftover.ConsumedUtc ??= now;
+            }
+
+            if (previousOrgId != organizationId)
+            {
+                await TryArchiveOrphanOrganizationAsync(previousOrgId, installation.Id, now, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+            return new InstallationActivationConfirmResult
+            {
+                InstallationId = installation.Id,
+                OrganizationId = organizationId,
+                Status = InstallationActivationStatusNames.Connected,
+            };
+        }).ConfigureAwait(false);
     }
 
     public async Task<InstallationActivationStatusDto> PollActivationStatusAsync(
@@ -338,6 +364,79 @@ public sealed class InstallationActivationService : IInstallationActivationServi
             IsConnected = false,
             Status = InstallationActivationStatusNames.Unclaimed,
         };
+    }
+
+    private async Task<int> ClaimActivationAtomicallyAsync(
+        Guid activationId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // Value-converted enums are not reliably translated by ExecuteUpdate on SQLite.
+        // Use a conditional UPDATE so exactly one concurrent claim can succeed.
+        const string pending = nameof(InstallationActivationStatus.Pending);
+        const string consumed = nameof(InstallationActivationStatus.Consumed);
+
+        if (_db.Database.IsSqlite())
+        {
+            return await _db.Database.ExecuteSqlRawAsync(
+                    """
+                    UPDATE "InstallationActivationRequests"
+                    SET "Status" = {0}, "ConsumedUtc" = {1}
+                    WHERE "Id" = {2}
+                      AND "Status" = {3}
+                      AND "ConsumedUtc" IS NULL
+                      AND "ExpiresUtc" > {4}
+                    """,
+                    new object[] { consumed, now, activationId, pending, now },
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return await _db.Database.ExecuteSqlRawAsync(
+                """
+                UPDATE InstallationActivationRequests
+                SET Status = {0}, ConsumedUtc = {1}
+                WHERE Id = {2}
+                  AND Status = {3}
+                  AND ConsumedUtc IS NULL
+                  AND ExpiresUtc > {4}
+                """,
+                new object[] { consumed, now, activationId, pending, now },
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task MarkActivationExpiredAtomicallyAsync(
+        Guid activationId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        const string pending = nameof(InstallationActivationStatus.Pending);
+        const string expired = nameof(InstallationActivationStatus.Expired);
+
+        if (_db.Database.IsSqlite())
+        {
+            await _db.Database.ExecuteSqlRawAsync(
+                    """
+                    UPDATE "InstallationActivationRequests"
+                    SET "Status" = {0}, "ConsumedUtc" = COALESCE("ConsumedUtc", {1})
+                    WHERE "Id" = {2} AND "Status" = {3}
+                    """,
+                    new object[] { expired, now, activationId, pending },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        await _db.Database.ExecuteSqlRawAsync(
+                """
+                UPDATE InstallationActivationRequests
+                SET Status = {0}, ConsumedUtc = COALESCE(ConsumedUtc, {1})
+                WHERE Id = {2} AND Status = {3}
+                """,
+                new object[] { expired, now, activationId, pending },
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<bool> IsClaimedAsync(Guid organizationId, CancellationToken cancellationToken) =>
