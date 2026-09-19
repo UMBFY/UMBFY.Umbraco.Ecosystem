@@ -20,6 +20,7 @@ public sealed class TestPaymentProvider : IPaymentProvider
     private static readonly ConcurrentDictionary<string, ProviderRefundResult> Refunds = new(StringComparer.Ordinal);
 
     private readonly EcosystemCommerceOptions _options;
+    private readonly ConcurrentQueue<ProviderRefundRequest> _refundCalls = new();
 
     public TestPaymentProvider(IOptions<EcosystemCommerceOptions> options)
     {
@@ -27,6 +28,11 @@ public sealed class TestPaymentProvider : IPaymentProvider
     }
 
     public string ProviderName => "Test";
+
+    /// <summary>Captured CreateRefundAsync invocations for this provider instance (tests).</summary>
+    public IReadOnlyList<ProviderRefundRequest> RefundCalls => _refundCalls.ToArray();
+
+    public int RefundCallCount => _refundCalls.Count;
 
     public Task<CheckoutSessionResult> CreateCheckoutSessionAsync(
         CreateCheckoutSessionRequest request,
@@ -195,6 +201,8 @@ public sealed class TestPaymentProvider : IPaymentProvider
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        _refundCalls.Enqueue(request);
+
         string refundRef = string.IsNullOrWhiteSpace(request.IdempotencyKey)
             ? $"re_{Guid.NewGuid():N}"
             : $"re_{request.IdempotencyKey}";

@@ -1,13 +1,21 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.MsSql;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Operations;
 using UMBFY.Ecosystem.Infrastructure.Options;
+using UMBFY.Ecosystem.Infrastructure.Payments;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 using UMBFY.Ecosystem.Infrastructure.Services;
 using Xunit;
@@ -852,6 +860,295 @@ public sealed class SqlServerPersistenceTests
         Assert.Equal(1, await db.Licenses.CountAsync(x => x.EntitlementId == entitlementId));
     }
 
+    [Fact]
+    public async Task Portal_Registration_Transaction_Works_Under_SqlServer_Execution_Strategy()
+    {
+        string databaseName = $"umbfy_reg_{Guid.NewGuid():N}";
+        await using EcosystemDbContext db = await _fixture.CreateMigratedContextAsync(databaseName);
+        Assert.True(db.Database.IsSqlServer());
+
+        var portalOptions = Microsoft.Extensions.Options.Options.Create(new EcosystemPortalOptions
+        {
+            JwtSigningKey = new string('k', 32),
+            PublicPortalBaseUrl = "https://portal.test",
+            EmailVerificationHours = 24,
+        });
+        var auth = new PortalAuthService(
+            db,
+            new Pbkdf2CredentialHasher(),
+            new PortalTokenService(portalOptions),
+            new PortalSecurityTokenService(db, NullLogger<PortalSecurityTokenService>.Instance),
+            new DevelopmentEmailSender(NullLogger<DevelopmentEmailSender>.Instance),
+            new SecurityAuditLogger(NullLogger<SecurityAuditLogger>.Instance),
+            new NoOpNotificationPublisher(),
+            portalOptions,
+            NullLogger<PortalAuthService>.Instance);
+
+        PortalRegisterResult result = await auth.RegisterAsync(new PortalRegisterRequest
+        {
+            Email = $"reg-{Guid.NewGuid():N}@example.com",
+            DisplayName = "Reg User",
+            OrganizationName = "Reg Org",
+            Password = "Password12345!",
+        });
+
+        Assert.NotEqual(Guid.Empty, result.UserId);
+        Assert.Equal(1, await db.PortalUsers.CountAsync(x => x.Id == result.UserId));
+        Assert.Equal(1, await db.Organizations.CountAsync());
+        Assert.Equal(1, await db.OrganizationMemberships.CountAsync(x => x.UserId == result.UserId));
+    }
+
+    [Fact]
+    public async Task Payment_Webhook_Transaction_Works_Under_SqlServer_Execution_Strategy()
+    {
+        string databaseName = $"umbfy_wh_{Guid.NewGuid():N}";
+        await using EcosystemDbContext db = await _fixture.CreateMigratedContextAsync(databaseName);
+        Assert.True(db.Database.IsSqlServer());
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Guid orgId = Guid.NewGuid();
+        db.Organizations.Add(new Organization
+        {
+            Id = orgId,
+            Name = "Webhook Org",
+            Status = OrganizationStatus.Active,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        await db.SaveChangesAsync();
+
+        var commerce = Microsoft.Extensions.Options.Options.Create(new EcosystemCommerceOptions
+        {
+            Provider = "Test",
+            TestWebhookSecret = "sql-webhook-secret",
+        });
+        var testProvider = new TestPaymentProvider(commerce);
+        var services = new ServiceCollection();
+        services.AddSingleton(testProvider);
+        services.AddSingleton<TestPaymentProvider>(testProvider);
+        ServiceProvider sp = services.BuildServiceProvider();
+        var factory = new PaymentProviderFactory(sp, commerce);
+        var ledger = new BillingLedgerService(db, commerce, new StubHostEnvironment());
+        var dunning = new DunningService(db, commerce);
+        var refunds = new RefundService(db, factory, new AdminAuditService(db));
+        var webhook = new PaymentWebhookService(
+            db,
+            factory,
+            commerce,
+            ledger,
+            dunning,
+            refunds,
+            new NoOpNotificationPublisher());
+
+        string invoiceRef = $"in_{Guid.NewGuid():N}";
+        string paymentRef = $"pi_{Guid.NewGuid():N}";
+        string eventId = $"evt_{Guid.NewGuid():N}";
+        string body = JsonSerializer.Serialize(new
+        {
+            eventId,
+            type = "invoice.finalized",
+            organizationId = orgId.ToString("D"),
+            providerInvoiceReference = invoiceRef,
+            providerPaymentReference = paymentRef,
+            invoiceNumber = "INV-SQL",
+            currency = "GBP",
+            subtotalMinor = 500L,
+            taxMinor = 0L,
+            discountMinor = 0L,
+            totalMinor = 500L,
+            amountPaidMinor = 0L,
+        });
+        string signature = ComputeTestWebhookSignature(body, commerce.Value.TestWebhookSecret);
+
+        await webhook.HandleAsync(new PaymentWebhookRequest
+        {
+            Body = Encoding.UTF8.GetBytes(body),
+            SignatureHeader = signature,
+        });
+
+        Assert.Equal(1, await db.ProcessedPaymentEvents.CountAsync(x => x.ProviderEventId == eventId));
+        Assert.Equal(1, await db.Invoices.CountAsync(x => x.ProviderInvoiceReference == invoiceRef));
+    }
+
+    [Fact]
+    public async Task Refund_Create_Succeeds_On_SqlServer_With_Provider_Outside_Strategy()
+    {
+        string databaseName = $"umbfy_ref_{Guid.NewGuid():N}";
+        await using EcosystemDbContext db = await _fixture.CreateMigratedContextAsync(databaseName);
+        Assert.True(db.Database.IsSqlServer());
+
+        (Guid paymentId, Guid operatorId, TestPaymentProvider provider, RefundService refunds) =
+            await SeedRefundablePaymentAsync(db);
+
+        AdminRefundSummaryDto result = await refunds.CreateRefundAsync(
+            operatorId,
+            "finance@umbfy.test",
+            paymentId,
+            new CreateRefundRequest { AmountMinor = 400, Reason = "partial sql refund" });
+
+        Assert.Equal("Succeeded", result.Status);
+        Assert.Equal(1, await db.Refunds.CountAsync(x => x.PaymentId == paymentId));
+        Assert.Equal(1, provider.RefundCallCount);
+        Assert.Equal(result.Id.ToString("N"), provider.RefundCalls[0].IdempotencyKey);
+        PaymentRecord payment = await db.PaymentRecords.SingleAsync(x => x.Id == paymentId);
+        Assert.Equal(400, payment.AmountRefundedMinor);
+    }
+
+    [Fact]
+    public async Task Refund_Provider_Success_Then_Db_Reconcile_Failure_Recovers_Without_Duplicate_On_SqlServer()
+    {
+        string databaseName = $"umbfy_ref_rec_{Guid.NewGuid():N}";
+        await using (EcosystemDbContext migrated = await _fixture.CreateMigratedContextAsync(databaseName))
+        {
+            Assert.True(migrated.Database.IsSqlServer());
+        }
+
+        var failOnce = new FailOnceOnSucceededRefundSaveInterceptor();
+        var commerce = Microsoft.Extensions.Options.Options.Create(new EcosystemCommerceOptions { Provider = "Test" });
+        var provider = new TestPaymentProvider(commerce);
+        var services = new ServiceCollection();
+        services.AddSingleton(provider);
+        services.AddSingleton<TestPaymentProvider>(provider);
+        ServiceProvider sp = services.BuildServiceProvider();
+        var factory = new PaymentProviderFactory(sp, commerce);
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Guid orgId = Guid.NewGuid();
+        Guid paymentId = Guid.NewGuid();
+        Guid operatorId = Guid.NewGuid();
+        string providerPaymentRef = $"pi_rec_{Guid.NewGuid():N}";
+
+        await using (EcosystemDbContext seed = _fixture.CreateContext(databaseName))
+        {
+            seed.Organizations.Add(new Organization
+            {
+                Id = orgId,
+                Name = "Refund Recover Org",
+                Status = OrganizationStatus.Active,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            });
+            seed.PaymentRecords.Add(new PaymentRecord
+            {
+                Id = paymentId,
+                OrganizationId = orgId,
+                Provider = PaymentProviderKind.Test,
+                ProviderPaymentReference = providerPaymentRef,
+                Status = PaymentRecordStatus.Succeeded,
+                AmountMinor = 1000,
+                Currency = "GBP",
+                PaidUtc = now,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+                AmountRefundedMinor = 0,
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        Guid pendingRefundId;
+        string stableKey;
+        await using (EcosystemDbContext dbFail = _fixture.CreateContext(databaseName, failOnce))
+        {
+            var refundsFail = new RefundService(dbFail, factory, new AdminAuditService(dbFail));
+            var request = new CreateRefundRequest { AmountMinor = 250, Reason = "recoverable refund" };
+
+            InvalidOperationException first = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                refundsFail.CreateRefundAsync(operatorId, "finance@umbfy.test", paymentId, request));
+            Assert.Contains("transient", first.Message, StringComparison.OrdinalIgnoreCase);
+
+            Assert.Equal(1, await dbFail.Refunds.CountAsync(x => x.PaymentId == paymentId));
+            Refund pending = await dbFail.Refunds.AsNoTracking().SingleAsync(x => x.PaymentId == paymentId);
+            Assert.Equal(RefundStatus.Pending, pending.Status);
+            Assert.Null(pending.ProviderRefundReference);
+            pendingRefundId = pending.Id;
+            stableKey = pending.Id.ToString("N");
+            Assert.Equal(1, provider.RefundCallCount);
+            Assert.Equal(stableKey, provider.RefundCalls[0].IdempotencyKey);
+            Assert.Equal(providerPaymentRef, provider.RefundCalls[0].ProviderPaymentReference);
+            Assert.Equal(250, provider.RefundCalls[0].AmountMinor);
+
+            PaymentRecord afterFail = await dbFail.PaymentRecords.AsNoTracking().SingleAsync(x => x.Id == paymentId);
+            Assert.Equal(0, afterFail.AmountRefundedMinor);
+        }
+
+        // New request scope (fresh DbContext): resume same Pending RefundId + same idempotency key.
+        await using EcosystemDbContext dbRecover = _fixture.CreateContext(databaseName);
+        var refundsRecover = new RefundService(dbRecover, factory, new AdminAuditService(dbRecover));
+        AdminRefundSummaryDto recovered = await refundsRecover.CreateRefundAsync(
+            operatorId,
+            "finance@umbfy.test",
+            paymentId,
+            new CreateRefundRequest { AmountMinor = 250, Reason = "recoverable refund" });
+
+        Assert.Equal(pendingRefundId, recovered.Id);
+        Assert.Equal("Succeeded", recovered.Status);
+        Assert.Equal(1, await dbRecover.Refunds.CountAsync(x => x.PaymentId == paymentId));
+        Assert.Equal(2, provider.RefundCallCount);
+        Assert.All(provider.RefundCalls, call => Assert.Equal(stableKey, call.IdempotencyKey));
+        Assert.Single(provider.RefundCalls.Select(c => c.IdempotencyKey).Distinct());
+
+        PaymentRecord afterRecover = await dbRecover.PaymentRecords.AsNoTracking().SingleAsync(x => x.Id == paymentId);
+        Assert.Equal(250, afterRecover.AmountRefundedMinor);
+        Refund finalRefund = await dbRecover.Refunds.AsNoTracking().SingleAsync(x => x.Id == pendingRefundId);
+        Assert.Equal(RefundStatus.Succeeded, finalRefund.Status);
+        Assert.Equal($"re_{stableKey}", finalRefund.ProviderRefundReference);
+        Assert.NotNull(finalRefund.CompletedUtc);
+
+        Assert.Equal(
+            1,
+            await dbRecover.AdminAuditEvents.CountAsync(x =>
+                x.Action == "finance.refund.create" && x.Outcome == AdminAuditOutcome.Succeeded));
+    }
+
+    private async Task<(Guid PaymentId, Guid OperatorId, TestPaymentProvider Provider, RefundService Refunds)>
+        SeedRefundablePaymentAsync(EcosystemDbContext db)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Guid orgId = Guid.NewGuid();
+        Guid paymentId = Guid.NewGuid();
+        Guid operatorId = Guid.NewGuid();
+
+        db.Organizations.Add(new Organization
+        {
+            Id = orgId,
+            Name = "Refund Org",
+            Status = OrganizationStatus.Active,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        db.PaymentRecords.Add(new PaymentRecord
+        {
+            Id = paymentId,
+            OrganizationId = orgId,
+            Provider = PaymentProviderKind.Test,
+            ProviderPaymentReference = $"pi_{Guid.NewGuid():N}",
+            Status = PaymentRecordStatus.Succeeded,
+            AmountMinor = 1000,
+            Currency = "GBP",
+            PaidUtc = now,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+            AmountRefundedMinor = 0,
+        });
+        await db.SaveChangesAsync();
+
+        var commerce = Microsoft.Extensions.Options.Options.Create(new EcosystemCommerceOptions { Provider = "Test" });
+        var provider = new TestPaymentProvider(commerce);
+        var services = new ServiceCollection();
+        services.AddSingleton(provider);
+        services.AddSingleton<TestPaymentProvider>(provider);
+        ServiceProvider sp = services.BuildServiceProvider();
+        var factory = new PaymentProviderFactory(sp, commerce);
+        var refunds = new RefundService(db, factory, new AdminAuditService(db));
+        return (paymentId, operatorId, provider, refunds);
+    }
+
+    private static string ComputeTestWebhookSignature(string body, string secret)
+    {
+        byte[] hash = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(body));
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
     private static PortalUser CreatePortalUser(Guid id, string email, DateTimeOffset now) =>
         new()
         {
@@ -969,6 +1266,59 @@ public sealed class SqlServerPersistenceTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
     }
+
+    private sealed class StubHostEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = Environments.Development;
+        public string ApplicationName { get; set; } = "Tests";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
+            new Microsoft.Extensions.FileProviders.NullFileProvider();
+    }
+
+    private sealed class FailOnceOnSucceededRefundSaveInterceptor : SaveChangesInterceptor
+    {
+        private int _remaining = 1;
+
+        public override InterceptionResult<int> SavingChanges(
+            DbContextEventData eventData,
+            InterceptionResult<int> result)
+        {
+            MaybeFail(eventData.Context);
+            return base.SavingChanges(eventData, result);
+        }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            MaybeFail(eventData.Context);
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+
+        private void MaybeFail(DbContext? context)
+        {
+            if (context is null || Volatile.Read(ref _remaining) <= 0)
+            {
+                return;
+            }
+
+            bool reconcileSave = context.ChangeTracker.Entries<Refund>()
+                .Any(e => e.State == EntityState.Modified && e.Entity.Status == RefundStatus.Succeeded);
+            if (!reconcileSave)
+            {
+                return;
+            }
+
+            if (Interlocked.Decrement(ref _remaining) < 0)
+            {
+                return;
+            }
+
+            throw new InvalidOperationException("Simulated transient DB failure during refund reconciliation.");
+        }
+    }
 }
 
 [CollectionDefinition(nameof(SqlServerPersistenceCollection), DisableParallelization = true)]
@@ -1020,7 +1370,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         return db;
     }
 
-    public EcosystemDbContext CreateContext(string databaseName)
+    public EcosystemDbContext CreateContext(string databaseName, params IInterceptor[] interceptors)
     {
         var builder = new SqlConnectionStringBuilder(MasterConnectionString)
         {
@@ -1036,6 +1386,11 @@ public sealed class SqlServerFixture : IAsyncLifetime
                 SqlServerMaxRetryDelaySeconds = 5,
             },
             builder.ConnectionString);
+        if (interceptors.Length > 0)
+        {
+            optionsBuilder.AddInterceptors(interceptors);
+        }
+
         return new EcosystemDbContext(optionsBuilder.Options);
     }
 
