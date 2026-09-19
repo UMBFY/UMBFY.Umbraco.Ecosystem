@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
@@ -104,18 +105,22 @@ public sealed class PortalAuthService : IPortalAuthService
             CreatedUtc = now,
         };
 
-        await using var tx = await _db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
         try
         {
-            _db.PortalUsers.Add(user);
-            _db.Organizations.Add(organization);
-            _db.OrganizationMemberships.Add(membership);
-            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            await strategy.ExecuteAsync(async () =>
+            {
+                await using var tx = await _db.Database.BeginTransactionAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                _db.PortalUsers.Add(user);
+                _db.Organizations.Add(organization);
+                _db.OrganizationMemberships.Add(membership);
+                await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }).ConfigureAwait(false);
         }
         catch (DbUpdateException)
         {
-            await tx.RollbackAsync(cancellationToken).ConfigureAwait(false);
             throw new InvalidOperationException("An account with that email already exists.");
         }
 

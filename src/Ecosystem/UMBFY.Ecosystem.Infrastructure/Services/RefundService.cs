@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
 using UMBFY.Ecosystem.Domain.Commerce;
@@ -39,112 +40,117 @@ public sealed class RefundService : IRefundService
             throw new ArgumentException("Reason is required.", nameof(request));
         }
 
-        await using var transaction = await _db.Database
-            .BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
-            .ConfigureAwait(false);
-
-        PaymentRecord payment = await _db.PaymentRecords
-            .FirstOrDefaultAsync(x => x.Id == paymentId, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new InvalidOperationException("Payment not found.");
-
-        if (payment.Status != PaymentRecordStatus.Succeeded)
+        IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
+        AdminRefundSummaryDto mapped = await strategy.ExecuteAsync(async () =>
         {
-            throw new InvalidOperationException("Only succeeded payments can be refunded.");
-        }
-
-        long refundable = payment.AmountMinor - payment.AmountRefundedMinor;
-        Money.ValidateRefundable(request.AmountMinor, refundable);
-
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        string reason = request.Reason.Trim();
-        if (reason.Length > 512)
-        {
-            reason = reason[..512];
-        }
-
-        var refund = new Refund
-        {
-            Id = Guid.NewGuid(),
-            OrganizationId = payment.OrganizationId,
-            PaymentId = payment.Id,
-            InvoiceId = payment.InvoiceId,
-            Provider = payment.Provider,
-            AmountMinor = request.AmountMinor,
-            Currency = payment.Currency,
-            Reason = reason,
-            Status = RefundStatus.Pending,
-            RequestedByOperatorId = operatorId,
-            RequestedUtc = now,
-            CreatedUtc = now,
-            UpdatedUtc = now,
-        };
-        _db.Refunds.Add(refund);
-        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        IPaymentProvider provider = _paymentProviders.Resolve();
-        if (string.IsNullOrWhiteSpace(payment.ProviderPaymentReference))
-        {
-            throw new InvalidOperationException("Payment is missing provider reference.");
-        }
-
-        try
-        {
-            ProviderRefundResult providerResult = await provider.CreateRefundAsync(
-                    new ProviderRefundRequest
-                    {
-                        ProviderPaymentReference = payment.ProviderPaymentReference,
-                        AmountMinor = request.AmountMinor,
-                        Currency = payment.Currency,
-                        Reason = reason,
-                        IdempotencyKey = refund.Id.ToString("N"),
-                    },
-                    cancellationToken)
+            await using var transaction = await _db.Database
+                .BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
                 .ConfigureAwait(false);
 
-            refund.ProviderRefundReference = providerResult.ProviderRefundReference;
-            refund.Status = MapRefundStatus(providerResult.Status);
-            if (refund.Status == RefundStatus.Succeeded)
+            PaymentRecord payment = await _db.PaymentRecords
+                .FirstOrDefaultAsync(x => x.Id == paymentId, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException("Payment not found.");
+
+            if (payment.Status != PaymentRecordStatus.Succeeded)
             {
-                refund.CompletedUtc = now;
-                await ApplySucceededRefundAsync(payment, refund, now, cancellationToken).ConfigureAwait(false);
+                throw new InvalidOperationException("Only succeeded payments can be refunded.");
             }
-        }
-        catch (Exception)
-        {
-            refund.Status = RefundStatus.Failed;
+
+            long refundable = payment.AmountMinor - payment.AmountRefundedMinor;
+            Money.ValidateRefundable(request.AmountMinor, refundable);
+
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            string reason = request.Reason.Trim();
+            if (reason.Length > 512)
+            {
+                reason = reason[..512];
+            }
+
+            var refund = new Refund
+            {
+                Id = Guid.NewGuid(),
+                OrganizationId = payment.OrganizationId,
+                PaymentId = payment.Id,
+                InvoiceId = payment.InvoiceId,
+                Provider = payment.Provider,
+                AmountMinor = request.AmountMinor,
+                Currency = payment.Currency,
+                Reason = reason,
+                Status = RefundStatus.Pending,
+                RequestedByOperatorId = operatorId,
+                RequestedUtc = now,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            };
+            _db.Refunds.Add(refund);
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            IPaymentProvider provider = _paymentProviders.Resolve();
+            if (string.IsNullOrWhiteSpace(payment.ProviderPaymentReference))
+            {
+                throw new InvalidOperationException("Payment is missing provider reference.");
+            }
+
+            try
+            {
+                ProviderRefundResult providerResult = await provider.CreateRefundAsync(
+                        new ProviderRefundRequest
+                        {
+                            ProviderPaymentReference = payment.ProviderPaymentReference,
+                            AmountMinor = request.AmountMinor,
+                            Currency = payment.Currency,
+                            Reason = reason,
+                            IdempotencyKey = refund.Id.ToString("N"),
+                        },
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                refund.ProviderRefundReference = providerResult.ProviderRefundReference;
+                refund.Status = MapRefundStatus(providerResult.Status);
+                if (refund.Status == RefundStatus.Succeeded)
+                {
+                    refund.CompletedUtc = now;
+                    await ApplySucceededRefundAsync(payment, refund, now, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (Exception)
+            {
+                refund.Status = RefundStatus.Failed;
+                refund.UpdatedUtc = now;
+                await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                await _audit.WriteAsync(
+                        operatorId,
+                        operatorEmail,
+                        "finance.refund.create",
+                        "PaymentRecord",
+                        paymentId.ToString(),
+                        AdminAuditOutcome.Failed,
+                        reason,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                throw;
+            }
+
             refund.UpdatedUtc = now;
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            await _audit.WriteAsync(
-                    operatorId,
-                    operatorEmail,
-                    "finance.refund.create",
-                    "PaymentRecord",
-                    paymentId.ToString(),
-                    AdminAuditOutcome.Failed,
-                    reason,
-                    cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            throw;
-        }
-
-        refund.UpdatedUtc = now;
-        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return Map(refund);
+        }).ConfigureAwait(false);
 
         await _audit.WriteAsync(
                 operatorId,
                 operatorEmail,
                 "finance.refund.create",
                 "Refund",
-                refund.Id.ToString(),
+                mapped.Id.ToString(),
                 AdminAuditOutcome.Succeeded,
-                reason,
+                mapped.Reason,
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        return Map(refund);
+        return mapped;
     }
 
     public async Task ApplyProviderRefundWebhookAsync(
