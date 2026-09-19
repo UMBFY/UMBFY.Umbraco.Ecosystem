@@ -4,7 +4,8 @@
 | --- | --- |
 | **Date** | 2026-09-19 |
 | **Branch** | `cursor/customer-activation-02-e2e-signoff-5f6f` |
-| **Commit** | `e931493fcbe328b80efefbb43a689dad53a1c561` |
+| **Evidence commit (pre-refund-hardening)** | `e931493fcbe328b80efefbb43a689dad53a1c561` — local SQL staging stack + registration/webhook strategy wrap |
+| **PR head at refund hardening validation** | `977b9f69a033cb336f21fd12532e4dc4a047d848` |
 | **Decision** | **BLOCKED** — external staging/Stripe/U17–U18 browser prerequisites missing |
 
 ## What this agent proved
@@ -21,7 +22,7 @@
 
 ### Defect found and fixed during SQL Server E2E
 
-**P1:** Portal registration failed on SQL Server with:
+**P1 (registration/webhook):** Portal registration failed on SQL Server with:
 
 `SqlServerRetryingExecutionStrategy does not support user-initiated transactions`
 
@@ -31,9 +32,28 @@ Same class as CUSTOMER-ACTIVATION-01.1 assignment bug.
 
 - `PortalAuthService.RegisterAsync`
 - `PaymentWebhookService.HandleAsync`
-- `RefundService.CreateRefundAsync`
 
 **Proof after fix:** register → Development email → verify → login → catalog → checkout (`Pending`) → Test `complete-test` → entitlement Active → Hub activation confirm → assignment + license issued — all against SQL Server.
+
+### P1 refund financial correctness (PR #114 correction)
+
+**Problem:** `RefundService.CreateRefundAsync` previously called `provider.CreateRefundAsync` **inside** `CreateExecutionStrategy().ExecuteAsync(...)`, with `refund.Id = Guid.NewGuid()` also inside that delegate. A transient SQL failure after a successful provider refund could retry with a new RefundId / new idempotency key and issue a second financial refund.
+
+**Fix:**
+
+1. Generate stable `RefundId` once **outside** the retryable DB delegate (or reuse an existing Pending row on recovery).
+2. DB phase under execution strategy only: validate, insert `Pending` Refund, commit; return metadata (no tracked entities required for provider).
+3. Provider phase **outside** the strategy: `IdempotencyKey = refundId.ToString("N")`.
+4. Reconcile phase: update provider reference/status; apply succeeded totals exactly once; leave Pending on provider-success + DB failure so retry resumes the same row/key.
+
+**SQL Server proof (Testcontainers):**
+
+| Test | Result |
+| --- | --- |
+| `Portal_Registration_Transaction_Works_Under_SqlServer_Execution_Strategy` | PASS |
+| `Payment_Webhook_Transaction_Works_Under_SqlServer_Execution_Strategy` | PASS |
+| `Refund_Create_Succeeds_On_SqlServer_With_Provider_Outside_Strategy` | PASS |
+| `Refund_Provider_Success_Then_Db_Reconcile_Failure_Recovers_Without_Duplicate_On_SqlServer` | PASS — 1 refund row, 1 logical provider refund key, `AmountRefundedMinor` applied once |
 
 ### Still not Stripe TEST authority
 

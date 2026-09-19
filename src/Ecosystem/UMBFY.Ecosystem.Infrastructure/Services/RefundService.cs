@@ -73,16 +73,19 @@ public sealed class RefundService : IRefundService
 
             // Resume an incomplete Pending refund for the same operator intent so recovery
             // reuses the same RefundId / provider idempotency key instead of creating another row.
-            Refund? resumable = await _db.Refunds
+            // Order in memory: SQLite cannot ORDER BY DateTimeOffset server-side.
+            List<Refund> pendingMatches = await _db.Refunds
                 .Where(x =>
                     x.PaymentId == paymentId
                     && x.Status == RefundStatus.Pending
                     && x.AmountMinor == request.AmountMinor
                     && x.Reason == reason
                     && x.RequestedByOperatorId == operatorId)
-                .OrderBy(x => x.CreatedUtc)
-                .FirstOrDefaultAsync(cancellationToken)
+                .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
+            Refund? resumable = pendingMatches
+                .OrderBy(x => x.CreatedUtc)
+                .FirstOrDefault();
 
             if (resumable is not null)
             {
