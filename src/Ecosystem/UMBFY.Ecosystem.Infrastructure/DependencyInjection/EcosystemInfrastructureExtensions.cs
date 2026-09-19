@@ -71,6 +71,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddSingleton<ICredentialHasher, Pbkdf2CredentialHasher>();
         services.AddSingleton<IPortalTokenService, PortalTokenService>();
         services.AddSingleton<DevelopmentEmailSender>();
+        services.AddSingleton<SmtpEmailSender>();
         services.AddSingleton<IEmailSender>(sp =>
             EcosystemEmailSenderFactory.Create(sp, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<EcosystemEmailOptions>>()));
         services.AddSingleton<ISecurityAuditLogger, SecurityAuditLogger>();

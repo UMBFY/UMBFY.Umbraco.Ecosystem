@@ -21,6 +21,7 @@
 | Temporary Azure hostnames (`*.azurewebsites.net` guesses) | **FAIL** — NXDOMAIN |
 | Stripe TEST secret + webhook secret in agent env | **FAIL** — not present (no `sk_test_` / webhook secret) |
 | Real email provider credentials (non-Development) | **FAIL** — not present |
+| SMTP sender wired for `Ecosystem:Email:Provider=Smtp` | **PASS (code)** — `SmtpEmailSender` added this branch; still needs real SMTP host credentials for delivery proof |
 | Clean Umbraco 17 site + Hub/CG RC packages | **FAIL** — not available in this environment |
 | Clean Umbraco 18 site + Hub/CG RC packages | **FAIL** — not available in this environment |
 | GitHub Actions deploy / Azure secrets readable | **FAIL** — secrets API 403 for this integration |
