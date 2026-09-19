@@ -4,7 +4,7 @@
 | --- | --- |
 | **Date** | 2026-09-19 |
 | **Branch** | `cursor/customer-activation-02-e2e-signoff-5f6f` |
-| **Commit** | _(filled at PR push)_ |
+| **Commit** | `e931493fcbe328b80efefbb43a689dad53a1c561` |
 | **Decision** | **BLOCKED** — external staging/Stripe/U17–U18 browser prerequisites missing |
 
 ## What this agent proved
