@@ -5,7 +5,7 @@
 | **Date** | 2026-09-19 |
 | **Branch** | `cursor/customer-activation-02-e2e-signoff-5f6f` |
 | **Evidence commit (pre-refund-hardening)** | `e931493fcbe328b80efefbb43a689dad53a1c561` — local SQL staging stack + registration/webhook strategy wrap |
-| **PR head at refund hardening validation** | `f99bfcb21769756567cc8d9ad645dcf1e3cf2e14` |
+| **PR head at refund hardening validation** | `aab37cb6c508ad2c8acd52337365dd5ee06c5c5a` |
 | **Decision** | **BLOCKED** — external staging/Stripe/U17–U18 browser prerequisites missing |
 
 ## What this agent proved
