@@ -1,16 +1,35 @@
-# CUSTOMER-ACTIVATION-02 — Evidence Record
+# CUSTOMER-ACTIVATION-02 / 02.1 — Evidence Record
 
 | Field | Value |
 | --- | --- |
 | **Date** | 2026-09-19 |
-| **Branch** | `cursor/customer-activation-02-e2e-signoff-5f6f` |
-| **Evidence commit (pre-refund-hardening)** | `e931493fcbe328b80efefbb43a689dad53a1c561` — local SQL staging stack + registration/webhook strategy wrap |
-| **Validated refund-hardening commit** | `f99bfcb21769756567cc8d9ad645dcf1e3cf2e14` — provider call outside SQL retry + SQL Server recovery tests + SQLite resume ORDER BY fix; local BillingApiTests + SqlServerPersistenceTests green |
-| **Decision** | **BLOCKED** — external staging/Stripe/U17–U18 browser prerequisites missing |
+| **Branch (this evidence update)** | `cursor/customer-activation-02-1-staging-signoff-5f6f` |
+| **develop SHA (post #114 merge)** | `225da053f288eca1afdd2b7c227fe0789cd24030` |
+| **#113 on develop** | yes (`caf46b9` Merge pull request #113) |
+| **#114 on develop** | yes (`225da05` Merge pull request #114) |
+| **CA-02 / CA-02.1 Decision** | **BLOCKED** — real Azure staging / Stripe TEST / email / U17–U18 prerequisites missing from this agent environment |
 
-## What this agent proved
+## Prerequisites checked this run (CA-02.1)
 
-### Local SQL Server “staging-like” stack
+| Prerequisite | Result |
+| --- | --- |
+| `git status` clean on `develop` after pull | PASS |
+| develop contains CUSTOMER-ACTIVATION-01.1 (#113) | PASS |
+| develop contains CA-02 SQL/refund hardening (#114) | PASS |
+| Azure CLI (`az`) available + authenticated subscription | **FAIL** — `az` not installed; no `~/.azure` identity |
+| Staging DNS `api-staging.umbfy.com` / portal / admin | **FAIL** — NXDOMAIN |
+| Temporary Azure hostnames (`*.azurewebsites.net` guesses) | **FAIL** — NXDOMAIN |
+| Stripe TEST secret + webhook secret in agent env | **FAIL** — not present (no `sk_test_` / webhook secret) |
+| Real email provider credentials (non-Development) | **FAIL** — not present |
+| Clean Umbraco 17 site + Hub/CG RC packages | **FAIL** — not available in this environment |
+| Clean Umbraco 18 site + Hub/CG RC packages | **FAIL** — not available in this environment |
+| GitHub Actions deploy / Azure secrets readable | **FAIL** — secrets API 403 for this integration |
+
+**No Azure App Service / Azure SQL / Key Vault resources were created** — this agent cannot provision Azure without an authenticated subscription and cannot invent Stripe/email credentials.
+
+## What prior agents already proved (still valid on develop)
+
+### Local SQL Server “staging-like” stack (CA-02)
 
 | Component | Result |
 | --- | --- |
@@ -20,76 +39,55 @@
 | Admin Portal (`:5195`) | PASS — login page 200 |
 | Demo catalog (Content Guard → Pro) | PASS |
 
-### Defect found and fixed during SQL Server E2E
+### SQL Server transaction + refund hardening (#114)
 
-**P1 (registration/webhook):** Portal registration failed on SQL Server with:
-
-`SqlServerRetryingExecutionStrategy does not support user-initiated transactions`
-
-Same class as CUSTOMER-ACTIVATION-01.1 assignment bug.
-
-**Fix:** wrap user transactions in `CreateExecutionStrategy()` for:
-
-- `PortalAuthService.RegisterAsync`
-- `PaymentWebhookService.HandleAsync`
-
-**Proof after fix:** register → Development email → verify → login → catalog → checkout (`Pending`) → Test `complete-test` → entitlement Active → Hub activation confirm → assignment + license issued — all against SQL Server.
-
-### P1 refund financial correctness (PR #114 correction)
-
-**Problem:** `RefundService.CreateRefundAsync` previously called `provider.CreateRefundAsync` **inside** `CreateExecutionStrategy().ExecuteAsync(...)`, with `refund.Id = Guid.NewGuid()` also inside that delegate. A transient SQL failure after a successful provider refund could retry with a new RefundId / new idempotency key and issue a second financial refund.
-
-**Fix:**
-
-1. Generate stable `RefundId` once **outside** the retryable DB delegate (or reuse an existing Pending row on recovery).
-2. DB phase under execution strategy only: validate, insert `Pending` Refund, commit; return metadata (no tracked entities required for provider).
-3. Provider phase **outside** the strategy: `IdempotencyKey = refundId.ToString("N")`.
-4. Reconcile phase: update provider reference/status; apply succeeded totals exactly once; leave Pending on provider-success + DB failure so retry resumes the same row/key.
-
-**SQL Server proof (Testcontainers):**
-
-| Test | Result |
+| Item | Result |
 | --- | --- |
-| `Portal_Registration_Transaction_Works_Under_SqlServer_Execution_Strategy` | PASS |
-| `Payment_Webhook_Transaction_Works_Under_SqlServer_Execution_Strategy` | PASS |
-| `Refund_Create_Succeeds_On_SqlServer_With_Provider_Outside_Strategy` | PASS |
-| `Refund_Provider_Success_Then_Db_Reconcile_Failure_Recovers_Without_Duplicate_On_SqlServer` | PASS — 1 refund row, 1 logical provider refund key, `AmountRefundedMinor` applied once |
+| `PortalAuthService.RegisterAsync` under `CreateExecutionStrategy` | PASS |
+| `PaymentWebhookService.HandleAsync` under `CreateExecutionStrategy` | PASS |
+| `RefundService`: provider call **outside** SQL retry; stable RefundId/idempotency | PASS |
+| SQL Server recovery: provider success + DB reconcile failure → one refund row / one key | PASS |
+| Validated refund-hardening commit | `f99bfcb21769756567cc8d9ad645dcf1e3cf2e14` |
 
 ### Still not Stripe TEST authority
 
-Checkout remained `Pending` until Test `complete-test` (browser redirect alone did **not** activate). That preserves webhook authority design, but **does not** satisfy CA-02’s requirement for *real Stripe TEST webhook delivery*.
+Local checkout remained `Pending` until Test `complete-test`. That preserves webhook authority design but **does not** satisfy CA-02.1’s requirement for *real Stripe TEST webhook delivery* to a public HTTPS staging API.
 
-### Concurrency regressions (SQL Server)
+## External blockers required for CA-02.1 PASS
 
-| Test | Result |
-| --- | --- |
-| Concurrent activation confirm | PASS |
-| Concurrent final-slot assignment | PASS |
-| Post-commit license issuance failure | PASS |
+Provide these to the agent (or complete out-of-band, then re-run this milestone):
 
-## External blockers (required for PASS)
+1. **Azure staging**
+   - Authenticated Azure subscription (service principal or interactive) usable from this environment
+   - Permission to create: 1 Linux App Service Plan, 3 web apps (API/Portal/Admin), 1 Azure SQL DB, Key Vault (or app settings), optional App Insights (capped)
+   - Preferred hostnames: `api-staging.umbfy.com`, `portal-staging.umbfy.com`, `admin-staging.umbfy.com` (or temporary `*.azurewebsites.net`)
+2. **Stripe TEST**
+   - `sk_test_…` secret key
+   - Webhook signing secret for endpoint `https://<staging-api>/api/ecosystem/v1/payments/webhook`
+   - TEST product/price mapped to Content Guard Pro via Admin (not hard-coded in UI)
+3. **Real staging email**
+   - Non-`Development` provider (`Smtp` or configured production provider) with deliverable mailbox/catcher for verification links
+4. **Umbraco sites**
+   - Clean U17 + clean U18 with Hub + Content Guard RC packages installable
+   - Browser access for Connect → Activate flows
+5. **Secrets injection** (never commit values)
+   - `ConnectionStrings__Default`
+   - `Ecosystem__Database__Provider=SqlServer`
+   - `Ecosystem__Commerce__Provider=Stripe`
+   - `Ecosystem__Commerce__StripeSecretKey`
+   - `Ecosystem__Commerce__StripeWebhookSecret`
+   - Portal/Admin JWT signing keys
+   - License signing material
+   - Email provider settings
+   - Public API/Portal/Admin base URLs
 
-1. **Deployed staging** API / Portal / Admin (Azure hostname OK if DNS not ready)
-2. **Stripe TEST** secret + webhook secret + registered webhook to staging API
-3. **Publicly reachable** staging API so Stripe can POST webhooks
-4. **Real email** staging delivery (or approved staging mail catcher) for customer verification
-5. **Clean Umbraco 17** site with Hub + Content Guard RC packages — browser Connect → Activate
-6. **Clean Umbraco 18** site — same path
-7. Lifecycle drills on Stripe TEST: payment failure / Grace / recovery / duplicate event
+## Explicit non-claims
 
-## Secrets / URLs (never commit values)
-
-Required environment names (examples):
-
-- `ConnectionStrings__Default`
-- `Ecosystem__Database__Provider=SqlServer`
-- `Ecosystem__Commerce__Provider=Stripe`
-- `Ecosystem__Commerce__StripeSecretKey` (`sk_test_…`)
-- `Ecosystem__Commerce__StripeWebhookSecret`
-- `Ecosystem__Portal__JwtSigningKey`
-- `Ecosystem__Admin__JwtSigningKey`
-- license signing material
-- email provider settings
+- CUSTOMER-ACTIVATION-02 / **02.1 is not PASS**
+- No hosted staging deploy performed this run
+- No real Stripe TEST checkout/webhook
+- No real U17/U18 browser sign-off
+- No production LIVE Stripe work started
 
 ## Related
 
