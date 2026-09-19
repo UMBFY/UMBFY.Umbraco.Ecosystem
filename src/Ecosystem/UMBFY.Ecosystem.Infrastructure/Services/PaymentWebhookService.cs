@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
@@ -62,59 +63,63 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
         }
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        switch (result.InternalEventType)
+        IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            case PaymentEventType.CheckoutCompleted:
-            case PaymentEventType.SubscriptionCreated:
-            case PaymentEventType.SubscriptionUpdated:
-                await ActivateSubscriptionAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
-                await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
-                break;
-            case PaymentEventType.PaymentSucceeded:
-            case PaymentEventType.InvoicePaid:
-                await ActivateSubscriptionAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
-                await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
-                await RecoverDunningIfPossibleAsync(result, now, cancellationToken).ConfigureAwait(false);
-                break;
-            case PaymentEventType.SubscriptionCanceled:
-                await CancelSubscriptionAsync(result, now, cancellationToken).ConfigureAwait(false);
-                break;
-            case PaymentEventType.PaymentFailed:
-            case PaymentEventType.InvoicePaymentFailed:
-                await MarkPastDueAsync(result, now, cancellationToken).ConfigureAwait(false);
-                await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
-                await OpenDunningIfPossibleAsync(result, now, cancellationToken).ConfigureAwait(false);
-                break;
-            case PaymentEventType.InvoiceCreated:
-            case PaymentEventType.InvoiceFinalized:
-            case PaymentEventType.InvoiceVoided:
-            case PaymentEventType.CreditNoteCreated:
-                await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
-                break;
-            case PaymentEventType.RefundCreated:
-            case PaymentEventType.RefundSucceeded:
-            case PaymentEventType.RefundFailed:
-                await _refunds.ApplyProviderRefundWebhookAsync(result, providerKind, now, cancellationToken)
-                    .ConfigureAwait(false);
-                break;
-        }
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken)
+                .ConfigureAwait(false);
 
-        _db.ProcessedPaymentEvents.Add(new ProcessedPaymentEvent
-        {
-            Id = Guid.NewGuid(),
-            Provider = providerKind,
-            ProviderEventId = result.ProviderEventId,
-            EventType = result.RawType ?? result.InternalEventType.ToString(),
-            PayloadHash = ComputePayloadHash(request.Body),
-            ProcessedUtc = now,
-            CreatedUtc = now,
-        });
+            switch (result.InternalEventType)
+            {
+                case PaymentEventType.CheckoutCompleted:
+                case PaymentEventType.SubscriptionCreated:
+                case PaymentEventType.SubscriptionUpdated:
+                    await ActivateSubscriptionAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                    await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                    break;
+                case PaymentEventType.PaymentSucceeded:
+                case PaymentEventType.InvoicePaid:
+                    await ActivateSubscriptionAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                    await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                    await RecoverDunningIfPossibleAsync(result, now, cancellationToken).ConfigureAwait(false);
+                    break;
+                case PaymentEventType.SubscriptionCanceled:
+                    await CancelSubscriptionAsync(result, now, cancellationToken).ConfigureAwait(false);
+                    break;
+                case PaymentEventType.PaymentFailed:
+                case PaymentEventType.InvoicePaymentFailed:
+                    await MarkPastDueAsync(result, now, cancellationToken).ConfigureAwait(false);
+                    await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                    await OpenDunningIfPossibleAsync(result, now, cancellationToken).ConfigureAwait(false);
+                    break;
+                case PaymentEventType.InvoiceCreated:
+                case PaymentEventType.InvoiceFinalized:
+                case PaymentEventType.InvoiceVoided:
+                case PaymentEventType.CreditNoteCreated:
+                    await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
+                    break;
+                case PaymentEventType.RefundCreated:
+                case PaymentEventType.RefundSucceeded:
+                case PaymentEventType.RefundFailed:
+                    await _refunds.ApplyProviderRefundWebhookAsync(result, providerKind, now, cancellationToken)
+                        .ConfigureAwait(false);
+                    break;
+            }
 
-        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            _db.ProcessedPaymentEvents.Add(new ProcessedPaymentEvent
+            {
+                Id = Guid.NewGuid(),
+                Provider = providerKind,
+                ProviderEventId = result.ProviderEventId,
+                EventType = result.RawType ?? result.InternalEventType.ToString(),
+                PayloadHash = ComputePayloadHash(request.Body),
+                ProcessedUtc = now,
+                CreatedUtc = now,
+            });
+
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }).ConfigureAwait(false);
     }
 
     private async Task OpenDunningIfPossibleAsync(
