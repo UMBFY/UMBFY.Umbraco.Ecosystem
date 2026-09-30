@@ -4,6 +4,8 @@ using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
+using UMBFY.Umbraco.EnvironmentManager;
+using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
 using UMBFY.Umbraco.Hub.Api;
 using UMBFY.Umbraco.Hub.Api.Models;
 using UMBFY.Umbraco.Hub.Configuration;
@@ -29,10 +31,11 @@ public sealed class HubControllerTests
         OkObjectResult result = Assert.IsType<OkObjectResult>(await controller.GetPackages(CancellationToken.None));
         HubPackagesResponseModel body = Assert.IsType<HubPackagesResponseModel>(result.Value);
 
-        Assert.Equal(4, body.Total);
+        Assert.Equal(5, body.Total);
         Assert.Contains(body.Items, item => item.Id == MediaOrderConstants.PackageId);
         Assert.Contains(body.Items, item => item.Id == CollaborationConstants.PackageId);
         Assert.Contains(body.Items, item => item.Id == ContentGuardConstants.PackageId);
+        Assert.Contains(body.Items, item => item.Id == EnvironmentManagerConstants.PackageId);
         Assert.Contains(body.Items, item => item.Id == HubConstants.PackageId);
         Assert.Equal(
             body.Items.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
@@ -90,8 +93,8 @@ public sealed class HubControllerTests
         OkObjectResult result = Assert.IsType<OkObjectResult>(await controller.GetSummary(CancellationToken.None));
         HubSummaryResponseModel summary = Assert.IsType<HubSummaryResponseModel>(result.Value);
 
-        Assert.Equal(4, summary.InstalledPackageCount);
-        Assert.Equal(4, summary.ActivePackageCount);
+        Assert.Equal(5, summary.InstalledPackageCount);
+        Assert.Equal(5, summary.ActivePackageCount);
         Assert.Equal(0, summary.WarningPackageCount);
         Assert.Equal(0, summary.ErrorPackageCount);
         Assert.False(string.IsNullOrWhiteSpace(summary.HubVersion));
@@ -105,6 +108,7 @@ public sealed class HubControllerTests
             new MediaOrderUmbfyPackage(),
             new CollaborationUmbfyPackage(),
             new ContentGuardUmbfyPackage(),
+            new EnvironmentManagerUmbfyPackage(),
             new HubUmbfyPackage(),
         ];
 
@@ -112,10 +116,12 @@ public sealed class HubControllerTests
         Assert.Equal(MediaOrderConstants.PackageId, registry.GetById(MediaOrderConstants.PackageId)!.Id);
         Assert.Equal(CollaborationConstants.PackageId, registry.GetById(CollaborationConstants.PackageId)!.Id);
         Assert.Equal(ContentGuardConstants.PackageId, registry.GetById(ContentGuardConstants.PackageId)!.Id);
+        Assert.Equal(EnvironmentManagerConstants.PackageId, registry.GetById(EnvironmentManagerConstants.PackageId)!.Id);
         Assert.True(registry.GetById(MediaOrderConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Documentation));
         Assert.True(registry.GetById(MediaOrderConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
         Assert.True(registry.GetById(CollaborationConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
         Assert.True(registry.GetById(ContentGuardConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
+        Assert.True(registry.GetById(EnvironmentManagerConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
         Assert.False(string.IsNullOrWhiteSpace(registry.GetById(MediaOrderConstants.PackageId)!.Version));
     }
 
@@ -125,7 +131,7 @@ public sealed class HubControllerTests
         HubController viewer = CreateController(user: CreateUser(withConfigure: false));
         OkObjectResult viewOk = Assert.IsType<OkObjectResult>(viewer.GetConfigurationPackages());
         HubConfigurationListResponseModel list = Assert.IsType<HubConfigurationListResponseModel>(viewOk.Value);
-        Assert.Equal(3, list.Total);
+        Assert.Equal(4, list.Total);
         Assert.All(list.Items, item => Assert.False(item.CanConfigure));
 
         HubController admin = CreateController(user: CreateUser(withConfigure: true));
@@ -168,6 +174,7 @@ public sealed class HubControllerTests
             new MediaOrderUmbfyPackage(),
             new CollaborationUmbfyPackage(),
             new ContentGuardUmbfyPackage(),
+            new EnvironmentManagerUmbfyPackage(),
             new HubUmbfyPackage(),
         ]);
 
@@ -176,6 +183,7 @@ public sealed class HubControllerTests
                 new StubConfigurationProvider(MediaOrderConstants.PackageId),
                 new StubConfigurationProvider(CollaborationConstants.PackageId),
                 new StubConfigurationProvider(ContentGuardConstants.PackageId),
+                new StubConfigurationProvider(EnvironmentManagerConstants.PackageId),
             ],
             registry);
 

@@ -48,6 +48,8 @@ jobs:
       - run: pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
       - run: pwsh ./scripts/Pack-Extension.ps1 -Name ContentGuard
       - run: pwsh ./scripts/Validate-Package.ps1 -Name ContentGuard
+      - run: pwsh ./scripts/Pack-Extension.ps1 -Name EnvironmentManager
+      - run: pwsh ./scripts/Validate-Package.ps1 -Name EnvironmentManager
 
   ecosystem-sqlserver:
     runs-on: ubuntu-latest
