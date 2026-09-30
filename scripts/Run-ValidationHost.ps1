@@ -49,7 +49,9 @@ $hostGraphProjects = @(
     'src/Shared/UMBFY.Umbraco.Shared',
     'src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder',
     'src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration',
-    'src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard'
+    'src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard',
+    'src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager',
+    'src/Extensions/Hub/UMBFY.Umbraco.Hub'
 )
 foreach ($relative in $hostGraphProjects) {
     $objChannel = Join-Path (Join-Path $repo $relative) "obj/$Channel"

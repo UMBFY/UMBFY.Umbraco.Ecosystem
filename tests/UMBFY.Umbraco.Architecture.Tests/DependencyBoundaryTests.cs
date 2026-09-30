@@ -2,6 +2,7 @@ using NetArchTest.Rules;
 using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.Core;
+using UMBFY.Umbraco.EnvironmentManager;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
@@ -30,6 +31,11 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
+        TestResult environmentManager = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
+            .GetResult();
+
         TestResult hub = Types.InAssembly(typeof(HubConstants).Assembly)
             .ShouldNot()
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
@@ -38,6 +44,7 @@ public sealed class DependencyBoundaryTests
         Assert.True(mediaOrder.IsSuccessful, Format(mediaOrder));
         Assert.True(collaboration.IsSuccessful, Format(collaboration));
         Assert.True(contentGuard.IsSuccessful, Format(contentGuard));
+        Assert.True(environmentManager.IsSuccessful, Format(environmentManager));
         Assert.True(hub.IsSuccessful, Format(hub));
     }
 
@@ -52,6 +59,7 @@ public sealed class DependencyBoundaryTests
                 "UMBFY.Umbraco.MediaOrder",
                 "UMBFY.Umbraco.Collaboration",
                 "UMBFY.Umbraco.ContentGuard",
+                "UMBFY.Umbraco.EnvironmentManager",
                 "UMBFY.Umbraco.Hub")
             .GetResult();
 
@@ -91,6 +99,7 @@ public sealed class DependencyBoundaryTests
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
         Assert.Contains("UMBFY.Umbraco.ContentGuard", referenced);
+        Assert.Contains("UMBFY.Umbraco.EnvironmentManager", referenced);
     }
 
     [Fact]
@@ -107,6 +116,35 @@ public sealed class DependencyBoundaryTests
         AssertAllowedPackageReferences(
             typeof(ContentGuardConstants).Assembly,
             selfName: "UMBFY.Umbraco.ContentGuard");
+    }
+
+    [Fact]
+    public void EnvironmentManager_MayReferenceSharedAndHub_Only()
+    {
+        AssertAllowedPackageReferences(
+            typeof(EnvironmentManagerConstants).Assembly,
+            selfName: "UMBFY.Umbraco.EnvironmentManager");
+    }
+
+    [Fact]
+    public void EnvironmentManager_Domain_DoesNotDependOnApiOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Contracts")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.EnvironmentManager.Api",
+                "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "NPoco",
+                "Umbraco.Cms.Infrastructure.Persistence",
+                "Microsoft.AspNetCore.Mvc",
+                "UMBFY.Umbraco.Web")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
     }
 
     [Fact]
@@ -297,6 +335,7 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.EnvironmentManager", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
     }
@@ -314,6 +353,7 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced.Where(n => n != selfName));
+        Assert.DoesNotContain("UMBFY.Umbraco.EnvironmentManager", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
     }

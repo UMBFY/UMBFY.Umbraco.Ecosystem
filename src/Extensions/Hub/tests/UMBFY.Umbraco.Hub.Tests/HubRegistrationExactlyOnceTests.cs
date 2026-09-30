@@ -4,6 +4,8 @@ using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
+using UMBFY.Umbraco.EnvironmentManager;
+using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
 using UMBFY.Umbraco.Hub.Configuration;
 using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.Hub.HubRegistration;
@@ -34,6 +36,7 @@ public sealed class HubRegistrationExactlyOnceTests
         services.AddUmbfyPackage<MediaOrderUmbfyPackage>();
         services.AddUmbfyPackage<CollaborationUmbfyPackage>();
         services.AddUmbfyPackage<ContentGuardUmbfyPackage>();
+        services.AddUmbfyPackage<EnvironmentManagerUmbfyPackage>();
 
         // Duplicate package registration attempts must remain exactly-once via TryAddEnumerable.
         services.AddUmbfyPackage<HubUmbfyPackage>();
@@ -49,13 +52,14 @@ public sealed class HubRegistrationExactlyOnceTests
         Assert.Single(provider.GetServices<HubConfigurationCatalog>());
 
         IUmbfyPackageRegistry registry = provider.GetRequiredService<IUmbfyPackageRegistry>();
-        Assert.Equal(4, registry.Count);
+        Assert.Equal(5, registry.Count);
         Assert.Equal(HubConstants.SectionAlias, HubConstants.SectionAlias);
         Assert.Equal(
             new[]
             {
                 CollaborationConstants.PackageId,
                 ContentGuardConstants.PackageId,
+                EnvironmentManagerConstants.PackageId,
                 HubConstants.PackageId,
                 MediaOrderConstants.PackageId,
             }.OrderBy(id => id, StringComparer.OrdinalIgnoreCase),

@@ -4,7 +4,7 @@ name: Release Package
 # Auth: NuGet Trusted Publishing (GitHub OIDC → short-lived API key). No NUGET_API_KEY secret.
 #
 # Canonical tag format: <Extension>/v<MAJOR>.<MINOR>.<PATCH>[ -<pre-release> ]
-# Examples: MediaOrder/v0.1.0 | Collaboration/v1.0.0 | Collaboration/v1.1.0-rc.1 | ContentGuard/v1.0.0
+# Examples: MediaOrder/v0.1.0 | Collaboration/v1.0.0 | Collaboration/v1.1.0-rc.1 | ContentGuard/v1.0.0 | EnvironmentManager/v0.1.0
 #
 # Do not use legacy shapes such as collaboration-v1.0.0 — recreate as Collaboration/v1.0.0.
 on:
