@@ -1,0 +1,19 @@
+namespace UMBFY.Umbraco.EnvironmentManager.Contracts;
+
+/// <summary>
+/// Stores credentials for outbound connections using protected (non-plaintext) persistence.
+/// </summary>
+public interface IEnvironmentCredentialStore
+{
+    Task<string> SaveApiKeyAsync(
+        Guid environmentId,
+        string apiKey,
+        CancellationToken cancellationToken = default);
+
+    Task<string?> GetApiKeyAsync(
+        Guid environmentId,
+        string credentialReference,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(Guid environmentId, CancellationToken cancellationToken = default);
+}

@@ -6,7 +6,9 @@ using UMBFY.Umbraco.EnvironmentManager.HubConfiguration;
 using UMBFY.Umbraco.EnvironmentManager.HubDiagnostics;
 using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
 using UMBFY.Umbraco.EnvironmentManager.Persistence;
+using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Safety;
+using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.Shared.Configuration;
@@ -34,8 +36,25 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddUmbfyPackageDiagnosticsProvider<EnvironmentManagerDiagnosticsProvider>();
 
         builder.Services.AddSingleton<IEnvironmentRegistry, NPocoEnvironmentRegistry>();
-        builder.Services.AddSingleton<IEnvironmentCapabilityCatalog, NullEnvironmentCapabilityCatalog>();
+        builder.Services.AddSingleton<IEnvironmentCredentialStore, DataProtectionCredentialStore>();
+        builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
+        builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
         builder.Services.AddSingleton<IRemoteMutationGateway, DenyRemoteMutationGateway>();
+        builder.Services.AddSingleton<RemoteEndpointValidator>();
         builder.Services.AddSingleton<EnvironmentRegistryService>();
+        builder.Services.AddSingleton<EnvironmentConnectionService>();
+        builder.Services.AddSingleton<LocalEnvironmentHealthService>();
+        builder.Services.AddTransient<SameHostRedirectHandler>();
+        builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
+
+        builder.Services
+            .AddHttpClient(HttpRemoteEnvironmentClient.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                // Do not disable TLS validation. Development certificates rely on the normal trust store.
+                CheckCertificateRevocationList = false,
+            })
+            .AddHttpMessageHandler<SameHostRedirectHandler>();
     }
 }

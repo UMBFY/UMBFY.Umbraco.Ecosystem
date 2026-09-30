@@ -2,10 +2,11 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Capabilities;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Contracts;
 
-/// <summary>
-/// Capability catalog contract. ENV-00 returns empty/unknown sets; remote discovery is ENV-01.
-/// </summary>
+/// <summary>Capability catalog for local and discovered remote environments.</summary>
 public interface IEnvironmentCapabilityCatalog
 {
+    /// <summary>Capabilities implemented by this local Environment Manager installation.</summary>
+    EnvironmentCapabilitySet GetLocalCapabilities();
+
     Task<EnvironmentCapabilitySet> GetAsync(Guid environmentId, CancellationToken cancellationToken = default);
 }

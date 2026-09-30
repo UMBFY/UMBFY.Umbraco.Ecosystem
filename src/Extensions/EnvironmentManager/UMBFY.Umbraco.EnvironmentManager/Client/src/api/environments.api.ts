@@ -9,6 +9,20 @@ export type EnvironmentDto = {
   updatedUtc: string;
   createdBy?: string | null;
   updatedBy?: string | null;
+  authenticationType: string;
+  credentialReference?: string | null;
+  hasCredential: boolean;
+  expectedRemoteIdentity?: string | null;
+  verifiedRemoteIdentity?: string | null;
+  connectionStatus: string;
+  lastCheckedUtc?: string | null;
+  lastSuccessfulConnectionUtc?: string | null;
+  detectedUmbracoVersion?: string | null;
+  detectedPackageVersion?: string | null;
+  detectedProtocolVersion?: number | null;
+  lastHealthState?: string | null;
+  lastStatusDetail?: string | null;
+  discoveredCapabilities: string[];
 };
 
 export type EnvironmentListDto = {
@@ -22,32 +36,66 @@ export type EnvironmentSafetyDto = {
   pipeline: string;
 };
 
+export type EnvironmentUpsertDto = {
+  id?: string;
+  name: string;
+  type: string;
+  endpoint?: string;
+  isEnabled: boolean;
+  authenticationType: string;
+  expectedRemoteIdentity?: string;
+  apiKey?: string;
+};
+
+export type ConnectionProbeDto = {
+  status: string;
+  detail: string;
+  remoteIdentity?: string | null;
+  compatibility?: string | null;
+  umbracoVersion?: string | null;
+  packageVersion?: string | null;
+  protocolVersion?: number | null;
+  healthOverall?: string | null;
+  healthChecks: Array<{ key: string; state: string; description: string }>;
+  capabilities: string[];
+  checkedUtc: string;
+};
+
 type OpenApiConfig = {
   base?: string;
   token: () => Promise<string | undefined>;
   credentials?: RequestCredentials;
 };
 
-async function getJson<T>(
+async function requestJson<T>(
   getConfig: () => Promise<OpenApiConfig>,
   path: string,
+  init?: RequestInit,
   signal?: AbortSignal,
 ): Promise<T> {
   const config = await getConfig();
   const base = config.base ?? "";
   const token = (await config.token()) ?? "";
+  const headers = new Headers(init?.headers);
+  headers.set("Accept", "application/json");
+  headers.set("Authorization", `Bearer ${token}`);
+  if (init?.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
   const response = await fetch(`${base}${path}`, {
-    method: "GET",
+    ...init,
     credentials: config.credentials ?? "include",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
     signal,
   });
 
   if (!response.ok) {
     throw new Error(`Request failed: ${response.status}`);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
   }
 
   return (await response.json()) as T;
@@ -59,12 +107,90 @@ export function fetchEnvironments(
   getConfig: () => Promise<OpenApiConfig>,
   signal?: AbortSignal,
 ): Promise<EnvironmentListDto> {
-  return getJson<EnvironmentListDto>(getConfig, `${apiRoot}/environments`, signal);
+  return requestJson<EnvironmentListDto>(getConfig, `${apiRoot}/environments`, undefined, signal);
 }
 
 export function fetchSafetyStatus(
   getConfig: () => Promise<OpenApiConfig>,
   signal?: AbortSignal,
 ): Promise<EnvironmentSafetyDto> {
-  return getJson<EnvironmentSafetyDto>(getConfig, `${apiRoot}/safety`, signal);
+  return requestJson<EnvironmentSafetyDto>(getConfig, `${apiRoot}/safety`, undefined, signal);
+}
+
+export function createEnvironment(
+  getConfig: () => Promise<OpenApiConfig>,
+  body: EnvironmentUpsertDto,
+  signal?: AbortSignal,
+): Promise<EnvironmentDto> {
+  return requestJson<EnvironmentDto>(
+    getConfig,
+    `${apiRoot}/environments`,
+    { method: "POST", body: JSON.stringify(body) },
+    signal,
+  );
+}
+
+export function updateEnvironment(
+  getConfig: () => Promise<OpenApiConfig>,
+  id: string,
+  body: EnvironmentUpsertDto,
+  signal?: AbortSignal,
+): Promise<EnvironmentDto> {
+  return requestJson<EnvironmentDto>(
+    getConfig,
+    `${apiRoot}/environments/${id}`,
+    { method: "PUT", body: JSON.stringify(body) },
+    signal,
+  );
+}
+
+export function deleteEnvironment(
+  getConfig: () => Promise<OpenApiConfig>,
+  id: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  return requestJson<void>(
+    getConfig,
+    `${apiRoot}/environments/${id}`,
+    { method: "DELETE" },
+    signal,
+  );
+}
+
+export function testConnection(
+  getConfig: () => Promise<OpenApiConfig>,
+  id: string,
+  signal?: AbortSignal,
+): Promise<ConnectionProbeDto> {
+  return requestJson<ConnectionProbeDto>(
+    getConfig,
+    `${apiRoot}/environments/${id}/test-connection`,
+    { method: "POST" },
+    signal,
+  );
+}
+
+export function describeConnectionStatus(status: string): string {
+  switch (status) {
+    case "Healthy":
+      return "Healthy";
+    case "Degraded":
+      return "Degraded";
+    case "Unauthorized":
+      return "Unauthorized";
+    case "Unavailable":
+      return "Unavailable";
+    case "Incompatible":
+      return "Incompatible protocol";
+    case "IdentityMismatch":
+      return "Identity mismatch";
+    case "NotConfigured":
+      return "Not configured";
+    case "Checking":
+      return "Checking…";
+    case "Disabled":
+      return "Disabled";
+    default:
+      return status || "Unknown";
+  }
 }

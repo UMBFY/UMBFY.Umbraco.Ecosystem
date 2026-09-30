@@ -8,5 +8,13 @@ public static class EnvironmentManagerConstants
     public const string StaticAssetsPath = "/App_Plugins/UMBFY.EnvironmentManager/";
     public const string OptionsSectionName = "UMBFY:EnvironmentManager";
     public const string EnvironmentsTableName = "umbfyEnvironmentManagerEnvironments";
+    public const string CredentialsTableName = "umbfyEnvironmentManagerCredentials";
     public const string ApiRoutePrefix = "umbfy/environment-manager";
+
+    /// <summary>Read-only inter-environment protocol route (outside Management API cookie auth).</summary>
+    public const string RemoteProtocolRoutePrefix = "umbraco/umbfy/environment-manager/v1";
+
+    public const string ApiKeyHeaderName = "X-UMBFY-EM-ApiKey";
+    public const string CredentialReferencePrefix = "envcred:";
+    public const string DataProtectionPurpose = "UMBFY.EnvironmentManager.Credentials.v1";
 }

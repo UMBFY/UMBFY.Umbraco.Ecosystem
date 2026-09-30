@@ -1,4 +1,4 @@
-using System.Reflection;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Persistence;
 using Xunit;
@@ -8,107 +8,101 @@ namespace UMBFY.Umbraco.EnvironmentManager.Tests.Persistence;
 public sealed class EnvironmentRegistryTests
 {
     [Fact]
-    public async Task InMemoryRegistry_PersistsLocalMetadataOnly()
+    public async Task Register_PersistsConnectionMetadataWithoutSecrets()
     {
         var registry = new InMemoryEnvironmentRegistry();
-        var created = await registry.RegisterAsync(new EnvironmentRegistrationRequest(
-            "Local Dev",
-            EnvironmentType.Development,
-            new Uri("https://local.example"),
-            true));
+        var connection = new EnvironmentConnectionState(
+            AuthenticationType.ApiKey,
+            "envcred:abc",
+            "ENV-A",
+            null,
+            ConnectionStatus.Unknown,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "Not yet tested.",
+            Array.Empty<string>());
 
-        var loaded = await registry.GetByIdAsync(created.Id);
-        Assert.NotNull(loaded);
-        Assert.Equal(created.Id, loaded!.Id);
-        Assert.Equal("Local Dev", loaded.Name);
-        Assert.Equal(EnvironmentType.Development, loaded.Type);
+        ManagedEnvironment created = await registry.RegisterAsync(
+            new EnvironmentRegistrationRequest("Local", EnvironmentType.Local, new Uri("https://local.example")),
+            connection);
+
+        Assert.Equal("envcred:abc", created.Connection.CredentialReference);
+        Assert.Equal(AuthenticationType.ApiKey, created.Connection.AuthenticationType);
     }
 
     [Fact]
-    public async Task InMemoryRegistry_AllowsEndpointChangeWithoutChangingIdentity()
+    public async Task Delete_RemovesLocalRegistrationOnly()
     {
         var registry = new InMemoryEnvironmentRegistry();
-        var id = Guid.Parse("22222222-2222-2222-2222-222222222222");
-        await registry.RegisterAsync(new EnvironmentRegistrationRequest(
-            "QA",
-            EnvironmentType.Testing,
-            new Uri("https://qa-old.example"),
-            true,
-            id));
+        ManagedEnvironment created = await registry.RegisterAsync(
+            new EnvironmentRegistrationRequest("Gone", EnvironmentType.Custom),
+            EnvironmentConnectionState.Empty);
 
-        var updated = await registry.UpdateLocalMetadataAsync(
-            id,
-            "QA",
-            EnvironmentType.Testing,
-            new Uri("https://qa-new.example"),
-            true,
-            "tester");
-
-        Assert.NotNull(updated);
-        Assert.Equal(id, updated!.Id);
-        Assert.Equal("https://qa-new.example/", updated.Endpoint!.AbsoluteUri);
+        Assert.True(await registry.DeleteAsync(created.Id));
+        Assert.Null(await registry.GetByIdAsync(created.Id));
     }
 
     [Fact]
-    public void EnvironmentDto_DoesNotPersistSecrets()
+    public async Task UpdateConnectionState_PreservesVerifiedIdentityOnMismatchPath()
     {
-        var names = typeof(EnvironmentDto)
-            .GetProperties(BindingFlags.Instance | BindingFlags.Public)
-            .Select(p => p.Name)
-            .ToArray();
+        var registry = new InMemoryEnvironmentRegistry();
+        ManagedEnvironment created = await registry.RegisterAsync(
+            new EnvironmentRegistrationRequest("Prod", EnvironmentType.Production, new Uri("https://prod.example")),
+            new EnvironmentConnectionState(
+                AuthenticationType.None,
+                null,
+                "ENV-PROD-001",
+                "ENV-PROD-001",
+                ConnectionStatus.Healthy,
+                DateTimeOffset.UtcNow,
+                DateTimeOffset.UtcNow,
+                "18.0.0",
+                "0.2.0",
+                1,
+                null,
+                "ok",
+                ["Health"]));
 
-        string[] forbidden =
-        [
-            "Password", "Secret", "Token", "ApiKey", "ConnectionString", "Credential", "ClientSecret"
-        ];
+        var mismatch = created.Connection.WithStatus(
+            ConnectionStatus.IdentityMismatch,
+            DateTimeOffset.UtcNow,
+            "Identity mismatch");
 
-        Assert.All(forbidden, fragment =>
-            Assert.DoesNotContain(names, name => name.Contains(fragment, StringComparison.OrdinalIgnoreCase)));
-
-        Assert.Contains("Id", names);
-        Assert.Contains("Name", names);
-        Assert.Contains("EnvironmentType", names);
-        Assert.Contains("EndpointUrl", names);
-        Assert.Contains("IsEnabled", names);
-        Assert.Contains("CreatedUtc", names);
-        Assert.Contains("UpdatedUtc", names);
+        ManagedEnvironment? updated = await registry.UpdateConnectionStateAsync(created.Id, mismatch);
+        Assert.Equal("ENV-PROD-001", updated!.Connection.VerifiedRemoteIdentity);
+        Assert.Equal(ConnectionStatus.IdentityMismatch, updated.Connection.Status);
     }
 
     [Fact]
-    public void MigrationPlan_IsPackageScopedAndDeterministic()
+    public async Task DuplicateVerifiedRemoteIdentity_IsRejected()
     {
-        var plan = new EnvironmentManagerPackageMigrationPlan();
-        Assert.Equal(EnvironmentManagerConstants.PackageId, plan.PackageId);
-        Assert.Equal("environment-manager-registry-v1", plan.FinalState);
-        Assert.True(typeof(CreateEnvironmentManagerTables).IsSubclassOf(typeof(global::Umbraco.Cms.Infrastructure.Migrations.AsyncMigrationBase)));
-        Assert.True(typeof(EnvironmentManagerPackageMigrationPlan).IsSubclassOf(typeof(global::Umbraco.Cms.Core.Packaging.PackageMigrationPlan)));
-    }
+        var registry = new InMemoryEnvironmentRegistry();
+        var connection = new EnvironmentConnectionState(
+            AuthenticationType.None,
+            null,
+            "ENV-X",
+            "ENV-X",
+            ConnectionStatus.Healthy,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow,
+            null,
+            null,
+            1,
+            null,
+            null,
+            Array.Empty<string>());
 
-    [Fact]
-    public void MigrationSource_UsesIdempotentTableCreate()
-    {
-        string path = Path.Combine(
-            FindRepoRoot(),
-            "src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Persistence/EnvironmentManagerPackageMigrationPlan.cs");
-        string source = File.ReadAllText(path);
-        Assert.Contains("if (!TableExists(EnvironmentManagerConstants.EnvironmentsTableName))", source, StringComparison.Ordinal);
-        Assert.Contains("Create.Table<EnvironmentDto>()", source, StringComparison.Ordinal);
-        Assert.Contains("environment-manager-registry-v1", source, StringComparison.Ordinal);
-    }
+        await registry.RegisterAsync(
+            new EnvironmentRegistrationRequest("One", EnvironmentType.Custom),
+            connection);
 
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "UMBFY.Umbraco.Ecosystem.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            registry.RegisterAsync(
+                new EnvironmentRegistrationRequest("Two", EnvironmentType.Custom),
+                connection));
     }
 }

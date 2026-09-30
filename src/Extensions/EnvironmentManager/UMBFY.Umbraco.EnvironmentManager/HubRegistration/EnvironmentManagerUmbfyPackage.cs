@@ -9,7 +9,7 @@ public sealed class EnvironmentManagerUmbfyPackage : IUmbfyPackage
     public string Name => "Environment Manager";
 
     public string Description =>
-        "Foundation for comparing, planning, approving, promoting, verifying, and rolling back Umbraco environments.";
+        "Compare, plan, approve, promote, verify, and roll back Umbraco environments. ENV-01 provides secure read-only connectivity and health.";
 
     public string Version => UmbfyPackageVersion.FromType(typeof(EnvironmentManagerUmbfyPackage));
 

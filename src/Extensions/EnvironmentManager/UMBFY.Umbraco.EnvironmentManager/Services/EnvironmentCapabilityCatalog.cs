@@ -1,0 +1,75 @@
+using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Capabilities;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
+using UMBFY.Umbraco.Shared;
+
+namespace UMBFY.Umbraco.EnvironmentManager.Services;
+
+/// <summary>
+/// ENV-01 capability catalog. Local installation advertises only implemented capabilities.
+/// </summary>
+public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
+{
+    private readonly IEnvironmentRegistry _registry;
+
+    public EnvironmentCapabilityCatalog(IEnvironmentRegistry registry)
+    {
+        _registry = Ensure.NotNull(registry, nameof(registry));
+    }
+
+    public EnvironmentCapabilitySet GetLocalCapabilities()
+    {
+        // Local installation id is not a registered environment; use empty GUID sentinel replaced by caller when needed.
+        return CreateEnv01Set(Guid.Parse("00000000-0000-0000-0000-000000000001"));
+    }
+
+    public async Task<EnvironmentCapabilitySet> GetAsync(
+        Guid environmentId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ManagedEnvironment? environment = await _registry.GetByIdAsync(environmentId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (environment is null)
+        {
+            return EnvironmentCapabilitySet.Empty(environmentId);
+        }
+
+        if (environment.Connection.DiscoveredCapabilities.Count > 0)
+        {
+            IEnumerable<EnvironmentCapability> mapped = environment.Connection.DiscoveredCapabilities
+                .Select(name =>
+                {
+                    if (Enum.TryParse<EnvironmentCapabilityKind>(name, ignoreCase: true, out var kind))
+                    {
+                        return new EnvironmentCapability(kind, isAvailable: true);
+                    }
+
+                    return null;
+                })
+                .Where(c => c is not null)
+                .Cast<EnvironmentCapability>();
+
+            return new EnvironmentCapabilitySet(environmentId, mapped);
+        }
+
+        return EnvironmentCapabilitySet.Empty(environmentId);
+    }
+
+    public static EnvironmentCapabilitySet CreateEnv01Set(Guid environmentId) =>
+        new(
+            environmentId,
+            [
+                new EnvironmentCapability(EnvironmentCapabilityKind.Health, true, "ENV-01 health probe"),
+                new EnvironmentCapability(EnvironmentCapabilityKind.Identity, true, "ENV-01 remote identity"),
+                new EnvironmentCapability(EnvironmentCapabilityKind.CapabilityDiscovery, true, "ENV-01 capability discovery"),
+            ]);
+
+    public static IReadOnlyList<string> LocalCapabilityNames { get; } =
+    [
+        nameof(EnvironmentCapabilityKind.Health),
+        nameof(EnvironmentCapabilityKind.Identity),
+        nameof(EnvironmentCapabilityKind.CapabilityDiscovery),
+    ];
+}

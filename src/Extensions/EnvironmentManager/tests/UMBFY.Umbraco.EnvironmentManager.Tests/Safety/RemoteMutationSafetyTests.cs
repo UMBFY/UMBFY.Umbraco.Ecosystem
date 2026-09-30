@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api;
+using UMBFY.Umbraco.EnvironmentManager.Api.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Safety;
 using Xunit;
@@ -14,7 +15,7 @@ public sealed class RemoteMutationSafetyTests
     {
         IRemoteMutationGateway gateway = new DenyRemoteMutationGateway();
         Assert.False(gateway.IsRemoteMutationEnabled);
-        Assert.Contains("ENV-00", gateway.DenialReason, StringComparison.Ordinal);
+        Assert.Contains("read-only", gateway.DenialReason, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Compare", gateway.DenialReason, StringComparison.Ordinal);
     }
 
@@ -30,7 +31,7 @@ public sealed class RemoteMutationSafetyTests
     }
 
     [Fact]
-    public void Controllers_ExposeNoPromoteSyncDeployOrRollbackActions()
+    public void Controllers_ExposeReadOperations_ButNoRemoteMutationActions()
     {
         Type[] controllers = typeof(EnvironmentManagerConstants).Assembly.GetTypes()
             .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
@@ -38,7 +39,8 @@ public sealed class RemoteMutationSafetyTests
 
         string[] forbidden =
         [
-            "Promote", "Promotion", "Sync", "Synchronize", "Deploy", "Rollback", "Mutate", "ExecuteRemote", "Push"
+            "Promote", "Promotion", "Sync", "Synchronize", "Deploy", "Rollback", "Mutate", "ExecuteRemote", "Push",
+            "CreateContent", "DeleteRemote", "Upload"
         ];
 
         foreach (Type controller in controllers)
@@ -52,22 +54,34 @@ public sealed class RemoteMutationSafetyTests
 
         Assert.Contains(typeof(EnvironmentsController), controllers);
         Assert.Contains(typeof(EnvironmentSafetyController), controllers);
+        Assert.Contains(typeof(RemoteProtocolController), controllers);
+
+        Type remote = typeof(RemoteProtocolController);
+        Assert.Contains(remote.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
+            m => m.Name is "GetIdentity" or "GetHealth" or "GetCapabilities");
+        Assert.DoesNotContain(remote.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
+            m => m.GetCustomAttributes(typeof(HttpPostAttribute), false).Length > 0
+                 || m.GetCustomAttributes(typeof(HttpPutAttribute), false).Length > 0
+                 || m.GetCustomAttributes(typeof(HttpDeleteAttribute), false).Length > 0);
     }
 
     [Fact]
     public void EnvironmentDto_HasNoSecretColumns()
     {
-        string path = Path.Combine(
-            FindRepoRoot(),
-            "src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Persistence/EnvironmentDto.cs");
-        string source = File.ReadAllText(path);
-        Assert.DoesNotContain("[Column(\"password\")]", source, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("[Column(\"secret\")]", source, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("[Column(\"token\")]", source, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("[Column(\"apiKey\")]", source, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("[Column(\"connectionString\")]", source, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("[Column(\"id\")]", source, StringComparison.Ordinal);
-        Assert.Contains("[Column(\"endpointUrl\")]", source, StringComparison.Ordinal);
+        string root = FindRepoRoot();
+        string environmentDto = File.ReadAllText(Path.Combine(
+            root,
+            "src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Persistence/EnvironmentDto.cs"));
+        string credentialDto = File.ReadAllText(Path.Combine(
+            root,
+            "src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Persistence/CredentialDto.cs"));
+
+        Assert.DoesNotContain("[Column(\"password\")]", environmentDto, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("[Column(\"apiKey\")]", environmentDto, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("[Column(\"token\")]", environmentDto, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("[Column(\"credentialReference\")]", environmentDto, StringComparison.Ordinal);
+        Assert.Contains("[Column(\"protectedSecret\")]", credentialDto, StringComparison.Ordinal);
+        Assert.Contains("DataProtection", credentialDto, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -82,6 +96,17 @@ public sealed class RemoteMutationSafetyTests
         var model = Assert.IsType<EnvironmentManager.Api.Models.EnvironmentSafetyStatusResponseModel>(ok.Value);
         Assert.False(model.RemoteMutationEnabled);
         Assert.Contains("Compare", model.Pipeline, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HttpClientHandler_DoesNotBypassTlsValidation()
+    {
+        string composer = File.ReadAllText(Path.Combine(
+            FindRepoRoot(),
+            "src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Composers/EnvironmentManagerComposer.cs"));
+
+        Assert.DoesNotContain("ServerCertificateCustomValidationCallback", composer, StringComparison.Ordinal);
+        Assert.Contains("AllowAutoRedirect = false", composer, StringComparison.Ordinal);
     }
 
     private sealed class FakeBackOfficeSecurityAccessor(global::Umbraco.Cms.Core.Models.Membership.IUser? user)

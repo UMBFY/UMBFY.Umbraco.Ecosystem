@@ -1,6 +1,6 @@
 # UMBFY Environment Manager
 
-Foundation package for comparing, planning, approving, promoting, verifying, and rolling back Umbraco environments.
+Package for comparing, planning, approving, promoting, verifying, and rolling back Umbraco environments.
 
 Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · License: MIT
 
@@ -22,19 +22,19 @@ dotnet add package UMBFY.Umbraco.EnvironmentManager
 
 Consumers do not need Node.js.
 
-## ENV-00 capabilities
+## Current phase: ENV-01
 
-ENV-00 is foundation only:
+ENV-01 adds secure **read-only** connectivity on top of the ENV-00 foundation:
 
-- Local environment registry (stable identity, type, endpoint metadata)
-- Snapshot and comparison domain models
-- Package-owned persistence for environment metadata
-- Management API for listing/registering local metadata
-- Backoffice section foundation (Overview, Environments, Compare, Deployments, History, Settings)
-- Deny-by-default remote mutation safety gate
-- Local Hub package discovery registration (no Hub server required)
+- Register / update / delete local environment registrations
+- Configure API-key authentication with DataProtection-protected secrets
+- Test connection, verify remote identity, discover capabilities, evaluate health
+- Read-only remote protocol API (`/umbraco/umbfy/environment-manager/v1/*`)
+- Backoffice Environments management UI
 
-**ENV-00 does not perform environment promotion, synchronization, or remote environment mutation.**
+**ENV-01 remote communication is read-only. Environment Manager cannot modify a remote Umbraco environment in this phase.**
+
+See `docs/ENV-01.md` for connection, identity, SSRF, and TLS details.
 
 ## Safety model
 
@@ -52,13 +52,18 @@ There is no shortcut from Compare to mutating Production. Production is an expli
 {
   "UMBFY": {
     "EnvironmentManager": {
-      "Enabled": true
+      "Enabled": true,
+      "LocalIdentity": "ENV-LOCAL-001",
+      "LocalEnvironmentType": "Local",
+      "RemoteApiKey": "<user-secrets or environment variable>",
+      "AllowHttpForLocalhost": true,
+      "ConnectionTimeoutSeconds": 15
     }
   }
 }
 ```
 
-Do not store credentials, API keys, tokens, or connection secrets in Environment Manager configuration or persistence during ENV-00.
+Outbound API keys for registered environments are stored as DataProtection payloads, never as plaintext columns. Incoming `RemoteApiKey` belongs in configuration / user-secrets / environment variables.
 
 ## Identity
 
@@ -69,17 +74,18 @@ Do not store credentials, API keys, tokens, or connection secrets in Environment
 | Alias prefix | `UMBFY.EnvironmentManager.` |
 | App_Plugins | `/App_Plugins/UMBFY.EnvironmentManager/` |
 | Options section | `UMBFY:EnvironmentManager` |
+| Protocol version | `1` |
 
 ## Licensing
 
-Environment Manager is prepared to use the shared UMBFY licensing system in a later packaging phase. ENV-00 does not require the customer portal, Hub server, or a live licensing server.
+Environment Manager is prepared to use the shared UMBFY licensing system in a later packaging phase. ENV-01 does not require the customer portal, Hub server, or a live licensing server.
 
 ## Roadmap
 
 | Phase | Focus |
 | --- | --- |
-| ENV-00 | Foundation (this package baseline) |
-| ENV-01 | Registration, secure connectivity & health |
+| ENV-00 | Foundation |
+| ENV-01 | Registration, secure connectivity & health (current) |
 | ENV-02 | Snapshots |
 | ENV-03 | Comparison |
 | ENV-04 | Drift |
