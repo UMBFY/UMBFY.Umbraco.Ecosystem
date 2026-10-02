@@ -1,5 +1,7 @@
+using NPoco;
 using Umbraco.Cms.Core.Packaging;
 using Umbraco.Cms.Infrastructure.Migrations;
+using Umbraco.Cms.Infrastructure.Persistence.DatabaseAnnotations;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Persistence;
 
@@ -13,10 +15,12 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
     protected override void DefinePlan()
     {
         From(string.Empty)
-            .To<CreateEnvironmentManagerTables>("environment-manager-registry-v1");
+            .To<CreateEnvironmentManagerTables>("environment-manager-registry-v1")
+            .To<AddEnvironmentConnectionState>("environment-manager-connectivity-v2");
     }
 }
 
+/// <summary>ENV-00 baseline table. Kept as a frozen shape for deterministic upgrades.</summary>
 public sealed class CreateEnvironmentManagerTables : AsyncMigrationBase
 {
     public CreateEnvironmentManagerTables(IMigrationContext context)
@@ -28,9 +32,135 @@ public sealed class CreateEnvironmentManagerTables : AsyncMigrationBase
     {
         if (!TableExists(EnvironmentManagerConstants.EnvironmentsTableName))
         {
-            Create.Table<EnvironmentDto>().Do();
+            Create.Table<EnvironmentDtoV1>().Do();
         }
 
         return Task.CompletedTask;
     }
+}
+
+/// <summary>
+/// ENV-01: connection metadata columns + protected credentials table.
+/// Uses dialect-safe ADD COLUMN SQL because Umbraco's Alter.Table fluent API is unsupported on SQLite.
+/// </summary>
+public sealed class AddEnvironmentConnectionState : AsyncMigrationBase
+{
+    public AddEnvironmentConnectionState(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string table = EnvironmentManagerConstants.EnvironmentsTableName;
+
+        AddIntegerColumn(table, "authenticationType", defaultValue: 0, nullable: false);
+        AddStringColumn(table, "credentialReference", 128, nullable: true);
+        AddStringColumn(table, "expectedRemoteIdentity", 128, nullable: true);
+        AddStringColumn(table, "verifiedRemoteIdentity", 128, nullable: true);
+        AddIntegerColumn(table, "connectionStatus", defaultValue: 1, nullable: false); // NotConfigured
+        AddDateColumn(table, "lastCheckedUtc", nullable: true);
+        AddDateColumn(table, "lastSuccessfulConnectionUtc", nullable: true);
+        AddStringColumn(table, "detectedUmbracoVersion", 64, nullable: true);
+        AddStringColumn(table, "detectedPackageVersion", 64, nullable: true);
+        AddIntegerColumn(table, "detectedProtocolVersion", defaultValue: null, nullable: true);
+        AddIntegerColumn(table, "lastHealthState", defaultValue: null, nullable: true);
+        AddStringColumn(table, "lastStatusDetail", 1000, nullable: true);
+        AddStringColumn(table, "discoveredCapabilities", 2000, nullable: true);
+
+        if (!TableExists(EnvironmentManagerConstants.CredentialsTableName))
+        {
+            Create.Table<CredentialDto>().Do();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void AddIntegerColumn(string table, string column, int? defaultValue, bool nullable)
+    {
+        if (ColumnExists(table, column))
+        {
+            return;
+        }
+
+        bool sqlite = Database.DatabaseType == DatabaseType.SQLite;
+        string type = sqlite ? "INTEGER" : "INT";
+        string nullSql = nullable ? "NULL" : "NOT NULL";
+        string defaultSql = defaultValue is null ? string.Empty : $" DEFAULT {defaultValue.Value}";
+        Database.Execute($"ALTER TABLE {table} ADD COLUMN {Quote(column)} {type} {nullSql}{defaultSql}");
+    }
+
+    private void AddStringColumn(string table, string column, int length, bool nullable)
+    {
+        if (ColumnExists(table, column))
+        {
+            return;
+        }
+
+        bool sqlite = Database.DatabaseType == DatabaseType.SQLite;
+        string type = sqlite ? "TEXT" : $"NVARCHAR({length})";
+        string nullSql = nullable ? "NULL" : "NOT NULL";
+        Database.Execute($"ALTER TABLE {table} ADD COLUMN {Quote(column)} {type} {nullSql}");
+    }
+
+    private void AddDateColumn(string table, string column, bool nullable)
+    {
+        if (ColumnExists(table, column))
+        {
+            return;
+        }
+
+        bool sqlite = Database.DatabaseType == DatabaseType.SQLite;
+        string type = sqlite ? "TEXT" : "DATETIME";
+        string nullSql = nullable ? "NULL" : "NOT NULL";
+        Database.Execute($"ALTER TABLE {table} ADD COLUMN {Quote(column)} {type} {nullSql}");
+    }
+
+    private string Quote(string identifier) =>
+        Database.DatabaseType == DatabaseType.SQLite
+            ? $"\"{identifier}\""
+            : $"[{identifier}]";
+}
+
+/// <summary>Frozen ENV-00 table shape used only by migration v1.</summary>
+[TableName(EnvironmentManagerConstants.EnvironmentsTableName)]
+[PrimaryKey("id", AutoIncrement = false)]
+[ExplicitColumns]
+public sealed class EnvironmentDtoV1
+{
+    [Column("id")]
+    [PrimaryKeyColumn(AutoIncrement = false, Name = "PK_umbfyEnvironmentManagerEnvironments")]
+    public Guid Id { get; set; }
+
+    [Column("name")]
+    [Length(255)]
+    [Index(IndexTypes.UniqueNonClustered, Name = "IX_umbfyEnvironmentManagerEnvironments_name", ForColumns = "name")]
+    public string Name { get; set; } = string.Empty;
+
+    [Column("environmentType")]
+    public int EnvironmentType { get; set; }
+
+    [Column("endpointUrl")]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    [Length(2000)]
+    public string? EndpointUrl { get; set; }
+
+    [Column("isEnabled")]
+    public bool IsEnabled { get; set; }
+
+    [Column("createdUtc")]
+    public DateTime CreatedUtc { get; set; }
+
+    [Column("updatedUtc")]
+    public DateTime UpdatedUtc { get; set; }
+
+    [Column("createdBy")]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    [Length(255)]
+    public string? CreatedBy { get; set; }
+
+    [Column("updatedBy")]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    [Length(255)]
+    public string? UpdatedBy { get; set; }
 }

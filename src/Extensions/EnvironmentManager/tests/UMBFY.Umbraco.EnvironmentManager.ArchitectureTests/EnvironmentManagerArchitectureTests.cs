@@ -18,10 +18,24 @@ public sealed class EnvironmentManagerArchitectureTests
             .HaveDependencyOnAny(
                 "UMBFY.Umbraco.EnvironmentManager.Api",
                 "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "UMBFY.Umbraco.EnvironmentManager.Remote",
                 "Microsoft.AspNetCore.Mvc",
                 "Umbraco.Cms.Api.Management",
                 "UMBFY.Umbraco.Web",
                 "UMBFY.Umbraco.Core")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Domain_MustNotDependOnSystemNetHttp()
+    {
+        TestResult result = Types.InAssembly(typeof(ManagedEnvironment).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain")
+            .ShouldNot()
+            .HaveDependencyOn("System.Net.Http")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
@@ -65,6 +79,21 @@ public sealed class EnvironmentManagerArchitectureTests
             .HaveDependencyOnAny("UMBFY.Umbraco.EnvironmentManager.Api", "Microsoft.AspNetCore.Mvc")
             .GetResult();
 
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Controllers_MustNotOwnHttpClientTransportTypes()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Api")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Remote")
+            .GetResult();
+
+        // Controllers may reference Remote only for exception types if needed; prefer none.
+        // RemoteProtocolController is in Api.Remote and must not use HttpRemoteEnvironmentClient.
         Assert.True(result.IsSuccessful, Format(result));
     }
 

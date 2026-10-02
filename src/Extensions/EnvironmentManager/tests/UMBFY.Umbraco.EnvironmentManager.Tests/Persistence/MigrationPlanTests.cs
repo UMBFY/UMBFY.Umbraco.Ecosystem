@@ -1,0 +1,46 @@
+using UMBFY.Umbraco.EnvironmentManager.Persistence;
+using Xunit;
+
+namespace UMBFY.Umbraco.EnvironmentManager.Tests.Persistence;
+
+public sealed class MigrationPlanTests
+{
+    [Fact]
+    public void MigrationPlan_IncludesEnv00AndEnv01Steps()
+    {
+        string path = Path.Combine(
+            FindRepoRoot(),
+            "src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Persistence/EnvironmentManagerPackageMigrationPlan.cs");
+        string source = File.ReadAllText(path);
+
+        Assert.Contains("environment-manager-registry-v1", source, StringComparison.Ordinal);
+        Assert.Contains("environment-manager-connectivity-v2", source, StringComparison.Ordinal);
+        Assert.Contains("AddEnvironmentConnectionState", source, StringComparison.Ordinal);
+        Assert.Contains("EnvironmentDtoV1", source, StringComparison.Ordinal);
+        Assert.Contains("CredentialsTableName", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PackageMigrationPlan_IsConstructable()
+    {
+        var plan = new EnvironmentManagerPackageMigrationPlan();
+        Assert.False(string.IsNullOrWhiteSpace(plan.PackageName));
+        Assert.Contains("Environment Manager", plan.PackageName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FindRepoRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "UMBFY.Umbraco.Ecosystem.sln")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate repository root.");
+    }
+}

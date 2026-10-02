@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 using Umbraco.Cms.Api.Management.Controllers;
@@ -11,8 +12,8 @@ using Umbraco.Cms.Core.Security;
 namespace UMBFY.Umbraco.EnvironmentManager.Api;
 
 /// <summary>
-/// ENV-00 Management API for local environment metadata only.
-/// Does not establish remote connectivity or mutation capabilities.
+/// ENV-01 Management API for local environment registration and read-only connection probes.
+/// Does not establish remote mutation capabilities.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -21,13 +22,19 @@ namespace UMBFY.Umbraco.EnvironmentManager.Api;
 public sealed class EnvironmentsController : ManagementApiControllerBase
 {
     private readonly EnvironmentRegistryService _environments;
+    private readonly EnvironmentConnectionService _connections;
+    private readonly EnvironmentCapabilityCatalog _capabilities;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public EnvironmentsController(
         EnvironmentRegistryService environments,
+        EnvironmentConnectionService connections,
+        EnvironmentCapabilityCatalog capabilities,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _environments = environments;
+        _connections = connections;
+        _capabilities = capabilities;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -71,9 +78,6 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
         return environment is null ? NotFound() : Ok(EnvironmentMapper.Map(environment));
     }
 
-    /// <summary>
-    /// Registers local environment metadata only. Does not connect to or mutate a remote environment.
-    /// </summary>
     [HttpPost]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(EnvironmentResponseModel), StatusCodes.Status201Created)]
@@ -84,41 +88,29 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
         [FromBody] RegisterEnvironmentRequestModel request,
         CancellationToken cancellationToken = default)
     {
-        var user = _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser;
+        var user = CurrentUser();
         if (user is null)
         {
             return Unauthorized();
         }
 
-        if (request is null || string.IsNullOrWhiteSpace(request.Name))
+        if (!TryCreateRegistrationRequest(request, out EnvironmentRegistrationRequest? domainRequest, out IActionResult? error)
+            || domainRequest is null)
         {
-            return BadRequest();
-        }
-
-        if (!Enum.TryParse<EnvironmentType>(request.Type, ignoreCase: true, out var type))
-        {
-            return BadRequest();
-        }
-
-        Uri? endpoint = null;
-        if (!string.IsNullOrWhiteSpace(request.Endpoint))
-        {
-            if (!Uri.TryCreate(request.Endpoint, UriKind.Absolute, out endpoint)
-                || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
-            {
-                return BadRequest();
-            }
+            return error ?? BadRequest();
         }
 
         try
         {
-            var created = await _environments.RegisterLocalAsync(
-                    new EnvironmentRegistrationRequest(request.Name.Trim(), type, endpoint, request.IsEnabled, request.Id),
-                    actor: user.Name,
-                    cancellationToken)
+            var created = await _environments
+                .RegisterAsync(domainRequest, actor: user.Name, cancellationToken)
                 .ConfigureAwait(false);
 
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, EnvironmentMapper.Map(created));
+        }
+        catch (ArgumentException)
+        {
+            return BadRequest();
         }
         catch (InvalidOperationException)
         {
@@ -126,6 +118,189 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
         }
     }
 
-    private bool IsAuthorized() =>
-        _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser is not null;
+    [HttpPut("{id:guid}")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(EnvironmentResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(
+        Guid id,
+        [FromBody] RegisterEnvironmentRequestModel request,
+        CancellationToken cancellationToken = default)
+    {
+        var user = CurrentUser();
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        if (id == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        if (!TryCreateRegistrationRequest(request, out EnvironmentRegistrationRequest? domainRequest, out IActionResult? error, id)
+            || domainRequest is null)
+        {
+            return error ?? BadRequest();
+        }
+
+        try
+        {
+            var updated = await _environments
+                .UpdateAsync(id, domainRequest, actor: user.Name, cancellationToken)
+                .ConfigureAwait(false);
+            return updated is null ? NotFound() : Ok(EnvironmentMapper.Map(updated));
+        }
+        catch (ArgumentException)
+        {
+            return BadRequest();
+        }
+        catch (InvalidOperationException)
+        {
+            return Conflict();
+        }
+    }
+
+    /// <summary>Removes the local registration only. Does not contact or modify the remote environment.</summary>
+    [HttpDelete("{id:guid}")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (id == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        bool deleted = await _environments.DeleteLocalRegistrationAsync(id, cancellationToken).ConfigureAwait(false);
+        return deleted ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id:guid}/test-connection")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(ConnectionProbeResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> TestConnection(Guid id, CancellationToken cancellationToken = default)
+    {
+        var user = CurrentUser();
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        if (await _environments.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return NotFound();
+        }
+
+        ConnectionProbeResult probe = await _connections
+            .TestConnectionAsync(id, actor: user.Name, cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(EnvironmentMapper.Map(probe));
+    }
+
+    [HttpGet("{id:guid}/health")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(ConnectionProbeResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetHealth(Guid id, CancellationToken cancellationToken = default)
+    {
+        // Health refresh performs the same read-only probe as test-connection.
+        return await TestConnection(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    [HttpGet("{id:guid}/capabilities")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(EnvironmentCapabilitiesResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCapabilities(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (await _environments.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return NotFound();
+        }
+
+        var set = await _capabilities.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return Ok(new EnvironmentCapabilitiesResponseModel
+        {
+            EnvironmentId = id,
+            Capabilities = set.Capabilities
+                .Where(c => c.IsAvailable)
+                .Select(c => c.Kind.ToString())
+                .ToArray(),
+        });
+    }
+
+    private bool IsAuthorized() => CurrentUser() is not null;
+
+    private global::Umbraco.Cms.Core.Models.Membership.IUser? CurrentUser() =>
+        _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser;
+
+    private static bool TryCreateRegistrationRequest(
+        RegisterEnvironmentRequestModel? request,
+        out EnvironmentRegistrationRequest? domainRequest,
+        out IActionResult? error,
+        Guid? forceId = null)
+    {
+        domainRequest = null;
+        error = null;
+
+        if (request is null || string.IsNullOrWhiteSpace(request.Name))
+        {
+            error = new BadRequestResult();
+            return false;
+        }
+
+        if (!Enum.TryParse<EnvironmentType>(request.Type, ignoreCase: true, out var type))
+        {
+            error = new BadRequestResult();
+            return false;
+        }
+
+        if (!Enum.TryParse<AuthenticationType>(request.AuthenticationType, ignoreCase: true, out var authType))
+        {
+            error = new BadRequestResult();
+            return false;
+        }
+
+        Uri? endpoint = null;
+        if (!string.IsNullOrWhiteSpace(request.Endpoint))
+        {
+            if (!Uri.TryCreate(request.Endpoint, UriKind.Absolute, out endpoint))
+            {
+                error = new BadRequestResult();
+                return false;
+            }
+        }
+
+        domainRequest = new EnvironmentRegistrationRequest(
+            request.Name.Trim(),
+            type,
+            endpoint,
+            request.IsEnabled,
+            forceId ?? request.Id,
+            authType,
+            request.ExpectedRemoteIdentity,
+            request.ApiKey);
+
+        return true;
+    }
 }

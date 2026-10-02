@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace UMBFY.Umbraco.EnvironmentManager.Configuration;
 
 public sealed class EnvironmentManagerOptions
@@ -6,4 +8,30 @@ public sealed class EnvironmentManagerOptions
 
     /// <summary>Master switch for Environment Manager features.</summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Stable logical identity advertised by this installation to remote Environment Manager peers.
+    /// Not derived from the site URL.
+    /// </summary>
+    [MaxLength(128)]
+    public string LocalIdentity { get; set; } = "ENV-LOCAL";
+
+    /// <summary>Configured environment type for this installation (explicit; never inferred from URL).</summary>
+    public string LocalEnvironmentType { get; set; } = "Local";
+
+    /// <summary>
+    /// Incoming API key accepted by the read-only remote protocol API.
+    /// Supply via configuration / user-secrets / environment variables — never store in package tables as plaintext.
+    /// </summary>
+    public string? RemoteApiKey { get; set; }
+
+    /// <summary>When true, localhost HTTP endpoints are permitted for development only.</summary>
+    public bool AllowHttpForLocalhost { get; set; } = true;
+
+    /// <summary>Outbound connection timeout in seconds (bounded).</summary>
+    [Range(1, 60)]
+    public int ConnectionTimeoutSeconds { get; set; } = 15;
+
+    /// <summary>When true, remote protocol GET endpoints accept requests without an API key (development only).</summary>
+    public bool AllowUnauthenticatedRemoteReads { get; set; }
 }

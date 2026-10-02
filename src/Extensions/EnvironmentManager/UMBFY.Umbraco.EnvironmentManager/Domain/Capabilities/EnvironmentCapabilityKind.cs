@@ -1,9 +1,6 @@
 namespace UMBFY.Umbraco.EnvironmentManager.Domain.Capabilities;
 
-/// <summary>
-/// Capability kinds discoverable for a registered environment. ENV-00 only defines the
-/// model; actual discovery belongs to ENV-01.
-/// </summary>
+/// <summary>Capability kinds discoverable for a registered environment.</summary>
 public enum EnvironmentCapabilityKind
 {
     Health = 0,
@@ -13,4 +10,6 @@ public enum EnvironmentCapabilityKind
     ContentInspection = 4,
     Promotion = 5,
     Verification = 6,
+    Identity = 7,
+    CapabilityDiscovery = 8,
 }

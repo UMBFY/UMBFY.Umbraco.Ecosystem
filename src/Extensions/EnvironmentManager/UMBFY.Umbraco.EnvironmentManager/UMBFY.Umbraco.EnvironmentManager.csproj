@@ -5,16 +5,16 @@
     <RootNamespace>UMBFY.Umbraco.EnvironmentManager</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.EnvironmentManager</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.1.0</Version>
-    <AssemblyVersion>0.1.0.0</AssemblyVersion>
-    <FileVersion>0.1.0.0</FileVersion>
+    <Version>0.2.0</Version>
+    <AssemblyVersion>0.2.0.0</AssemblyVersion>
+    <FileVersion>0.2.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
     <Authors>krishparmar;UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.EnvironmentManager</PackageId>
     <Title>UMBFY Environment Manager</Title>
-    <Description>UMBFY Environment Manager foundation for comparing, planning, approving, promoting, verifying, and rolling back Umbraco environments. ENV-00 establishes domain, persistence, Management API, and backoffice foundations without remote mutation.</Description>
+    <Description>UMBFY Environment Manager for comparing, planning, approving, promoting, verifying, and rolling back Umbraco environments. ENV-01 adds secure read-only connectivity, remote identity, health, and capability discovery without remote mutation.</Description>
     <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;environment-manager;environments;comparison;promotion;umbraco-v17;umbraco-v18</PackageTags>
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/EnvironmentManager</PackageProjectUrl>
     <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
