@@ -16,7 +16,8 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
     {
         From(string.Empty)
             .To<CreateEnvironmentManagerTables>("environment-manager-registry-v1")
-            .To<AddEnvironmentConnectionState>("environment-manager-connectivity-v2");
+            .To<AddEnvironmentConnectionState>("environment-manager-connectivity-v2")
+            .To<CreateEnvironmentManagerSnapshotTables>("environment-manager-snapshots-v3");
     }
 }
 
@@ -120,6 +121,30 @@ public sealed class AddEnvironmentConnectionState : AsyncMigrationBase
         Database.DatabaseType == DatabaseType.SQLite
             ? $"\"{identifier}\""
             : $"[{identifier}]";
+}
+
+/// <summary>ENV-02: snapshot metadata + items tables for historical deterministic snapshots.</summary>
+public sealed class CreateEnvironmentManagerSnapshotTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerSnapshotTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.SnapshotsTableName))
+        {
+            Create.Table<SnapshotDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.SnapshotItemsTableName))
+        {
+            Create.Table<SnapshotItemDto>().Do();
+        }
+
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Frozen ENV-00 table shape used only by migration v1.</summary>

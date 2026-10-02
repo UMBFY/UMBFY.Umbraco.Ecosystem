@@ -170,6 +170,108 @@ export function testConnection(
   );
 }
 
+export type SnapshotSummaryDto = {
+  snapshotId: string;
+  environmentId: string;
+  capturedUtc: string;
+  status: string;
+  schemaVersion: string;
+  stateFingerprint: string;
+  itemCount: number;
+  umbracoVersion?: string | null;
+  packageVersion?: string | null;
+  remoteEnvironmentIdentity?: string | null;
+  errorCode?: string | null;
+};
+
+export type SnapshotListDto = {
+  environmentId: string;
+  items: SnapshotSummaryDto[];
+  total: number;
+  skip: number;
+  take: number;
+};
+
+export type SnapshotItemDto = {
+  kind: string;
+  stableKey: string;
+  displayName: string;
+  fingerprint: string;
+  parentIdentity?: string | null;
+  logicalAlias?: string | null;
+  canonicalData?: string | null;
+};
+
+export type SnapshotDetailDto = SnapshotSummaryDto & {
+  errorMessage?: string | null;
+  collectorDurationsMs: Record<string, number>;
+  items: SnapshotItemDto[];
+};
+
+export function captureSnapshot(
+  getConfig: () => Promise<OpenApiConfig>,
+  environmentId: string,
+  signal?: AbortSignal,
+): Promise<SnapshotDetailDto> {
+  return requestJson<SnapshotDetailDto>(
+    getConfig,
+    `${apiRoot}/environments/${environmentId}/snapshots`,
+    { method: "POST" },
+    signal,
+  );
+}
+
+export function fetchLatestSnapshot(
+  getConfig: () => Promise<OpenApiConfig>,
+  environmentId: string,
+  signal?: AbortSignal,
+): Promise<SnapshotDetailDto> {
+  return requestJson<SnapshotDetailDto>(
+    getConfig,
+    `${apiRoot}/environments/${environmentId}/snapshots/latest`,
+    undefined,
+    signal,
+  );
+}
+
+export function fetchSnapshotHistory(
+  getConfig: () => Promise<OpenApiConfig>,
+  environmentId: string,
+  skip = 0,
+  take = 20,
+  signal?: AbortSignal,
+): Promise<SnapshotListDto> {
+  return requestJson<SnapshotListDto>(
+    getConfig,
+    `${apiRoot}/environments/${environmentId}/snapshots?skip=${skip}&take=${take}`,
+    undefined,
+    signal,
+  );
+}
+
+export function fetchSnapshotDetail(
+  getConfig: () => Promise<OpenApiConfig>,
+  environmentId: string,
+  snapshotId: string,
+  includeCanonicalData = false,
+  signal?: AbortSignal,
+): Promise<SnapshotDetailDto> {
+  const query = includeCanonicalData ? "?includeCanonicalData=true" : "";
+  return requestJson<SnapshotDetailDto>(
+    getConfig,
+    `${apiRoot}/environments/${environmentId}/snapshots/${snapshotId}${query}`,
+    undefined,
+    signal,
+  );
+}
+
+export function abbreviateFingerprint(fingerprint: string, length = 8): string {
+  if (!fingerprint) {
+    return "—";
+  }
+  return fingerprint.length <= length ? fingerprint : `${fingerprint.slice(0, length)}…`;
+}
+
 export function describeConnectionStatus(status: string): string {
   switch (status) {
     case "Healthy":

@@ -8,6 +8,7 @@ using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.Shared;
 
@@ -81,6 +82,63 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
         return new RemoteCapabilitiesResponse(
             dto.ProtocolVersion,
             dto.Capabilities ?? Array.Empty<string>());
+    }
+
+    public async Task<EnvironmentSnapshot> GetSnapshotAsync(
+        RemoteConnectionRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        // Snapshots can be larger — still bounded by HTTP client timeout.
+        RemoteSnapshotDto dto = await GetAsync<RemoteSnapshotDto>(request, "snapshot", cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!SnapshotSchemaVersion.IsCompatible(dto.SchemaVersion))
+        {
+            throw new RemoteEnvironmentClientException(
+                ConnectionStatus.Incompatible,
+                $"Unsupported snapshot schema version '{dto.SchemaVersion}'.");
+        }
+
+        var items = (dto.Items ?? Array.Empty<RemoteSnapshotItemDto>())
+            .Select(i =>
+            {
+                if (!Enum.TryParse<SnapshotItemKind>(i.Kind, ignoreCase: true, out SnapshotItemKind kind))
+                {
+                    throw new RemoteEnvironmentClientException(
+                        ConnectionStatus.Unavailable,
+                        $"Remote snapshot contained unknown item kind '{i.Kind}'.");
+                }
+
+                return new SnapshotItem(
+                    kind,
+                    i.StableKey ?? string.Empty,
+                    i.DisplayName ?? i.StableKey ?? kind.ToString(),
+                    i.Fingerprint ?? string.Empty,
+                    i.Attributes,
+                    i.ParentIdentity,
+                    i.CanonicalData,
+                    i.LogicalAlias);
+            })
+            .ToArray();
+
+        if (!Enum.TryParse<SnapshotCaptureStatus>(dto.Status, ignoreCase: true, out SnapshotCaptureStatus status))
+        {
+            status = SnapshotCaptureStatus.Completed;
+        }
+
+        return new EnvironmentSnapshot(
+            dto.SnapshotId == Guid.Empty ? Guid.NewGuid() : dto.SnapshotId,
+            dto.EnvironmentId == Guid.Empty ? Guid.NewGuid() : dto.EnvironmentId,
+            dto.CapturedUtc == default ? DateTimeOffset.UtcNow : dto.CapturedUtc,
+            dto.SchemaVersion ?? SnapshotSchemaVersion.CurrentLabel,
+            items,
+            status,
+            dto.RemoteEnvironmentIdentity,
+            dto.UmbracoVersion,
+            dto.PackageVersion,
+            dto.StateFingerprint,
+            dto.ErrorCode,
+            dto.ErrorMessage);
     }
 
     private async Task<T> GetAsync<T>(
@@ -230,6 +288,52 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
         public int ProtocolVersion { get; set; }
 
         public string[]? Capabilities { get; set; }
+    }
+
+    private sealed class RemoteSnapshotDto
+    {
+        public Guid SnapshotId { get; set; }
+
+        public Guid EnvironmentId { get; set; }
+
+        public DateTimeOffset CapturedUtc { get; set; }
+
+        public string? SchemaVersion { get; set; }
+
+        public string? Status { get; set; }
+
+        public string? RemoteEnvironmentIdentity { get; set; }
+
+        public string? UmbracoVersion { get; set; }
+
+        public string? PackageVersion { get; set; }
+
+        public string? StateFingerprint { get; set; }
+
+        public string? ErrorCode { get; set; }
+
+        public string? ErrorMessage { get; set; }
+
+        public RemoteSnapshotItemDto[]? Items { get; set; }
+    }
+
+    private sealed class RemoteSnapshotItemDto
+    {
+        public string? Kind { get; set; }
+
+        public string? StableKey { get; set; }
+
+        public string? DisplayName { get; set; }
+
+        public string? Fingerprint { get; set; }
+
+        public string? ParentIdentity { get; set; }
+
+        public string? CanonicalData { get; set; }
+
+        public string? LogicalAlias { get; set; }
+
+        public Dictionary<string, string>? Attributes { get; set; }
     }
 }
 

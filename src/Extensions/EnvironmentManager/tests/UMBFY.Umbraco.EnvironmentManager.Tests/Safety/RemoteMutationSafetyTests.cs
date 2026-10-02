@@ -58,7 +58,7 @@ public sealed class RemoteMutationSafetyTests
 
         Type remote = typeof(RemoteProtocolController);
         Assert.Contains(remote.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
-            m => m.Name is "GetIdentity" or "GetHealth" or "GetCapabilities");
+            m => m.Name is "GetIdentity" or "GetHealth" or "GetCapabilities" or "GetSnapshot");
         Assert.DoesNotContain(remote.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
             m => m.GetCustomAttributes(typeof(HttpPostAttribute), false).Length > 0
                  || m.GetCustomAttributes(typeof(HttpPutAttribute), false).Length > 0

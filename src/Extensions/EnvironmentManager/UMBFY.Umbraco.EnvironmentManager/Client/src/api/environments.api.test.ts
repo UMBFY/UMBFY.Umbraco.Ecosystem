@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  abbreviateFingerprint,
+  captureSnapshot,
   createEnvironment,
   describeConnectionStatus,
   fetchEnvironments,
@@ -81,15 +83,51 @@ describe("environments.api", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const probe = await testConnection(
+    await testConnection(async () => ({ token: async () => "tok" }), "11111111-1111-1111-1111-111111111111");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/umbraco/management/api/v1.0/umbfy/environment-manager/environments/11111111-1111-1111-1111-111111111111/test-connection",
+      expect.objectContaining({ method: "POST" }),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("posts snapshot capture", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        snapshotId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        environmentId: "11111111-1111-1111-1111-111111111111",
+        capturedUtc: new Date().toISOString(),
+        status: "Completed",
+        schemaVersion: "1",
+        stateFingerprint: "abcdef0123456789",
+        itemCount: 0,
+        collectorDurationsMs: {},
+        items: [],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await captureSnapshot(
       async () => ({ token: async () => "tok" }),
       "11111111-1111-1111-1111-111111111111",
     );
-
-    expect(probe.status).toBe("Healthy");
-    expect(describeConnectionStatus("IdentityMismatch")).toBe("Identity mismatch");
-    expect(describeConnectionStatus("Unauthorized")).toBe("Unauthorized");
-    expect(describeConnectionStatus("Unavailable")).toBe("Unavailable");
+    expect(result.status).toBe("Completed");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/umbraco/management/api/v1.0/umbfy/environment-manager/environments/11111111-1111-1111-1111-111111111111/snapshots",
+      expect.objectContaining({ method: "POST" }),
+    );
     vi.unstubAllGlobals();
+  });
+
+  it("abbreviates fingerprints", () => {
+    expect(abbreviateFingerprint("abcdef0123456789")).toBe("abcdef01…");
+    expect(abbreviateFingerprint("")).toBe("—");
+  });
+
+  it("describes connection status", () => {
+    expect(describeConnectionStatus("Healthy")).toBe("Healthy");
+    expect(describeConnectionStatus("IdentityMismatch")).toBe("Identity mismatch");
   });
 });

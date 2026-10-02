@@ -15,9 +15,12 @@ public sealed class MigrationPlanTests
 
         Assert.Contains("environment-manager-registry-v1", source, StringComparison.Ordinal);
         Assert.Contains("environment-manager-connectivity-v2", source, StringComparison.Ordinal);
+        Assert.Contains("environment-manager-snapshots-v3", source, StringComparison.Ordinal);
         Assert.Contains("AddEnvironmentConnectionState", source, StringComparison.Ordinal);
+        Assert.Contains("CreateEnvironmentManagerSnapshotTables", source, StringComparison.Ordinal);
         Assert.Contains("EnvironmentDtoV1", source, StringComparison.Ordinal);
         Assert.Contains("CredentialsTableName", source, StringComparison.Ordinal);
+        Assert.Contains("SnapshotsTableName", source, StringComparison.Ordinal);
     }
 
     [Fact]

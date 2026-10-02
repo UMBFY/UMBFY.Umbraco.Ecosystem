@@ -34,4 +34,11 @@ public sealed class EnvironmentManagerOptions
 
     /// <summary>When true, remote protocol GET endpoints accept requests without an API key (development only).</summary>
     public bool AllowUnauthenticatedRemoteReads { get; set; }
+
+    /// <summary>
+    /// Maximum successful snapshots retained per environment. 0 disables automatic pruning.
+    /// Latest successful snapshot is always retained.
+    /// </summary>
+    [Range(0, 1000)]
+    public int SnapshotRetentionCount { get; set; } = EnvironmentManagerConstants.DefaultSnapshotRetentionCount;
 }

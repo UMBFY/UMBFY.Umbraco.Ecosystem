@@ -1,6 +1,6 @@
 namespace UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 
-/// <summary>Normalized artifact kinds that future snapshots may contain.</summary>
+/// <summary>Normalized artifact kinds that snapshots may contain.</summary>
 public enum SnapshotItemKind
 {
     DocumentType = 0,
