@@ -3,8 +3,8 @@ using UMBFY.Umbraco.Shared;
 namespace UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 
 /// <summary>
-/// Point-in-time normalized representation of an environment. ENV-00 defines the model only;
-/// collection engines belong to later phases.
+/// Point-in-time normalized representation of an environment.
+/// Capture timestamps and snapshot IDs must not contaminate <see cref="StateFingerprint"/>.
 /// </summary>
 public sealed class EnvironmentSnapshot
 {
@@ -13,7 +13,15 @@ public sealed class EnvironmentSnapshot
         Guid environmentId,
         DateTimeOffset capturedUtc,
         string schemaVersion,
-        IEnumerable<SnapshotItem> items)
+        IEnumerable<SnapshotItem> items,
+        SnapshotCaptureStatus status = SnapshotCaptureStatus.Completed,
+        string? remoteEnvironmentIdentity = null,
+        string? umbracoVersion = null,
+        string? packageVersion = null,
+        string? stateFingerprint = null,
+        string? errorCode = null,
+        string? errorMessage = null,
+        IReadOnlyDictionary<string, long>? collectorDurationsMs = null)
     {
         if (snapshotId == Guid.Empty)
         {
@@ -29,6 +37,18 @@ public sealed class EnvironmentSnapshot
         EnvironmentId = environmentId;
         CapturedUtc = capturedUtc;
         SchemaVersion = Ensure.NotEmpty(schemaVersion, nameof(schemaVersion));
+        Status = status;
+        RemoteEnvironmentIdentity = string.IsNullOrWhiteSpace(remoteEnvironmentIdentity)
+            ? null
+            : remoteEnvironmentIdentity.Trim();
+        UmbracoVersion = string.IsNullOrWhiteSpace(umbracoVersion) ? null : umbracoVersion.Trim();
+        PackageVersion = string.IsNullOrWhiteSpace(packageVersion) ? null : packageVersion.Trim();
+        ErrorCode = string.IsNullOrWhiteSpace(errorCode) ? null : errorCode.Trim();
+        ErrorMessage = string.IsNullOrWhiteSpace(errorMessage) ? null : errorMessage.Trim();
+        CollectorDurationsMs = collectorDurationsMs is null
+            ? new Dictionary<string, long>(StringComparer.Ordinal)
+            : new Dictionary<string, long>(collectorDurationsMs, StringComparer.Ordinal);
+
         Items = (items ?? throw new ArgumentNullException(nameof(items))).ToArray();
 
         var duplicates = Items
@@ -43,6 +63,10 @@ public sealed class EnvironmentSnapshot
                 "Snapshot items must be unique by kind + stable key. Duplicates: " + string.Join(", ", duplicates),
                 nameof(items));
         }
+
+        StateFingerprint = string.IsNullOrWhiteSpace(stateFingerprint)
+            ? SnapshotFingerprint.ComputeSnapshotFingerprint(SchemaVersion, Items)
+            : stateFingerprint.Trim();
     }
 
     public Guid SnapshotId { get; }
@@ -53,5 +77,29 @@ public sealed class EnvironmentSnapshot
 
     public string SchemaVersion { get; }
 
+    public SnapshotCaptureStatus Status { get; }
+
+    public string? RemoteEnvironmentIdentity { get; }
+
+    public string? UmbracoVersion { get; }
+
+    public string? PackageVersion { get; }
+
     public IReadOnlyList<SnapshotItem> Items { get; }
+
+    public int ItemCount => Items.Count;
+
+    /// <summary>
+    /// Deterministic fingerprint of logical environment state.
+    /// Independent of snapshot id and capture timestamps.
+    /// </summary>
+    public string StateFingerprint { get; }
+
+    public string? ErrorCode { get; }
+
+    public string? ErrorMessage { get; }
+
+    public IReadOnlyDictionary<string, long> CollectorDurationsMs { get; }
+
+    public bool IsSuccessful => Status == SnapshotCaptureStatus.Completed;
 }

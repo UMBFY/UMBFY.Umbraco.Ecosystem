@@ -6,6 +6,7 @@ using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.EnvironmentManager.Persistence;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.EnvironmentManager.Services;
@@ -187,7 +188,15 @@ public sealed class EnvironmentsControllerTests
                 DateTimeOffset.UtcNow));
 
         public Task<RemoteCapabilitiesResponse> GetCapabilitiesAsync(RemoteConnectionRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new RemoteCapabilitiesResponse(1, ["Health", "Identity", "CapabilityDiscovery"]));
+            Task.FromResult(new RemoteCapabilitiesResponse(1, ["Health", "Identity", "CapabilityDiscovery", "Snapshot"]));
+
+        public Task<EnvironmentSnapshot> GetSnapshotAsync(RemoteConnectionRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new EnvironmentSnapshot(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                DateTimeOffset.UtcNow,
+                SnapshotSchemaVersion.CurrentLabel,
+                Array.Empty<SnapshotItem>()));
     }
 
     private sealed class FakeBackOfficeSecurityAccessor(IUser? user) : IBackOfficeSecurityAccessor

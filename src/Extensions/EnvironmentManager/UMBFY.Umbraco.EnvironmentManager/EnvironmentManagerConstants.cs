@@ -9,6 +9,8 @@ public static class EnvironmentManagerConstants
     public const string OptionsSectionName = "UMBFY:EnvironmentManager";
     public const string EnvironmentsTableName = "umbfyEnvironmentManagerEnvironments";
     public const string CredentialsTableName = "umbfyEnvironmentManagerCredentials";
+    public const string SnapshotsTableName = "umbfyEnvironmentManagerSnapshots";
+    public const string SnapshotItemsTableName = "umbfyEnvironmentManagerSnapshotItems";
     public const string ApiRoutePrefix = "umbfy/environment-manager";
 
     /// <summary>Read-only inter-environment protocol route (outside Management API cookie auth).</summary>
@@ -17,4 +19,5 @@ public static class EnvironmentManagerConstants
     public const string ApiKeyHeaderName = "X-UMBFY-EM-ApiKey";
     public const string CredentialReferencePrefix = "envcred:";
     public const string DataProtectionPurpose = "UMBFY.EnvironmentManager.Credentials.v1";
+    public const int DefaultSnapshotRetentionCount = 20;
 }

@@ -4,6 +4,7 @@ using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.EnvironmentManager.Persistence;
 using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Security;
@@ -192,6 +193,21 @@ public sealed class EnvironmentConnectionServiceTests
             }
 
             return Task.FromResult(_capabilities!);
+        }
+
+        public Task<EnvironmentSnapshot> GetSnapshotAsync(RemoteConnectionRequest request, CancellationToken cancellationToken = default)
+        {
+            if (_exception is not null)
+            {
+                throw _exception;
+            }
+
+            return Task.FromResult(new EnvironmentSnapshot(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                DateTimeOffset.UtcNow,
+                SnapshotSchemaVersion.CurrentLabel,
+                Array.Empty<SnapshotItem>()));
         }
     }
 }

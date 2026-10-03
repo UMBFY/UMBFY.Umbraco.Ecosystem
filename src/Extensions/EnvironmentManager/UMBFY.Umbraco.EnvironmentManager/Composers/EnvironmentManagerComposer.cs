@@ -10,6 +10,7 @@ using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Safety;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.EnvironmentManager.Services;
+using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.Shared.Configuration;
 using Umbraco.Cms.Core.Composing;
@@ -37,15 +38,27 @@ public sealed class EnvironmentManagerComposer : IComposer
 
         builder.Services.AddSingleton<IEnvironmentRegistry, NPocoEnvironmentRegistry>();
         builder.Services.AddSingleton<IEnvironmentCredentialStore, DataProtectionCredentialStore>();
+        builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
         builder.Services.AddSingleton<IRemoteMutationGateway, DenyRemoteMutationGateway>();
         builder.Services.AddSingleton<RemoteEndpointValidator>();
+        builder.Services.AddSingleton<ISensitiveConfigurationFilter, SensitiveConfigurationFilter>();
+        builder.Services.AddSingleton<SnapshotIntegrityValidator>();
         builder.Services.AddSingleton<EnvironmentRegistryService>();
         builder.Services.AddSingleton<EnvironmentConnectionService>();
         builder.Services.AddSingleton<LocalEnvironmentHealthService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
+
+        builder.Services.AddSingleton<ISnapshotCollector, DocumentTypeSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, ElementTypeSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, DataTypeSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, TemplateSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, DictionarySnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, LanguageSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, DomainSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCaptureService, SnapshotCaptureService>();
 
         builder.Services
             .AddHttpClient(HttpRemoteEnvironmentClient.HttpClientName)

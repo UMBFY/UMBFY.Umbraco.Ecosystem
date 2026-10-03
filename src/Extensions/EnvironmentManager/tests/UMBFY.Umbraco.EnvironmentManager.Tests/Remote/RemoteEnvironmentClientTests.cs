@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using Xunit;
@@ -113,6 +114,66 @@ public sealed class RemoteEnvironmentClientTests
             client.GetIdentityAsync(
                 new RemoteConnectionRequest(new Uri("https://remote.example"), AuthenticationType.None, null),
                 cts.Token));
+    }
+
+    [Fact]
+    public async Task GetSnapshot_Success_DeserializesItems()
+    {
+        string body = """
+            {
+              "snapshotId":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+              "environmentId":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+              "capturedUtc":"2026-10-02T12:00:00Z",
+              "schemaVersion":"1",
+              "status":"Completed",
+              "remoteEnvironmentIdentity":"ENV-B",
+              "umbracoVersion":"18.1.1",
+              "packageVersion":"0.2.0",
+              "stateFingerprint":"abc",
+              "items":[
+                {
+                  "kind":"Language",
+                  "stableKey":"language:cccccccc-cccc-cccc-cccc-cccccccccccc",
+                  "displayName":"en-US",
+                  "fingerprint":"def",
+                  "canonicalData":"{\"isoCode\":\"en-US\"}",
+                  "logicalAlias":"en-US"
+                }
+              ]
+            }
+            """;
+        // Fingerprint must match for integrity in capture path; client itself only maps.
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+        });
+
+        IRemoteEnvironmentClient client = CreateClient(handler);
+        EnvironmentSnapshot snapshot = await client.GetSnapshotAsync(
+            new RemoteConnectionRequest(new Uri("https://remote.example"), AuthenticationType.ApiKey, "key"));
+
+        Assert.Equal("1", snapshot.SchemaVersion);
+        Assert.Equal("ENV-B", snapshot.RemoteEnvironmentIdentity);
+        Assert.Single(snapshot.Items);
+        Assert.Equal(SnapshotItemKind.Language, snapshot.Items[0].Kind);
+    }
+
+    [Fact]
+    public async Task GetSnapshot_IncompatibleSchema_Throws()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"snapshotId":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","environmentId":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","capturedUtc":"2026-10-02T12:00:00Z","schemaVersion":"99","status":"Completed","stateFingerprint":"x","items":[]}""",
+                Encoding.UTF8,
+                "application/json"),
+        });
+
+        IRemoteEnvironmentClient client = CreateClient(handler);
+        RemoteEnvironmentClientException ex = await Assert.ThrowsAsync<RemoteEnvironmentClientException>(() =>
+            client.GetSnapshotAsync(new RemoteConnectionRequest(new Uri("https://remote.example"), AuthenticationType.ApiKey, "key")));
+
+        Assert.Equal(ConnectionStatus.Incompatible, ex.Status);
     }
 
     private static IRemoteEnvironmentClient CreateClient(HttpMessageHandler handler)

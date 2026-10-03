@@ -97,6 +97,35 @@ public sealed class EnvironmentManagerArchitectureTests
         Assert.True(result.IsSuccessful, Format(result));
     }
 
+    [Fact]
+    public void Controllers_MustNotContainSnapshotCollectors()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Api")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Snapshots")
+            .GetResult();
+
+        // SnapshotsController depends on Contracts/Services only; collectors live under Snapshots.
+        // Allow SnapshotsController → Contracts; disallow Api → concrete collectors namespace usage via type refs.
+        // NetArchTest: Api.Remote RemoteProtocolController uses ISnapshotCaptureService (Contracts), not Snapshots namespace.
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Collectors_MustNotDependOnRemoteMutationGateway()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Snapshots")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Safety")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

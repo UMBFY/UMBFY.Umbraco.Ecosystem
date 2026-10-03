@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Contracts;
 
@@ -15,6 +16,10 @@ public interface IRemoteEnvironmentClient
         CancellationToken cancellationToken = default);
 
     Task<RemoteCapabilitiesResponse> GetCapabilitiesAsync(
+        RemoteConnectionRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<EnvironmentSnapshot> GetSnapshotAsync(
         RemoteConnectionRequest request,
         CancellationToken cancellationToken = default);
 }
