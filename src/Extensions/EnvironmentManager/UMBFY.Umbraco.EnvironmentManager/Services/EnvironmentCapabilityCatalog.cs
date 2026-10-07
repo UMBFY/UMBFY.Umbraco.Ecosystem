@@ -61,6 +61,9 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
         CreateEnv02Set(environmentId);
 
     public static EnvironmentCapabilitySet CreateEnv02Set(Guid environmentId) =>
+        CreateEnv03Set(environmentId);
+
+    public static EnvironmentCapabilitySet CreateEnv03Set(Guid environmentId) =>
         new(
             environmentId,
             [
@@ -68,6 +71,7 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
                 new EnvironmentCapability(EnvironmentCapabilityKind.Identity, true, "ENV-01 remote identity"),
                 new EnvironmentCapability(EnvironmentCapabilityKind.CapabilityDiscovery, true, "ENV-01 capability discovery"),
                 new EnvironmentCapability(EnvironmentCapabilityKind.Snapshot, true, "ENV-02 read-only snapshot"),
+                new EnvironmentCapability(EnvironmentCapabilityKind.Compare, true, "ENV-03 read-only comparison"),
             ]);
 
     public static IReadOnlyList<string> LocalCapabilityNames { get; } =
@@ -76,5 +80,6 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
         nameof(EnvironmentCapabilityKind.Identity),
         nameof(EnvironmentCapabilityKind.CapabilityDiscovery),
         nameof(EnvironmentCapabilityKind.Snapshot),
+        nameof(EnvironmentCapabilityKind.Compare),
     ];
 }

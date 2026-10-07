@@ -11,7 +11,11 @@ public static class EnvironmentManagerConstants
     public const string CredentialsTableName = "umbfyEnvironmentManagerCredentials";
     public const string SnapshotsTableName = "umbfyEnvironmentManagerSnapshots";
     public const string SnapshotItemsTableName = "umbfyEnvironmentManagerSnapshotItems";
+    public const string ComparisonsTableName = "umbfyEnvironmentManagerComparisons";
+    public const string ComparisonDifferencesTableName = "umbfyEnvironmentManagerComparisonDifferences";
     public const string ApiRoutePrefix = "umbfy/environment-manager";
+    public const int DefaultMaxComparisonFieldDifferences = 200;
+    public const int DefaultMaxComparisonSnapshotItems = 50_000;
 
     /// <summary>Read-only inter-environment protocol route (outside Management API cookie auth).</summary>
     public const string RemoteProtocolRoutePrefix = "umbraco/umbfy/environment-manager/v1";

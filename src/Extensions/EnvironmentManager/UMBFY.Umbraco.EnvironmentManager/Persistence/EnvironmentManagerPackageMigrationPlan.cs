@@ -17,7 +17,8 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
         From(string.Empty)
             .To<CreateEnvironmentManagerTables>("environment-manager-registry-v1")
             .To<AddEnvironmentConnectionState>("environment-manager-connectivity-v2")
-            .To<CreateEnvironmentManagerSnapshotTables>("environment-manager-snapshots-v3");
+            .To<CreateEnvironmentManagerSnapshotTables>("environment-manager-snapshots-v3")
+            .To<CreateEnvironmentManagerComparisonTables>("environment-manager-comparisons-v4");
     }
 }
 
@@ -141,6 +142,30 @@ public sealed class CreateEnvironmentManagerSnapshotTables : AsyncMigrationBase
         if (!TableExists(EnvironmentManagerConstants.SnapshotItemsTableName))
         {
             Create.Table<SnapshotItemDto>().Do();
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>ENV-03: comparison metadata + difference rows.</summary>
+public sealed class CreateEnvironmentManagerComparisonTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerComparisonTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.ComparisonsTableName))
+        {
+            Create.Table<ComparisonDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.ComparisonDifferencesTableName))
+        {
+            Create.Table<ComparisonDifferenceDto>().Do();
         }
 
         return Task.CompletedTask;

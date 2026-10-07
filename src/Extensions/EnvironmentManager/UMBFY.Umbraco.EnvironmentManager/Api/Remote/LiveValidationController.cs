@@ -220,6 +220,96 @@ public sealed class LiveValidationController : ControllerBase
         return Ok(await _validation.RunIntegrityTamperProofAsync(cancellationToken).ConfigureAwait(false));
     }
 
+    [HttpPost("seed-comparison-extras")]
+    [ProducesResponseType(typeof(LiveValidationSeedResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SeedComparisonExtras(
+        [FromBody] LiveComparisonExtrasRequestModel request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        if (request is null || string.IsNullOrWhiteSpace(request.Role))
+        {
+            return BadRequest("role is required (source|target).");
+        }
+
+        return Ok(await _validation.SeedComparisonExtrasAsync(request.Role, cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPost("proof/comparison-historical")]
+    [ProducesResponseType(typeof(LiveComparisonProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunHistoricalComparison(
+        [FromBody] LiveHistoricalComparisonRequestModel request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        if (request is null || request.SourceSnapshotId == Guid.Empty || request.TargetSnapshotId == Guid.Empty)
+        {
+            return BadRequest("sourceSnapshotId and targetSnapshotId are required.");
+        }
+
+        return Ok(await _validation
+            .RunHistoricalComparisonProofAsync(request.SourceSnapshotId, request.TargetSnapshotId, cancellationToken)
+            .ConfigureAwait(false));
+    }
+
+    [HttpPost("proof/comparison")]
+    [ProducesResponseType(typeof(LiveComparisonProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunLiveComparison(
+        [FromBody] LiveRemoteProofRequestModel request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        if (request is null
+            || string.IsNullOrWhiteSpace(request.RemoteEndpoint)
+            || !Uri.TryCreate(request.RemoteEndpoint, UriKind.Absolute, out Uri? endpoint)
+            || string.IsNullOrWhiteSpace(request.RemoteApiKey)
+            || string.IsNullOrWhiteSpace(request.ExpectedRemoteIdentity))
+        {
+            return BadRequest("remoteEndpoint, remoteApiKey, and expectedRemoteIdentity are required.");
+        }
+
+        return Ok(await _validation
+            .RunLiveComparisonProofAsync(
+                endpoint,
+                request.RemoteApiKey,
+                request.ExpectedRemoteIdentity,
+                cancellationToken)
+            .ConfigureAwait(false));
+    }
+
     [HttpGet("safety")]
     [ProducesResponseType(typeof(LiveSafetyStatusModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -302,6 +392,18 @@ public sealed class LiveRemoteProofRequestModel
     public string? RemoteApiKey { get; set; }
 
     public string? ExpectedRemoteIdentity { get; set; }
+}
+
+public sealed class LiveComparisonExtrasRequestModel
+{
+    public string? Role { get; set; }
+}
+
+public sealed class LiveHistoricalComparisonRequestModel
+{
+    public Guid SourceSnapshotId { get; set; }
+
+    public Guid TargetSnapshotId { get; set; }
 }
 
 public sealed class LiveSnapshotSummaryModel

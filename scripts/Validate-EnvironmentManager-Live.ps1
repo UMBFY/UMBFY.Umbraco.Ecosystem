@@ -212,7 +212,7 @@ try {
     $capsA = Invoke-EmApi -BaseUrl $hostAHttp -Method 'GET' -Path "$prefix/capabilities"
     $caps = @($capsA.capabilities)
     if (-not $caps) { $caps = @($capsA.Capabilities) }
-    foreach ($required in @('Identity', 'Health', 'CapabilityDiscovery', 'Snapshot')) {
+    foreach ($required in @('Identity', 'Health', 'CapabilityDiscovery', 'Snapshot', 'Compare')) {
         if ($caps -notcontains $required) {
             throw "Missing capability $required. Got: $($caps -join ', ')"
         }
@@ -236,6 +236,8 @@ try {
 
     $remoteProof = $null
     $negativeIdentity = $null
+    $historicalComparison = $null
+    $liveComparison = $null
     $runtimeB = $null
 
     if (-not $SkipRemote) {
@@ -262,38 +264,69 @@ try {
         if (-not ($negativeIdentity.succeeded -or $negativeIdentity.Succeeded)) {
             throw "Negative identity proof failed: $($negativeIdentity | ConvertTo-Json -Depth 6)"
         }
+
+        Write-Step "ENV-03 historical comparison proof (Snapshot A vs C)"
+        $sourceSnapId = if ($localProof.snapshotAId) { $localProof.snapshotAId } else { $localProof.SnapshotAId }
+        $targetSnapId = if ($localProof.snapshotCId) { $localProof.snapshotCId } else { $localProof.SnapshotCId }
+        $historicalComparison = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/comparison-historical" -Body @{
+            sourceSnapshotId = $sourceSnapId
+            targetSnapshotId = $targetSnapId
+        }
+        if (-not ($historicalComparison.succeeded -or $historicalComparison.Succeeded)) {
+            throw "Historical comparison proof failed: $($historicalComparison | ConvertTo-Json -Depth 8)"
+        }
+
+        Write-Step "ENV-03 dual-host live comparison fixture (DEV Product/Article vs STAGING Article/LegacyPage)"
+        $null = Invoke-EmApi -BaseUrl $hostBHttp -Method 'POST' -Path "$prefix/live-validation/seed"
+        $targetExtras = Invoke-EmApi -BaseUrl $hostBHttp -Method 'POST' -Path "$prefix/live-validation/seed-comparison-extras" -Body @{
+            role = 'target'
+        }
+        if (-not ($targetExtras.succeeded -or $targetExtras.Succeeded)) {
+            throw "Target comparison extras failed: $($targetExtras | ConvertTo-Json -Depth 6)"
+        }
+
+        $liveComparison = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/comparison" -Body @{
+            remoteEndpoint         = $hostBHttp
+            remoteApiKey           = $apiKey
+            expectedRemoteIdentity = 'validation-target'
+        }
+        if (-not ($liveComparison.succeeded -or $liveComparison.Succeeded)) {
+            throw "Live comparison proof failed: $($liveComparison | ConvertTo-Json -Depth 8)"
+        }
     }
 
     $report = [ordered]@{
-        result              = 'PASS'
-        databaseProvider    = 'SQLite (disposable validation fixture; SQL Server remains CI persistence path)'
-        umbracoVersion      = $hostVersion
-        channel             = $Channel
-        runtimeLevel        = 'Run'
-        hostA               = $runtimeA
-        hostB               = $runtimeB
-        healthA             = $healthA
-        identityA           = $identityA
-        capabilitiesA       = $caps
-        localProof          = $localProof
-        integrity           = $integrity
-        safety              = $safety
-        remoteProof         = $remoteProof
-        negativeIdentity    = $negativeIdentity
-        workRoot            = $workRoot
-        logA                = $logA
-        logB                = $logB
+        result                 = 'PASS'
+        databaseProvider       = 'SQLite (disposable validation fixture; SQL Server remains CI persistence path)'
+        umbracoVersion         = $hostVersion
+        channel                = $Channel
+        runtimeLevel           = 'Run'
+        hostA                  = $runtimeA
+        hostB                  = $runtimeB
+        healthA                = $healthA
+        identityA              = $identityA
+        capabilitiesA          = $caps
+        localProof             = $localProof
+        integrity              = $integrity
+        safety                 = $safety
+        remoteProof            = $remoteProof
+        negativeIdentity       = $negativeIdentity
+        historicalComparison   = $historicalComparison
+        liveComparison         = $liveComparison
+        workRoot               = $workRoot
+        logA                   = $logA
+        logB                   = $logB
     }
 
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding utf8
     Write-Host ""
-    Write-Host "ENV-02.1 RESULT: PASS" -ForegroundColor Green
+    Write-Host "ENV-03 RESULT: PASS" -ForegroundColor Green
     Write-Host "Report: $reportPath"
     Write-Output $reportPath
 }
 catch {
     Write-Host ""
-    Write-Host "ENV-02.1 RESULT: BLOCKED" -ForegroundColor Red
+    Write-Host "ENV-03 RESULT: BLOCKED" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (Test-Path -LiteralPath $workRoot) {
         $_ | Out-String | Set-Content -LiteralPath (Join-Path $workRoot 'failure.txt') -Encoding utf8

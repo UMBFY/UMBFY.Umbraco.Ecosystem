@@ -32,7 +32,23 @@ public interface IEnvironmentManagerLiveValidationService
 
     Task<LiveNegativeProofResult> RunIntegrityTamperProofAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Always false for ENV-02 — remote mutation remains unavailable.</summary>
+    /// <summary>Seed asymmetric comparison fixture extras (source=Product, target=LegacyPage).</summary>
+    Task<LiveValidationSeedResult> SeedComparisonExtrasAsync(string role, CancellationToken cancellationToken = default);
+
+    /// <summary>ENV-03 historical comparison of two persisted snapshots (e.g. A vs C).</summary>
+    Task<LiveComparisonProofResult> RunHistoricalComparisonProofAsync(
+        Guid sourceSnapshotId,
+        Guid targetSnapshotId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>ENV-03 dual-host live comparison (local Source vs remote Target).</summary>
+    Task<LiveComparisonProofResult> RunLiveComparisonProofAsync(
+        Uri remoteEndpoint,
+        string remoteApiKey,
+        string expectedRemoteIdentity,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Always false for ENV-02/03 — remote mutation remains unavailable.</summary>
     bool IsRemoteMutationPossible();
 }
 
@@ -93,4 +109,25 @@ public sealed record LiveNegativeProofResult(
     string Scenario,
     string ErrorCode,
     bool SnapshotAccepted,
+    string Detail);
+
+public sealed record LiveComparisonProofResult(
+    bool Succeeded,
+    Guid SourceSnapshotId,
+    Guid TargetSnapshotId,
+    string SourceFingerprint,
+    string TargetFingerprint,
+    string ComparisonFingerprint,
+    int Added,
+    int Modified,
+    int Removed,
+    int Unchanged,
+    int Conflict,
+    int Unknown,
+    string? ProductState,
+    string? ArticleState,
+    string? LegacyPageState,
+    string? FieldPath,
+    string? FieldSourceValue,
+    string? FieldTargetValue,
     string Detail);

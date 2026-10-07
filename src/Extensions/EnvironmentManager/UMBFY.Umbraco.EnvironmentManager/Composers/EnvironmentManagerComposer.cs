@@ -10,6 +10,7 @@ using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Safety;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.EnvironmentManager.Services;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.Shared.Configuration;
@@ -38,6 +39,7 @@ public sealed class EnvironmentManagerComposer : IComposer
 
         builder.Services.AddSingleton<IEnvironmentRegistry, NPocoEnvironmentRegistry>();
         builder.Services.AddSingleton<IEnvironmentCredentialStore, DataProtectionCredentialStore>();
+        builder.Services.AddSingleton<IComparisonStore, NPocoComparisonStore>();
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
@@ -48,6 +50,8 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<EnvironmentRegistryService>();
         builder.Services.AddSingleton<EnvironmentConnectionService>();
         builder.Services.AddSingleton<LocalEnvironmentHealthService>();
+        builder.Services.AddSingleton<SnapshotComparisonEngine>();
+        builder.Services.AddSingleton<IEnvironmentComparisonService, EnvironmentComparisonService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 

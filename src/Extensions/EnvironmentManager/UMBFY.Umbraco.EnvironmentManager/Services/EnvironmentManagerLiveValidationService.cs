@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
@@ -37,6 +38,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     internal static readonly Guid DictionaryKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0040");
     internal static readonly Guid LanguageKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0050");
     internal static readonly Guid DataTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0060");
+    internal static readonly Guid ProductDocumentTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0100");
+    internal static readonly Guid LegacyDocumentTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0101");
     internal static readonly Guid RemoteProofEnvironmentId = Guid.Parse("22222222-2222-4222-8222-222222222222");
     internal static readonly Guid NegativeIdentityEnvironmentId = Guid.Parse("33333333-3333-4333-8333-333333333333");
 
@@ -47,6 +50,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private const string LanguageIso = "da-DK";
     private const string DataTypeName = "ENV02 Validation Text";
     private const string DomainName = "env02-validation.local";
+    private const string ProductAlias = "env03Product";
+    private const string LegacyAlias = "env03LegacyPage";
 
     private readonly IOptions<EnvironmentManagerOptions> _options;
     private readonly IRuntimeState _runtimeState;
@@ -62,6 +67,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IConfigurationEditorJsonSerializer _serializer;
     private readonly ISnapshotCaptureService _snapshots;
+    private readonly ISnapshotStore _snapshotStore;
+    private readonly SnapshotComparisonEngine _comparisonEngine;
     private readonly EnvironmentRegistryService _registry;
     private readonly IRemoteEnvironmentClient _remoteClient;
     private readonly SnapshotIntegrityValidator _integrity;
@@ -83,6 +90,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         IShortStringHelper shortStringHelper,
         IConfigurationEditorJsonSerializer serializer,
         ISnapshotCaptureService snapshots,
+        ISnapshotStore snapshotStore,
+        SnapshotComparisonEngine comparisonEngine,
         EnvironmentRegistryService registry,
         IRemoteEnvironmentClient remoteClient,
         SnapshotIntegrityValidator integrity,
@@ -103,6 +112,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _shortStringHelper = Ensure.NotNull(shortStringHelper, nameof(shortStringHelper));
         _serializer = Ensure.NotNull(serializer, nameof(serializer));
         _snapshots = Ensure.NotNull(snapshots, nameof(snapshots));
+        _snapshotStore = Ensure.NotNull(snapshotStore, nameof(snapshotStore));
+        _comparisonEngine = Ensure.NotNull(comparisonEngine, nameof(comparisonEngine));
         _registry = Ensure.NotNull(registry, nameof(registry));
         _remoteClient = Ensure.NotNull(remoteClient, nameof(remoteClient));
         _integrity = Ensure.NotNull(integrity, nameof(integrity));
@@ -548,6 +559,249 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     }
 
     public bool IsRemoteMutationPossible() => _mutationGateway.IsRemoteMutationEnabled;
+
+    public async Task<LiveValidationSeedResult> SeedComparisonExtrasAsync(
+        string role,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        try
+        {
+            IDataType textDataType = await EnsureDataTypeAsync(cancellationToken).ConfigureAwait(false);
+            if (string.Equals(role, "source", StringComparison.OrdinalIgnoreCase))
+            {
+                await EnsureSimpleDocumentTypeAsync(
+                        ProductDocumentTypeKey,
+                        ProductAlias,
+                        "ENV03 Product",
+                        textDataType,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                counts["Product"] = 1;
+            }
+            else if (string.Equals(role, "target", StringComparison.OrdinalIgnoreCase))
+            {
+                await EnsureSimpleDocumentTypeAsync(
+                        LegacyDocumentTypeKey,
+                        LegacyAlias,
+                        "ENV03 LegacyPage",
+                        textDataType,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                counts["LegacyPage"] = 1;
+            }
+            else
+            {
+                return new LiveValidationSeedResult(false, counts, "role must be 'source' or 'target'.");
+            }
+
+            return new LiveValidationSeedResult(true, counts, $"Comparison extras seeded for role '{role}'.");
+        }
+        catch (Exception ex)
+        {
+            return new LiveValidationSeedResult(false, counts, ex.Message);
+        }
+    }
+
+    public async Task<LiveComparisonProofResult> RunHistoricalComparisonProofAsync(
+        Guid sourceSnapshotId,
+        Guid targetSnapshotId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        Guid environmentId = _options.Value.LiveValidation.LocalEnvironmentId;
+        EnvironmentSnapshot? source = await _snapshotStore
+            .GetByIdAsync(environmentId, sourceSnapshotId, cancellationToken)
+            .ConfigureAwait(false);
+        EnvironmentSnapshot? target = await _snapshotStore
+            .GetByIdAsync(environmentId, targetSnapshotId, cancellationToken)
+            .ConfigureAwait(false);
+        if (source is null || target is null)
+        {
+            return FailedComparison("Historical snapshots were not found locally.");
+        }
+
+        return EvaluateComparison(source, target, expectProduct: false, expectLegacy: false, expectArticleModified: true);
+    }
+
+    public async Task<LiveComparisonProofResult> RunLiveComparisonProofAsync(
+        Uri remoteEndpoint,
+        string remoteApiKey,
+        string expectedRemoteIdentity,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+        Ensure.NotNull(remoteEndpoint, nameof(remoteEndpoint));
+        Ensure.NotEmpty(remoteApiKey, nameof(remoteApiKey));
+        Ensure.NotEmpty(expectedRemoteIdentity, nameof(expectedRemoteIdentity));
+
+        LiveValidationSeedResult sourceExtras = await SeedComparisonExtrasAsync("source", cancellationToken)
+            .ConfigureAwait(false);
+        if (!sourceExtras.Succeeded)
+        {
+            return FailedComparison($"Source extras failed: {sourceExtras.Detail}");
+        }
+
+        EnvironmentSnapshot local = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!local.IsSuccessful)
+        {
+            return FailedComparison($"Local snapshot failed: {local.ErrorCode} {local.ErrorMessage}");
+        }
+
+        await UpsertRemoteEnvironmentAsync(
+                RemoteProofEnvironmentId,
+                "validation-target",
+                remoteEndpoint,
+                remoteApiKey,
+                expectedRemoteIdentity,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        EnvironmentSnapshot remote = await _snapshots
+            .CaptureAsync(RemoteProofEnvironmentId, actor: "env-03-live-comparison", cancellationToken)
+            .ConfigureAwait(false);
+        if (!remote.IsSuccessful)
+        {
+            return FailedComparison($"Remote snapshot failed: {remote.ErrorCode} {remote.ErrorMessage}");
+        }
+
+        return EvaluateComparison(local, remote, expectProduct: true, expectLegacy: true, expectArticleModified: true);
+    }
+
+    private LiveComparisonProofResult EvaluateComparison(
+        EnvironmentSnapshot source,
+        EnvironmentSnapshot target,
+        bool expectProduct,
+        bool expectLegacy,
+        bool expectArticleModified)
+    {
+        EnvironmentComparison comparison = _comparisonEngine.Compare(source, target);
+        string articleAlias = _options.Value.LiveValidation.DocumentTypeAlias;
+
+        EnvironmentDifference? article = comparison.Differences.FirstOrDefault(d =>
+            d.Kind == SnapshotItemKind.DocumentType
+            && (string.Equals(d.LogicalIdentity, $"documenttype:{articleAlias}", StringComparison.OrdinalIgnoreCase)
+                || (d.SourceIdentity?.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false)
+                || (d.TargetIdentity?.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false)
+                || d.Name.Contains("Article", StringComparison.OrdinalIgnoreCase)));
+
+        EnvironmentDifference? product = comparison.Differences.FirstOrDefault(d =>
+            d.Kind == SnapshotItemKind.DocumentType
+            && (string.Equals(d.LogicalIdentity, $"documenttype:{ProductAlias}", StringComparison.OrdinalIgnoreCase)
+                || (d.SourceIdentity?.Contains(ProductDocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false)
+                || d.Name.Contains("Product", StringComparison.OrdinalIgnoreCase)));
+
+        EnvironmentDifference? legacy = comparison.Differences.FirstOrDefault(d =>
+            d.Kind == SnapshotItemKind.DocumentType
+            && (string.Equals(d.LogicalIdentity, $"documenttype:{LegacyAlias}", StringComparison.OrdinalIgnoreCase)
+                || (d.TargetIdentity?.Contains(LegacyDocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false)
+                || d.Name.Contains("LegacyPage", StringComparison.OrdinalIgnoreCase)));
+
+        FieldDifference? mandatory = article?.FieldDifferences.FirstOrDefault(f =>
+            f.Path.Contains("mandatory", StringComparison.OrdinalIgnoreCase)
+            && f.Path.Contains("title", StringComparison.OrdinalIgnoreCase));
+
+        bool articleOk = !expectArticleModified
+            || (article is not null
+                && article.State == DifferenceState.Modified
+                && mandatory is not null
+                && mandatory.SourceValue is not null
+                && mandatory.TargetValue is not null
+                && !string.Equals(mandatory.SourceValue, mandatory.TargetValue, StringComparison.Ordinal));
+
+        bool productOk = !expectProduct || (product is not null && product.State == DifferenceState.Added);
+        bool legacyOk = !expectLegacy || (legacy is not null && legacy.State == DifferenceState.Removed);
+        bool unchangedOk = comparison.Summary.Unchanged > 0;
+
+        bool succeeded = articleOk && productOk && legacyOk && unchangedOk;
+        return new LiveComparisonProofResult(
+            succeeded,
+            source.SnapshotId,
+            target.SnapshotId,
+            source.StateFingerprint,
+            target.StateFingerprint,
+            comparison.ComparisonFingerprint,
+            comparison.Summary.Added,
+            comparison.Summary.Modified,
+            comparison.Summary.Removed,
+            comparison.Summary.Unchanged,
+            comparison.Summary.Conflict,
+            comparison.Summary.Unknown,
+            product?.State.ToString(),
+            article?.State.ToString(),
+            legacy?.State.ToString(),
+            mandatory?.Path,
+            mandatory?.SourceValue,
+            mandatory?.TargetValue,
+            succeeded
+                ? "LIVE COMPARISON: PASS"
+                : $"LIVE COMPARISON: FAIL articleOk={articleOk} productOk={productOk} legacyOk={legacyOk} unchangedOk={unchangedOk}");
+    }
+
+    private static LiveComparisonProofResult FailedComparison(string detail) =>
+        new(
+            false,
+            Guid.Empty,
+            Guid.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            detail);
+
+    private async Task EnsureSimpleDocumentTypeAsync(
+        Guid key,
+        string alias,
+        string name,
+        IDataType textDataType,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(key) is not null || _contentTypes.Get(alias) is not null)
+        {
+            return;
+        }
+
+        var documentType = new ContentType(_shortStringHelper, Constants.System.Root)
+        {
+            Key = key,
+            Alias = alias,
+            Name = name,
+            Description = "Controlled ENV-03 comparison fixture document type.",
+            Icon = "icon-document",
+            AllowedAsRoot = true,
+        };
+
+        var property = new PropertyType(_shortStringHelper, textDataType, "title")
+        {
+            Key = Guid.NewGuid(),
+            Name = "Title",
+            Mandatory = false,
+            SortOrder = 0,
+        };
+        documentType.AddPropertyType(property, "content", "Content");
+
+        Attempt<ContentTypeOperationStatus> created =
+            await _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!created.Success)
+        {
+            throw new InvalidOperationException($"Document type '{alias}' create failed: {created.Result}");
+        }
+    }
 
     private async Task<IDataType> EnsureDataTypeAsync(CancellationToken cancellationToken)
     {
