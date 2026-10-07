@@ -55,7 +55,8 @@ For Modified items, `CanonicalFieldDiffer` walks ENV-02 canonical JSON:
 
 - Scalar Added / Removed / Changed
 - Nested object paths (`properties[title].mandatory`)
-- Collection identity by `alias` / `key` / `isoCode` / … (not raw index noise)
+- Collection identity by `alias` (preferred) / `key` / `isoCode` / … (not raw index noise);
+  alias-first matching keeps cross-environment property-group GUID differences from hiding nested fields
 - Explicit `__order` when order itself is semantic
 
 Unchanged fingerprint matches skip field diffs.
