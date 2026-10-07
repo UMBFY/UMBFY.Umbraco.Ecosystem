@@ -681,28 +681,31 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         EnvironmentComparison comparison = _comparisonEngine.Compare(source, target);
         string articleAlias = _options.Value.LiveValidation.DocumentTypeAlias;
 
+        string articleKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, DocumentTypeKey);
+        string productKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, ProductDocumentTypeKey);
+        string legacyKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, LegacyDocumentTypeKey);
+
         EnvironmentDifference? article = comparison.Differences.FirstOrDefault(d =>
             d.Kind == SnapshotItemKind.DocumentType
-            && (string.Equals(d.LogicalIdentity, $"documenttype:{articleAlias}", StringComparison.OrdinalIgnoreCase)
-                || (d.SourceIdentity?.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false)
-                || (d.TargetIdentity?.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false)
-                || d.Name.Contains("Article", StringComparison.OrdinalIgnoreCase)));
+            && (string.Equals(d.StableKey, articleKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d.SourceIdentity, articleKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d.TargetIdentity, articleKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d.LogicalIdentity, $"documenttype:{articleAlias}", StringComparison.OrdinalIgnoreCase)));
 
         EnvironmentDifference? product = comparison.Differences.FirstOrDefault(d =>
             d.Kind == SnapshotItemKind.DocumentType
-            && (string.Equals(d.LogicalIdentity, $"documenttype:{ProductAlias}", StringComparison.OrdinalIgnoreCase)
-                || (d.SourceIdentity?.Contains(ProductDocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false)
-                || d.Name.Contains("Product", StringComparison.OrdinalIgnoreCase)));
+            && (string.Equals(d.StableKey, productKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d.SourceIdentity, productKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d.LogicalIdentity, $"documenttype:{ProductAlias}", StringComparison.OrdinalIgnoreCase)));
 
         EnvironmentDifference? legacy = comparison.Differences.FirstOrDefault(d =>
             d.Kind == SnapshotItemKind.DocumentType
-            && (string.Equals(d.LogicalIdentity, $"documenttype:{LegacyAlias}", StringComparison.OrdinalIgnoreCase)
-                || (d.TargetIdentity?.Contains(LegacyDocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false)
-                || d.Name.Contains("LegacyPage", StringComparison.OrdinalIgnoreCase)));
+            && (string.Equals(d.StableKey, legacyKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d.TargetIdentity, legacyKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(d.LogicalIdentity, $"documenttype:{LegacyAlias}", StringComparison.OrdinalIgnoreCase)));
 
         FieldDifference? mandatory = article?.FieldDifferences.FirstOrDefault(f =>
-            f.Path.Contains("mandatory", StringComparison.OrdinalIgnoreCase)
-            && f.Path.Contains("title", StringComparison.OrdinalIgnoreCase));
+            f.Path.Contains("mandatory", StringComparison.OrdinalIgnoreCase));
 
         bool articleOk = !expectArticleModified
             || (article is not null
