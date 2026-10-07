@@ -12,4 +12,5 @@ public enum EnvironmentCapabilityKind
     Verification = 6,
     Identity = 7,
     CapabilityDiscovery = 8,
+    Drift = 9,
 }

@@ -17,9 +17,13 @@ public sealed class MigrationPlanTests
         Assert.Contains("environment-manager-connectivity-v2", source, StringComparison.Ordinal);
         Assert.Contains("environment-manager-snapshots-v3", source, StringComparison.Ordinal);
         Assert.Contains("environment-manager-comparisons-v4", source, StringComparison.Ordinal);
+        Assert.Contains("environment-manager-drift-v5", source, StringComparison.Ordinal);
         Assert.Contains("AddEnvironmentConnectionState", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerSnapshotTables", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerComparisonTables", source, StringComparison.Ordinal);
+        Assert.Contains("CreateEnvironmentManagerDriftTables", source, StringComparison.Ordinal);
+        // SQL Server: ALTER TABLE ... ADD [col]; SQLite: ADD COLUMN. Never hard-code ADD COLUMN alone.
+        Assert.Contains("sqlite ? \"ADD COLUMN\" : \"ADD\"", source, StringComparison.Ordinal);
         Assert.Contains("EnvironmentDtoV1", source, StringComparison.Ordinal);
         Assert.Contains("CredentialsTableName", source, StringComparison.Ordinal);
         Assert.Contains("SnapshotsTableName", source, StringComparison.Ordinal);

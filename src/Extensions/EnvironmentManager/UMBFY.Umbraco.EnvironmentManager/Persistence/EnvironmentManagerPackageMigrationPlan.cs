@@ -18,7 +18,8 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerTables>("environment-manager-registry-v1")
             .To<AddEnvironmentConnectionState>("environment-manager-connectivity-v2")
             .To<CreateEnvironmentManagerSnapshotTables>("environment-manager-snapshots-v3")
-            .To<CreateEnvironmentManagerComparisonTables>("environment-manager-comparisons-v4");
+            .To<CreateEnvironmentManagerComparisonTables>("environment-manager-comparisons-v4")
+            .To<CreateEnvironmentManagerDriftTables>("environment-manager-drift-v5");
     }
 }
 
@@ -89,7 +90,9 @@ public sealed class AddEnvironmentConnectionState : AsyncMigrationBase
         string type = sqlite ? "INTEGER" : "INT";
         string nullSql = nullable ? "NULL" : "NOT NULL";
         string defaultSql = defaultValue is null ? string.Empty : $" DEFAULT {defaultValue.Value}";
-        Database.Execute($"ALTER TABLE {table} ADD COLUMN {Quote(column)} {type} {nullSql}{defaultSql}");
+        // SQLite requires ADD COLUMN; SQL Server rejects the COLUMN keyword.
+        string add = sqlite ? "ADD COLUMN" : "ADD";
+        Database.Execute($"ALTER TABLE {Quote(table)} {add} {Quote(column)} {type} {nullSql}{defaultSql}");
     }
 
     private void AddStringColumn(string table, string column, int length, bool nullable)
@@ -102,7 +105,8 @@ public sealed class AddEnvironmentConnectionState : AsyncMigrationBase
         bool sqlite = Database.DatabaseType == DatabaseType.SQLite;
         string type = sqlite ? "TEXT" : $"NVARCHAR({length})";
         string nullSql = nullable ? "NULL" : "NOT NULL";
-        Database.Execute($"ALTER TABLE {table} ADD COLUMN {Quote(column)} {type} {nullSql}");
+        string add = sqlite ? "ADD COLUMN" : "ADD";
+        Database.Execute($"ALTER TABLE {Quote(table)} {add} {Quote(column)} {type} {nullSql}");
     }
 
     private void AddDateColumn(string table, string column, bool nullable)
@@ -115,7 +119,8 @@ public sealed class AddEnvironmentConnectionState : AsyncMigrationBase
         bool sqlite = Database.DatabaseType == DatabaseType.SQLite;
         string type = sqlite ? "TEXT" : "DATETIME";
         string nullSql = nullable ? "NULL" : "NOT NULL";
-        Database.Execute($"ALTER TABLE {table} ADD COLUMN {Quote(column)} {type} {nullSql}");
+        string add = sqlite ? "ADD COLUMN" : "ADD";
+        Database.Execute($"ALTER TABLE {Quote(table)} {add} {Quote(column)} {type} {nullSql}");
     }
 
     private string Quote(string identifier) =>
@@ -166,6 +171,45 @@ public sealed class CreateEnvironmentManagerComparisonTables : AsyncMigrationBas
         if (!TableExists(EnvironmentManagerConstants.ComparisonDifferencesTableName))
         {
             Create.Table<ComparisonDifferenceDto>().Do();
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>ENV-04: baselines, drift checks, findings, and events.</summary>
+public sealed class CreateEnvironmentManagerDriftTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerDriftTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.BaselinesTableName))
+        {
+            Create.Table<BaselineDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.BaselineHistoryTableName))
+        {
+            Create.Table<BaselineHistoryDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.DriftChecksTableName))
+        {
+            Create.Table<DriftCheckDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.DriftFindingsTableName))
+        {
+            Create.Table<DriftFindingDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.DriftEventsTableName))
+        {
+            Create.Table<DriftEventDto>().Do();
         }
 
         return Task.CompletedTask;

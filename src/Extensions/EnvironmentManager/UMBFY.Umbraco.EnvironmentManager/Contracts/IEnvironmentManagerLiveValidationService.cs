@@ -48,7 +48,10 @@ public interface IEnvironmentManagerLiveValidationService
         string expectedRemoteIdentity,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Always false for ENV-02/03 — remote mutation remains unavailable.</summary>
+    /// <summary>ENV-04 drift lifecycle proof against local validation fixture.</summary>
+    Task<LiveDriftProofResult> RunDriftProofAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Always false for ENV-02/03/04 — remote mutation remains unavailable.</summary>
     bool IsRemoteMutationPossible();
 }
 
@@ -130,4 +133,22 @@ public sealed record LiveComparisonProofResult(
     string? FieldPath,
     string? FieldSourceValue,
     string? FieldTargetValue,
+    string Detail);
+
+public sealed record LiveDriftProofResult(
+    bool Succeeded,
+    string CleanStatus,
+    int CleanFindings,
+    string ModifiedStatus,
+    string? ModifiedFieldPath,
+    string? ModifiedExpected,
+    string? ModifiedCurrent,
+    string? AddedState,
+    string? RemovedState,
+    string AcknowledgementStatus,
+    bool AcknowledgementPreserved,
+    string ResolutionStatus,
+    DateTimeOffset? ResolvedUtc,
+    string BaselineChangeStatus,
+    int BaselineHistoryCount,
     string Detail);
