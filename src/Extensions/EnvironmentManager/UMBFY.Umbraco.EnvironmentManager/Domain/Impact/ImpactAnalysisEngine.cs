@@ -117,10 +117,7 @@ public sealed class ImpactAnalysisEngine
 
         ChangeNature nature = ChangeNatureClassifier.Classify(difference, destructive);
 
-        string rootKey = difference.Target?.StableKey
-            ?? difference.Source?.StableKey
-            ?? difference.StableKey;
-        DependencyTraversal.TraversalResult dependents = context.GetDependents(rootKey);
+        DependencyTraversal.TraversalResult dependents = context.GetDependentsForDifference(difference);
         IReadOnlyList<string> direct = dependents.Direct
             .OrderBy(s => s, StringComparer.Ordinal)
             .Take(context.Policy.MaxDependentsReturned)

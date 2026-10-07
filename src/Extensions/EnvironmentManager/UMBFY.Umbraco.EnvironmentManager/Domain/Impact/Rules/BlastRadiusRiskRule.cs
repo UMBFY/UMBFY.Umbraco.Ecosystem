@@ -20,8 +20,7 @@ public sealed class BlastRadiusRiskRule : IImpactRule
             return Array.Empty<RiskFactor>();
         }
 
-        string key = difference.Target?.StableKey ?? difference.StableKey;
-        DependencyTraversal.TraversalResult deps = context.GetDependents(key);
+        DependencyTraversal.TraversalResult deps = context.GetDependentsForDifference(difference);
         ImpactRiskPolicy policy = context.Policy;
         var factors = new List<RiskFactor>();
 

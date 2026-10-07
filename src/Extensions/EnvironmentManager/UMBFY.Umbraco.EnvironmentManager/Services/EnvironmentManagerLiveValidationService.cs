@@ -1009,13 +1009,20 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         EnvironmentComparison destructiveComparison = _comparisonEngine.Compare(sourceDestructive, baseline);
         DependencyAnalysis destructiveDeps = _dependencyEngine.AnalyzeComparison(sourceDestructive, baseline, destructiveComparison);
         ImpactAnalysis destructiveImpact = _impactEngine.Analyze(destructiveComparison, destructiveDeps);
-        ImpactFinding? destructiveFinding = destructiveImpact.Findings.FirstOrDefault(f =>
-            f.DifferenceState == DifferenceState.Removed &&
-            f.DifferenceStableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase));
+        ImpactFinding? destructiveFinding = destructiveImpact.Findings
+            .Where(f =>
+                f.DifferenceState == DifferenceState.Removed &&
+                f.DifferenceStableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(f => f.DirectDependentCount)
+            .ThenByDescending(f => f.RiskScore)
+            .ThenBy(f => f.DifferenceStableKey, StringComparer.Ordinal)
+            .FirstOrDefault();
+        // Elevated vs bare RemovalBase (30): dependents must contribute risk factors.
         bool destructiveOk = destructiveFinding is not null
                              && destructiveFinding.ChangeNature == ChangeNature.Destructive
                              && destructiveFinding.DirectDependentCount > 0
-                             && destructiveFinding.RiskScore >= 40;
+                             && destructiveFinding.RiskScore > ImpactRiskPolicy.Default.ContributionRemovalBase
+                             && destructiveFinding.RiskFactors.Any(r => r.Code is "DirectDependents" or "TransitiveDependents");
 
         // Mixed overall + determinism + persistence
         ImpactAnalysis mixedA = _impactEngine.Analyze(accompanyingComparison, accompanyingDeps);
@@ -1028,7 +1035,12 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                              && reloaded.Findings.Count == mixedA.Findings.Count
                              && reloaded.PolicyVersion == ImpactRiskPolicyVersion.CurrentLabel;
 
-        bool noMutation = !IsRemoteMutationPossible();
+        // Restore post-local-proof Article.mandatory=true so ENV-03 dual-host comparison
+        // (Source mutated vs Target seeded) remains valid after this proof runs.
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+
+        bool remoteMutationPossible = IsRemoteMutationPossible();
+        bool noMutation = !remoteMutationPossible;
         bool succeeded = additiveOk && modifiedOk && missingBlockingOk && accompanyingOk && destructiveOk
                          && deterministic && persistenceOk && noMutation;
 
@@ -1061,7 +1073,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             mixedB.ImpactFingerprint,
             deterministic,
             persistenceOk,
-            noMutation,
+            remoteMutationPossible,
             succeeded
                 ? "LIVE IMPACT: PASS"
                 : $"LIVE IMPACT: FAIL additive={additiveOk} modified={modifiedOk} missing={missingBlockingOk} accompanying={accompanyingOk} destructive={destructiveOk} deterministic={deterministic} persistence={persistenceOk} noMutation={noMutation}");
@@ -1070,7 +1082,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private static LiveImpactProofResult FailedImpact(string detail) =>
         new(
             false, null, 0, null, true, null, 0, null, string.Empty, null, 0, 0, 0, false, true,
-            0, 0, 0, 0, 0, 0, 0, string.Empty, string.Empty, string.Empty, string.Empty, false, false, false, detail);
+            0, 0, 0, 0, 0, 0, 0, string.Empty, string.Empty, string.Empty, string.Empty, false, false, true, detail);
 
     private async Task EnsureArticleMandatoryAsync(bool mandatory, CancellationToken cancellationToken)
     {
