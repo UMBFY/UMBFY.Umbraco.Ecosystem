@@ -26,6 +26,7 @@ import {
   type ApprovalRequestDto,
   type ExecutionEligibilityDto,
 } from "../api/approvals.api.js";
+import { executePlan, type DeploymentDto } from "../api/deployments.api.js";
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
 type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
@@ -58,6 +59,9 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _criticalAck = false;
   @state() private _rejectReason = "";
   @state() private _approving = false;
+  @state() private _deployment: DeploymentDto | null = null;
+  @state() private _executing = false;
+  @state() private _productionConfirmed = false;
 
   #abort?: AbortController;
 
@@ -287,6 +291,22 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       await this.#refreshEligibility();
     } catch (err) {
       this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    }
+  }
+
+  async #execute(): Promise<void> {
+    if (!this._plan || this._eligibility?.status !== "Eligible") return;
+    this._executing = true;
+    this._error = "";
+    try {
+      this._deployment = await this.#withAuth((getConfig) =>
+        executePlan(getConfig, this._plan!.id, this._productionConfirmed, this.#abort?.signal),
+      );
+      await this.#refreshEligibility();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    } finally {
+      this._executing = false;
     }
   }
 
@@ -608,6 +628,58 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                                 ${this.localize.term("environmentManager_approvalEligibility")}:
                                 <strong>${this._eligibility.status}</strong>
                               </p>`
+                            : nothing}
+                          ${this._eligibility?.status === "Eligible"
+                            ? html`
+                                <div class="execute-panel">
+                                  <h4>${this.localize.term("environmentManager_executeTitle")}</h4>
+                                  <p class="readonly">${this.localize.term("environmentManager_executeNoRollback")}</p>
+                                  <label>
+                                    <input
+                                      type="checkbox"
+                                      .checked=${this._productionConfirmed}
+                                      @change=${(e: Event) => {
+                                        this._productionConfirmed = (e.target as HTMLInputElement).checked;
+                                      }}
+                                    />
+                                    ${this.localize.term("environmentManager_executeConfirmProduction")}
+                                  </label>
+                                  <uui-button
+                                    look="primary"
+                                    label=${this.localize.term("environmentManager_executeAction")}
+                                    ?disabled=${this._executing}
+                                    @click=${() => void this.#execute()}
+                                  ></uui-button>
+                                </div>
+                              `
+                            : nothing}
+                          ${this._deployment
+                            ? html`
+                                <div class="deployment-panel">
+                                  <p>
+                                    <strong
+                                      >${this._deployment.status === "Succeeded"
+                                        ? this.localize.term("environmentManager_executeSucceeded")
+                                        : this._deployment.status === "PartiallyApplied"
+                                          ? this.localize.term("environmentManager_executePartial")
+                                          : this._deployment.status === "Failed"
+                                            ? this.localize.term("environmentManager_executeFailed")
+                                            : this._deployment.status}</strong
+                                    >
+                                    · ${this._deployment.succeededSteps}/${this._deployment.totalSteps}
+                                  </p>
+                                  <ul>
+                                    ${repeat(
+                                      this._deployment.steps,
+                                      (s) => s.id,
+                                      (s) => html`<li>${s.sequence}. ${s.status} ${s.operation} ${s.displayName}</li>`,
+                                    )}
+                                  </ul>
+                                  ${this._deployment.failureMessage
+                                    ? html`<p class="error">${this._deployment.failureMessage}</p>`
+                                    : nothing}
+                                </div>
+                              `
                             : nothing}
                         </div>
                       </div>

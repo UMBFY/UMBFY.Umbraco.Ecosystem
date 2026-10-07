@@ -3,15 +3,18 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Api.Remote;
 
 /// <summary>
-/// Read-only inter-environment protocol API. Authenticates via configured API key.
-/// Exposes no secrets, connection strings, filesystem paths, or mutation operations.
+/// Inter-environment protocol API. Authenticated via configured API key.
+/// Mutation is narrowly scoped to authenticated plan-step contracts with replay protection.
+/// No generic remote command/script endpoint exists.
 /// </summary>
 [ApiController]
 [Route(EnvironmentManagerConstants.RemoteProtocolRoutePrefix)]
@@ -20,15 +23,21 @@ public sealed class RemoteProtocolController : ControllerBase
 {
     private readonly LocalEnvironmentHealthService _local;
     private readonly ISnapshotCaptureService _snapshots;
+    private readonly ISchemaMutationAdapter _mutations;
+    private readonly IDeploymentStore _deployments;
     private readonly IOptions<EnvironmentManagerOptions> _options;
 
     public RemoteProtocolController(
         LocalEnvironmentHealthService local,
         ISnapshotCaptureService snapshots,
+        ISchemaMutationAdapter mutations,
+        IDeploymentStore deployments,
         IOptions<EnvironmentManagerOptions> options)
     {
         _local = local;
         _snapshots = snapshots;
+        _mutations = mutations;
+        _deployments = deployments;
         _options = options;
     }
 
@@ -155,6 +164,100 @@ public sealed class RemoteProtocolController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// Narrow ENV-09 remote mutation step. Caller supplies exact operation contract + expected fingerprint.
+    /// Target independently revalidates identity, support, and current state. Replay-safe via receipt.
+    /// </summary>
+    [HttpPost("mutation/step")]
+    [ProducesResponseType(typeof(RemoteMutationStepResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ExecuteMutationStep(
+        [FromBody] RemoteMutationStepRequestModel request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsRemoteMutationAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.Enabled || request is null)
+        {
+            return BadRequest(new { errorCode = "InvalidRequest" });
+        }
+
+        RemoteIdentityPayload identity = _local.GetIdentity();
+        if (!string.Equals(identity.Identity, request.ExpectedTargetIdentity, StringComparison.Ordinal))
+        {
+            return BadRequest(new { errorCode = "IdentityMismatch", message = "Target identity mismatch." });
+        }
+
+        if (!Enum.TryParse(request.Kind, true, out SnapshotItemKind kind)
+            || !Enum.TryParse(request.Operation, true, out PlanOperation operation))
+        {
+            return BadRequest(new { errorCode = "CapabilityUnsupported" });
+        }
+
+        if (!_mutations.Supports(kind, operation))
+        {
+            return BadRequest(new { errorCode = "CapabilityUnsupported" });
+        }
+
+        RemoteExecutionReceipt? existing = await _deployments
+            .GetReceiptAsync(request.DeploymentId, request.StepFingerprint, cancellationToken)
+            .ConfigureAwait(false);
+        if (existing?.Result is StepResult prior)
+        {
+            return Ok(new RemoteMutationStepResponseModel
+            {
+                DeploymentId = request.DeploymentId,
+                StepFingerprint = request.StepFingerprint,
+                Status = existing.Status.ToString(),
+                Success = prior.Success,
+                Message = prior.Message,
+                FailureCode = prior.FailureCode.ToString(),
+                ObservedFingerprint = prior.ObservedFingerprint,
+                Replay = true,
+            });
+        }
+
+        StepResult result = operation switch
+        {
+            PlanOperation.Create => await _mutations.CreateAsync(
+                kind, request.Identity, request.LogicalAlias, request.CanonicalData ?? string.Empty, cancellationToken)
+                .ConfigureAwait(false),
+            PlanOperation.Update => await _mutations.UpdateAsync(
+                kind, request.Identity, request.LogicalAlias, request.ExpectedFingerprint ?? string.Empty,
+                request.CanonicalData ?? string.Empty, cancellationToken).ConfigureAwait(false),
+            PlanOperation.Delete => await _mutations.DeleteAsync(
+                kind, request.Identity, request.LogicalAlias, request.ExpectedFingerprint ?? string.Empty, cancellationToken)
+                .ConfigureAwait(false),
+            _ => new StepResult(false, operation, kind, request.Identity, null, null, null, "Unsupported",
+                DeploymentFailureCode.CapabilityUnsupported),
+        };
+
+        var receipt = new RemoteExecutionReceipt(
+            request.DeploymentId,
+            request.StepFingerprint,
+            identity.Identity,
+            result.Success ? DeploymentStepStatus.Succeeded : DeploymentStepStatus.Failed,
+            result,
+            DateTimeOffset.UtcNow);
+        await _deployments.SaveReceiptAsync(receipt, cancellationToken).ConfigureAwait(false);
+
+        return Ok(new RemoteMutationStepResponseModel
+        {
+            DeploymentId = request.DeploymentId,
+            StepFingerprint = request.StepFingerprint,
+            Status = receipt.Status.ToString(),
+            Success = result.Success,
+            Message = result.Message,
+            FailureCode = result.FailureCode.ToString(),
+            ObservedFingerprint = result.ObservedFingerprint,
+            Replay = false,
+        });
+    }
+
     private bool IsRemoteAuthorized()
     {
         EnvironmentManagerOptions options = _options.Value;
@@ -163,6 +266,14 @@ public sealed class RemoteProtocolController : ControllerBase
             return true;
         }
 
+        return HasValidApiKey();
+    }
+
+    private bool IsRemoteMutationAuthorized() => HasValidApiKey();
+
+    private bool HasValidApiKey()
+    {
+        EnvironmentManagerOptions options = _options.Value;
         if (string.IsNullOrWhiteSpace(options.RemoteApiKey))
         {
             return false;
@@ -186,6 +297,31 @@ public sealed class RemoteProtocolController : ControllerBase
         return !string.IsNullOrWhiteSpace(provided)
                && string.Equals(provided, options.RemoteApiKey, StringComparison.Ordinal);
     }
+}
+
+public sealed class RemoteMutationStepRequestModel
+{
+    public Guid DeploymentId { get; set; }
+    public string StepFingerprint { get; set; } = string.Empty;
+    public string ExpectedTargetIdentity { get; set; } = string.Empty;
+    public string Operation { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public string Identity { get; set; } = string.Empty;
+    public string? LogicalAlias { get; set; }
+    public string? ExpectedFingerprint { get; set; }
+    public string? CanonicalData { get; set; }
+}
+
+public sealed class RemoteMutationStepResponseModel
+{
+    public Guid DeploymentId { get; set; }
+    public string StepFingerprint { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public string? FailureCode { get; set; }
+    public string? ObservedFingerprint { get; set; }
+    public bool Replay { get; set; }
 }
 
 public sealed class RemoteIdentityResponseModel

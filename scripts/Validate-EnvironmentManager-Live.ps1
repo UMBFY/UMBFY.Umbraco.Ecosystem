@@ -214,7 +214,7 @@ try {
     $capsA = Invoke-EmApi -BaseUrl $hostAHttp -Method 'GET' -Path "$prefix/capabilities"
     $caps = @($capsA.capabilities)
     if (-not $caps) { $caps = @($capsA.Capabilities) }
-    foreach ($required in @('Identity', 'Health', 'CapabilityDiscovery', 'Snapshot', 'Compare', 'Drift', 'Dependencies', 'Impact', 'Plan', 'Approval')) {
+    foreach ($required in @('Identity', 'Health', 'CapabilityDiscovery', 'Snapshot', 'Compare', 'Drift', 'Dependencies', 'Impact', 'Plan', 'Approval', 'Promotion')) {
         if ($caps -notcontains $required) {
             throw "Missing capability $required. Got: $($caps -join ', ')"
         }
@@ -246,6 +246,7 @@ try {
     $impactProof = $null
     $planningProof = $null
     $approvalProof = $null
+    $executionProof = $null
     $runtimeB = $null
 
     # Historical A vs C is local-only; run before ENV-04+ proofs flood snapshot retention.
@@ -293,6 +294,12 @@ try {
     $approvalProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/approval"
     if (-not ($approvalProof.succeeded -or $approvalProof.Succeeded)) {
         throw "Approval proof failed: $($approvalProof | ConvertTo-Json -Depth 8)"
+    }
+
+    Write-Step "ENV-09 controlled promotion execution proof"
+    $executionProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/execution"
+    if (-not ($executionProof.succeeded -or $executionProof.Succeeded)) {
+        throw "Execution proof failed: $($executionProof | ConvertTo-Json -Depth 8)"
     }
 
     if (-not $SkipRemote) {
@@ -362,6 +369,7 @@ try {
         impactProof            = $impactProof
         planningProof          = $planningProof
         approvalProof          = $approvalProof
+        executionProof         = $executionProof
         workRoot               = $workRoot
         logA                   = $logA
         logB                   = $logB
@@ -369,13 +377,13 @@ try {
 
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding utf8
     Write-Host ""
-    Write-Host "ENV-08 RESULT: PASS" -ForegroundColor Green
+    Write-Host "ENV-09 RESULT: PASS" -ForegroundColor Green
     Write-Host "Report: $reportPath"
     Write-Output $reportPath
 }
 catch {
     Write-Host ""
-    Write-Host "ENV-08 RESULT: BLOCKED" -ForegroundColor Red
+    Write-Host "ENV-09 RESULT: BLOCKED" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (Test-Path -LiteralPath $workRoot) {
         $_ | Out-String | Set-Content -LiteralPath (Join-Path $workRoot 'failure.txt') -Encoding utf8
