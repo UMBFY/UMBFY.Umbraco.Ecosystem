@@ -51,7 +51,10 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-04 drift lifecycle proof against local validation fixture.</summary>
     Task<LiveDriftProofResult> RunDriftProofAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Always false for ENV-02/03/04 — remote mutation remains unavailable.</summary>
+    /// <summary>ENV-05 dependency graph / missing / reverse / transitive / determinism proof.</summary>
+    Task<LiveDependencyProofResult> RunDependencyProofAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Always false for ENV-02/03/04/05 — remote mutation remains unavailable.</summary>
     bool IsRemoteMutationPossible();
 }
 
@@ -151,4 +154,24 @@ public sealed record LiveDriftProofResult(
     DateTimeOffset? ResolvedUtc,
     string BaselineChangeStatus,
     int BaselineHistoryCount,
+    string Detail);
+
+public sealed record LiveDependencyProofResult(
+    bool Succeeded,
+    Guid SnapshotAId,
+    string GraphAFingerprint,
+    Guid SnapshotBId,
+    string GraphBFingerprint,
+    bool Deterministic,
+    int Nodes,
+    int Edges,
+    string ArticleStableKey,
+    string CompositionStableKey,
+    IReadOnlyList<string> ForwardDirect,
+    IReadOnlyList<string> ReverseDirect,
+    IReadOnlyList<string> ForwardTransitive,
+    string? MissingStableKey,
+    string? MissingType,
+    string? MissingEvidence,
+    bool RemoteMutationPossible,
     string Detail);

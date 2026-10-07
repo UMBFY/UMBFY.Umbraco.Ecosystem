@@ -13,4 +13,5 @@ public enum EnvironmentCapabilityKind
     Identity = 7,
     CapabilityDiscovery = 8,
     Drift = 9,
+    Dependencies = 10,
 }

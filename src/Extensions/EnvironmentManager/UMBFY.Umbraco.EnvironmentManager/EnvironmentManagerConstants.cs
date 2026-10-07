@@ -18,10 +18,13 @@ public static class EnvironmentManagerConstants
     public const string DriftChecksTableName = "umbfyEnvironmentManagerDriftChecks";
     public const string DriftFindingsTableName = "umbfyEnvironmentManagerDriftFindings";
     public const string DriftEventsTableName = "umbfyEnvironmentManagerDriftEvents";
+    public const string DependencyAnalysesTableName = "umbfyEnvironmentManagerDependencyAnalyses";
     public const string ApiRoutePrefix = "umbfy/environment-manager";
     public const int DefaultMaxComparisonFieldDifferences = 200;
     public const int DefaultMaxComparisonSnapshotItems = 50_000;
     public const int MaxAcknowledgementNoteLength = 1000;
+    public const int DefaultMaxDependencyNodes = 50_000;
+    public const int DefaultMaxDependencyEdges = 200_000;
 
     /// <summary>Read-only inter-environment protocol route (outside Management API cookie auth).</summary>
     public const string RemoteProtocolRoutePrefix = "umbraco/umbfy/environment-manager/v1";

@@ -11,6 +11,8 @@ using UMBFY.Umbraco.EnvironmentManager.Safety;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies.Extractors;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Hub.DependencyInjection;
@@ -42,6 +44,7 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IEnvironmentCredentialStore, DataProtectionCredentialStore>();
         builder.Services.AddSingleton<IComparisonStore, NPocoComparisonStore>();
         builder.Services.AddSingleton<IDriftStore, NPocoDriftStore>();
+        builder.Services.AddSingleton<IDependencyStore, NPocoDependencyStore>();
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
@@ -57,6 +60,16 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IDriftSeverityEvaluator, RuleBasedDriftSeverityEvaluator>();
         builder.Services.AddSingleton<DriftEvaluator>();
         builder.Services.AddSingleton<IEnvironmentDriftService, EnvironmentDriftService>();
+        builder.Services.AddSingleton<IDependencyExtractor, DocumentTypeDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, ElementTypeDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, CompositionDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, DataTypeDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, TemplateDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, DictionaryDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, LanguageDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, DomainDependencyExtractor>();
+        builder.Services.AddSingleton<DependencyAnalysisEngine>();
+        builder.Services.AddSingleton<IEnvironmentDependencyService, EnvironmentDependencyService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 
