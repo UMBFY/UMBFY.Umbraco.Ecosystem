@@ -15,4 +15,5 @@ public enum EnvironmentCapabilityKind
     Drift = 9,
     Dependencies = 10,
     Impact = 11,
+    Plan = 12,
 }

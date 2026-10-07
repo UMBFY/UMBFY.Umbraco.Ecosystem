@@ -16,6 +16,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies.Extractors;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact.Rules;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.Shared.Configuration;
@@ -48,6 +49,7 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IDriftStore, NPocoDriftStore>();
         builder.Services.AddSingleton<IDependencyStore, NPocoDependencyStore>();
         builder.Services.AddSingleton<IImpactStore, NPocoImpactStore>();
+        builder.Services.AddSingleton<IPromotionPlanStore, NPocoPromotionPlanStore>();
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
@@ -81,6 +83,8 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IImpactRule, DriftContextRiskRule>();
         builder.Services.AddSingleton<ImpactAnalysisEngine>();
         builder.Services.AddSingleton<IEnvironmentImpactService, EnvironmentImpactService>();
+        builder.Services.AddSingleton<PromotionPlanEngine>();
+        builder.Services.AddSingleton<IEnvironmentPromotionPlanService, EnvironmentPromotionPlanService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 

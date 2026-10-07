@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
@@ -9,6 +10,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
@@ -75,12 +77,16 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly DependencyAnalysisEngine _dependencyEngine;
     private readonly ImpactAnalysisEngine _impactEngine;
     private readonly IImpactStore _impactStore;
+    private readonly PromotionPlanEngine _planEngine;
+    private readonly IPromotionPlanStore _planStore;
     private readonly IEnvironmentDriftService _drift;
     private readonly EnvironmentRegistryService _registry;
     private readonly IRemoteEnvironmentClient _remoteClient;
     private readonly SnapshotIntegrityValidator _integrity;
     private readonly IRemoteMutationGateway _mutationGateway;
     private readonly ILogger<EnvironmentManagerLiveValidationService> _logger;
+
+    private static readonly Guid PlanningSourceEnvironmentId = Guid.Parse("77777777-7777-4777-8777-777777777707");
 
     public EnvironmentManagerLiveValidationService(
         IOptions<EnvironmentManagerOptions> options,
@@ -102,6 +108,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         DependencyAnalysisEngine dependencyEngine,
         ImpactAnalysisEngine impactEngine,
         IImpactStore impactStore,
+        PromotionPlanEngine planEngine,
+        IPromotionPlanStore planStore,
         IEnvironmentDriftService drift,
         EnvironmentRegistryService registry,
         IRemoteEnvironmentClient remoteClient,
@@ -128,6 +136,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _dependencyEngine = Ensure.NotNull(dependencyEngine, nameof(dependencyEngine));
         _impactEngine = Ensure.NotNull(impactEngine, nameof(impactEngine));
         _impactStore = Ensure.NotNull(impactStore, nameof(impactStore));
+        _planEngine = Ensure.NotNull(planEngine, nameof(planEngine));
+        _planStore = Ensure.NotNull(planStore, nameof(planStore));
         _drift = Ensure.NotNull(drift, nameof(drift));
         _registry = Ensure.NotNull(registry, nameof(registry));
         _remoteClient = Ensure.NotNull(remoteClient, nameof(remoteClient));
@@ -1083,6 +1093,348 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         new(
             false, null, 0, null, true, null, 0, null, string.Empty, null, 0, 0, 0, false, true,
             0, 0, 0, 0, 0, 0, 0, string.Empty, string.Empty, string.Empty, string.Empty, false, false, true, detail);
+
+    public async Task<LivePlanningProofResult> RunPlanningProofAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedPlanning($"Seed failed: {seed.Detail}");
+        }
+
+        // Ensure Article.mandatory=false on target baseline so Modified planning is visible.
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot targetBaseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!targetBaseline.IsSuccessful)
+        {
+            return FailedPlanning($"Target baseline snapshot failed: {targetBaseline.ErrorCode}");
+        }
+
+        Guid productKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0801");
+        Guid pickerKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0802");
+        SnapshotItem picker = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            pickerKey,
+            "ENV07 Product Picker",
+            new { key = pickerKey, name = "ENV07 Product Picker", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV07 Product Picker");
+        SnapshotItem product = SnapshotItemFactory.Create(
+            SnapshotItemKind.DocumentType,
+            productKey,
+            "ENV07 Product",
+            new
+            {
+                key = productKey,
+                alias = "env07Product",
+                compositions = Array.Empty<object>(),
+                allowedTemplates = Array.Empty<object>(),
+                propertyGroups = new[]
+                {
+                    new { alias = "content", properties = new[] { new { alias = "picker", dataTypeKey = pickerKey } } },
+                },
+                orphanProperties = Array.Empty<object>(),
+            },
+            logicalAlias: "env07Product");
+
+        // Source intent: Product Picker + Product added; Article title mandatory=true (via live capture).
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot sourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+
+        // Rebuild source: live Article (mandatory=true) + synthetic Product/Picker, rebinding env id.
+        SnapshotItem[] mergedSourceItems = sourceLive.Items
+            .Where(i =>
+                !i.StableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
+                !i.StableKey.Contains(pickerKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .Concat([picker, product])
+            .ToArray();
+        EnvironmentSnapshot sourcePlan = RebindSnapshot(mergedSourceItems, PlanningSourceEnvironmentId, sourceLive);
+        EnvironmentSnapshot targetPlan = RebindSnapshot(targetBaseline.Items, targetBaseline.EnvironmentId, targetBaseline, targetBaseline.SnapshotId);
+
+        var sw = Stopwatch.StartNew();
+        (EnvironmentComparison createComparison, DependencyAnalysis createDeps, DependencyAnalysis createTargetDeps, ImpactAnalysis createImpact, PromotionPlan createPlan) =
+            PlanFrom(sourcePlan, targetPlan);
+        sw.Stop();
+        long planDurationMs = sw.ElapsedMilliseconds;
+
+        string[] createSteps = createPlan.Steps
+            .OrderBy(s => s.Sequence)
+            .Select(FormatStep)
+            .ToArray();
+        bool createOk = createPlan.Status is PlanStatus.Ready or PlanStatus.Draft
+                        && createPlan.Steps.Count >= 3
+                        && createPlan.Steps[0].Operation == PlanOperation.Create
+                        && createPlan.Steps[0].DifferenceStableKey.Contains(pickerKey.ToString("D"), StringComparison.OrdinalIgnoreCase)
+                        && createPlan.Steps.Any(s =>
+                            s.Operation == PlanOperation.Create &&
+                            s.DifferenceStableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+                        && createPlan.Steps.Any(s =>
+                            s.Operation == PlanOperation.Update &&
+                            s.DifferenceStableKey.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase));
+
+        // Determinism
+        PromotionPlan createPlanB = _planEngine.CreatePlan(
+            createComparison,
+            createDeps,
+            createImpact,
+            PlanSelection.All(),
+            targetDependencyAnalysis: createTargetDeps);
+        bool deterministic = string.Equals(createPlan.PlanFingerprint, createPlanB.PlanFingerprint, StringComparison.Ordinal);
+        bool stepFpIdentical = createPlan.Steps.Select(s => s.Fingerprint)
+            .SequenceEqual(createPlanB.Steps.Select(s => s.Fingerprint));
+
+        // Required closure: select Product only
+        string productDiffKey = createComparison.Differences
+            .First(d => d.StableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .StableKey;
+        PromotionPlan closurePlan = _planEngine.CreatePlan(
+            createComparison,
+            createDeps,
+            createImpact,
+            PlanSelection.Selected([productDiffKey]),
+            targetDependencyAnalysis: createTargetDeps);
+        PromotionStep? userSelected = closurePlan.Steps.FirstOrDefault(s => s.SelectionReason == SelectionReason.UserSelected);
+        string[] requiredDeps = closurePlan.Steps
+            .Where(s => s.SelectionReason == SelectionReason.RequiredDependency)
+            .Select(s => $"{s.Operation} {s.DisplayName}")
+            .ToArray();
+        bool closureOk = closurePlan.Status is PlanStatus.Ready or PlanStatus.Draft
+                         && userSelected is not null
+                         && userSelected.DifferenceStableKey == productDiffKey
+                         && requiredDeps.Length >= 1
+                         && closurePlan.Steps.Any(s =>
+                             s.SelectionReason == SelectionReason.RequiredDependency &&
+                             s.DifferenceStableKey.Contains(pickerKey.ToString("D"), StringComparison.OrdinalIgnoreCase));
+
+        // Delete ordering: remove Article + SEO composition from source
+        string compositionKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.ElementType, CompositionTypeKey);
+        SnapshotItem[] sourceWithoutArticleSeo = targetBaseline.Items
+            .Where(i =>
+                !i.StableKey.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(i.StableKey, compositionKey, StringComparison.Ordinal) &&
+                !(i.Kind == SnapshotItemKind.Composition &&
+                  i.StableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        EnvironmentSnapshot deleteSource = RebindSnapshot(sourceWithoutArticleSeo, PlanningSourceEnvironmentId, targetBaseline);
+        EnvironmentSnapshot deleteTarget = RebindSnapshot(targetBaseline.Items, targetBaseline.EnvironmentId, targetBaseline, targetBaseline.SnapshotId);
+        (_, _, _, _, PromotionPlan deletePlan) = PlanFrom(deleteSource, deleteTarget);
+        string[] deleteSteps = deletePlan.Steps.OrderBy(s => s.Sequence).Select(FormatStep).ToArray();
+        int articleDeleteIdx = -1;
+        int seoDeleteIdx = -1;
+        for (int i = 0; i < deletePlan.Steps.Count; i++)
+        {
+            PromotionStep step = deletePlan.Steps[i];
+            if (step.Operation != PlanOperation.Delete)
+            {
+                continue;
+            }
+
+            if (articleDeleteIdx < 0 &&
+                step.DifferenceStableKey.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            {
+                articleDeleteIdx = i;
+            }
+
+            if (seoDeleteIdx < 0 &&
+                step.DifferenceStableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            {
+                seoDeleteIdx = i;
+            }
+        }
+
+        bool deleteOrderOk = deletePlan.Status is PlanStatus.Ready or PlanStatus.Draft
+                             && articleDeleteIdx >= 0
+                             && seoDeleteIdx >= 0
+                             && articleDeleteIdx < seoDeleteIdx;
+
+        // Unsafe delete: select SEO only while Article remains
+        SnapshotItem[] sourceWithoutSeoOnly = targetBaseline.Items
+            .Where(i =>
+                !string.Equals(i.StableKey, compositionKey, StringComparison.Ordinal) &&
+                !(i.Kind == SnapshotItemKind.Composition &&
+                  i.StableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        EnvironmentSnapshot unsafeSource = RebindSnapshot(sourceWithoutSeoOnly, PlanningSourceEnvironmentId, targetBaseline);
+        (EnvironmentComparison unsafeComparison, DependencyAnalysis unsafeDeps, DependencyAnalysis unsafeTargetDeps, ImpactAnalysis unsafeImpact, _) =
+            PlanFrom(unsafeSource, deleteTarget);
+        string? seoRemovedKey = unsafeComparison.Differences
+            .Where(d =>
+                d.State == DifferenceState.Removed &&
+                d.StableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .Select(d => d.StableKey)
+            .FirstOrDefault();
+        PromotionPlan unsafePlan = seoRemovedKey is null
+            ? _planEngine.CreatePlan(unsafeComparison, unsafeDeps, unsafeImpact, PlanSelection.All(), targetDependencyAnalysis: unsafeTargetDeps)
+            : _planEngine.CreatePlan(
+                unsafeComparison,
+                unsafeDeps,
+                unsafeImpact,
+                PlanSelection.Selected([seoRemovedKey]),
+                targetDependencyAnalysis: unsafeTargetDeps);
+        bool unsafeBlocked = unsafePlan.Status == PlanStatus.Blocked
+                             && unsafePlan.Blockers.Any(b => b.Code == "UnsafeDelete");
+        PlanBlocker? unsafeBlocker = unsafePlan.Blockers.FirstOrDefault(b => b.Code == "UnsafeDelete");
+        string? unsafeDependent = unsafeBlocker?.Message;
+
+        // Persistence
+        PromotionPlan persisted = await _planStore.SaveAsync(createPlan, cancellationToken).ConfigureAwait(false);
+        PromotionPlan? reloaded = await _planStore.GetByIdAsync(persisted.Id, cancellationToken).ConfigureAwait(false);
+        bool persistenceOk = reloaded is not null
+                             && string.Equals(reloaded.PlanFingerprint, createPlan.PlanFingerprint, StringComparison.Ordinal)
+                             && reloaded.Steps.Count == createPlan.Steps.Count
+                             && reloaded.Steps.Select(s => s.Fingerprint)
+                                 .SequenceEqual(createPlan.Steps.Select(s => s.Fingerprint))
+                             && reloaded.SourceSnapshotId == createPlan.SourceSnapshotId
+                             && reloaded.TargetSnapshotId == createPlan.TargetSnapshotId;
+
+        // Preflight while fresh
+        var freshResult = new PlanFreshnessResult(
+            FreshnessState.Fresh,
+            null,
+            createPlan.SourceSnapshotFingerprint,
+            createPlan.TargetSnapshotFingerprint,
+            createPlan.SourceSnapshotFingerprint,
+            createPlan.TargetSnapshotFingerprint,
+            "validation-source",
+            "validation-source");
+        PreflightResult preflightFresh = PlanPreflightEngine.Run(createPlan, freshResult);
+        string[] preflightChecks = preflightFresh.Checks
+            .Select(c => $"{c.Name}: {c.Status}")
+            .ToArray();
+        bool preflightOk = preflightFresh.Status is PreflightStatus.Passed or PreflightStatus.PassedWithWarnings;
+
+        // Stale target: mutate local Umbraco (not via EM mutation gateway), capture new snapshot
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot targetChanged = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        bool targetFpChanged = !string.Equals(
+            targetChanged.StateFingerprint,
+            createPlan.TargetSnapshotFingerprint,
+            StringComparison.Ordinal);
+        var staleFreshness = new PlanFreshnessResult(
+            targetFpChanged ? FreshnessState.TargetChanged : FreshnessState.Fresh,
+            targetFpChanged ? "TargetChanged" : null,
+            createPlan.SourceSnapshotFingerprint,
+            createPlan.TargetSnapshotFingerprint,
+            createPlan.SourceSnapshotFingerprint,
+            targetChanged.StateFingerprint);
+        if (targetFpChanged)
+        {
+            await _planStore.MarkStatusAsync(persisted.Id, PlanStatus.Stale, staleReason: "TargetChanged", cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        PreflightResult preflightStale = PlanPreflightEngine.Run(
+            createPlan.WithStatus(PlanStatus.Stale, "TargetChanged"),
+            staleFreshness);
+        bool staleOk = targetFpChanged
+                       && staleFreshness.State == FreshnessState.TargetChanged
+                       && preflightStale.Status == PreflightStatus.Failed;
+
+        // Identity mismatch → Blocked
+        var identityMismatch = new PlanFreshnessResult(
+            FreshnessState.IdentityMismatch,
+            "Target identity mismatch: planned 'staging-001', current 'production-001'.",
+            createPlan.SourceSnapshotFingerprint,
+            createPlan.TargetSnapshotFingerprint,
+            createPlan.SourceSnapshotFingerprint,
+            createPlan.TargetSnapshotFingerprint,
+            "staging-001",
+            "production-001");
+        PreflightResult preflightIdentity = PlanPreflightEngine.Run(createPlan, identityMismatch);
+        bool identityOk = preflightIdentity.Status == PreflightStatus.Failed
+                          && preflightIdentity.Blockers.Any(b => b.Code == "IdentityMismatch");
+
+        bool remoteMutationPossible = IsRemoteMutationPossible();
+        bool noMutation = !remoteMutationPossible;
+        bool succeeded = createOk && deleteOrderOk && closureOk && unsafeBlocked
+                         && deterministic && stepFpIdentical && persistenceOk
+                         && preflightOk && staleOk && identityOk && noMutation;
+
+        return new LivePlanningProofResult(
+            succeeded,
+            createSteps,
+            deleteSteps,
+            userSelected is null ? null : $"{userSelected.Operation} {userSelected.DisplayName}",
+            requiredDeps,
+            unsafeBlocked,
+            unsafeDependent,
+            createPlan.PlanFingerprint,
+            createPlanB.PlanFingerprint,
+            deterministic,
+            stepFpIdentical,
+            persistenceOk,
+            freshResult.State.ToString(),
+            staleFreshness.State.ToString(),
+            staleFreshness.Reason,
+            preflightFresh.Status.ToString(),
+            preflightChecks,
+            remoteMutationPossible,
+            planDurationMs,
+            succeeded
+                ? "LIVE PLANNING: PASS"
+                : $"LIVE PLANNING: FAIL create={createOk} deleteOrder={deleteOrderOk} closure={closureOk} unsafe={unsafeBlocked} deterministic={deterministic} stepFp={stepFpIdentical} persistence={persistenceOk} preflight={preflightOk} stale={staleOk} identity={identityOk} noMutation={noMutation}");
+    }
+
+    private (EnvironmentComparison Comparison, DependencyAnalysis Deps, DependencyAnalysis TargetDeps, ImpactAnalysis Impact, PromotionPlan Plan)
+        PlanFrom(EnvironmentSnapshot source, EnvironmentSnapshot target)
+    {
+        EnvironmentComparison comparison = _comparisonEngine.Compare(source, target);
+        DependencyAnalysis deps = _dependencyEngine.AnalyzeComparison(source, target, comparison);
+        DependencyAnalysis targetDeps = _dependencyEngine.AnalyzeSnapshot(target);
+        ImpactAnalysis impact = _impactEngine.Analyze(comparison, deps);
+        PromotionPlan plan = _planEngine.CreatePlan(
+            comparison,
+            deps,
+            impact,
+            PlanSelection.All(),
+            targetDependencyAnalysis: targetDeps);
+        return (comparison, deps, targetDeps, impact, plan);
+    }
+
+    private static EnvironmentSnapshot RebindSnapshot(
+        IEnumerable<SnapshotItem> items,
+        Guid environmentId,
+        EnvironmentSnapshot template,
+        Guid? snapshotId = null) =>
+        new(
+            snapshotId ?? Guid.NewGuid(),
+            environmentId,
+            template.CapturedUtc,
+            template.SchemaVersion,
+            items,
+            SnapshotCaptureStatus.Completed,
+            template.RemoteEnvironmentIdentity,
+            template.UmbracoVersion,
+            template.PackageVersion);
+
+    private static string FormatStep(PromotionStep step) =>
+        $"{step.Sequence}. {step.Operation} {step.DisplayName} [{step.SelectionReason}] risk={step.RiskLevel}"
+        + (step.Destructive ? " destructive" : string.Empty);
+
+    private static LivePlanningProofResult FailedPlanning(string detail) =>
+        new(
+            false,
+            Array.Empty<string>(),
+            Array.Empty<string>(),
+            null,
+            Array.Empty<string>(),
+            false,
+            null,
+            string.Empty,
+            string.Empty,
+            false,
+            false,
+            false,
+            string.Empty,
+            string.Empty,
+            null,
+            string.Empty,
+            Array.Empty<string>(),
+            true,
+            0,
+            detail);
 
     private async Task EnsureArticleMandatoryAsync(bool mandatory, CancellationToken cancellationToken)
     {

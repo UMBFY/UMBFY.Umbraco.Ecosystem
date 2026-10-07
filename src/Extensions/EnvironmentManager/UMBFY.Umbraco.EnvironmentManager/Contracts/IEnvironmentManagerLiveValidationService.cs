@@ -57,7 +57,10 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-06 impact analysis / risk / blast radius / planning readiness proof.</summary>
     Task<LiveImpactProofResult> RunImpactProofAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Always false for ENV-02/03/04/05/06 — remote mutation remains unavailable.</summary>
+    /// <summary>ENV-07 promotion planning / ordering / closure / freshness / preflight proof.</summary>
+    Task<LivePlanningProofResult> RunPlanningProofAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Always false for ENV-02/03/04/05/06/07 — remote mutation remains unavailable.</summary>
     bool IsRemoteMutationPossible();
 }
 
@@ -209,4 +212,26 @@ public sealed record LiveImpactProofResult(
     bool Deterministic,
     bool PersistenceOk,
     bool RemoteMutationPossible,
+    string Detail);
+
+public sealed record LivePlanningProofResult(
+    bool Succeeded,
+    IReadOnlyList<string> CreatePlanSteps,
+    IReadOnlyList<string> DeletePlanSteps,
+    string? ClosureUserSelected,
+    IReadOnlyList<string> ClosureRequiredDependencies,
+    bool UnsafeDeleteBlocked,
+    string? UnsafeDeleteDependent,
+    string PlanFingerprintA,
+    string PlanFingerprintB,
+    bool Deterministic,
+    bool StepFingerprintsIdentical,
+    bool PersistenceOk,
+    string InitialFreshness,
+    string ChangedFreshness,
+    string? StaleReason,
+    string PreflightStatus,
+    IReadOnlyList<string> PreflightChecks,
+    bool RemoteMutationPossible,
+    long PlanDurationMs,
     string Detail);

@@ -241,6 +241,7 @@ try {
     $driftProof = $null
     $dependencyProof = $null
     $impactProof = $null
+    $planningProof = $null
     $runtimeB = $null
 
     Write-Step "ENV-04 drift lifecycle proof"
@@ -259,6 +260,12 @@ try {
     $impactProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/impact"
     if (-not ($impactProof.succeeded -or $impactProof.Succeeded)) {
         throw "Impact proof failed: $($impactProof | ConvertTo-Json -Depth 8)"
+    }
+
+    Write-Step "ENV-07 promotion planning proof"
+    $planningProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/planning"
+    if (-not ($planningProof.succeeded -or $planningProof.Succeeded)) {
+        throw "Planning proof failed: $($planningProof | ConvertTo-Json -Depth 8)"
     }
 
     if (-not $SkipRemote) {
@@ -337,6 +344,7 @@ try {
         driftProof             = $driftProof
         dependencyProof        = $dependencyProof
         impactProof            = $impactProof
+        planningProof          = $planningProof
         workRoot               = $workRoot
         logA                   = $logA
         logB                   = $logB
@@ -344,13 +352,13 @@ try {
 
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding utf8
     Write-Host ""
-    Write-Host "ENV-06 RESULT: PASS" -ForegroundColor Green
+    Write-Host "ENV-07 RESULT: PASS" -ForegroundColor Green
     Write-Host "Report: $reportPath"
     Write-Output $reportPath
 }
 catch {
     Write-Host ""
-    Write-Host "ENV-06 RESULT: BLOCKED" -ForegroundColor Red
+    Write-Host "ENV-07 RESULT: BLOCKED" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (Test-Path -LiteralPath $workRoot) {
         $_ | Out-String | Set-Content -LiteralPath (Join-Path $workRoot 'failure.txt') -Encoding utf8

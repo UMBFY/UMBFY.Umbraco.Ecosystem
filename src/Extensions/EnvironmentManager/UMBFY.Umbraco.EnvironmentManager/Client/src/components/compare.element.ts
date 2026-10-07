@@ -16,6 +16,7 @@ import {
   type MissingDependencyDto,
 } from "../api/dependencies.api.js";
 import { fetchComparisonImpact, type ImpactAnalysisDto, type ImpactFindingDto } from "../api/impact.api.js";
+import { createPromotionPlan, runPlanPreflight, type PreflightDto, type PromotionPlanDto } from "../api/plans.api.js";
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
 type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
@@ -39,6 +40,9 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _dependencyAnalysis: DependencyAnalysisDto | null = null;
   @state() private _missingDependencies: MissingDependencyDto[] = [];
   @state() private _impact: ImpactAnalysisDto | null = null;
+  @state() private _plan: PromotionPlanDto | null = null;
+  @state() private _preflight: PreflightDto | null = null;
+  @state() private _planning = false;
 
   #abort?: AbortController;
 
@@ -127,6 +131,8 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._comparing = true;
     this._error = "";
     this._selected = null;
+    this._plan = null;
+    this._preflight = null;
     try {
       const summary = await this.#withAuth((getConfig) =>
         createComparison(
@@ -151,6 +157,8 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       this._dependencyAnalysis = null;
       this._missingDependencies = [];
       this._impact = null;
+      this._plan = null;
+      this._preflight = null;
     } finally {
       this._comparing = false;
     }
@@ -179,6 +187,33 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       );
     } catch {
       this._impact = null;
+    }
+  }
+
+  async #createPlan(): Promise<void> {
+    if (!this._summary) return;
+    this._planning = true;
+    this._plan = null;
+    this._preflight = null;
+    try {
+      this._plan = await this.#withAuth((getConfig) =>
+        createPromotionPlan(getConfig, this._summary!.id, "all", [], this.#abort?.signal),
+      );
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    } finally {
+      this._planning = false;
+    }
+  }
+
+  async #runPreflight(): Promise<void> {
+    if (!this._plan) return;
+    try {
+      this._preflight = await this.#withAuth((getConfig) =>
+        runPlanPreflight(getConfig, this._plan!.id, this.#abort?.signal),
+      );
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
     }
   }
 
@@ -326,6 +361,69 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                           <li>Low ${this._impact.summary.low}</li>
                           <li>Info ${this._impact.summary.info}</li>
                         </ul>
+                        ${this._impact.summary.planningReadiness === "Blocked"
+                          ? html`<p class="error" role="alert">${this.localize.term("environmentManager_planBlocked")}</p>`
+                          : html`
+                              <uui-button
+                                look="secondary"
+                                label=${this.localize.term("environmentManager_planCreate")}
+                                ?disabled=${this._planning}
+                                @click=${() => void this.#createPlan()}
+                              ></uui-button>
+                            `}
+                      </div>
+                    `
+                  : nothing}
+
+                ${this._plan
+                  ? html`
+                      <div class="plan-summary" aria-label=${this.localize.term("environmentManager_planTitle")}>
+                        <h3>${this.localize.term("environmentManager_planTitle")}</h3>
+                        <p>
+                          ${this.localize.term("environmentManager_planStatus")}: ${this._plan.status}
+                          · ${this.localize.term("environmentManager_planSteps")}: ${this._plan.summary.totalSteps}
+                          · Risk: ${this._plan.summary.overallRisk}
+                        </p>
+                        <p class="readonly">${this.localize.term("environmentManager_planNoDeploy")}</p>
+                        ${this._plan.status === "Stale"
+                          ? html`<p class="error" role="alert">${this.localize.term("environmentManager_planStale")}</p>`
+                          : nothing}
+                        <ol>
+                          ${repeat(
+                            this._plan.steps,
+                            (s) => s.id,
+                            (s) => html`
+                              <li>
+                                <strong>${s.operation}</strong> ${s.displayName}
+                                · Risk ${s.riskLevel}
+                                ${s.destructive ? " · DESTRUCTIVE" : ""}
+                                <br />
+                                <small>
+                                  ${s.selectionReason === "UserSelected" || s.selectionReason === "FullComparison"
+                                    ? this.localize.term("environmentManager_planSelectedByYou")
+                                    : this.localize.term("environmentManager_planRequiredDependency")}
+                                </small>
+                              </li>
+                            `,
+                          )}
+                        </ol>
+                        <uui-button
+                          look="secondary"
+                          label=${this.localize.term("environmentManager_planPreflight")}
+                          @click=${() => void this.#runPreflight()}
+                        ></uui-button>
+                        ${this._preflight
+                          ? html`
+                              <ul>
+                                ${repeat(
+                                  this._preflight.checks,
+                                  (c) => c.code,
+                                  (c) => html`<li>${c.name}: ${c.status}</li>`,
+                                )}
+                              </ul>
+                              <p>Preflight: ${this._preflight.status}</p>
+                            `
+                          : nothing}
                       </div>
                     `
                   : nothing}
