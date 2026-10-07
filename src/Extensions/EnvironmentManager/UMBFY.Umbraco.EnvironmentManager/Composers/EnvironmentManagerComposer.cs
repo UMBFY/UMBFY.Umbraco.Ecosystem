@@ -14,6 +14,8 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies.Extractors;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Impact.Rules;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.Shared.Configuration;
@@ -45,6 +47,7 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IComparisonStore, NPocoComparisonStore>();
         builder.Services.AddSingleton<IDriftStore, NPocoDriftStore>();
         builder.Services.AddSingleton<IDependencyStore, NPocoDependencyStore>();
+        builder.Services.AddSingleton<IImpactStore, NPocoImpactStore>();
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
@@ -70,6 +73,14 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IDependencyExtractor, DomainDependencyExtractor>();
         builder.Services.AddSingleton<DependencyAnalysisEngine>();
         builder.Services.AddSingleton<IEnvironmentDependencyService, EnvironmentDependencyService>();
+        builder.Services.AddSingleton<IImpactRule, ChangeNatureRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, DestructiveFieldRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, BlastRadiusRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, MissingRequiredDependencyRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, DependencyResolutionRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, DriftContextRiskRule>();
+        builder.Services.AddSingleton<ImpactAnalysisEngine>();
+        builder.Services.AddSingleton<IEnvironmentImpactService, EnvironmentImpactService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 

@@ -122,7 +122,7 @@ Compare detail shows dependency summary, missing dependencies, ambiguous candida
 
 Advertises: `Identity`, `Health`, `CapabilityDiscovery`, `Snapshot`, `Compare`, `Drift`, `Dependencies`.
 
-Does **not** advertise Impact, Plan, Approval, Promotion, Verification, or Rollback.
+Does **not** advertise Impact (ENV-06), Plan, Approval, Promotion, Verification, or Rollback.
 
 ## Security
 

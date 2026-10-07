@@ -54,7 +54,10 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-05 dependency graph / missing / reverse / transitive / determinism proof.</summary>
     Task<LiveDependencyProofResult> RunDependencyProofAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Always false for ENV-02/03/04/05 — remote mutation remains unavailable.</summary>
+    /// <summary>ENV-06 impact analysis / risk / blast radius / planning readiness proof.</summary>
+    Task<LiveImpactProofResult> RunImpactProofAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Always false for ENV-02/03/04/05/06 — remote mutation remains unavailable.</summary>
     bool IsRemoteMutationPossible();
 }
 
@@ -173,5 +176,37 @@ public sealed record LiveDependencyProofResult(
     string? MissingStableKey,
     string? MissingType,
     string? MissingEvidence,
+    bool RemoteMutationPossible,
+    string Detail);
+
+public sealed record LiveImpactProofResult(
+    bool Succeeded,
+    string? AdditiveItem,
+    int AdditiveRiskScore,
+    string? AdditiveRiskLevel,
+    bool AdditiveBlocking,
+    string? ModifiedItem,
+    int ModifiedRiskScore,
+    string? ModifiedRiskLevel,
+    string ModifiedFactors,
+    string? DestructiveItem,
+    int DestructiveDirectDependents,
+    int DestructiveTransitiveDependents,
+    int DestructiveRiskScore,
+    bool MissingDependencyBlocking,
+    bool AccompanyingDependencyBlocking,
+    int TotalChanges,
+    int Info,
+    int Low,
+    int Medium,
+    int High,
+    int Critical,
+    int Blocking,
+    string OverallRisk,
+    string PlanningReadiness,
+    string ImpactFingerprintA,
+    string ImpactFingerprintB,
+    bool Deterministic,
+    bool PersistenceOk,
     bool RemoteMutationPossible,
     string Detail);
