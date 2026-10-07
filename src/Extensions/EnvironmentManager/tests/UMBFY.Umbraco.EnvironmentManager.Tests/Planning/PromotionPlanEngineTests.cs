@@ -249,6 +249,28 @@ public sealed class PromotionPlanEngineTests
         sw.Stop();
         Assert.Equal(100, plan.Steps.Count);
         Assert.True(sw.ElapsedMilliseconds < 15000, $"100 steps took {sw.ElapsedMilliseconds}ms");
+        // Measured for ENV-07 report (not inventing): write elapsed for agents/CI logs.
+        System.Console.WriteLine($"ENV07_PERF_100_STEPS_MS={sw.ElapsedMilliseconds}");
+    }
+
+    [Fact]
+    public void Performance_1000Steps()
+    {
+        var source = new List<SnapshotItem>();
+        var target = new List<SnapshotItem>();
+        for (int i = 0; i < 1000; i++)
+        {
+            Guid key = Guid.Parse($"18181818-1818-4181-8181-{i:D12}");
+            source.Add(Doc(key, $"Item{i}", $"item{i}", extra: i));
+            target.Add(Doc(key, $"Item{i}", $"item{i}", extra: i + 1));
+        }
+
+        Stopwatch sw = Stopwatch.StartNew();
+        PromotionPlan plan = Plan(Snap(source), Snap(target));
+        sw.Stop();
+        Assert.Equal(1000, plan.Steps.Count);
+        Assert.True(sw.ElapsedMilliseconds < 60000, $"1000 steps took {sw.ElapsedMilliseconds}ms");
+        System.Console.WriteLine($"ENV07_PERF_1000_STEPS_MS={sw.ElapsedMilliseconds}");
     }
 
     private PromotionPlan Plan(EnvironmentSnapshot source, EnvironmentSnapshot target)
