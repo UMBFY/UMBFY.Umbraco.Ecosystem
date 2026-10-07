@@ -9,6 +9,9 @@ public interface ISnapshotStore
 
     Task<EnvironmentSnapshot?> GetByIdAsync(Guid environmentId, Guid snapshotId, CancellationToken cancellationToken = default);
 
+    /// <summary>ENV-05: resolve a snapshot by id when the caller does not have environmentId.</summary>
+    Task<EnvironmentSnapshot?> GetBySnapshotIdAsync(Guid snapshotId, CancellationToken cancellationToken = default);
+
     Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(Guid environmentId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<SnapshotListEntry>> ListAsync(

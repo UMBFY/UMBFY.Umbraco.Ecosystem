@@ -19,7 +19,8 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<AddEnvironmentConnectionState>("environment-manager-connectivity-v2")
             .To<CreateEnvironmentManagerSnapshotTables>("environment-manager-snapshots-v3")
             .To<CreateEnvironmentManagerComparisonTables>("environment-manager-comparisons-v4")
-            .To<CreateEnvironmentManagerDriftTables>("environment-manager-drift-v5");
+            .To<CreateEnvironmentManagerDriftTables>("environment-manager-drift-v5")
+            .To<CreateEnvironmentManagerDependencyTables>("environment-manager-dependencies-v6");
     }
 }
 
@@ -210,6 +211,25 @@ public sealed class CreateEnvironmentManagerDriftTables : AsyncMigrationBase
         if (!TableExists(EnvironmentManagerConstants.DriftEventsTableName))
         {
             Create.Table<DriftEventDto>().Do();
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>ENV-05: persisted dependency analysis summaries + graph payload.</summary>
+public sealed class CreateEnvironmentManagerDependencyTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerDependencyTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.DependencyAnalysesTableName))
+        {
+            Create.Table<DependencyAnalysisDto>().Do();
         }
 
         return Task.CompletedTask;

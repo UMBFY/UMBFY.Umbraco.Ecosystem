@@ -4,6 +4,7 @@ using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
@@ -70,6 +71,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly ISnapshotCaptureService _snapshots;
     private readonly ISnapshotStore _snapshotStore;
     private readonly SnapshotComparisonEngine _comparisonEngine;
+    private readonly DependencyAnalysisEngine _dependencyEngine;
     private readonly IEnvironmentDriftService _drift;
     private readonly EnvironmentRegistryService _registry;
     private readonly IRemoteEnvironmentClient _remoteClient;
@@ -94,6 +96,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         ISnapshotCaptureService snapshots,
         ISnapshotStore snapshotStore,
         SnapshotComparisonEngine comparisonEngine,
+        DependencyAnalysisEngine dependencyEngine,
         IEnvironmentDriftService drift,
         EnvironmentRegistryService registry,
         IRemoteEnvironmentClient remoteClient,
@@ -117,6 +120,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _snapshots = Ensure.NotNull(snapshots, nameof(snapshots));
         _snapshotStore = Ensure.NotNull(snapshotStore, nameof(snapshotStore));
         _comparisonEngine = Ensure.NotNull(comparisonEngine, nameof(comparisonEngine));
+        _dependencyEngine = Ensure.NotNull(dependencyEngine, nameof(dependencyEngine));
         _drift = Ensure.NotNull(drift, nameof(drift));
         _registry = Ensure.NotNull(registry, nameof(registry));
         _remoteClient = Ensure.NotNull(remoteClient, nameof(remoteClient));
@@ -744,6 +748,134 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             null,
             string.Empty,
             0,
+            detail);
+
+    public async Task<LiveDependencyProofResult> RunDependencyProofAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedDependency($"Seed failed: {seed.Detail}");
+        }
+
+        _ = await SeedComparisonExtrasAsync("source", cancellationToken).ConfigureAwait(false);
+
+        EnvironmentSnapshot snapshotA = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot snapshotB = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+
+        DependencyAnalysis graphA = _dependencyEngine.AnalyzeSnapshot(snapshotA);
+        DependencyAnalysis graphB = _dependencyEngine.AnalyzeSnapshot(snapshotB);
+        bool deterministic = string.Equals(graphA.GraphFingerprint, graphB.GraphFingerprint, StringComparison.Ordinal);
+
+        string articleKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, DocumentTypeKey);
+        string productKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, ProductDocumentTypeKey);
+        string compositionKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.ElementType, CompositionTypeKey);
+        string dataTypeKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DataType, DataTypeKey);
+        string templateKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.Template, TemplateKey);
+
+        var graph = new DependencyGraph(graphA.Nodes, graphA.Edges);
+        DependencyTraversal.TraversalResult forward = DependencyTraversal.Forward(graph, articleKey);
+        bool forwardOk = forward.Direct.Contains(compositionKey, StringComparer.Ordinal)
+                         || graphA.Edges.Any(e =>
+                             e.FromStableKey == articleKey &&
+                             e.Type == DependencyType.Composition &&
+                             e.Resolution == DependencyResolution.Resolved);
+
+        bool dataTypeOk = graphA.Edges.Any(e =>
+            e.FromStableKey == articleKey &&
+            e.ToStableKey == dataTypeKey &&
+            e.Type == DependencyType.DataType &&
+            e.Resolution == DependencyResolution.Resolved);
+        bool templateOk = graphA.Edges.Any(e =>
+            e.FromStableKey == articleKey &&
+            e.Type == DependencyType.Template &&
+            e.Resolution == DependencyResolution.Resolved);
+
+        DependencyTraversal.TraversalResult reverse = DependencyTraversal.Reverse(graph, compositionKey);
+        bool reverseOk = reverse.Direct.Contains(articleKey, StringComparer.Ordinal)
+                         || reverse.Transitive.Contains(articleKey, StringComparer.Ordinal);
+        // Product may also compose SEO when seeded via comparison extras — optional
+        bool productDepends = reverse.Direct.Contains(productKey, StringComparer.Ordinal)
+                              || reverse.Transitive.Contains(productKey, StringComparer.Ordinal)
+                              || graphA.Edges.Any(e =>
+                                  e.FromStableKey == productKey &&
+                                  e.Type == DependencyType.Composition &&
+                                  e.ToStableKey == compositionKey);
+
+        // Transitive: Article → Composition → DataType (composition has metaTitle → text datatype)
+        bool transitiveOk = forward.Transitive.Contains(dataTypeKey, StringComparer.Ordinal)
+                            || graphA.Edges.Any(e =>
+                                e.FromStableKey == compositionKey &&
+                                e.ToStableKey == dataTypeKey &&
+                                e.Resolution == DependencyResolution.Resolved);
+
+        // Missing dependency: Target snapshot without SEO composition type
+        SnapshotItem[] targetItems = snapshotA.Items
+            .Where(i =>
+                !string.Equals(i.StableKey, compositionKey, StringComparison.Ordinal) &&
+                !(i.Kind == SnapshotItemKind.Composition &&
+                  i.StableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        var targetSnapshot = new EnvironmentSnapshot(
+            Guid.NewGuid(),
+            snapshotA.EnvironmentId,
+            DateTimeOffset.UtcNow,
+            SnapshotSchemaVersion.CurrentLabel,
+            targetItems);
+        EnvironmentComparison comparison = _comparisonEngine.Compare(snapshotA, targetSnapshot);
+        DependencyAnalysis comparisonAnalysis = _dependencyEngine.AnalyzeComparison(snapshotA, targetSnapshot, comparison);
+        MissingDependency? missingSeo = comparisonAnalysis.MissingDependencies.FirstOrDefault(m =>
+            m.RequiredByStableKey == articleKey &&
+            m.Type == DependencyType.Composition);
+        bool missingOk = missingSeo is not null;
+
+        bool noMutation = !IsRemoteMutationPossible();
+        bool realGraphOk = graphA.Summary.Nodes > 0 && graphA.Summary.Edges > 0 && forwardOk && dataTypeOk && templateOk;
+        bool succeeded = realGraphOk && reverseOk && transitiveOk && missingOk && deterministic && noMutation;
+
+        return new LiveDependencyProofResult(
+            succeeded,
+            snapshotA.SnapshotId,
+            graphA.GraphFingerprint,
+            snapshotB.SnapshotId,
+            graphB.GraphFingerprint,
+            deterministic,
+            graphA.Summary.Nodes,
+            graphA.Summary.Edges,
+            articleKey,
+            compositionKey,
+            forward.Direct.ToArray(),
+            reverse.Direct.ToArray(),
+            forward.Transitive.ToArray(),
+            missingSeo?.MissingStableKey,
+            missingSeo?.Type.ToString(),
+            missingSeo?.EvidencePath,
+            noMutation,
+            succeeded
+                ? "LIVE DEPENDENCY: PASS"
+                : $"LIVE DEPENDENCY: FAIL graph={realGraphOk} reverse={reverseOk} product={productDepends} transitive={transitiveOk} missing={missingOk} deterministic={deterministic} noMutation={noMutation}");
+    }
+
+    private static LiveDependencyProofResult FailedDependency(string detail) =>
+        new(
+            false,
+            Guid.Empty,
+            string.Empty,
+            Guid.Empty,
+            string.Empty,
+            false,
+            0,
+            0,
+            string.Empty,
+            string.Empty,
+            Array.Empty<string>(),
+            Array.Empty<string>(),
+            Array.Empty<string>(),
+            null,
+            null,
+            null,
+            false,
             detail);
 
     private async Task EnsureArticleMandatoryAsync(bool mandatory, CancellationToken cancellationToken)

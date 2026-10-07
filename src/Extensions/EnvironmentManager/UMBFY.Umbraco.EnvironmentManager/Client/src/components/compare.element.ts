@@ -9,6 +9,12 @@ import {
   type ComparisonDifferenceDto,
   type ComparisonSummaryDto,
 } from "../api/comparisons.api.js";
+import {
+  fetchComparisonDependencies,
+  fetchMissingDependencies,
+  type DependencyAnalysisDto,
+  type MissingDependencyDto,
+} from "../api/dependencies.api.js";
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
 type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
@@ -29,6 +35,8 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _kindFilter = "";
   @state() private _search = "";
   @state() private _selected: ComparisonDifferenceDto | null = null;
+  @state() private _dependencyAnalysis: DependencyAnalysisDto | null = null;
+  @state() private _missingDependencies: MissingDependencyDto[] = [];
 
   #abort?: AbortController;
 
@@ -92,6 +100,8 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._summary = null;
     this._detail = null;
     this._selected = null;
+    this._dependencyAnalysis = null;
+    this._missingDependencies = [];
     await this.#refreshFreshness();
   }
 
@@ -100,6 +110,8 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._summary = null;
     this._detail = null;
     this._selected = null;
+    this._dependencyAnalysis = null;
+    this._missingDependencies = [];
     await this.#refreshFreshness();
   }
 
@@ -126,12 +138,30 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       this._summary = summary;
       this._stateFilter = "";
       await this.#loadDifferences();
+      await this.#loadDependencies();
     } catch (err) {
       this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
       this._summary = null;
       this._detail = null;
+      this._dependencyAnalysis = null;
+      this._missingDependencies = [];
     } finally {
       this._comparing = false;
+    }
+  }
+
+  async #loadDependencies(): Promise<void> {
+    if (!this._summary) return;
+    try {
+      const [analysis, missing] = await Promise.all([
+        this.#withAuth((getConfig) => fetchComparisonDependencies(getConfig, this._summary!.id, this.#abort?.signal)),
+        this.#withAuth((getConfig) => fetchMissingDependencies(getConfig, this._summary!.id, this.#abort?.signal)),
+      ]);
+      this._dependencyAnalysis = analysis;
+      this._missingDependencies = missing.items;
+    } catch {
+      this._dependencyAnalysis = null;
+      this._missingDependencies = [];
     }
   }
 
@@ -337,6 +367,14 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   }
 
   #renderDetail(d: ComparisonDifferenceDto) {
+    const itemMissing = this._missingDependencies.filter(
+      (m) => m.requiredByStableKey === d.stableKey || m.missingStableKey === d.stableKey,
+    );
+    const ambiguous = (this._dependencyAnalysis?.ambiguousDependencies ?? []).filter(
+      (e) => e.fromStableKey === d.stableKey || e.toStableKey === d.stableKey,
+    );
+    const cycles = (this._dependencyAnalysis?.cycles ?? []).filter((c) => c.path.includes(d.stableKey));
+
     return html`
       <h3>${d.name}</h3>
       <p><span class="badge ${d.state.toLowerCase()}" aria-label=${d.state}>${this.#stateLabel(d.state)}</span> ${d.kind} · ${d.state}</p>
@@ -392,6 +430,84 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
             </table>
           `
         : nothing}
+
+      <section class="deps">
+        <h4>${this.localize.term("environmentManager_dependenciesTitle")}</h4>
+        ${this._dependencyAnalysis
+          ? html`<p class="meta">
+              ${this.localize.term("environmentManager_dependenciesSummary")}:
+              ${this._dependencyAnalysis.summary.nodes} nodes ·
+              ${this._dependencyAnalysis.summary.edges} edges ·
+              ${this._dependencyAnalysis.summary.missing} missing ·
+              ${this._dependencyAnalysis.summary.cycles} cycles
+            </p>`
+          : html`<p class="meta">${this.localize.term("environmentManager_dependenciesUnavailable")}</p>`}
+
+        ${itemMissing.length
+          ? html`
+              <div class="missing" role="alert">
+                <strong>${this.localize.term("environmentManager_dependenciesMissing")}</strong>
+                <ul>
+                  ${repeat(
+                    itemMissing,
+                    (m) => `${m.requiredByStableKey}:${m.missingStableKey}:${m.type}`,
+                    (m) => html`
+                      <li>
+                        <strong>${m.missingDisplayName ?? m.missingStableKey}</strong>
+                        <span class="kind">${m.type}</span>
+                        <p>
+                          ${this.localize.term("environmentManager_dependenciesRequiredBy")}:
+                          ${m.requiredByDisplayName}
+                        </p>
+                        <p class="meta">
+                          ${this.localize.term("environmentManager_dependenciesEvidence")}:
+                          <code>${m.evidencePath}</code>
+                        </p>
+                        <p class="meta">${this.localize.term("environmentManager_dependenciesTargetMissing")}</p>
+                      </li>
+                    `,
+                  )}
+                </ul>
+              </div>
+            `
+          : nothing}
+
+        ${ambiguous.length
+          ? html`
+              <div class="ambiguous" role="status">
+                <strong>${this.localize.term("environmentManager_dependenciesAmbiguous")}</strong>
+                <ul>
+                  ${repeat(
+                    ambiguous,
+                    (e) => `${e.fromStableKey}:${e.toStableKey}:${e.evidencePath}`,
+                    (e) => html`
+                      <li>
+                        <code>${e.toDisplayName ?? e.toStableKey}</code>
+                        <p class="meta">${e.detail ?? this.localize.term("environmentManager_dependenciesNoAutoResolve")}</p>
+                      </li>
+                    `,
+                  )}
+                </ul>
+              </div>
+            `
+          : nothing}
+
+        ${cycles.length
+          ? html`
+              <div class="cycle" role="status">
+                <strong>${this.localize.term("environmentManager_dependenciesCycle")}</strong>
+                <ul>
+                  ${repeat(
+                    cycles,
+                    (c) => c.display,
+                    (c) => html`<li><code>${c.display}</code></li>`,
+                  )}
+                </ul>
+                <p class="meta">${this.localize.term("environmentManager_dependenciesCycleNote")}</p>
+              </div>
+            `
+          : nothing}
+      </section>
     `;
   }
 
@@ -515,6 +631,32 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       border: 2px solid #6a1b9a;
       padding: var(--uui-size-space-3);
       margin: var(--uui-size-space-3) 0;
+    }
+    .deps {
+      margin-top: var(--uui-size-space-4);
+      display: grid;
+      gap: var(--uui-size-space-3);
+    }
+    .deps h4 {
+      margin: 0;
+    }
+    .missing {
+      border: 2px solid #c62828;
+      padding: var(--uui-size-space-3);
+    }
+    .ambiguous {
+      border: 2px solid #ef6c00;
+      padding: var(--uui-size-space-3);
+    }
+    .cycle {
+      border: 2px solid #6a1b9a;
+      padding: var(--uui-size-space-3);
+    }
+    .missing ul,
+    .ambiguous ul,
+    .cycle ul {
+      margin: 0.5rem 0 0;
+      padding-left: 1.25rem;
     }
     table {
       width: 100%;

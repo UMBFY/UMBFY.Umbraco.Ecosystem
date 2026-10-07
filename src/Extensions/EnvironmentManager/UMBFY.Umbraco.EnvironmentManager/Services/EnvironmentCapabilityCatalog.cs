@@ -61,12 +61,15 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
         CreateEnv02Set(environmentId);
 
     public static EnvironmentCapabilitySet CreateEnv02Set(Guid environmentId) =>
-        CreateEnv04Set(environmentId);
+        CreateEnv05Set(environmentId);
 
     public static EnvironmentCapabilitySet CreateEnv03Set(Guid environmentId) =>
-        CreateEnv04Set(environmentId);
+        CreateEnv05Set(environmentId);
 
     public static EnvironmentCapabilitySet CreateEnv04Set(Guid environmentId) =>
+        CreateEnv05Set(environmentId);
+
+    public static EnvironmentCapabilitySet CreateEnv05Set(Guid environmentId) =>
         new(
             environmentId,
             [
@@ -76,6 +79,7 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
                 new EnvironmentCapability(EnvironmentCapabilityKind.Snapshot, true, "ENV-02 read-only snapshot"),
                 new EnvironmentCapability(EnvironmentCapabilityKind.Compare, true, "ENV-03 read-only comparison"),
                 new EnvironmentCapability(EnvironmentCapabilityKind.Drift, true, "ENV-04 read-only drift detection"),
+                new EnvironmentCapability(EnvironmentCapabilityKind.Dependencies, true, "ENV-05 read-only dependency graph"),
             ]);
 
     public static IReadOnlyList<string> LocalCapabilityNames { get; } =
@@ -86,5 +90,6 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
         nameof(EnvironmentCapabilityKind.Snapshot),
         nameof(EnvironmentCapabilityKind.Compare),
         nameof(EnvironmentCapabilityKind.Drift),
+        nameof(EnvironmentCapabilityKind.Dependencies),
     ];
 }

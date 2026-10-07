@@ -79,6 +79,26 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
         return Task.FromResult<EnvironmentSnapshot?>(FromDto(header, items));
     }
 
+    public Task<EnvironmentSnapshot?> GetBySnapshotIdAsync(
+        Guid snapshotId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        SnapshotDto? header = scope.Database.SingleOrDefault<SnapshotDto>(
+            $"SELECT * FROM {EnvironmentManagerConstants.SnapshotsTableName} WHERE id = @0",
+            snapshotId);
+        if (header is null)
+        {
+            return Task.FromResult<EnvironmentSnapshot?>(null);
+        }
+
+        List<SnapshotItemDto> items = scope.Database.Fetch<SnapshotItemDto>(
+            $"SELECT * FROM {EnvironmentManagerConstants.SnapshotItemsTableName} WHERE snapshotId = @0",
+            snapshotId);
+        return Task.FromResult<EnvironmentSnapshot?>(FromDto(header, items));
+    }
+
     public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
         Guid environmentId,
         CancellationToken cancellationToken = default)
@@ -373,6 +393,15 @@ public sealed class InMemorySnapshotStore : ISnapshotStore
         }
 
         return Task.FromResult<EnvironmentSnapshot?>(null);
+    }
+
+    public Task<EnvironmentSnapshot?> GetBySnapshotIdAsync(
+        Guid snapshotId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _snapshots.TryGetValue(snapshotId, out EnvironmentSnapshot? snapshot);
+        return Task.FromResult(snapshot);
     }
 
     public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
