@@ -36,4 +36,7 @@ public static class EnvironmentManagerConstants
     public const string CredentialReferencePrefix = "envcred:";
     public const string DataProtectionPurpose = "UMBFY.EnvironmentManager.Credentials.v1";
     public const int DefaultSnapshotRetentionCount = 20;
+    public const string DeploymentsTableName = "umbfyEnvironmentManagerDeployments";
+    public const string DeploymentLocksTableName = "umbfyEnvironmentManagerDeploymentLocks";
+    public const string RemoteExecutionReceiptsTableName = "umbfyEnvironmentManagerRemoteReceipts";
 }

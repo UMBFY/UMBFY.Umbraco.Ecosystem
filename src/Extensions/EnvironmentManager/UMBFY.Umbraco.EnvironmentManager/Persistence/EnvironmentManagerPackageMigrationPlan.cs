@@ -23,7 +23,37 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerDependencyTables>("environment-manager-dependencies-v6")
             .To<CreateEnvironmentManagerImpactTables>("environment-manager-impact-v7")
             .To<CreateEnvironmentManagerPromotionPlanTables>("environment-manager-promotion-planning-v8")
-            .To<CreateEnvironmentManagerApprovalTables>("environment-manager-approval-governance-v9");
+            .To<CreateEnvironmentManagerApprovalTables>("environment-manager-approval-governance-v9")
+            .To<CreateEnvironmentManagerDeploymentTables>("environment-manager-controlled-promotion-v10");
+    }
+}
+
+/// <summary>ENV-09: deployments, locks, and remote execution receipts.</summary>
+public sealed class CreateEnvironmentManagerDeploymentTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerDeploymentTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.DeploymentsTableName))
+        {
+            Create.Table<DeploymentDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.DeploymentLocksTableName))
+        {
+            Create.Table<DeploymentLockDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.RemoteExecutionReceiptsTableName))
+        {
+            Create.Table<RemoteExecutionReceiptDto>().Do();
+        }
+
+        return Task.CompletedTask;
     }
 }
 

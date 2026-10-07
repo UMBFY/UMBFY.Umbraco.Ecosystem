@@ -31,16 +31,18 @@ public sealed class RemoteMutationSafetyTests
     }
 
     [Fact]
-    public void Controllers_ExposeReadOperations_ButNoRemoteMutationActions()
+    public void Controllers_ExposeNoGenericRemoteMutationActions()
     {
         Type[] controllers = typeof(EnvironmentManagerConstants).Assembly.GetTypes()
             .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
             .ToArray();
 
+        // Generic / unrestricted mutation names remain forbidden.
+        // ENV-09 allows only the narrow ExecuteMutationStep remote contract (+ management Execute on DeploymentsController).
         string[] forbidden =
         [
-            "Promote", "Promotion", "Sync", "Synchronize", "Deploy", "Rollback", "Mutate", "ExecuteRemote", "Push",
-            "CreateContent", "DeleteRemote", "Upload"
+            "Sync", "Synchronize", "Rollback", "ExecuteRemote", "Push",
+            "CreateContent", "DeleteRemote", "Upload", "ExecuteJson", "RunScript"
         ];
 
         foreach (Type controller in controllers)
@@ -55,14 +57,30 @@ public sealed class RemoteMutationSafetyTests
         Assert.Contains(typeof(EnvironmentsController), controllers);
         Assert.Contains(typeof(EnvironmentSafetyController), controllers);
         Assert.Contains(typeof(RemoteProtocolController), controllers);
+        Assert.Contains(typeof(DeploymentsController), controllers);
 
         Type remote = typeof(RemoteProtocolController);
-        Assert.Contains(remote.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
-            m => m.Name is "GetIdentity" or "GetHealth" or "GetCapabilities" or "GetSnapshot");
-        Assert.DoesNotContain(remote.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
-            m => m.GetCustomAttributes(typeof(HttpPostAttribute), false).Length > 0
-                 || m.GetCustomAttributes(typeof(HttpPutAttribute), false).Length > 0
-                 || m.GetCustomAttributes(typeof(HttpDeleteAttribute), false).Length > 0);
+        MethodInfo[] remoteMethods = remote.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+        Assert.Contains(remoteMethods, m => m.Name is "GetIdentity" or "GetHealth" or "GetCapabilities" or "GetSnapshot");
+
+        MethodInfo[] remotePosts = remoteMethods
+            .Where(m => m.GetCustomAttributes(typeof(HttpPostAttribute), false).Length > 0)
+            .ToArray();
+        Assert.Single(remotePosts);
+        Assert.Equal("ExecuteMutationStep", remotePosts[0].Name);
+        Assert.DoesNotContain(remoteMethods, m =>
+            m.GetCustomAttributes(typeof(HttpPutAttribute), false).Length > 0
+            || m.GetCustomAttributes(typeof(HttpDeleteAttribute), false).Length > 0);
+
+        // Management execute accepts PlanId only — no client step payload type on the service contract.
+        Assert.Contains(
+            typeof(DeploymentsController).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly),
+            m => m.Name == "Execute");
+        Assert.DoesNotContain(
+            typeof(IEnvironmentPromotionExecutionService).GetMethods(),
+            m => m.GetParameters().Any(p =>
+                p.Name is not null && p.Name.Contains("step", StringComparison.OrdinalIgnoreCase)
+                && p.ParameterType != typeof(CancellationToken)));
     }
 
     [Fact]

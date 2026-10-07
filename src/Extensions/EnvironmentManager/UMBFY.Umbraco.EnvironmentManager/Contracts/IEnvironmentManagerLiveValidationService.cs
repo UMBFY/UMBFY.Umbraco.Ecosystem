@@ -63,7 +63,13 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-08 approval governance / fingerprint binding / stale invalidation proof.</summary>
     Task<LiveApprovalProofResult> RunApprovalProofAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Always false for ENV-02/03/04/05/06/07/08 — remote mutation remains unavailable.</summary>
+    /// <summary>ENV-09 controlled promotion execution / locking / idempotency / replay proof.</summary>
+    Task<LiveExecutionProofResult> RunExecutionProofAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Generic remote mutation gateway remains unavailable (ENV-02…08 invariant).
+    /// Narrow ENV-09 <c>mutation/step</c> is separate and replay-protected.
+    /// </summary>
     bool IsRemoteMutationPossible();
 }
 
@@ -264,4 +270,36 @@ public sealed record LiveApprovalProofResult(
     long RequestDurationMs,
     long ApproveDurationMs,
     long EligibilityDurationMs,
+    string Detail);
+
+public sealed record LiveExecutionProofResult(
+    bool Succeeded,
+    Guid? CreateDeploymentId,
+    string? CreatePlanFingerprint,
+    string CreateStatus,
+    bool CreateOk,
+    bool DependencyCreateOk,
+    bool UpdateOk,
+    bool DeleteOk,
+    bool OrderingOk,
+    bool ApprovalEnforced,
+    bool FingerprintEnforced,
+    bool StaleProtected,
+    bool PreconditionProtected,
+    bool PartialFailureOk,
+    bool FailFastOk,
+    bool IdempotencyOk,
+    bool LockOk,
+    bool ReplayOk,
+    bool PersistenceOk,
+    bool AuditOk,
+    bool ClientStepsRejected,
+    bool GenericMutationDenied,
+    IReadOnlyList<string> StepOrder,
+    IReadOnlyList<string> AuditEvents,
+    long ValidationDurationMs,
+    long DeploymentDurationMs,
+    long CreateDurationMs,
+    long UpdateDurationMs,
+    long DeleteDurationMs,
     string Detail);

@@ -400,6 +400,54 @@ public sealed class EnvironmentManagerArchitectureTests
         Assert.True(result.IsSuccessful, Format(result));
     }
 
+    [Fact]
+    public void ExecutionDomain_MustNotDependOnUmbracoHttpOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Execution")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "Umbraco.Cms.Core",
+                "Umbraco.Cms.Infrastructure",
+                "System.Net.Http",
+                "NPoco",
+                "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "UMBFY.Umbraco.EnvironmentManager.Remote",
+                "UMBFY.Umbraco.EnvironmentManager.Api",
+                "Microsoft.AspNetCore.Mvc",
+                "UMBFY.Umbraco.EnvironmentManager.Mutations")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Controllers_MustNotContainMutationAdapterLogic()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Api")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Mutations.LocalUmbracoSchemaMutationAdapter")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Controllers_MustNotContainExecutionRevalidatorAlgorithms()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Api")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Domain.Execution.ExecutionRevalidator")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

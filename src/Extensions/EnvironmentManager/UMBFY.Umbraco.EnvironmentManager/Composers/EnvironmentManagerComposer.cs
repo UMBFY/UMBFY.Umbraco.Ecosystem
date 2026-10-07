@@ -17,7 +17,9 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact.Rules;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
+using UMBFY.Umbraco.EnvironmentManager.Mutations;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.Shared.Configuration;
@@ -52,10 +54,13 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IImpactStore, NPocoImpactStore>();
         builder.Services.AddSingleton<IPromotionPlanStore, NPocoPromotionPlanStore>();
         builder.Services.AddSingleton<IApprovalRequestStore, NPocoApprovalRequestStore>();
+        builder.Services.AddSingleton<IDeploymentStore, NPocoDeploymentStore>();
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
+        // Generic remote mutation remains denied. Controlled promotion uses ISchemaMutationAdapter / execution service.
         builder.Services.AddSingleton<IRemoteMutationGateway, DenyRemoteMutationGateway>();
+        builder.Services.AddSingleton<ISchemaMutationAdapter, LocalUmbracoSchemaMutationAdapter>();
         builder.Services.AddSingleton<RemoteEndpointValidator>();
         builder.Services.AddSingleton<ISensitiveConfigurationFilter, SensitiveConfigurationFilter>();
         builder.Services.AddSingleton<SnapshotIntegrityValidator>();
@@ -91,6 +96,11 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<ApprovalRequestFactory>();
         builder.Services.AddSingleton<GovernanceEvaluator>();
         builder.Services.AddSingleton<IEnvironmentApprovalService, EnvironmentApprovalService>();
+        builder.Services.AddSingleton<ExecutionPolicy>(_ => ExecutionPolicy.Default);
+        builder.Services.AddSingleton<ExecutionRevalidator>();
+        builder.Services.AddSingleton<DeploymentFactory>();
+        builder.Services.AddSingleton<IPromotionExecutionGate, PromotionExecutionGate>();
+        builder.Services.AddSingleton<IEnvironmentPromotionExecutionService, EnvironmentPromotionExecutionService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 
