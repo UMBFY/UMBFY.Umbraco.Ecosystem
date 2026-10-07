@@ -325,6 +325,81 @@ public sealed class EnvironmentManagerArchitectureTests
         Assert.True(result.IsSuccessful, Format(result));
     }
 
+    [Fact]
+    public void ApprovalDomain_MustNotDependOnUmbracoHttpOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Approval")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "Umbraco.Cms.Core",
+                "Umbraco.Cms.Infrastructure",
+                "System.Net.Http",
+                "NPoco",
+                "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "UMBFY.Umbraco.EnvironmentManager.Remote",
+                "UMBFY.Umbraco.EnvironmentManager.Api",
+                "Microsoft.AspNetCore.Mvc",
+                "UMBFY.Umbraco.EnvironmentManager.Snapshots")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Controllers_MustNotContainApprovalPolicyEngine()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Api")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Domain.Approval.ApprovalPolicyEvaluator")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void ApprovalDomain_MustNotDependOnMutationGateway()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Approval")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Contracts.IRemoteMutationGateway")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void ApprovalDomain_MustNotDependOnImpactEngine()
+    {
+        // Governance consumes immutable ENV-07 plan risk; it must not recalculate ENV-06.
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Approval")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Domain.Impact.ImpactAnalysisEngine")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Controllers_MustNotContainGovernanceEvaluatorAlgorithms()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Api")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Domain.Approval.GovernanceEvaluator")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

@@ -16,6 +16,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies.Extractors;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact.Rules;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Hub.DependencyInjection;
@@ -50,6 +51,7 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IDependencyStore, NPocoDependencyStore>();
         builder.Services.AddSingleton<IImpactStore, NPocoImpactStore>();
         builder.Services.AddSingleton<IPromotionPlanStore, NPocoPromotionPlanStore>();
+        builder.Services.AddSingleton<IApprovalRequestStore, NPocoApprovalRequestStore>();
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
@@ -85,6 +87,10 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IEnvironmentImpactService, EnvironmentImpactService>();
         builder.Services.AddSingleton<PromotionPlanEngine>();
         builder.Services.AddSingleton<IEnvironmentPromotionPlanService, EnvironmentPromotionPlanService>();
+        builder.Services.AddSingleton<ApprovalPolicyEvaluator>();
+        builder.Services.AddSingleton<ApprovalRequestFactory>();
+        builder.Services.AddSingleton<GovernanceEvaluator>();
+        builder.Services.AddSingleton<IEnvironmentApprovalService, EnvironmentApprovalService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 

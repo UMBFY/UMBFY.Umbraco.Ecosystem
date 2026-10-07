@@ -21,6 +21,7 @@ public static class EnvironmentManagerConstants
     public const string DependencyAnalysesTableName = "umbfyEnvironmentManagerDependencyAnalyses";
     public const string ImpactAnalysesTableName = "umbfyEnvironmentManagerImpactAnalyses";
     public const string PromotionPlansTableName = "umbfyEnvironmentManagerPromotionPlans";
+    public const string ApprovalRequestsTableName = "umbfyEnvironmentManagerApprovalRequests";
     public const string ApiRoutePrefix = "umbfy/environment-manager";
     public const int DefaultMaxComparisonFieldDifferences = 200;
     public const int DefaultMaxComparisonSnapshotItems = 50_000;
