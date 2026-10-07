@@ -62,6 +62,8 @@ function New-ValidationEnv([string]$Identity, [string]$HttpUrl, [string]$HttpsUr
         'UMBFY__EnvironmentManager__AllowHttpForLocalhost'            = 'true'
         'UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads'  = 'false'
         'UMBFY__EnvironmentManager__LiveValidation__Enabled'          = 'true'
+        # ENV-05/06/07 proofs capture many snapshots; keep historical A/C available for ENV-03 proof.
+        'UMBFY__EnvironmentManager__SnapshotRetentionCount'           = '100'
     }
 
     # Avoid launch-profile URL overrides so ASPNETCORE_URLS is authoritative.
@@ -212,7 +214,7 @@ try {
     $capsA = Invoke-EmApi -BaseUrl $hostAHttp -Method 'GET' -Path "$prefix/capabilities"
     $caps = @($capsA.capabilities)
     if (-not $caps) { $caps = @($capsA.Capabilities) }
-    foreach ($required in @('Identity', 'Health', 'CapabilityDiscovery', 'Snapshot', 'Compare', 'Drift', 'Dependencies', 'Impact')) {
+    foreach ($required in @('Identity', 'Health', 'CapabilityDiscovery', 'Snapshot', 'Compare', 'Drift', 'Dependencies', 'Impact', 'Plan')) {
         if ($caps -notcontains $required) {
             throw "Missing capability $required. Got: $($caps -join ', ')"
         }
@@ -223,6 +225,7 @@ try {
     if (-not ($localProof.succeeded -or $localProof.Succeeded)) {
         throw "Local determinism proof failed: $($localProof | ConvertTo-Json -Depth 8)"
     }
+    ($localProof | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath (Join-Path $workRoot 'local-proof.json') -Encoding utf8
 
     $integrity = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/integrity"
     if (-not ($integrity.succeeded -or $integrity.Succeeded)) {
@@ -243,6 +246,23 @@ try {
     $impactProof = $null
     $planningProof = $null
     $runtimeB = $null
+
+    # Historical A vs C is local-only; run before ENV-04+ proofs flood snapshot retention.
+    Write-Step "ENV-03 historical comparison proof (Snapshot A vs C)"
+    $sourceSnapId = [string]($(if ($null -ne $localProof.snapshotAId -and "$($localProof.snapshotAId)" -ne '') { $localProof.snapshotAId } else { $localProof.SnapshotAId }))
+    $targetSnapId = [string]($(if ($null -ne $localProof.snapshotCId -and "$($localProof.snapshotCId)" -ne '') { $localProof.snapshotCId } else { $localProof.SnapshotCId }))
+    if ([string]::IsNullOrWhiteSpace($sourceSnapId) -or [string]::IsNullOrWhiteSpace($targetSnapId) -or
+        $sourceSnapId -eq [Guid]::Empty.ToString() -or $targetSnapId -eq [Guid]::Empty.ToString()) {
+        throw "Local proof did not return usable snapshot A/C ids. localProof=$(ConvertTo-Json $localProof -Depth 6 -Compress)"
+    }
+    Write-Host "  historical sourceSnapshotId=$sourceSnapId targetSnapshotId=$targetSnapId"
+    $historicalComparison = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/comparison-historical" -Body @{
+        sourceSnapshotId = $sourceSnapId
+        targetSnapshotId = $targetSnapId
+    }
+    if (-not ($historicalComparison.succeeded -or $historicalComparison.Succeeded)) {
+        throw "Historical comparison proof failed: $($historicalComparison | ConvertTo-Json -Depth 8)"
+    }
 
     Write-Step "ENV-04 drift lifecycle proof"
     $driftProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/drift"
@@ -291,17 +311,6 @@ try {
         }
         if (-not ($negativeIdentity.succeeded -or $negativeIdentity.Succeeded)) {
             throw "Negative identity proof failed: $($negativeIdentity | ConvertTo-Json -Depth 6)"
-        }
-
-        Write-Step "ENV-03 historical comparison proof (Snapshot A vs C)"
-        $sourceSnapId = if ($localProof.snapshotAId) { $localProof.snapshotAId } else { $localProof.SnapshotAId }
-        $targetSnapId = if ($localProof.snapshotCId) { $localProof.snapshotCId } else { $localProof.SnapshotCId }
-        $historicalComparison = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/comparison-historical" -Body @{
-            sourceSnapshotId = $sourceSnapId
-            targetSnapshotId = $targetSnapId
-        }
-        if (-not ($historicalComparison.succeeded -or $historicalComparison.Succeeded)) {
-            throw "Historical comparison proof failed: $($historicalComparison | ConvertTo-Json -Depth 8)"
         }
 
         Write-Step "ENV-03 dual-host live comparison fixture (DEV Product/Article vs STAGING Article/LegacyPage)"

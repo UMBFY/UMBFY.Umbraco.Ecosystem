@@ -1513,16 +1513,18 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         CancellationToken cancellationToken = default)
     {
         EnsureLiveValidationEnabled();
-        Guid environmentId = _options.Value.LiveValidation.LocalEnvironmentId;
+        // Prefer id-only lookup: later proofs may create many snapshots; env-scoped lookup can miss
+        // if registration identity drifted. Snapshot IDs remain globally unique in the store.
         EnvironmentSnapshot? source = await _snapshotStore
-            .GetByIdAsync(environmentId, sourceSnapshotId, cancellationToken)
+            .GetBySnapshotIdAsync(sourceSnapshotId, cancellationToken)
             .ConfigureAwait(false);
         EnvironmentSnapshot? target = await _snapshotStore
-            .GetByIdAsync(environmentId, targetSnapshotId, cancellationToken)
+            .GetBySnapshotIdAsync(targetSnapshotId, cancellationToken)
             .ConfigureAwait(false);
         if (source is null || target is null)
         {
-            return FailedComparison("Historical snapshots were not found locally.");
+            return FailedComparison(
+                $"Historical snapshots were not found locally. source={sourceSnapshotId:D} (found={source is not null}) target={targetSnapshotId:D} (found={target is not null}).");
         }
 
         return EvaluateComparison(source, target, expectProduct: false, expectLegacy: false, expectArticleModified: true);

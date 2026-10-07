@@ -683,10 +683,24 @@
         "dependencies": {
           "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.8, )",
           "StackExchange.Redis": "[2.8.41, )",
+          "UMBFY.Umbraco.Hub": "[0.1.0, )",
+          "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
         }
+      },
+      "umbfy.umbraco.hub": {
+        "type": "Project",
+        "dependencies": {
+          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
+        }
+      },
+      "umbfy.umbraco.shared": {
+        "type": "Project"
       },
       "Umbraco.Cms.Core": {
         "type": "CentralTransitive",
