@@ -1,3 +1,4 @@
+using System.Text.Json;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
@@ -399,9 +400,15 @@ public sealed class DeploymentVerificationEngine
                 if (!string.IsNullOrWhiteSpace(expectedFp)
                     && !string.Equals(observed.Fingerprint, expectedFp, StringComparison.Ordinal))
                 {
-                    findings.Add(Finding("CreateStateMismatch", planStep, expectedFp, observed.Fingerprint, null));
-                    return Step(depStep, planStep, expectedFp, observed.Fingerprint, StepVerificationStatus.Mismatch,
-                        differences: [$"fingerprint:{expectedFp}->{observed.Fingerprint}"]);
+                    return VerifyManagedOrMismatch(
+                        depStep,
+                        planStep,
+                        sourceSnapshot,
+                        stableKey,
+                        expectedFp,
+                        observed,
+                        findings,
+                        mismatchCode: "CreateStateMismatch");
                 }
 
                 return Step(depStep, planStep, expectedFp ?? "Present", observed.Fingerprint, StepVerificationStatus.Matched);
@@ -417,9 +424,15 @@ public sealed class DeploymentVerificationEngine
                 if (!string.IsNullOrWhiteSpace(expectedFp)
                     && !string.Equals(observed.Fingerprint, expectedFp, StringComparison.Ordinal))
                 {
-                    findings.Add(Finding("UpdateStateMismatch", planStep, expectedFp, observed.Fingerprint, null));
-                    return Step(depStep, planStep, expectedFp, observed.Fingerprint, StepVerificationStatus.Mismatch,
-                        differences: [$"fingerprint:{expectedFp}->{observed.Fingerprint}"]);
+                    return VerifyManagedOrMismatch(
+                        depStep,
+                        planStep,
+                        sourceSnapshot,
+                        stableKey,
+                        expectedFp,
+                        observed,
+                        findings,
+                        mismatchCode: "UpdateStateMismatch");
                 }
 
                 return Step(depStep, planStep, expectedFp ?? "Present", observed.Fingerprint, StepVerificationStatus.Matched);
@@ -437,6 +450,189 @@ public sealed class DeploymentVerificationEngine
             default:
                 return Step(depStep, planStep, null, null, StepVerificationStatus.Matched, evidence: ["NoOp"]);
         }
+    }
+
+    private static StepVerification VerifyManagedOrMismatch(
+        DeploymentStep depStep,
+        PromotionStep planStep,
+        EnvironmentSnapshot? sourceSnapshot,
+        string stableKey,
+        string expectedFp,
+        SnapshotItem observed,
+        List<VerificationFinding> findings,
+        string mismatchCode)
+    {
+        SnapshotItem? expectedItem = ResolveExpectedItem(sourceSnapshot, planStep, stableKey);
+        IReadOnlyList<string> managedDiffs = Array.Empty<string>();
+        if (expectedItem is not null
+            && ManagedSemanticStateMatches(expectedItem, observed, out managedDiffs)
+            && managedDiffs.Count == 0)
+        {
+            return Step(
+                depStep,
+                planStep,
+                expectedFp,
+                observed.Fingerprint,
+                StepVerificationStatus.Matched,
+                evidence: ["ManagedSemanticMatch: fullFingerprintDiffered"]);
+        }
+
+        IReadOnlyList<string> differences = managedDiffs.Count > 0
+            ? managedDiffs
+            : [$"fingerprint:{expectedFp}->{observed.Fingerprint}"];
+        string? fieldPath = differences.Count == 1
+                            && !differences[0].StartsWith("fingerprint:", StringComparison.Ordinal)
+            ? differences[0]
+            : null;
+        findings.Add(Finding(mismatchCode, planStep, expectedFp, observed.Fingerprint, fieldPath));
+        return Step(
+            depStep,
+            planStep,
+            expectedFp,
+            observed.Fingerprint,
+            StepVerificationStatus.Mismatch,
+            differences: differences);
+    }
+
+    private static SnapshotItem? ResolveExpectedItem(
+        EnvironmentSnapshot? sourceSnapshot,
+        PromotionStep planStep,
+        string stableKey)
+    {
+        if (sourceSnapshot is null)
+        {
+            return null;
+        }
+
+        string? logicalAlias = null;
+        if (!string.IsNullOrWhiteSpace(planStep.LogicalIdentity))
+        {
+            logicalAlias = planStep.LogicalIdentity.Contains(':')
+                ? planStep.LogicalIdentity[(planStep.LogicalIdentity.IndexOf(':') + 1)..]
+                : planStep.LogicalIdentity;
+        }
+
+        return sourceSnapshot.Items.FirstOrDefault(i =>
+            string.Equals(i.StableKey, stableKey, StringComparison.Ordinal)
+            || string.Equals(i.StableKey, planStep.SourceIdentity, StringComparison.Ordinal)
+            || (!string.IsNullOrWhiteSpace(logicalAlias)
+                && string.Equals(i.LogicalAlias, logicalAlias, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrWhiteSpace(planStep.LogicalIdentity)
+                && string.Equals(i.StableKey, planStep.LogicalIdentity, StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// Managed-scope semantic match: every property present on <paramref name="expected"/> must be
+    /// deep-equal on <paramref name="observed"/> (expected ⊆ observed). Extra observed-only runtime
+    /// metadata is ignored. Spec §28 — do not require full fingerprint equality.
+    /// </summary>
+    internal static bool ManagedSemanticStateMatches(
+        SnapshotItem expected,
+        SnapshotItem observed,
+        out IReadOnlyList<string> differences)
+    {
+        Ensure.NotNull(expected, nameof(expected));
+        Ensure.NotNull(observed, nameof(observed));
+
+        var diffs = new List<string>();
+        differences = diffs;
+
+        if (string.IsNullOrWhiteSpace(expected.CanonicalData))
+        {
+            return true;
+        }
+
+        try
+        {
+            using JsonDocument expectedDoc = JsonDocument.Parse(expected.CanonicalData);
+            using JsonDocument observedDoc = JsonDocument.Parse(
+                string.IsNullOrWhiteSpace(observed.CanonicalData) ? "{}" : observed.CanonicalData);
+            CollectManagedDifferences(expectedDoc.RootElement, observedDoc.RootElement, path: string.Empty, diffs);
+        }
+        catch (JsonException)
+        {
+            diffs.Add("canonicalData");
+            return false;
+        }
+
+        differences = diffs
+            .OrderBy(d => d, StringComparer.Ordinal)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return differences.Count == 0;
+    }
+
+    private static void CollectManagedDifferences(
+        JsonElement expected,
+        JsonElement observed,
+        string path,
+        List<string> differences)
+    {
+        if (expected.ValueKind == JsonValueKind.Object)
+        {
+            if (observed.ValueKind != JsonValueKind.Object)
+            {
+                differences.Add(path.Length == 0 ? "$" : path);
+                return;
+            }
+
+            foreach (JsonProperty property in expected.EnumerateObject())
+            {
+                string childPath = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
+                if (!observed.TryGetProperty(property.Name, out JsonElement observedValue))
+                {
+                    differences.Add(childPath);
+                    continue;
+                }
+
+                CollectManagedDifferences(property.Value, observedValue, childPath, differences);
+            }
+
+            return;
+        }
+
+        if (expected.ValueKind == JsonValueKind.Array)
+        {
+            if (observed.ValueKind != JsonValueKind.Array || observed.GetArrayLength() != expected.GetArrayLength())
+            {
+                differences.Add(path.Length == 0 ? "$" : path);
+                return;
+            }
+
+            int index = 0;
+            JsonElement.ArrayEnumerator expectedItems = expected.EnumerateArray();
+            JsonElement.ArrayEnumerator observedItems = observed.EnumerateArray();
+            while (expectedItems.MoveNext() && observedItems.MoveNext())
+            {
+                string childPath = $"{path}[{index}]";
+                CollectManagedDifferences(expectedItems.Current, observedItems.Current, childPath, differences);
+                index++;
+            }
+
+            return;
+        }
+
+        if (!JsonValuesEqual(expected, observed))
+        {
+            differences.Add(path.Length == 0 ? "$" : path);
+        }
+    }
+
+    private static bool JsonValuesEqual(JsonElement left, JsonElement right)
+    {
+        if (left.ValueKind != right.ValueKind)
+        {
+            return false;
+        }
+
+        return left.ValueKind switch
+        {
+            JsonValueKind.String => string.Equals(left.GetString(), right.GetString(), StringComparison.Ordinal),
+            JsonValueKind.Number => string.Equals(left.GetRawText(), right.GetRawText(), StringComparison.Ordinal),
+            JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null => true,
+            JsonValueKind.Undefined => right.ValueKind == JsonValueKind.Undefined,
+            _ => string.Equals(left.GetRawText(), right.GetRawText(), StringComparison.Ordinal),
+        };
     }
 
     private static VerificationFinding Finding(

@@ -74,7 +74,7 @@ public sealed class DeploymentFactory
             plan.TargetSnapshotId,
             plan.SourceSnapshotFingerprint,
             plan.TargetSnapshotFingerprint,
-            plan.TargetRemoteIdentity,
+            targetIdentity,
             DeploymentStatus.Pending,
             startedBy.Trim(),
             utc,

@@ -53,6 +53,50 @@ public sealed class DeploymentVerificationEngineTests
         Assert.Equal(VerificationStatus.Mismatch, result.Status);
         Assert.Contains(result.StepVerifications, s => s.Status == StepVerificationStatus.Mismatch);
         Assert.Contains(result.Findings, f => f.Code == "CreateStateMismatch");
+        Assert.Contains(
+            result.StepVerifications.First(s => s.Status == StepVerificationStatus.Mismatch).Differences,
+            d => d.Contains("alias", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Create_Matched_WhenObservedHasExtraRuntimeMetadata()
+    {
+        Guid key = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1040");
+        SnapshotItem sourceItem = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            key,
+            "Picker",
+            new { key, name = "Picker", editorAlias = "Umbraco.Label" },
+            logicalAlias: "Picker");
+        SnapshotItem observedItem = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            key,
+            "Picker",
+            new
+            {
+                key,
+                name = "Picker",
+                editorAlias = "Umbraco.Label",
+                editorUiAlias = "Umb.PropertyEditorUi.Label",
+                databaseType = "Nvarchar",
+                configuration = new { },
+            },
+            logicalAlias: "Picker");
+        Assert.NotEqual(sourceItem.Fingerprint, observedItem.Fingerprint);
+        EnvironmentSnapshot source = Snap([sourceItem]);
+        EnvironmentSnapshot target = Snap([]);
+        PromotionPlan plan = Plan(source, target);
+        Deployment deployment = MarkAllSucceeded(_factory.Create(plan, null, "executor"));
+        EnvironmentSnapshot observed = Snap([observedItem]);
+
+        DeploymentVerification result = Verify(deployment, plan, target, observed, source);
+
+        Assert.Equal(VerificationStatus.Verified, result.Status);
+        StepVerification createStep = Assert.Single(
+            result.StepVerifications,
+            s => s.Operation == PlanOperation.Create);
+        Assert.Equal(StepVerificationStatus.Matched, createStep.Status);
+        Assert.Contains(createStep.Evidence, e => e.Contains("ManagedSemanticMatch", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -72,6 +116,53 @@ public sealed class DeploymentVerificationEngineTests
         Assert.Equal(VerificationStatus.Verified, result.Status);
         Assert.Contains(result.StepVerifications, s =>
             s.Operation == PlanOperation.Update && s.Status == StepVerificationStatus.Matched);
+    }
+
+    [Fact]
+    public void Update_Matched_WhenObservedHasExtraRuntimeMetadata()
+    {
+        Guid key = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa1041");
+        SnapshotItem sourceItem = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            key,
+            "Banner",
+            new { key, name = "Banner", editorAlias = "Umbraco.TextBox" },
+            logicalAlias: "Banner");
+        SnapshotItem targetItem = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            key,
+            "Banner Old",
+            new { key, name = "Banner Old", editorAlias = "Umbraco.TextBox" },
+            logicalAlias: "Banner");
+        SnapshotItem observedItem = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            key,
+            "Banner",
+            new
+            {
+                key,
+                name = "Banner",
+                editorAlias = "Umbraco.TextBox",
+                editorUiAlias = "Umb.PropertyEditorUi.TextBox",
+                databaseType = "Nvarchar",
+                configuration = new { maxChars = 100 },
+            },
+            logicalAlias: "Banner");
+        Assert.NotEqual(sourceItem.Fingerprint, observedItem.Fingerprint);
+        EnvironmentSnapshot source = Snap([sourceItem]);
+        EnvironmentSnapshot target = Snap([targetItem]);
+        PromotionPlan plan = Plan(source, target);
+        Deployment deployment = MarkAllSucceeded(_factory.Create(plan, null, "executor"));
+        EnvironmentSnapshot observed = Snap([observedItem]);
+
+        DeploymentVerification result = Verify(deployment, plan, target, observed, source);
+
+        Assert.Equal(VerificationStatus.Verified, result.Status);
+        StepVerification updateStep = Assert.Single(
+            result.StepVerifications,
+            s => s.Operation == PlanOperation.Update);
+        Assert.Equal(StepVerificationStatus.Matched, updateStep.Status);
+        Assert.Contains(updateStep.Evidence, e => e.Contains("ManagedSemanticMatch", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -2323,6 +2323,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         EnvironmentSnapshot targetPlan = RebindSnapshot(targetFresh.Items, targetFresh.EnvironmentId, targetFresh, targetFresh.SnapshotId);
 
         (_, _, _, _, PromotionPlan createPlan) = PlanFrom(sourcePlan, targetPlan, createdBy: requester);
+        createPlan = createPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         if (createPlan.Status is not (PlanStatus.Ready or PlanStatus.Draft) || createPlan.Steps.Count < 3)
         {
             return FailedVerification($"Create plan not ready: status={createPlan.Status} steps={createPlan.Steps.Count}");
@@ -2527,6 +2528,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             unexpectedBaseline,
             unexpectedBaseline.SnapshotId);
         (_, _, _, _, PromotionPlan unexpectedPlan) = PlanFrom(unexpectedSource, unexpectedTarget, createdBy: requester);
+        unexpectedPlan = unexpectedPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         unexpectedPlan = await _planStore.SaveAsync(unexpectedPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(unexpectedPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment unexpectedDeployment = await _execution
@@ -2648,6 +2650,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             partialBaseline,
             partialBaseline.SnapshotId);
         (_, _, _, _, PromotionPlan partialPlan) = PlanFrom(partialSource, partialTarget, createdBy: requester);
+        partialPlan = partialPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         partialPlan = await _planStore.SaveAsync(partialPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(partialPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         StepResult preCreateB = await _mutations
@@ -2697,6 +2700,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             deleteTarget,
             deleteTarget.SnapshotId);
         (_, _, _, _, PromotionPlan deletePlan) = PlanFrom(deleteSource, deleteTargetPlan, createdBy: requester);
+        deletePlan = deletePlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         deletePlan = await _planStore.SaveAsync(deletePlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(deletePlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment deleteDeployment = await _execution
