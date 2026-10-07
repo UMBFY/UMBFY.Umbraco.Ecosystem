@@ -1,0 +1,96 @@
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+
+namespace UMBFY.Umbraco.EnvironmentManager.Contracts;
+
+/// <summary>
+/// Disposable validation-host orchestration for ENV-02.1 live proofs.
+/// Uses real Umbraco services. Never mutates remote Environment Manager peers.
+/// </summary>
+public interface IEnvironmentManagerLiveValidationService
+{
+    Task<LiveValidationRuntimeStatus> GetRuntimeStatusAsync(CancellationToken cancellationToken = default);
+
+    Task<LiveValidationSeedResult> SeedControlledSchemaAsync(CancellationToken cancellationToken = default);
+
+    Task<LiveValidationMutationResult> ApplyControlledSemanticChangeAsync(CancellationToken cancellationToken = default);
+
+    Task<EnvironmentSnapshot> CapturePersistedSnapshotAsync(CancellationToken cancellationToken = default);
+
+    Task<LiveDeterminismProofResult> RunLocalDeterminismProofAsync(CancellationToken cancellationToken = default);
+
+    Task<LiveRemoteProofResult> RunRemoteSnapshotProofAsync(
+        Uri remoteEndpoint,
+        string remoteApiKey,
+        string expectedRemoteIdentity,
+        CancellationToken cancellationToken = default);
+
+    Task<LiveNegativeProofResult> RunNegativeIdentityProofAsync(
+        Uri remoteEndpoint,
+        string remoteApiKey,
+        string wrongExpectedIdentity,
+        CancellationToken cancellationToken = default);
+
+    Task<LiveNegativeProofResult> RunIntegrityTamperProofAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Always false for ENV-02 — remote mutation remains unavailable.</summary>
+    bool IsRemoteMutationPossible();
+}
+
+public sealed record LiveValidationRuntimeStatus(
+    string RuntimeLevel,
+    bool IsRun,
+    string LocalIdentity,
+    string UmbracoVersion,
+    string PackageVersion,
+    IReadOnlyList<string> Capabilities,
+    bool LiveValidationEnabled);
+
+public sealed record LiveValidationSeedResult(
+    bool Succeeded,
+    IReadOnlyDictionary<string, int> SeededCounts,
+    string Detail);
+
+public sealed record LiveValidationMutationResult(
+    bool Succeeded,
+    string ChangeDescription,
+    string AffectedStableKey);
+
+public sealed record LiveDeterminismProofResult(
+    bool Succeeded,
+    Guid SnapshotAId,
+    string SnapshotAFingerprint,
+    Guid SnapshotBId,
+    string SnapshotBFingerprint,
+    bool AEqualsB,
+    string SemanticChange,
+    Guid SnapshotCId,
+    string SnapshotCFingerprint,
+    bool ANotEqualsC,
+    string AffectedItemStableKey,
+    string AffectedItemFingerprintBefore,
+    string AffectedItemFingerprintAfter,
+    IReadOnlyDictionary<string, CollectorTiming> CollectorTimings,
+    string Detail);
+
+public sealed record CollectorTiming(string Name, int ItemCount, long DurationMs, bool Succeeded);
+
+public sealed record LiveRemoteProofResult(
+    bool Succeeded,
+    string SourceIdentity,
+    string TargetIdentity,
+    string SourceRuntimeLevel,
+    string TargetRuntimeLevel,
+    bool AuthenticationSucceeded,
+    bool ProtocolCompatible,
+    bool SchemaCompatible,
+    bool FingerprintsValid,
+    Guid? RemoteSnapshotId,
+    string? RemoteStateFingerprint,
+    string Detail);
+
+public sealed record LiveNegativeProofResult(
+    bool Succeeded,
+    string Scenario,
+    string ErrorCode,
+    bool SnapshotAccepted,
+    string Detail);

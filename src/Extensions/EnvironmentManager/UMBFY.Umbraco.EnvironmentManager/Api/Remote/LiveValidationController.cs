@@ -1,0 +1,333 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.EnvironmentManager.Configuration;
+using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+
+namespace UMBFY.Umbraco.EnvironmentManager.Api.Remote;
+
+/// <summary>
+/// Disposable ENV-02.1 live-validation endpoints.
+/// Enabled only when <see cref="LiveValidationOptions.Enabled"/> is true.
+/// Authenticated with the same API key as the read-only remote protocol.
+/// </summary>
+[ApiController]
+[Route(EnvironmentManagerConstants.RemoteProtocolRoutePrefix + "/live-validation")]
+[ApiExplorerSettings(GroupName = "UMBFY Environment Manager Live Validation")]
+public sealed class LiveValidationController : ControllerBase
+{
+    private readonly IEnvironmentManagerLiveValidationService _validation;
+    private readonly IOptions<EnvironmentManagerOptions> _options;
+
+    public LiveValidationController(
+        IEnvironmentManagerLiveValidationService validation,
+        IOptions<EnvironmentManagerOptions> options)
+    {
+        _validation = validation;
+        _options = options;
+    }
+
+    [HttpGet("runtime")]
+    [ProducesResponseType(typeof(LiveValidationRuntimeStatus), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetRuntime(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.GetRuntimeStatusAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPost("seed")]
+    [ProducesResponseType(typeof(LiveValidationSeedResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Seed(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPost("mutate")]
+    [ProducesResponseType(typeof(LiveValidationMutationResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Mutate(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.ApplyControlledSemanticChangeAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPost("capture")]
+    [ProducesResponseType(typeof(LiveSnapshotSummaryModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Capture(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        EnvironmentSnapshot snapshot = await _validation.CapturePersistedSnapshotAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Ok(ToSummary(snapshot));
+    }
+
+    [HttpPost("proof/local")]
+    [ProducesResponseType(typeof(LiveDeterminismProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunLocalProof(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.RunLocalDeterminismProofAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPost("proof/remote")]
+    [ProducesResponseType(typeof(LiveRemoteProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunRemoteProof(
+        [FromBody] LiveRemoteProofRequestModel request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        if (request is null
+            || string.IsNullOrWhiteSpace(request.RemoteEndpoint)
+            || !Uri.TryCreate(request.RemoteEndpoint, UriKind.Absolute, out Uri? endpoint)
+            || string.IsNullOrWhiteSpace(request.RemoteApiKey)
+            || string.IsNullOrWhiteSpace(request.ExpectedRemoteIdentity))
+        {
+            return BadRequest("remoteEndpoint, remoteApiKey, and expectedRemoteIdentity are required.");
+        }
+
+        return Ok(await _validation
+            .RunRemoteSnapshotProofAsync(
+                endpoint,
+                request.RemoteApiKey,
+                request.ExpectedRemoteIdentity,
+                cancellationToken)
+            .ConfigureAwait(false));
+    }
+
+    [HttpPost("proof/negative-identity")]
+    [ProducesResponseType(typeof(LiveNegativeProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunNegativeIdentity(
+        [FromBody] LiveRemoteProofRequestModel request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        if (request is null
+            || string.IsNullOrWhiteSpace(request.RemoteEndpoint)
+            || !Uri.TryCreate(request.RemoteEndpoint, UriKind.Absolute, out Uri? endpoint)
+            || string.IsNullOrWhiteSpace(request.RemoteApiKey)
+            || string.IsNullOrWhiteSpace(request.ExpectedRemoteIdentity))
+        {
+            return BadRequest("remoteEndpoint, remoteApiKey, and expectedRemoteIdentity (wrong identity) are required.");
+        }
+
+        return Ok(await _validation
+            .RunNegativeIdentityProofAsync(
+                endpoint,
+                request.RemoteApiKey,
+                request.ExpectedRemoteIdentity,
+                cancellationToken)
+            .ConfigureAwait(false));
+    }
+
+    [HttpPost("proof/integrity")]
+    [ProducesResponseType(typeof(LiveNegativeProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunIntegrity(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.RunIntegrityTamperProofAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpGet("safety")]
+    [ProducesResponseType(typeof(LiveSafetyStatusModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult GetSafety()
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(new LiveSafetyStatusModel
+        {
+            RemoteMutationPossible = _validation.IsRemoteMutationPossible(),
+        });
+    }
+
+    private bool IsAuthorized()
+    {
+        EnvironmentManagerOptions options = _options.Value;
+        if (options.AllowUnauthenticatedRemoteReads && options.LiveValidation.Enabled)
+        {
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(options.RemoteApiKey))
+        {
+            return false;
+        }
+
+        string? provided = null;
+        if (Request.Headers.TryGetValue(EnvironmentManagerConstants.ApiKeyHeaderName, out var headerValues))
+        {
+            provided = headerValues.FirstOrDefault();
+        }
+        else if (Request.Headers.TryGetValue("Authorization", out var authValues))
+        {
+            string? auth = authValues.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(auth)
+                && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                provided = auth["Bearer ".Length..].Trim();
+            }
+        }
+
+        return !string.IsNullOrWhiteSpace(provided)
+               && string.Equals(provided, options.RemoteApiKey, StringComparison.Ordinal);
+    }
+
+    private static LiveSnapshotSummaryModel ToSummary(EnvironmentSnapshot snapshot) =>
+        new()
+        {
+            SnapshotId = snapshot.SnapshotId,
+            EnvironmentId = snapshot.EnvironmentId,
+            Status = snapshot.Status.ToString(),
+            ItemCount = snapshot.ItemCount,
+            SchemaVersion = snapshot.SchemaVersion,
+            StateFingerprint = snapshot.StateFingerprint,
+            RemoteEnvironmentIdentity = snapshot.RemoteEnvironmentIdentity,
+            UmbracoVersion = snapshot.UmbracoVersion,
+            PackageVersion = snapshot.PackageVersion,
+            ErrorCode = snapshot.ErrorCode,
+            ErrorMessage = snapshot.ErrorMessage,
+            CollectorDurationsMs = snapshot.CollectorDurationsMs.ToDictionary(
+                k => k.Key,
+                v => v.Value,
+                StringComparer.Ordinal),
+        };
+}
+
+public sealed class LiveRemoteProofRequestModel
+{
+    public string? RemoteEndpoint { get; set; }
+
+    public string? RemoteApiKey { get; set; }
+
+    public string? ExpectedRemoteIdentity { get; set; }
+}
+
+public sealed class LiveSnapshotSummaryModel
+{
+    public required Guid SnapshotId { get; init; }
+
+    public required Guid EnvironmentId { get; init; }
+
+    public required string Status { get; init; }
+
+    public required int ItemCount { get; init; }
+
+    public required string SchemaVersion { get; init; }
+
+    public required string StateFingerprint { get; init; }
+
+    public string? RemoteEnvironmentIdentity { get; init; }
+
+    public string? UmbracoVersion { get; init; }
+
+    public string? PackageVersion { get; init; }
+
+    public string? ErrorCode { get; init; }
+
+    public string? ErrorMessage { get; init; }
+
+    public required Dictionary<string, long> CollectorDurationsMs { get; init; }
+}
+
+public sealed class LiveSafetyStatusModel
+{
+    public required bool RemoteMutationPossible { get; init; }
+}
