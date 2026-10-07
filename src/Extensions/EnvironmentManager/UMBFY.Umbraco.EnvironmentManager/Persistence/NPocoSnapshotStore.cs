@@ -19,11 +19,16 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
 
     private readonly IScopeProvider _scopeProvider;
     private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IComparisonStore? _comparisons;
 
-    public NPocoSnapshotStore(IScopeProvider scopeProvider, IOptions<EnvironmentManagerOptions> options)
+    public NPocoSnapshotStore(
+        IScopeProvider scopeProvider,
+        IOptions<EnvironmentManagerOptions> options,
+        IComparisonStore? comparisons = null)
     {
         _scopeProvider = Ensure.NotNull(scopeProvider, nameof(scopeProvider));
         _options = Ensure.NotNull(options, nameof(options));
+        _comparisons = comparisons;
     }
 
     public Task<EnvironmentSnapshot> SaveAsync(EnvironmentSnapshot snapshot, CancellationToken cancellationToken = default)
@@ -159,12 +164,45 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
 
         foreach (SnapshotDto obsolete in successful.Skip(retain))
         {
+            // ENV-03: never delete snapshots referenced by persisted comparisons.
+            if (_comparisons is not null
+                && _comparisons.IsSnapshotReferencedAsync(obsolete.Id).GetAwaiter().GetResult())
+            {
+                continue;
+            }
+
+            // Fallback when comparisons table exists but store is unavailable in this scope.
+            if (_comparisons is null
+                && TableExists(scope, EnvironmentManagerConstants.ComparisonsTableName)
+                && scope.Database.ExecuteScalar<int>(
+                    $"""
+                     SELECT COUNT(*) FROM {EnvironmentManagerConstants.ComparisonsTableName}
+                     WHERE sourceSnapshotId = @0 OR targetSnapshotId = @0
+                     """,
+                    obsolete.Id) > 0)
+            {
+                continue;
+            }
+
             scope.Database.Execute(
                 $"DELETE FROM {EnvironmentManagerConstants.SnapshotItemsTableName} WHERE snapshotId = @0",
                 obsolete.Id);
             scope.Database.Execute(
                 $"DELETE FROM {EnvironmentManagerConstants.SnapshotsTableName} WHERE id = @0",
                 obsolete.Id);
+        }
+    }
+
+    private static bool TableExists(IScope scope, string tableName)
+    {
+        try
+        {
+            scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {tableName} WHERE 1 = 0");
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 

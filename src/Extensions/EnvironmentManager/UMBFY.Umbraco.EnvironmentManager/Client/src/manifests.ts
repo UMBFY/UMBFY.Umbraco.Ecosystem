@@ -56,7 +56,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Compare",
     name: "Environment Manager Compare",
-    element: () => import("./components/coming-soon.element.js"),
+    element: () => import("./components/compare.element.js"),
     weight: 80,
     meta: {
       label: "#environmentManager_navCompare",
