@@ -830,7 +830,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             m.Type == DependencyType.Composition);
         bool missingOk = missingSeo is not null;
 
-        bool noMutation = !IsRemoteMutationPossible();
+        bool remoteMutationPossible = IsRemoteMutationPossible();
+        bool noMutation = !remoteMutationPossible;
         bool realGraphOk = graphA.Summary.Nodes > 0 && graphA.Summary.Edges > 0 && forwardOk && dataTypeOk && templateOk;
         bool succeeded = realGraphOk && reverseOk && transitiveOk && missingOk && deterministic && noMutation;
 
@@ -851,10 +852,10 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             missingSeo?.MissingStableKey,
             missingSeo?.Type.ToString(),
             missingSeo?.EvidencePath,
-            noMutation,
+            remoteMutationPossible,
             succeeded
                 ? "LIVE DEPENDENCY: PASS"
-                : $"LIVE DEPENDENCY: FAIL graph={realGraphOk} reverse={reverseOk} product={productDepends} transitive={transitiveOk} missing={missingOk} deterministic={deterministic} noMutation={noMutation}");
+                : $"LIVE DEPENDENCY: FAIL graph={realGraphOk} reverse={reverseOk} product={productDepends} transitive={transitiveOk} missing={missingOk} deterministic={deterministic} noMutation={noMutation} edges={graphA.Summary.Edges}");
     }
 
     private static LiveDependencyProofResult FailedDependency(string detail) =>

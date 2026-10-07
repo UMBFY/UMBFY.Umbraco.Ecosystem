@@ -506,6 +506,37 @@ public sealed class DependencyAnalysisEngineTests
         Assert.Equal("1", DependencyGraphSchemaVersion.CurrentLabel);
     }
 
+    [Fact]
+    public void EmptyExtractorEnumerable_FallsBackToDefaults()
+    {
+        var engine = new DependencyAnalysisEngine(Array.Empty<IDependencyExtractor>());
+        Guid articleKey = Guid.Parse("77777777-7777-4777-8777-777777770001");
+        Guid dtKey = Guid.Parse("77777777-7777-4777-8777-777777770002");
+        SnapshotItem dt = Item(
+            SnapshotItemKind.DataType,
+            SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DataType, dtKey),
+            "DT",
+            new { key = dtKey, name = "DT" },
+            "DT");
+        SnapshotItem article = Item(
+            SnapshotItemKind.DocumentType,
+            SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, articleKey),
+            "Article",
+            new
+            {
+                key = articleKey,
+                alias = "article",
+                compositions = Array.Empty<object>(),
+                allowedTemplates = Array.Empty<object>(),
+                propertyGroups = new[] { new { alias = "g", properties = new[] { new { alias = "p", dataTypeKey = dtKey } } } },
+                orphanProperties = Array.Empty<object>(),
+            },
+            "article");
+
+        DependencyAnalysis analysis = engine.AnalyzeSnapshot(Snap([article, dt]));
+        Assert.NotEmpty(analysis.Edges);
+    }
+
     private static DependencyEdge Edge(string from, string to) =>
         new(from, to, DependencyType.Composition, DependencyRequirement.Required, DependencyResolution.Resolved, MatchConfidence.Strong, "test");
 

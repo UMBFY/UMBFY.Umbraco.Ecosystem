@@ -19,7 +19,10 @@ public sealed class DependencyAnalysisEngine
 
     public DependencyAnalysisEngine(IEnumerable<IDependencyExtractor>? extractors = null)
     {
-        _extractors = (extractors ?? CreateDefaultExtractors()).ToArray();
+        // DI may inject an empty IEnumerable<IDependencyExtractor> when none are registered —
+        // treat empty as "use built-in defaults", not as an intentional no-op.
+        IDependencyExtractor[] resolved = (extractors ?? Array.Empty<IDependencyExtractor>()).ToArray();
+        _extractors = resolved.Length > 0 ? resolved : CreateDefaultExtractors().ToArray();
     }
 
     public static IReadOnlyList<IDependencyExtractor> CreateDefaultExtractors() =>
