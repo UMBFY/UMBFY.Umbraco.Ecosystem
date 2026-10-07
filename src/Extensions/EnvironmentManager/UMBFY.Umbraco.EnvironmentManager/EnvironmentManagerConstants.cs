@@ -19,6 +19,7 @@ public static class EnvironmentManagerConstants
     public const string DriftFindingsTableName = "umbfyEnvironmentManagerDriftFindings";
     public const string DriftEventsTableName = "umbfyEnvironmentManagerDriftEvents";
     public const string DependencyAnalysesTableName = "umbfyEnvironmentManagerDependencyAnalyses";
+    public const string ImpactAnalysesTableName = "umbfyEnvironmentManagerImpactAnalyses";
     public const string ApiRoutePrefix = "umbfy/environment-manager";
     public const int DefaultMaxComparisonFieldDifferences = 200;
     public const int DefaultMaxComparisonSnapshotItems = 50_000;

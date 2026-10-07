@@ -14,4 +14,5 @@ public enum EnvironmentCapabilityKind
     CapabilityDiscovery = 8,
     Drift = 9,
     Dependencies = 10,
+    Impact = 11,
 }

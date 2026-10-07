@@ -348,6 +348,25 @@ public sealed class LiveValidationController : ControllerBase
         return Ok(await _validation.RunDependencyProofAsync(cancellationToken).ConfigureAwait(false));
     }
 
+    [HttpPost("proof/impact")]
+    [ProducesResponseType(typeof(LiveImpactProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunImpactProof(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.RunImpactProofAsync(cancellationToken).ConfigureAwait(false));
+    }
+
     [HttpGet("safety")]
     [ProducesResponseType(typeof(LiveSafetyStatusModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

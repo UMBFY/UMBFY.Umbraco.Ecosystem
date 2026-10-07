@@ -15,6 +15,7 @@ import {
   type DependencyAnalysisDto,
   type MissingDependencyDto,
 } from "../api/dependencies.api.js";
+import { fetchComparisonImpact, type ImpactAnalysisDto, type ImpactFindingDto } from "../api/impact.api.js";
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
 type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
@@ -37,6 +38,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _selected: ComparisonDifferenceDto | null = null;
   @state() private _dependencyAnalysis: DependencyAnalysisDto | null = null;
   @state() private _missingDependencies: MissingDependencyDto[] = [];
+  @state() private _impact: ImpactAnalysisDto | null = null;
 
   #abort?: AbortController;
 
@@ -102,6 +104,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._selected = null;
     this._dependencyAnalysis = null;
     this._missingDependencies = [];
+    this._impact = null;
     await this.#refreshFreshness();
   }
 
@@ -112,6 +115,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._selected = null;
     this._dependencyAnalysis = null;
     this._missingDependencies = [];
+    this._impact = null;
     await this.#refreshFreshness();
   }
 
@@ -139,12 +143,14 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       this._stateFilter = "";
       await this.#loadDifferences();
       await this.#loadDependencies();
+      await this.#loadImpact();
     } catch (err) {
       this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
       this._summary = null;
       this._detail = null;
       this._dependencyAnalysis = null;
       this._missingDependencies = [];
+      this._impact = null;
     } finally {
       this._comparing = false;
     }
@@ -163,6 +169,21 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       this._dependencyAnalysis = null;
       this._missingDependencies = [];
     }
+  }
+
+  async #loadImpact(): Promise<void> {
+    if (!this._summary) return;
+    try {
+      this._impact = await this.#withAuth((getConfig) =>
+        fetchComparisonImpact(getConfig, this._summary!.id, this.#abort?.signal),
+      );
+    } catch {
+      this._impact = null;
+    }
+  }
+
+  #findingFor(d: ComparisonDifferenceDto): ImpactFindingDto | undefined {
+    return this._impact?.findings.find((f) => f.differenceStableKey === d.stableKey && f.differenceState === d.state);
   }
 
   async #loadDifferences(): Promise<void> {
@@ -288,6 +309,27 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                   <li><span class="badge unchanged" aria-label="Unchanged">=</span> Unchanged ${this._summary.unchanged}</li>
                 </ul>
 
+                ${this._impact
+                  ? html`
+                      <div class="impact-summary" aria-label=${this.localize.term("environmentManager_impactSummary")}>
+                        <p>
+                          <strong>${this.localize.term("environmentManager_impactOverallRisk")}:</strong>
+                          ${this._impact.summary.overallRisk}
+                          · ${this.localize.term("environmentManager_impactPlanning")}:
+                          ${this._impact.summary.planningReadiness}
+                        </p>
+                        <ul>
+                          <li>Blocking ${this._impact.summary.blocking}</li>
+                          <li>Critical ${this._impact.summary.critical}</li>
+                          <li>High ${this._impact.summary.high}</li>
+                          <li>Medium ${this._impact.summary.medium}</li>
+                          <li>Low ${this._impact.summary.low}</li>
+                          <li>Info ${this._impact.summary.info}</li>
+                        </ul>
+                      </div>
+                    `
+                  : nothing}
+
                 <div class="filters">
                   <select
                     .value=${this._stateFilter}
@@ -337,7 +379,9 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                     ${repeat(
                       this._detail?.differences ?? [],
                       (d) => `${d.kind}:${d.stableKey}`,
-                      (d) => html`
+                      (d) => {
+                        const finding = this.#findingFor(d);
+                        return html`
                         <li>
                           <button
                             type="button"
@@ -347,11 +391,17 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                             }}
                           >
                             <span class="badge ${d.state.toLowerCase()}" aria-label=${d.state}>${this.#stateLabel(d.state)}</span>
+                            ${finding
+                              ? html`<span class="risk ${finding.riskLevel.toLowerCase()}" aria-label=${finding.riskLevel}
+                                  >${finding.riskLevel}${finding.blocksAutomaticPlanning ? " · BLOCKING" : ""}</span
+                                >`
+                              : nothing}
                             <span class="kind">${d.kind}</span>
                             <strong>${d.name}</strong>
                           </button>
                         </li>
-                      `,
+                      `;
+                      },
                     )}
                   </ul>
 
@@ -367,6 +417,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   }
 
   #renderDetail(d: ComparisonDifferenceDto) {
+    const finding = this.#findingFor(d);
     const itemMissing = this._missingDependencies.filter(
       (m) => m.requiredByStableKey === d.stableKey || m.missingStableKey === d.stableKey,
     );
@@ -428,6 +479,70 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                 )}
               </tbody>
             </table>
+          `
+        : nothing}
+
+      ${finding
+        ? html`
+            <section class="impact-detail">
+              <h4>${this.localize.term("environmentManager_impactTitle")}</h4>
+              <p>
+                <strong>${finding.riskLevel}</strong> · ${finding.riskScore}/100 · ${finding.changeNature}
+                ${finding.blocksAutomaticPlanning
+                  ? html` · <span class="blocking">${this.localize.term("environmentManager_impactBlocking")}</span>`
+                  : nothing}
+              </p>
+              <p class="meta">
+                ${this.localize.term("environmentManager_impactBlastRadius")}:
+                ${finding.directDependentCount} direct · ${finding.transitiveDependentCount} transitive
+              </p>
+              ${finding.directDependents.length
+                ? html`
+                    <p><strong>${this.localize.term("environmentManager_impactDirectDependents")}</strong></p>
+                    <ul>
+                      ${repeat(
+                        finding.directDependents,
+                        (x) => x,
+                        (x) => html`<li><code>${x}</code></li>`,
+                      )}
+                    </ul>
+                  `
+                : nothing}
+              ${finding.transitiveDependents.length
+                ? html`
+                    <p><strong>${this.localize.term("environmentManager_impactTransitiveDependents")}</strong></p>
+                    <ul>
+                      ${repeat(
+                        finding.transitiveDependents.slice(0, 20),
+                        (x) => x,
+                        (x) => html`<li><code>${x}</code></li>`,
+                      )}
+                    </ul>
+                  `
+                : nothing}
+              ${finding.destructiveChanges.length
+                ? html`
+                    <div class="destructive" role="status">
+                      <strong>${this.localize.term("environmentManager_impactDestructive")}</strong>
+                      <ul>
+                        ${repeat(
+                          finding.destructiveChanges,
+                          (x) => `${x.code}:${x.evidencePath ?? ""}`,
+                          (x) => html`<li>${x.description}${x.evidencePath ? html` · <code>${x.evidencePath}</code>` : nothing}</li>`,
+                        )}
+                      </ul>
+                    </div>
+                  `
+                : nothing}
+              <p><strong>${this.localize.term("environmentManager_impactBreakdown")}</strong></p>
+              <ul class="factors">
+                ${repeat(
+                  finding.riskFactors,
+                  (f) => `${f.code}:${f.message}`,
+                  (f) => html`<li>+${f.contribution} ${f.message}</li>`,
+                )}
+              </ul>
+            </section>
           `
         : nothing}
 
@@ -584,13 +699,45 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       width: 100%;
       text-align: left;
       display: grid;
-      grid-template-columns: auto auto 1fr;
+      grid-template-columns: auto auto auto 1fr;
       gap: 0.5rem;
       align-items: center;
       padding: 0.5rem;
       border: 1px solid var(--uui-color-border);
       background: transparent;
       cursor: pointer;
+    }
+    .risk {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .risk.critical,
+    .risk.high {
+      color: #c62828;
+    }
+    .risk.medium {
+      color: #ef6c00;
+    }
+    .impact-summary ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      list-style: none;
+      padding: 0;
+      margin: 0.5rem 0 0;
+    }
+    .impact-detail .blocking {
+      color: #c62828;
+      font-weight: 700;
+    }
+    .destructive {
+      border: 2px solid #c62828;
+      padding: var(--uui-size-space-3);
+    }
+    .factors {
+      margin: 0;
+      padding-left: 1.25rem;
     }
     .diff-list button.active {
       outline: 2px solid var(--uui-color-focus);

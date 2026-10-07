@@ -6,6 +6,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
@@ -72,6 +73,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly ISnapshotStore _snapshotStore;
     private readonly SnapshotComparisonEngine _comparisonEngine;
     private readonly DependencyAnalysisEngine _dependencyEngine;
+    private readonly ImpactAnalysisEngine _impactEngine;
+    private readonly IImpactStore _impactStore;
     private readonly IEnvironmentDriftService _drift;
     private readonly EnvironmentRegistryService _registry;
     private readonly IRemoteEnvironmentClient _remoteClient;
@@ -97,6 +100,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         ISnapshotStore snapshotStore,
         SnapshotComparisonEngine comparisonEngine,
         DependencyAnalysisEngine dependencyEngine,
+        ImpactAnalysisEngine impactEngine,
+        IImpactStore impactStore,
         IEnvironmentDriftService drift,
         EnvironmentRegistryService registry,
         IRemoteEnvironmentClient remoteClient,
@@ -121,6 +126,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _snapshotStore = Ensure.NotNull(snapshotStore, nameof(snapshotStore));
         _comparisonEngine = Ensure.NotNull(comparisonEngine, nameof(comparisonEngine));
         _dependencyEngine = Ensure.NotNull(dependencyEngine, nameof(dependencyEngine));
+        _impactEngine = Ensure.NotNull(impactEngine, nameof(impactEngine));
+        _impactStore = Ensure.NotNull(impactStore, nameof(impactStore));
         _drift = Ensure.NotNull(drift, nameof(drift));
         _registry = Ensure.NotNull(registry, nameof(registry));
         _remoteClient = Ensure.NotNull(remoteClient, nameof(remoteClient));
@@ -878,6 +885,204 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             null,
             false,
             detail);
+
+    public async Task<LiveImpactProofResult> RunImpactProofAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedImpact($"Seed failed: {seed.Detail}");
+        }
+
+        EnvironmentSnapshot baseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+
+        // Additive: source has extra data type not on target
+        Guid promoKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0701");
+        SnapshotItem promo = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            promoKey,
+            "ENV06 Promo Banner",
+            new { key = promoKey, name = "ENV06 Promo Banner", editorAlias = "Umbraco.TextBox" },
+            logicalAlias: "ENV06 Promo Banner");
+        var sourceAdditive = new EnvironmentSnapshot(
+            Guid.NewGuid(),
+            baseline.EnvironmentId,
+            DateTimeOffset.UtcNow,
+            SnapshotSchemaVersion.CurrentLabel,
+            baseline.Items.Concat([promo]));
+        EnvironmentComparison additiveComparison = _comparisonEngine.Compare(sourceAdditive, baseline);
+        DependencyAnalysis additiveDeps = _dependencyEngine.AnalyzeComparison(sourceAdditive, baseline, additiveComparison);
+        ImpactAnalysis additiveImpact = _impactEngine.Analyze(additiveComparison, additiveDeps);
+        ImpactFinding? additiveFinding = additiveImpact.Findings.FirstOrDefault(f =>
+            f.DifferenceStableKey.Contains(promoKey.ToString("D"), StringComparison.OrdinalIgnoreCase));
+        bool additiveOk = additiveFinding is not null
+                          && additiveFinding.ChangeNature == ChangeNature.Additive
+                          && !additiveFinding.BlocksAutomaticPlanning
+                          && additiveFinding.RiskScore < 40;
+
+        // Modified: mandatory title true on source vs false on target (baseline has false after seed)
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot sourceModified = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot targetModified = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentComparison modifiedComparison = _comparisonEngine.Compare(sourceModified, targetModified);
+        DependencyAnalysis modifiedDeps = _dependencyEngine.AnalyzeComparison(sourceModified, targetModified, modifiedComparison);
+        ImpactAnalysis modifiedImpact = _impactEngine.Analyze(modifiedComparison, modifiedDeps);
+        string articleKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, DocumentTypeKey);
+        ImpactFinding? modifiedFinding = modifiedImpact.Findings.FirstOrDefault(f =>
+            f.DifferenceStableKey == articleKey && f.DifferenceState == DifferenceState.Modified);
+        bool modifiedOk = modifiedFinding is not null
+                          && modifiedFinding.ChangeNature == ChangeNature.Modification
+                          && modifiedFinding.RiskFactors.Any(r =>
+                              r.Code is "MandatoryPropertyChange" or "ModificationBase");
+
+        // Missing dependency A: product with picker not in change set
+        Guid productKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0702");
+        Guid pickerKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0703");
+        SnapshotItem productOnly = SnapshotItemFactory.Create(
+            SnapshotItemKind.DocumentType,
+            productKey,
+            "ENV06 Product",
+            new
+            {
+                key = productKey,
+                alias = "env06Product",
+                compositions = Array.Empty<object>(),
+                allowedTemplates = Array.Empty<object>(),
+                propertyGroups = new[]
+                {
+                    new { alias = "content", properties = new[] { new { alias = "picker", dataTypeKey = pickerKey } } },
+                },
+                orphanProperties = Array.Empty<object>(),
+            },
+            logicalAlias: "env06Product");
+        var sourceMissing = new EnvironmentSnapshot(
+            Guid.NewGuid(),
+            baseline.EnvironmentId,
+            DateTimeOffset.UtcNow,
+            SnapshotSchemaVersion.CurrentLabel,
+            baseline.Items.Concat([productOnly]));
+        EnvironmentComparison missingComparison = _comparisonEngine.Compare(sourceMissing, baseline);
+        DependencyAnalysis missingDeps = _dependencyEngine.AnalyzeComparison(sourceMissing, baseline, missingComparison);
+        ImpactAnalysis missingImpact = _impactEngine.Analyze(missingComparison, missingDeps);
+        ImpactFinding? missingFinding = missingImpact.Findings.FirstOrDefault(f =>
+            f.DifferenceStableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase));
+        bool missingBlockingOk = missingFinding?.BlocksAutomaticPlanning == true;
+
+        // Missing dependency B: picker included in change set
+        SnapshotItem picker = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            pickerKey,
+            "ENV06 Product Picker",
+            new { key = pickerKey, name = "ENV06 Product Picker", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV06 Product Picker");
+        var sourceAccompanying = new EnvironmentSnapshot(
+            Guid.NewGuid(),
+            baseline.EnvironmentId,
+            DateTimeOffset.UtcNow,
+            SnapshotSchemaVersion.CurrentLabel,
+            baseline.Items.Concat([productOnly, picker]));
+        EnvironmentComparison accompanyingComparison = _comparisonEngine.Compare(sourceAccompanying, baseline);
+        DependencyAnalysis accompanyingDeps = _dependencyEngine.AnalyzeComparison(sourceAccompanying, baseline, accompanyingComparison);
+        ImpactAnalysis accompanyingImpact = _impactEngine.Analyze(accompanyingComparison, accompanyingDeps);
+        ImpactFinding? accompanyingFinding = accompanyingImpact.Findings.FirstOrDefault(f =>
+            f.DifferenceStableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase));
+        bool accompanyingOk = accompanyingFinding is not null
+                              && !accompanyingFinding.BlocksAutomaticPlanning
+                              && accompanyingFinding.RiskFactors.Any(r => r.Code == "MissingDependencySatisfiedByChangeSet");
+
+        // Destructive / blast radius: remove SEO composition from intended source
+        string compositionKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.ElementType, CompositionTypeKey);
+        SnapshotItem[] sourceWithoutSeo = baseline.Items
+            .Where(i =>
+                !string.Equals(i.StableKey, compositionKey, StringComparison.Ordinal) &&
+                !(i.Kind == SnapshotItemKind.Composition &&
+                  i.StableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        var sourceDestructive = new EnvironmentSnapshot(
+            Guid.NewGuid(),
+            baseline.EnvironmentId,
+            DateTimeOffset.UtcNow,
+            SnapshotSchemaVersion.CurrentLabel,
+            sourceWithoutSeo);
+        EnvironmentComparison destructiveComparison = _comparisonEngine.Compare(sourceDestructive, baseline);
+        DependencyAnalysis destructiveDeps = _dependencyEngine.AnalyzeComparison(sourceDestructive, baseline, destructiveComparison);
+        ImpactAnalysis destructiveImpact = _impactEngine.Analyze(destructiveComparison, destructiveDeps);
+        ImpactFinding? destructiveFinding = destructiveImpact.Findings
+            .Where(f =>
+                f.DifferenceState == DifferenceState.Removed &&
+                f.DifferenceStableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(f => f.DirectDependentCount)
+            .ThenByDescending(f => f.RiskScore)
+            .ThenBy(f => f.DifferenceStableKey, StringComparer.Ordinal)
+            .FirstOrDefault();
+        // Elevated vs bare RemovalBase (30): dependents must contribute risk factors.
+        bool destructiveOk = destructiveFinding is not null
+                             && destructiveFinding.ChangeNature == ChangeNature.Destructive
+                             && destructiveFinding.DirectDependentCount > 0
+                             && destructiveFinding.RiskScore > ImpactRiskPolicy.Default.ContributionRemovalBase
+                             && destructiveFinding.RiskFactors.Any(r => r.Code is "DirectDependents" or "TransitiveDependents");
+
+        // Mixed overall + determinism + persistence
+        ImpactAnalysis mixedA = _impactEngine.Analyze(accompanyingComparison, accompanyingDeps);
+        ImpactAnalysis mixedB = _impactEngine.Analyze(accompanyingComparison, accompanyingDeps);
+        bool deterministic = string.Equals(mixedA.ImpactFingerprint, mixedB.ImpactFingerprint, StringComparison.Ordinal);
+        ImpactAnalysis persisted = await _impactStore.SaveAsync(mixedA, cancellationToken).ConfigureAwait(false);
+        ImpactAnalysis? reloaded = await _impactStore.GetByIdAsync(persisted.Id, cancellationToken).ConfigureAwait(false);
+        bool persistenceOk = reloaded is not null
+                             && string.Equals(reloaded.ImpactFingerprint, mixedA.ImpactFingerprint, StringComparison.Ordinal)
+                             && reloaded.Findings.Count == mixedA.Findings.Count
+                             && reloaded.PolicyVersion == ImpactRiskPolicyVersion.CurrentLabel;
+
+        // Restore post-local-proof Article.mandatory=true so ENV-03 dual-host comparison
+        // (Source mutated vs Target seeded) remains valid after this proof runs.
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+
+        bool remoteMutationPossible = IsRemoteMutationPossible();
+        bool noMutation = !remoteMutationPossible;
+        bool succeeded = additiveOk && modifiedOk && missingBlockingOk && accompanyingOk && destructiveOk
+                         && deterministic && persistenceOk && noMutation;
+
+        return new LiveImpactProofResult(
+            succeeded,
+            additiveFinding?.DisplayName,
+            additiveFinding?.RiskScore ?? 0,
+            additiveFinding?.RiskLevel.ToString(),
+            additiveFinding?.BlocksAutomaticPlanning ?? true,
+            modifiedFinding?.DifferenceStableKey,
+            modifiedFinding?.RiskScore ?? 0,
+            modifiedFinding?.RiskLevel.ToString(),
+            string.Join("; ", modifiedFinding?.RiskFactors.Select(f => f.Code) ?? []),
+            destructiveFinding?.DifferenceStableKey,
+            destructiveFinding?.DirectDependentCount ?? 0,
+            destructiveFinding?.TransitiveDependentCount ?? 0,
+            destructiveFinding?.RiskScore ?? 0,
+            missingFinding?.BlocksAutomaticPlanning ?? false,
+            accompanyingFinding?.BlocksAutomaticPlanning ?? true,
+            mixedA.Summary.TotalChanges,
+            mixedA.Summary.Info,
+            mixedA.Summary.Low,
+            mixedA.Summary.Medium,
+            mixedA.Summary.High,
+            mixedA.Summary.Critical,
+            mixedA.Summary.Blocking,
+            mixedA.Summary.OverallRisk.ToString(),
+            mixedA.Summary.PlanningReadiness.ToString(),
+            mixedA.ImpactFingerprint,
+            mixedB.ImpactFingerprint,
+            deterministic,
+            persistenceOk,
+            remoteMutationPossible,
+            succeeded
+                ? "LIVE IMPACT: PASS"
+                : $"LIVE IMPACT: FAIL additive={additiveOk} modified={modifiedOk} missing={missingBlockingOk} accompanying={accompanyingOk} destructive={destructiveOk} deterministic={deterministic} persistence={persistenceOk} noMutation={noMutation}");
+    }
+
+    private static LiveImpactProofResult FailedImpact(string detail) =>
+        new(
+            false, null, 0, null, true, null, 0, null, string.Empty, null, 0, 0, 0, false, true,
+            0, 0, 0, 0, 0, 0, 0, string.Empty, string.Empty, string.Empty, string.Empty, false, false, true, detail);
 
     private async Task EnsureArticleMandatoryAsync(bool mandatory, CancellationToken cancellationToken)
     {

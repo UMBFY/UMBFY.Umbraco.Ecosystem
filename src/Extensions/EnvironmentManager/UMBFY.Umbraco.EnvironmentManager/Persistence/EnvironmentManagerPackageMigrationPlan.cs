@@ -20,7 +20,8 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerSnapshotTables>("environment-manager-snapshots-v3")
             .To<CreateEnvironmentManagerComparisonTables>("environment-manager-comparisons-v4")
             .To<CreateEnvironmentManagerDriftTables>("environment-manager-drift-v5")
-            .To<CreateEnvironmentManagerDependencyTables>("environment-manager-dependencies-v6");
+            .To<CreateEnvironmentManagerDependencyTables>("environment-manager-dependencies-v6")
+            .To<CreateEnvironmentManagerImpactTables>("environment-manager-impact-v7");
     }
 }
 
@@ -230,6 +231,25 @@ public sealed class CreateEnvironmentManagerDependencyTables : AsyncMigrationBas
         if (!TableExists(EnvironmentManagerConstants.DependencyAnalysesTableName))
         {
             Create.Table<DependencyAnalysisDto>().Do();
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>ENV-06: persisted impact analyses + finding payload.</summary>
+public sealed class CreateEnvironmentManagerImpactTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerImpactTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.ImpactAnalysesTableName))
+        {
+            Create.Table<ImpactAnalysisDto>().Do();
         }
 
         return Task.CompletedTask;
