@@ -281,7 +281,8 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             case SnapshotItemKind.ElementType:
             {
                 IContentType? type = key is Guid k ? _contentTypes.Get(k) : null;
-                type ??= !string.IsNullOrWhiteSpace(logicalAlias) ? _contentTypes.Get(logicalAlias) : null;
+                string? aliasHint = NormalizeAlias(logicalAlias) ?? NormalizeAlias(identity);
+                type ??= !string.IsNullOrWhiteSpace(aliasHint) ? _contentTypes.Get(aliasHint) : null;
                 if (type is null)
                 {
                     return null;
@@ -303,10 +304,11 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
                     dt = await _dataTypes.GetAsync(k).ConfigureAwait(false);
                 }
 
-                if (dt is null && !string.IsNullOrWhiteSpace(logicalAlias))
+                string? nameHint = NormalizeAlias(logicalAlias) ?? NormalizeAlias(identity);
+                if (dt is null && !string.IsNullOrWhiteSpace(nameHint))
                 {
                     IEnumerable<IDataType> all = await _dataTypes.GetAllAsync(Array.Empty<Guid>()).ConfigureAwait(false);
-                    dt = all.FirstOrDefault(d => string.Equals(d.Name, logicalAlias, StringComparison.OrdinalIgnoreCase));
+                    dt = all.FirstOrDefault(d => string.Equals(d.Name, nameHint, StringComparison.OrdinalIgnoreCase));
                 }
 
                 return dt is null
@@ -889,6 +891,21 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         int idx = identity.LastIndexOf(':');
         string candidate = idx >= 0 ? identity[(idx + 1)..] : identity;
         return Guid.TryParse(candidate, out Guid key) ? key : null;
+    }
+
+    /// <summary>Strips optional <c>kind:</c> prefix from logical identities.</summary>
+    private static string? NormalizeAlias(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        int idx = value.IndexOf(':');
+        string candidate = idx >= 0 ? value[(idx + 1)..] : value;
+        return string.IsNullOrWhiteSpace(candidate) || Guid.TryParse(candidate, out _)
+            ? null
+            : candidate.Trim();
     }
 
     private static StepResult Ok(

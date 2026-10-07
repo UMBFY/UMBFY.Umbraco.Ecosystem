@@ -339,7 +339,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                 string? expectedFp = planStep.Preconditions
                     .FirstOrDefault(p => p.Code == "ExpectedTargetFingerprint")?.Evidence;
                 string? sourceCanonical = ResolveSourceCanonical(sourceSnapshot, planStep);
-                string? logicalAlias = planStep.LogicalIdentity;
+                string? logicalAlias = ResolveLogicalAlias(planStep);
 
                 var sw = Stopwatch.StartNew();
                 StepResult result = planStep.Operation switch
@@ -626,12 +626,28 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
             return null;
         }
 
+        string? alias = ResolveLogicalAlias(step);
         SnapshotItem? item = sourceSnapshot.Items.FirstOrDefault(i =>
             string.Equals(i.StableKey, step.DifferenceStableKey, StringComparison.Ordinal)
             || string.Equals(i.StableKey, step.SourceIdentity, StringComparison.Ordinal)
-            || (!string.IsNullOrWhiteSpace(step.LogicalIdentity)
-                && string.Equals(i.LogicalAlias, step.LogicalIdentity, StringComparison.OrdinalIgnoreCase)));
+            || (!string.IsNullOrWhiteSpace(alias)
+                && string.Equals(i.LogicalAlias, alias, StringComparison.OrdinalIgnoreCase)));
         return item?.CanonicalData;
+    }
+
+    /// <summary>
+    /// Comparison LogicalIdentity is <c>kind:alias</c>. Adapters expect the raw alias/name.
+    /// </summary>
+    private static string? ResolveLogicalAlias(PromotionStep step)
+    {
+        string? logical = step.LogicalIdentity;
+        if (string.IsNullOrWhiteSpace(logical))
+        {
+            return null;
+        }
+
+        int idx = logical.IndexOf(':');
+        return idx >= 0 ? logical[(idx + 1)..] : logical;
     }
 
     private readonly record struct PromotionPlanStepPair(PromotionStep PlanStep, DeploymentStep DeploymentStep);

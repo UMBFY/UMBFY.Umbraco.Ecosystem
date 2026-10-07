@@ -45,7 +45,9 @@ public sealed class DeploymentFactory
                 s.Sequence,
                 s.Operation,
                 s.Kind,
-                s.LogicalIdentity ?? s.TargetIdentity ?? s.SourceIdentity ?? s.DifferenceStableKey,
+                // Prefer stable key identities (kind:guid). LogicalIdentity is kind:alias and must not be the
+                // sole runtime locator — adapters resolve GUIDs and raw aliases separately.
+                s.SourceIdentity ?? s.TargetIdentity ?? s.DifferenceStableKey,
                 s.DisplayName,
                 DeploymentStepStatus.Pending))
             .ToArray();
