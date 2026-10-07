@@ -13,15 +13,19 @@ public static class CanonicalFieldDiffer
 
     public const int DefaultMaxFieldDifferences = 200;
 
+    /// <summary>
+    /// Prefer logical alias over GUID key so independently created environments
+    /// (different property-group keys, same alias) still produce explainable field paths.
+    /// </summary>
     private static readonly string[] CollectionIdentityProperties =
     [
-        "key",
         "alias",
         "stableKey",
         "isoCode",
         "domainName",
         "itemKey",
         "editorAlias",
+        "key",
         "name",
     ];
 

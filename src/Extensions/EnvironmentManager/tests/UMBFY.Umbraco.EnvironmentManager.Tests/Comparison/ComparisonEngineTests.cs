@@ -258,6 +258,46 @@ public sealed class ComparisonEngineTests
         Assert.ThrowsAny<Exception>(() => _engine.Compare(failed, Snapshot([], Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))));
     }
 
+    [Fact]
+    public void FieldDiff_PrefersAliasIdentity_WhenCollectionKeysDiffer()
+    {
+        // Cross-environment property groups often share alias but not GUID key.
+        string source = SnapshotCanonicalizer.Canonicalize(new
+        {
+            propertyGroups = new object[]
+            {
+                new
+                {
+                    key = "11111111-1111-4111-8111-111111111111",
+                    alias = "content",
+                    properties = new object[]
+                    {
+                        new { key = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0010", alias = "title", mandatory = true },
+                    },
+                },
+            },
+        });
+        string target = SnapshotCanonicalizer.Canonicalize(new
+        {
+            propertyGroups = new object[]
+            {
+                new
+                {
+                    key = "22222222-2222-4222-8222-222222222222",
+                    alias = "content",
+                    properties = new object[]
+                    {
+                        new { key = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0010", alias = "title", mandatory = false },
+                    },
+                },
+            },
+        });
+
+        IReadOnlyList<FieldDifference> fields = CanonicalFieldDiffer.Diff(source, target);
+        Assert.Contains(fields, f => f.Path.Contains("mandatory", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(fields, f => f.ChangeType == FieldChangeType.Added && f.Path.Contains("propertyGroups", StringComparison.Ordinal));
+    }
+
     private EnvironmentComparison Compare(
         IReadOnlyList<SnapshotItem> sourceItems,
         IReadOnlyList<SnapshotItem> targetItems,
