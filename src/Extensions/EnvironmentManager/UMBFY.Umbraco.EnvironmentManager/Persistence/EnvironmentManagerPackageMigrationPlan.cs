@@ -22,7 +22,8 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerDriftTables>("environment-manager-drift-v5")
             .To<CreateEnvironmentManagerDependencyTables>("environment-manager-dependencies-v6")
             .To<CreateEnvironmentManagerImpactTables>("environment-manager-impact-v7")
-            .To<CreateEnvironmentManagerPromotionPlanTables>("environment-manager-promotion-planning-v8");
+            .To<CreateEnvironmentManagerPromotionPlanTables>("environment-manager-promotion-planning-v8")
+            .To<CreateEnvironmentManagerApprovalTables>("environment-manager-approval-governance-v9");
     }
 }
 
@@ -39,6 +40,25 @@ public sealed class CreateEnvironmentManagerPromotionPlanTables : AsyncMigration
         if (!TableExists(EnvironmentManagerConstants.PromotionPlansTableName))
         {
             Create.Table<PromotionPlanDto>().Do();
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>ENV-08: persisted approval requests + decision/event payload.</summary>
+public sealed class CreateEnvironmentManagerApprovalTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerApprovalTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.ApprovalRequestsTableName))
+        {
+            Create.Table<ApprovalRequestDto>().Do();
         }
 
         return Task.CompletedTask;

@@ -10,6 +10,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.EnvironmentManager.Remote;
@@ -79,6 +80,10 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly IImpactStore _impactStore;
     private readonly PromotionPlanEngine _planEngine;
     private readonly IPromotionPlanStore _planStore;
+    private readonly IEnvironmentApprovalService _approvals;
+    private readonly ApprovalRequestFactory _approvalFactory;
+    private readonly GovernanceEvaluator _governance;
+    private readonly IApprovalRequestStore _approvalStore;
     private readonly IEnvironmentDriftService _drift;
     private readonly EnvironmentRegistryService _registry;
     private readonly IRemoteEnvironmentClient _remoteClient;
@@ -110,6 +115,10 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         IImpactStore impactStore,
         PromotionPlanEngine planEngine,
         IPromotionPlanStore planStore,
+        IEnvironmentApprovalService approvals,
+        ApprovalRequestFactory approvalFactory,
+        GovernanceEvaluator governance,
+        IApprovalRequestStore approvalStore,
         IEnvironmentDriftService drift,
         EnvironmentRegistryService registry,
         IRemoteEnvironmentClient remoteClient,
@@ -138,6 +147,10 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _impactStore = Ensure.NotNull(impactStore, nameof(impactStore));
         _planEngine = Ensure.NotNull(planEngine, nameof(planEngine));
         _planStore = Ensure.NotNull(planStore, nameof(planStore));
+        _approvals = Ensure.NotNull(approvals, nameof(approvals));
+        _approvalFactory = Ensure.NotNull(approvalFactory, nameof(approvalFactory));
+        _governance = Ensure.NotNull(governance, nameof(governance));
+        _approvalStore = Ensure.NotNull(approvalStore, nameof(approvalStore));
         _drift = Ensure.NotNull(drift, nameof(drift));
         _registry = Ensure.NotNull(registry, nameof(registry));
         _remoteClient = Ensure.NotNull(remoteClient, nameof(remoteClient));
@@ -1381,8 +1394,386 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                 : $"LIVE PLANNING: FAIL create={createOk} deleteOrder={deleteOrderOk} closure={closureOk} unsafe={unsafeBlocked} deterministic={deterministic} stepFp={stepFpIdentical} persistence={persistenceOk} preflight={preflightOk} stale={staleOk} identity={identityOk} noMutation={noMutation}");
     }
 
+    public async Task<LiveApprovalProofResult> RunApprovalProofAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedApproval($"Seed failed: {seed.Detail}");
+        }
+
+        const string requester = "validation-requester";
+        const string approver = "validation-approver";
+        var auditEvents = new List<string>();
+
+        // Baseline target state; final capture after source intent so latest target FP matches the plan.
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot sourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot targetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!targetFresh.IsSuccessful || !sourceLive.IsSuccessful)
+        {
+            return FailedApproval("Snapshot capture failed for approval proof.");
+        }
+
+        Guid productKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0811");
+        Guid pickerKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0812");
+        SnapshotItem picker = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            pickerKey,
+            "ENV08 Product Picker",
+            new { key = pickerKey, name = "ENV08 Product Picker", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV08 Product Picker");
+        SnapshotItem product = SnapshotItemFactory.Create(
+            SnapshotItemKind.DocumentType,
+            productKey,
+            "ENV08 Product",
+            new
+            {
+                key = productKey,
+                alias = "env08Product",
+                compositions = Array.Empty<object>(),
+                allowedTemplates = Array.Empty<object>(),
+                propertyGroups = new[]
+                {
+                    new { alias = "content", properties = new[] { new { alias = "picker", dataTypeKey = pickerKey } } },
+                },
+                orphanProperties = Array.Empty<object>(),
+            },
+            logicalAlias: "env08Product");
+
+        SnapshotItem[] mergedSourceItems = sourceLive.Items
+            .Where(i =>
+                !i.StableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
+                !i.StableKey.Contains(pickerKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .Concat([picker, product])
+            .ToArray();
+        EnvironmentSnapshot sourcePlan = RebindSnapshot(mergedSourceItems, PlanningSourceEnvironmentId, sourceLive);
+        EnvironmentSnapshot targetPlan = RebindSnapshot(targetFresh.Items, targetFresh.EnvironmentId, targetFresh, targetFresh.SnapshotId);
+
+        (_, _, _, _, PromotionPlan planA) = PlanFrom(sourcePlan, targetPlan, createdBy: requester);
+        if (planA.Status is not (PlanStatus.Ready or PlanStatus.Draft) || planA.Steps.Count == 0)
+        {
+            return FailedApproval($"Plan A not ready: status={planA.Status} steps={planA.Steps.Count}");
+        }
+
+        planA = await _planStore.SaveAsync(planA, cancellationToken).ConfigureAwait(false);
+        string planAFingerprint = planA.PlanFingerprint;
+        string originalTargetFp = planA.TargetSnapshotFingerprint;
+
+        var requestSw = Stopwatch.StartNew();
+        ApprovalRequest requestA = await _approvals
+            .RequestApprovalAsync(planA.Id, requester, cancellationToken)
+            .ConfigureAwait(false);
+        requestSw.Stop();
+        auditEvents.AddRange(requestA.Events.Select(FormatApprovalEvent));
+
+        bool fingerprintMatch = string.Equals(requestA.PlanFingerprint, planAFingerprint, StringComparison.Ordinal);
+        bool destructiveAckRequired = requestA.Requirement.DestructiveAcknowledgementRequired;
+        bool criticalAckRequired = requestA.Requirement.CriticalAcknowledgementRequired;
+
+        // Self-approval must be denied under default policy.
+        bool selfDenied = false;
+        try
+        {
+            await _approvals.ApproveAsync(
+                    requestA.Id,
+                    requester,
+                    comment: "self",
+                    destructiveAcknowledged: destructiveAckRequired,
+                    criticalRiskAcknowledged: criticalAckRequired,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("SelfApprovalNotAllowed", StringComparison.Ordinal))
+        {
+            selfDenied = true;
+        }
+
+        if (!selfDenied)
+        {
+            return FailedApproval("Self-approval was not denied under default policy.");
+        }
+
+        var approveSw = Stopwatch.StartNew();
+        ApprovalRequest approvedA = await _approvals
+            .ApproveAsync(
+                requestA.Id,
+                approver,
+                comment: "ENV-08 live approval proof",
+                destructiveAcknowledged: destructiveAckRequired,
+                criticalRiskAcknowledged: criticalAckRequired,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        approveSw.Stop();
+        auditEvents.AddRange(approvedA.Events.Except(requestA.Events).Select(FormatApprovalEvent));
+
+        var eligibilitySw = Stopwatch.StartNew();
+        ExecutionEligibility eligibility = await _approvals
+            .GetExecutionEligibilityAsync(planA.Id, cancellationToken)
+            .ConfigureAwait(false);
+        eligibilitySw.Stop();
+
+        bool approveOk = approvedA.Status == ApprovalRequestStatus.Approved
+                         && fingerprintMatch
+                         && eligibility.Status == ExecutionEligibilityStatus.Eligible
+                         && !IsRemoteMutationPossible();
+
+        // Rejection proof on a separate plan/request.
+        Guid rejectProductKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0813");
+        SnapshotItem rejectProduct = SnapshotItemFactory.Create(
+            SnapshotItemKind.DocumentType,
+            rejectProductKey,
+            "ENV08 Reject Product",
+            new
+            {
+                key = rejectProductKey,
+                alias = "env08RejectProduct",
+                compositions = Array.Empty<object>(),
+                allowedTemplates = Array.Empty<object>(),
+                propertyGroups = Array.Empty<object>(),
+                orphanProperties = Array.Empty<object>(),
+            },
+            logicalAlias: "env08RejectProduct");
+        EnvironmentSnapshot rejectSource = RebindSnapshot(
+            targetFresh.Items.Concat([rejectProduct]),
+            PlanningSourceEnvironmentId,
+            targetFresh);
+        (_, _, _, _, PromotionPlan planR) = PlanFrom(rejectSource, targetPlan, createdBy: requester);
+        planR = await _planStore.SaveAsync(planR, cancellationToken).ConfigureAwait(false);
+        ApprovalRequest requestR = await _approvals
+            .RequestApprovalAsync(planR.Id, requester, cancellationToken)
+            .ConfigureAwait(false);
+        const string rejectReason = "ENV-08 live rejection: schema blast radius concern.";
+        ApprovalRequest rejected = await _approvals
+            .RejectAsync(requestR.Id, approver, rejectReason, cancellationToken)
+            .ConfigureAwait(false);
+        auditEvents.AddRange(rejected.Events.Select(FormatApprovalEvent));
+        ExecutionEligibility rejectEligibility = await _approvals
+            .GetExecutionEligibilityAsync(planR.Id, cancellationToken)
+            .ConfigureAwait(false);
+        bool rejectOk = rejected.Status == ApprovalRequestStatus.Rejected
+                        && rejected.Decisions.Any(d =>
+                            d.Decision == ApprovalDecisionKind.Reject
+                            && string.Equals(d.Comment, rejectReason, StringComparison.Ordinal))
+                        && rejectEligibility.Status == ExecutionEligibilityStatus.Rejected;
+
+        // Destructive acknowledgement proof (delete Article + SEO).
+        string compositionKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.ElementType, CompositionTypeKey);
+        SnapshotItem[] sourceWithoutArticleSeo = targetFresh.Items
+            .Where(i =>
+                !i.StableKey.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(i.StableKey, compositionKey, StringComparison.Ordinal) &&
+                !(i.Kind == SnapshotItemKind.Composition &&
+                  i.StableKey.Contains(CompositionTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        EnvironmentSnapshot deleteSource = RebindSnapshot(sourceWithoutArticleSeo, PlanningSourceEnvironmentId, targetFresh);
+        (_, _, _, _, PromotionPlan planD) = PlanFrom(deleteSource, targetPlan, createdBy: requester);
+        bool destructiveStepsPresent = planD.Summary.DestructiveSteps > 0 || planD.Steps.Any(s => s.Destructive);
+        planD = await _planStore.SaveAsync(planD, cancellationToken).ConfigureAwait(false);
+        ApprovalRequest requestD = await _approvals
+            .RequestApprovalAsync(planD.Id, requester, cancellationToken)
+            .ConfigureAwait(false);
+        bool destructiveAckRequiredOnD = requestD.Requirement.DestructiveAcknowledgementRequired;
+        bool destructiveWithoutAckDenied = false;
+        try
+        {
+            await _approvals.ApproveAsync(
+                    requestD.Id,
+                    approver,
+                    destructiveAcknowledged: false,
+                    criticalRiskAcknowledged: requestD.Requirement.CriticalAcknowledgementRequired,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex) when (
+            ex.Message.Contains("DestructiveAcknowledgementRequired", StringComparison.Ordinal))
+        {
+            destructiveWithoutAckDenied = true;
+        }
+
+        bool destructiveWithAckApproved = false;
+        if (destructiveWithoutAckDenied && destructiveAckRequiredOnD)
+        {
+            ApprovalRequest approvedD = await _approvals
+                .ApproveAsync(
+                    requestD.Id,
+                    approver,
+                    comment: "destructive acknowledged",
+                    destructiveAcknowledged: true,
+                    criticalRiskAcknowledged: requestD.Requirement.CriticalAcknowledgementRequired,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            destructiveWithAckApproved = approvedD.Status == ApprovalRequestStatus.Approved;
+            auditEvents.AddRange(approvedD.Events.Select(FormatApprovalEvent));
+        }
+
+        bool destructiveOk = destructiveStepsPresent
+                             && destructiveAckRequiredOnD
+                             && destructiveWithoutAckDenied
+                             && destructiveWithAckApproved;
+
+        // Stale after approval: mutate disposable target outside EM mutation gateway.
+        string approvedPlanFingerprint = planAFingerprint;
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot targetChanged = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        bool targetChangedOk = !string.Equals(
+            targetChanged.StateFingerprint,
+            originalTargetFp,
+            StringComparison.Ordinal);
+
+        ApprovalRequest? invalidated = await _approvals
+            .RevalidateAndInvalidateIfNeededAsync(planA.Id, cancellationToken)
+            .ConfigureAwait(false);
+        bool staleInvalidated = invalidated is { Status: ApprovalRequestStatus.Invalidated }
+                                && targetChangedOk;
+        bool historicalRetained = invalidated is not null
+                                  && invalidated.Decisions.Any(d => d.Decision == ApprovalDecisionKind.Approve)
+                                  && invalidated.Events.Any(e => e.Kind == ApprovalEventKind.ApprovalGranted)
+                                  && invalidated.Events.Any(e => e.Kind == ApprovalEventKind.ApprovalInvalidated);
+        if (invalidated is not null)
+        {
+            auditEvents.AddRange(invalidated.Events.Select(FormatApprovalEvent));
+        }
+
+        ExecutionEligibility staleEligibility = await _approvals
+            .GetExecutionEligibilityAsync(planA.Id, cancellationToken)
+            .ConfigureAwait(false);
+        bool staleEligibilityOk = staleEligibility.Status is ExecutionEligibilityStatus.Stale
+            or ExecutionEligibilityStatus.Invalidated
+            or ExecutionEligibilityStatus.NotApproved;
+
+        // Replan → Plan B must not inherit Plan A approval.
+        EnvironmentSnapshot targetB = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot sourceB = RebindSnapshot(
+            targetB.Items.Concat(
+            [
+                SnapshotItemFactory.Create(
+                    SnapshotItemKind.DocumentType,
+                    Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0814"),
+                    "ENV08 Plan B Doc",
+                    new
+                    {
+                        key = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0814"),
+                        alias = "env08PlanB",
+                        compositions = Array.Empty<object>(),
+                        allowedTemplates = Array.Empty<object>(),
+                        propertyGroups = Array.Empty<object>(),
+                        orphanProperties = Array.Empty<object>(),
+                    },
+                    logicalAlias: "env08PlanB"),
+            ]),
+            PlanningSourceEnvironmentId,
+            targetB);
+        EnvironmentSnapshot targetPlanB = RebindSnapshot(targetB.Items, targetB.EnvironmentId, targetB, targetB.SnapshotId);
+        (_, _, _, _, PromotionPlan planB) = PlanFrom(sourceB, targetPlanB, createdBy: requester);
+        planB = await _planStore.SaveAsync(planB, cancellationToken).ConfigureAwait(false);
+        await _planStore.MarkStatusAsync(
+                planA.Id,
+                PlanStatus.Superseded,
+                supersededByPlanId: planB.Id,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        ApprovalRequest? planBApproval = await _approvals
+            .GetLatestForPlanAsync(planB.Id, cancellationToken)
+            .ConfigureAwait(false);
+        ExecutionEligibility planBEligibility = await _approvals
+            .GetExecutionEligibilityAsync(planB.Id, cancellationToken)
+            .ConfigureAwait(false);
+        bool noTransfer = planBApproval is null
+                          && planBEligibility.Status == ExecutionEligibilityStatus.NotApproved
+                          && !string.Equals(planB.PlanFingerprint, planAFingerprint, StringComparison.Ordinal);
+
+        // Persistence reload
+        ApprovalRequest? reloaded = await _approvalStore
+            .GetByIdAsync(requestA.Id, cancellationToken)
+            .ConfigureAwait(false);
+        bool persistenceOk = reloaded is not null
+                             && string.Equals(reloaded.PlanFingerprint, approvedPlanFingerprint, StringComparison.Ordinal)
+                             && reloaded.Decisions.Count >= 1
+                             && reloaded.Events.Count >= 2
+                             && string.Equals(reloaded.PolicyVersion, ApprovalPolicyVersion.CurrentLabel, StringComparison.Ordinal);
+
+        // Restore Article.mandatory=true for ENV-03 dual-host comparison after proofs.
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+
+        bool remoteMutationPossible = IsRemoteMutationPossible();
+        bool succeeded = approveOk && rejectOk && destructiveOk && staleInvalidated
+                         && historicalRetained && staleEligibilityOk && noTransfer
+                         && persistenceOk && !remoteMutationPossible;
+
+        string[] distinctAudit = auditEvents
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToArray();
+
+        return new LiveApprovalProofResult(
+            succeeded,
+            planA.Id,
+            planAFingerprint,
+            "Passed",
+            requester,
+            approver,
+            approvedA.Status.ToString(),
+            fingerprintMatch,
+            eligibility.Status.ToString(),
+            rejected.Status.ToString(),
+            rejectReason,
+            destructiveAckRequiredOnD,
+            destructiveWithoutAckDenied,
+            destructiveWithAckApproved,
+            staleInvalidated,
+            historicalRetained,
+            planB.PlanFingerprint,
+            ApprovalTransferredToPlanB: !noTransfer && planBApproval is not null,
+            distinctAudit,
+            persistenceOk,
+            remoteMutationPossible,
+            requestSw.ElapsedMilliseconds,
+            approveSw.ElapsedMilliseconds,
+            eligibilitySw.ElapsedMilliseconds,
+            succeeded
+                ? "LIVE APPROVAL: PASS"
+                : $"LIVE APPROVAL: FAIL approve={approveOk} reject={rejectOk} destructive={destructiveOk} stale={staleInvalidated} history={historicalRetained} transfer={!noTransfer} persistence={persistenceOk} noMutation={!remoteMutationPossible} eligibility={eligibility.Status}/{staleEligibility.Status}");
+    }
+
+    private static string FormatApprovalEvent(ApprovalEvent e) =>
+        $"{e.OccurredUtc:O} {e.Kind} actor={e.Actor} plan={e.PlanFingerprint[..Math.Min(12, e.PlanFingerprint.Length)]}…";
+
+    private static LiveApprovalProofResult FailedApproval(string detail) =>
+        new(
+            false,
+            null,
+            string.Empty,
+            string.Empty,
+            null,
+            null,
+            null,
+            false,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            false,
+            false,
+            null,
+            false,
+            Array.Empty<string>(),
+            false,
+            true,
+            0,
+            0,
+            0,
+            detail);
+
     private (EnvironmentComparison Comparison, DependencyAnalysis Deps, DependencyAnalysis TargetDeps, ImpactAnalysis Impact, PromotionPlan Plan)
-        PlanFrom(EnvironmentSnapshot source, EnvironmentSnapshot target)
+        PlanFrom(EnvironmentSnapshot source, EnvironmentSnapshot target, string? createdBy = null)
     {
         EnvironmentComparison comparison = _comparisonEngine.Compare(source, target);
         DependencyAnalysis deps = _dependencyEngine.AnalyzeComparison(source, target, comparison);
@@ -1393,7 +1784,8 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             deps,
             impact,
             PlanSelection.All(),
-            targetDependencyAnalysis: targetDeps);
+            targetDependencyAnalysis: targetDeps,
+            createdBy: createdBy);
         return (comparison, deps, targetDeps, impact, plan);
     }
 

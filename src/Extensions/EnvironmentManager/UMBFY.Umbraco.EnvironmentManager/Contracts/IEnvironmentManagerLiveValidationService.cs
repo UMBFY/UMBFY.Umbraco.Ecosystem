@@ -60,7 +60,10 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-07 promotion planning / ordering / closure / freshness / preflight proof.</summary>
     Task<LivePlanningProofResult> RunPlanningProofAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Always false for ENV-02/03/04/05/06/07 — remote mutation remains unavailable.</summary>
+    /// <summary>ENV-08 approval governance / fingerprint binding / stale invalidation proof.</summary>
+    Task<LiveApprovalProofResult> RunApprovalProofAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Always false for ENV-02/03/04/05/06/07/08 — remote mutation remains unavailable.</summary>
     bool IsRemoteMutationPossible();
 }
 
@@ -234,4 +237,31 @@ public sealed record LivePlanningProofResult(
     IReadOnlyList<string> PreflightChecks,
     bool RemoteMutationPossible,
     long PlanDurationMs,
+    string Detail);
+
+public sealed record LiveApprovalProofResult(
+    bool Succeeded,
+    Guid? PlanId,
+    string PlanFingerprint,
+    string PreflightStatus,
+    string? RequestedBy,
+    string? ApprovedBy,
+    string? ApprovalStatus,
+    bool FingerprintMatch,
+    string? ExecutionEligibility,
+    string? RejectionStatus,
+    string? RejectionReason,
+    bool DestructiveAckRequired,
+    bool DestructiveWithoutAckDenied,
+    bool DestructiveWithAckApproved,
+    bool StaleInvalidated,
+    bool HistoricalApprovalRetained,
+    string? PlanBFingerprint,
+    bool ApprovalTransferredToPlanB,
+    IReadOnlyList<string> AuditEvents,
+    bool PersistenceOk,
+    bool RemoteMutationPossible,
+    long RequestDurationMs,
+    long ApproveDurationMs,
+    long EligibilityDurationMs,
     string Detail);

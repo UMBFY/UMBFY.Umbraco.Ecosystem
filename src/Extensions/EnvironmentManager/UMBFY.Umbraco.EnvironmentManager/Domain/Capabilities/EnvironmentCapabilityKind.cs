@@ -16,4 +16,5 @@ public enum EnvironmentCapabilityKind
     Dependencies = 10,
     Impact = 11,
     Plan = 12,
+    Approval = 13,
 }

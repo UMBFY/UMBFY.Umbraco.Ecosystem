@@ -17,6 +17,15 @@ import {
 } from "../api/dependencies.api.js";
 import { fetchComparisonImpact, type ImpactAnalysisDto, type ImpactFindingDto } from "../api/impact.api.js";
 import { createPromotionPlan, runPlanPreflight, type PreflightDto, type PromotionPlanDto } from "../api/plans.api.js";
+import {
+  approveApprovalRequest,
+  fetchExecutionEligibility,
+  fetchPlanApproval,
+  rejectApprovalRequest,
+  requestPlanApproval,
+  type ApprovalRequestDto,
+  type ExecutionEligibilityDto,
+} from "../api/approvals.api.js";
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
 type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
@@ -43,6 +52,12 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _plan: PromotionPlanDto | null = null;
   @state() private _preflight: PreflightDto | null = null;
   @state() private _planning = false;
+  @state() private _approval: ApprovalRequestDto | null = null;
+  @state() private _eligibility: ExecutionEligibilityDto | null = null;
+  @state() private _destructiveAck = false;
+  @state() private _criticalAck = false;
+  @state() private _rejectReason = "";
+  @state() private _approving = false;
 
   #abort?: AbortController;
 
@@ -133,6 +148,8 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._selected = null;
     this._plan = null;
     this._preflight = null;
+    this._approval = null;
+    this._eligibility = null;
     try {
       const summary = await this.#withAuth((getConfig) =>
         createComparison(
@@ -159,6 +176,8 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       this._impact = null;
       this._plan = null;
       this._preflight = null;
+      this._approval = null;
+      this._eligibility = null;
     } finally {
       this._comparing = false;
     }
@@ -195,6 +214,8 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._planning = true;
     this._plan = null;
     this._preflight = null;
+    this._approval = null;
+    this._eligibility = null;
     try {
       this._plan = await this.#withAuth((getConfig) =>
         createPromotionPlan(getConfig, this._summary!.id, "all", [], this.#abort?.signal),
@@ -214,6 +235,72 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       );
     } catch (err) {
       this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    }
+  }
+
+  async #requestApproval(): Promise<void> {
+    if (!this._plan) return;
+    try {
+      if (!this._preflight) {
+        await this.#runPreflight();
+      }
+      this._approval = await this.#withAuth((getConfig) =>
+        requestPlanApproval(getConfig, this._plan!.id, this.#abort?.signal),
+      );
+      await this.#refreshEligibility();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    }
+  }
+
+  async #approve(): Promise<void> {
+    if (!this._approval) return;
+    if (this._approval.destructiveAcknowledgementRequired && !this._destructiveAck) return;
+    if (this._approval.criticalAcknowledgementRequired && !this._criticalAck) return;
+    this._approving = true;
+    try {
+      this._approval = await this.#withAuth((getConfig) =>
+        approveApprovalRequest(
+          getConfig,
+          this._approval!.id,
+          {
+            destructiveAcknowledged: this._destructiveAck,
+            criticalRiskAcknowledged: this._criticalAck,
+          },
+          this.#abort?.signal,
+        ),
+      );
+      await this.#refreshEligibility();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    } finally {
+      this._approving = false;
+    }
+  }
+
+  async #reject(): Promise<void> {
+    if (!this._approval || !this._rejectReason.trim()) return;
+    try {
+      this._approval = await this.#withAuth((getConfig) =>
+        rejectApprovalRequest(getConfig, this._approval!.id, this._rejectReason.trim(), this.#abort?.signal),
+      );
+      await this.#refreshEligibility();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    }
+  }
+
+  async #refreshEligibility(): Promise<void> {
+    if (!this._plan) return;
+    try {
+      this._eligibility = await this.#withAuth((getConfig) =>
+        fetchExecutionEligibility(getConfig, this._plan!.id, this.#abort?.signal),
+      );
+      this._approval = await this.#withAuth((getConfig) =>
+        fetchPlanApproval(getConfig, this._plan!.id, this.#abort?.signal),
+      );
+    } catch {
+      // optional
     }
   }
 
@@ -424,6 +511,105 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                               <p>Preflight: ${this._preflight.status}</p>
                             `
                           : nothing}
+                        <div class="approval-panel" aria-label=${this.localize.term("environmentManager_approvalTitle")}>
+                          <h4>${this.localize.term("environmentManager_approvalTitle")}</h4>
+                          <p class="readonly">${this.localize.term("environmentManager_approvalNoExecute")}</p>
+                          ${!this._approval
+                            ? html`
+                                <uui-button
+                                  look="primary"
+                                  label=${this.localize.term("environmentManager_approvalRequest")}
+                                  ?disabled=${this._plan.status === "Blocked" || this._plan.status === "Stale"}
+                                  @click=${() => void this.#requestApproval()}
+                                ></uui-button>
+                              `
+                            : html`
+                                <p>
+                                  <strong>${this._approval.status}</strong>
+                                  · ${this.localize.term("environmentManager_approvalFingerprint")}:
+                                  <code>${this._approval.planFingerprint.slice(0, 16)}…</code>
+                                </p>
+                                <p>
+                                  ${this._approval.receivedApprovals}/${this._approval.requiredApprovals}
+                                  · Risk ${this._approval.overallRisk}
+                                  · Destructive ${this._approval.destructiveSteps}
+                                </p>
+                                ${this._approval.status === "Invalidated"
+                                  ? html`<p class="error" role="alert">
+                                      ${this.localize.term("environmentManager_approvalInvalidated")}
+                                      ${this._approval.invalidationReason
+                                        ? html` — ${this._approval.invalidationReason}`
+                                        : nothing}
+                                    </p>`
+                                  : nothing}
+                                ${this._approval.status === "Pending"
+                                  ? html`
+                                      ${this._approval.destructiveAcknowledgementRequired
+                                        ? html`<label>
+                                            <input
+                                              type="checkbox"
+                                              .checked=${this._destructiveAck}
+                                              @change=${(e: Event) => {
+                                                this._destructiveAck = (e.target as HTMLInputElement).checked;
+                                              }}
+                                            />
+                                            ${this.localize.term("environmentManager_approvalDestructiveAck")}
+                                          </label>`
+                                        : nothing}
+                                      ${this._approval.criticalAcknowledgementRequired
+                                        ? html`<label>
+                                            <input
+                                              type="checkbox"
+                                              .checked=${this._criticalAck}
+                                              @change=${(e: Event) => {
+                                                this._criticalAck = (e.target as HTMLInputElement).checked;
+                                              }}
+                                            />
+                                            ${this.localize.term("environmentManager_approvalCriticalAck")}
+                                          </label>`
+                                        : nothing}
+                                      <uui-button
+                                        look="primary"
+                                        label=${this.localize.term("environmentManager_approvalApprove")}
+                                        ?disabled=${this._approving ||
+                                        (this._approval.destructiveAcknowledgementRequired && !this._destructiveAck) ||
+                                        (this._approval.criticalAcknowledgementRequired && !this._criticalAck)}
+                                        @click=${() => void this.#approve()}
+                                      ></uui-button>
+                                      <label>
+                                        ${this.localize.term("environmentManager_approvalRejectReason")}
+                                        <input
+                                          type="text"
+                                          .value=${this._rejectReason}
+                                          @input=${(e: Event) => {
+                                            this._rejectReason = (e.target as HTMLInputElement).value;
+                                          }}
+                                        />
+                                      </label>
+                                      <uui-button
+                                        look="secondary"
+                                        label=${this.localize.term("environmentManager_approvalReject")}
+                                        ?disabled=${!this._rejectReason.trim()}
+                                        @click=${() => void this.#reject()}
+                                      ></uui-button>
+                                    `
+                                  : nothing}
+                                <h5>${this.localize.term("environmentManager_approvalHistory")}</h5>
+                                <ul>
+                                  ${repeat(
+                                    this._approval.events,
+                                    (e) => e.id,
+                                    (e) => html`<li>${e.kind} — ${e.actor}${e.reason ? `: ${e.reason}` : ""}</li>`,
+                                  )}
+                                </ul>
+                              `}
+                          ${this._eligibility
+                            ? html`<p>
+                                ${this.localize.term("environmentManager_approvalEligibility")}:
+                                <strong>${this._eligibility.status}</strong>
+                              </p>`
+                            : nothing}
+                        </div>
                       </div>
                     `
                   : nothing}

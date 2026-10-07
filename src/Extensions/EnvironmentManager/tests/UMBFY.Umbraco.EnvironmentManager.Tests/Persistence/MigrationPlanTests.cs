@@ -21,6 +21,8 @@ public sealed class MigrationPlanTests
         Assert.Contains("environment-manager-dependencies-v6", source, StringComparison.Ordinal);
         Assert.Contains("environment-manager-impact-v7", source, StringComparison.Ordinal);
         Assert.Contains("environment-manager-promotion-planning-v8", source, StringComparison.Ordinal);
+        Assert.Contains("environment-manager-approval-governance-v9", source, StringComparison.Ordinal);
+        Assert.Contains("CreateEnvironmentManagerApprovalTables", source, StringComparison.Ordinal);
         Assert.Contains("AddEnvironmentConnectionState", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerSnapshotTables", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerComparisonTables", source, StringComparison.Ordinal);

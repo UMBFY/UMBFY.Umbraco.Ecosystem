@@ -73,9 +73,12 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
         CreateEnv07Set(environmentId);
 
     public static EnvironmentCapabilitySet CreateEnv06Set(Guid environmentId) =>
-        CreateEnv07Set(environmentId);
+        CreateEnv08Set(environmentId);
 
     public static EnvironmentCapabilitySet CreateEnv07Set(Guid environmentId) =>
+        CreateEnv08Set(environmentId);
+
+    public static EnvironmentCapabilitySet CreateEnv08Set(Guid environmentId) =>
         new(
             environmentId,
             [
@@ -88,6 +91,7 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
                 new EnvironmentCapability(EnvironmentCapabilityKind.Dependencies, true, "ENV-05 read-only dependency graph"),
                 new EnvironmentCapability(EnvironmentCapabilityKind.Impact, true, "ENV-06 read-only impact analysis"),
                 new EnvironmentCapability(EnvironmentCapabilityKind.Plan, true, "ENV-07 read-only promotion planning"),
+                new EnvironmentCapability(EnvironmentCapabilityKind.Approval, true, "ENV-08 read-only approval governance"),
             ]);
 
     public static IReadOnlyList<string> LocalCapabilityNames { get; } =
@@ -101,5 +105,6 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
         nameof(EnvironmentCapabilityKind.Dependencies),
         nameof(EnvironmentCapabilityKind.Impact),
         nameof(EnvironmentCapabilityKind.Plan),
+        nameof(EnvironmentCapabilityKind.Approval),
     ];
 }
