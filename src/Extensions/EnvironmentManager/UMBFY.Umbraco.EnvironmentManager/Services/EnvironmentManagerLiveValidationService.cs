@@ -1346,6 +1346,10 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         bool identityOk = preflightIdentity.Status == PreflightStatus.Failed
                           && preflightIdentity.Blockers.Any(b => b.Code == "IdentityMismatch");
 
+        // Restore Article.mandatory=true so ENV-03 dual-host comparison
+        // (Source mutated vs Target seeded) remains valid after this proof runs.
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+
         bool remoteMutationPossible = IsRemoteMutationPossible();
         bool noMutation = !remoteMutationPossible;
         bool succeeded = createOk && deleteOrderOk && closureOk && unsafeBlocked
