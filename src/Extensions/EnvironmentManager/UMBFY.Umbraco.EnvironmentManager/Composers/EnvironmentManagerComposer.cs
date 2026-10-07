@@ -59,6 +59,7 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<ISnapshotCollector, LanguageSnapshotCollector>();
         builder.Services.AddSingleton<ISnapshotCollector, DomainSnapshotCollector>();
         builder.Services.AddSingleton<ISnapshotCaptureService, SnapshotCaptureService>();
+        builder.Services.AddSingleton<IEnvironmentManagerLiveValidationService, EnvironmentManagerLiveValidationService>();
 
         builder.Services
             .AddHttpClient(HttpRemoteEnvironmentClient.HttpClientName)

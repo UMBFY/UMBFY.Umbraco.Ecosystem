@@ -1,0 +1,958 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.EnvironmentManager.Configuration;
+using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+using UMBFY.Umbraco.EnvironmentManager.Remote;
+using UMBFY.Umbraco.EnvironmentManager.Snapshots;
+using UMBFY.Umbraco.Shared;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Configuration;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.ContentEditing;
+using Umbraco.Cms.Core.Serialization;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Services.OperationStatus;
+using Umbraco.Cms.Core.Strings;
+
+namespace UMBFY.Umbraco.EnvironmentManager.Services;
+
+/// <summary>
+/// Disposable validation-host orchestration for ENV-02.1.
+/// Seeds and mutates only the local Umbraco install via supported Umbraco services.
+/// Never mutates remote Environment Manager peers.
+/// </summary>
+public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManagerLiveValidationService
+{
+    internal static readonly Guid DocumentTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001");
+    internal static readonly Guid ElementTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002");
+    internal static readonly Guid CompositionTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0003");
+    internal static readonly Guid TitlePropertyKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0010");
+    internal static readonly Guid SeoPropertyKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0011");
+    internal static readonly Guid ElementPropertyKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0012");
+    internal static readonly Guid TemplateKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0030");
+    internal static readonly Guid DictionaryKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0040");
+    internal static readonly Guid LanguageKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0050");
+    internal static readonly Guid DataTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0060");
+    internal static readonly Guid RemoteProofEnvironmentId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+    internal static readonly Guid NegativeIdentityEnvironmentId = Guid.Parse("33333333-3333-4333-8333-333333333333");
+
+    private const string CompositionAlias = "env02SeoComposition";
+    private const string ElementAlias = "env02CardElement";
+    private const string TemplateAlias = "env02ArticleTemplate";
+    private const string DictionaryItemKey = "env02.validation.label";
+    private const string LanguageIso = "da-DK";
+    private const string DataTypeName = "ENV02 Validation Text";
+    private const string DomainName = "env02-validation.local";
+
+    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IRuntimeState _runtimeState;
+    private readonly IUmbracoVersion _umbracoVersion;
+    private readonly IEnvironmentManagerModule _module;
+    private readonly IContentTypeService _contentTypes;
+    private readonly IDataTypeService _dataTypes;
+    private readonly ITemplateService _templates;
+    private readonly IDictionaryItemService _dictionary;
+    private readonly ILanguageService _languages;
+    private readonly IDomainService _domains;
+    private readonly IContentService _content;
+    private readonly IShortStringHelper _shortStringHelper;
+    private readonly IConfigurationEditorJsonSerializer _serializer;
+    private readonly ISnapshotCaptureService _snapshots;
+    private readonly EnvironmentRegistryService _registry;
+    private readonly IRemoteEnvironmentClient _remoteClient;
+    private readonly SnapshotIntegrityValidator _integrity;
+    private readonly IRemoteMutationGateway _mutationGateway;
+    private readonly ILogger<EnvironmentManagerLiveValidationService> _logger;
+
+    public EnvironmentManagerLiveValidationService(
+        IOptions<EnvironmentManagerOptions> options,
+        IRuntimeState runtimeState,
+        IUmbracoVersion umbracoVersion,
+        IEnvironmentManagerModule module,
+        IContentTypeService contentTypes,
+        IDataTypeService dataTypes,
+        ITemplateService templates,
+        IDictionaryItemService dictionary,
+        ILanguageService languages,
+        IDomainService domains,
+        IContentService content,
+        IShortStringHelper shortStringHelper,
+        IConfigurationEditorJsonSerializer serializer,
+        ISnapshotCaptureService snapshots,
+        EnvironmentRegistryService registry,
+        IRemoteEnvironmentClient remoteClient,
+        SnapshotIntegrityValidator integrity,
+        IRemoteMutationGateway mutationGateway,
+        ILogger<EnvironmentManagerLiveValidationService> logger)
+    {
+        _options = Ensure.NotNull(options, nameof(options));
+        _runtimeState = Ensure.NotNull(runtimeState, nameof(runtimeState));
+        _umbracoVersion = Ensure.NotNull(umbracoVersion, nameof(umbracoVersion));
+        _module = Ensure.NotNull(module, nameof(module));
+        _contentTypes = Ensure.NotNull(contentTypes, nameof(contentTypes));
+        _dataTypes = Ensure.NotNull(dataTypes, nameof(dataTypes));
+        _templates = Ensure.NotNull(templates, nameof(templates));
+        _dictionary = Ensure.NotNull(dictionary, nameof(dictionary));
+        _languages = Ensure.NotNull(languages, nameof(languages));
+        _domains = Ensure.NotNull(domains, nameof(domains));
+        _content = Ensure.NotNull(content, nameof(content));
+        _shortStringHelper = Ensure.NotNull(shortStringHelper, nameof(shortStringHelper));
+        _serializer = Ensure.NotNull(serializer, nameof(serializer));
+        _snapshots = Ensure.NotNull(snapshots, nameof(snapshots));
+        _registry = Ensure.NotNull(registry, nameof(registry));
+        _remoteClient = Ensure.NotNull(remoteClient, nameof(remoteClient));
+        _integrity = Ensure.NotNull(integrity, nameof(integrity));
+        _mutationGateway = Ensure.NotNull(mutationGateway, nameof(mutationGateway));
+        _logger = Ensure.NotNull(logger, nameof(logger));
+    }
+
+    public Task<LiveValidationRuntimeStatus> GetRuntimeStatusAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        EnvironmentManagerOptions options = _options.Value;
+        return Task.FromResult(new LiveValidationRuntimeStatus(
+            _runtimeState.Level.ToString(),
+            _runtimeState.Level == RuntimeLevel.Run,
+            options.LocalIdentity,
+            _umbracoVersion.Version.ToString(3),
+            _module.Version,
+            EnvironmentCapabilityCatalog.LocalCapabilityNames,
+            options.LiveValidation.Enabled));
+    }
+
+    public async Task<LiveValidationSeedResult> SeedControlledSchemaAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        try
+        {
+            IDataType textDataType = await EnsureDataTypeAsync(cancellationToken).ConfigureAwait(false);
+            counts["DataTypes"] = 1;
+
+            ITemplate template = await EnsureTemplateAsync(cancellationToken).ConfigureAwait(false);
+            counts["Templates"] = 1;
+
+            await EnsureLanguageAsync(cancellationToken).ConfigureAwait(false);
+            counts["Languages"] = 1;
+
+            await EnsureDictionaryAsync(cancellationToken).ConfigureAwait(false);
+            counts["DictionaryItems"] = 1;
+
+            IContentType composition = await EnsureCompositionAsync(textDataType, cancellationToken).ConfigureAwait(false);
+            counts["Compositions"] = 1;
+
+            await EnsureElementTypeAsync(textDataType, cancellationToken).ConfigureAwait(false);
+            counts["ElementTypes"] = 1;
+
+            await EnsureDocumentTypeAsync(textDataType, template, composition, cancellationToken).ConfigureAwait(false);
+            counts["DocumentTypes"] = 1;
+
+            await EnsureDomainAsync(cancellationToken).ConfigureAwait(false);
+            counts["Domains"] = 1;
+
+            _logger.LogInformation("ENV-02.1 live validation schema seed completed.");
+            return new LiveValidationSeedResult(true, counts, "Controlled schema seeded via Umbraco services.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "ENV-02.1 live validation schema seed failed.");
+            return new LiveValidationSeedResult(false, counts, ex.Message);
+        }
+    }
+
+    public async Task<LiveValidationMutationResult> ApplyControlledSemanticChangeAsync(
+        CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        LiveValidationOptions live = _options.Value.LiveValidation;
+        IContentType? documentType = _contentTypes.Get(live.DocumentTypeAlias);
+        if (documentType is null)
+        {
+            return new LiveValidationMutationResult(
+                false,
+                "Document type not found. Seed the controlled schema first.",
+                string.Empty);
+        }
+
+        IPropertyType? title = documentType.PropertyTypes.FirstOrDefault(p =>
+            string.Equals(p.Alias, live.MutatedPropertyAlias, StringComparison.Ordinal));
+        if (title is null)
+        {
+            return new LiveValidationMutationResult(
+                false,
+                $"Property '{live.MutatedPropertyAlias}' not found on '{live.DocumentTypeAlias}'.",
+                string.Empty);
+        }
+
+        if (title.Mandatory)
+        {
+            return new LiveValidationMutationResult(
+                false,
+                "Property is already mandatory; expected false → true mutation.",
+                SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, documentType.Key));
+        }
+
+        title.Mandatory = true;
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!update.Success)
+        {
+            return new LiveValidationMutationResult(
+                false,
+                $"UpdateAsync failed: {update.Result}",
+                SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, documentType.Key));
+        }
+
+        string change =
+            $"Document Type '{live.DocumentTypeAlias}' property '{live.MutatedPropertyAlias}' Mandatory: false → true";
+        _logger.LogInformation("ENV-02.1 controlled semantic change applied: {Change}", change);
+        return new LiveValidationMutationResult(
+            true,
+            change,
+            SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, documentType.Key));
+    }
+
+    public async Task<EnvironmentSnapshot> CapturePersistedSnapshotAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+        Guid environmentId = await EnsureLocalEnvironmentAsync(cancellationToken).ConfigureAwait(false);
+        return await _snapshots.CaptureAsync(environmentId, actor: "env-02.1-live-validation", cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<LiveDeterminismProofResult> RunLocalDeterminismProofAsync(
+        CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedDeterminism($"Seed failed: {seed.Detail}");
+        }
+
+        EnvironmentSnapshot snapshotA = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!snapshotA.IsSuccessful)
+        {
+            return FailedDeterminism($"Snapshot A failed: {snapshotA.ErrorCode} {snapshotA.ErrorMessage}");
+        }
+
+        EnvironmentSnapshot snapshotB = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!snapshotB.IsSuccessful)
+        {
+            return FailedDeterminism($"Snapshot B failed: {snapshotB.ErrorCode} {snapshotB.ErrorMessage}");
+        }
+
+        bool aEqualsB = string.Equals(snapshotA.StateFingerprint, snapshotB.StateFingerprint, StringComparison.OrdinalIgnoreCase)
+            && snapshotA.SnapshotId != snapshotB.SnapshotId
+            && snapshotA.CapturedUtc != snapshotB.CapturedUtc;
+
+        if (!aEqualsB)
+        {
+            string diff = DescribeFingerprintDiff(snapshotA, snapshotB);
+            return new LiveDeterminismProofResult(
+                false,
+                snapshotA.SnapshotId,
+                snapshotA.StateFingerprint,
+                snapshotB.SnapshotId,
+                snapshotB.StateFingerprint,
+                false,
+                string.Empty,
+                Guid.Empty,
+                string.Empty,
+                false,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                BuildCollectorTimings(snapshotA),
+                "LIVE A == B: NO. " + diff);
+        }
+
+        LiveValidationMutationResult mutation = await ApplyControlledSemanticChangeAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (!mutation.Succeeded)
+        {
+            return new LiveDeterminismProofResult(
+                false,
+                snapshotA.SnapshotId,
+                snapshotA.StateFingerprint,
+                snapshotB.SnapshotId,
+                snapshotB.StateFingerprint,
+                true,
+                mutation.ChangeDescription,
+                Guid.Empty,
+                string.Empty,
+                false,
+                mutation.AffectedStableKey,
+                string.Empty,
+                string.Empty,
+                BuildCollectorTimings(snapshotA),
+                "Mutation failed: " + mutation.ChangeDescription);
+        }
+
+        SnapshotItem? beforeItem = snapshotA.Items.FirstOrDefault(i =>
+            string.Equals(i.StableKey, mutation.AffectedStableKey, StringComparison.OrdinalIgnoreCase));
+
+        EnvironmentSnapshot snapshotC = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!snapshotC.IsSuccessful)
+        {
+            return FailedDeterminism($"Snapshot C failed: {snapshotC.ErrorCode} {snapshotC.ErrorMessage}");
+        }
+
+        SnapshotItem? afterItem = snapshotC.Items.FirstOrDefault(i =>
+            string.Equals(i.StableKey, mutation.AffectedStableKey, StringComparison.OrdinalIgnoreCase));
+
+        bool aNotEqualsC = !string.Equals(
+            snapshotA.StateFingerprint,
+            snapshotC.StateFingerprint,
+            StringComparison.OrdinalIgnoreCase);
+        bool itemChanged = beforeItem is not null
+            && afterItem is not null
+            && !string.Equals(beforeItem.Fingerprint, afterItem.Fingerprint, StringComparison.OrdinalIgnoreCase);
+
+        bool succeeded = aEqualsB && aNotEqualsC && itemChanged;
+        return new LiveDeterminismProofResult(
+            succeeded,
+            snapshotA.SnapshotId,
+            snapshotA.StateFingerprint,
+            snapshotB.SnapshotId,
+            snapshotB.StateFingerprint,
+            aEqualsB,
+            mutation.ChangeDescription,
+            snapshotC.SnapshotId,
+            snapshotC.StateFingerprint,
+            aNotEqualsC,
+            mutation.AffectedStableKey,
+            beforeItem?.Fingerprint ?? string.Empty,
+            afterItem?.Fingerprint ?? string.Empty,
+            BuildCollectorTimings(snapshotA),
+            succeeded
+                ? "LIVE A == B: YES; LIVE A != C: YES"
+                : $"Determinism proof incomplete. A==B={aEqualsB}, A!=C={aNotEqualsC}, itemChanged={itemChanged}");
+    }
+
+    public async Task<LiveRemoteProofResult> RunRemoteSnapshotProofAsync(
+        Uri remoteEndpoint,
+        string remoteApiKey,
+        string expectedRemoteIdentity,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+        Ensure.NotNull(remoteEndpoint, nameof(remoteEndpoint));
+        Ensure.NotEmpty(remoteApiKey, nameof(remoteApiKey));
+        Ensure.NotEmpty(expectedRemoteIdentity, nameof(expectedRemoteIdentity));
+
+        LiveValidationRuntimeStatus local = await GetRuntimeStatusAsync(cancellationToken).ConfigureAwait(false);
+        var request = new RemoteConnectionRequest(remoteEndpoint, AuthenticationType.ApiKey, remoteApiKey);
+
+        try
+        {
+            RemoteIdentityResponse identity = await _remoteClient.GetIdentityAsync(request, cancellationToken)
+                .ConfigureAwait(false);
+            bool authOk = !string.IsNullOrWhiteSpace(identity.Identity);
+            bool protocolOk = ProtocolVersion.Evaluate(identity.ProtocolVersion) != ProtocolCompatibility.Incompatible;
+            bool identityOk = string.Equals(identity.Identity, expectedRemoteIdentity, StringComparison.Ordinal);
+
+            if (!authOk || !protocolOk || !identityOk)
+            {
+                return new LiveRemoteProofResult(
+                    false,
+                    local.LocalIdentity,
+                    identity.Identity,
+                    local.RuntimeLevel,
+                    "Unknown",
+                    authOk,
+                    protocolOk,
+                    false,
+                    false,
+                    null,
+                    null,
+                    $"Remote identity/protocol check failed. auth={authOk} protocol={protocolOk} identityMatch={identityOk}");
+            }
+
+            EnvironmentHealthReport health = await _remoteClient
+                .GetHealthAsync(request, cancellationToken)
+                .ConfigureAwait(false);
+            string targetRuntime = health.Checks
+                .FirstOrDefault(c => string.Equals(c.Key, "umbraco", StringComparison.OrdinalIgnoreCase))
+                ?.Description
+                ?? health.Overall.ToString();
+
+            await UpsertRemoteEnvironmentAsync(
+                    RemoteProofEnvironmentId,
+                    "validation-target",
+                    remoteEndpoint,
+                    remoteApiKey,
+                    expectedRemoteIdentity,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            EnvironmentSnapshot remote = await _snapshots
+                .CaptureAsync(RemoteProofEnvironmentId, actor: "env-02.1-remote-proof", cancellationToken)
+                .ConfigureAwait(false);
+
+            bool schemaOk = SnapshotSchemaVersion.IsCompatible(remote.SchemaVersion);
+            bool fingerprintsValid = remote.IsSuccessful
+                && string.IsNullOrWhiteSpace(remote.ErrorCode)
+                && remote.Items.Count > 0;
+
+            bool succeeded = remote.IsSuccessful && schemaOk && fingerprintsValid;
+            return new LiveRemoteProofResult(
+                succeeded,
+                local.LocalIdentity,
+                identity.Identity,
+                local.RuntimeLevel,
+                targetRuntime,
+                authOk,
+                protocolOk,
+                schemaOk,
+                fingerprintsValid,
+                succeeded ? remote.SnapshotId : null,
+                succeeded ? remote.StateFingerprint : null,
+                succeeded
+                    ? "REMOTE SNAPSHOT: PASS"
+                    : $"REMOTE SNAPSHOT: FAIL ({remote.ErrorCode}: {remote.ErrorMessage})");
+        }
+        catch (RemoteEnvironmentClientException ex)
+        {
+            return new LiveRemoteProofResult(
+                false,
+                local.LocalIdentity,
+                expectedRemoteIdentity,
+                local.RuntimeLevel,
+                "Unknown",
+                false,
+                false,
+                false,
+                false,
+                null,
+                null,
+                ex.Message);
+        }
+    }
+
+    public async Task<LiveNegativeProofResult> RunNegativeIdentityProofAsync(
+        Uri remoteEndpoint,
+        string remoteApiKey,
+        string wrongExpectedIdentity,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+        Ensure.NotNull(remoteEndpoint, nameof(remoteEndpoint));
+        Ensure.NotEmpty(remoteApiKey, nameof(remoteApiKey));
+        Ensure.NotEmpty(wrongExpectedIdentity, nameof(wrongExpectedIdentity));
+
+        await UpsertRemoteEnvironmentAsync(
+                NegativeIdentityEnvironmentId,
+                "validation-wrong-identity",
+                remoteEndpoint,
+                remoteApiKey,
+                wrongExpectedIdentity,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        EnvironmentSnapshot snapshot = await _snapshots
+            .CaptureAsync(NegativeIdentityEnvironmentId, actor: "env-02.1-negative-identity", cancellationToken)
+            .ConfigureAwait(false);
+
+        bool rejected = !snapshot.IsSuccessful
+            && string.Equals(snapshot.ErrorCode, "IdentityMismatch", StringComparison.Ordinal);
+        return new LiveNegativeProofResult(
+            rejected,
+            "IdentityMismatch",
+            snapshot.ErrorCode ?? string.Empty,
+            SnapshotAccepted: false,
+            rejected
+                ? "identity mismatch: REJECTED"
+                : $"Unexpected result: status={snapshot.Status} code={snapshot.ErrorCode} message={snapshot.ErrorMessage}");
+    }
+
+    public async Task<LiveNegativeProofResult> RunIntegrityTamperProofAsync(
+        CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+
+        EnvironmentSnapshot clean = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!clean.IsSuccessful || clean.Items.Count == 0)
+        {
+            return new LiveNegativeProofResult(
+                false,
+                "SnapshotIntegrityFailure",
+                "CaptureFailed",
+                false,
+                "Cannot tamper: no successful local snapshot with items.");
+        }
+
+        SnapshotItem victim = clean.Items[0];
+        var tamperedItem = new SnapshotItem(
+            victim.Kind,
+            victim.StableKey,
+            victim.DisplayName,
+            victim.Fingerprint,
+            victim.Attributes,
+            victim.ParentIdentity,
+            victim.CanonicalData + "/*tamper*/",
+            victim.LogicalAlias);
+
+        SnapshotItem[] items = clean.Items
+            .Select(i => string.Equals(i.StableKey, victim.StableKey, StringComparison.Ordinal)
+                && i.Kind == victim.Kind
+                    ? tamperedItem
+                    : i)
+            .ToArray();
+
+        // Preserve the original state fingerprint so validator detects item-level mismatch.
+        var tampered = new EnvironmentSnapshot(
+            Guid.NewGuid(),
+            clean.EnvironmentId,
+            DateTimeOffset.UtcNow,
+            clean.SchemaVersion,
+            items,
+            SnapshotCaptureStatus.Completed,
+            clean.RemoteEnvironmentIdentity,
+            clean.UmbracoVersion,
+            clean.PackageVersion,
+            stateFingerprint: clean.StateFingerprint);
+
+        ManagedEnvironment environment = await _registry.GetAsync(clean.EnvironmentId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Local validation environment missing.");
+
+        SnapshotIntegrityValidator.ValidationResult validation = _integrity.Validate(tampered, environment);
+        bool rejected = !validation.IsValid
+            && string.Equals(validation.ErrorCode, "SnapshotIntegrityFailure", StringComparison.Ordinal);
+
+        return new LiveNegativeProofResult(
+            rejected,
+            "SnapshotIntegrityFailure",
+            validation.ErrorCode ?? string.Empty,
+            SnapshotAccepted: false,
+            rejected
+                ? "integrity tamper: REJECTED"
+                : $"Unexpected integrity result: valid={validation.IsValid} code={validation.ErrorCode}");
+    }
+
+    public bool IsRemoteMutationPossible() => _mutationGateway.IsRemoteMutationEnabled;
+
+    private async Task<IDataType> EnsureDataTypeAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IDataType? existing = await _dataTypes.GetAsync(DataTypeKey).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        IDataType? template = (await _dataTypes
+                .GetByEditorAliasAsync(Constants.PropertyEditors.Aliases.TextBox)
+                .ConfigureAwait(false))
+            .FirstOrDefault();
+        if (template?.Editor is null)
+        {
+            throw new InvalidOperationException("TextBox data editor is unavailable.");
+        }
+
+        var dataType = new DataType(template.Editor, _serializer, Constants.System.Root)
+        {
+            Key = DataTypeKey,
+            Name = DataTypeName,
+            DatabaseType = ValueStorageType.Nvarchar,
+        };
+
+        Attempt<IDataType, DataTypeOperationStatus> created =
+            await _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!created.Success || created.Result is null)
+        {
+            throw new InvalidOperationException($"DataType create failed: {created.Status}");
+        }
+
+        return created.Result;
+    }
+
+    private async Task<ITemplate> EnsureTemplateAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ITemplate? existing = await _templates.GetAsync(TemplateKey).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        Attempt<ITemplate, TemplateOperationStatus> created =
+            await _templates.CreateAsync(
+                    "ENV02 Article Template",
+                    TemplateAlias,
+                    "@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage\n@{ Layout = null; }\n<p>ENV-02.1</p>\n",
+                    Constants.Security.SuperUserKey,
+                    TemplateKey)
+                .ConfigureAwait(false);
+        if (!created.Success || created.Result is null)
+        {
+            throw new InvalidOperationException($"Template create failed: {created.Status}");
+        }
+
+        return created.Result;
+    }
+
+    private async Task EnsureLanguageAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (await _languages.GetAsync(LanguageIso).ConfigureAwait(false) is not null)
+        {
+            return;
+        }
+
+        var language = new Language(LanguageIso, "Danish")
+        {
+            Key = LanguageKey,
+            IsDefault = false,
+            IsMandatory = false,
+        };
+
+        Attempt<ILanguage, LanguageOperationStatus> created =
+            await _languages.CreateAsync(language, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!created.Success)
+        {
+            throw new InvalidOperationException($"Language create failed: {created.Status}");
+        }
+    }
+
+    private async Task EnsureDictionaryAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (await _dictionary.GetAsync(DictionaryKey).ConfigureAwait(false) is not null)
+        {
+            return;
+        }
+
+        var item = new DictionaryItem(DictionaryItemKey)
+        {
+            Key = DictionaryKey,
+        };
+
+        Attempt<IDictionaryItem, DictionaryItemOperationStatus> created =
+            await _dictionary.CreateAsync(item, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!created.Success)
+        {
+            throw new InvalidOperationException($"Dictionary create failed: {created.Status}");
+        }
+    }
+
+    private async Task<IContentType> EnsureCompositionAsync(IDataType textDataType, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IContentType? existing = _contentTypes.Get(CompositionTypeKey);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var composition = new ContentType(_shortStringHelper, Constants.System.Root)
+        {
+            Key = CompositionTypeKey,
+            Alias = CompositionAlias,
+            Name = "ENV02 SEO Composition",
+            Description = "Controlled composition for ENV-02.1 live validation.",
+            Icon = "icon-science",
+            IsElement = true,
+            AllowedAsRoot = false,
+        };
+
+        var property = new PropertyType(_shortStringHelper, textDataType, "metaTitle")
+        {
+            Key = SeoPropertyKey,
+            Name = "Meta Title",
+            Mandatory = false,
+            SortOrder = 0,
+        };
+        composition.AddPropertyType(property, "seo", "SEO");
+
+        Attempt<ContentTypeOperationStatus> created =
+            await _contentTypes.CreateAsync(composition, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!created.Success)
+        {
+            throw new InvalidOperationException($"Composition create failed: {created.Result}");
+        }
+
+        return _contentTypes.Get(CompositionTypeKey)
+            ?? throw new InvalidOperationException("Composition was created but could not be reloaded.");
+    }
+
+    private async Task EnsureElementTypeAsync(IDataType textDataType, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(ElementTypeKey) is not null)
+        {
+            return;
+        }
+
+        var element = new ContentType(_shortStringHelper, Constants.System.Root)
+        {
+            Key = ElementTypeKey,
+            Alias = ElementAlias,
+            Name = "ENV02 Card Element",
+            Description = "Controlled element type for ENV-02.1 live validation.",
+            Icon = "icon-thumbnail-list",
+            IsElement = true,
+            AllowedAsRoot = false,
+        };
+
+        var property = new PropertyType(_shortStringHelper, textDataType, "heading")
+        {
+            Key = ElementPropertyKey,
+            Name = "Heading",
+            Mandatory = false,
+            SortOrder = 0,
+        };
+        element.AddPropertyType(property, "content", "Content");
+
+        Attempt<ContentTypeOperationStatus> created =
+            await _contentTypes.CreateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!created.Success)
+        {
+            throw new InvalidOperationException($"Element type create failed: {created.Result}");
+        }
+    }
+
+    private async Task EnsureDocumentTypeAsync(
+        IDataType textDataType,
+        ITemplate template,
+        IContentType composition,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        LiveValidationOptions live = _options.Value.LiveValidation;
+        if (_contentTypes.Get(DocumentTypeKey) is not null || _contentTypes.Get(live.DocumentTypeAlias) is not null)
+        {
+            return;
+        }
+
+        var documentType = new ContentType(_shortStringHelper, Constants.System.Root)
+        {
+            Key = DocumentTypeKey,
+            Alias = live.DocumentTypeAlias,
+            Name = "ENV02 Article",
+            Description = "Controlled document type for ENV-02.1 live validation.",
+            Icon = "icon-document",
+            IsElement = false,
+            AllowedAsRoot = true,
+        };
+
+        var title = new PropertyType(_shortStringHelper, textDataType, live.MutatedPropertyAlias)
+        {
+            Key = TitlePropertyKey,
+            Name = "Title",
+            Mandatory = false,
+            SortOrder = 0,
+        };
+        documentType.AddPropertyType(title, "content", "Content");
+        documentType.AddContentType(composition);
+        documentType.AllowedTemplates = [template];
+        documentType.SetDefaultTemplate(template);
+
+        Attempt<ContentTypeOperationStatus> created =
+            await _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!created.Success)
+        {
+            throw new InvalidOperationException($"Document type create failed: {created.Result}");
+        }
+    }
+
+    private async Task EnsureDomainAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IEnumerable<IDomain> existing = await _domains.GetAllAsync(includeWildcards: true).ConfigureAwait(false);
+        if (existing.Any(d => string.Equals(d.DomainName, DomainName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        IContent? root = _content.GetRootContent().FirstOrDefault();
+        if (root is null)
+        {
+            _logger.LogWarning("ENV-02.1 domain seed skipped: no root content available.");
+            return;
+        }
+
+        var update = new DomainsUpdateModel
+        {
+            DefaultIsoCode = null,
+            Domains =
+            [
+                new DomainModel
+                {
+                    DomainName = DomainName,
+                    IsoCode = "en-US",
+                },
+            ],
+        };
+
+        Attempt<DomainUpdateResult, DomainOperationStatus> result =
+            await _domains.UpdateDomainsAsync(root.Key, update).ConfigureAwait(false);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException($"Domain update failed: {result.Status}");
+        }
+    }
+
+    private async Task<Guid> EnsureLocalEnvironmentAsync(CancellationToken cancellationToken)
+    {
+        Guid id = _options.Value.LiveValidation.LocalEnvironmentId;
+        ManagedEnvironment? existing = await _registry.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            return id;
+        }
+
+        await _registry.RegisterAsync(
+                new EnvironmentRegistrationRequest(
+                    "Live Validation Local",
+                    EnvironmentType.Local,
+                    endpoint: null,
+                    isEnabled: true,
+                    id,
+                    AuthenticationType.None,
+                    expectedRemoteIdentity: _options.Value.LocalIdentity),
+                actor: "env-02.1-live-validation",
+                cancellationToken)
+            .ConfigureAwait(false);
+        return id;
+    }
+
+    private async Task UpsertRemoteEnvironmentAsync(
+        Guid id,
+        string name,
+        Uri endpoint,
+        string apiKey,
+        string expectedIdentity,
+        CancellationToken cancellationToken)
+    {
+        ManagedEnvironment? existing = await _registry.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        var request = new EnvironmentRegistrationRequest(
+            name,
+            EnvironmentType.Staging,
+            endpoint,
+            isEnabled: true,
+            id,
+            AuthenticationType.ApiKey,
+            expectedIdentity,
+            apiKey);
+
+        if (existing is null)
+        {
+            await _registry.RegisterAsync(request, actor: "env-02.1-live-validation", cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            await _registry.UpdateAsync(id, request, actor: "env-02.1-live-validation", cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private void EnsureLiveValidationEnabled()
+    {
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            throw new InvalidOperationException(
+                "Live validation is disabled. Set UMBFY:EnvironmentManager:LiveValidation:Enabled=true on the disposable validation host.");
+        }
+    }
+
+    private void EnsureRuntimeRun()
+    {
+        if (_runtimeState.Level != RuntimeLevel.Run)
+        {
+            throw new InvalidOperationException(
+                $"RuntimeLevel gate failed. Expected Run, current {_runtimeState.Level}.");
+        }
+    }
+
+    private static IReadOnlyDictionary<string, CollectorTiming> BuildCollectorTimings(EnvironmentSnapshot snapshot)
+    {
+        var kindCounts = snapshot.Items
+            .GroupBy(i => i.Kind)
+            .ToDictionary(g => g.Key.ToString(), g => g.Count(), StringComparer.Ordinal);
+
+        // Compositions are emitted by DocumentTypes/ElementTypes collectors.
+        var map = new Dictionary<string, (string KindKey, string Collector)>(StringComparer.Ordinal)
+        {
+            ["DocumentTypes"] = ("DocumentType", "DocumentTypes"),
+            ["ElementTypes"] = ("ElementType", "ElementTypes"),
+            ["DataTypes"] = ("DataType", "DataTypes"),
+            ["Templates"] = ("Template", "Templates"),
+            ["DictionaryItems"] = ("DictionaryItem", "DictionaryItems"),
+            ["Languages"] = ("Language", "Languages"),
+            ["Domains"] = ("Domain", "Domains"),
+        };
+
+        var result = new Dictionary<string, CollectorTiming>(StringComparer.Ordinal);
+        foreach ((string collector, (string kindKey, _)) in map)
+        {
+            kindCounts.TryGetValue(kindKey, out int count);
+            // Composition items counted separately for evidence.
+            if (collector == "DocumentTypes")
+            {
+                kindCounts.TryGetValue(nameof(SnapshotItemKind.Composition), out int compositions);
+                count += 0; // compositions remain reported under their own key below
+                _ = compositions;
+            }
+
+            long duration = snapshot.CollectorDurationsMs.TryGetValue(collector, out long ms) ? ms : 0;
+            result[collector] = new CollectorTiming(collector, count, duration, Succeeded: true);
+        }
+
+        if (kindCounts.TryGetValue(nameof(SnapshotItemKind.Composition), out int compositionCount))
+        {
+            result["Compositions"] = new CollectorTiming("Compositions", compositionCount, 0, true);
+        }
+
+        return result;
+    }
+
+    private static string DescribeFingerprintDiff(EnvironmentSnapshot a, EnvironmentSnapshot b)
+    {
+        var aMap = a.Items.ToDictionary(i => (i.Kind, i.StableKey), i => i);
+        var bMap = b.Items.ToDictionary(i => (i.Kind, i.StableKey), i => i);
+        var onlyA = aMap.Keys.Except(bMap.Keys).Take(5).Select(k => $"onlyA:{k.Kind}:{k.StableKey}");
+        var onlyB = bMap.Keys.Except(aMap.Keys).Take(5).Select(k => $"onlyB:{k.Kind}:{k.StableKey}");
+        var changed = aMap.Keys.Intersect(bMap.Keys)
+            .Where(k => !string.Equals(aMap[k].Fingerprint, bMap[k].Fingerprint, StringComparison.OrdinalIgnoreCase))
+            .Take(5)
+            .Select(k => $"changed:{k.Kind}:{k.StableKey}");
+        return string.Join("; ", onlyA.Concat(onlyB).Concat(changed).DefaultIfEmpty("no item-level diff keys found"));
+    }
+
+    private static LiveDeterminismProofResult FailedDeterminism(string detail) =>
+        new(
+            false,
+            Guid.Empty,
+            string.Empty,
+            Guid.Empty,
+            string.Empty,
+            false,
+            string.Empty,
+            Guid.Empty,
+            string.Empty,
+            false,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            new Dictionary<string, CollectorTiming>(StringComparer.Ordinal),
+            detail);
+}

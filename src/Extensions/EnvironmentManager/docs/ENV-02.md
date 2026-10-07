@@ -226,6 +226,39 @@ Collectors load entity sets via Umbraco services (`GetAll` / `GetAllAsync`) rath
 - Sensitive filter is pattern-based, not editor-schema-aware
 - Retention pruning only considers successful snapshots’ count window
 
+## ENV-02.1 — Runtime validation host & live snapshot proof
+
+ENV-02.1 is **not** a new feature phase. It removes the previous `RuntimeLevel.Install` blocker and proves ENV-02 against a real Umbraco host.
+
+### Root cause of prior Install state
+
+| Symptom | Root cause |
+| --- | --- |
+| `RuntimeLevel.Install` | `Umbraco:CMS:Unattended:InstallUnattended` remained `false` (committed appsettings), with no unattended admin/telemetry/database bootstrap via environment variables |
+
+Committed appsettings keep `InstallUnattended: false`. Disposable validation hosts inject unattended install + SQLite (or SQL Server when configured) through environment variables / `Run-ValidationHost.ps1 -Unattended`.
+
+### Provider choice
+
+| Provider | Role |
+| --- | --- |
+| **SQLite** | Authoritative disposable live-validation fixture for local/CI host proof (unattended install reaches `RuntimeLevel.Run`) |
+| **SQL Server** | Existing `ecosystem-sqlserver` CI persistence path — unchanged |
+
+### Automation
+
+```text
+pwsh ./scripts/Validate-EnvironmentManager-Live.ps1 -Channel 18
+```
+
+Flow: provision Host A (`validation-source`) → wait for `RuntimeLevel.Run` → seed real schema via Umbraco services → Snapshot A/B → assert A==B → mutate `env02Article.title` mandatory false→true → Snapshot C → assert A!=C → optional Host B (`validation-target`) remote snapshot + identity mismatch + integrity tamper → cleanup.
+
+Live-validation HTTP surface (enabled only when `UMBFY:EnvironmentManager:LiveValidation:Enabled=true`):
+
+`umbraco/umbfy/environment-manager/v1/live-validation/*`
+
+Authenticated with the remote API key. Local seed/mutation never exposes remote mutation endpoints.
+
 ## Non-goals
 
 Comparison engine, drift detection, dependency graph, promotion, remote mutation, schema/content/media deployment, rollback.
