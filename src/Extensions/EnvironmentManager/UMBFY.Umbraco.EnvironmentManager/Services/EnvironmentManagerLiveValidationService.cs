@@ -1753,6 +1753,19 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
 
     public async Task<LiveExecutionProofResult> RunExecutionProofAsync(CancellationToken cancellationToken = default)
     {
+        try
+        {
+            return await RunExecutionProofCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "ENV-09 live execution proof failed");
+            return FailedExecution($"Execution proof exception: {ex.Message}");
+        }
+    }
+
+    private async Task<LiveExecutionProofResult> RunExecutionProofCoreAsync(CancellationToken cancellationToken)
+    {
         EnsureLiveValidationEnabled();
         LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
         if (!seed.Succeeded)
@@ -1774,11 +1787,12 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         Guid targetEnvId = await EnsureLocalEnvironmentAsync(cancellationToken).ConfigureAwait(false);
 
         // --- Create + dependency create + update ---
+        // Capture source intent first, then target last so GetLatestSuccessful(target) matches the plan baseline.
         await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
-        EnvironmentSnapshot targetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot sourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot targetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         if (!targetFresh.IsSuccessful || !sourceLive.IsSuccessful)
         {
             return FailedExecution("Snapshot capture failed for execution create/update proof.");
@@ -1975,11 +1989,10 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                         && legacyAfter is null;
 
         // --- Conflict / precondition protection (update fingerprint mismatch) ---
-        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
-        EnvironmentSnapshot conflictTarget = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot conflictSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot conflictTarget = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot conflictSource = RebindSnapshot(
             conflictSourceLive.Items,
             PlanningSourceEnvironmentId,
@@ -2225,18 +2238,27 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         string approver,
         CancellationToken cancellationToken)
     {
-        ApprovalRequest request = await _approvals
-            .RequestApprovalAsync(plan.Id, requester, cancellationToken)
-            .ConfigureAwait(false);
-        return await _approvals
-            .ApproveAsync(
-                request.Id,
-                approver,
-                comment: "ENV-09 live execution proof",
-                destructiveAcknowledged: request.Requirement.DestructiveAcknowledgementRequired,
-                criticalRiskAcknowledged: request.Requirement.CriticalAcknowledgementRequired,
-                cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
+        try
+        {
+            ApprovalRequest request = await _approvals
+                .RequestApprovalAsync(plan.Id, requester, cancellationToken)
+                .ConfigureAwait(false);
+            return await _approvals
+                .ApproveAsync(
+                    request.Id,
+                    approver,
+                    comment: "ENV-09 live execution proof",
+                    destructiveAcknowledged: request.Requirement.DestructiveAcknowledgementRequired,
+                    criticalRiskAcknowledged: request.Requirement.CriticalAcknowledgementRequired,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidOperationException(
+                $"ApprovePlan failed for plan {plan.Id:D} status={plan.Status} fp={plan.PlanFingerprint[..Math.Min(12, plan.PlanFingerprint.Length)]}…: {ex.Message}",
+                ex);
+        }
     }
 
     private async Task EnsurePlanningSourceEnvironmentAsync(CancellationToken cancellationToken)
