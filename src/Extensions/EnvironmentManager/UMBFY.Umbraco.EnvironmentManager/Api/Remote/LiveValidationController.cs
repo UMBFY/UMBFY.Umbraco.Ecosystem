@@ -66,11 +66,15 @@ public sealed class LiveValidationController : ControllerBase
         return Ok(await _validation.SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false));
     }
 
-    [HttpPost("mutate")]
+    /// <summary>
+    /// Applies the controlled local semantic schema change used by ENV-02.1 A→C proof.
+    /// Local disposable fixture only — not a remote mutation endpoint.
+    /// </summary>
+    [HttpPost("apply-semantic-change")]
     [ProducesResponseType(typeof(LiveValidationMutationResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Mutate(CancellationToken cancellationToken = default)
+    public async Task<IActionResult> ApplyControlledSemanticChange(CancellationToken cancellationToken = default)
     {
         if (!IsAuthorized())
         {
