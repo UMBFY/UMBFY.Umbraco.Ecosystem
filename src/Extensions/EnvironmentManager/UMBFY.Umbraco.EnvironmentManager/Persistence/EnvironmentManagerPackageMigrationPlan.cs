@@ -21,7 +21,27 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerComparisonTables>("environment-manager-comparisons-v4")
             .To<CreateEnvironmentManagerDriftTables>("environment-manager-drift-v5")
             .To<CreateEnvironmentManagerDependencyTables>("environment-manager-dependencies-v6")
-            .To<CreateEnvironmentManagerImpactTables>("environment-manager-impact-v7");
+            .To<CreateEnvironmentManagerImpactTables>("environment-manager-impact-v7")
+            .To<CreateEnvironmentManagerPromotionPlanTables>("environment-manager-promotion-planning-v8");
+    }
+}
+
+/// <summary>ENV-07: persisted promotion plans + immutable step payload.</summary>
+public sealed class CreateEnvironmentManagerPromotionPlanTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerPromotionPlanTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.PromotionPlansTableName))
+        {
+            Create.Table<PromotionPlanDto>().Do();
+        }
+
+        return Task.CompletedTask;
     }
 }
 

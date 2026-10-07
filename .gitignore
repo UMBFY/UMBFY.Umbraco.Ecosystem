@@ -514,6 +514,9 @@ appsettings.*.local.json
 **/umbraco/mediacache/
 **/umbraco/models/
 src/Platform/UMBFY.Umbraco.Web/wwwroot/
+# Clean starter kit assets can also leak into test projects that reference the web host.
+tests/**/wwwroot/
+tests/**/Views/Components/
 # Clean starter kit may materialize these into the validation host on first run/build.
 # Keep tracked Views/Home.cshtml + Partials; ignore case-conflicting Clean copies.
 src/Platform/UMBFY.Umbraco.Web/Views/home.cshtml

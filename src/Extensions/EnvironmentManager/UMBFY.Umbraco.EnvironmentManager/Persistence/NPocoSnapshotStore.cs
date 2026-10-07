@@ -231,6 +231,18 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
                 continue;
             }
 
+            // ENV-07: never delete snapshots referenced by immutable promotion plans.
+            if (TableExists(scope, EnvironmentManagerConstants.PromotionPlansTableName)
+                && scope.Database.ExecuteScalar<int>(
+                    $"""
+                     SELECT COUNT(*) FROM {EnvironmentManagerConstants.PromotionPlansTableName}
+                     WHERE sourceSnapshotId = @0 OR targetSnapshotId = @0
+                     """,
+                    obsolete.Id) > 0)
+            {
+                continue;
+            }
+
             scope.Database.Execute(
                 $"DELETE FROM {EnvironmentManagerConstants.SnapshotItemsTableName} WHERE snapshotId = @0",
                 obsolete.Id);
