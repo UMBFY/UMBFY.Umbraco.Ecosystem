@@ -66,6 +66,9 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-09 controlled promotion execution / locking / idempotency / replay proof.</summary>
     Task<LiveExecutionProofResult> RunExecutionProofAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>ENV-10 post-promotion verification proof. Read-only; never mutates via verification.</summary>
+    Task<LiveVerificationProofResult> RunVerificationProofAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Generic remote mutation gateway remains unavailable (ENV-02…08 invariant).
     /// Narrow ENV-09 <c>mutation/step</c> is separate and replay-protected.
@@ -302,4 +305,45 @@ public sealed record LiveExecutionProofResult(
     long CreateDurationMs,
     long UpdateDurationMs,
     long DeleteDurationMs,
+    string Detail);
+
+public sealed record LiveVerificationProofResult(
+    bool Succeeded,
+    Guid? DeploymentId,
+    string? DeploymentStatus,
+    string? PlanFingerprint,
+    string? DeploymentFingerprint,
+    Guid? ObservedSnapshotId,
+    string? ObservedSnapshotFingerprint,
+    Guid? VerificationAId,
+    string? VerificationAStatus,
+    string? VerificationAFingerprint,
+    Guid? VerificationBId,
+    string? VerificationBStatus,
+    string? VerificationBFingerprint,
+    bool CreateOk,
+    bool UpdateOk,
+    bool DeleteOk,
+    bool MultiStepOk,
+    bool IndependentObservationOk,
+    bool IntentionalMismatchOk,
+    bool UnexpectedChangeOk,
+    bool BrokenDependencyOk,
+    bool PartialOk,
+    bool ReverificationOk,
+    bool DeterminismOk,
+    bool PersistenceOk,
+    bool TargetIdentityOk,
+    bool NoMutationOk,
+    bool BothRetained,
+    int PlannedSteps,
+    int Matched,
+    int Mismatched,
+    int Unexpected,
+    int DependencyIssues,
+    long SnapshotCaptureMs,
+    long Verify10StepsMs,
+    long UnexpectedChangeMs,
+    long DependencyVerifyMs,
+    long PersistenceMs,
     string Detail);

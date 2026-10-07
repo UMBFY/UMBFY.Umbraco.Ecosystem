@@ -24,7 +24,27 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerImpactTables>("environment-manager-impact-v7")
             .To<CreateEnvironmentManagerPromotionPlanTables>("environment-manager-promotion-planning-v8")
             .To<CreateEnvironmentManagerApprovalTables>("environment-manager-approval-governance-v9")
-            .To<CreateEnvironmentManagerDeploymentTables>("environment-manager-controlled-promotion-v10");
+            .To<CreateEnvironmentManagerDeploymentTables>("environment-manager-controlled-promotion-v10")
+            .To<CreateEnvironmentManagerVerificationTables>("environment-manager-verification-v11");
+    }
+}
+
+/// <summary>ENV-10: immutable post-promotion verification evidence.</summary>
+public sealed class CreateEnvironmentManagerVerificationTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerVerificationTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.VerificationsTableName))
+        {
+            Create.Table<VerificationDto>().Do();
+        }
+
+        return Task.CompletedTask;
     }
 }
 

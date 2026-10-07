@@ -27,6 +27,11 @@ import {
   type ExecutionEligibilityDto,
 } from "../api/approvals.api.js";
 import { executePlan, type DeploymentDto } from "../api/deployments.api.js";
+import {
+  listVerifications,
+  verifyDeployment,
+  type VerificationDto,
+} from "../api/verifications.api.js";
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
 type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
@@ -62,6 +67,10 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _deployment: DeploymentDto | null = null;
   @state() private _executing = false;
   @state() private _productionConfirmed = false;
+  @state() private _verification: VerificationDto | null = null;
+  @state() private _verifications: VerificationDto[] = [];
+  @state() private _verifying = false;
+  @state() private _verifyPhase = "";
 
   #abort?: AbortController;
 
@@ -298,6 +307,9 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     if (!this._plan || this._eligibility?.status !== "Eligible") return;
     this._executing = true;
     this._error = "";
+    this._verification = null;
+    this._verifications = [];
+    this._verifyPhase = "";
     try {
       this._deployment = await this.#withAuth((getConfig) =>
         executePlan(getConfig, this._plan!.id, this._productionConfirmed, this.#abort?.signal),
@@ -307,6 +319,50 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
     } finally {
       this._executing = false;
+    }
+  }
+
+  async #verify(): Promise<void> {
+    if (!this._deployment) return;
+    this._verifying = true;
+    this._error = "";
+    try {
+      this._verifyPhase = this.localize.term("environmentManager_verifyPhaseCapture");
+      await Promise.resolve();
+      this._verifyPhase = this.localize.term("environmentManager_verifyPhasePlanned");
+      await Promise.resolve();
+      this._verifyPhase = this.localize.term("environmentManager_verifyPhaseUnexpected");
+      await Promise.resolve();
+      this._verifyPhase = this.localize.term("environmentManager_verifyPhaseDependencies");
+      this._verification = await this.#withAuth((getConfig) =>
+        verifyDeployment(getConfig, this._deployment!.id, this.#abort?.signal),
+      );
+      this._verifications = await this.#withAuth((getConfig) =>
+        listVerifications(getConfig, this._deployment!.id, this.#abort?.signal),
+      );
+      this._verifyPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_verifyFailed");
+      this._verifyPhase = "";
+    } finally {
+      this._verifying = false;
+    }
+  }
+
+  #verificationStatusLabel(status: string): string {
+    switch (status) {
+      case "Verified":
+        return this.localize.term("environmentManager_verifyStatusVerified");
+      case "VerifiedWithWarnings":
+        return this.localize.term("environmentManager_verifyStatusWarnings");
+      case "Mismatch":
+        return this.localize.term("environmentManager_verifyStatusMismatch");
+      case "Incomplete":
+        return this.localize.term("environmentManager_verifyStatusIncomplete");
+      case "Failed":
+        return this.localize.term("environmentManager_verifyStatusFailed");
+      default:
+        return status;
     }
   }
 
@@ -678,6 +734,105 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                                   ${this._deployment.failureMessage
                                     ? html`<p class="error">${this._deployment.failureMessage}</p>`
                                     : nothing}
+                                  <div class="verify-panel">
+                                    <h4>${this.localize.term("environmentManager_verifyTitle")}</h4>
+                                    <p class="readonly">${this.localize.term("environmentManager_verifyNoRepair")}</p>
+                                    <p class="readonly">${this.localize.term("environmentManager_verifyIndependent")}</p>
+                                    <uui-button
+                                      look="secondary"
+                                      label=${this._verification
+                                        ? this.localize.term("environmentManager_verifyAgain")
+                                        : this.localize.term("environmentManager_verifyAction")}
+                                      ?disabled=${this._verifying}
+                                      @click=${() => void this.#verify()}
+                                    ></uui-button>
+                                    ${this._verifying && this._verifyPhase
+                                      ? html`<p class="meta">${this._verifyPhase}</p>`
+                                      : nothing}
+                                    ${this._verification
+                                      ? html`
+                                          <div class="verify-result">
+                                            <p>
+                                              <strong>${this.#verificationStatusLabel(this._verification.status)}</strong>
+                                              · ${this._verification.summary.matched}/${this._verification.summary.totalPlannedSteps}
+                                              ${this.localize.term("environmentManager_verifyMatched")}
+                                            </p>
+                                            <ul>
+                                              <li>
+                                                ${this.localize.term("environmentManager_verifyMismatched")}:
+                                                ${this._verification.summary.mismatched}
+                                              </li>
+                                              <li>
+                                                ${this.localize.term("environmentManager_verifyUnexpected")}:
+                                                ${this._verification.summary.unexpectedAdded +
+                                                this._verification.summary.unexpectedModified +
+                                                this._verification.summary.unexpectedRemoved}
+                                              </li>
+                                              <li>
+                                                ${this.localize.term("environmentManager_verifyDependencies")}:
+                                                ${this._verification.summary.dependencyIssues}
+                                              </li>
+                                              <li>
+                                                ${this.localize.term("environmentManager_verifyNotExecuted")}:
+                                                ${this._verification.summary.notExecuted}
+                                              </li>
+                                            </ul>
+                                            ${this._verification.unexpectedChanges?.length
+                                              ? html`
+                                                  <p>
+                                                    <strong
+                                                      >${this.localize.term("environmentManager_verifyUnexpectedChanges")}</strong
+                                                    >
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._verification.unexpectedChanges,
+                                                      (u) => `${u.kind}:${u.identity}`,
+                                                      (u) => html`<li>${u.kind} ${u.displayName}</li>`,
+                                                    )}
+                                                  </ul>
+                                                `
+                                              : nothing}
+                                            ${this._verification.findings?.length
+                                              ? html`
+                                                  <p>
+                                                    <strong>${this.localize.term("environmentManager_verifyFindings")}</strong>
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._verification.findings,
+                                                      (f) => `${f.code}:${f.identity ?? ""}:${f.message}`,
+                                                      (f) => html`<li><code>${f.code}</code> ${f.message}</li>`,
+                                                    )}
+                                                  </ul>
+                                                `
+                                              : nothing}
+                                            ${this._verification.failureMessage
+                                              ? html`<p class="error">${this._verification.failureMessage}</p>`
+                                              : nothing}
+                                            ${this._verifications.length
+                                              ? html`
+                                                  <p>
+                                                    <strong>${this.localize.term("environmentManager_verifyHistory")}</strong>
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._verifications,
+                                                      (v) => v.id,
+                                                      (v) =>
+                                                        html`<li>
+                                                          ${this.#verificationStatusLabel(v.status)} ·
+                                                          ${formatRelativeUtc(v.startedUtc)} ·
+                                                          ${v.summary.matched}/${v.summary.totalPlannedSteps}
+                                                        </li>`,
+                                                    )}
+                                                  </ul>
+                                                `
+                                              : nothing}
+                                          </div>
+                                        `
+                                      : nothing}
+                                  </div>
                                 </div>
                               `
                             : nothing}

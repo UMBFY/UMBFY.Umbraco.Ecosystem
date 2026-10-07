@@ -58,6 +58,15 @@ public sealed class RemoteMutationSafetyTests
         Assert.Contains(typeof(EnvironmentSafetyController), controllers);
         Assert.Contains(typeof(RemoteProtocolController), controllers);
         Assert.Contains(typeof(DeploymentsController), controllers);
+        Assert.Contains(typeof(VerificationsController), controllers);
+
+        // ENV-10 verify endpoints are read-only; Verify must remain allowed.
+        MethodInfo[] verificationMethods = typeof(VerificationsController)
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+        Assert.Contains(verificationMethods, m => m.Name == "Verify");
+        Assert.DoesNotContain(verificationMethods, m =>
+            m.Name.Contains("Repair", StringComparison.OrdinalIgnoreCase)
+            || m.Name.Contains("Rollback", StringComparison.OrdinalIgnoreCase));
 
         Type remote = typeof(RemoteProtocolController);
         MethodInfo[] remoteMethods = remote.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
@@ -125,6 +134,28 @@ public sealed class RemoteMutationSafetyTests
 
         Assert.DoesNotContain("ServerCertificateCustomValidationCallback", composer, StringComparison.Ordinal);
         Assert.Contains("AllowAutoRedirect = false", composer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void VerificationsController_HasNoRepairOrRollbackAndVerificationDomainAvoidsMutations()
+    {
+        MethodInfo[] methods = typeof(VerificationsController)
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+        Assert.DoesNotContain(methods, m =>
+            m.Name.Contains("Repair", StringComparison.OrdinalIgnoreCase)
+            || m.Name.Contains("Rollback", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(methods, m => m.Name == "Verify");
+
+        string verificationRoot = Path.Combine(
+            FindRepoRoot(),
+            "src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Domain/Verification");
+        Assert.True(Directory.Exists(verificationRoot));
+        foreach (string file in Directory.EnumerateFiles(verificationRoot, "*.cs"))
+        {
+            string text = File.ReadAllText(file);
+            Assert.DoesNotContain("UMBFY.Umbraco.EnvironmentManager.Mutations", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("using UMBFY.Umbraco.EnvironmentManager.Mutations", text, StringComparison.Ordinal);
+        }
     }
 
     private sealed class FakeBackOfficeSecurityAccessor(global::Umbraco.Cms.Core.Models.Membership.IUser? user)
