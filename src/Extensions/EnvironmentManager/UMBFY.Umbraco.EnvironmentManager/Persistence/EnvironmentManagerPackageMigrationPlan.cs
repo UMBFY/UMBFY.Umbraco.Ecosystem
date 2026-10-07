@@ -18,7 +18,8 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerTables>("environment-manager-registry-v1")
             .To<AddEnvironmentConnectionState>("environment-manager-connectivity-v2")
             .To<CreateEnvironmentManagerSnapshotTables>("environment-manager-snapshots-v3")
-            .To<CreateEnvironmentManagerComparisonTables>("environment-manager-comparisons-v4");
+            .To<CreateEnvironmentManagerComparisonTables>("environment-manager-comparisons-v4")
+            .To<CreateEnvironmentManagerDriftTables>("environment-manager-drift-v5");
     }
 }
 
@@ -166,6 +167,45 @@ public sealed class CreateEnvironmentManagerComparisonTables : AsyncMigrationBas
         if (!TableExists(EnvironmentManagerConstants.ComparisonDifferencesTableName))
         {
             Create.Table<ComparisonDifferenceDto>().Do();
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>ENV-04: baselines, drift checks, findings, and events.</summary>
+public sealed class CreateEnvironmentManagerDriftTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerDriftTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.BaselinesTableName))
+        {
+            Create.Table<BaselineDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.BaselineHistoryTableName))
+        {
+            Create.Table<BaselineHistoryDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.DriftChecksTableName))
+        {
+            Create.Table<DriftCheckDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.DriftFindingsTableName))
+        {
+            Create.Table<DriftFindingDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.DriftEventsTableName))
+        {
+            Create.Table<DriftEventDto>().Do();
         }
 
         return Task.CompletedTask;

@@ -20,15 +20,18 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
     private readonly IScopeProvider _scopeProvider;
     private readonly IOptions<EnvironmentManagerOptions> _options;
     private readonly IComparisonStore? _comparisons;
+    private readonly IDriftStore? _drift;
 
     public NPocoSnapshotStore(
         IScopeProvider scopeProvider,
         IOptions<EnvironmentManagerOptions> options,
-        IComparisonStore? comparisons = null)
+        IComparisonStore? comparisons = null,
+        IDriftStore? drift = null)
     {
         _scopeProvider = Ensure.NotNull(scopeProvider, nameof(scopeProvider));
         _options = Ensure.NotNull(options, nameof(options));
         _comparisons = comparisons;
+        _drift = drift;
     }
 
     public Task<EnvironmentSnapshot> SaveAsync(EnvironmentSnapshot snapshot, CancellationToken cancellationToken = default)
@@ -164,14 +167,20 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
 
         foreach (SnapshotDto obsolete in successful.Skip(retain))
         {
-            // ENV-03: never delete snapshots referenced by persisted comparisons.
+            // ENV-03/ENV-04: never delete snapshots referenced by comparisons or drift records.
             if (_comparisons is not null
                 && _comparisons.IsSnapshotReferencedAsync(obsolete.Id).GetAwaiter().GetResult())
             {
                 continue;
             }
 
-            // Fallback when comparisons table exists but store is unavailable in this scope.
+            if (_drift is not null
+                && _drift.IsSnapshotReferencedAsync(obsolete.Id).GetAwaiter().GetResult())
+            {
+                continue;
+            }
+
+            // Fallback when tables exist but stores are unavailable in this scope.
             if (_comparisons is null
                 && TableExists(scope, EnvironmentManagerConstants.ComparisonsTableName)
                 && scope.Database.ExecuteScalar<int>(
@@ -180,6 +189,24 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
                      WHERE sourceSnapshotId = @0 OR targetSnapshotId = @0
                      """,
                     obsolete.Id) > 0)
+            {
+                continue;
+            }
+
+            if (_drift is null
+                && TableExists(scope, EnvironmentManagerConstants.BaselinesTableName)
+                && (scope.Database.ExecuteScalar<int>(
+                        $"SELECT COUNT(*) FROM {EnvironmentManagerConstants.BaselinesTableName} WHERE snapshotId = @0",
+                        obsolete.Id) > 0
+                    || scope.Database.ExecuteScalar<int>(
+                        $"SELECT COUNT(*) FROM {EnvironmentManagerConstants.BaselineHistoryTableName} WHERE snapshotId = @0",
+                        obsolete.Id) > 0
+                    || scope.Database.ExecuteScalar<int>(
+                        $"""
+                         SELECT COUNT(*) FROM {EnvironmentManagerConstants.DriftChecksTableName}
+                         WHERE baselineSnapshotId = @0 OR currentSnapshotId = @0
+                         """,
+                        obsolete.Id) > 0))
             {
                 continue;
             }

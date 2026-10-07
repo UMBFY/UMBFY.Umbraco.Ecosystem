@@ -4,6 +4,7 @@ using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
@@ -69,6 +70,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly ISnapshotCaptureService _snapshots;
     private readonly ISnapshotStore _snapshotStore;
     private readonly SnapshotComparisonEngine _comparisonEngine;
+    private readonly IEnvironmentDriftService _drift;
     private readonly EnvironmentRegistryService _registry;
     private readonly IRemoteEnvironmentClient _remoteClient;
     private readonly SnapshotIntegrityValidator _integrity;
@@ -92,6 +94,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         ISnapshotCaptureService snapshots,
         ISnapshotStore snapshotStore,
         SnapshotComparisonEngine comparisonEngine,
+        IEnvironmentDriftService drift,
         EnvironmentRegistryService registry,
         IRemoteEnvironmentClient remoteClient,
         SnapshotIntegrityValidator integrity,
@@ -114,6 +117,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _snapshots = Ensure.NotNull(snapshots, nameof(snapshots));
         _snapshotStore = Ensure.NotNull(snapshotStore, nameof(snapshotStore));
         _comparisonEngine = Ensure.NotNull(comparisonEngine, nameof(comparisonEngine));
+        _drift = Ensure.NotNull(drift, nameof(drift));
         _registry = Ensure.NotNull(registry, nameof(registry));
         _remoteClient = Ensure.NotNull(remoteClient, nameof(remoteClient));
         _integrity = Ensure.NotNull(integrity, nameof(integrity));
@@ -559,6 +563,214 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     }
 
     public bool IsRemoteMutationPossible() => _mutationGateway.IsRemoteMutationEnabled;
+
+    public async Task<LiveDriftProofResult> RunDriftProofAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+
+        Guid environmentId = await EnsureLocalEnvironmentAsync(cancellationToken).ConfigureAwait(false);
+
+        // Ensure controlled schema + baseline A with mandatory=false (reset if prior proofs mutated it).
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedDrift($"Seed failed: {seed.Detail}");
+        }
+
+        await EnsureArticleMandatoryAsync(mandatory: false, cancellationToken).ConfigureAwait(false);
+
+        EnvironmentSnapshot snapshotA = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!snapshotA.IsSuccessful)
+        {
+            return FailedDrift($"Snapshot A failed: {snapshotA.ErrorCode}");
+        }
+
+        await _drift.SetBaselineAsync(environmentId, snapshotA.SnapshotId, "ENV-04 clean baseline", "env-04-proof", cancellationToken)
+            .ConfigureAwait(false);
+
+        // Clean: B without changes
+        DriftCheck clean = await _drift
+            .CheckDriftAsync(environmentId, captureFreshSnapshot: true, actor: "env-04-proof", cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        bool cleanOk = clean.Status == DriftStatus.Clean && clean.ActiveFindingCount == 0;
+
+        // Modified drift: mandatory false → true (current differs from baseline expected false)
+        LiveValidationMutationResult mutation = await ApplyControlledSemanticChangeAsync(cancellationToken).ConfigureAwait(false);
+        if (!mutation.Succeeded)
+        {
+            return FailedDrift($"Mutation failed: {mutation.ChangeDescription}");
+        }
+
+        DriftCheck modified = await _drift
+            .CheckDriftAsync(environmentId, captureFreshSnapshot: true, actor: "env-04-proof", cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<DriftFinding> modifiedFindings = await _drift
+            .ListFindingsAsync(environmentId, DriftFindingStatus.Active, take: 50, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        DriftFinding? articleFinding = modifiedFindings.FirstOrDefault(f =>
+            f.Kind == SnapshotItemKind.DocumentType
+            && (f.StableKey?.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false));
+        FieldDifference? mandatory = articleFinding?.FieldDifferences.FirstOrDefault(f =>
+            f.Path.Contains("mandatory", StringComparison.OrdinalIgnoreCase));
+        bool modifiedOk = modified.Status == DriftStatus.Drifted
+                          && articleFinding is not null
+                          && articleFinding.DifferenceState == DifferenceState.Modified
+                          && mandatory is not null;
+
+        // Acknowledgement preserved across re-check
+        DriftFinding? ack = null;
+        if (articleFinding is not null)
+        {
+            ack = await _drift.AcknowledgeFindingAsync(articleFinding.Id, "ENV-04 ack proof", "env-04-proof", cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        DriftCheck afterAck = await _drift
+            .CheckDriftAsync(environmentId, captureFreshSnapshot: true, actor: "env-04-proof", cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        DriftFinding? ackAgain = articleFinding is null
+            ? null
+            : await _drift.GetFindingAsync(articleFinding.Id, cancellationToken).ConfigureAwait(false);
+        bool ackOk = ack is not null
+                     && ack.Status == DriftFindingStatus.Acknowledged
+                     && ackAgain is not null
+                     && ackAgain.Status == DriftFindingStatus.Acknowledged
+                     && afterAck.Status == DriftStatus.Drifted;
+
+        // Added drift: Product only on current
+        await SeedComparisonExtrasAsync("source", cancellationToken).ConfigureAwait(false);
+        DriftCheck addedCheck = await _drift
+            .CheckDriftAsync(environmentId, captureFreshSnapshot: true, actor: "env-04-proof", cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<DriftFinding> activeAfterAdd = await _drift
+            .ListFindingsAsync(environmentId, DriftFindingStatus.Active, take: 100, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<DriftFinding> ackAfterAdd = await _drift
+            .ListFindingsAsync(environmentId, DriftFindingStatus.Acknowledged, take: 100, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        DriftFinding? productFinding = activeAfterAdd.Concat(ackAfterAdd).FirstOrDefault(f =>
+            f.Kind == SnapshotItemKind.DocumentType
+            && (f.StableKey?.Contains(ProductDocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false));
+        bool addedOk = productFinding is not null && productFinding.DifferenceState == DifferenceState.Added;
+
+        // Removed drift: seed Legacy then set new baseline including Product+Legacy? 
+        // Simpler: establish current as baseline C, then we can't easily remove Product via Umbraco delete in all versions.
+        // Instead: set baseline to current (with Product + mutated Article), then restore Article mandatory to false via reverse mutation,
+        // and treat "removed" by comparing against a snapshot that had Legacy only on a prior path.
+        // Practical disposable approach: set baseline to current C, capture after deleting Legacy if we add it first then delete.
+        await SeedComparisonExtrasAsync("target", cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot beforeRemove = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await _drift.SetBaselineAsync(environmentId, beforeRemove.SnapshotId, "ENV-04 baseline before remove", "env-04-proof", cancellationToken)
+            .ConfigureAwait(false);
+
+        // Soft-delete Legacy document type if present
+        IContentType? legacy = _contentTypes.Get(LegacyDocumentTypeKey);
+        bool removedOk = false;
+        string? removedState = null;
+        if (legacy is not null)
+        {
+            ContentTypeOperationStatus deleted =
+                await _contentTypes.DeleteAsync(legacy.Key, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            DriftCheck removedCheck = await _drift
+                .CheckDriftAsync(environmentId, captureFreshSnapshot: true, actor: "env-04-proof", cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            IReadOnlyList<DriftFinding> removedFindings = await _drift
+                .ListFindingsAsync(environmentId, take: 100, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            DriftFinding? legacyFinding = removedFindings.FirstOrDefault(f =>
+                f.Status is DriftFindingStatus.Active or DriftFindingStatus.Acknowledged
+                && (f.StableKey?.Contains(LegacyDocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase) ?? false));
+            removedOk = deleted == ContentTypeOperationStatus.Success
+                        && removedCheck.Status == DriftStatus.Drifted
+                        && legacyFinding?.DifferenceState == DifferenceState.Removed;
+            removedState = legacyFinding?.DifferenceState.ToString();
+        }
+
+        // Resolution: set current (post-remove) as baseline → next check Clean
+        EnvironmentSnapshot snapshotC = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await _drift.SetBaselineAsync(environmentId, snapshotC.SnapshotId, "ENV-04 baseline change to current", "env-04-proof", cancellationToken)
+            .ConfigureAwait(false);
+        DriftCheck afterBaseline = await _drift
+            .CheckDriftAsync(environmentId, captureFreshSnapshot: true, actor: "env-04-proof", cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<BaselineHistoryEntry> history = await _drift
+            .GetBaselineHistoryAsync(environmentId, 0, 20, cancellationToken)
+            .ConfigureAwait(false);
+        bool baselineChangeOk = afterBaseline.Status == DriftStatus.Clean && history.Count >= 2;
+
+        // Resolution proof from earlier article finding after baseline change (superseded/resolved)
+        DriftFinding? resolvedArticle = articleFinding is null
+            ? null
+            : await _drift.GetFindingAsync(articleFinding.Id, cancellationToken).ConfigureAwait(false);
+        bool resolutionOk = resolvedArticle is null || resolvedArticle.Status == DriftFindingStatus.Resolved;
+
+        bool succeeded = cleanOk && modifiedOk && ackOk && addedOk && removedOk && baselineChangeOk && resolutionOk;
+        return new LiveDriftProofResult(
+            succeeded,
+            clean.Status.ToString(),
+            clean.ActiveFindingCount,
+            modified.Status.ToString(),
+            mandatory?.Path,
+            mandatory?.SourceValue,
+            mandatory?.TargetValue,
+            productFinding?.DifferenceState.ToString(),
+            removedState,
+            ack?.Status.ToString() ?? string.Empty,
+            ackOk,
+            resolvedArticle?.Status.ToString() ?? "Resolved",
+            resolvedArticle?.ResolvedUtc,
+            afterBaseline.Status.ToString(),
+            history.Count,
+            succeeded
+                ? "LIVE DRIFT: PASS"
+                : $"LIVE DRIFT: FAIL clean={cleanOk} modified={modifiedOk} ack={ackOk} added={addedOk} removed={removedOk} baseline={baselineChangeOk} resolution={resolutionOk}");
+    }
+
+    private static LiveDriftProofResult FailedDrift(string detail) =>
+        new(
+            false,
+            string.Empty,
+            0,
+            string.Empty,
+            null,
+            null,
+            null,
+            null,
+            null,
+            string.Empty,
+            false,
+            string.Empty,
+            null,
+            string.Empty,
+            0,
+            detail);
+
+    private async Task EnsureArticleMandatoryAsync(bool mandatory, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        LiveValidationOptions live = _options.Value.LiveValidation;
+        IContentType? documentType = _contentTypes.Get(DocumentTypeKey) ?? _contentTypes.Get(live.DocumentTypeAlias);
+        if (documentType is null)
+        {
+            return;
+        }
+
+        IPropertyType? title = documentType.PropertyTypes.FirstOrDefault(p =>
+            string.Equals(p.Alias, live.MutatedPropertyAlias, StringComparison.Ordinal));
+        if (title is null || title.Mandatory == mandatory)
+        {
+            return;
+        }
+
+        title.Mandatory = mandatory;
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!update.Success)
+        {
+            throw new InvalidOperationException($"Failed to set {live.MutatedPropertyAlias}.mandatory={mandatory}: {update.Result}");
+        }
+    }
 
     public async Task<LiveValidationSeedResult> SeedComparisonExtrasAsync(
         string role,

@@ -160,6 +160,40 @@ public sealed class EnvironmentManagerArchitectureTests
         Assert.True(result.IsSuccessful, Format(result));
     }
 
+    [Fact]
+    public void DriftDomain_MustNotDependOnUmbracoHttpOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Drift")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "Umbraco.Cms.Core",
+                "Umbraco.Cms.Infrastructure",
+                "System.Net.Http",
+                "NPoco",
+                "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "UMBFY.Umbraco.EnvironmentManager.Remote",
+                "UMBFY.Umbraco.EnvironmentManager.Api",
+                "Microsoft.AspNetCore.Mvc")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void DriftEvaluator_ConsumesComparison_NotCollectors()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Drift")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Snapshots")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

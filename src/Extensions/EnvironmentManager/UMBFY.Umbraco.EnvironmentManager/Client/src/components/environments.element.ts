@@ -19,6 +19,17 @@ import {
   type SnapshotDetailDto,
   type SnapshotSummaryDto,
 } from "../api/environments.api.js";
+import {
+  acknowledgeFinding,
+  checkDrift,
+  fetchDriftEvents,
+  fetchDriftFindings,
+  fetchDriftSummary,
+  setBaseline,
+  type DriftEventDto,
+  type DriftFindingDto,
+  type DriftSummaryDto,
+} from "../api/drift.api.js";
 
 @customElement("umbfy-environment-manager-environments")
 export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
@@ -44,6 +55,13 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
   @state() private _detail: SnapshotDetailDto | null = null;
   @state() private _kindFilter = "";
   @state() private _snapshotError = "";
+  @state() private _driftByEnv: Record<string, DriftSummaryDto | null> = {};
+  @state() private _driftEnvId: string | null = null;
+  @state() private _driftFindings: DriftFindingDto[] = [];
+  @state() private _driftEvents: DriftEventDto[] = [];
+  @state() private _driftBusyId: string | null = null;
+  @state() private _selectedFinding: DriftFindingDto | null = null;
+  @state() private _findingStatusFilter = "Active";
 
   #abort?: AbortController;
 
@@ -74,6 +92,7 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
       const result = await this.#withAuth((getConfig) => fetchEnvironments(getConfig, this.#abort?.signal));
       this._items = result.items;
       const latest: Record<string, SnapshotDetailDto | null> = {};
+      const drift: Record<string, DriftSummaryDto | null> = {};
       await Promise.all(
         result.items.map(async (item) => {
           try {
@@ -81,9 +100,15 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
           } catch {
             latest[item.id] = null;
           }
+          try {
+            drift[item.id] = await this.#withAuth((getConfig) => fetchDriftSummary(getConfig, item.id, this.#abort?.signal));
+          } catch {
+            drift[item.id] = null;
+          }
         }),
       );
       this._latestByEnv = latest;
+      this._driftByEnv = drift;
     } catch (error) {
       if ((error as Error).name === "AbortError") {
         return;
@@ -242,6 +267,85 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     this._kindFilter = "";
   }
 
+  async #setBaseline(item: EnvironmentDto): Promise<void> {
+    const latest = this._latestByEnv[item.id];
+    if (!latest || latest.status !== "Completed") {
+      this._snapshotError = this.localize.term("environmentManager_snapshotNone");
+      return;
+    }
+    if (this._driftByEnv[item.id]?.baselineSnapshotId && !confirm(this.localize.term("environmentManager_driftBaselineConfirm"))) {
+      return;
+    }
+    this._driftBusyId = item.id;
+    try {
+      await this.#withAuth((getConfig) => setBaseline(getConfig, item.id, latest.snapshotId, "Set from Environments UI"));
+      this._driftByEnv = {
+        ...this._driftByEnv,
+        [item.id]: await this.#withAuth((getConfig) => fetchDriftSummary(getConfig, item.id)),
+      };
+    } catch (err) {
+      this._snapshotError = err instanceof Error ? err.message : this.localize.term("environmentManager_driftFailed");
+    } finally {
+      this._driftBusyId = null;
+    }
+  }
+
+  async #checkDrift(item: EnvironmentDto): Promise<void> {
+    this._driftBusyId = item.id;
+    this._snapshotError = "";
+    try {
+      await this.#withAuth((getConfig) => checkDrift(getConfig, item.id));
+      this._driftByEnv = {
+        ...this._driftByEnv,
+        [item.id]: await this.#withAuth((getConfig) => fetchDriftSummary(getConfig, item.id)),
+      };
+      if (this._driftEnvId === item.id) {
+        await this.#openDrift(item);
+      }
+    } catch (err) {
+      this._snapshotError = err instanceof Error ? err.message : this.localize.term("environmentManager_driftFailed");
+    } finally {
+      this._driftBusyId = null;
+    }
+  }
+
+  async #openDrift(item: EnvironmentDto): Promise<void> {
+    this._driftEnvId = item.id;
+    this._selectedFinding = null;
+    try {
+      const [findings, events] = await Promise.all([
+        this.#withAuth((getConfig) =>
+          fetchDriftFindings(getConfig, item.id, { status: this._findingStatusFilter === "All" ? undefined : this._findingStatusFilter }),
+        ),
+        this.#withAuth((getConfig) => fetchDriftEvents(getConfig, item.id)),
+      ]);
+      this._driftFindings = findings.items;
+      this._driftEvents = events.items;
+    } catch {
+      this._driftFindings = [];
+      this._driftEvents = [];
+    }
+  }
+
+  #closeDrift(): void {
+    this._driftEnvId = null;
+    this._driftFindings = [];
+    this._driftEvents = [];
+    this._selectedFinding = null;
+  }
+
+  async #acknowledge(finding: DriftFindingDto): Promise<void> {
+    try {
+      await this.#withAuth((getConfig) => acknowledgeFinding(getConfig, finding.id));
+      if (this._driftEnvId) {
+        const env = this._items.find((i) => i.id === this._driftEnvId);
+        if (env) await this.#openDrift(env);
+      }
+    } catch (err) {
+      this._snapshotError = err instanceof Error ? err.message : this.localize.term("environmentManager_driftFailed");
+    }
+  }
+
   #filteredItems(): SnapshotDetailDto["items"] {
     if (!this._detail) {
       return [];
@@ -292,6 +396,7 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
         ${this._showForm ? this.#renderForm() : nothing}
         ${this._historyEnvId ? this.#renderHistory() : nothing}
         ${this._detail ? this.#renderDetail() : nothing}
+        ${this._driftEnvId ? this.#renderDrift() : nothing}
 
         ${this._loading
           ? html`<p class="muted">${this.localize.term("environmentManager_environmentsLoading")}</p>`
@@ -319,7 +424,9 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
 
   #renderEnvironment(item: EnvironmentDto) {
     const latest = this._latestByEnv[item.id];
+    const drift = this._driftByEnv[item.id];
     const capturing = this._capturingId === item.id;
+    const driftBusy = this._driftBusyId === item.id;
     return html`
       <li>
         <div class="row">
@@ -328,7 +435,13 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
             <div class="meta">
               <span>${item.type}${item.isProduction ? ` · ${this.localize.term("environmentManager_production")}` : ""}</span>
               ${item.endpoint ? html`<span>${item.endpoint}</span>` : nothing}
-              <span>${describeConnectionStatus(item.connectionStatus)}</span>
+              <span>Connection: ${describeConnectionStatus(item.connectionStatus)}</span>
+              <span
+                >${this.localize.term("environmentManager_driftStatus")}:
+                ${drift?.baselineSnapshotId
+                  ? `${drift.status}${drift.active ? ` · ${drift.active} findings` : ""}`
+                  : this.localize.term("environmentManager_driftNoBaseline")}</span
+              >
               ${item.detectedUmbracoVersion
                 ? html`<span>Umbraco ${item.detectedUmbracoVersion}${item.detectedPackageVersion ? ` · EM ${item.detectedPackageVersion}` : ""}</span>`
                 : nothing}
@@ -353,6 +466,7 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
                     </div>
                   `
                 : html`<p class="muted">${this.localize.term("environmentManager_snapshotNone")}</p>`}
+              <p class="muted">${this.localize.term("environmentManager_driftReadOnly")}</p>
             </div>
           </div>
           <div class="actions">
@@ -369,12 +483,102 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
                   ></uui-button>
                 `
               : nothing}
+            <uui-button
+              look="secondary"
+              .disabled=${driftBusy || !latest}
+              label=${this.localize.term("environmentManager_driftSetBaseline")}
+              @click=${() => this.#setBaseline(item)}
+            ></uui-button>
+            <uui-button
+              look="primary"
+              .disabled=${driftBusy || !drift?.baselineSnapshotId}
+              label=${driftBusy ? this.localize.term("environmentManager_driftChecking") : this.localize.term("environmentManager_driftCheckNow")}
+              @click=${() => this.#checkDrift(item)}
+            ></uui-button>
+            <uui-button look="secondary" label=${this.localize.term("environmentManager_driftView")} @click=${() => this.#openDrift(item)}></uui-button>
             <uui-button look="secondary" label=${this.localize.term("environmentManager_viewHistory")} @click=${() => this.#openHistory(item)}></uui-button>
             <uui-button look="secondary" label=${this.localize.term("environmentManager_edit")} @click=${() => this.#openEdit(item)}></uui-button>
             <uui-button look="danger" label=${this.localize.term("environmentManager_remove")} @click=${() => this.#remove(item)}></uui-button>
           </div>
         </div>
       </li>
+    `;
+  }
+
+  #renderDrift() {
+    return html`
+      <section class="panel">
+        <header class="header">
+          <div>
+            <h2>${this.localize.term("environmentManager_driftTitle")}</h2>
+            <p class="muted">${this.localize.term("environmentManager_driftReadOnly")}</p>
+          </div>
+          <uui-button look="secondary" label=${this.localize.term("environmentManager_cancel")} @click=${this.#closeDrift}></uui-button>
+        </header>
+        <label>
+          <span>Status filter</span>
+          <select
+            .value=${this._findingStatusFilter}
+            @change=${(e: Event) => {
+              this._findingStatusFilter = (e.target as HTMLSelectElement).value;
+              const env = this._items.find((i) => i.id === this._driftEnvId);
+              if (env) void this.#openDrift(env);
+            }}
+          >
+            <option value="Active">Active</option>
+            <option value="Acknowledged">Acknowledged</option>
+            <option value="Resolved">Resolved</option>
+            <option value="All">All</option>
+          </select>
+        </label>
+        <div class="split">
+          <ul class="items">
+            ${repeat(
+              this._driftFindings,
+              (f) => f.id,
+              (f) => html`
+                <li>
+                  <button type="button" @click=${() => (this._selectedFinding = f)}>
+                    <strong>${f.severity} · ${f.status}</strong>
+                    <span>${f.kind} · ${f.name} · ${f.differenceState}</span>
+                  </button>
+                  ${f.status === "Active"
+                    ? html`<uui-button look="secondary" label=${this.localize.term("environmentManager_driftAcknowledge")} @click=${() => this.#acknowledge(f)}></uui-button>`
+                    : nothing}
+                </li>
+              `,
+            )}
+          </ul>
+          <aside>
+            ${this._selectedFinding
+              ? html`
+                  <h3>${this._selectedFinding.name}</h3>
+                  <p>${this._selectedFinding.kind} · ${this._selectedFinding.differenceState} · ${this._selectedFinding.severity}</p>
+                  <p>First: ${this._selectedFinding.firstDetectedUtc}</p>
+                  <p>Last: ${this._selectedFinding.lastDetectedUtc}</p>
+                  ${this._selectedFinding.resolvedUtc ? html`<p>Resolved: ${this._selectedFinding.resolvedUtc}</p>` : nothing}
+                  ${this._selectedFinding.fieldDifferences.map(
+                    (field) => html`
+                      <p>
+                        <code>${field.path}</code><br />
+                        ${this.localize.term("environmentManager_driftExpected")}: <code>${field.sourceValue ?? "null"}</code><br />
+                        ${this.localize.term("environmentManager_driftCurrent")}: <code>${field.targetValue ?? "null"}</code>
+                      </p>
+                    `,
+                  )}
+                `
+              : html`<p class="muted">Select a finding</p>`}
+            <h3>${this.localize.term("environmentManager_driftTimeline")}</h3>
+            <ul>
+              ${repeat(
+                this._driftEvents,
+                (e) => e.id,
+                (e) => html`<li><strong>${e.kind}</strong> · ${e.occurredUtc}<br /><span class="muted">${e.detail ?? ""}</span></li>`,
+              )}
+            </ul>
+          </aside>
+        </div>
+      </section>
     `;
   }
 
@@ -579,6 +783,16 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     }
     .items li {
       padding-bottom: var(--uui-size-space-2);
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--uui-size-space-4);
+    }
+    @media (max-width: 900px) {
+      .split {
+        grid-template-columns: 1fr;
+      }
     }
     .form {
       display: grid;

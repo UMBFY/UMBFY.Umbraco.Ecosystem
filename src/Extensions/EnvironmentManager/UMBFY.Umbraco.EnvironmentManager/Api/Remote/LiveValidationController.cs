@@ -310,6 +310,25 @@ public sealed class LiveValidationController : ControllerBase
             .ConfigureAwait(false));
     }
 
+    [HttpPost("proof/drift")]
+    [ProducesResponseType(typeof(LiveDriftProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunDriftProof(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.RunDriftProofAsync(cancellationToken).ConfigureAwait(false));
+    }
+
     [HttpGet("safety")]
     [ProducesResponseType(typeof(LiveSafetyStatusModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

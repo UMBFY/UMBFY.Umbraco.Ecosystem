@@ -1,15 +1,15 @@
-import { css, html, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, state, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import { fetchSafetyStatus, type EnvironmentSafetyDto } from "../api/environments.api.js";
+import { describeConnectionStatus, fetchEnvironments, fetchSafetyStatus, type EnvironmentDto, type EnvironmentSafetyDto } from "../api/environments.api.js";
+import { fetchDriftSummary, type DriftSummaryDto } from "../api/drift.api.js";
 
 @customElement("umbfy-environment-manager-overview")
 export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
-  @state()
-  private _safety?: EnvironmentSafetyDto;
-
-  @state()
-  private _error = false;
+  @state() private _safety?: EnvironmentSafetyDto;
+  @state() private _items: EnvironmentDto[] = [];
+  @state() private _drift: Record<string, DriftSummaryDto | null> = {};
+  @state() private _error = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -22,11 +22,26 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       if (!auth) {
         throw new Error("Missing auth context");
       }
-      this._safety = await fetchSafetyStatus(async () => auth.getOpenApiConfiguration());
+      const getConfig = async () => auth.getOpenApiConfiguration();
+      this._safety = await fetchSafetyStatus(getConfig);
+      const envs = await fetchEnvironments(getConfig);
+      this._items = envs.items;
+      const drift: Record<string, DriftSummaryDto | null> = {};
+      await Promise.all(
+        envs.items.map(async (item) => {
+          try {
+            drift[item.id] = await fetchDriftSummary(getConfig, item.id);
+          } catch {
+            drift[item.id] = null;
+          }
+        }),
+      );
+      this._drift = drift;
       this._error = false;
     } catch {
       this._error = true;
       this._safety = undefined;
+      this._items = [];
     }
   }
 
@@ -47,6 +62,27 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                   <p>${this._safety.denialReason}</p>
                   <p class="pipeline">${this._safety.pipeline}</p>
                 </div>
+                <ul>
+                  ${repeat(
+                    this._items,
+                    (item) => item.id,
+                    (item) => {
+                      const d = this._drift[item.id];
+                      return html`
+                        <li>
+                          <strong>${item.name}</strong>
+                          <span class="meta">Connection: ${describeConnectionStatus(item.connectionStatus)}</span>
+                          <span class="meta"
+                            >${this.localize.term("environmentManager_driftStatus")}:
+                            ${d?.baselineSnapshotId
+                              ? `${d.status}${d.active ? ` · ${d.active} findings` : ""}`
+                              : this.localize.term("environmentManager_driftNoBaseline")}</span
+                          >
+                        </li>
+                      `;
+                    },
+                  )}
+                </ul>
               `
             : html`<p class="muted">…</p>`}
       </section>
@@ -83,8 +119,24 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       gap: var(--uui-size-space-2);
     }
     .pipeline {
-      font-family: var(--uui-font-family-monospace);
-      font-size: var(--uui-type-small-size);
+      font-size: 0.9rem;
+    }
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--uui-size-space-3);
+    }
+    li {
+      border: 1px solid var(--uui-color-border);
+      padding: var(--uui-size-space-4);
+      display: grid;
+      gap: 0.25rem;
+    }
+    .meta {
+      color: var(--uui-color-text-alt);
+      font-size: 0.9rem;
     }
   `;
 }

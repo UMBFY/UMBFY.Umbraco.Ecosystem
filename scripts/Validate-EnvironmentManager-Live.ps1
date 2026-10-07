@@ -212,7 +212,7 @@ try {
     $capsA = Invoke-EmApi -BaseUrl $hostAHttp -Method 'GET' -Path "$prefix/capabilities"
     $caps = @($capsA.capabilities)
     if (-not $caps) { $caps = @($capsA.Capabilities) }
-    foreach ($required in @('Identity', 'Health', 'CapabilityDiscovery', 'Snapshot', 'Compare')) {
+    foreach ($required in @('Identity', 'Health', 'CapabilityDiscovery', 'Snapshot', 'Compare', 'Drift')) {
         if ($caps -notcontains $required) {
             throw "Missing capability $required. Got: $($caps -join ', ')"
         }
@@ -238,7 +238,14 @@ try {
     $negativeIdentity = $null
     $historicalComparison = $null
     $liveComparison = $null
+    $driftProof = $null
     $runtimeB = $null
+
+    Write-Step "ENV-04 drift lifecycle proof"
+    $driftProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/drift"
+    if (-not ($driftProof.succeeded -or $driftProof.Succeeded)) {
+        throw "Drift proof failed: $($driftProof | ConvertTo-Json -Depth 8)"
+    }
 
     if (-not $SkipRemote) {
         Write-Step "Starting Host B (validation-target) on $hostBHttp"
@@ -313,6 +320,7 @@ try {
         negativeIdentity       = $negativeIdentity
         historicalComparison   = $historicalComparison
         liveComparison         = $liveComparison
+        driftProof             = $driftProof
         workRoot               = $workRoot
         logA                   = $logA
         logB                   = $logB
@@ -320,13 +328,13 @@ try {
 
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding utf8
     Write-Host ""
-    Write-Host "ENV-03 RESULT: PASS" -ForegroundColor Green
+    Write-Host "ENV-04 RESULT: PASS" -ForegroundColor Green
     Write-Host "Report: $reportPath"
     Write-Output $reportPath
 }
 catch {
     Write-Host ""
-    Write-Host "ENV-03 RESULT: BLOCKED" -ForegroundColor Red
+    Write-Host "ENV-04 RESULT: BLOCKED" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (Test-Path -LiteralPath $workRoot) {
         $_ | Out-String | Set-Content -LiteralPath (Join-Path $workRoot 'failure.txt') -Encoding utf8
