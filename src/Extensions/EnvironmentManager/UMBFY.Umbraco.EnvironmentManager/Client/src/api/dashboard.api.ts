@@ -6,6 +6,9 @@ export type DashboardEnvironmentItemDto = {
   verifiedRemoteIdentity?: string | null;
   lastCheckedUtc?: string | null;
   lastSnapshotUtc?: string | null;
+  detectedUmbracoVersion?: string | null;
+  detectedPackageVersion?: string | null;
+  isLocalInstance?: boolean;
 };
 
 export type DashboardSummaryDto = {
@@ -48,6 +51,10 @@ export type DashboardSummaryDto = {
     environmentId?: string | null;
   }>;
   setupIncomplete: boolean;
+  localIdentity?: string | null;
+  packageVersion?: string | null;
+  umbracoVersion?: string | null;
+  verifiedDeploymentsLast7Days?: number;
   cluster?: {
     logicalEnvironmentIdentity: string;
     clusterMode: string;
@@ -130,4 +137,99 @@ export function sortTopology(items: DashboardEnvironmentItemDto[]): DashboardEnv
     const order = topologyOrder(a.environmentType) - topologyOrder(b.environmentType);
     return order !== 0 ? order : a.name.localeCompare(b.name);
   });
+}
+
+export type TopologyTemplateKind = "Local" | "Staging" | "Production";
+
+export type TopologySlot =
+  | { kind: "configured"; template: TopologyTemplateKind; environment: DashboardEnvironmentItemDto }
+  | { kind: "template"; template: TopologyTemplateKind; label: string; detail: string };
+
+/** Build Local → Staging → Production slots; templates fill gaps without fabricating healthy remotes. */
+export function buildDefaultTopologySlots(items: DashboardEnvironmentItemDto[]): TopologySlot[] {
+  const byType = (type: string) =>
+    items.find((i) => i.environmentType.toLowerCase() === type.toLowerCase());
+
+  const local =
+    items.find((i) => i.isLocalInstance) ??
+    byType("Local") ??
+    items.find((i) => i.environmentType.toLowerCase() === "development");
+
+  const staging = byType("Staging");
+  const production = byType("Production");
+
+  const slots: TopologySlot[] = [];
+  if (local) {
+    slots.push({ kind: "configured", template: "Local", environment: local });
+  } else {
+    slots.push({
+      kind: "template",
+      template: "Local",
+      label: "Local",
+      detail: "This instance — confirm to register",
+    });
+  }
+
+  if (staging) {
+    slots.push({ kind: "configured", template: "Staging", environment: staging });
+  } else {
+    slots.push({
+      kind: "template",
+      template: "Staging",
+      label: "Staging",
+      detail: "Not configured — connection required",
+    });
+  }
+
+  if (production) {
+    slots.push({ kind: "configured", template: "Production", environment: production });
+  } else {
+    slots.push({
+      kind: "template",
+      template: "Production",
+      label: "Production",
+      detail: "Not configured — connection required",
+    });
+  }
+
+  return slots;
+}
+
+export function computeSystemReadiness(data: DashboardSummaryDto): {
+  label: string;
+  tone: "success" | "warning" | "danger" | "neutral";
+} {
+  if (data.deployments.recoveryRequired > 0) {
+    return { label: "Recovery required", tone: "danger" };
+  }
+  if (data.setupIncomplete) {
+    return { label: "Setup incomplete", tone: "warning" };
+  }
+  if (data.deployments.failed > 0 || data.deployments.verificationMismatch > 0) {
+    return { label: "Attention required", tone: "warning" };
+  }
+  const readiness = data.cluster?.promotionReadiness ?? "";
+  if (readiness && /blocked/i.test(readiness)) {
+    return { label: "Cluster blocked", tone: "warning" };
+  }
+  const unauthorized = data.environments.items.some((i) =>
+    /unauthorized/i.test(i.connectionStatus),
+  );
+  if (unauthorized) {
+    return { label: "Authorization required", tone: "danger" };
+  }
+  const unknown = data.environments.items.some((i) => /unknown/i.test(i.connectionStatus));
+  if (unknown) {
+    return { label: "Status unknown", tone: "neutral" };
+  }
+  if (data.environments.total === 0) {
+    return { label: "No environments", tone: "neutral" };
+  }
+  if (data.environments.healthy < data.environments.total) {
+    return { label: "Degraded", tone: "warning" };
+  }
+  if (data.environments.healthy > 0) {
+    return { label: "System healthy", tone: "success" };
+  }
+  return { label: "Status unknown", tone: "neutral" };
 }

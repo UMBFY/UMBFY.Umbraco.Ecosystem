@@ -142,7 +142,10 @@ public sealed class DashboardEnvironmentItem
         string connectionStatus,
         string? verifiedRemoteIdentity,
         DateTimeOffset? lastCheckedUtc,
-        DateTimeOffset? lastSnapshotUtc)
+        DateTimeOffset? lastSnapshotUtc,
+        string? detectedUmbracoVersion = null,
+        string? detectedPackageVersion = null,
+        bool isLocalInstance = false)
     {
         Id = id;
         Name = name ?? string.Empty;
@@ -151,6 +154,9 @@ public sealed class DashboardEnvironmentItem
         VerifiedRemoteIdentity = verifiedRemoteIdentity;
         LastCheckedUtc = lastCheckedUtc;
         LastSnapshotUtc = lastSnapshotUtc;
+        DetectedUmbracoVersion = detectedUmbracoVersion;
+        DetectedPackageVersion = detectedPackageVersion;
+        IsLocalInstance = isLocalInstance;
     }
 
     public Guid Id { get; }
@@ -160,6 +166,9 @@ public sealed class DashboardEnvironmentItem
     public string? VerifiedRemoteIdentity { get; }
     public DateTimeOffset? LastCheckedUtc { get; }
     public DateTimeOffset? LastSnapshotUtc { get; }
+    public string? DetectedUmbracoVersion { get; }
+    public string? DetectedPackageVersion { get; }
+    public bool IsLocalInstance { get; }
 }
 
 public sealed class DashboardDeploymentSummary
@@ -171,7 +180,8 @@ public sealed class DashboardDeploymentSummary
         int partiallyApplied,
         int recoveryRequired,
         int verificationMismatch,
-        IReadOnlyList<DashboardDeploymentItem> recent)
+        IReadOnlyList<DashboardDeploymentItem> recent,
+        int verifiedLast7Days = 0)
     {
         Active = active;
         Succeeded = succeeded;
@@ -180,6 +190,7 @@ public sealed class DashboardDeploymentSummary
         RecoveryRequired = recoveryRequired;
         VerificationMismatch = verificationMismatch;
         Recent = (recent ?? Array.Empty<DashboardDeploymentItem>()).ToArray();
+        VerifiedLast7Days = verifiedLast7Days;
     }
 
     public int Active { get; }
@@ -189,6 +200,7 @@ public sealed class DashboardDeploymentSummary
     public int RecoveryRequired { get; }
     public int VerificationMismatch { get; }
     public IReadOnlyList<DashboardDeploymentItem> Recent { get; }
+    public int VerifiedLast7Days { get; }
 }
 
 public sealed class DashboardDeploymentItem

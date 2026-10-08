@@ -78,6 +78,46 @@ public sealed class DashboardAggregationTests
         Assert.Equal("Staging", summary.Environments.Items[0].Name);
         Assert.Equal(0, summary.Deployments.Succeeded);
         Assert.True(summary.SetupIncomplete);
+        Assert.False(summary.Environments.Items[0].IsLocalInstance);
+        Assert.Equal(0, summary.Deployments.VerifiedLast7Days);
+    }
+
+    [Fact]
+    public async Task GetSummary_LocalWithoutRemoteAuth_DisplaysHealthyNotUnauthorized()
+    {
+        var registry = new InMemoryEnvironmentRegistry();
+        await registry.RegisterAsync(
+            new EnvironmentRegistrationRequest(
+                "Local (This instance)",
+                EnvironmentType.Local,
+                endpoint: null,
+                isEnabled: true,
+                Guid.Parse("22222222-2222-4222-8222-222222222201"),
+                AuthenticationType.None,
+                "ENV-A"),
+            new EnvironmentConnectionState(
+                AuthenticationType.None,
+                credentialReference: null,
+                expectedRemoteIdentity: "ENV-A",
+                verifiedRemoteIdentity: null,
+                ConnectionStatus.Unauthorized,
+                lastCheckedUtc: null,
+                lastSuccessfulConnectionUtc: null,
+                detectedUmbracoVersion: "18.2.1",
+                detectedPackageVersion: "1.0.0-rc.1",
+                detectedProtocolVersion: 1,
+                HealthState.Unknown,
+                "local identity — no remote probe",
+                EnvironmentCapabilityCatalog.LocalCapabilityNames),
+            actor: "test");
+
+        EnvironmentDashboardService service = CreateService(registry);
+        DashboardSummary summary = await service.GetSummaryAsync();
+
+        Assert.Equal(1, summary.Environments.Healthy);
+        Assert.Equal(ConnectionStatus.Healthy.ToString(), summary.Environments.Items[0].ConnectionStatus);
+        Assert.True(summary.Environments.Items[0].IsLocalInstance);
+        Assert.Equal("18.2.1", summary.Environments.Items[0].DetectedUmbracoVersion);
     }
 
     private static EnvironmentDashboardService CreateService(

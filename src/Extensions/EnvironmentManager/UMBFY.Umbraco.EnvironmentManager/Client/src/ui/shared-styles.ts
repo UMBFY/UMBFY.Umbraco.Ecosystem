@@ -4,7 +4,9 @@ import { css } from "@umbraco-cms/backoffice/external/lit";
 export const emShellStyles = css`
   :host {
     display: block;
-    padding: var(--uui-size-layout-1);
+    width: 100%;
+    min-width: 0;
+    padding: clamp(16px, 2vw, 32px);
     color: var(--uui-color-text);
     box-sizing: border-box;
   }
@@ -15,11 +17,26 @@ export const emShellStyles = css`
     box-sizing: border-box;
   }
 
-  .em-shell {
-    max-width: 72rem;
+  .em-shell,
+  .environment-manager-page {
     width: 100%;
+    max-width: 1600px;
+    margin-inline: auto;
     display: grid;
-    gap: var(--uui-size-space-5);
+    gap: 20px;
+    min-width: 0;
+  }
+
+  .environment-manager-dashboard {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  .environment-manager-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 16px;
   }
 
   .em-muted {
@@ -43,32 +60,33 @@ export const emShellStyles = css`
     color: var(--uui-color-text-alt);
   }
 
-  .em-grid-2 {
+  .em-panel {
+    border: 1px solid var(--uui-color-border);
+    border-radius: calc(var(--uui-border-radius) + 2px);
+    background: var(--uui-color-surface, #fff);
+    padding: var(--uui-size-space-5);
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--uui-size-space-4);
+    min-width: 0;
   }
 
-  .em-grid-4 {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--uui-size-space-4);
+  .em-panel h2 {
+    margin: 0;
+    font-size: var(--uui-type-h5-size);
+    font-weight: 650;
   }
 
-  @media (max-width: 1023px) {
-    .em-grid-4 {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+  .em-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--uui-size-space-3);
+    flex-wrap: wrap;
   }
 
   @media (max-width: 599px) {
     :host {
       padding: var(--uui-size-space-4);
-    }
-
-    .em-grid-2,
-    .em-grid-4 {
-      grid-template-columns: 1fr;
     }
   }
 

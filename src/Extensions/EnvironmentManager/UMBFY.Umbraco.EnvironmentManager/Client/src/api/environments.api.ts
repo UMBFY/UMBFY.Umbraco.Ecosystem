@@ -130,6 +130,19 @@ export function createEnvironment(
   );
 }
 
+/** Idempotent Local registration for this Umbraco instance (no remote API key). */
+export function ensureLocalEnvironment(
+  getConfig: () => Promise<OpenApiConfig>,
+  signal?: AbortSignal,
+): Promise<EnvironmentDto> {
+  return requestJson<EnvironmentDto>(
+    getConfig,
+    `${apiRoot}/environments/ensure-local`,
+    { method: "POST" },
+    signal,
+  );
+}
+
 export function updateEnvironment(
   getConfig: () => Promise<OpenApiConfig>,
   id: string,

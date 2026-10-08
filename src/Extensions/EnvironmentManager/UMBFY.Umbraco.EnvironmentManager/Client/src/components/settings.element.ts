@@ -14,6 +14,9 @@ import {
   type PromotionRouteDto,
 } from "../api/routes.api.js";
 import { generateLocalCredential, type CredentialRotationDto } from "../api/credentials.api.js";
+import { UMBFY_EM_SECTION_PATH } from "../constants.js";
+import { emShellStyles } from "../ui/shared-styles.js";
+import "../ui/page-header.element.js";
 
 @customElement("umbfy-environment-manager-settings")
 export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
@@ -136,16 +139,22 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
 
   override render() {
     return html`
-      <section class="shell">
-        <header>
-          <h1>${this.localize.term("environmentManager_settingsTitle")}</h1>
-          <p>${this.localize.term("environmentManager_settingsSubtitle")}</p>
-        </header>
+      <section class="environment-manager-page">
+        <umbfy-em-page-header
+          heading=${this.localize.term("environmentManager_settingsTitle")}
+          subtitle=${this.localize.term("environmentManager_settingsSubtitle")}
+        ></umbfy-em-page-header>
+
+        <nav class="settings-nav" aria-label="Settings shortcuts">
+          <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/setup`} label=${this.localize.term("environmentManager_navSetup")}></uui-button>
+          <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/bootstrap`} label=${this.localize.term("environmentManager_navBootstrap")}></uui-button>
+          <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/licensing`} label=${this.localize.term("environmentManager_navLicensing")}></uui-button>
+        </nav>
 
         ${this._loading
-          ? html`<p class="muted">${this.localize.term("environmentManager_settingsLoading")}</p>`
+          ? html`<p class="em-muted">${this.localize.term("environmentManager_settingsLoading")}</p>`
           : this._error
-            ? html`<p class="error">${this.localize.term("environmentManager_settingsError")}</p>`
+            ? html`<p class="em-error">${this.localize.term("environmentManager_settingsError")}</p>`
             : html`
                 <section class="panel">
                   <strong>${this.localize.term("environmentManager_settingsRemoteAccess")}</strong>
@@ -248,78 +257,77 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
     `;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      padding: var(--uui-size-layout-1);
-    }
-    .shell {
-      max-width: 48rem;
-      display: grid;
-      gap: var(--uui-size-space-5);
-    }
-    h1 {
-      margin: 0 0 var(--uui-size-space-2);
-      font-size: var(--uui-type-h3-size);
-    }
-    p {
-      margin: 0;
-      line-height: 1.5;
-      color: var(--uui-color-text-alt);
-    }
-    .panel {
-      display: grid;
-      gap: var(--uui-size-space-2);
-      border-left: 3px solid var(--uui-color-border-emphasis);
-      padding-left: var(--uui-size-space-4);
-    }
-    .pipeline,
-    .mono {
-      font-family: var(--uui-font-family-monospace);
-      font-size: var(--uui-type-small-size);
-    }
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: var(--uui-size-space-2);
-    }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: var(--uui-size-space-3);
-    }
-    .form {
-      display: grid;
-      gap: var(--uui-size-space-2);
-      margin-top: var(--uui-size-space-2);
-    }
-    label {
-      display: grid;
-      gap: var(--uui-size-space-1);
-    }
-    select {
-      min-height: 2.5rem;
-      padding: 0.4rem 0.6rem;
-    }
-    .secret-once {
-      display: grid;
-      gap: var(--uui-size-space-2);
-      margin-top: var(--uui-size-space-2);
-    }
-    .secret-once code {
-      word-break: break-all;
-      font-family: var(--uui-font-family-monospace);
-    }
-    .muted {
-      color: var(--uui-color-text-alt);
-    }
-    .error {
-      color: var(--uui-color-danger);
-    }
-  `;
+  static override styles = [
+    emShellStyles,
+    css`
+      .settings-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-2);
+      }
+
+      p {
+        margin: 0;
+        line-height: 1.5;
+        color: var(--uui-color-text-alt);
+      }
+
+      .panel {
+        display: grid;
+        gap: var(--uui-size-space-2);
+        border-left: 3px solid var(--uui-color-border-emphasis);
+        padding-left: var(--uui-size-space-4);
+      }
+
+      .pipeline,
+      .mono {
+        font-family: var(--uui-font-family-monospace);
+        font-size: var(--uui-type-small-size);
+      }
+
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: var(--uui-size-space-2);
+      }
+
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--uui-size-space-3);
+      }
+
+      .form {
+        display: grid;
+        gap: var(--uui-size-space-2);
+        margin-top: var(--uui-size-space-2);
+      }
+
+      label {
+        display: grid;
+        gap: var(--uui-size-space-1);
+      }
+
+      select {
+        min-height: 2.5rem;
+        padding: 0.4rem 0.6rem;
+      }
+
+      .secret-once {
+        display: grid;
+        gap: var(--uui-size-space-2);
+        margin-top: var(--uui-size-space-2);
+      }
+
+      .secret-once code {
+        word-break: break-all;
+        font-family: var(--uui-font-family-monospace);
+      }
+    `,
+  ];
 }
 
 export default UmbfyEnvironmentManagerSettingsElement;
