@@ -1,0 +1,21 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "Title": "UMBFY Starter Kit for Umbraco",
+  "Description": "Reusable website-building foundation for Umbraco with design tokens, themes, and component contracts.",
+  "Category": "Developer Tools",
+  "LicenseType": "Free",
+  "PackageType": "Package",
+  "AuthorDetails": {
+    "Name": "UMBFY",
+    "Url": "https://umbfy.com",
+    "ImageUrl": "https://avatars.githubusercontent.com/u/UMBFY"
+  },
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
+  "DocumentationUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/docs/packages/StarterKit",
+  "Tags": [
+    "starter-kit",
+    "design-system",
+    "themes",
+    "components"
+  ]
+}

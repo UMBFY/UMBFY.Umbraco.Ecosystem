@@ -1,0 +1,20 @@
+{
+  "id": "UMBFY.Umbraco.StarterKit",
+  "name": "UMBFY Starter Kit for Umbraco",
+  "version": "0.1.0",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "Starter Kit Bundle",
+      "alias": "Umbfy.StarterKit.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js"
+    },
+    {
+      "name": "Starter Kit Entrypoint",
+      "alias": "Umbfy.StarterKit.Entrypoint",
+      "type": "backofficeEntryPoint",
+      "js": "/App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ Published packages are independently installable from NuGet and listed on the Um
 | Collaboration | `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | [`src/Extensions/Collaboration`](../../src/Extensions/Collaboration) | [docs.umbfy.com/collaboration](https://docs.umbfy.com/collaboration/) | [UMBFY-Packages/packages/…](https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.Collaboration/README.md) |
 | Content Guard | `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | [`src/Extensions/ContentGuard`](../../src/Extensions/ContentGuard) | [docs.umbfy.com/content-guard](https://docs.umbfy.com/content-guard/) | [UMBFY-Packages/packages/…](https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.ContentGuard/README.md) |
 | Environment Manager | `UMBFY.Umbraco.EnvironmentManager` | UMBFY Environment Manager | [`src/Extensions/EnvironmentManager`](../../src/Extensions/EnvironmentManager) | [docs.umbfy.com/environment-manager](https://docs.umbfy.com/environment-manager/) | [package README](../../src/Extensions/EnvironmentManager/README.md) |
+| Starter Kit | `UMBFY.Umbraco.StarterKit` | UMBFY Starter Kit for Umbraco | [`src/Extensions/StarterKit`](../../src/Extensions/StarterKit) | [docs/packages/StarterKit](StarterKit/README.md) | [package README](../../src/Extensions/StarterKit/README.md) |
 
 Deep consumer docs ship on docs.umbfy.com. The same NuGet README text is packed into each nupkg (`PackageReadmeFile` ← `src/Extensions/<Name>/README.md`, synced from UMBFY-Packages).
 

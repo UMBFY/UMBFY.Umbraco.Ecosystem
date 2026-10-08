@@ -1,0 +1,137 @@
+# UMBFY Starter Kit — documentation
+
+Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
+
+**Phase:** SK-00 Foundation (implemented in this branch)
+
+## Product purpose
+
+UMBFY Starter Kit provides:
+
+- Typed design-system contracts (tokens, typography, spacing, layout, breakpoints)
+- Theme registration and resolution
+- A reusable component registry
+- Installation / schema-ownership boundaries
+- Backoffice package loading for future Design Studio work
+
+It is installable independently of any UMBFY marketing site.
+
+## Architecture
+
+Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
+
+| Module | Role | SK-00 status |
+| --- | --- | --- |
+| Core | Options, schema versions, DI identity | Implemented |
+| DesignSystem | Tokens, validation, serialization | Implemented |
+| ThemeEngine | Registry, resolver, neutral theme | Implemented (inheritance/preview/rollback: contracts only) |
+| Components | Registry + text-section demo | Implemented |
+| PageBuilder | Composition / Block Grid boundaries | Contracts only |
+| PropertyEditors | Editor contracts / settings schemas | Contracts only |
+| AssetPipeline | CSS generation + storage abstractions | Minimal CSS variable generator |
+| Installation | Manifest + schema ownership | Implemented |
+| Backoffice | Registration strategy | Entrypoint boundary only |
+| StarterKits | Corporate/Pro/Enterprise package ids | Contracts / ids only |
+
+### Package boundaries
+
+- NuGet id: `UMBFY.Umbraco.StarterKit`
+- Planned later (not scaffolded yet): `.Corporate`, `.Pro`, `.Enterprise`
+- Depends on `UMBFY.Umbraco.Shared` (`[1.0.0,2.0.0)`) and registers via `AddUmbfyPackage<T>()`
+- Must not depend on `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core`, Hub, or other extensions
+- Must not embed UMBFY company website content
+
+### Folder structure
+
+```text
+src/Extensions/StarterKit/
+  UMBFY.Umbraco.StarterKit/     # packable RCL + Client
+  tests/
+  docs/
+  README.md
+  CHANGELOG.md
+  umbraco-marketplace.json
+docs/packages/StarterKit/       # contributor documentation
+```
+
+## Setup and build
+
+```powershell
+npm ci
+dotnet restore
+dotnet build src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/UMBFY.Umbraco.StarterKit.csproj -c Release
+.\scripts\Pack-Extension.ps1 -Name StarterKit
+.\scripts\Validate-Package.ps1 -Name StarterKit
+.\scripts\Validate-StarterKit-CleanInstall.ps1
+```
+
+## Design token model
+
+- Schema: `umbfy.starterkit.design-tokens/1`
+- Stable ids in `DesignTokenIds`
+- Neutral defaults in `DesignTokens.CreateNeutralDefaults()`
+- Validation via `DesignTokenValidator`
+- Deterministic JSON via `DesignTokenSerializer`
+- Extension tokens allowed if they do not collide with built-in ids
+
+## Theme contract
+
+- Register via `IThemeRegistry`
+- Resolve via `IThemeResolver` using `UMBFY:StarterKit:ActiveThemeId`
+- Neutral theme id: `umbfy.theme.neutral`
+- Future interfaces (unimplemented): `IThemeInheritanceResolver`, `IThemeVariantSelector`, `IThemePreviewContext`, `IThemeRollbackService`
+
+## Component contract
+
+- `IComponentDescriptor` + `IComponentRegistry`
+- Demo component: `umbfy.component.text-section`
+- Variants: `default`, `centered`
+
+## Installation approach
+
+1. Pack `UMBFY.Umbraco.StarterKit`
+2. Install the nupkg into a clean consumer host (see clean-install script)
+3. Umbraco discovers `StarterKitComposer` and loads App_Plugins
+
+## Version compatibility
+
+| Channel | Host pin | Package range |
+| --- | --- | --- |
+| 17 | 17.6.2 | `[17.0.0,19.0.0)` |
+| 18 | 18.1.1 (default) | `[17.0.0,19.0.0)` |
+
+Use repository `-p:UmbracoChannel=17|18` for host validation.
+
+## Testing
+
+```powershell
+dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests
+dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.ArchitectureTests
+dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.Tests
+.\scripts\Pack-Extension.ps1 -Name StarterKit
+.\scripts\Validate-Package.ps1 -Name StarterKit
+.\scripts\Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
+```
+
+## Development phases SK-01 through SK-15
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| SK-00 | Foundation, architecture, project setup | **Implemented** |
+| SK-01 | Design System Foundation | Planned |
+| SK-02 | Theme Engine expansion | Planned |
+| SK-03 | Component catalog foundation | Planned |
+| SK-04 | Page Builder / Block Grid | Planned |
+| SK-05 | Property editors | Planned |
+| SK-06 | Asset pipeline / CSS compiler | Planned |
+| SK-07 | Backoffice Design Studio shell | Planned |
+| SK-08 | Corporate Starter Kit package | Planned |
+| SK-09 | Theme preview & variants | Planned |
+| SK-10 | Installation / upgrade hardening | Planned |
+| SK-11 | Pro package boundaries | Planned |
+| SK-12 | Enterprise package boundaries | Planned |
+| SK-13 | Marketplace / docs readiness | Planned |
+| SK-14 | Production hardening | Planned |
+| SK-15 | Release acceptance | Planned |
+
+Phases after SK-00 are design intent only until implemented.

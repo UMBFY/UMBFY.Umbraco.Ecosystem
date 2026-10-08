@@ -1,0 +1,16 @@
+namespace UMBFY.Umbraco.StarterKit.Core;
+
+/// <summary>
+/// Explicit schema version identifiers for Starter Kit configuration documents.
+/// </summary>
+public static class StarterKitSchemaVersions
+{
+    /// <summary>Design token document schema introduced in SK-00.</summary>
+    public const string DesignTokens = "umbfy.starterkit.design-tokens/1";
+
+    /// <summary>Theme configuration document schema introduced in SK-00.</summary>
+    public const string ThemeConfiguration = "umbfy.starterkit.theme-configuration/1";
+
+    /// <summary>Package installation manifest schema introduced in SK-00.</summary>
+    public const string InstallationManifest = "umbfy.starterkit.installation/1";
+}

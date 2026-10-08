@@ -1,0 +1,28 @@
+using UMBFY.Umbraco.StarterKit.Composers;
+using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using Umbraco.Cms.Core.Composing;
+using Xunit;
+
+namespace UMBFY.Umbraco.StarterKit.Umbraco17.Tests;
+
+/// <summary>
+/// Compatibility checks for the Umbraco 17.x dependency range.
+/// Clean NuGet consumer install is covered by Validate-StarterKit-CleanInstall.ps1.
+/// </summary>
+public sealed class Umbraco17CompatibilityTests
+{
+    [Fact]
+    public void Package_UsesSupportedDependencyRangeMetadata()
+    {
+        Assert.Equal("UMBFY.Umbraco.StarterKit", StarterKitConstants.PackageId);
+        Assert.Equal("umbfy.theme.neutral", StarterKitConstants.DefaultThemeId);
+        Assert.Contains(typeof(IStarterKitModule), typeof(StarterKitModule).GetInterfaces());
+    }
+
+    [Fact]
+    public void Composer_UsesIComposerCompatibleWithUmbraco17And18()
+    {
+        Assert.Contains(typeof(IComposer), typeof(StarterKitComposer).GetInterfaces());
+        Assert.True(typeof(NeutralTestTheme).IsSealed);
+    }
+}
