@@ -108,9 +108,19 @@ Deployments poll while status is Running; closing the browser **stops polling on
 
 ## Live proof
 
-`RunDashboardProofAsync` proves dashboard aggregation, setup persistence, route upsert, credential rotate without secret leakage on GET, and bootstrap preview readiness on disposable fixtures.
+`RunDashboardProofAsync` proves dashboard aggregation, setup persistence, route upsert, credential rotate without secret leakage on GET, and bootstrap **preview + plan** on a synthetic empty target.
 
-Success detail: `LIVE DASHBOARD: PASS`.
+Same-host reality: after ENV-09/10/11 the local Umbraco DB already has managed schema, so the proof cannot execute a full live bootstrap without Create collisions. Instead it:
+
+1. Registers disposable target `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0d01` ("ENV12 Bootstrap Target")
+2. Saves an empty Completed snapshot for that env id
+3. Captures the seeded local environment as source (latest)
+4. Asserts `PreviewAsync` → `ReadyForReview` / `isBootstrapCandidate`
+5. Asserts `GenerateBootstrapPlanAsync` yields Create steps
+
+Full dual-host bootstrap execute remains Scenario C when Host B is a fresh Clean starter.
+
+Success detail: `LIVE DASHBOARD: PASS (bootstrap=preview+plan on synthetic empty target; no same-host execute)`.
 
 Validate script banner: **ENV-12 RESULT**.
 

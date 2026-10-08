@@ -30,6 +30,8 @@ Auth follows the shared `authHeaders` / `baseUrl` pattern used by ENV-09+ client
 
 Honest scope: bootstrap uses comparison + ENV-09 `MutationSupportMatrix` without requiring uSync. It does **not** sync content/media, and Composition/Domain remain unsupported for standalone mutation.
 
+Same-host live proof uses a synthetic empty target snapshot (preview + plan only). Full bootstrap execute against a second empty Umbraco host is dual-host Scenario C.
+
 ## Tests
 
 Client: `manifests.test.ts` aliases/weights; API module tests for dashboard/setup/deployments list. Run `npm test`, `npm run lint`, `npm run build` in `Client/`.

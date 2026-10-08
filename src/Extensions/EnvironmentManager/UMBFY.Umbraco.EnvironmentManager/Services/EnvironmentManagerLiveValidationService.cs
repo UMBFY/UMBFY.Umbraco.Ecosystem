@@ -107,6 +107,12 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private static readonly Guid PlanningSourceEnvironmentId = Guid.Parse("77777777-7777-4777-8777-777777777707");
     private static readonly Guid DashboardSourceEnvironmentId = Guid.Parse("a2222222-2222-4222-8222-222222222212");
     private static readonly Guid DashboardTargetEnvironmentId = Guid.Parse("b3333333-3333-4333-8333-333333333312");
+    /// <summary>
+    /// Disposable synthetic bootstrap target for ENV-12 same-host proof.
+    /// Holds an empty Completed snapshot only — not a second Umbraco DB.
+    /// Full dual-host bootstrap execute remains Scenario C when Host B is fresh.
+    /// </summary>
+    private static readonly Guid BootstrapTargetEnvironmentId = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0d01");
 
     public EnvironmentManagerLiveValidationService(
         IOptions<EnvironmentManagerOptions> options,
@@ -2934,39 +2940,74 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         bool noSecretInGet = !listedJson.Contains(rotated.PlaintextSecret, StringComparison.Ordinal)
                              && listed.All(m => !string.Equals(m.CredentialReference, rotated.PlaintextSecret, StringComparison.Ordinal));
 
-        // Bootstrap: capture source (seeded) + empty target snapshot via local capture for both registered ids.
-        // Target fixture has no schema collectors tied to its id — capture local schema into each env id via CaptureAsync.
-        EnvironmentSnapshot sourceSnap = await _snapshots.CaptureAsync(DashboardSourceEnvironmentId, actor, cancellationToken)
+        // Bootstrap preview/plan on same-host: cannot have a truly empty Umbraco DB while source is seeded.
+        // Use local (seeded) as source + a disposable env id with a synthetic empty Completed snapshot as target.
+        // Preview/plan only — do not execute bootstrap against live Umbraco (Creates would collide with existing schema).
+        // Full dual-host bootstrap execute is Scenario C when Host B is a fresh Clean starter.
+        await UpsertDashboardFixtureAsync(
+                BootstrapTargetEnvironmentId,
+                "ENV12 Bootstrap Target",
+                EnvironmentType.Staging,
+                "env-12-bootstrap-target",
+                actor,
+                cancellationToken)
             .ConfigureAwait(false);
-        // Persist an empty completed snapshot for target to simulate near-empty managed schema.
-        var emptyTarget = new EnvironmentSnapshot(
+        await _routes
+            .UpsertRouteAsync(localId, BootstrapTargetEnvironmentId, isEnabled: true, actor, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Empty target latest FIRST, then capture local LAST so GetLatestSuccessful(source)=seeded local.
+        EnvironmentSnapshot emptyTarget = new(
             Guid.NewGuid(),
-            DashboardTargetEnvironmentId,
+            BootstrapTargetEnvironmentId,
             DateTimeOffset.UtcNow,
-            sourceSnap.SchemaVersion,
+            SnapshotSchemaVersion.CurrentLabel,
             Array.Empty<SnapshotItem>(),
             SnapshotCaptureStatus.Completed,
-            remoteEnvironmentIdentity: "env-12-target",
-            umbracoVersion: sourceSnap.UmbracoVersion,
-            packageVersion: sourceSnap.PackageVersion);
-        await _snapshotStore.SaveAsync(emptyTarget, cancellationToken).ConfigureAwait(false);
+            remoteEnvironmentIdentity: "env-12-bootstrap-target",
+            umbracoVersion: _umbracoVersion.Version.ToString(3),
+            packageVersion: _module.Version);
+        emptyTarget = await _snapshotStore.SaveAsync(emptyTarget, cancellationToken).ConfigureAwait(false);
+
+        EnvironmentSnapshot sourceSnap = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!sourceSnap.IsSuccessful || sourceSnap.Items.Count == 0)
+        {
+            return FailedDashboard(
+                $"Bootstrap source capture failed: {sourceSnap.ErrorCode} {sourceSnap.ErrorMessage} items={sourceSnap.Items.Count}");
+        }
 
         var swBoot = Stopwatch.StartNew();
         Domain.Bootstrap.BootstrapPreview preview = await _bootstrap
-            .PreviewAsync(DashboardSourceEnvironmentId, DashboardTargetEnvironmentId, actor, cancellationToken)
+            .PreviewAsync(localId, BootstrapTargetEnvironmentId, actor, cancellationToken)
             .ConfigureAwait(false);
+
+        PromotionPlan? bootstrapPlan = null;
+        string? planError = null;
+        try
+        {
+            bootstrapPlan = await _bootstrap
+                .GenerateBootstrapPlanAsync(localId, BootstrapTargetEnvironmentId, actor, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            planError = ex.Message;
+        }
+
         swBoot.Stop();
-        bool bootstrapOk = preview.SourceEnvironmentId == DashboardSourceEnvironmentId
-                           && preview.TargetEnvironmentId == DashboardTargetEnvironmentId
+        bool planHasCreates = bootstrapPlan is not null
+                              && bootstrapPlan.Steps.Any(s => s.Operation == PlanOperation.Create);
+        bool bootstrapOk = preview.SourceEnvironmentId == localId
+                           && preview.TargetEnvironmentId == BootstrapTargetEnvironmentId
+                           && preview.IsBootstrapCandidate
+                           && preview.Readiness == Domain.Bootstrap.BootstrapReadiness.ReadyForReview
                            && preview.TargetManagedItemCount <= EnvironmentManagerConstants.BootstrapNearZeroManagedItemThreshold
-                           && (preview.IsBootstrapCandidate
-                               || preview.Readiness == Domain.Bootstrap.BootstrapReadiness.ReadyForReview
-                               || preview.Readiness == Domain.Bootstrap.BootstrapReadiness.Blocked);
+                           && planHasCreates;
 
         bool succeeded = dashboardOk && setupOk && routeOk && rotateOk && noSecretInGet && bootstrapOk;
         string detail = succeeded
-            ? "LIVE DASHBOARD: PASS"
-            : $"LIVE DASHBOARD: FAIL dashboard={dashboardOk} setup={setupOk} route={routeOk} rotate={rotateOk} noSecret={noSecretInGet} bootstrap={bootstrapOk} readiness={preview.Readiness}";
+            ? "LIVE DASHBOARD: PASS (bootstrap=preview+plan on synthetic empty target; no same-host execute)"
+            : $"LIVE DASHBOARD: FAIL dashboard={dashboardOk} setup={setupOk} route={routeOk} rotate={rotateOk} noSecret={noSecretInGet} bootstrap={bootstrapOk} readiness={preview.Readiness} candidate={preview.IsBootstrapCandidate} targetManaged={preview.TargetManagedItemCount} sourceManaged={preview.SourceManagedItemCount} planCreates={planHasCreates} planSteps={bootstrapPlan?.Steps.Count ?? 0} planError={planError}";
 
         return new LiveDashboardProofResult(
             succeeded,
