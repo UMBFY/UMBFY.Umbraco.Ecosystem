@@ -145,6 +145,52 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                         `}
                   </section>
 
+                  ${data.cluster
+                    ? html`
+                        <section class="cluster" data-testid="cluster-summary">
+                          <h2>Cluster</h2>
+                          <p class="muted">
+                            ${data.cluster.logicalEnvironmentIdentity} · ${data.cluster.clusterMode} ·
+                            ${data.cluster.hostingProvider} · readiness ${data.cluster.promotionReadiness}
+                          </p>
+                          <span class="stat-meta"
+                            >Nodes ${data.cluster.nodeCount} · Healthy ${data.cluster.healthyNodes} · Unhealthy
+                            ${data.cluster.unhealthyNodes} · Convergence ${data.cluster.convergence} · Topology
+                            ${data.cluster.topologyConfidence}</span
+                          >
+                          ${data.cluster.activeCoordinatorNodeIdentity
+                            ? html`<span class="stat-meta"
+                                >Coordinator ${data.cluster.activeCoordinatorNodeIdentity}
+                                ${data.cluster.activeFenceToken != null
+                                  ? html` · fence ${data.cluster.activeFenceToken}`
+                                  : nothing}</span
+                              >`
+                            : nothing}
+                          ${data.cluster.warnings.length
+                            ? html`<p class="warn">${data.cluster.warnings.join(" · ")}</p>`
+                            : nothing}
+                          ${data.cluster.nodes.length
+                            ? html`
+                                <ul>
+                                  ${repeat(
+                                    data.cluster.nodes,
+                                    (n) => n.nodeIdentity,
+                                    (n) => html`
+                                      <li>
+                                        <strong>${n.nodeIdentity.slice(0, 12)}</strong>
+                                        <span class="meta">${n.role}</span>
+                                        <span class="meta">${n.healthStatus}</span>
+                                        <span class="meta">${n.packageVersion ?? "—"}</span>
+                                      </li>
+                                    `,
+                                  )}
+                                </ul>
+                              `
+                            : html`<p class="muted">No cluster nodes observed yet.</p>`}
+                        </section>
+                      `
+                    : nothing}
+
                   <div class="cta-links">
                     <uui-button
                       look="secondary"

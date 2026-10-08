@@ -27,8 +27,81 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerDeploymentTables>("environment-manager-controlled-promotion-v10")
             .To<CreateEnvironmentManagerVerificationTables>("environment-manager-verification-v11")
             .To<CreateEnvironmentManagerRecoveryTables>("environment-manager-recovery-v12")
-            .To<CreateEnvironmentManagerDashboardTables>("environment-manager-dashboard-v13");
+            .To<CreateEnvironmentManagerDashboardTables>("environment-manager-dashboard-v13")
+            .To<CreateEnvironmentManagerClusterTables>("environment-manager-cluster-v14");
     }
+}
+
+/// <summary>ENV-13: cluster node heartbeats + fencing columns on deployment locks.</summary>
+public sealed class CreateEnvironmentManagerClusterTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerClusterTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.ClusterNodesTableName))
+        {
+            Create.Table<ClusterNodeDto>().Do();
+        }
+
+        string locks = EnvironmentManagerConstants.DeploymentLocksTableName;
+        AddIntegerColumn(locks, "fencingToken", defaultValue: 1, nullable: false);
+        AddStringColumn(locks, "coordinatorNodeIdentity", 128, nullable: true);
+        AddDateColumn(locks, "lastRenewedUtc", nullable: true);
+
+        return Task.CompletedTask;
+    }
+
+    private void AddIntegerColumn(string table, string column, int? defaultValue, bool nullable)
+    {
+        if (!TableExists(table) || ColumnExists(table, column))
+        {
+            return;
+        }
+
+        bool sqlite = Database.DatabaseType == DatabaseType.SQLite;
+        string type = sqlite ? "INTEGER" : "BIGINT";
+        string nullSql = nullable ? "NULL" : "NOT NULL";
+        string defaultSql = defaultValue is null ? string.Empty : $" DEFAULT {defaultValue.Value}";
+        string add = sqlite ? "ADD COLUMN" : "ADD";
+        Database.Execute($"ALTER TABLE {Quote(table)} {add} {Quote(column)} {type} {nullSql}{defaultSql}");
+    }
+
+    private void AddStringColumn(string table, string column, int length, bool nullable)
+    {
+        if (!TableExists(table) || ColumnExists(table, column))
+        {
+            return;
+        }
+
+        bool sqlite = Database.DatabaseType == DatabaseType.SQLite;
+        string type = sqlite ? "TEXT" : $"NVARCHAR({length})";
+        string nullSql = nullable ? "NULL" : "NOT NULL";
+        string add = sqlite ? "ADD COLUMN" : "ADD";
+        Database.Execute($"ALTER TABLE {Quote(table)} {add} {Quote(column)} {type} {nullSql}");
+    }
+
+    private void AddDateColumn(string table, string column, bool nullable)
+    {
+        if (!TableExists(table) || ColumnExists(table, column))
+        {
+            return;
+        }
+
+        bool sqlite = Database.DatabaseType == DatabaseType.SQLite;
+        string type = sqlite ? "TEXT" : "DATETIME";
+        string nullSql = nullable ? "NULL" : "NOT NULL";
+        string add = sqlite ? "ADD COLUMN" : "ADD";
+        Database.Execute($"ALTER TABLE {Quote(table)} {add} {Quote(column)} {type} {nullSql}");
+    }
+
+    private string Quote(string identifier) =>
+        Database.DatabaseType == DatabaseType.SQLite
+            ? $"\"{identifier}\""
+            : $"[{identifier}]";
 }
 
 /// <summary>ENV-12: promotion routes, credential audits, and setup progress.</summary>

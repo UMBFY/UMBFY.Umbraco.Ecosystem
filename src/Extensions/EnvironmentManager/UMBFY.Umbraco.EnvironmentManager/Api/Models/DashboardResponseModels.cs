@@ -8,6 +8,36 @@ public sealed class DashboardSummaryResponseModel
     public required DashboardDriftResponseModel Drift { get; init; }
     public required DashboardActivityResponseModel[] RecentActivity { get; init; }
     public required bool SetupIncomplete { get; init; }
+    public DashboardClusterResponseModel? Cluster { get; init; }
+}
+
+public sealed class DashboardClusterResponseModel
+{
+    public required string LogicalEnvironmentIdentity { get; init; }
+    public required string ClusterMode { get; init; }
+    public required string TopologyConfidence { get; init; }
+    public required string HostingProvider { get; init; }
+    public required int NodeCount { get; init; }
+    public required int HealthyNodes { get; init; }
+    public required int UnhealthyNodes { get; init; }
+    public required string PromotionReadiness { get; init; }
+    public required string Convergence { get; init; }
+    public string? SchedulingPublisherNodeIdentity { get; init; }
+    public string? ActiveCoordinatorNodeIdentity { get; init; }
+    public long? ActiveFenceToken { get; init; }
+    public required DashboardClusterNodeResponseModel[] Nodes { get; init; }
+    public required string[] Warnings { get; init; }
+}
+
+public sealed class DashboardClusterNodeResponseModel
+{
+    public required string NodeIdentity { get; init; }
+    public required string Role { get; init; }
+    public required string HealthStatus { get; init; }
+    public string? UmbracoVersion { get; init; }
+    public string? PackageVersion { get; init; }
+    public required DateTimeOffset LastHeartbeatUtc { get; init; }
+    public required string ObservationKind { get; init; }
 }
 
 public sealed class DashboardEnvironmentsResponseModel

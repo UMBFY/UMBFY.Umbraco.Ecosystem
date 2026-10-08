@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Hosting;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Configuration;
 
@@ -20,6 +21,16 @@ public sealed class EnvironmentManagerOptions
     public string LocalEnvironmentType { get; set; } = "Local";
 
     /// <summary>
+    /// Optional stable instance identifier for this application node (distinct from <see cref="LocalIdentity"/>).
+    /// When unset, machine/container environment variables or a process-scoped value is used.
+    /// </summary>
+    [MaxLength(128)]
+    public string? NodeInstanceIdentity { get; set; }
+
+    /// <summary>Descriptive hosting classification — not authorization.</summary>
+    public HostingProvider HostingProvider { get; set; } = HostingProvider.Unknown;
+
+    /// <summary>
     /// Incoming API key accepted by the read-only remote protocol API.
     /// Supply via configuration / user-secrets / environment variables — never store in package tables as plaintext.
     /// </summary>
@@ -27,6 +38,12 @@ public sealed class EnvironmentManagerOptions
 
     /// <summary>When true, localhost HTTP endpoints are permitted for development only.</summary>
     public bool AllowHttpForLocalhost { get; set; } = true;
+
+    /// <summary>
+    /// When true, administrators may register private-network HTTP(S) targets (10/8, 172.16/12, 192.168/16, ULA).
+    /// Default false — fail closed against SSRF to private ranges unless explicitly enabled.
+    /// </summary>
+    public bool AllowPrivateNetworkEndpoints { get; set; }
 
     /// <summary>Outbound connection timeout in seconds (bounded).</summary>
     [Range(1, 60)]
@@ -41,6 +58,11 @@ public sealed class EnvironmentManagerOptions
     /// </summary>
     [Range(0, 1000)]
     public int SnapshotRetentionCount { get; set; } = EnvironmentManagerConstants.DefaultSnapshotRetentionCount;
+
+    /// <summary>
+    /// When true (default), multi-node environments with only Partial topology confidence block promotion.
+    /// </summary>
+    public bool RequireConfirmedClusterTopologyForMutation { get; set; } = true;
 
     /// <summary>
     /// Disposable live-validation fixture controls. Disabled by default.

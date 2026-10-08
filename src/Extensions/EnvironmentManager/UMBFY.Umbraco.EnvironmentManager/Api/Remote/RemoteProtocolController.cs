@@ -27,6 +27,8 @@ public sealed class RemoteProtocolController : ControllerBase
     private readonly IDeploymentStore _deployments;
     private readonly ICredentialAdministrationService _credentials;
     private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IEnvironmentClusterProvider? _cluster;
+    private readonly ILocalNodeIdentity? _localNode;
 
     public RemoteProtocolController(
         LocalEnvironmentHealthService local,
@@ -34,7 +36,9 @@ public sealed class RemoteProtocolController : ControllerBase
         ISchemaMutationAdapter mutations,
         IDeploymentStore deployments,
         ICredentialAdministrationService credentials,
-        IOptions<EnvironmentManagerOptions> options)
+        IOptions<EnvironmentManagerOptions> options,
+        IEnvironmentClusterProvider? cluster = null,
+        ILocalNodeIdentity? localNode = null)
     {
         _local = local;
         _snapshots = snapshots;
@@ -42,6 +46,8 @@ public sealed class RemoteProtocolController : ControllerBase
         _deployments = deployments;
         _credentials = credentials;
         _options = options;
+        _cluster = cluster;
+        _localNode = localNode;
     }
 
     [HttpGet("identity")]
@@ -110,6 +116,56 @@ public sealed class RemoteProtocolController : ControllerBase
         {
             ProtocolVersion = Domain.Connection.ProtocolVersion.Current,
             Capabilities = EnvironmentCapabilityCatalog.LocalCapabilityNames.ToArray(),
+        });
+    }
+
+    /// <summary>
+    /// ENV-13: returns this node's identity metadata (not the logical environment identity alone).
+    /// Does not expose sensitive infrastructure details.
+    /// </summary>
+    [HttpGet("node")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetNode(CancellationToken cancellationToken = default)
+    {
+        if (!await IsRemoteAuthorizedAsync().ConfigureAwait(false))
+        {
+            return Unauthorized();
+        }
+
+        RemoteIdentityPayload identity = _local.GetIdentity();
+        if (_cluster is not null)
+        {
+            Domain.Cluster.ClusterTopologyResult topology = await _cluster
+                .DiscoverAsync(cancellationToken)
+                .ConfigureAwait(false);
+            Domain.Cluster.EnvironmentNode? self = topology.Nodes.FirstOrDefault(n =>
+                _localNode is null
+                || string.Equals(n.NodeIdentity, _localNode.NodeIdentity, StringComparison.Ordinal));
+            return Ok(new
+            {
+                logicalEnvironmentIdentity = identity.Identity,
+                nodeIdentity = self?.NodeIdentity ?? _localNode?.NodeIdentity,
+                role = self?.Role.ToString() ?? "Unknown",
+                healthStatus = self?.HealthStatus.ToString() ?? "Unknown",
+                umbracoVersion = identity.UmbracoVersion,
+                packageVersion = identity.PackageVersion,
+                lastHeartbeatUtc = self?.LastHeartbeatUtc,
+                clusterMode = topology.ClusterMode.ToString(),
+                topologyConfidence = topology.Confidence.ToString(),
+            });
+        }
+
+        return Ok(new
+        {
+            logicalEnvironmentIdentity = identity.Identity,
+            nodeIdentity = _localNode?.NodeIdentity,
+            role = "Unknown",
+            healthStatus = "Unknown",
+            umbracoVersion = identity.UmbracoVersion,
+            packageVersion = identity.PackageVersion,
+            clusterMode = "Unknown",
+            topologyConfidence = "TopologyUnknown",
         });
     }
 

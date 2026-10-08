@@ -516,8 +516,9 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
             now,
             now.Add(_policy.LockLease),
             plan.TargetRemoteIdentity);
-        bool locked = await _deploymentStore.TryAcquireLockAsync(lockModel, cancellationToken).ConfigureAwait(false);
-        if (!locked)
+        DeploymentLock? acquired = await _deploymentStore.TryAcquireLockAsync(lockModel, cancellationToken)
+            .ConfigureAwait(false);
+        if (acquired is null)
         {
             RecoveryExecution lockedFail = draft.With(
                 status: RecoveryExecutionStatus.Failed,
@@ -591,6 +592,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
                     actor,
                     RecoveryFailureCode.PlanStale,
                     "PlanStale: observed state drifted since plan creation.",
+                    acquired.FencingToken,
                     cancellationToken).ConfigureAwait(false);
                 return staleFail;
             }
@@ -606,6 +608,26 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
             foreach (RecoveryPlanStep planStep in plan.Steps.OrderBy(s => s.Sequence))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                bool fenceValid = await _deploymentStore
+                    .ValidateFenceAsync(plan.TargetEnvironmentId, draft.Id, acquired.FencingToken, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!fenceValid)
+                {
+                    terminalFailure = RecoveryFailureCode.TargetLocked;
+                    terminalMessage = "FencedOut: coordinator no longer owns the execution lock.";
+                    MarkRemainingSkipped(stepStates, 0);
+                    break;
+                }
+
+                _ = await _deploymentStore.TryRenewLockAsync(
+                        plan.TargetEnvironmentId,
+                        draft.Id,
+                        acquired.FencingToken,
+                        DateTimeOffset.UtcNow.Add(_policy.LockLease),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
                 RecoveryExecutionStep depStep = stepStates.First(s => s.PlanStepId == planStep.Id);
                 DateTimeOffset stepStart = DateTimeOffset.UtcNow;
                 depStep = depStep.With(status: RecoveryStepStatus.Validating, startedUtc: stepStart);
@@ -914,7 +936,8 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         RecoveryExecution? savedFinal = await _executionStore
             .TryUpdateAsync(finished, running.ConcurrencyToken, cancellationToken)
             .ConfigureAwait(false);
-        await _deploymentStore.ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, cancellationToken)
+        await _deploymentStore.ReleaseLockAsync(
+                plan.TargetEnvironmentId, running.Id, acquired?.FencingToken, cancellationToken)
             .ConfigureAwait(false);
         return savedFinal ?? finished;
     }
@@ -954,6 +977,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         string actor,
         RecoveryFailureCode code,
         string message,
+        long? fencingToken,
         CancellationToken cancellationToken)
     {
         RecoveryExecution failed = running.With(
@@ -983,7 +1007,8 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         RecoveryExecution? saved = await _executionStore
             .TryUpdateAsync(failed, running.ConcurrencyToken, cancellationToken)
             .ConfigureAwait(false);
-        await _deploymentStore.ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, cancellationToken)
+        await _deploymentStore.ReleaseLockAsync(
+                plan.TargetEnvironmentId, running.Id, fencingToken, cancellationToken)
             .ConfigureAwait(false);
         return saved ?? failed;
     }

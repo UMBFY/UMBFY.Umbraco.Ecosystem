@@ -11,7 +11,8 @@ public sealed class DashboardSummary
         DashboardApprovalSummary approvals,
         DashboardDriftSummary drift,
         IReadOnlyList<DashboardActivityItem> recentActivity,
-        bool setupIncomplete)
+        bool setupIncomplete,
+        DashboardClusterSummary? cluster = null)
     {
         Environments = environments;
         Deployments = deployments;
@@ -19,6 +20,7 @@ public sealed class DashboardSummary
         Drift = drift;
         RecentActivity = (recentActivity ?? Array.Empty<DashboardActivityItem>()).ToArray();
         SetupIncomplete = setupIncomplete;
+        Cluster = cluster;
     }
 
     public DashboardEnvironmentSummary Environments { get; }
@@ -27,6 +29,88 @@ public sealed class DashboardSummary
     public DashboardDriftSummary Drift { get; }
     public IReadOnlyList<DashboardActivityItem> RecentActivity { get; }
     public bool SetupIncomplete { get; }
+
+    /// <summary>ENV-13 local cluster observation — null when discovery is unavailable.</summary>
+    public DashboardClusterSummary? Cluster { get; }
+}
+
+public sealed class DashboardClusterSummary
+{
+    public DashboardClusterSummary(
+        string logicalEnvironmentIdentity,
+        string clusterMode,
+        string topologyConfidence,
+        string hostingProvider,
+        int nodeCount,
+        int healthyNodes,
+        int unhealthyNodes,
+        string promotionReadiness,
+        string convergence,
+        string? schedulingPublisherNodeIdentity,
+        string? activeCoordinatorNodeIdentity,
+        long? activeFenceToken,
+        IReadOnlyList<DashboardClusterNodeItem> nodes,
+        IReadOnlyList<string> warnings)
+    {
+        LogicalEnvironmentIdentity = logicalEnvironmentIdentity ?? string.Empty;
+        ClusterMode = clusterMode ?? string.Empty;
+        TopologyConfidence = topologyConfidence ?? string.Empty;
+        HostingProvider = hostingProvider ?? string.Empty;
+        NodeCount = nodeCount;
+        HealthyNodes = healthyNodes;
+        UnhealthyNodes = unhealthyNodes;
+        PromotionReadiness = promotionReadiness ?? string.Empty;
+        Convergence = convergence ?? string.Empty;
+        SchedulingPublisherNodeIdentity = schedulingPublisherNodeIdentity;
+        ActiveCoordinatorNodeIdentity = activeCoordinatorNodeIdentity;
+        ActiveFenceToken = activeFenceToken;
+        Nodes = (nodes ?? Array.Empty<DashboardClusterNodeItem>()).ToArray();
+        Warnings = (warnings ?? Array.Empty<string>()).ToArray();
+    }
+
+    public string LogicalEnvironmentIdentity { get; }
+    public string ClusterMode { get; }
+    public string TopologyConfidence { get; }
+    public string HostingProvider { get; }
+    public int NodeCount { get; }
+    public int HealthyNodes { get; }
+    public int UnhealthyNodes { get; }
+    public string PromotionReadiness { get; }
+    public string Convergence { get; }
+    public string? SchedulingPublisherNodeIdentity { get; }
+    public string? ActiveCoordinatorNodeIdentity { get; }
+    public long? ActiveFenceToken { get; }
+    public IReadOnlyList<DashboardClusterNodeItem> Nodes { get; }
+    public IReadOnlyList<string> Warnings { get; }
+}
+
+public sealed class DashboardClusterNodeItem
+{
+    public DashboardClusterNodeItem(
+        string nodeIdentity,
+        string role,
+        string healthStatus,
+        string? umbracoVersion,
+        string? packageVersion,
+        DateTimeOffset lastHeartbeatUtc,
+        string observationKind)
+    {
+        NodeIdentity = nodeIdentity ?? string.Empty;
+        Role = role ?? string.Empty;
+        HealthStatus = healthStatus ?? string.Empty;
+        UmbracoVersion = umbracoVersion;
+        PackageVersion = packageVersion;
+        LastHeartbeatUtc = lastHeartbeatUtc;
+        ObservationKind = observationKind ?? string.Empty;
+    }
+
+    public string NodeIdentity { get; }
+    public string Role { get; }
+    public string HealthStatus { get; }
+    public string? UmbracoVersion { get; }
+    public string? PackageVersion { get; }
+    public DateTimeOffset LastHeartbeatUtc { get; }
+    public string ObservationKind { get; }
 }
 
 public sealed class DashboardEnvironmentSummary
