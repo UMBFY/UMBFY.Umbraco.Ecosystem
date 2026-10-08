@@ -45,8 +45,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Shared is a required published NuGet dependency. Hub is optional and must not be a package dependency. -->
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
-    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
   </ItemGroup>
 
   <ItemGroup>

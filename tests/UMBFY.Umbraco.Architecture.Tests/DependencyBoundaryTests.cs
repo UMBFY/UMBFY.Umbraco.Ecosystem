@@ -103,7 +103,7 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
-    public void MediaOrder_MayReferenceSharedAndHub_Only()
+    public void MediaOrder_MayReferenceShared_Only()
     {
         AssertAllowedPackageReferences(
             typeof(MediaOrderConstants).Assembly,
@@ -111,7 +111,7 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
-    public void ContentGuard_MayReferenceSharedAndHub_Only()
+    public void ContentGuard_MayReferenceShared_Only()
     {
         AssertAllowedPackageReferences(
             typeof(ContentGuardConstants).Assembly,
@@ -119,7 +119,7 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
-    public void EnvironmentManager_MayReferenceSharedAndHub_Only()
+    public void EnvironmentManager_MayReferenceShared_Only()
     {
         AssertAllowedPackageReferences(
             typeof(EnvironmentManagerConstants).Assembly,
@@ -305,7 +305,7 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
-    public void Collaboration_MayReferenceSharedAndHub_Only()
+    public void Collaboration_MayReferenceShared_Only()
     {
         AssertAllowedPackageReferences(
             typeof(CollaborationConstants).Assembly,
@@ -342,7 +342,9 @@ public sealed class DependencyBoundaryTests
 
     private static void AssertAllowedPackageReferences(System.Reflection.Assembly assembly, string selfName)
     {
-        string[] allowed = ["UMBFY.Umbraco.Shared", "UMBFY.Umbraco.Hub"];
+        // Independently installable packages may reference Shared only.
+        // Hub is optional at the host and must not be a hard assembly dependency.
+        string[] allowed = ["UMBFY.Umbraco.Shared"];
         string[] referenced = assembly.GetReferencedAssemblies()
             .Select(name => name.Name!)
             .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal)
@@ -350,6 +352,7 @@ public sealed class DependencyBoundaryTests
             .ToArray();
 
         Assert.All(referenced, name => Assert.Contains(name, allowed));
+        Assert.DoesNotContain("UMBFY.Umbraco.Hub", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced.Where(n => n != selfName));

@@ -2,6 +2,17 @@
   "version": 2,
   "dependencies": {
     "net10.0": {
+      "Clean": {
+        "type": "Direct",
+        "requested": "[8.0.1, )",
+        "resolved": "8.0.1",
+        "contentHash": "KnPcESEM/CLUgJ7gcClQ87VQDvAiQbjy/lHyIOYpRwcIJ808+r3MLT/qWaapCDh+K1HOxeFzYBORh746+4Il+g==",
+        "dependencies": {
+          "Clean.Core": "8.0.1",
+          "Clean.Headless": "8.0.1",
+          "Umbraco.Cms.Web.Website": "18.0.1"
+        }
+      },
       "Microsoft.ICU.ICU4C.Runtime": {
         "type": "Direct",
         "requested": "[72.1.0.3, )",
@@ -296,6 +307,23 @@
         "type": "Transitive",
         "resolved": "2.6.2",
         "contentHash": "7oWOcvnntmMKNzDLsdxAYqApt+AjpRpP2CShjMfIa3umZ42UQMvH0tl1qAliYPNYO6vTdcGMqnRrCPmsfzTI1w=="
+      },
+      "Clean.Core": {
+        "type": "Transitive",
+        "resolved": "8.0.1",
+        "contentHash": "STktWlazhw/1pHkqMpdwgPVJzOjrVBSfvSkHG//iaFXykRxvqGjQvlmUap1V13OotDd5U/E6abhoSQyFxMck6g==",
+        "dependencies": {
+          "Umbraco.Cms.Web.Website": "18.0.1"
+        }
+      },
+      "Clean.Headless": {
+        "type": "Transitive",
+        "resolved": "8.0.1",
+        "contentHash": "xw/VgxxGl2dr15QJTma/c4SwrIRCMgatNxgw3/dBT9qH1rj2ZG8K8K8ZQsTS5d/nTVX9wqW7dbATrY6Nge4lDQ==",
+        "dependencies": {
+          "Umbraco.Cms.Api.Common": "18.0.1",
+          "Umbraco.Cms.Web.Website": "18.0.1"
+        }
       },
       "Dazinator.Extensions.FileProviders": {
         "type": "Transitive",
@@ -1318,15 +1346,6 @@
           "System.Security.Cryptography.ProtectedData": "9.0.4"
         }
       },
-      "System.IdentityModel.Tokens.Jwt": {
-        "type": "Transitive",
-        "resolved": "7.7.1",
-        "contentHash": "rQkO1YbAjLwnDJSMpRhRtrc6XwIcEOcUvoEcge+evurpzSZM3UNK+MZfD3sKyTlYsvknZ6eJjSBfnmXqwOsT9Q==",
-        "dependencies": {
-          "Microsoft.IdentityModel.JsonWebTokens": "7.7.1",
-          "Microsoft.IdentityModel.Tokens": "7.7.1"
-        }
-      },
       "System.Interactive.Async": {
         "type": "Transitive",
         "resolved": "7.0.1",
@@ -1850,7 +1869,6 @@
         "dependencies": {
           "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.8, )",
           "StackExchange.Redis": "[2.8.41, )",
-          "UMBFY.Umbraco.Hub": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -1860,7 +1878,6 @@
       "umbfy.umbraco.contentguard": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Hub": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
@@ -1875,6 +1892,16 @@
           "Umbraco.Cms.Core": "[18.1.1, )"
         }
       },
+      "umbfy.umbraco.environmentmanager": {
+        "type": "Project",
+        "dependencies": {
+          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
+        }
+      },
       "umbfy.umbraco.hub": {
         "type": "Project",
         "dependencies": {
@@ -1887,7 +1914,6 @@
       "umbfy.umbraco.mediaorder": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Hub": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -1955,6 +1981,16 @@
         "contentHash": "EgtQzlucry9V2Gces1K19Xi8Sz/8DfoZlGQEmL/hSM/SXO/ucDS5RPmLzcmT489ZNGFbj9CGhlpscPLOXtYWwA==",
         "dependencies": {
           "Pipelines.Sockets.Unofficial": "2.2.8"
+        }
+      },
+      "System.IdentityModel.Tokens.Jwt": {
+        "type": "CentralTransitive",
+        "requested": "[8.14.0, )",
+        "resolved": "8.14.0",
+        "contentHash": "EYGgN/S+HK7S6F3GaaPLFAfK0UzMrkXFyWCvXpQWFYmZln3dqtbyIO7VuTM/iIIPMzkelg8ZLlBPvMhxj6nOAA==",
+        "dependencies": {
+          "Microsoft.IdentityModel.JsonWebTokens": "8.14.0",
+          "Microsoft.IdentityModel.Tokens": "8.14.0"
         }
       }
     }

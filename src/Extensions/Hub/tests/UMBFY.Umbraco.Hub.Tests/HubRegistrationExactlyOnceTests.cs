@@ -7,7 +7,7 @@ using UMBFY.Umbraco.ContentGuard.HubRegistration;
 using UMBFY.Umbraco.EnvironmentManager;
 using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
 using UMBFY.Umbraco.Hub.Configuration;
-using UMBFY.Umbraco.Hub.DependencyInjection;
+using UMBFY.Umbraco.Shared.DependencyInjection;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.MediaOrder.HubRegistration;

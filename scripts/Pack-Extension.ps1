@@ -16,11 +16,14 @@ Set-StrictMode -Version Latest
 
 $repo = Get-RepoRoot
 $project = Get-ExtensionProject $Name
-$client = Get-ExtensionClient $Name
-$workspace = (Get-Content (Join-Path $client 'package.json') | ConvertFrom-Json).name
+$isShared = Test-IsSharedPackage $Name
 $tests = @(Get-ChildItem -Path (Get-ExtensionRoot $Name) -Recurse -Filter "UMBFY.Umbraco.$Name.Tests.csproj")
 
-Invoke-Native -FilePath 'npm' -ArgumentList @('run', 'build', '--workspace', $workspace) -WorkingDirectory $repo
+if (-not $isShared) {
+    $client = Get-ExtensionClient $Name
+    $workspace = (Get-Content (Join-Path $client 'package.json') | ConvertFrom-Json).name
+    Invoke-Native -FilePath 'npm' -ArgumentList @('run', 'build', '--workspace', $workspace) -WorkingDirectory $repo
+}
 
 $buildArgs = @('build', $project.FullName, '-c', 'Release')
 if ($SkipRestore) {
@@ -84,6 +87,16 @@ if ($Version) {
 }
 elseif ($nupkg.Name -notlike "$expectedPackageId.*.nupkg") {
     throw "Expected package id prefix '$expectedPackageId' but got '$($nupkg.Name)'."
+}
+
+# ProjectReferences pack as exact Shared versions; rewrite to the compatible public range.
+if (-not $isShared) {
+    $range = '[1.0.0,2.0.0)'
+    Invoke-Native -FilePath 'python3' -ArgumentList @(
+        (Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'),
+        $range,
+        $nupkg.FullName
+    ) -WorkingDirectory $repo
 }
 
 Write-Host "PACKAGE: $($nupkg.FullName)"

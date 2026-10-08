@@ -1,4 +1,10 @@
 <Project>
+  <PropertyGroup>
+    <!-- Compatible ranges for published UMBFY package dependencies. -->
+    <UmbfySharedPackageVersionRange Condition="'$(UmbfySharedPackageVersionRange)' == ''">[1.0.0,2.0.0)</UmbfySharedPackageVersionRange>
+    <UmbracoPackageVersionRange Condition="'$(UmbracoPackageVersionRange)' == ''">[17.0.0,19.0.0)</UmbracoPackageVersionRange>
+  </PropertyGroup>
+
   <ItemGroup Condition="'$(IsPackable)' == 'true'">
     <PackageReference Update="Umbraco.Cms.Core" VersionOverride="$(UmbracoPackageVersionRange)" />
     <PackageReference Update="Umbraco.Cms.Infrastructure" VersionOverride="$(UmbracoPackageVersionRange)" />
@@ -13,3 +19,4 @@
     </ItemGroup>
   </Target>
 </Project>
+

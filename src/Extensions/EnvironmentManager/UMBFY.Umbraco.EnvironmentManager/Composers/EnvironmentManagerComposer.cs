@@ -27,8 +27,8 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Recovery;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Verification;
 using UMBFY.Umbraco.EnvironmentManager.Mutations;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
-using UMBFY.Umbraco.Hub.DependencyInjection;
 using UMBFY.Umbraco.Shared.Configuration;
+using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 
