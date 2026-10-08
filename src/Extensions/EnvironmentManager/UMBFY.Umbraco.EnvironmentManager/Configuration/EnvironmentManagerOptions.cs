@@ -87,4 +87,11 @@ public sealed class LiveValidationOptions
     /// <summary>Property alias mutated between Snapshot B and C.</summary>
     [MaxLength(100)]
     public string MutatedPropertyAlias { get; set; } = "title";
+
+    /// <summary>
+    /// Optional path to an RS256 private PEM used only by live-validation licensing proofs.
+    /// Must never be set in production. Ignored unless <see cref="Enabled"/> is true.
+    /// </summary>
+    [MaxLength(1024)]
+    public string? TestLicensePrivateKeyPath { get; set; }
 }

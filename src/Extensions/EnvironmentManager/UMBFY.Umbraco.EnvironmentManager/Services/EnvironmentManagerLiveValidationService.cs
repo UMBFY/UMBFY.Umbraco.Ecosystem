@@ -18,9 +18,11 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Recovery;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Verification;
+using UMBFY.Umbraco.EnvironmentManager.Licensing;
 using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Shared;
+using UMBFY.Umbraco.Shared.Licensing.Entitlements;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration;
 using Umbraco.Cms.Core.Models;
@@ -37,7 +39,7 @@ namespace UMBFY.Umbraco.EnvironmentManager.Services;
 /// Seeds and mutates only the local Umbraco install via supported Umbraco services.
 /// Never mutates remote Environment Manager peers.
 /// </summary>
-public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManagerLiveValidationService
+public sealed partial class EnvironmentManagerLiveValidationService : IEnvironmentManagerLiveValidationService
 {
     internal static readonly Guid DocumentTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001");
     internal static readonly Guid ElementTypeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002");
@@ -107,6 +109,9 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly IClusterNodeStore? _clusterNodes;
     private readonly IEnvironmentClusterProvider? _cluster;
     private readonly ILocalNodeIdentity? _localNode;
+    private readonly IEnvironmentManagerLicenseService? _licenses;
+    private readonly IUmbfyEntitlementService? _entitlements;
+    private readonly ISignedLicenseValidator? _licenseValidator;
     private readonly ILogger<EnvironmentManagerLiveValidationService> _logger;
 
     private static readonly Guid PlanningSourceEnvironmentId = Guid.Parse("77777777-7777-4777-8777-777777777707");
@@ -163,7 +168,10 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         ILogger<EnvironmentManagerLiveValidationService> logger,
         IClusterNodeStore? clusterNodes = null,
         IEnvironmentClusterProvider? cluster = null,
-        ILocalNodeIdentity? localNode = null)
+        ILocalNodeIdentity? localNode = null,
+        IEnvironmentManagerLicenseService? licenses = null,
+        IUmbfyEntitlementService? entitlements = null,
+        ISignedLicenseValidator? licenseValidator = null)
     {
         _options = Ensure.NotNull(options, nameof(options));
         _runtimeState = Ensure.NotNull(runtimeState, nameof(runtimeState));
@@ -209,6 +217,9 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _clusterNodes = clusterNodes;
         _cluster = cluster;
         _localNode = localNode;
+        _licenses = licenses;
+        _entitlements = entitlements;
+        _licenseValidator = licenseValidator;
     }
 
     public Task<LiveValidationRuntimeStatus> GetRuntimeStatusAsync(CancellationToken cancellationToken = default)

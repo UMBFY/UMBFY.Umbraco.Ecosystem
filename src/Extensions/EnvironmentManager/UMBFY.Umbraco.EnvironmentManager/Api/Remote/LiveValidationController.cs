@@ -500,6 +500,88 @@ public sealed class LiveValidationController : ControllerBase
         return Ok(await _validation.RunClusterProofAsync(cancellationToken).ConfigureAwait(false));
     }
 
+    [HttpPost("proof/licensing")]
+    [ProducesResponseType(typeof(LiveLicensingProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunLicensingProof(
+        [FromBody] LiveLicensingProofRequestModel? request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation
+            .RunLicensingProofAsync(request?.SignedEnvelopeJson, cancellationToken)
+            .ConfigureAwait(false));
+    }
+
+    [HttpPost("proof/mutation-coverage")]
+    [ProducesResponseType(typeof(LiveMutationCoverageProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunMutationCoverageProof(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.RunMutationCoverageProofAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    [HttpPost("proof/bootstrap-execute")]
+    [ProducesResponseType(typeof(LiveBootstrapExecuteProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunBootstrapExecuteProof(
+        [FromBody] LiveRemoteProofRequestModel request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        if (request is null
+            || string.IsNullOrWhiteSpace(request.RemoteEndpoint)
+            || string.IsNullOrWhiteSpace(request.RemoteApiKey)
+            || string.IsNullOrWhiteSpace(request.ExpectedRemoteIdentity))
+        {
+            return BadRequest(new { error = "RemoteEndpoint, RemoteApiKey, and ExpectedRemoteIdentity are required." });
+        }
+
+        if (!Uri.TryCreate(request.RemoteEndpoint, UriKind.Absolute, out Uri? remoteUri))
+        {
+            return BadRequest(new { error = "RemoteEndpoint must be an absolute URI." });
+        }
+
+        return Ok(await _validation
+            .RunBootstrapExecuteProofAsync(
+                remoteUri,
+                request.RemoteApiKey,
+                request.ExpectedRemoteIdentity,
+                cancellationToken)
+            .ConfigureAwait(false));
+    }
+
     [HttpGet("safety")]
     [ProducesResponseType(typeof(LiveSafetyStatusModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -582,6 +664,11 @@ public sealed class LiveRemoteProofRequestModel
     public string? RemoteApiKey { get; set; }
 
     public string? ExpectedRemoteIdentity { get; set; }
+}
+
+public sealed class LiveLicensingProofRequestModel
+{
+    public string? SignedEnvelopeJson { get; set; }
 }
 
 public sealed class LiveComparisonExtrasRequestModel
