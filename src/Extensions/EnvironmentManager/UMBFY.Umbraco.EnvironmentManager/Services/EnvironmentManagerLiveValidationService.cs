@@ -3379,7 +3379,9 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                              && idemFirst.Status == RecoveryExecutionStatus.Restored
                              && string.Equals(idemFirst.ExecutionFingerprint, idemSecond.ExecutionFingerprint, StringComparison.Ordinal);
 
-        // --- I. Partial recovery failure: RemoveCreated then RestoreDeleted fails CreatePrecondition ---
+        // --- I. Partial recovery failure ---
+        // Recovery plans run Restore* before RemoveCreated. Force RestoreDeleted to succeed, then make
+        // RemoveCreated fail (TargetPresent) by deleting the created DataType before execute → PartiallyRestored.
         Guid partialFailDt = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b51");
         Guid partialFailTpl = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b52");
         const string partialFailTplAlias = "env11PartialFailTpl";
@@ -3436,17 +3438,21 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                     .CreatePlanAsync(pfAssessment.Id, recoverer, cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
                 await ApproveRecoveryPlanAsync(pfRecoveryPlan, recoverer, approver, cancellationToken).ConfigureAwait(false);
-                // Recreate template so RestoreDeleted Create precondition fails after RemoveCreated succeeds.
-                ITemplate? goneTpl = await _templates.GetAsync(partialFailTpl).ConfigureAwait(false);
-                if (goneTpl is null)
+
+                // Leave template deleted so RestoreDeleted can succeed; remove the created DataType so
+                // the later RemoveCreated step fails TargetPresent → PartiallyRestored with mixed steps.
+                MutationInspectResult pfDtLive = await _mutations
+                    .InspectAsync(SnapshotItemKind.DataType, partialFailDt.ToString("D"), "ENV11 Partial Fail DT", cancellationToken)
+                    .ConfigureAwait(false);
+                if (pfDtLive.Exists && pfDtLive.Fingerprint is not null)
                 {
-                    await _templates
-                        .CreateAsync(
-                            "ENV11 Partial Fail Template",
-                            partialFailTplAlias,
-                            "@{}",
-                            Constants.Security.SuperUserKey,
-                            partialFailTpl)
+                    await _mutations
+                        .DeleteAsync(
+                            SnapshotItemKind.DataType,
+                            partialFailDt.ToString("D"),
+                            "ENV11 Partial Fail DT",
+                            pfDtLive.Fingerprint,
+                            cancellationToken)
                         .ConfigureAwait(false);
                 }
 

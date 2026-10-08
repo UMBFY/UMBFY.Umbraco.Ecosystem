@@ -134,7 +134,9 @@ public sealed class RecoveryVerificationEngine
                 case RecoveryOperation.RestoreDeleted:
                 case RecoveryOperation.RestoreModified:
                 {
-                    expected = step.ExpectedFingerprint ?? step.BaselineFingerprint;
+                    // ExpectedFingerprint is the pre-recovery applied/source fingerprint used during
+                    // assessment. Post-recovery success means matching the baseline (pre-deployment) state.
+                    expected = step.BaselineFingerprint ?? step.ExpectedFingerprint;
                     if (item is null)
                     {
                         status = StepVerificationStatus.Mismatch;
