@@ -41,6 +41,19 @@ export const manifests: Array<UmbExtensionManifest> = [
   },
   {
     type: "sectionView",
+    alias: "UMBFY.EnvironmentManager.SectionView.Setup",
+    name: "Environment Manager Setup",
+    element: () => import("./components/setup.element.js"),
+    weight: 95,
+    meta: {
+      label: "#environmentManager_navSetup",
+      pathname: "setup",
+      icon: "icon-wand",
+    },
+    conditions: [sectionCondition],
+  },
+  {
+    type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Environments",
     name: "Environment Manager Environments",
     element: () => import("./components/environments.element.js"),
@@ -69,7 +82,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Deployments",
     name: "Environment Manager Deployments",
-    element: () => import("./components/coming-soon.element.js"),
+    element: () => import("./components/deployments.element.js"),
     weight: 70,
     meta: {
       label: "#environmentManager_navDeployments",
@@ -80,10 +93,36 @@ export const manifests: Array<UmbExtensionManifest> = [
   },
   {
     type: "sectionView",
+    alias: "UMBFY.EnvironmentManager.SectionView.Recovery",
+    name: "Environment Manager Recovery",
+    element: () => import("./components/recovery.element.js"),
+    weight: 65,
+    meta: {
+      label: "#environmentManager_navRecovery",
+      pathname: "recovery",
+      icon: "icon-undo",
+    },
+    conditions: [sectionCondition],
+  },
+  {
+    type: "sectionView",
+    alias: "UMBFY.EnvironmentManager.SectionView.Bootstrap",
+    name: "Environment Manager Bootstrap",
+    element: () => import("./components/bootstrap.element.js"),
+    weight: 60,
+    meta: {
+      label: "#environmentManager_navBootstrap",
+      pathname: "bootstrap",
+      icon: "icon-science",
+    },
+    conditions: [sectionCondition],
+  },
+  {
+    type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.History",
     name: "Environment Manager History",
-    element: () => import("./components/coming-soon.element.js"),
-    weight: 60,
+    element: () => import("./components/deployments.element.js"),
+    weight: 55,
     meta: {
       label: "#environmentManager_navHistory",
       pathname: "history",

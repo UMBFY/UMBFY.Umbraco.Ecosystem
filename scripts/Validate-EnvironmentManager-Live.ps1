@@ -249,6 +249,7 @@ try {
     $executionProof = $null
     $verificationProof = $null
     $recoveryProof = $null
+    $dashboardProof = $null
     $runtimeB = $null
 
     # Historical A vs C is local-only; run before ENV-04+ proofs flood snapshot retention.
@@ -314,6 +315,12 @@ try {
     $recoveryProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/recovery"
     if (-not ($recoveryProof.succeeded -or $recoveryProof.Succeeded)) {
         throw "Recovery proof failed: $($recoveryProof | ConvertTo-Json -Depth 8)"
+    }
+
+    Write-Step "ENV-12 dashboard / setup / bootstrap proof"
+    $dashboardProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/dashboard"
+    if (-not ($dashboardProof.succeeded -or $dashboardProof.Succeeded)) {
+        throw "Dashboard proof failed: $($dashboardProof | ConvertTo-Json -Depth 8)"
     }
 
     if (-not $SkipRemote) {
@@ -386,6 +393,7 @@ try {
         executionProof         = $executionProof
         verificationProof      = $verificationProof
         recoveryProof          = $recoveryProof
+        dashboardProof         = $dashboardProof
         workRoot               = $workRoot
         logA                   = $logA
         logB                   = $logB
@@ -393,13 +401,13 @@ try {
 
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding utf8
     Write-Host ""
-    Write-Host "ENV-11 RESULT: PASS" -ForegroundColor Green
+    Write-Host "ENV-12 RESULT: PASS" -ForegroundColor Green
     Write-Host "Report: $reportPath"
     Write-Output $reportPath
 }
 catch {
     Write-Host ""
-    Write-Host "ENV-11 RESULT: BLOCKED" -ForegroundColor Red
+    Write-Host "ENV-12 RESULT: BLOCKED" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (Test-Path -LiteralPath $workRoot) {
         $_ | Out-String | Set-Content -LiteralPath (Join-Path $workRoot 'failure.txt') -Encoding utf8
