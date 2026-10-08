@@ -11,8 +11,15 @@
 | Scenario | Result |
 | --- | --- |
 | ENV-12 dashboard bootstrap preview/plan (synthetic empty target) | PASS |
-| ENV-15 dual-host bootstrap execute against seeded Host B | CONDITIONAL — Host B is not near-empty after ENV-03 seeds; may FAIL candidate gate (recorded honestly) |
+| ENV-15 dual-host bootstrap execute against Host B | **CONDITIONAL** — validation host uses Umbraco **Clean** starter kit, which exceeds `BootstrapNearZeroManagedItemThreshold` (2). Candidate gate correctly blocks. |
 
 ## Manual / next automation
 
-Start a dedicated third disposable host with a fresh DB (no comparison extras) and run `proof/bootstrap-execute` against it.
+Run bootstrap execute against an initialized Umbraco host **without** Clean (or other starter-kit schema), then:
+
+```powershell
+# After Host A is seeded and Host-Empty is at RuntimeLevel.Run:
+POST …/live-validation/proof/bootstrap-execute
+```
+
+Expected: preview candidate → plan → approve → execute → verify PASS.

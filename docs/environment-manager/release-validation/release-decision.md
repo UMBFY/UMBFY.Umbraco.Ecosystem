@@ -23,9 +23,10 @@ ENV-00â€“ENV-14 capabilities are present and disposable live proofs for ENV-02â€
 
 ### Release blockers for unconditional GO
 
-1. Fresh empty-target bootstrap execute PASS on a dedicated third host
+1. Fresh empty-target bootstrap execute PASS on an Umbraco host **without Clean starter kit** (or equivalent near-zero managed schema)
 2. Dual-process shared SQL Server cluster promotion PASS (or documented SQL Server staging substitute)
 3. Live Channel 17 disposable proof PASS (if claiming equal U17 live certification)
+4. Live 1000+ artifact performance measurements (optional for GO if explicitly excluded from SLA)
 
 ### Recommended next action
 
