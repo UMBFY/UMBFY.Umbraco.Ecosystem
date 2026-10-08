@@ -2854,15 +2854,16 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         Guid localEnvId = await EnsureLocalEnvironmentAsync(cancellationToken).ConfigureAwait(false);
 
         // --- A. Update rollback: Article mandatory false→true, recover to false ---
+        // Capture source intent first, then target LAST so GetLatestSuccessful(target) matches plan baseline.
         await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
-        EnvironmentSnapshot updateTarget = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot updateSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot updateTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot updateSource = RebindSnapshot(updateSourceLive.Items, PlanningSourceEnvironmentId, updateSourceLive);
         updateSource = await _snapshotStore.SaveAsync(updateSource, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot updateTargetPlan = RebindSnapshot(
-            updateTarget.Items, updateTarget.EnvironmentId, updateTarget, updateTarget.SnapshotId);
+            updateTargetFresh.Items, updateTargetFresh.EnvironmentId, updateTargetFresh, updateTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan updatePlan) = PlanFrom(updateSource, updateTargetPlan, createdBy: requester);
         updatePlan = updatePlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         updatePlan = await _planStore.SaveAsync(updatePlan, cancellationToken).ConfigureAwait(false);
@@ -2943,18 +2944,20 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             },
             logicalAlias: "env11Product");
 
-        EnvironmentSnapshot createBaseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        // Recapture after prior recovery mutations; target LAST before PlanFrom/Approve.
+        EnvironmentSnapshot createSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot createTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot createSource = RebindSnapshot(
-            createBaseline.Items
+            createSourceLive.Items
                 .Where(i =>
                     !i.StableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
                     !i.StableKey.Contains(pickerKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
                 .Concat([picker, product]),
             PlanningSourceEnvironmentId,
-            createBaseline);
+            createSourceLive);
         createSource = await _snapshotStore.SaveAsync(createSource, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot createTarget = RebindSnapshot(
-            createBaseline.Items, createBaseline.EnvironmentId, createBaseline, createBaseline.SnapshotId);
+            createTargetFresh.Items, createTargetFresh.EnvironmentId, createTargetFresh, createTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan createPlan) = PlanFrom(createSource, createTarget, createdBy: requester);
         createPlan = createPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         createPlan = await _planStore.SaveAsync(createPlan, cancellationToken).ConfigureAwait(false);
@@ -3035,7 +3038,6 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                                         && deleteRecoveryPlan.Steps.Any(s => s.Operation == RecoveryOperation.RestoreDeleted);
 
         // --- D. Partial deployment recovery ---
-        EnvironmentSnapshot partialBaseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         Guid partialA = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b21");
         Guid partialB = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b22");
         Guid partialC = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b23");
@@ -3051,13 +3053,15 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             SnapshotItemKind.DataType, partialC, "ENV11 Partial C",
             new { key = partialC, name = "ENV11 Partial C", editorAlias = "Umbraco.Label" },
             logicalAlias: "ENV11 Partial C");
+        EnvironmentSnapshot partialSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot partialTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot partialSource = RebindSnapshot(
-            partialBaseline.Items.Concat([itemA, itemB, itemC]),
+            partialSourceLive.Items.Concat([itemA, itemB, itemC]),
             PlanningSourceEnvironmentId,
-            partialBaseline);
+            partialSourceLive);
         partialSource = await _snapshotStore.SaveAsync(partialSource, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot partialTarget = RebindSnapshot(
-            partialBaseline.Items, partialBaseline.EnvironmentId, partialBaseline, partialBaseline.SnapshotId);
+            partialTargetFresh.Items, partialTargetFresh.EnvironmentId, partialTargetFresh, partialTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan partialPlan) = PlanFrom(partialSource, partialTarget, createdBy: requester);
         partialPlan = partialPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         partialPlan = await _planStore.SaveAsync(partialPlan, cancellationToken).ConfigureAwait(false);
@@ -3103,16 +3107,17 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         }
 
         // --- E. Subsequent / third-state conflict: Blocked, zero mutation ---
+        // Capture source intent first, then target LAST so GetLatestSuccessful(target) matches plan baseline.
         await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
-        EnvironmentSnapshot conflictTarget = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot conflictSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot conflictTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot conflictSource = RebindSnapshot(
             conflictSourceLive.Items, PlanningSourceEnvironmentId, conflictSourceLive);
         conflictSource = await _snapshotStore.SaveAsync(conflictSource, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot conflictTargetPlan = RebindSnapshot(
-            conflictTarget.Items, conflictTarget.EnvironmentId, conflictTarget, conflictTarget.SnapshotId);
+            conflictTargetFresh.Items, conflictTargetFresh.EnvironmentId, conflictTargetFresh, conflictTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan conflictPlan) = PlanFrom(conflictSource, conflictTargetPlan, createdBy: requester);
         conflictPlan = conflictPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         conflictPlan = await _planStore.SaveAsync(conflictPlan, cancellationToken).ConfigureAwait(false);
@@ -3183,16 +3188,17 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             "ENV11 Dep DataType",
             new { key = depDtKey, name = "ENV11 Dep DataType", editorAlias = "Umbraco.Label" },
             logicalAlias: "ENV11 Dep DataType");
-        EnvironmentSnapshot depBaseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot depSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot depTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot depSource = RebindSnapshot(
-            depBaseline.Items
+            depSourceLive.Items
                 .Where(i => !i.StableKey.Contains(depDtKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
                 .Concat([depDt]),
             PlanningSourceEnvironmentId,
-            depBaseline);
+            depSourceLive);
         depSource = await _snapshotStore.SaveAsync(depSource, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot depTarget = RebindSnapshot(
-            depBaseline.Items, depBaseline.EnvironmentId, depBaseline, depBaseline.SnapshotId);
+            depTargetFresh.Items, depTargetFresh.EnvironmentId, depTargetFresh, depTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan depPlan) = PlanFrom(depSource, depTarget, createdBy: requester);
         depPlan = depPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         depPlan = await _planStore.SaveAsync(depPlan, cancellationToken).ConfigureAwait(false);
@@ -3331,16 +3337,17 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             "ENV11 Idempotent DT",
             new { key = idemDt, name = "ENV11 Idempotent DT", editorAlias = "Umbraco.Label" },
             logicalAlias: "ENV11 Idempotent DT");
-        EnvironmentSnapshot idemBaseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot idemSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot idemTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot idemSource = RebindSnapshot(
-            idemBaseline.Items
+            idemSourceLive.Items
                 .Where(i => !i.StableKey.Contains(idemDt.ToString("D"), StringComparison.OrdinalIgnoreCase))
                 .Concat([idemItem]),
             PlanningSourceEnvironmentId,
-            idemBaseline);
+            idemSourceLive);
         idemSource = await _snapshotStore.SaveAsync(idemSource, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot idemTarget = RebindSnapshot(
-            idemBaseline.Items, idemBaseline.EnvironmentId, idemBaseline, idemBaseline.SnapshotId);
+            idemTargetFresh.Items, idemTargetFresh.EnvironmentId, idemTargetFresh, idemTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan idemPlan) = PlanFrom(idemSource, idemTarget, createdBy: requester);
         idemPlan = idemPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         idemPlan = await _planStore.SaveAsync(idemPlan, cancellationToken).ConfigureAwait(false);
@@ -3387,17 +3394,19 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             "ENV11 Partial Fail DT",
             new { key = partialFailDt, name = "ENV11 Partial Fail DT", editorAlias = "Umbraco.Label" },
             logicalAlias: "ENV11 Partial Fail DT");
-        EnvironmentSnapshot pfBaseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        // Source items from a capture, then target LAST (template present, no synthetic DataType).
+        EnvironmentSnapshot pfSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot pfTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
         // Source: has DataType, no template. Target: has template, no DataType.
-        SnapshotItem[] pfSourceItems = pfBaseline.Items
+        SnapshotItem[] pfSourceItems = pfSourceLive.Items
             .Where(i => !i.StableKey.Contains(partialFailTpl.ToString("D"), StringComparison.OrdinalIgnoreCase)
                         && !i.StableKey.Contains(partialFailDt.ToString("D"), StringComparison.OrdinalIgnoreCase))
             .Concat([pfDt])
             .ToArray();
-        EnvironmentSnapshot pfSource = RebindSnapshot(pfSourceItems, PlanningSourceEnvironmentId, pfBaseline);
+        EnvironmentSnapshot pfSource = RebindSnapshot(pfSourceItems, PlanningSourceEnvironmentId, pfSourceLive);
         pfSource = await _snapshotStore.SaveAsync(pfSource, cancellationToken).ConfigureAwait(false);
         EnvironmentSnapshot pfTarget = RebindSnapshot(
-            pfBaseline.Items, pfBaseline.EnvironmentId, pfBaseline, pfBaseline.SnapshotId);
+            pfTargetFresh.Items, pfTargetFresh.EnvironmentId, pfTargetFresh, pfTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan pfPlan) = PlanFrom(pfSource, pfTarget, createdBy: requester);
         pfPlan = pfPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
         pfPlan = await _planStore.SaveAsync(pfPlan, cancellationToken).ConfigureAwait(false);
@@ -3602,7 +3611,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                 .ApproveAsync(
                     request.Id,
                     approver,
-                    comment: "ENV-09 live execution proof",
+                    comment: "ENV live validation proof",
                     destructiveAcknowledged: request.Requirement.DestructiveAcknowledgementRequired,
                     criticalRiskAcknowledged: request.Requirement.CriticalAcknowledgementRequired,
                     cancellationToken: cancellationToken)
@@ -3610,8 +3619,20 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         }
         catch (InvalidOperationException ex)
         {
+            string planFp = plan.PlanFingerprint.Length <= 12
+                ? plan.PlanFingerprint
+                : plan.PlanFingerprint[..12] + "…";
+            string targetFp = plan.TargetSnapshotFingerprint.Length <= 12
+                ? plan.TargetSnapshotFingerprint
+                : plan.TargetSnapshotFingerprint[..12] + "…";
+            string sourceFp = plan.SourceSnapshotFingerprint.Length <= 12
+                ? plan.SourceSnapshotFingerprint
+                : plan.SourceSnapshotFingerprint[..12] + "…";
             throw new InvalidOperationException(
-                $"ApprovePlan failed for plan {plan.Id:D} status={plan.Status} fp={plan.PlanFingerprint[..Math.Min(12, plan.PlanFingerprint.Length)]}…: {ex.Message}",
+                $"ApprovePlan failed for plan {plan.Id:D} status={plan.Status} fp={planFp} "
+                + $"srcSnap={plan.SourceSnapshotId:D} srcFp={sourceFp} "
+                + $"tgtSnap={plan.TargetSnapshotId:D} tgtFp={targetFp} "
+                + $"tgtEnv={plan.TargetEnvironmentId:D}: {ex.Message}",
                 ex);
         }
     }
