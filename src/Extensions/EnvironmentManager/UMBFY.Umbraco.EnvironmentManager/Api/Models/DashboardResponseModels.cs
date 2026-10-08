@@ -9,6 +9,16 @@ public sealed class DashboardSummaryResponseModel
     public required DashboardActivityResponseModel[] RecentActivity { get; init; }
     public required bool SetupIncomplete { get; init; }
     public DashboardClusterResponseModel? Cluster { get; init; }
+
+    /// <summary>Configured logical identity of this Umbraco instance.</summary>
+    public string? LocalIdentity { get; init; }
+
+    public string? PackageVersion { get; init; }
+
+    public string? UmbracoVersion { get; init; }
+
+    /// <summary>Verified deployment verifications completed in the last 7 days.</summary>
+    public int VerifiedDeploymentsLast7Days { get; init; }
 }
 
 public sealed class DashboardClusterResponseModel
@@ -57,6 +67,9 @@ public sealed class DashboardEnvironmentItemResponseModel
     public string? VerifiedRemoteIdentity { get; init; }
     public DateTimeOffset? LastCheckedUtc { get; init; }
     public DateTimeOffset? LastSnapshotUtc { get; init; }
+    public string? DetectedUmbracoVersion { get; init; }
+    public string? DetectedPackageVersion { get; init; }
+    public bool IsLocalInstance { get; init; }
 }
 
 public sealed class DashboardDeploymentsResponseModel

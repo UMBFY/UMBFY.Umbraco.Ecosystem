@@ -3,6 +3,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Dashboard;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Setup;
@@ -70,12 +71,23 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
 
         foreach (var env in environments)
         {
-            if (env.Connection.Status is ConnectionStatus.Healthy or ConnectionStatus.Degraded)
+            // Local instances with no remote API auth are trusted for local schema operations —
+            // do not treat Unknown/Unauthorized as remote connection failures.
+            bool localTrusted = env.Type == EnvironmentType.Local
+                                && env.Connection.AuthenticationType == AuthenticationType.None
+                                && env.IsEnabled;
+            ConnectionStatus displayStatus = localTrusted
+                                             && env.Connection.Status is ConnectionStatus.Unknown
+                                                 or ConnectionStatus.Unauthorized
+                ? ConnectionStatus.Healthy
+                : env.Connection.Status;
+
+            if (displayStatus is ConnectionStatus.Healthy or ConnectionStatus.Degraded)
             {
                 connected++;
             }
 
-            if (env.Connection.Status == ConnectionStatus.Healthy)
+            if (displayStatus == ConnectionStatus.Healthy)
             {
                 healthy++;
             }
@@ -93,10 +105,13 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
                 env.Id,
                 env.Name,
                 env.Type.ToString(),
-                env.Connection.Status.ToString(),
+                displayStatus.ToString(),
                 env.Connection.VerifiedRemoteIdentity,
                 env.Connection.LastCheckedUtc,
-                lastSnapshot));
+                lastSnapshot,
+                env.Connection.DetectedUmbracoVersion,
+                env.Connection.DetectedPackageVersion,
+                isLocalInstance: env.Type == EnvironmentType.Local));
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -107,6 +122,9 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
         int partiallyApplied = deployments.Count(d => d.Status == DeploymentStatus.PartiallyApplied);
         int recoveryRequired = deployments.Count(d => d.Status == DeploymentStatus.RecoveryRequired);
         int verificationMismatch = verifications.Count(v => v.Status == VerificationStatus.Mismatch);
+        int verifiedLast7Days = verifications.Count(v =>
+            v.Status is VerificationStatus.Verified or VerificationStatus.VerifiedWithWarnings
+            && (v.CompletedUtc ?? v.StartedUtc) >= now.AddDays(-7));
 
         var recentDeployments = deployments
             .OrderByDescending(d => d.StartedUtc)
@@ -252,7 +270,8 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
                 partiallyApplied,
                 recoveryRequired,
                 verificationMismatch,
-                recentDeployments),
+                recentDeployments,
+                verifiedLast7Days),
             new DashboardApprovalSummary(pendingApprovals, highRisk, stale),
             new DashboardDriftSummary(driftEnvs),
             recentActivity,

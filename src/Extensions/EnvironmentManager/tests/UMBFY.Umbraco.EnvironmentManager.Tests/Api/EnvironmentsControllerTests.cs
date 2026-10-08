@@ -149,6 +149,28 @@ public sealed class EnvironmentsControllerTests
         Assert.IsType<ConflictResult>(second);
     }
 
+    [Fact]
+    public async Task EnsureLocal_CreatesLocalWithoutApiKey_AndIsIdempotent()
+    {
+        var registry = new InMemoryEnvironmentRegistry();
+        var credentials = new InMemoryCredentialStore();
+        var controller = CreateController(registry, credentials);
+
+        var first = await controller.EnsureLocal();
+        var created = Assert.IsType<CreatedAtActionResult>(first);
+        var model = Assert.IsType<EnvironmentResponseModel>(created.Value);
+        Assert.Equal("Local", model.Type);
+        Assert.Equal("None", model.AuthenticationType);
+        Assert.False(model.HasCredential);
+        Assert.Equal("ENV-A", model.ExpectedRemoteIdentity);
+
+        var second = await controller.EnsureLocal();
+        var ok = Assert.IsType<OkObjectResult>(second);
+        var again = Assert.IsType<EnvironmentResponseModel>(ok.Value);
+        Assert.Equal(model.Id, again.Id);
+        Assert.Single(await registry.GetAllAsync());
+    }
+
     private static EnvironmentsController CreateController(
         InMemoryEnvironmentRegistry? registry = null,
         InMemoryCredentialStore? credentials = null,
@@ -178,7 +200,8 @@ public sealed class EnvironmentsControllerTests
             connectionService,
             capabilities,
             diagnostics,
-            new FakeBackOfficeSecurityAccessor(effective));
+            new FakeBackOfficeSecurityAccessor(effective),
+            options);
     }
 
     private sealed class StubRemoteClient : IRemoteEnvironmentClient

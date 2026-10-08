@@ -1,7 +1,9 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
+using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Diagnostics;
@@ -28,19 +30,22 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
     private readonly EnvironmentCapabilityCatalog _capabilities;
     private readonly IEnvironmentDiagnosticsService _diagnostics;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
+    private readonly IOptions<EnvironmentManagerOptions> _options;
 
     public EnvironmentsController(
         EnvironmentRegistryService environments,
         EnvironmentConnectionService connections,
         EnvironmentCapabilityCatalog capabilities,
         IEnvironmentDiagnosticsService diagnostics,
-        IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
+        IOptions<EnvironmentManagerOptions> options)
     {
         _environments = environments;
         _connections = connections;
         _capabilities = capabilities;
         _diagnostics = diagnostics;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
+        _options = options;
     }
 
     [HttpGet]
@@ -268,6 +273,68 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
 
         EnvironmentDiagnostics? diagnostics = await _diagnostics.GetAsync(id, cancellationToken).ConfigureAwait(false);
         return diagnostics is null ? NotFound() : Ok(DashboardMapper.Map(diagnostics));
+    }
+
+    /// <summary>
+    /// Ensures a Local registration exists for this Umbraco instance (AuthenticationType.None).
+    /// Idempotent — never creates a duplicate Local for the same LocalIdentity.
+    /// Does not enable remote mutation.
+    /// </summary>
+    [HttpPost("ensure-local")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(EnvironmentResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(EnvironmentResponseModel), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> EnsureLocal(CancellationToken cancellationToken = default)
+    {
+        var user = CurrentUser();
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        string localIdentity = _options.Value.LocalIdentity;
+        var existing = await _environments.ListAsync(cancellationToken).ConfigureAwait(false);
+        ManagedEnvironment? local = existing.FirstOrDefault(e =>
+            e.Type == EnvironmentType.Local
+            && string.Equals(
+                e.Connection.ExpectedRemoteIdentity ?? e.Name,
+                localIdentity,
+                StringComparison.OrdinalIgnoreCase));
+
+        if (local is null)
+        {
+            local = existing.FirstOrDefault(e => e.Type == EnvironmentType.Local);
+        }
+
+        if (local is not null)
+        {
+            return Ok(EnvironmentMapper.Map(local));
+        }
+
+        var request = new EnvironmentRegistrationRequest(
+            name: "Local (This instance)",
+            type: EnvironmentType.Local,
+            endpoint: null,
+            isEnabled: true,
+            id: null,
+            authenticationType: AuthenticationType.None,
+            expectedRemoteIdentity: localIdentity,
+            apiKey: null);
+
+        try
+        {
+            ManagedEnvironment created = await _environments
+                .RegisterAsync(request, actor: user.Name, cancellationToken)
+                .ConfigureAwait(false);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, EnvironmentMapper.Map(created));
+        }
+        catch (InvalidOperationException)
+        {
+            existing = await _environments.ListAsync(cancellationToken).ConfigureAwait(false);
+            local = existing.FirstOrDefault(e => e.Type == EnvironmentType.Local);
+            return local is null ? Conflict() : Ok(EnvironmentMapper.Map(local));
+        }
     }
 
     private bool IsAuthorized() => CurrentUser() is not null;

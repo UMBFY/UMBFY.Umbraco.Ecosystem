@@ -23,28 +23,33 @@ export class UmbfyEmPageHeaderElement extends UmbLitElement {
     return html`
       <header class="header">
         <div class="titles">
-          ${this.showBrand
-            ? html`
-                <div class="brand">
+          <div class="title-row">
+            ${this.showBrand
+              ? html`
                   <img
                     class="icon"
                     src=${UMBFY_EM_ICON_SRC}
-                    width="28"
-                    height="28"
+                    width="36"
+                    height="36"
                     alt=""
                     aria-hidden="true"
                     decoding="async"
                   />
-                  <span class="brand-label">UMBFY Environment Manager</span>
-                  <span class="version">${this.packageVersion || UMBFY_EM_PACKAGE_VERSION}</span>
-                </div>
-              `
-            : nothing}
-          <h1>${this.heading}</h1>
-          ${this.subtitle ? html`<p>${this.subtitle}</p>` : nothing}
-          ${this.refreshedAt
-            ? html`<p class="refreshed" aria-live="polite">Last refreshed: ${this.refreshedAt}</p>`
-            : nothing}
+                `
+              : nothing}
+            <div class="title-text">
+              <div class="heading-line">
+                <h1>${this.heading}</h1>
+                ${this.showBrand
+                  ? html`<span class="version">v${this.packageVersion || UMBFY_EM_PACKAGE_VERSION}</span>`
+                  : nothing}
+              </div>
+              ${this.subtitle ? html`<p>${this.subtitle}</p>` : nothing}
+              ${this.refreshedAt
+                ? html`<p class="refreshed" aria-live="polite">Last refreshed: ${this.refreshedAt}</p>`
+                : nothing}
+            </div>
+          </div>
         </div>
         <div class="actions">
           <slot name="actions"></slot>
@@ -72,22 +77,30 @@ export class UmbfyEmPageHeaderElement extends UmbLitElement {
       min-width: min(100%, 18rem);
     }
 
-    .brand {
+    .title-row {
       display: flex;
-      align-items: center;
-      gap: var(--uui-size-space-2);
-      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: var(--uui-size-space-3);
     }
 
     .icon {
       border-radius: var(--uui-border-radius);
       object-fit: cover;
+      flex-shrink: 0;
+      margin-top: 0.15rem;
     }
 
-    .brand-label {
-      font-weight: 700;
-      font-size: var(--uui-type-small-size);
-      letter-spacing: 0.02em;
+    .title-text {
+      display: grid;
+      gap: var(--uui-size-space-2);
+      min-width: 0;
+    }
+
+    .heading-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--uui-size-space-2);
     }
 
     .version {

@@ -27,6 +27,9 @@ internal static class DashboardMapper
                     VerifiedRemoteIdentity = e.VerifiedRemoteIdentity,
                     LastCheckedUtc = e.LastCheckedUtc,
                     LastSnapshotUtc = e.LastSnapshotUtc,
+                    DetectedUmbracoVersion = e.DetectedUmbracoVersion,
+                    DetectedPackageVersion = e.DetectedPackageVersion,
+                    IsLocalInstance = e.IsLocalInstance,
                 }).ToArray(),
             },
             Deployments = new DashboardDeploymentsResponseModel
@@ -67,6 +70,7 @@ internal static class DashboardMapper
                 EnvironmentId = a.EnvironmentId,
             }).ToArray(),
             SetupIncomplete = summary.SetupIncomplete,
+            VerifiedDeploymentsLast7Days = summary.Deployments.VerifiedLast7Days,
             Cluster = summary.Cluster is null
                 ? null
                 : new DashboardClusterResponseModel

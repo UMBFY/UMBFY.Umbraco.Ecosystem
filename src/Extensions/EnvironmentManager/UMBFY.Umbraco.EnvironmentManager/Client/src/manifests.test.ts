@@ -29,6 +29,9 @@ describe("manifests", () => {
       views.find((v) => v.alias.endsWith(".Settings"))?.weight ?? 0,
     );
     expect(views.find((v) => v.alias.endsWith(".Activity"))?.weight).toBe(58);
+    expect(views.find((v) => v.alias.endsWith(".Settings"))?.weight).toBeGreaterThan(
+      views.find((v) => v.alias.endsWith(".Setup"))?.weight ?? 0,
+    );
   });
 
   it("does not register the legacy History alias as a separate nav item", () => {
