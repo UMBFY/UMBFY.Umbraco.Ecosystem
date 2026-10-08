@@ -65,13 +65,27 @@ Colors prefer UUI CSS variables for light/dark theme support. Hard-coded risk co
 - `prefers-reduced-motion` disables progress animations
 - Live regions for refresh timestamps and transfer progress
 
+## Live validation evidence (disposable Umbraco 18)
+
+Captured against `https://127.0.0.1:44372/umbraco` with Environment Manager App_Plugins loaded.
+
+| View | Artifact |
+| --- | --- |
+| Overview (desktop) | `/opt/cursor/artifacts/em-overview-desktop.png` |
+| Environments | `/opt/cursor/artifacts/em-environments-desktop.png` |
+| Deployments | `/opt/cursor/artifacts/em-deployments-desktop.png` |
+| Verification | `/opt/cursor/artifacts/em-verification-desktop.png` |
+| Overview (mobile ~375px) | `/opt/cursor/artifacts/em-overview-mobile.png` |
+
+**Note:** On a fresh install the Environment Manager section must be granted to a user group (Users → User Groups → Administrators → Sections). Without that grant the package loads but the section is hidden.
+
 ## Known limitations
 
 1. Compare still hosts the full plan→approve→execute panel (not yet split into a separate wizard shell).
 2. No SignalR backplane; polling only.
 3. Activity feed is the dashboard `recentActivity` aggregate (not a dedicated audit store UI).
-4. Marketplace screenshots under `marketplace/screenshots/` are marketing assets; live UI validation should be re-captured after merge.
-5. Umbraco 17/18 backoffice shell testing required on disposable hosts for final ENV-UI PASS.
+4. Section ACL is not auto-granted to Administrators on install.
+5. Marketplace marketing screenshots under `marketplace/screenshots/` are separate from these live captures.
 
 ## Testing
 
