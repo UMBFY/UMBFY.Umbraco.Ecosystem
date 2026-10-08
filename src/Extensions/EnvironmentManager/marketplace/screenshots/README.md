@@ -1,26 +1,21 @@
 # Marketplace screenshots
 
-Capture **real** backoffice screens from a running disposable Umbraco host with non-sensitive sample data.
-Do not commit fabricated or empty placeholder PNGs.
+Captured from a live Umbraco 18.1.1 disposable validation host (non-sensitive sample data).
 
-Required set (ENV-14):
+| File | Subject | Status |
+| --- | --- | --- |
+| `01-dashboard.png` | Environment Manager dashboard | Captured |
+| `02-topology.png` | Environment topology / registry | Captured |
+| `03-setup-wizard.png` | Setup wizard | Captured |
+| `04-connection-diagnostics.png` | Connection diagnostics | Captured |
+| `05-schema-comparison.png` | Schema comparison | Captured |
+| `06-dependency-impact.png` | Dependency / impact (compare detail) | Captured |
+| `07-promotion-plan.png` | Promotion plan / deployments | Captured |
+| `08-approval-workflow.png` | Approval activity | Captured |
+| `09-live-transfer.png` | Live transfer / active deployments | Captured |
+| `10-verification-results.png` | Verification results | **Pending** — requires completed deployment + verify run |
+| `11-recovery-workflow.png` | Recovery workflow | Captured |
+| `12-cluster-health.png` | Cluster health | Captured |
+| `13-licensing.png` | Licensing page | Captured |
 
-| File | Subject |
-| --- | --- |
-| `01-dashboard.png` | Environment Manager dashboard |
-| `02-topology.png` | Environment topology |
-| `03-setup-wizard.png` | Setup wizard |
-| `04-connection-diagnostics.png` | Connection diagnostics |
-| `05-schema-comparison.png` | Schema comparison |
-| `06-dependency-impact.png` | Dependency and impact analysis |
-| `07-promotion-plan.png` | Promotion plan |
-| `08-approval-workflow.png` | Approval workflow |
-| `09-live-transfer.png` | Live transfer progress |
-| `10-verification-results.png` | Verification results |
-| `11-recovery-workflow.png` | Recovery workflow |
-| `12-cluster-health.png` | Cluster health |
-| `13-licensing.png` | Licensing page |
-
-Sizing: prefer 1600×900 (or consistent Marketplace-friendly landscape). Branding must match UMBFY Content Guard listing style.
-
-Status: **pending live capture** — listing readiness is blocked until these files exist as real screenshots.
+Sizing: live browser viewport captures. Branding matches UMBFY Environment Manager backoffice.

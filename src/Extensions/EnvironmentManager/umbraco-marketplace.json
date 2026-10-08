@@ -18,7 +18,11 @@
     ]
   },
   "Category": "Developer Tools",
-  "LicenseTypes": ["Free", "Purchase", "Subscription"],
+  "LicenseTypes": [
+    "Free",
+    "Purchase",
+    "Subscription"
+  ],
   "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
   "DocumentationUrl": "https://docs.umbfy.com/environment-manager/",
   "PackageType": "Package",
@@ -52,5 +56,54 @@
     "UMBFY.Umbraco.ContentGuard",
     "UMBFY.Umbraco.Collaboration"
   ],
-  "Screenshots": []
+  "Screenshots": [
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/01-dashboard.png",
+      "Caption": "Environment Manager dashboard"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/02-topology.png",
+      "Caption": "Environment topology"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/03-setup-wizard.png",
+      "Caption": "Setup wizard"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/04-connection-diagnostics.png",
+      "Caption": "Connection diagnostics"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/05-schema-comparison.png",
+      "Caption": "Schema comparison"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/06-dependency-impact.png",
+      "Caption": "Dependency and impact analysis"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/07-promotion-plan.png",
+      "Caption": "Promotion plan"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/08-approval-workflow.png",
+      "Caption": "Approval workflow"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/09-live-transfer.png",
+      "Caption": "Live transfer progress"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/11-recovery-workflow.png",
+      "Caption": "Recovery workflow"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/12-cluster-health.png",
+      "Caption": "Cluster health"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/13-licensing.png",
+      "Caption": "Licensing"
+    }
+  ]
 }
