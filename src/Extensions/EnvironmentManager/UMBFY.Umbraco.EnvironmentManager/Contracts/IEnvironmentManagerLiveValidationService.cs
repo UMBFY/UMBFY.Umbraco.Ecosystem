@@ -78,6 +78,23 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-13 cluster topology / fencing / concurrent lock proof.</summary>
     Task<LiveClusterProofResult> RunClusterProofAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>ENV-14/15 commercial licensing entitlement proof (Free + signed paid + negatives).</summary>
+    Task<LiveLicensingProofResult> RunLicensingProofAsync(
+        string? signedEnvelopeJson = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>ENV-15 mutation support matrix enumeration (declared support, not live CUD of every cell).</summary>
+    Task<LiveMutationCoverageProofResult> RunMutationCoverageProofAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// ENV-15 dual-host bootstrap execute: near-empty remote target receives source managed schema.
+    /// </summary>
+    Task<LiveBootstrapExecuteProofResult> RunBootstrapExecuteProofAsync(
+        Uri remoteEndpoint,
+        string remoteApiKey,
+        string expectedRemoteIdentity,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Generic remote mutation gateway remains unavailable (ENV-02…08 invariant).
     /// Narrow ENV-09 <c>mutation/step</c> is separate and replay-protected.
@@ -418,4 +435,37 @@ public sealed record LiveClusterProofResult(
     string? TopologyConfidence,
     int ObservedNodeCount,
     long DurationMs,
+    string Detail);
+
+public sealed record LiveLicensingProofResult(
+    bool Succeeded,
+    bool FreeDashboardAllowed,
+    bool PaidDeniedWithoutLicense,
+    bool SignedProfessionalActivated,
+    bool PaidAllowedWithLicense,
+    bool InvalidSignatureRejected,
+    bool WrongProductRejected,
+    bool ExpiredRejected,
+    bool ClearedBackToFree,
+    string? Edition,
+    string Detail);
+
+public sealed record LiveMutationCoverageProofResult(
+    bool Succeeded,
+    IReadOnlyList<string> SupportedCreateUpdateDelete,
+    IReadOnlyList<string> NotSupported,
+    bool USyncAssemblyAbsent,
+    string Detail);
+
+public sealed record LiveBootstrapExecuteProofResult(
+    bool Succeeded,
+    bool PreviewOk,
+    bool PlanOk,
+    bool ApproveOk,
+    bool ExecuteOk,
+    bool VerifyOk,
+    int PlannedSteps,
+    string? PlanFingerprint,
+    string? DeploymentStatus,
+    string? VerificationStatus,
     string Detail);
