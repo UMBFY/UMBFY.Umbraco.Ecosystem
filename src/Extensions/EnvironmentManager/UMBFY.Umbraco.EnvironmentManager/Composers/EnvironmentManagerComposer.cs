@@ -19,6 +19,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Impact.Rules;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Verification;
 using UMBFY.Umbraco.EnvironmentManager.Mutations;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Hub.DependencyInjection;
@@ -55,6 +56,7 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IPromotionPlanStore, NPocoPromotionPlanStore>();
         builder.Services.AddSingleton<IApprovalRequestStore, NPocoApprovalRequestStore>();
         builder.Services.AddSingleton<IDeploymentStore, NPocoDeploymentStore>();
+        builder.Services.AddSingleton<IVerificationStore, NPocoVerificationStore>();
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
@@ -101,6 +103,9 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<DeploymentFactory>();
         builder.Services.AddSingleton<IPromotionExecutionGate, PromotionExecutionGate>();
         builder.Services.AddSingleton<IEnvironmentPromotionExecutionService, EnvironmentPromotionExecutionService>();
+        builder.Services.AddSingleton<DeploymentVerificationEngine>();
+        builder.Services.AddSingleton<IPromotionVerificationGate, PromotionVerificationGate>();
+        builder.Services.AddSingleton<IEnvironmentDeploymentVerificationService, EnvironmentDeploymentVerificationService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 

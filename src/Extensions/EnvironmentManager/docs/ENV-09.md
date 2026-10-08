@@ -189,6 +189,8 @@ Advertises: Identity, Health, CapabilityDiscovery, Snapshot, Compare, Drift, Dep
 
 Does **not** advertise: Verification, Rollback.
 
+ENV-10 adds **Verification** to capability discovery (see `docs/ENV-10.md`).
+
 ## Limitations
 
 - Schema/config promotion only — no content, media, filesystem, NuGet, or arbitrary DB migrations

@@ -448,6 +448,41 @@ public sealed class EnvironmentManagerArchitectureTests
         Assert.True(result.IsSuccessful, Format(result));
     }
 
+    [Fact]
+    public void VerificationDomain_MustNotDependOnUmbracoHttpOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Verification")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "Umbraco.Cms.Core",
+                "Umbraco.Cms.Infrastructure",
+                "System.Net.Http",
+                "NPoco",
+                "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "UMBFY.Umbraco.EnvironmentManager.Remote",
+                "UMBFY.Umbraco.EnvironmentManager.Api",
+                "Microsoft.AspNetCore.Mvc",
+                "UMBFY.Umbraco.EnvironmentManager.Mutations")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Controllers_MustNotContainVerificationEngineAlgorithms()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Api")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Domain.Verification.DeploymentVerificationEngine")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

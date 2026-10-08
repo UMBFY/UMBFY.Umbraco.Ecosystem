@@ -247,6 +247,7 @@ try {
     $planningProof = $null
     $approvalProof = $null
     $executionProof = $null
+    $verificationProof = $null
     $runtimeB = $null
 
     # Historical A vs C is local-only; run before ENV-04+ proofs flood snapshot retention.
@@ -300,6 +301,12 @@ try {
     $executionProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/execution"
     if (-not ($executionProof.succeeded -or $executionProof.Succeeded)) {
         throw "Execution proof failed: $($executionProof | ConvertTo-Json -Depth 8)"
+    }
+
+    Write-Step "ENV-10 post-promotion verification proof"
+    $verificationProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/verification"
+    if (-not ($verificationProof.succeeded -or $verificationProof.Succeeded)) {
+        throw "Verification proof failed: $($verificationProof | ConvertTo-Json -Depth 8)"
     }
 
     if (-not $SkipRemote) {
@@ -370,6 +377,7 @@ try {
         planningProof          = $planningProof
         approvalProof          = $approvalProof
         executionProof         = $executionProof
+        verificationProof      = $verificationProof
         workRoot               = $workRoot
         logA                   = $logA
         logB                   = $logB
@@ -377,13 +385,13 @@ try {
 
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding utf8
     Write-Host ""
-    Write-Host "ENV-09 RESULT: PASS" -ForegroundColor Green
+    Write-Host "ENV-10 RESULT: PASS" -ForegroundColor Green
     Write-Host "Report: $reportPath"
     Write-Output $reportPath
 }
 catch {
     Write-Host ""
-    Write-Host "ENV-09 RESULT: BLOCKED" -ForegroundColor Red
+    Write-Host "ENV-10 RESULT: BLOCKED" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (Test-Path -LiteralPath $workRoot) {
         $_ | Out-String | Set-Content -LiteralPath (Join-Path $workRoot 'failure.txt') -Encoding utf8

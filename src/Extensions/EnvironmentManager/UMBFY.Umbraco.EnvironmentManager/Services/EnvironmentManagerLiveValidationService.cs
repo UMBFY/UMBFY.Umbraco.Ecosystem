@@ -14,6 +14,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Verification;
 using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Shared;
@@ -87,6 +88,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly IApprovalRequestStore _approvalStore;
     private readonly IEnvironmentPromotionExecutionService _execution;
     private readonly IDeploymentStore _deployments;
+    private readonly IEnvironmentDeploymentVerificationService _verification;
     private readonly ISchemaMutationAdapter _mutations;
     private readonly IEnvironmentDriftService _drift;
     private readonly EnvironmentRegistryService _registry;
@@ -125,6 +127,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         IApprovalRequestStore approvalStore,
         IEnvironmentPromotionExecutionService execution,
         IDeploymentStore deployments,
+        IEnvironmentDeploymentVerificationService verification,
         ISchemaMutationAdapter mutations,
         IEnvironmentDriftService drift,
         EnvironmentRegistryService registry,
@@ -160,6 +163,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _approvalStore = Ensure.NotNull(approvalStore, nameof(approvalStore));
         _execution = Ensure.NotNull(execution, nameof(execution));
         _deployments = Ensure.NotNull(deployments, nameof(deployments));
+        _verification = Ensure.NotNull(verification, nameof(verification));
         _mutations = Ensure.NotNull(mutations, nameof(mutations));
         _drift = Ensure.NotNull(drift, nameof(drift));
         _registry = Ensure.NotNull(registry, nameof(registry));
@@ -2231,6 +2235,584 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                 ? "LIVE EXECUTION: PASS"
                 : $"LIVE EXECUTION: FAIL create={createOk} dep={dependencyCreateOk} update={updateOk} delete={deleteOk} order={orderingOk} approval={approvalEnforced} fp={fingerprintEnforced} conflict={preconditionProtected} partial={partialFailureOk} idem={idempotencyOk} lock={lockOk} replay={replayOk} persist={persistenceOk} audit={auditOk} status={createDeployment.Status}/{createDeployment.FailureCode} partialStatus={partialDeployment.Status} conflictStatus={conflictDeployment.Status}/{conflictDeployment.FailureCode}");
     }
+
+    public async Task<LiveVerificationProofResult> RunVerificationProofAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await RunVerificationProofCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "ENV-10 live verification proof failed");
+            return FailedVerification($"Verification proof exception: {ex.Message}");
+        }
+    }
+
+    private async Task<LiveVerificationProofResult> RunVerificationProofCoreAsync(CancellationToken cancellationToken)
+    {
+        EnsureLiveValidationEnabled();
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedVerification($"Seed failed: {seed.Detail}");
+        }
+
+        const string requester = "validation-requester";
+        const string approver = "validation-approver";
+        const string verifier = "validation-verifier";
+        const string executor = "validation-requester";
+
+        long snapshotCaptureMs = 0;
+        long verify10StepsMs = 0;
+        long unexpectedChangeMs = 0;
+        long dependencyVerifyMs = 0;
+        long persistenceMs = 0;
+
+        await EnsurePlanningSourceEnvironmentAsync(cancellationToken).ConfigureAwait(false);
+        _ = await EnsureLocalEnvironmentAsync(cancellationToken).ConfigureAwait(false);
+
+        // --- A. Multi-step create/update verified ---
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+        var captureSw = Stopwatch.StartNew();
+        EnvironmentSnapshot sourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot targetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        captureSw.Stop();
+        snapshotCaptureMs = captureSw.ElapsedMilliseconds;
+        if (!targetFresh.IsSuccessful || !sourceLive.IsSuccessful)
+        {
+            return FailedVerification("Snapshot capture failed for verification create/update proof.");
+        }
+
+        Guid pickerKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a11");
+        Guid productKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a12");
+        SnapshotItem picker = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            pickerKey,
+            "ENV10 Product Picker",
+            new { key = pickerKey, name = "ENV10 Product Picker", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV10 Product Picker");
+        SnapshotItem product = SnapshotItemFactory.Create(
+            SnapshotItemKind.DocumentType,
+            productKey,
+            "ENV10 Product",
+            new
+            {
+                key = productKey,
+                alias = "env10Product",
+                compositions = Array.Empty<object>(),
+                allowedTemplates = Array.Empty<object>(),
+                propertyGroups = new[]
+                {
+                    new { alias = "content", properties = new[] { new { alias = "picker", dataTypeKey = pickerKey } } },
+                },
+                orphanProperties = Array.Empty<object>(),
+            },
+            logicalAlias: "env10Product");
+
+        SnapshotItem[] mergedSourceItems = sourceLive.Items
+            .Where(i =>
+                !i.StableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
+                !i.StableKey.Contains(pickerKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .Concat([picker, product])
+            .ToArray();
+        EnvironmentSnapshot sourcePlan = RebindSnapshot(mergedSourceItems, PlanningSourceEnvironmentId, sourceLive);
+        sourcePlan = await _snapshotStore.SaveAsync(sourcePlan, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot targetPlan = RebindSnapshot(targetFresh.Items, targetFresh.EnvironmentId, targetFresh, targetFresh.SnapshotId);
+
+        (_, _, _, _, PromotionPlan createPlan) = PlanFrom(sourcePlan, targetPlan, createdBy: requester);
+        createPlan = createPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        if (createPlan.Status is not (PlanStatus.Ready or PlanStatus.Draft) || createPlan.Steps.Count < 3)
+        {
+            return FailedVerification($"Create plan not ready: status={createPlan.Status} steps={createPlan.Steps.Count}");
+        }
+
+        createPlan = await _planStore.SaveAsync(createPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(createPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment createDeployment = await _execution
+            .ExecuteAsync(createPlan.Id, executor, productionConfirmed: false, cancellationToken)
+            .ConfigureAwait(false);
+        if (createDeployment.Status != DeploymentStatus.Succeeded)
+        {
+            return FailedVerification(
+                $"Create deployment not Succeeded: {createDeployment.Status}/{createDeployment.FailureCode} {createDeployment.FailureMessage}");
+        }
+
+        var verifySw = Stopwatch.StartNew();
+        DeploymentVerification verified = await _verification
+            .VerifyAsync(createDeployment.Id, verifier, cancellationToken)
+            .ConfigureAwait(false);
+        verifySw.Stop();
+        verify10StepsMs = verifySw.ElapsedMilliseconds;
+
+        bool createOk = verified.Status == VerificationStatus.Verified
+                        && verified.Summary.Matched == verified.Summary.TotalPlannedSteps
+                        && verified.Summary.UnexpectedAdded == 0
+                        && verified.Summary.UnexpectedModified == 0
+                        && verified.Summary.UnexpectedRemoved == 0
+                        && verified.Summary.DependencyIssues == 0
+                        && verified.StepVerifications.Any(s =>
+                            s.Operation == PlanOperation.Create
+                            && s.Kind == SnapshotItemKind.DataType
+                            && s.Status == StepVerificationStatus.Matched
+                            && (s.Identity.Contains(pickerKey.ToString("D"), StringComparison.OrdinalIgnoreCase)
+                                || s.DisplayName.Contains("Picker", StringComparison.OrdinalIgnoreCase)));
+        bool updateOk = verified.StepVerifications.Any(s =>
+            s.Operation == PlanOperation.Update
+            && s.Kind == SnapshotItemKind.DocumentType
+            && s.Status == StepVerificationStatus.Matched
+            && (s.Identity.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase)
+                || s.DisplayName.Contains("Article", StringComparison.OrdinalIgnoreCase)));
+        bool multiStepOk = createOk && updateOk
+                           && verified.Status == VerificationStatus.Verified
+                           && verified.Summary.Matched == verified.Summary.TotalPlannedSteps;
+        bool independentObservationOk = verified.ObservedTargetSnapshotId is Guid observedId
+                                        && observedId != createDeployment.TargetSnapshotId;
+
+        // --- B. Intentional mismatch (external mutation; verification never mutates) ---
+        IContentType? articleCurrent = _contentTypes.Get(DocumentTypeKey);
+        bool currentMandatory = articleCurrent?.PropertyTypes.FirstOrDefault(p =>
+            string.Equals(p.Alias, _options.Value.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == true;
+        await EnsureArticleMandatoryAsync(!currentMandatory, cancellationToken).ConfigureAwait(false);
+        DeploymentVerification verificationA = await _verification
+            .VerifyAsync(createDeployment.Id, verifier, cancellationToken)
+            .ConfigureAwait(false);
+        bool intentionalMismatchOk = createDeployment.Status == DeploymentStatus.Succeeded
+                                     && verificationA.Status == VerificationStatus.Mismatch;
+
+        // --- G. Reverification after external correction ---
+        await EnsureArticleMandatoryAsync(currentMandatory, cancellationToken).ConfigureAwait(false);
+        DeploymentVerification verificationB = await _verification
+            .VerifyAsync(createDeployment.Id, verifier, cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<DeploymentVerification> history = await _verification
+            .ListForDeploymentAsync(createDeployment.Id, skip: 0, take: 50, cancellationToken)
+            .ConfigureAwait(false);
+        bool bothRetained = history.Any(v => v.Id == verificationA.Id)
+                            && history.Any(v => v.Id == verificationB.Id);
+        bool reverificationOk = intentionalMismatchOk
+                                && verificationB.Status == VerificationStatus.Verified
+                                && bothRetained;
+
+        // --- H. Determinism (in-process engine; reversed observed item order) ---
+        EnvironmentSnapshot? baselineSnap = await _snapshotStore
+            .GetBySnapshotIdAsync(createDeployment.TargetSnapshotId, cancellationToken)
+            .ConfigureAwait(false);
+        EnvironmentSnapshot? observedSnap = verificationB.ObservedTargetSnapshotId is Guid obsId
+            ? await _snapshotStore.GetBySnapshotIdAsync(obsId, cancellationToken).ConfigureAwait(false)
+            : null;
+        EnvironmentSnapshot? sourceSnap = await _snapshotStore
+            .GetBySnapshotIdAsync(createDeployment.SourceSnapshotId, cancellationToken)
+            .ConfigureAwait(false);
+        PromotionPlan? reloadedPlan = await _planStore
+            .GetByIdAsync(createDeployment.PlanId, cancellationToken)
+            .ConfigureAwait(false);
+        bool determinismOk = false;
+        if (baselineSnap is not null && observedSnap is not null && reloadedPlan is not null)
+        {
+            var engine = new DeploymentVerificationEngine();
+            DependencyAnalysis depsA = _dependencyEngine.AnalyzeSnapshot(observedSnap);
+            DeploymentVerification detA = engine.Verify(
+                createDeployment,
+                reloadedPlan,
+                baselineSnap,
+                observedSnap,
+                sourceSnap,
+                depsA,
+                createDeployment.TargetRemoteIdentity,
+                verifier);
+            EnvironmentSnapshot reversedObserved = new(
+                Guid.NewGuid(),
+                observedSnap.EnvironmentId,
+                observedSnap.CapturedUtc,
+                observedSnap.SchemaVersion,
+                observedSnap.Items.Reverse(),
+                observedSnap.Status,
+                observedSnap.RemoteEnvironmentIdentity,
+                observedSnap.UmbracoVersion,
+                observedSnap.PackageVersion);
+            DependencyAnalysis depsB = _dependencyEngine.AnalyzeSnapshot(reversedObserved);
+            DeploymentVerification detB = engine.Verify(
+                createDeployment,
+                reloadedPlan,
+                baselineSnap,
+                reversedObserved,
+                sourceSnap,
+                depsB,
+                createDeployment.TargetRemoteIdentity,
+                verifier);
+            determinismOk = string.Equals(detA.Fingerprint, detB.Fingerprint, StringComparison.Ordinal)
+                            && detA.Status == detB.Status;
+        }
+
+        // --- I. Persistence ---
+        var persistSw = Stopwatch.StartNew();
+        DeploymentVerification? reloadedA = await _verification
+            .GetAsync(verificationA.Id, cancellationToken)
+            .ConfigureAwait(false);
+        persistSw.Stop();
+        persistenceMs = persistSw.ElapsedMilliseconds;
+        bool persistenceOk = reloadedA is not null
+                             && string.Equals(reloadedA.Fingerprint, verificationA.Fingerprint, StringComparison.Ordinal)
+                             && reloadedA.Summary.Matched == verificationA.Summary.Matched
+                             && reloadedA.Summary.Mismatched == verificationA.Summary.Mismatched
+                             && reloadedA.Status == verificationA.Status;
+
+        // --- J. Target identity mismatch ---
+        bool targetIdentityOk = false;
+        if (baselineSnap is not null && observedSnap is not null && reloadedPlan is not null
+            && !string.IsNullOrWhiteSpace(createDeployment.TargetRemoteIdentity))
+        {
+            var identityEngine = new DeploymentVerificationEngine();
+            DependencyAnalysis identityDeps = _dependencyEngine.AnalyzeSnapshot(observedSnap);
+            DeploymentVerification identityFail = identityEngine.Verify(
+                createDeployment,
+                reloadedPlan,
+                baselineSnap,
+                observedSnap,
+                sourceSnap,
+                identityDeps,
+                currentTargetIdentity: "wrong-env10-target-identity",
+                actor: verifier);
+            targetIdentityOk = identityFail.Status == VerificationStatus.Failed
+                               && identityFail.FailureCode == VerificationFailureCode.TargetIdentityMismatch;
+        }
+
+        // --- C. Unexpected change ---
+        Guid footerKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a13");
+        Guid probeKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a15");
+        SnapshotItem footerItem = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            footerKey,
+            "ENV10 Footer",
+            new { key = footerKey, name = "ENV10 Footer", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV10 Footer");
+        MutationInspectResult footerInspect = await _mutations
+            .InspectAsync(SnapshotItemKind.DataType, footerKey.ToString("D"), "ENV10 Footer", cancellationToken)
+            .ConfigureAwait(false);
+        if (!footerInspect.Exists)
+        {
+            StepResult footerCreate = await _mutations
+                .CreateAsync(
+                    SnapshotItemKind.DataType,
+                    footerKey.ToString("D"),
+                    "ENV10 Footer",
+                    footerItem.CanonicalData,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!footerCreate.Success)
+            {
+                return FailedVerification($"Unexpected-change fixture Footer create failed: {footerCreate.Message}");
+            }
+        }
+
+        EnvironmentSnapshot unexpectedBaseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        SnapshotItem probeItem = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            probeKey,
+            "ENV10 Probe",
+            new { key = probeKey, name = "ENV10 Probe", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV10 Probe");
+        EnvironmentSnapshot unexpectedSource = RebindSnapshot(
+            unexpectedBaseline.Items
+                .Where(i => !i.StableKey.Contains(probeKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+                .Concat([probeItem]),
+            PlanningSourceEnvironmentId,
+            unexpectedBaseline);
+        unexpectedSource = await _snapshotStore.SaveAsync(unexpectedSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot unexpectedTarget = RebindSnapshot(
+            unexpectedBaseline.Items,
+            unexpectedBaseline.EnvironmentId,
+            unexpectedBaseline,
+            unexpectedBaseline.SnapshotId);
+        (_, _, _, _, PromotionPlan unexpectedPlan) = PlanFrom(unexpectedSource, unexpectedTarget, createdBy: requester);
+        unexpectedPlan = unexpectedPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        unexpectedPlan = await _planStore.SaveAsync(unexpectedPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(unexpectedPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment unexpectedDeployment = await _execution
+            .ExecuteAsync(unexpectedPlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (unexpectedDeployment.Status != DeploymentStatus.Succeeded)
+        {
+            return FailedVerification(
+                $"Unexpected-change probe deployment failed: {unexpectedDeployment.Status}/{unexpectedDeployment.FailureCode}");
+        }
+
+        footerInspect = await _mutations
+            .InspectAsync(SnapshotItemKind.DataType, footerKey.ToString("D"), "ENV10 Footer", cancellationToken)
+            .ConfigureAwait(false);
+        SnapshotItem footerRenamed = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            footerKey,
+            "ENV10 Footer Renamed",
+            new { key = footerKey, name = "ENV10 Footer Renamed", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV10 Footer");
+        StepResult footerUpdate = await _mutations
+            .UpdateAsync(
+                SnapshotItemKind.DataType,
+                footerKey.ToString("D"),
+                "ENV10 Footer",
+                footerInspect.Fingerprint ?? string.Empty,
+                footerRenamed.CanonicalData,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!footerUpdate.Success)
+        {
+            return FailedVerification($"Unexpected-change Footer rename failed: {footerUpdate.Message}");
+        }
+
+        var unexpectedSw = Stopwatch.StartNew();
+        DeploymentVerification unexpectedVerify = await _verification
+            .VerifyAsync(unexpectedDeployment.Id, verifier, cancellationToken)
+            .ConfigureAwait(false);
+        unexpectedSw.Stop();
+        unexpectedChangeMs = unexpectedSw.ElapsedMilliseconds;
+        bool unexpectedChangeOk = unexpectedVerify.Summary.UnexpectedModified > 0
+                                  && unexpectedVerify.UnexpectedChanges.Any(u =>
+                                      u.Kind == UnexpectedChangeKind.UnexpectedModified
+                                      && (u.Identity.Contains(footerKey.ToString("D"), StringComparison.OrdinalIgnoreCase)
+                                          || u.DisplayName.Contains("Footer", StringComparison.OrdinalIgnoreCase)))
+                                  && unexpectedVerify.Status is VerificationStatus.Mismatch or VerificationStatus.Incomplete;
+
+        // --- D. Broken dependency ---
+        MutationInspectResult productInspect = await _mutations
+            .InspectAsync(SnapshotItemKind.DocumentType, productKey.ToString("D"), "env10Product", cancellationToken)
+            .ConfigureAwait(false);
+        if (productInspect.Exists && productInspect.Fingerprint is not null)
+        {
+            await _mutations
+                .DeleteAsync(
+                    SnapshotItemKind.DocumentType,
+                    productKey.ToString("D"),
+                    "env10Product",
+                    productInspect.Fingerprint,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        MutationInspectResult pickerInspect = await _mutations
+            .InspectAsync(SnapshotItemKind.DataType, pickerKey.ToString("D"), "ENV10 Product Picker", cancellationToken)
+            .ConfigureAwait(false);
+        if (pickerInspect.Exists && pickerInspect.Fingerprint is not null)
+        {
+            StepResult pickerDelete = await _mutations
+                .DeleteAsync(
+                    SnapshotItemKind.DataType,
+                    pickerKey.ToString("D"),
+                    "ENV10 Product Picker",
+                    pickerInspect.Fingerprint,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!pickerDelete.Success)
+            {
+                return FailedVerification($"Broken-dependency picker delete failed: {pickerDelete.Message}");
+            }
+        }
+
+        var depSw = Stopwatch.StartNew();
+        DeploymentVerification depVerify = await _verification
+            .VerifyAsync(createDeployment.Id, verifier, cancellationToken)
+            .ConfigureAwait(false);
+        depSw.Stop();
+        dependencyVerifyMs = depSw.ElapsedMilliseconds;
+        bool brokenDependencyOk = depVerify.Findings.Any(f =>
+                                       string.Equals(f.Code, "BrokenDependency", StringComparison.Ordinal))
+                                   && depVerify.Status != VerificationStatus.Verified
+                                   && depVerify.Status != VerificationStatus.VerifiedWithWarnings;
+
+        // --- E. Partial deployment ---
+        EnvironmentSnapshot partialBaseline = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        Guid partialA = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a21");
+        Guid partialB = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a22");
+        Guid partialC = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a23");
+        SnapshotItem itemA = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType, partialA, "ENV10 Partial A",
+            new { key = partialA, name = "ENV10 Partial A", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV10 Partial A");
+        SnapshotItem itemB = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType, partialB, "ENV10 Partial B",
+            new { key = partialB, name = "ENV10 Partial B", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV10 Partial B");
+        SnapshotItem itemC = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType, partialC, "ENV10 Partial C",
+            new { key = partialC, name = "ENV10 Partial C", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV10 Partial C");
+        EnvironmentSnapshot partialSource = RebindSnapshot(
+            partialBaseline.Items.Concat([itemA, itemB, itemC]),
+            PlanningSourceEnvironmentId,
+            partialBaseline);
+        partialSource = await _snapshotStore.SaveAsync(partialSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot partialTarget = RebindSnapshot(
+            partialBaseline.Items,
+            partialBaseline.EnvironmentId,
+            partialBaseline,
+            partialBaseline.SnapshotId);
+        (_, _, _, _, PromotionPlan partialPlan) = PlanFrom(partialSource, partialTarget, createdBy: requester);
+        partialPlan = partialPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        partialPlan = await _planStore.SaveAsync(partialPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(partialPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        StepResult preCreateB = await _mutations
+            .CreateAsync(
+                SnapshotItemKind.DataType,
+                partialB.ToString("D"),
+                "ENV10 Partial B",
+                itemB.CanonicalData,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!preCreateB.Success)
+        {
+            return FailedVerification($"Partial-failure fixture pre-create B failed: {preCreateB.Message}");
+        }
+
+        Deployment partialDeployment = await _execution
+            .ExecuteAsync(partialPlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        DeploymentVerification partialVerify = await _verification
+            .VerifyAsync(partialDeployment.Id, verifier, cancellationToken)
+            .ConfigureAwait(false);
+        bool partialOk = partialDeployment.Status == DeploymentStatus.PartiallyApplied
+                         && partialVerify.Status == VerificationStatus.Incomplete
+                         && partialVerify.StepVerifications.Any(s => s.Status == StepVerificationStatus.NotExecuted)
+                         && partialVerify.Summary.NotExecuted > 0;
+
+        // --- F. Delete verification ---
+        Guid legacyTemplateKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a14");
+        const string legacyAlias = "env10LegacyTemplate";
+        Attempt<ITemplate, TemplateOperationStatus> legacyCreate = await _templates
+            .CreateAsync("ENV10 Legacy Template", legacyAlias, "@{}", Constants.Security.SuperUserKey, legacyTemplateKey)
+            .ConfigureAwait(false);
+        if (!legacyCreate.Success)
+        {
+            return FailedVerification($"Failed to seed legacy template: {legacyCreate.Status}");
+        }
+
+        EnvironmentSnapshot deleteTarget = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        SnapshotItem[] sourceWithoutLegacy = deleteTarget.Items
+            .Where(i => !i.StableKey.Contains(legacyTemplateKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        EnvironmentSnapshot deleteSource = RebindSnapshot(sourceWithoutLegacy, PlanningSourceEnvironmentId, deleteTarget);
+        deleteSource = await _snapshotStore.SaveAsync(deleteSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot deleteTargetPlan = RebindSnapshot(
+            deleteTarget.Items,
+            deleteTarget.EnvironmentId,
+            deleteTarget,
+            deleteTarget.SnapshotId);
+        (_, _, _, _, PromotionPlan deletePlan) = PlanFrom(deleteSource, deleteTargetPlan, createdBy: requester);
+        deletePlan = deletePlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        deletePlan = await _planStore.SaveAsync(deletePlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(deletePlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment deleteDeployment = await _execution
+            .ExecuteAsync(deletePlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        DeploymentVerification deleteVerify = await _verification
+            .VerifyAsync(deleteDeployment.Id, verifier, cancellationToken)
+            .ConfigureAwait(false);
+        bool deleteOk = deleteDeployment.Status == DeploymentStatus.Succeeded
+                        && deleteVerify.StepVerifications.Any(s =>
+                            s.Operation == PlanOperation.Delete
+                            && s.Status == StepVerificationStatus.Matched
+                            && (s.Identity.Contains(legacyTemplateKey.ToString("D"), StringComparison.OrdinalIgnoreCase)
+                                || s.DisplayName.Contains("Legacy", StringComparison.OrdinalIgnoreCase)));
+
+        // --- K. No mutation via verification ---
+        bool noMutationOk = !IsRemoteMutationPossible();
+
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+
+        int unexpectedCount = verified.Summary.UnexpectedAdded
+                              + verified.Summary.UnexpectedModified
+                              + verified.Summary.UnexpectedRemoved;
+        bool succeeded = multiStepOk && independentObservationOk && intentionalMismatchOk && unexpectedChangeOk
+                         && brokenDependencyOk && partialOk && deleteOk && reverificationOk && determinismOk
+                         && persistenceOk && targetIdentityOk && noMutationOk && bothRetained;
+
+        return new LiveVerificationProofResult(
+            succeeded,
+            createDeployment.Id,
+            createDeployment.Status.ToString(),
+            createPlan.PlanFingerprint,
+            createDeployment.DeploymentFingerprint,
+            verified.ObservedTargetSnapshotId,
+            verified.ObservedTargetSnapshotFingerprint,
+            verificationA.Id,
+            verificationA.Status.ToString(),
+            verificationA.Fingerprint,
+            verificationB.Id,
+            verificationB.Status.ToString(),
+            verificationB.Fingerprint,
+            createOk,
+            updateOk,
+            deleteOk,
+            multiStepOk,
+            independentObservationOk,
+            intentionalMismatchOk,
+            unexpectedChangeOk,
+            brokenDependencyOk,
+            partialOk,
+            reverificationOk,
+            determinismOk,
+            persistenceOk,
+            targetIdentityOk,
+            noMutationOk,
+            bothRetained,
+            verified.Summary.TotalPlannedSteps,
+            verified.Summary.Matched,
+            verified.Summary.Mismatched,
+            unexpectedCount,
+            verified.Summary.DependencyIssues,
+            snapshotCaptureMs,
+            verify10StepsMs,
+            unexpectedChangeMs,
+            dependencyVerifyMs,
+            persistenceMs,
+            succeeded
+                ? "LIVE VERIFICATION: PASS"
+                : $"LIVE VERIFICATION: FAIL create={createOk} update={updateOk} delete={deleteOk} multi={multiStepOk} observe={independentObservationOk} mismatch={intentionalMismatchOk} unexpected={unexpectedChangeOk} deps={brokenDependencyOk} partial={partialOk} reverify={reverificationOk} det={determinismOk} persist={persistenceOk} identity={targetIdentityOk} noMut={noMutationOk} retained={bothRetained} statusA={verificationA.Status} statusB={verificationB.Status} depStatus={depVerify.Status} partialStatus={partialVerify.Status}/{partialDeployment.Status}");
+    }
+
+    private static LiveVerificationProofResult FailedVerification(string detail) =>
+        new(
+            false,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            detail);
 
     private async Task<ApprovalRequest> ApprovePlanAsync(
         PromotionPlan plan,

@@ -37,6 +37,22 @@ public sealed class DeploymentFactoryTests
     }
 
     [Fact]
+    public void Create_SetsTargetRemoteIdentity_FromPlanOrEnvironmentFallback()
+    {
+        PromotionPlan plan = Plan(
+            Snap([Doc(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0922"), "A", "a")]),
+            Snap([]));
+        Assert.True(string.IsNullOrWhiteSpace(plan.TargetRemoteIdentity));
+
+        Deployment withoutPlanIdentity = _factory.Create(plan, null, "executor");
+        Assert.Equal(plan.TargetEnvironmentId.ToString("D"), withoutPlanIdentity.TargetRemoteIdentity);
+
+        PromotionPlan withIdentity = plan.WithTargetRemoteIdentity("remote-env-09");
+        Deployment withPlanIdentity = _factory.Create(withIdentity, null, "executor");
+        Assert.Equal("remote-env-09", withPlanIdentity.TargetRemoteIdentity);
+    }
+
+    [Fact]
     public void DeploymentFingerprint_ExcludesRuntimeTimestamps()
     {
         PromotionPlan plan = Plan(
