@@ -3297,37 +3297,44 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         // --- G. Identity mismatch on assess ---
         ManagedEnvironment? localEnv = await _registry.GetAsync(localEnvId, cancellationToken).ConfigureAwait(false);
         string originalExpected = localEnv?.Connection.ExpectedRemoteIdentity ?? _options.Value.LocalIdentity;
-        await _registry.UpdateAsync(
-                localEnvId,
-                new EnvironmentRegistrationRequest(
-                    localEnv?.Name ?? "Live Validation Local",
-                    localEnv?.Type ?? EnvironmentType.Local,
-                    endpoint: null,
-                    isEnabled: true,
+        bool identityMismatchOk = false;
+        try
+        {
+            await _registry.UpdateAsync(
                     localEnvId,
-                    AuthenticationType.None,
-                    expectedRemoteIdentity: "wrong-env11-target-identity"),
-                actor: "env-11-live-validation",
-                cancellationToken)
-            .ConfigureAwait(false);
-        RecoveryAssessment identityAssessment = await _recovery
-            .AssessAsync(updateDeployment.Id, recoverer, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-        bool identityMismatchOk = identityAssessment.Status == RecoveryAssessmentStatus.Failed
-                                  && identityAssessment.Findings.Any(f => f.Code == RecoveryFindingCode.IdentityMismatch);
-        await _registry.UpdateAsync(
-                localEnvId,
-                new EnvironmentRegistrationRequest(
-                    localEnv?.Name ?? "Live Validation Local",
-                    localEnv?.Type ?? EnvironmentType.Local,
-                    endpoint: null,
-                    isEnabled: true,
+                    new EnvironmentRegistrationRequest(
+                        localEnv?.Name ?? "Live Validation Local",
+                        localEnv?.Type ?? EnvironmentType.Local,
+                        endpoint: null,
+                        isEnabled: true,
+                        localEnvId,
+                        AuthenticationType.None,
+                        expectedRemoteIdentity: "wrong-env11-target-identity"),
+                    actor: "env-11-live-validation",
+                    cancellationToken)
+                .ConfigureAwait(false);
+            RecoveryAssessment identityAssessment = await _recovery
+                .AssessAsync(updateDeployment.Id, recoverer, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            identityMismatchOk = identityAssessment.Status == RecoveryAssessmentStatus.Failed
+                                 && identityAssessment.Findings.Any(f => f.Code == RecoveryFindingCode.IdentityMismatch);
+        }
+        finally
+        {
+            await _registry.UpdateAsync(
                     localEnvId,
-                    AuthenticationType.None,
-                    expectedRemoteIdentity: originalExpected),
-                actor: "env-11-live-validation",
-                cancellationToken)
-            .ConfigureAwait(false);
+                    new EnvironmentRegistrationRequest(
+                        localEnv?.Name ?? "Live Validation Local",
+                        localEnv?.Type ?? EnvironmentType.Local,
+                        endpoint: null,
+                        isEnabled: true,
+                        localEnvId,
+                        AuthenticationType.None,
+                        expectedRemoteIdentity: originalExpected),
+                    actor: "env-11-live-validation",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         // --- H. Idempotency: execute same recovery twice → same execution id ---
         Guid idemDt = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b41");

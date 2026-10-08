@@ -139,6 +139,33 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
             return await _assessmentStore.SaveAsync(failedCapture, cancellationToken).ConfigureAwait(false);
         }
 
+        if (observed.Status != SnapshotCaptureStatus.Completed)
+        {
+            // CaptureAsync may fail the snapshot when registry ExpectedRemoteIdentity drifts
+            // (IdentityMismatch). Surface that as a failed assessment instead of throwing in AnalyzeSnapshot.
+            bool identityMismatch = string.Equals(observed.ErrorCode, "IdentityMismatch", StringComparison.Ordinal)
+                || (!string.IsNullOrWhiteSpace(deployment.TargetRemoteIdentity)
+                    && !string.IsNullOrWhiteSpace(currentIdentity)
+                    && !string.Equals(deployment.TargetRemoteIdentity, currentIdentity, StringComparison.Ordinal));
+            string findingCode = identityMismatch
+                ? RecoveryFindingCode.IdentityMismatch
+                : RecoveryFindingCode.SnapshotIntegrityFailure;
+            string message = identityMismatch
+                ? $"IdentityMismatch: planned '{deployment.TargetRemoteIdentity}', current '{currentIdentity}'."
+                : (observed.ErrorMessage ?? observed.ErrorCode ?? "Observed snapshot is not Completed.");
+            RecoveryAssessment failedObserved = BuildFailedAssessment(
+                deployment,
+                originalPlan,
+                actor,
+                started,
+                mode,
+                baseline,
+                observed,
+                findingCode,
+                message);
+            return await _assessmentStore.SaveAsync(failedObserved, cancellationToken).ConfigureAwait(false);
+        }
+
         if (target is not null)
         {
             SnapshotIntegrityValidator.ValidationResult integrity = _integrity.Validate(
@@ -147,6 +174,9 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
                 expectedRemoteIdentity: deployment.TargetRemoteIdentity);
             if (!integrity.IsValid)
             {
+                string findingCode = string.Equals(integrity.ErrorCode, "IdentityMismatch", StringComparison.Ordinal)
+                    ? RecoveryFindingCode.IdentityMismatch
+                    : RecoveryFindingCode.SnapshotIntegrityFailure;
                 RecoveryAssessment failedIntegrity = BuildFailedAssessment(
                     deployment,
                     originalPlan,
@@ -155,7 +185,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
                     mode,
                     baseline,
                     observed,
-                    RecoveryFindingCode.SnapshotIntegrityFailure,
+                    findingCode,
                     integrity.ErrorCode ?? "SnapshotIntegrityFailed");
                 return await _assessmentStore.SaveAsync(failedIntegrity, cancellationToken).ConfigureAwait(false);
             }
