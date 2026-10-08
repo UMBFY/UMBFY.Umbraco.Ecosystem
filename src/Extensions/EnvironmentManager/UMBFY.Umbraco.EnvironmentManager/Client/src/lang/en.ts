@@ -45,7 +45,7 @@ export default {
     overviewSetupCta: "Finish setup",
     overviewSetupHint: "Setup is incomplete. Complete the guided wizard before promoting.",
     overviewGoCompare: "Compare",
-    overviewGoDeployments: "Promotions",
+    overviewGoDeployments: "Deployments",
     overviewGoRecovery: "Recovery",
     overviewLoading: "Loading dashboard…",
     overviewError: "Unable to load dashboard.",
