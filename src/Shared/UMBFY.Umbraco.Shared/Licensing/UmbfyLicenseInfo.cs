@@ -32,6 +32,17 @@ public sealed class UmbfyLicenseInfo
 
     public string? ManageSubscriptionUrl { get; init; }
 
+    /// <summary>Commercial edition label when known (Free, Professional, Agency, Enterprise, …).</summary>
+    public string? Edition { get; init; }
+
+    /// <summary>
+    /// Explicit granted capabilities from a signed license payload when present.
+    /// Null means capabilities are resolved by package policy from edition/plan.
+    /// </summary>
+    public IReadOnlyList<string>? Capabilities { get; init; }
+
+    public string? LicenseId { get; init; }
+
     public static UmbfyLicenseInfo Unknown(string packageId, string? reason = null) =>
         new()
         {

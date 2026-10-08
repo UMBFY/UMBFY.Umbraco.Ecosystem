@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.0-rc.1
+
+### Added
+
+- ENV-14 commercial packaging for UMBFY Environment Manager
+- Shared UMBFY licensing SDK integration (`Entitlements` / RS256 signed licenses)
+- Capability-based entitlement policy (`EnvironmentManagerEntitlementPolicy`) for Free / Professional / Agency / Enterprise
+- License activation Management API (`licensing/status`, `licensing/activate`, `licensing/clear`, entitlement probe)
+- Offline-capable signed license store — previously activated valid licenses work until expiry without Hub
+- Free capabilities available without Hub; Hub unavailability never grants paid access
+- Logical-environment site counting model (nodes behind a load balancer do not consume extra licenses)
+- Commercial README, marketplace listing metadata, marketplace copy, and consumer documentation set
+- Hosting compatibility matrix documenting architectural vs tested status (reuses ENV-13 evidence)
+
+### Notes
+
+- Release candidate packaging. Does not claim Marketplace approval, public NuGet publication, or live cloud certification.
+- License credentials remain separate from remote Environment API credentials.
+- Non-goals unchanged: no content/media sync, no app binary deploy, no full database restore.
+
 ## 0.2.0
 
 ### Added

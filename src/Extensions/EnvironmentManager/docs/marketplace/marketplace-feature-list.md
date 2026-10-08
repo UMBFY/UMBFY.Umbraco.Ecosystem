@@ -1,0 +1,22 @@
+# Marketplace feature list
+
+- Register Local, Dev, Staging, and Production environments
+- Secure API-key remote protocol with DataProtection-protected secrets
+- Connection test, identity verification, health, and capability discovery
+- Operator dashboard and guided setup wizard
+- Schema snapshot capture and retention
+- Environment comparison with structured differences
+- Baseline and drift detection with acknowledgeable findings
+- Dependency graph and missing-dependency analysis
+- Promotion impact analysis
+- Immutable promotion plans with preflight gates
+- Approval requests, approve/reject, and execution eligibility
+- Controlled schema promotion execution (Document Types, Element Types, Data Types, Templates, Dictionary, Languages)
+- Post-promotion independent verification
+- Recovery assessment, plan, approval, and execute for supported schema
+- Fresh-target bootstrap preview and plan
+- Multi-node cluster heartbeats, fencing tokens, and cache-convergence reporting
+- Free / Professional / Agency / Enterprise capability entitlements
+- RS256 signed license activation with offline validity until expiry
+- Logical-environment site counting (not per application node)
+- Umbraco CMS 17 and 18 support

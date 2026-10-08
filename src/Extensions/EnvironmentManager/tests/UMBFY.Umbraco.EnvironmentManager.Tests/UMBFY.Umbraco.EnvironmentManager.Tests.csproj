@@ -19,4 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\UMBFY.Umbraco.EnvironmentManager\UMBFY.Umbraco.EnvironmentManager.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Licensing\env14-test-private.pem" CopyToOutputDirectory="PreserveNewest" Link="Licensing\env14-test-private.pem" />
+  </ItemGroup>
 </Project>

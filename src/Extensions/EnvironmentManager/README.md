@@ -1,11 +1,34 @@
 # UMBFY Environment Manager
 
-Package for comparing, planning, approving, promoting, verifying, and rolling back Umbraco environments.
+Compare, plan, approve, promote, verify, and recover Umbraco schema across environments — with deny-by-default mutation, logical-environment licensing, and multi-node awareness.
 
-Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · License: MIT
+Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · Version: **1.0.0-rc.1** · License: MIT
 
 **Documentation:** https://docs.umbfy.com/environment-manager/  
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
+
+> Release candidate packaging (ENV-14). This package is not claiming Marketplace approval, public NuGet publication, or live cloud certification.
+
+## What it does
+
+- Register Local / Dev / Staging / Production peers and test secure connectivity
+- Capture schema snapshots and compare environments
+- Detect drift, map dependencies, and assess promotion impact
+- Build immutable promotion plans with approval gates
+- Execute controlled schema promotion (Document Types, Element Types, Data Types, Templates, Dictionary, Languages)
+- Verify destination state independently after promotion
+- Assess and execute recovery for supported managed schema
+- Bootstrap near-empty targets from a source snapshot
+- Dashboard, setup wizard, diagnostics, and cluster awareness for load-balanced sites
+
+## Non-goals (V1)
+
+Environment Manager does **not**:
+
+- Sync content or media
+- Deploy application binaries or NuGet packages
+- Perform full database restore / backup restore
+- Require UMBFY Hub for Free edition capabilities
 
 ## Supported Umbraco versions
 
@@ -17,36 +40,12 @@ NuGet dependency range: `[17.0.0,19.0.0)`.
 ## Install
 
 ```bash
-dotnet add package UMBFY.Umbraco.EnvironmentManager
+dotnet add package UMBFY.Umbraco.EnvironmentManager --version 1.0.0-rc.1
 ```
 
-Consumers do not need Node.js.
+Consumers do not need Node.js. Restart the site after install so package migrations can run.
 
-## Current phase: ENV-01
-
-ENV-01 adds secure **read-only** connectivity on top of the ENV-00 foundation:
-
-- Register / update / delete local environment registrations
-- Configure API-key authentication with DataProtection-protected secrets
-- Test connection, verify remote identity, discover capabilities, evaluate health
-- Read-only remote protocol API (`/umbraco/umbfy/environment-manager/v1/*`)
-- Backoffice Environments management UI
-
-**ENV-01 remote communication is read-only. Environment Manager cannot modify a remote Umbraco environment in this phase.**
-
-See `docs/ENV-01.md` for connection, identity, SSRF, and TLS details.
-
-## Safety model
-
-Remote mutation starts denied. The future execution pipeline is:
-
-```text
-Compare → Plan → Approve → Execute → Verify
-```
-
-There is no shortcut from Compare to mutating Production. Production is an explicit environment type so later phases can enforce stronger safeguards.
-
-## Configuration
+Minimal configuration:
 
 ```json
 {
@@ -63,7 +62,68 @@ There is no shortcut from Compare to mutating Production. Production is an expli
 }
 ```
 
-Outbound API keys for registered environments are stored as DataProtection payloads, never as plaintext columns. Incoming `RemoteApiKey` belongs in configuration / user-secrets / environment variables.
+Store inbound `RemoteApiKey` in user-secrets or environment variables — never commit secrets.
+
+## Editions
+
+| Edition | Capabilities |
+| --- | --- |
+| **Free** | Dashboard, connection diagnostics, snapshots, compare, basic drift |
+| **Professional** | Free + promotion plan/execute, bootstrap, verification, recovery, multi-environment, advanced cluster, advanced approvals |
+| **Agency** | Professional + advanced governance |
+| **Enterprise** | Agency + enterprise integration hooks |
+
+Free capabilities work **without Hub**. Paid capabilities require a valid **RS256 signed license** (or a usable Hub-reported license mapped to an edition). Hub unavailability never grants paid access.
+
+See [commercial editions](docs/marketplace/commercial-editions.md) and [licensing](docs/licensing.md).
+
+## License activation
+
+1. Open **Environment Manager → Settings** (or call `GET …/licensing/status`).
+2. As a backoffice **administrator**, paste the signed license envelope JSON.
+3. Activate via the UI or `POST …/licensing/activate`.
+4. Confirm edition and granted capabilities on the status response.
+
+A previously activated valid signed license continues to work **offline until expiry**. Clearing the license returns the site to Free.
+
+### License credentials ≠ Environment API credentials
+
+| Credential | Purpose |
+| --- | --- |
+| **Signed license / Hub license** | Commercial entitlement (which product features are allowed) |
+| **Environment API key** | Authenticate Environment Manager protocol calls between Umbraco peers |
+
+These are never interchangeable. Activating a license does not configure remote access; rotating an API key does not change entitlements.
+
+### Site counting
+
+Licenses count **logical environments** (`LocalIdentity`), not application nodes behind a load balancer. See [SITE-COUNTING.md](docs/licensing/SITE-COUNTING.md).
+
+### Offline policy
+
+See [OFFLINE-POLICY.md](docs/licensing/OFFLINE-POLICY.md). Summary: valid activated signed licenses work offline until `expiresUtc`; Hub outage does not invent paid entitlements.
+
+## Safety model
+
+Remote mutation is deny-by-default. The only mutation path is:
+
+```text
+Compare → Plan → Approve → Execute → Verify → (Recover)
+```
+
+There is no shortcut from Compare to mutating Production. Production is an explicit environment type with stronger acknowledgements.
+
+## Compatibility
+
+| Area | Status |
+| --- | --- |
+| Umbraco 17 / 18 | Supported (`[17.0.0,19.0.0)`) |
+| Single-node | Supported |
+| Multi-node (shared DB + fencing) | Architecturally supported; Docker disposable live proof exercised in ENV-13 |
+| Azure / AWS / GCP / IIS ARR / NGINX / K8s | Architectural compatibility documented; live cloud certification not claimed |
+| Shared hosting | Partial / often blocked for multi-node |
+
+Details: [compatibility](docs/compatibility.md), [hosting](docs/hosting/).
 
 ## Identity
 
@@ -74,32 +134,26 @@ Outbound API keys for registered environments are stored as DataProtection paylo
 | Alias prefix | `UMBFY.EnvironmentManager.` |
 | App_Plugins | `/App_Plugins/UMBFY.EnvironmentManager/` |
 | Options section | `UMBFY:EnvironmentManager` |
+| Management API prefix | `umbfy/environment-manager` |
+| Remote protocol | `/umbraco/umbfy/environment-manager/v1/*` |
 | Protocol version | `1` |
 
-## Licensing
+## Documentation
 
-Environment Manager is prepared to use the shared UMBFY licensing system in a later packaging phase. ENV-01 does not require the customer portal, Hub server, or a live licensing server.
-
-## Roadmap
-
-| Phase | Focus |
+| Topic | Path |
 | --- | --- |
-| ENV-00 | Foundation |
-| ENV-01 | Registration, secure connectivity & health (current) |
-| ENV-02 | Snapshots |
-| ENV-03 | Comparison |
-| ENV-04 | Drift |
-| ENV-05 | Dependencies |
-| ENV-06 | Impact |
-| ENV-07 | Planning |
-| ENV-08 | Approval |
-| ENV-09 | Promotion |
-| ENV-10 | Verification |
-| ENV-11 | Recovery |
-| ENV-12 | Backoffice UX |
-| ENV-13 | Hardening |
-| ENV-14 | Packaging |
-| ENV-15 | Production proof |
+| Overview | [docs/Overview.md](docs/Overview.md) |
+| Getting started | [docs/getting-started/](docs/getting-started/) |
+| Environments | [docs/environments/](docs/environments/) |
+| Operations | [docs/operations/](docs/operations/) |
+| Licensing | [docs/licensing.md](docs/licensing.md) |
+| Security | [docs/security.md](docs/security.md) |
+| Troubleshooting | [docs/troubleshooting.md](docs/troubleshooting.md) |
+| API reference | [docs/api-reference.md](docs/api-reference.md) |
+| Upgrade guide | [docs/upgrade-guide.md](docs/upgrade-guide.md) |
+| Release notes | [docs/release-notes.md](docs/release-notes.md) |
+
+Public mirror: https://docs.umbfy.com/environment-manager/
 
 ## Support / Feedback
 

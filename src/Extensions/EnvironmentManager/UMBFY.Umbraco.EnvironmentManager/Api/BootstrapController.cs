@@ -5,6 +5,8 @@ using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Bootstrap;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
+using UMBFY.Umbraco.EnvironmentManager.Licensing;
+using UMBFY.Umbraco.Shared.Licensing.Entitlements;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Security;
@@ -22,13 +24,16 @@ namespace UMBFY.Umbraco.EnvironmentManager.Api;
 public sealed class BootstrapController : ManagementApiControllerBase
 {
     private readonly IEnvironmentBootstrapService _bootstrap;
+    private readonly IUmbfyEntitlementService _entitlements;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public BootstrapController(
         IEnvironmentBootstrapService bootstrap,
+        IUmbfyEntitlementService entitlements,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _bootstrap = bootstrap;
+        _entitlements = entitlements;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -87,6 +92,15 @@ public sealed class BootstrapController : ManagementApiControllerBase
         if (request is null)
         {
             return BadRequest();
+        }
+
+        EntitlementDecision entitlement = await EntitlementResponses
+            .EvaluateSafeAsync(_entitlements, EnvironmentManagerCapabilities.BootstrapExecute, cancellationToken)
+            .ConfigureAwait(false);
+        IActionResult? entitlementDenied = EntitlementResponses.DenyIfNotAllowed(entitlement);
+        if (entitlementDenied is not null)
+        {
+            return entitlementDenied;
         }
 
         try
