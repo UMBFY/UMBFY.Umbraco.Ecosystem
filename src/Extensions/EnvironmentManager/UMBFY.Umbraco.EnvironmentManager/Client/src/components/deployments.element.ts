@@ -2,7 +2,18 @@ import { css, html, nothing, customElement, state, repeat } from "@umbraco-cms/b
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { fetchEnvironments, type EnvironmentDto } from "../api/environments.api.js";
-import { getDeployment, listDeployments, type DeploymentDto } from "../api/deployments.api.js";
+import {
+  cancelDeployment,
+  getDeployment,
+  listDeployments,
+  type DeploymentDto,
+} from "../api/deployments.api.js";
+import { UMBFY_EM_SECTION_PATH } from "../constants.js";
+import { emShellStyles } from "../ui/shared-styles.js";
+import "../ui/page-header.element.js";
+import "../ui/status-badge.element.js";
+import "../ui/empty-state.element.js";
+import "../ui/transfer-progress.element.js";
 
 const ACTIVE_STATUSES = new Set(["Running", "Pending", "Queued", "Cancelling"]);
 const POLL_MS = 4000;
@@ -15,13 +26,16 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
   @state() private _envs: EnvironmentDto[] = [];
   @state() private _tab: "all" | "active" | "history" = "all";
   @state() private _polling = false;
+  @state() private _selectedId = "";
+  @state() private _cancelBusy = false;
+  @state() private _actionError = "";
+  @state() private _statusFilter = "";
 
   #abort?: AbortController;
   #pollTimer?: ReturnType<typeof setInterval>;
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // History alias opens the same element; default to history tab when path ends with /history
     if (typeof location !== "undefined" && /\/history\/?$/.test(location.pathname)) {
       this._tab = "history";
     }
@@ -37,8 +51,8 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
   #stopPolling(): void {
     if (this.#pollTimer) {
       clearInterval(this.#pollTimer);
-      this.#pollTimer = undefined;
     }
+    this.#pollTimer = undefined;
     this._polling = false;
   }
 
@@ -57,6 +71,7 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
     this.#abort = new AbortController();
     this._loading = true;
     this._error = false;
+    this._actionError = "";
     try {
       const signal = this.#abort.signal;
       const [deployments, envs] = await this.#withAuth(async (getConfig) =>
@@ -64,6 +79,9 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
       );
       this._items = deployments;
       this._envs = envs.items;
+      if (this._selectedId && !this._items.some((d) => d.id === this._selectedId)) {
+        this._selectedId = "";
+      }
       this.#syncPolling();
     } catch (error) {
       if ((error as Error).name === "AbortError") {
@@ -100,7 +118,7 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
       this._items = this._items.map((d) => byId.get(d.id) ?? d);
       this.#syncPolling();
     } catch {
-      // Browser disconnect / transient errors: stop polling only; never cancel server transfer.
+      // Browser disconnect: stop polling only; never cancel server transfer.
       this.#stopPolling();
     }
   }
@@ -110,167 +128,313 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
   }
 
   #filtered(): DeploymentDto[] {
+    let items = this._items;
     if (this._tab === "active") {
-      return this._items.filter((d) => ACTIVE_STATUSES.has(d.status));
+      items = items.filter((d) => ACTIVE_STATUSES.has(d.status));
+    } else if (this._tab === "history") {
+      items = items.filter((d) => !ACTIVE_STATUSES.has(d.status));
     }
-    if (this._tab === "history") {
-      return this._items.filter((d) => !ACTIVE_STATUSES.has(d.status));
+    if (this._statusFilter) {
+      items = items.filter((d) => d.status === this._statusFilter);
     }
-    return this._items;
+    return items;
+  }
+
+  #selected(): DeploymentDto | undefined {
+    return this._items.find((d) => d.id === this._selectedId);
   }
 
   #needsRecovery(d: DeploymentDto): boolean {
-    return ["Failed", "PartiallyApplied", "Cancelled"].includes(d.status);
+    return ["Failed", "PartiallyApplied", "Cancelled", "RecoveryRequired"].includes(d.status);
+  }
+
+  #canRequestCancel(d: DeploymentDto): boolean {
+    return ACTIVE_STATUSES.has(d.status) && !d.cancellationRequested && d.status !== "Cancelling";
+  }
+
+  async #cancelSelected(): Promise<void> {
+    const d = this.#selected();
+    if (!d || !this.#canRequestCancel(d)) {
+      return;
+    }
+    const ok = window.confirm(
+      "Request cancellation of remaining steps? Already applied mutations are not rolled back. Use Recovery for supported restore.",
+    );
+    if (!ok) {
+      return;
+    }
+    this._cancelBusy = true;
+    this._actionError = "";
+    try {
+      const updated = await this.#withAuth((getConfig) => cancelDeployment(getConfig, d.id));
+      this._items = this._items.map((x) => (x.id === updated.id ? updated : x));
+      this.#syncPolling();
+    } catch (error) {
+      this._actionError = (error as Error).message || "Cancel failed";
+    } finally {
+      this._cancelBusy = false;
+    }
   }
 
   override render() {
     const items = this.#filtered();
-    return html`
-      <section class="shell">
-        <header class="header">
-          <div>
-            <h1>${this.localize.term("environmentManager_deploymentsTitle")}</h1>
-            <p>${this.localize.term("environmentManager_deploymentsSubtitle")}</p>
-          </div>
-          <uui-button
-            look="secondary"
-            label=${this.localize.term("environmentManager_deploymentsRefresh")}
-            @click=${() => this.#load()}
-          ></uui-button>
-        </header>
+    const selected = this.#selected();
+    const statuses = [...new Set(this._items.map((d) => d.status))].sort();
 
-        <div class="tabs" role="tablist">
-          <uui-button
-            look=${this._tab === "all" ? "primary" : "secondary"}
-            label=${this.localize.term("environmentManager_deploymentsTabAll")}
-            @click=${() => (this._tab = "all")}
-          ></uui-button>
-          <uui-button
-            look=${this._tab === "active" ? "primary" : "secondary"}
-            label=${this.localize.term("environmentManager_deploymentsTabActive")}
-            @click=${() => (this._tab = "active")}
-          ></uui-button>
-          <uui-button
-            look=${this._tab === "history" ? "primary" : "secondary"}
-            label=${this.localize.term("environmentManager_deploymentsTabHistory")}
-            @click=${() => (this._tab = "history")}
-          ></uui-button>
+    return html`
+      <section class="em-shell">
+        <umbfy-em-page-header
+          heading=${this.localize.term("environmentManager_deploymentsTitle")}
+          subtitle=${this.localize.term("environmentManager_deploymentsSubtitle")}
+        >
+          <div slot="actions">
+            ${this._polling
+              ? html`<span class="live" role="status">${this.localize.term("environmentManager_deploymentsPolling")}</span>`
+              : nothing}
+            <uui-button
+              look="secondary"
+              label=${this.localize.term("environmentManager_deploymentsRefresh")}
+              @click=${() => this.#load()}
+            ></uui-button>
+          </div>
+        </umbfy-em-page-header>
+
+        <div class="toolbar">
+          <div class="tabs" role="tablist">
+            <uui-button
+              look=${this._tab === "all" ? "primary" : "secondary"}
+              label=${this.localize.term("environmentManager_deploymentsTabAll")}
+              @click=${() => (this._tab = "all")}
+            ></uui-button>
+            <uui-button
+              look=${this._tab === "active" ? "primary" : "secondary"}
+              label=${this.localize.term("environmentManager_deploymentsTabActive")}
+              @click=${() => (this._tab = "active")}
+            ></uui-button>
+            <uui-button
+              look=${this._tab === "history" ? "primary" : "secondary"}
+              label=${this.localize.term("environmentManager_deploymentsTabHistory")}
+              @click=${() => (this._tab = "history")}
+            ></uui-button>
+          </div>
+          <label class="filter">
+            <span class="em-meta">${this.localize.term("environmentManager_deploymentsStatus")}</span>
+            <select .value=${this._statusFilter} @change=${(e: Event) => (this._statusFilter = (e.target as HTMLSelectElement).value)}>
+              <option value="">All statuses</option>
+              ${statuses.map((s) => html`<option value=${s}>${s}</option>`)}
+            </select>
+          </label>
         </div>
 
-        ${this._polling
-          ? html`<p class="muted">${this.localize.term("environmentManager_deploymentsPolling")}</p>`
-          : nothing}
+        ${this._actionError ? html`<p class="em-error" role="alert">${this._actionError}</p>` : nothing}
 
         ${this._loading
-          ? html`<p class="muted">${this.localize.term("environmentManager_deploymentsLoading")}</p>`
+          ? html`<p class="em-muted">${this.localize.term("environmentManager_deploymentsLoading")}</p>`
           : this._error
-            ? html`<p class="error">${this.localize.term("environmentManager_deploymentsError")}</p>`
+            ? html`<p class="em-error">${this.localize.term("environmentManager_deploymentsError")}</p>`
             : items.length === 0
-              ? html`<p class="muted">${this.localize.term("environmentManager_deploymentsEmpty")}</p>`
+              ? html`
+                  <umbfy-em-empty-state
+                    heading=${this.localize.term("environmentManager_deploymentsEmpty")}
+                    detail="Create and approve a plan from Compare, then execute."
+                  >
+                    <uui-button
+                      slot="actions"
+                      look="primary"
+                      href=${`${UMBFY_EM_SECTION_PATH}/view/compare`}
+                      label=${this.localize.term("environmentManager_overviewGoCompare")}
+                    ></uui-button>
+                  </umbfy-em-empty-state>
+                `
               : html`
-                  <ul>
-                    ${repeat(
-                      items,
-                      (d) => d.id,
-                      (d) => html`
-                        <li>
-                          <div class="row">
-                            <div>
-                              <strong>${d.status}</strong>
-                              <div class="meta">
-                                <span
-                                  >${this.localize.term("environmentManager_deploymentsSourceTarget")}:
-                                  ${this.#envName(d.sourceEnvironmentId)} → ${this.#envName(d.targetEnvironmentId)}</span
-                                >
-                                <span
-                                  >${this.localize.term("environmentManager_deploymentsProgress")}:
-                                  ${d.succeededSteps}/${d.totalSteps}
-                                  ${d.failedSteps ? ` (${d.failedSteps} failed)` : ""}</span
-                                >
-                                <span>${this.localize.term("environmentManager_deploymentsStarted")}: ${d.startedUtc}</span>
-                                ${d.failureMessage ? html`<span class="error">${d.failureMessage}</span>` : nothing}
+                  <div class="layout">
+                    <ul class="list">
+                      ${repeat(
+                        items,
+                        (d) => d.id,
+                        (d) => html`
+                          <li>
+                            <button
+                              type="button"
+                              class="row ${this._selectedId === d.id ? "selected" : ""}"
+                              @click=${() => (this._selectedId = d.id)}
+                            >
+                              <div class="row-head">
+                                <umbfy-em-status-badge status=${d.status}></umbfy-em-status-badge>
+                                <span class="id">${d.id.slice(0, 8)}</span>
                               </div>
+                              <span class="em-meta"
+                                >${this.#envName(d.sourceEnvironmentId)} → ${this.#envName(d.targetEnvironmentId)}</span
+                              >
+                              <span class="em-meta"
+                                >${d.succeededSteps}/${d.totalSteps} steps · ${d.startedUtc}</span
+                              >
+                            </button>
+                          </li>
+                        `,
+                      )}
+                    </ul>
+
+                    <div class="detail">
+                      ${selected
+                        ? html`
+                            <umbfy-em-transfer-progress
+                              .deployment=${selected}
+                              source-name=${this.#envName(selected.sourceEnvironmentId)}
+                              target-name=${this.#envName(selected.targetEnvironmentId)}
+                            ></umbfy-em-transfer-progress>
+                            <div class="detail-actions">
+                              ${this.#canRequestCancel(selected)
+                                ? html`
+                                    <uui-button
+                                      look="secondary"
+                                      color="danger"
+                                      ?disabled=${this._cancelBusy}
+                                      label=${this._cancelBusy ? "Requesting…" : "Request cancel remaining"}
+                                      @click=${() => this.#cancelSelected()}
+                                    ></uui-button>
+                                  `
+                                : nothing}
+                              ${selected.cancellationRequested
+                                ? html`<span class="em-warn">Cancellation requested — remaining steps will stop; applied steps stay.</span>`
+                                : nothing}
+                              <uui-button
+                                look="secondary"
+                                href=${`${UMBFY_EM_SECTION_PATH}/view/verification`}
+                                label=${this.localize.term("environmentManager_navVerification")}
+                              ></uui-button>
+                              ${this.#needsRecovery(selected)
+                                ? html`
+                                    <uui-button
+                                      look="primary"
+                                      href=${`${UMBFY_EM_SECTION_PATH}/view/recovery`}
+                                      label=${this.localize.term("environmentManager_deploymentsRecover")}
+                                    ></uui-button>
+                                  `
+                                : nothing}
                             </div>
-                            ${this.#needsRecovery(d)
-                              ? html`
-                                  <uui-button
-                                    look="secondary"
-                                    href="section/environment-manager/view/recovery"
-                                    label=${this.localize.term("environmentManager_deploymentsRecover")}
-                                  ></uui-button>
-                                `
-                              : nothing}
-                          </div>
-                        </li>
-                      `,
-                    )}
-                  </ul>
+                          `
+                        : html`<p class="em-muted">Select a deployment to inspect live progress and steps.</p>`}
+                    </div>
+                  </div>
                 `}
       </section>
     `;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      padding: var(--uui-size-layout-1);
-    }
-    .shell {
-      max-width: 60rem;
-      display: grid;
-      gap: var(--uui-size-space-4);
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--uui-size-space-4);
-      align-items: flex-start;
-    }
-    h1 {
-      margin: 0 0 var(--uui-size-space-2);
-      font-size: var(--uui-type-h3-size);
-    }
-    p {
-      margin: 0;
-      line-height: 1.5;
-      color: var(--uui-color-text-alt);
-    }
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-2);
-    }
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: var(--uui-size-space-4);
-    }
-    li {
-      border-bottom: 1px solid var(--uui-color-border);
-      padding-bottom: var(--uui-size-space-4);
-    }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--uui-size-space-4);
-      align-items: flex-start;
-    }
-    .meta {
-      margin-top: var(--uui-size-space-1);
-      font-size: var(--uui-type-small-size);
-      color: var(--uui-color-text-alt);
-      display: grid;
-      gap: 0.15rem;
-    }
-    .muted {
-      color: var(--uui-color-text-alt);
-    }
-    .error {
-      color: var(--uui-color-danger);
-    }
-  `;
+  static override styles = [
+    emShellStyles,
+    css`
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--uui-size-space-3);
+        align-items: center;
+      }
+
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-2);
+      }
+
+      .filter {
+        display: grid;
+        gap: 0.25rem;
+      }
+
+      .filter select {
+        min-width: 10rem;
+        padding: 0.35rem 0.5rem;
+        border-radius: var(--uui-border-radius);
+        border: 1px solid var(--uui-color-border);
+        background: var(--uui-color-surface, transparent);
+        color: var(--uui-color-text);
+      }
+
+      .live {
+        font-size: var(--uui-type-small-size);
+        color: var(--uui-color-current, #1565c0);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(14rem, 22rem) 1fr;
+        gap: var(--uui-size-space-4);
+        align-items: start;
+      }
+
+      .list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: var(--uui-size-space-2);
+        max-height: 70vh;
+        overflow: auto;
+      }
+
+      .row {
+        width: 100%;
+        text-align: left;
+        display: grid;
+        gap: 0.25rem;
+        padding: var(--uui-size-space-3);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface, transparent);
+        color: inherit;
+        cursor: pointer;
+      }
+
+      .row:hover,
+      .row:focus-visible {
+        border-color: var(--uui-color-border-emphasis);
+        outline: 2px solid var(--uui-color-focus, var(--uui-color-current));
+        outline-offset: 1px;
+      }
+
+      .row.selected {
+        border-color: var(--uui-color-current, #1565c0);
+      }
+
+      .row-head {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--uui-size-space-2);
+        align-items: center;
+      }
+
+      .id {
+        font-family: var(--uui-font-family-monospace, monospace);
+        font-size: var(--uui-type-small-size);
+      }
+
+      .detail {
+        display: grid;
+        gap: var(--uui-size-space-3);
+        min-width: 0;
+      }
+
+      .detail-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-2);
+        align-items: center;
+      }
+
+      @media (max-width: 1023px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+
+        .list {
+          max-height: none;
+        }
+      }
+    `,
+  ];
 }
 
 export default UmbfyEnvironmentManagerDeploymentsElement;
