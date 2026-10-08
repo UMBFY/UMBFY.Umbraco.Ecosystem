@@ -1,8 +1,8 @@
 using System.Reflection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Bootstrap;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
-using UMBFY.Umbraco.EnvironmentManager.Services;
 using Xunit;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Tests.Dashboard;
@@ -36,17 +36,17 @@ public sealed class USyncIndependenceTests
 
         foreach (SnapshotItemKind kind in supported)
         {
-            Assert.True(MutationSupportMatrix.IsSupported(kind, Domain.Planning.PlanOperation.Create), kind.ToString());
-            Assert.True(MutationSupportMatrix.IsSupported(kind, Domain.Planning.PlanOperation.Update), kind.ToString());
-            Assert.True(MutationSupportMatrix.IsSupported(kind, Domain.Planning.PlanOperation.Delete), kind.ToString());
+            Assert.True(MutationSupportMatrix.IsSupported(kind, PlanOperation.Create), kind.ToString());
+            Assert.True(MutationSupportMatrix.IsSupported(kind, PlanOperation.Update), kind.ToString());
+            Assert.True(MutationSupportMatrix.IsSupported(kind, PlanOperation.Delete), kind.ToString());
         }
 
-        Assert.False(MutationSupportMatrix.IsSupported(SnapshotItemKind.Composition, Domain.Planning.PlanOperation.Create));
-        Assert.False(MutationSupportMatrix.IsSupported(SnapshotItemKind.Domain, Domain.Planning.PlanOperation.Create));
+        Assert.False(MutationSupportMatrix.IsSupported(SnapshotItemKind.Composition, PlanOperation.Create));
+        Assert.False(MutationSupportMatrix.IsSupported(SnapshotItemKind.Domain, PlanOperation.Create));
     }
 
     [Fact]
-    public void BootstrapCandidateEvaluator_TreatsEmptyTargetWithSourceAsCandidate()
+    public void BootstrapCandidateEvaluator_CountsManagedSchema_WithoutUSync()
     {
         var sourceItems = new[]
         {
@@ -60,7 +60,8 @@ public sealed class USyncIndependenceTests
         EnvironmentSnapshot source = new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, SnapshotSchemaVersion.CurrentLabel, sourceItems);
         EnvironmentSnapshot target = new(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, SnapshotSchemaVersion.CurrentLabel, Array.Empty<SnapshotItem>());
 
-        BootstrapReadiness readiness = BootstrapCandidateEvaluator.Evaluate(source, target, identityMatched: true, protocolCompatible: true);
-        Assert.Equal(BootstrapReadiness.ReadyForReview, readiness);
+        Assert.Equal(1, BootstrapCandidateEvaluator.CountManagedItems(source));
+        Assert.Equal(0, BootstrapCandidateEvaluator.CountManagedItems(target));
+        Assert.True(BootstrapCandidateEvaluator.CountByKind(source).ContainsKey(SnapshotItemKind.DataType));
     }
 }
