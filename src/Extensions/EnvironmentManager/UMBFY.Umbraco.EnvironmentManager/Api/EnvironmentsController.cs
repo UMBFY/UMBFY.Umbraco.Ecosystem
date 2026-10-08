@@ -2,7 +2,9 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
+using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Diagnostics;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 using Umbraco.Cms.Api.Management.Controllers;
@@ -24,17 +26,20 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
     private readonly EnvironmentRegistryService _environments;
     private readonly EnvironmentConnectionService _connections;
     private readonly EnvironmentCapabilityCatalog _capabilities;
+    private readonly IEnvironmentDiagnosticsService _diagnostics;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public EnvironmentsController(
         EnvironmentRegistryService environments,
         EnvironmentConnectionService connections,
         EnvironmentCapabilityCatalog capabilities,
+        IEnvironmentDiagnosticsService diagnostics,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _environments = environments;
         _connections = connections;
         _capabilities = capabilities;
+        _diagnostics = diagnostics;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -247,6 +252,22 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
                 .Select(c => c.Kind.ToString())
                 .ToArray(),
         });
+    }
+
+    [HttpGet("{id:guid}/diagnostics")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(EnvironmentDiagnosticsResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetDiagnostics(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        EnvironmentDiagnostics? diagnostics = await _diagnostics.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return diagnostics is null ? NotFound() : Ok(DashboardMapper.Map(diagnostics));
     }
 
     private bool IsAuthorized() => CurrentUser() is not null;

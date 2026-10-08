@@ -25,6 +25,7 @@ public sealed class RemoteProtocolController : ControllerBase
     private readonly ISnapshotCaptureService _snapshots;
     private readonly ISchemaMutationAdapter _mutations;
     private readonly IDeploymentStore _deployments;
+    private readonly ICredentialAdministrationService _credentials;
     private readonly IOptions<EnvironmentManagerOptions> _options;
 
     public RemoteProtocolController(
@@ -32,12 +33,14 @@ public sealed class RemoteProtocolController : ControllerBase
         ISnapshotCaptureService snapshots,
         ISchemaMutationAdapter mutations,
         IDeploymentStore deployments,
+        ICredentialAdministrationService credentials,
         IOptions<EnvironmentManagerOptions> options)
     {
         _local = local;
         _snapshots = snapshots;
         _mutations = mutations;
         _deployments = deployments;
+        _credentials = credentials;
         _options = options;
     }
 
@@ -45,9 +48,9 @@ public sealed class RemoteProtocolController : ControllerBase
     [ProducesResponseType(typeof(RemoteIdentityResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
-    public IActionResult GetIdentity()
+    public async Task<IActionResult> GetIdentity()
     {
-        if (!IsRemoteAuthorized())
+        if (!await IsRemoteAuthorizedAsync().ConfigureAwait(false))
         {
             return Unauthorized();
         }
@@ -72,9 +75,9 @@ public sealed class RemoteProtocolController : ControllerBase
     [HttpGet("health")]
     [ProducesResponseType(typeof(RemoteHealthResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public IActionResult GetHealth()
+    public async Task<IActionResult> GetHealth()
     {
-        if (!IsRemoteAuthorized())
+        if (!await IsRemoteAuthorizedAsync().ConfigureAwait(false))
         {
             return Unauthorized();
         }
@@ -96,9 +99,9 @@ public sealed class RemoteProtocolController : ControllerBase
     [HttpGet("capabilities")]
     [ProducesResponseType(typeof(RemoteCapabilitiesResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public IActionResult GetCapabilities()
+    public async Task<IActionResult> GetCapabilities()
     {
-        if (!IsRemoteAuthorized())
+        if (!await IsRemoteAuthorizedAsync().ConfigureAwait(false))
         {
             return Unauthorized();
         }
@@ -120,7 +123,7 @@ public sealed class RemoteProtocolController : ControllerBase
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> GetSnapshot(CancellationToken cancellationToken = default)
     {
-        if (!IsRemoteAuthorized())
+        if (!await IsRemoteAuthorizedAsync().ConfigureAwait(false))
         {
             return Unauthorized();
         }
@@ -176,7 +179,7 @@ public sealed class RemoteProtocolController : ControllerBase
         [FromBody] RemoteMutationStepRequestModel request,
         CancellationToken cancellationToken = default)
     {
-        if (!IsRemoteMutationAuthorized())
+        if (!await IsRemoteMutationAuthorizedAsync().ConfigureAwait(false))
         {
             return Unauthorized();
         }
@@ -258,7 +261,7 @@ public sealed class RemoteProtocolController : ControllerBase
         });
     }
 
-    private bool IsRemoteAuthorized()
+    private async Task<bool> IsRemoteAuthorizedAsync()
     {
         EnvironmentManagerOptions options = _options.Value;
         if (options.AllowUnauthenticatedRemoteReads)
@@ -266,36 +269,48 @@ public sealed class RemoteProtocolController : ControllerBase
             return true;
         }
 
-        return HasValidApiKey();
+        return await HasValidApiKeyAsync().ConfigureAwait(false);
     }
 
-    private bool IsRemoteMutationAuthorized() => HasValidApiKey();
+    private Task<bool> IsRemoteMutationAuthorizedAsync() => HasValidApiKeyAsync();
 
-    private bool HasValidApiKey()
+    private async Task<bool> HasValidApiKeyAsync()
     {
-        EnvironmentManagerOptions options = _options.Value;
-        if (string.IsNullOrWhiteSpace(options.RemoteApiKey))
+        string? provided = ReadProvidedApiKey();
+        if (string.IsNullOrWhiteSpace(provided))
         {
             return false;
         }
 
-        string? provided = null;
+        EnvironmentManagerOptions options = _options.Value;
+        if (!string.IsNullOrWhiteSpace(options.RemoteApiKey)
+            && string.Equals(provided, options.RemoteApiKey, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        // Also accept inbound credential generated via ENV-12 local/credentials/generate.
+        return await _credentials.ValidateInboundApiKeyAsync(provided).ConfigureAwait(false);
+    }
+
+    private string? ReadProvidedApiKey()
+    {
         if (Request.Headers.TryGetValue(EnvironmentManagerConstants.ApiKeyHeaderName, out var headerValues))
         {
-            provided = headerValues.FirstOrDefault();
+            return headerValues.FirstOrDefault();
         }
-        else if (Request.Headers.TryGetValue("Authorization", out var authValues))
+
+        if (Request.Headers.TryGetValue("Authorization", out var authValues))
         {
             string? auth = authValues.FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(auth)
                 && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             {
-                provided = auth["Bearer ".Length..].Trim();
+                return auth["Bearer ".Length..].Trim();
             }
         }
 
-        return !string.IsNullOrWhiteSpace(provided)
-               && string.Equals(provided, options.RemoteApiKey, StringComparison.Ordinal);
+        return null;
     }
 }
 

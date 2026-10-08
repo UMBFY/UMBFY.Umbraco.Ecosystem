@@ -84,6 +84,39 @@ export async function executePlan(
   return (await response.json()) as DeploymentDto;
 }
 
+export type ListDeploymentsQuery = {
+  sourceEnvironmentId?: string;
+  targetEnvironmentId?: string;
+  planId?: string;
+  status?: string;
+  skip?: number;
+  take?: number;
+};
+
+export async function listDeployments(
+  getConfig: () => Promise<OpenApiConfig>,
+  query: ListDeploymentsQuery = {},
+  signal?: AbortSignal,
+): Promise<DeploymentDto[]> {
+  const base = await baseUrl(getConfig);
+  const params = new URLSearchParams();
+  if (query.sourceEnvironmentId) params.set("sourceEnvironmentId", query.sourceEnvironmentId);
+  if (query.targetEnvironmentId) params.set("targetEnvironmentId", query.targetEnvironmentId);
+  if (query.planId) params.set("planId", query.planId);
+  if (query.status) params.set("status", query.status);
+  if (query.skip !== undefined) params.set("skip", String(query.skip));
+  if (query.take !== undefined) params.set("take", String(query.take));
+  const qs = params.toString();
+  const response = await fetch(
+    `${base}/umbraco/management/api/v1.0/umbfy/environment-manager/deployments${qs ? `?${qs}` : ""}`,
+    { headers: await authHeaders(getConfig), signal },
+  );
+  if (!response.ok) {
+    throw new Error(`List deployments failed (${response.status})`);
+  }
+  return (await response.json()) as DeploymentDto[];
+}
+
 export async function getDeployment(
   getConfig: () => Promise<OpenApiConfig>,
   deploymentId: string,

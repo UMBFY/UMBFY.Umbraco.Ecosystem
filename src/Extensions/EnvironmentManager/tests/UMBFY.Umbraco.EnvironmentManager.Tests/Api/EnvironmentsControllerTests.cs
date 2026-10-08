@@ -168,11 +168,16 @@ public sealed class EnvironmentsControllerTests
         var registryService = new EnvironmentRegistryService(registry, credentials, validator);
         var connectionService = new EnvironmentConnectionService(registry, credentials, remote, validator);
         var capabilities = new EnvironmentCapabilityCatalog(registry);
+        var diagnostics = new EnvironmentDiagnosticsService(
+            registry,
+            capabilities,
+            new InMemorySnapshotStore());
         IUser? effective = useDefaultUser && user is null ? FakeUser.Instance : user;
         return new EnvironmentsController(
             registryService,
             connectionService,
             capabilities,
+            diagnostics,
             new FakeBackOfficeSecurityAccessor(effective));
     }
 

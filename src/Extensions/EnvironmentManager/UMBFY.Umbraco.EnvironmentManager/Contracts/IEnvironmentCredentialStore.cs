@@ -1,3 +1,5 @@
+using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
+
 namespace UMBFY.Umbraco.EnvironmentManager.Contracts;
 
 /// <summary>
@@ -16,4 +18,17 @@ public interface IEnvironmentCredentialStore
         CancellationToken cancellationToken = default);
 
     Task DeleteAsync(Guid environmentId, CancellationToken cancellationToken = default);
+
+    /// <summary>Non-secret metadata for an active credential. Never returns plaintext.</summary>
+    Task<StoredCredentialMetadata?> GetMetadataAsync(
+        Guid environmentId,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>Non-secret stored credential metadata.</summary>
+public sealed record StoredCredentialMetadata(
+    Guid EnvironmentId,
+    string CredentialReference,
+    AuthenticationType AuthenticationType,
+    DateTimeOffset UpdatedUtc,
+    bool HasSecret);

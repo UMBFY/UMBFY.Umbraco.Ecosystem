@@ -44,4 +44,16 @@ public static class EnvironmentManagerConstants
     public const string RecoveryPlansTableName = "umbfyEnvironmentManagerRecoveryPlans";
     public const string RecoveryExecutionsTableName = "umbfyEnvironmentManagerRecoveryExecutions";
     public const string RecoveryApprovalsTableName = "umbfyEnvironmentManagerRecoveryApprovals";
+    public const string PromotionRoutesTableName = "umbfyEnvironmentManagerPromotionRoutes";
+    public const string CredentialAuditsTableName = "umbfyEnvironmentManagerCredentialAudits";
+    public const string SetupStateTableName = "umbfyEnvironmentManagerSetupState";
+
+    /// <summary>
+    /// Sentinel environment id for inbound RemoteProtocol API keys stored in the credentials table.
+    /// Distinct from registered peer environments; never used as a promotion source/target.
+    /// </summary>
+    public static readonly Guid LocalInboundCredentialEnvironmentId = Guid.Empty;
+
+    public const int DefaultDashboardRecentTake = 20;
+    public const int BootstrapNearZeroManagedItemThreshold = 2;
 }

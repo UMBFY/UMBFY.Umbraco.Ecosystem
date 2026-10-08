@@ -30,6 +30,18 @@ import {
   type DriftFindingDto,
   type DriftSummaryDto,
 } from "../api/drift.api.js";
+import {
+  fetchDiagnostics,
+  DIAGNOSTIC_CHECK_KEYS,
+  type EnvironmentDiagnosticsDto,
+} from "../api/diagnostics.api.js";
+import {
+  listCredentials,
+  rotateCredential,
+  revokeCredential,
+  type CredentialMetadataDto,
+  type CredentialRotationDto,
+} from "../api/credentials.api.js";
 
 @customElement("umbfy-environment-manager-environments")
 export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
@@ -62,6 +74,16 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
   @state() private _driftBusyId: string | null = null;
   @state() private _selectedFinding: DriftFindingDto | null = null;
   @state() private _findingStatusFilter = "Active";
+  @state() private _diagnosticsEnvId: string | null = null;
+  @state() private _diagnostics?: EnvironmentDiagnosticsDto;
+  @state() private _diagnosticsLoading = false;
+  @state() private _diagnosticsError = "";
+  @state() private _credentialsEnvId: string | null = null;
+  @state() private _credentials: CredentialMetadataDto[] = [];
+  @state() private _credentialsLoading = false;
+  @state() private _credentialsError = "";
+  @state() private _rotatedSecret?: CredentialRotationDto;
+  @state() private _credBusy = false;
 
   #abort?: AbortController;
 
@@ -334,6 +356,78 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     this._selectedFinding = null;
   }
 
+  async #openDiagnostics(item: EnvironmentDto): Promise<void> {
+    this._diagnosticsEnvId = item.id;
+    this._diagnostics = undefined;
+    this._diagnosticsError = "";
+    this._diagnosticsLoading = true;
+    try {
+      this._diagnostics = await this.#withAuth((getConfig) => fetchDiagnostics(getConfig, item.id));
+    } catch {
+      this._diagnosticsError = this.localize.term("environmentManager_diagnosticsError");
+    } finally {
+      this._diagnosticsLoading = false;
+    }
+  }
+
+  #closeDiagnostics(): void {
+    this._diagnosticsEnvId = null;
+    this._diagnostics = undefined;
+    this._diagnosticsError = "";
+  }
+
+  async #openCredentials(item: EnvironmentDto): Promise<void> {
+    this._credentialsEnvId = item.id;
+    this._rotatedSecret = undefined;
+    this._credentialsError = "";
+    this._credentialsLoading = true;
+    try {
+      this._credentials = await this.#withAuth((getConfig) => listCredentials(getConfig, item.id));
+    } catch {
+      this._credentials = [];
+      this._credentialsError = this.localize.term("environmentManager_credentialsError");
+    } finally {
+      this._credentialsLoading = false;
+    }
+  }
+
+  #closeCredentials(): void {
+    this._credentialsEnvId = null;
+    this._credentials = [];
+    this._rotatedSecret = undefined;
+    this._credentialsError = "";
+  }
+
+  async #rotate(envId: string): Promise<void> {
+    this._credBusy = true;
+    this._credentialsError = "";
+    try {
+      this._rotatedSecret = await this.#withAuth((getConfig) => rotateCredential(getConfig, envId));
+      this._credentials = await this.#withAuth((getConfig) => listCredentials(getConfig, envId));
+    } catch (err) {
+      this._credentialsError = err instanceof Error ? err.message : this.localize.term("environmentManager_credentialsError");
+    } finally {
+      this._credBusy = false;
+    }
+  }
+
+  async #revoke(envId: string): Promise<void> {
+    if (!globalThis.confirm(this.localize.term("environmentManager_credentialsRevokeConfirm"))) {
+      return;
+    }
+    this._credBusy = true;
+    this._credentialsError = "";
+    try {
+      await this.#withAuth((getConfig) => revokeCredential(getConfig, envId));
+      this._rotatedSecret = undefined;
+      this._credentials = await this.#withAuth((getConfig) => listCredentials(getConfig, envId));
+    } catch (err) {
+      this._credentialsError = err instanceof Error ? err.message : this.localize.term("environmentManager_credentialsError");
+    } finally {
+      this._credBusy = false;
+    }
+  }
+
   async #acknowledge(finding: DriftFindingDto): Promise<void> {
     try {
       await this.#withAuth((getConfig) => acknowledgeFinding(getConfig, finding.id));
@@ -397,6 +491,8 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
         ${this._historyEnvId ? this.#renderHistory() : nothing}
         ${this._detail ? this.#renderDetail() : nothing}
         ${this._driftEnvId ? this.#renderDrift() : nothing}
+        ${this._diagnosticsEnvId ? this.#renderDiagnostics() : nothing}
+        ${this._credentialsEnvId ? this.#renderCredentials() : nothing}
 
         ${this._loading
           ? html`<p class="muted">${this.localize.term("environmentManager_environmentsLoading")}</p>`
@@ -497,11 +593,113 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
             ></uui-button>
             <uui-button look="secondary" label=${this.localize.term("environmentManager_driftView")} @click=${() => this.#openDrift(item)}></uui-button>
             <uui-button look="secondary" label=${this.localize.term("environmentManager_viewHistory")} @click=${() => this.#openHistory(item)}></uui-button>
+            <uui-button look="secondary" label=${this.localize.term("environmentManager_diagnosticsOpen")} @click=${() => this.#openDiagnostics(item)}></uui-button>
+            <uui-button look="secondary" label=${this.localize.term("environmentManager_credentialsOpen")} @click=${() => this.#openCredentials(item)}></uui-button>
             <uui-button look="secondary" label=${this.localize.term("environmentManager_edit")} @click=${() => this.#openEdit(item)}></uui-button>
             <uui-button look="danger" label=${this.localize.term("environmentManager_remove")} @click=${() => this.#remove(item)}></uui-button>
           </div>
         </div>
       </li>
+    `;
+  }
+
+  #renderDiagnostics() {
+    const d = this._diagnostics;
+    return html`
+      <section class="panel">
+        <header class="header">
+          <h2>${this.localize.term("environmentManager_diagnosticsTitle")}</h2>
+          <uui-button look="secondary" label=${this.localize.term("environmentManager_diagnosticsClose")} @click=${this.#closeDiagnostics}></uui-button>
+        </header>
+        ${this._diagnosticsLoading
+          ? html`<p class="muted">${this.localize.term("environmentManager_diagnosticsLoading")}</p>`
+          : this._diagnosticsError
+            ? html`<p class="error">${this._diagnosticsError}</p>`
+            : d
+              ? html`
+                  <ul class="diag-matrix">
+                    ${DIAGNOSTIC_CHECK_KEYS.map((key) => {
+                      const check = d[key];
+                      return html`
+                        <li>
+                          <strong>${key}</strong>
+                          <span>${check.available ? this.localize.term("environmentManager_diagnosticsAvailable") : this.localize.term("environmentManager_diagnosticsUnavailable")}</span>
+                          <span>${check.status}</span>
+                          ${check.message ? html`<span class="muted">${check.message}</span>` : nothing}
+                        </li>
+                      `;
+                    })}
+                  </ul>
+                  ${d.discoveredCapabilities.length
+                    ? html`<p>${this.localize.term("environmentManager_diagnosticsCapabilities")}: ${d.discoveredCapabilities.join(", ")}</p>`
+                    : nothing}
+                  ${d.localCapabilities.length
+                    ? html`<p>${this.localize.term("environmentManager_diagnosticsLocalCapabilities")}: ${d.localCapabilities.join(", ")}</p>`
+                    : nothing}
+                `
+              : nothing}
+      </section>
+    `;
+  }
+
+  #renderCredentials() {
+    const envId = this._credentialsEnvId!;
+    return html`
+      <section class="panel">
+        <header class="header">
+          <h2>${this.localize.term("environmentManager_credentialsTitle")}</h2>
+          <uui-button look="secondary" label=${this.localize.term("environmentManager_credentialsClose")} @click=${this.#closeCredentials}></uui-button>
+        </header>
+        ${this._rotatedSecret
+          ? html`
+              <div class="secret-once" role="dialog" aria-label=${this.localize.term("environmentManager_credentialsSecretOnce")}>
+                <strong>${this.localize.term("environmentManager_credentialsSecretOnce")}</strong>
+                <code>${this._rotatedSecret.plaintextSecret}</code>
+                <p class="muted">${this.localize.term("environmentManager_credentialsReference")}: ${this._rotatedSecret.credentialReference}</p>
+                <uui-button look="secondary" label=${this.localize.term("environmentManager_cancel")} @click=${() => (this._rotatedSecret = undefined)}></uui-button>
+              </div>
+            `
+          : nothing}
+        ${this._credentialsLoading
+          ? html`<p class="muted">${this.localize.term("environmentManager_environmentsLoading")}</p>`
+          : this._credentials.length === 0
+            ? html`<p class="muted">${this.localize.term("environmentManager_credentialsEmpty")}</p>`
+            : html`
+                <ul>
+                  ${this._credentials.map(
+                    (c) => html`
+                      <li>
+                        <div class="meta">
+                          <span>${this.localize.term("environmentManager_credentialsReference")}: ${c.credentialReference}</span>
+                          <span>${c.authenticationType}</span>
+                          <span>${this.localize.term("environmentManager_credentialsCreated")}: ${c.createdUtc}</span>
+                          ${c.lastUsedUtc
+                            ? html`<span>${this.localize.term("environmentManager_credentialsLastUsed")}: ${c.lastUsedUtc}</span>`
+                            : nothing}
+                          <span>${this.localize.term("environmentManager_credentialsScopes")}: ${c.scopes.join(", ")}</span>
+                          ${c.revoked ? html`<span class="error">${this.localize.term("environmentManager_credentialsRevoked")}</span>` : nothing}
+                        </div>
+                      </li>
+                    `,
+                  )}
+                </ul>
+              `}
+        ${this._credentialsError ? html`<p class="error">${this._credentialsError}</p>` : nothing}
+        <div class="form-actions">
+          <uui-button
+            look="primary"
+            .disabled=${this._credBusy}
+            label=${this._credBusy ? this.localize.term("environmentManager_credentialsBusy") : this.localize.term("environmentManager_credentialsRotate")}
+            @click=${() => this.#rotate(envId)}
+          ></uui-button>
+          <uui-button
+            look="danger"
+            .disabled=${this._credBusy}
+            label=${this.localize.term("environmentManager_credentialsRevoke")}
+            @click=${() => this.#revoke(envId)}
+          ></uui-button>
+        </div>
+      </section>
     `;
   }
 
@@ -834,6 +1032,28 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     }
     .muted {
       color: var(--uui-color-text-alt);
+    }
+    .diag-matrix {
+      display: grid;
+      gap: var(--uui-size-space-2);
+    }
+    .diag-matrix li {
+      display: grid;
+      gap: 0.1rem;
+      grid-template-columns: 8rem 1fr;
+      border-bottom: 1px solid var(--uui-color-border);
+      padding-bottom: var(--uui-size-space-2);
+    }
+    .secret-once {
+      display: grid;
+      gap: var(--uui-size-space-2);
+      border-left: 3px solid var(--uui-color-warning, var(--uui-color-border-emphasis));
+      padding-left: var(--uui-size-space-4);
+      margin-bottom: var(--uui-size-space-3);
+    }
+    .secret-once code {
+      word-break: break-all;
+      font-family: var(--uui-font-family-monospace);
     }
   `;
 }

@@ -26,7 +26,37 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerApprovalTables>("environment-manager-approval-governance-v9")
             .To<CreateEnvironmentManagerDeploymentTables>("environment-manager-controlled-promotion-v10")
             .To<CreateEnvironmentManagerVerificationTables>("environment-manager-verification-v11")
-            .To<CreateEnvironmentManagerRecoveryTables>("environment-manager-recovery-v12");
+            .To<CreateEnvironmentManagerRecoveryTables>("environment-manager-recovery-v12")
+            .To<CreateEnvironmentManagerDashboardTables>("environment-manager-dashboard-v13");
+    }
+}
+
+/// <summary>ENV-12: promotion routes, credential audits, and setup progress.</summary>
+public sealed class CreateEnvironmentManagerDashboardTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerDashboardTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.PromotionRoutesTableName))
+        {
+            Create.Table<PromotionRouteDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.CredentialAuditsTableName))
+        {
+            Create.Table<CredentialAuditDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.SetupStateTableName))
+        {
+            Create.Table<SetupStateDto>().Do();
+        }
+
+        return Task.CompletedTask;
     }
 }
 

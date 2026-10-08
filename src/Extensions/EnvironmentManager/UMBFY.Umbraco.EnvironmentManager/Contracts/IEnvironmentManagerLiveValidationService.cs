@@ -72,6 +72,9 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-11 recovery assessment / plan / approve / execute / verify proof.</summary>
     Task<LiveRecoveryProofResult> RunRecoveryProofAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>ENV-12 dashboard / setup / routes / credentials / bootstrap proof.</summary>
+    Task<LiveDashboardProofResult> RunDashboardProofAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Generic remote mutation gateway remains unavailable (ENV-02…08 invariant).
     /// Narrow ENV-09 <c>mutation/step</c> is separate and replay-protected.
@@ -379,4 +382,21 @@ public sealed record LiveRecoveryProofResult(
     long PlanDurationMs,
     long ExecuteDurationMs,
     long VerifyDurationMs,
+    string Detail);
+
+public sealed record LiveDashboardProofResult(
+    bool Succeeded,
+    bool DashboardAggregationOk,
+    int EnvironmentCount,
+    bool SetupRoundtripOk,
+    bool RouteUpsertOk,
+    bool CredentialRotateOneTimeOk,
+    bool CredentialGetHasNoSecretOk,
+    bool BootstrapPreviewOk,
+    string? BootstrapReadiness,
+    long DashboardDurationMs,
+    long SetupDurationMs,
+    long RouteDurationMs,
+    long CredentialDurationMs,
+    long BootstrapDurationMs,
     string Detail);
