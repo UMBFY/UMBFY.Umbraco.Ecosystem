@@ -25,7 +25,42 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerPromotionPlanTables>("environment-manager-promotion-planning-v8")
             .To<CreateEnvironmentManagerApprovalTables>("environment-manager-approval-governance-v9")
             .To<CreateEnvironmentManagerDeploymentTables>("environment-manager-controlled-promotion-v10")
-            .To<CreateEnvironmentManagerVerificationTables>("environment-manager-verification-v11");
+            .To<CreateEnvironmentManagerVerificationTables>("environment-manager-verification-v11")
+            .To<CreateEnvironmentManagerRecoveryTables>("environment-manager-recovery-v12");
+    }
+}
+
+/// <summary>ENV-11: recovery assessments, plans, executions, and approvals.</summary>
+public sealed class CreateEnvironmentManagerRecoveryTables : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerRecoveryTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.RecoveryAssessmentsTableName))
+        {
+            Create.Table<RecoveryAssessmentDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.RecoveryPlansTableName))
+        {
+            Create.Table<RecoveryPlanDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.RecoveryExecutionsTableName))
+        {
+            Create.Table<RecoveryExecutionDto>().Do();
+        }
+
+        if (!TableExists(EnvironmentManagerConstants.RecoveryApprovalsTableName))
+        {
+            Create.Table<RecoveryApprovalDto>().Do();
+        }
+
+        return Task.CompletedTask;
     }
 }
 

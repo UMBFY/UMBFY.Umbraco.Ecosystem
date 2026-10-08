@@ -24,10 +24,16 @@ public sealed class MigrationPlanTests
         Assert.Contains("environment-manager-approval-governance-v9", source, StringComparison.Ordinal);
         Assert.Contains("environment-manager-controlled-promotion-v10", source, StringComparison.Ordinal);
         Assert.Contains("environment-manager-verification-v11", source, StringComparison.Ordinal);
+        Assert.Contains("environment-manager-recovery-v12", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerApprovalTables", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerDeploymentTables", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerVerificationTables", source, StringComparison.Ordinal);
+        Assert.Contains("CreateEnvironmentManagerRecoveryTables", source, StringComparison.Ordinal);
         Assert.Contains("VerificationsTableName", source, StringComparison.Ordinal);
+        Assert.Contains("RecoveryAssessmentsTableName", source, StringComparison.Ordinal);
+        Assert.Contains("RecoveryPlansTableName", source, StringComparison.Ordinal);
+        Assert.Contains("RecoveryExecutionsTableName", source, StringComparison.Ordinal);
+        Assert.Contains("RecoveryApprovalsTableName", source, StringComparison.Ordinal);
         Assert.Contains("AddEnvironmentConnectionState", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerSnapshotTables", source, StringComparison.Ordinal);
         Assert.Contains("CreateEnvironmentManagerComparisonTables", source, StringComparison.Ordinal);

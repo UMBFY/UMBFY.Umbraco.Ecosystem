@@ -85,6 +85,9 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
         CreateEnv10Set(environmentId);
 
     public static EnvironmentCapabilitySet CreateEnv10Set(Guid environmentId) =>
+        CreateEnv11Set(environmentId);
+
+    public static EnvironmentCapabilitySet CreateEnv11Set(Guid environmentId) =>
         new(
             environmentId,
             [
@@ -100,6 +103,7 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
                 new EnvironmentCapability(EnvironmentCapabilityKind.Approval, true, "ENV-08 read-only approval governance"),
                 new EnvironmentCapability(EnvironmentCapabilityKind.Promotion, true, "ENV-09 controlled promotion execution"),
                 new EnvironmentCapability(EnvironmentCapabilityKind.Verification, true, "ENV-10 post-promotion verification"),
+                new EnvironmentCapability(EnvironmentCapabilityKind.Recovery, true, "ENV-11 rollback recovery"),
             ]);
 
     public static IReadOnlyList<string> LocalCapabilityNames { get; } =
@@ -116,5 +120,6 @@ public sealed class EnvironmentCapabilityCatalog : IEnvironmentCapabilityCatalog
         nameof(EnvironmentCapabilityKind.Approval),
         nameof(EnvironmentCapabilityKind.Promotion),
         nameof(EnvironmentCapabilityKind.Verification),
+        nameof(EnvironmentCapabilityKind.Recovery),
     ];
 }

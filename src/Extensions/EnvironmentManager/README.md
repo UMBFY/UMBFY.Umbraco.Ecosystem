@@ -95,7 +95,7 @@ Environment Manager is prepared to use the shared UMBFY licensing system in a la
 | ENV-08 | Approval |
 | ENV-09 | Promotion |
 | ENV-10 | Verification |
-| ENV-11 | Rollback |
+| ENV-11 | Recovery |
 | ENV-12 | Backoffice UX |
 | ENV-13 | Hardening |
 | ENV-14 | Packaging |

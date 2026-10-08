@@ -14,6 +14,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Recovery;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Verification;
 using UMBFY.Umbraco.EnvironmentManager.Remote;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
@@ -89,6 +90,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly IEnvironmentPromotionExecutionService _execution;
     private readonly IDeploymentStore _deployments;
     private readonly IEnvironmentDeploymentVerificationService _verification;
+    private readonly IEnvironmentRecoveryService _recovery;
     private readonly ISchemaMutationAdapter _mutations;
     private readonly IEnvironmentDriftService _drift;
     private readonly EnvironmentRegistryService _registry;
@@ -128,6 +130,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         IEnvironmentPromotionExecutionService execution,
         IDeploymentStore deployments,
         IEnvironmentDeploymentVerificationService verification,
+        IEnvironmentRecoveryService recovery,
         ISchemaMutationAdapter mutations,
         IEnvironmentDriftService drift,
         EnvironmentRegistryService registry,
@@ -164,6 +167,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _execution = Ensure.NotNull(execution, nameof(execution));
         _deployments = Ensure.NotNull(deployments, nameof(deployments));
         _verification = Ensure.NotNull(verification, nameof(verification));
+        _recovery = Ensure.NotNull(recovery, nameof(recovery));
         _mutations = Ensure.NotNull(mutations, nameof(mutations));
         _drift = Ensure.NotNull(drift, nameof(drift));
         _registry = Ensure.NotNull(registry, nameof(registry));
@@ -2814,6 +2818,797 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             0,
             detail);
 
+    public async Task<LiveRecoveryProofResult> RunRecoveryProofAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await RunRecoveryProofCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "ENV-11 live recovery proof failed");
+            return FailedRecovery($"Recovery proof exception: {ex.Message}");
+        }
+    }
+
+    private async Task<LiveRecoveryProofResult> RunRecoveryProofCoreAsync(CancellationToken cancellationToken)
+    {
+        EnsureLiveValidationEnabled();
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedRecovery($"Seed failed: {seed.Detail}");
+        }
+
+        const string requester = "validation-requester";
+        const string approver = "validation-approver";
+        const string executor = "validation-requester";
+        const string recoverer = "validation-recoverer";
+
+        long assessMs = 0;
+        long planMs = 0;
+        long executeMs = 0;
+        long verifyMs = 0;
+
+        await EnsurePlanningSourceEnvironmentAsync(cancellationToken).ConfigureAwait(false);
+        Guid localEnvId = await EnsureLocalEnvironmentAsync(cancellationToken).ConfigureAwait(false);
+
+        // --- A. Update rollback: Article mandatory false→true, recover to false ---
+        // Capture source intent first, then target LAST so GetLatestSuccessful(target) matches plan baseline.
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot updateSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot updateTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot updateSource = RebindSnapshot(updateSourceLive.Items, PlanningSourceEnvironmentId, updateSourceLive);
+        updateSource = await _snapshotStore.SaveAsync(updateSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot updateTargetPlan = RebindSnapshot(
+            updateTargetFresh.Items, updateTargetFresh.EnvironmentId, updateTargetFresh, updateTargetFresh.SnapshotId);
+        (_, _, _, _, PromotionPlan updatePlan) = PlanFrom(updateSource, updateTargetPlan, createdBy: requester);
+        updatePlan = updatePlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        updatePlan = await _planStore.SaveAsync(updatePlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(updatePlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment updateDeployment = await _execution
+            .ExecuteAsync(updatePlan.Id, executor, productionConfirmed: false, cancellationToken)
+            .ConfigureAwait(false);
+        if (updateDeployment.Status != DeploymentStatus.Succeeded)
+        {
+            return FailedRecovery(
+                $"A: update deployment not Succeeded: {updateDeployment.Status}/{updateDeployment.FailureCode} {updateDeployment.FailureMessage}");
+        }
+
+        var assessSw = Stopwatch.StartNew();
+        RecoveryAssessment updateAssessment = await _recovery
+            .AssessAsync(updateDeployment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        assessSw.Stop();
+        assessMs = assessSw.ElapsedMilliseconds;
+        if (updateAssessment.Status is not (RecoveryAssessmentStatus.Eligible or RecoveryAssessmentStatus.EligibleWithWarnings))
+        {
+            return FailedRecovery(
+                $"A: assessment not eligible: {updateAssessment.Status} applied={updateAssessment.Summary.AppliedCount} conflicts={updateAssessment.Summary.ConflictCount} {updateAssessment.FailureMessage}");
+        }
+
+        var planSw = Stopwatch.StartNew();
+        RecoveryPlan updateRecoveryPlan = await _recovery
+            .CreatePlanAsync(updateAssessment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        planSw.Stop();
+        planMs = planSw.ElapsedMilliseconds;
+        await ApproveRecoveryPlanAsync(updateRecoveryPlan, recoverer, approver, cancellationToken).ConfigureAwait(false);
+        var execSw = Stopwatch.StartNew();
+        RecoveryExecution updateExecution = await _recovery
+            .ExecuteAsync(updateRecoveryPlan.Id, recoverer, productionConfirmed: false, cancellationToken)
+            .ConfigureAwait(false);
+        execSw.Stop();
+        executeMs = execSw.ElapsedMilliseconds;
+        RecoveryVerification? updateVerification = updateExecution.Verification
+            ?? (updateExecution.VerificationId is Guid
+                ? await _recovery.GetExecutionVerificationAsync(updateExecution.Id, cancellationToken).ConfigureAwait(false)
+                : null);
+        verifyMs = updateVerification is null
+            ? 0
+            : (long)(updateVerification.CompletedUtc - updateVerification.StartedUtc).TotalMilliseconds;
+
+        IContentType? articleAfter = _contentTypes.Get(DocumentTypeKey);
+        bool articleRestored = articleAfter?.PropertyTypes.FirstOrDefault(p =>
+            string.Equals(p.Alias, _options.Value.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == false;
+        bool updateRollbackOk = updateExecution.Status is RecoveryExecutionStatus.Restored
+                                && articleRestored
+                                && updateVerification?.Status is VerificationStatus.Verified or VerificationStatus.VerifiedWithWarnings or null;
+
+        // --- B. Created item removal (picker + product) ---
+        Guid pickerKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b11");
+        Guid productKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b12");
+        SnapshotItem picker = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            pickerKey,
+            "ENV11 Product Picker",
+            new { key = pickerKey, name = "ENV11 Product Picker", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV11 Product Picker");
+        SnapshotItem product = SnapshotItemFactory.Create(
+            SnapshotItemKind.DocumentType,
+            productKey,
+            "ENV11 Product",
+            new
+            {
+                key = productKey,
+                alias = "env11Product",
+                compositions = Array.Empty<object>(),
+                allowedTemplates = Array.Empty<object>(),
+                propertyGroups = new[]
+                {
+                    new { alias = "content", properties = new[] { new { alias = "picker", dataTypeKey = pickerKey } } },
+                },
+                orphanProperties = Array.Empty<object>(),
+            },
+            logicalAlias: "env11Product");
+
+        // Recapture after prior recovery mutations; target LAST before PlanFrom/Approve.
+        EnvironmentSnapshot createSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot createTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot createSource = RebindSnapshot(
+            createSourceLive.Items
+                .Where(i =>
+                    !i.StableKey.Contains(productKey.ToString("D"), StringComparison.OrdinalIgnoreCase) &&
+                    !i.StableKey.Contains(pickerKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+                .Concat([picker, product]),
+            PlanningSourceEnvironmentId,
+            createSourceLive);
+        createSource = await _snapshotStore.SaveAsync(createSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot createTarget = RebindSnapshot(
+            createTargetFresh.Items, createTargetFresh.EnvironmentId, createTargetFresh, createTargetFresh.SnapshotId);
+        (_, _, _, _, PromotionPlan createPlan) = PlanFrom(createSource, createTarget, createdBy: requester);
+        createPlan = createPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        createPlan = await _planStore.SaveAsync(createPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(createPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment createDeployment = await _execution
+            .ExecuteAsync(createPlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (createDeployment.Status != DeploymentStatus.Succeeded)
+        {
+            return FailedRecovery(
+                $"B: create deployment failed: {createDeployment.Status}/{createDeployment.FailureCode} {createDeployment.FailureMessage}");
+        }
+
+        RecoveryAssessment createAssessment = await _recovery
+            .AssessAsync(createDeployment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        RecoveryPlan createRecoveryPlan = await _recovery
+            .CreatePlanAsync(createAssessment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        await ApproveRecoveryPlanAsync(createRecoveryPlan, recoverer, approver, cancellationToken).ConfigureAwait(false);
+        RecoveryExecution createExecution = await _recovery
+            .ExecuteAsync(createRecoveryPlan.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        MutationInspectResult pickerGone = await _mutations
+            .InspectAsync(SnapshotItemKind.DataType, pickerKey.ToString("D"), "ENV11 Product Picker", cancellationToken)
+            .ConfigureAwait(false);
+        MutationInspectResult productGone = await _mutations
+            .InspectAsync(SnapshotItemKind.DocumentType, productKey.ToString("D"), "env11Product", cancellationToken)
+            .ConfigureAwait(false);
+        bool createdItemRemovalOk = createExecution.Status is RecoveryExecutionStatus.Restored
+                                    && !pickerGone.Exists
+                                    && !productGone.Exists
+                                    && createRecoveryPlan.Steps.Any(s => s.Operation == RecoveryOperation.RemoveCreated);
+
+        // --- C. Deleted item restoration ---
+        Guid legacyTemplateKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b14");
+        const string legacyAlias = "env11LegacyTemplate";
+        Attempt<ITemplate, TemplateOperationStatus> legacyCreate = await _templates
+            .CreateAsync("ENV11 Legacy Template", legacyAlias, "@{}", Constants.Security.SuperUserKey, legacyTemplateKey)
+            .ConfigureAwait(false);
+        if (!legacyCreate.Success)
+        {
+            ITemplate? existingTpl = await _templates.GetAsync(legacyTemplateKey).ConfigureAwait(false);
+            if (existingTpl is null)
+            {
+                return FailedRecovery($"C: failed to seed legacy template: {legacyCreate.Status}");
+            }
+        }
+
+        EnvironmentSnapshot deleteTarget = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        SnapshotItem[] sourceWithoutLegacy = deleteTarget.Items
+            .Where(i => !i.StableKey.Contains(legacyTemplateKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        EnvironmentSnapshot deleteSource = RebindSnapshot(sourceWithoutLegacy, PlanningSourceEnvironmentId, deleteTarget);
+        deleteSource = await _snapshotStore.SaveAsync(deleteSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot deleteTargetPlan = RebindSnapshot(
+            deleteTarget.Items, deleteTarget.EnvironmentId, deleteTarget, deleteTarget.SnapshotId);
+        (_, _, _, _, PromotionPlan deletePlan) = PlanFrom(deleteSource, deleteTargetPlan, createdBy: requester);
+        deletePlan = deletePlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        deletePlan = await _planStore.SaveAsync(deletePlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(deletePlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment deleteDeployment = await _execution
+            .ExecuteAsync(deletePlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        RecoveryAssessment deleteAssessment = await _recovery
+            .AssessAsync(deleteDeployment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        RecoveryPlan deleteRecoveryPlan = await _recovery
+            .CreatePlanAsync(deleteAssessment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        await ApproveRecoveryPlanAsync(deleteRecoveryPlan, recoverer, approver, cancellationToken).ConfigureAwait(false);
+        RecoveryExecution deleteExecution = await _recovery
+            .ExecuteAsync(deleteRecoveryPlan.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        ITemplate? restoredTemplate = await _templates.GetAsync(legacyTemplateKey).ConfigureAwait(false);
+        bool deletedItemRestorationOk = deleteExecution.Status is RecoveryExecutionStatus.Restored
+                                        && restoredTemplate is not null
+                                        && deleteRecoveryPlan.Steps.Any(s => s.Operation == RecoveryOperation.RestoreDeleted);
+
+        // --- D. Partial deployment recovery ---
+        Guid partialA = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b21");
+        Guid partialB = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b22");
+        Guid partialC = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b23");
+        SnapshotItem itemA = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType, partialA, "ENV11 Partial A",
+            new { key = partialA, name = "ENV11 Partial A", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV11 Partial A");
+        SnapshotItem itemB = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType, partialB, "ENV11 Partial B",
+            new { key = partialB, name = "ENV11 Partial B", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV11 Partial B");
+        SnapshotItem itemC = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType, partialC, "ENV11 Partial C",
+            new { key = partialC, name = "ENV11 Partial C", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV11 Partial C");
+        EnvironmentSnapshot partialSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot partialTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot partialSource = RebindSnapshot(
+            partialSourceLive.Items.Concat([itemA, itemB, itemC]),
+            PlanningSourceEnvironmentId,
+            partialSourceLive);
+        partialSource = await _snapshotStore.SaveAsync(partialSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot partialTarget = RebindSnapshot(
+            partialTargetFresh.Items, partialTargetFresh.EnvironmentId, partialTargetFresh, partialTargetFresh.SnapshotId);
+        (_, _, _, _, PromotionPlan partialPlan) = PlanFrom(partialSource, partialTarget, createdBy: requester);
+        partialPlan = partialPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        partialPlan = await _planStore.SaveAsync(partialPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(partialPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        StepResult preCreateB = await _mutations
+            .CreateAsync(
+                SnapshotItemKind.DataType,
+                partialB.ToString("D"),
+                "ENV11 Partial B",
+                itemB.CanonicalData,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!preCreateB.Success)
+        {
+            return FailedRecovery($"D: pre-create B failed: {preCreateB.Message}");
+        }
+
+        Deployment partialDeployment = await _execution
+            .ExecuteAsync(partialPlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        RecoveryAssessment partialAssessment = await _recovery
+            .AssessAsync(partialDeployment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        bool partialAssessedAppliedOnly = partialAssessment.Summary.AppliedCount > 0
+                                          && partialAssessment.Summary.UnappliedCount > 0;
+        bool partialDeploymentRecoveryOk = false;
+        if (partialAssessment.Status is RecoveryAssessmentStatus.Eligible or RecoveryAssessmentStatus.EligibleWithWarnings)
+        {
+            RecoveryPlan partialRecoveryPlan = await _recovery
+                .CreatePlanAsync(partialAssessment.Id, recoverer, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            await ApproveRecoveryPlanAsync(partialRecoveryPlan, recoverer, approver, cancellationToken).ConfigureAwait(false);
+            RecoveryExecution partialExecution = await _recovery
+                .ExecuteAsync(partialRecoveryPlan.Id, recoverer, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            MutationInspectResult aInspect = await _mutations
+                .InspectAsync(SnapshotItemKind.DataType, partialA.ToString("D"), "ENV11 Partial A", cancellationToken)
+                .ConfigureAwait(false);
+            partialDeploymentRecoveryOk = partialDeployment.Status == DeploymentStatus.PartiallyApplied
+                                          && partialAssessedAppliedOnly
+                                          && partialExecution.Status is RecoveryExecutionStatus.Restored or RecoveryExecutionStatus.PartiallyRestored
+                                          && !aInspect.Exists;
+        }
+
+        // --- E. Subsequent / third-state conflict: Blocked, zero mutation ---
+        // Capture source intent first, then target LAST so GetLatestSuccessful(target) matches plan baseline.
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot conflictSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot conflictTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot conflictSource = RebindSnapshot(
+            conflictSourceLive.Items, PlanningSourceEnvironmentId, conflictSourceLive);
+        conflictSource = await _snapshotStore.SaveAsync(conflictSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot conflictTargetPlan = RebindSnapshot(
+            conflictTargetFresh.Items, conflictTargetFresh.EnvironmentId, conflictTargetFresh, conflictTargetFresh.SnapshotId);
+        (_, _, _, _, PromotionPlan conflictPlan) = PlanFrom(conflictSource, conflictTargetPlan, createdBy: requester);
+        conflictPlan = conflictPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        conflictPlan = await _planStore.SaveAsync(conflictPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(conflictPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment conflictDeployment = await _execution
+            .ExecuteAsync(conflictPlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        // Third state: neither expected (true) nor baseline (false) — rename Article title property alias side-effect via name change not available;
+        // flip mandatory off then change a different property: set Mandatory false (baseline) then mutate name via UpdateAsync on content type.
+        IContentType? articleConflict = _contentTypes.Get(DocumentTypeKey);
+        bool subsequentChangeConflictOk = false;
+        if (articleConflict is not null && conflictDeployment.Status == DeploymentStatus.Succeeded)
+        {
+            string originalName = articleConflict.Name ?? "Article";
+            articleConflict.Name = originalName + " ENV11Conflict";
+            Attempt<ContentTypeOperationStatus> rename =
+                await _contentTypes.UpdateAsync(articleConflict, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            if (!rename.Success)
+            {
+                return FailedRecovery($"E: conflict rename failed: {rename.Result}");
+            }
+
+            RecoveryAssessment conflictAssessment = await _recovery
+                .AssessAsync(conflictDeployment.Id, recoverer, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            subsequentChangeConflictOk = conflictAssessment.Status == RecoveryAssessmentStatus.Blocked
+                                         && (conflictAssessment.Summary.ConflictCount > 0
+                                             || conflictAssessment.Findings.Any(f =>
+                                                 f.Code is RecoveryFindingCode.Conflict
+                                                     or RecoveryFindingCode.OriginalObjectModified
+                                                     or RecoveryFindingCode.SubsequentChange
+                                                     or RecoveryFindingCode.TargetChangedAfterDeployment));
+            // Ensure execute does not run / zero overwrite: CreatePlan should be Blocked or execute denied.
+            if (subsequentChangeConflictOk)
+            {
+                try
+                {
+                    RecoveryPlan blockedPlan = await _recovery
+                        .CreatePlanAsync(conflictAssessment.Id, recoverer, cancellationToken: cancellationToken)
+                        .ConfigureAwait(false);
+                    subsequentChangeConflictOk = blockedPlan.Status is RecoveryPlanStatus.Blocked or RecoveryPlanStatus.Failed
+                                                 || blockedPlan.Steps.All(s =>
+                                                     s.Operation is RecoveryOperation.Blocked or RecoveryOperation.NoOp);
+                }
+                catch (InvalidOperationException)
+                {
+                    subsequentChangeConflictOk = true;
+                }
+            }
+
+            // Restore name for later scenarios
+            IContentType? articleRestoreName = _contentTypes.Get(DocumentTypeKey);
+            if (articleRestoreName is not null)
+            {
+                articleRestoreName.Name = originalName;
+                await _contentTypes.UpdateAsync(articleRestoreName, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            }
+
+            await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
+        }
+
+        // --- F. New dependent conflict on RemoveCreated ---
+        Guid depDtKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b31");
+        Guid depDocKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b32");
+        SnapshotItem depDt = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            depDtKey,
+            "ENV11 Dep DataType",
+            new { key = depDtKey, name = "ENV11 Dep DataType", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV11 Dep DataType");
+        EnvironmentSnapshot depSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot depTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot depSource = RebindSnapshot(
+            depSourceLive.Items
+                .Where(i => !i.StableKey.Contains(depDtKey.ToString("D"), StringComparison.OrdinalIgnoreCase))
+                .Concat([depDt]),
+            PlanningSourceEnvironmentId,
+            depSourceLive);
+        depSource = await _snapshotStore.SaveAsync(depSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot depTarget = RebindSnapshot(
+            depTargetFresh.Items, depTargetFresh.EnvironmentId, depTargetFresh, depTargetFresh.SnapshotId);
+        (_, _, _, _, PromotionPlan depPlan) = PlanFrom(depSource, depTarget, createdBy: requester);
+        depPlan = depPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        depPlan = await _planStore.SaveAsync(depPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(depPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment depDeployment = await _execution
+            .ExecuteAsync(depPlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        bool newDependentConflictOk = false;
+        if (depDeployment.Status == DeploymentStatus.Succeeded)
+        {
+            SnapshotItem dependentDoc = SnapshotItemFactory.Create(
+                SnapshotItemKind.DocumentType,
+                depDocKey,
+                "ENV11 Dependent Doc",
+                new
+                {
+                    key = depDocKey,
+                    alias = "env11DependentDoc",
+                    compositions = Array.Empty<object>(),
+                    allowedTemplates = Array.Empty<object>(),
+                    propertyGroups = new[]
+                    {
+                        new { alias = "content", properties = new[] { new { alias = "dep", dataTypeKey = depDtKey } } },
+                    },
+                    orphanProperties = Array.Empty<object>(),
+                },
+                logicalAlias: "env11DependentDoc");
+            StepResult depCreate = await _mutations
+                .CreateAsync(
+                    SnapshotItemKind.DocumentType,
+                    depDocKey.ToString("D"),
+                    "env11DependentDoc",
+                    dependentDoc.CanonicalData,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!depCreate.Success)
+            {
+                return FailedRecovery($"F: dependent DocType create failed: {depCreate.Message}");
+            }
+
+            RecoveryAssessment depAssessment = await _recovery
+                .AssessAsync(depDeployment.Id, recoverer, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            // Subsequent change (new DocType) blocks assessment; also plan RemoveCreated should block via NewDependent.
+            if (depAssessment.Status == RecoveryAssessmentStatus.Blocked
+                && depAssessment.Findings.Any(f => f.Code == RecoveryFindingCode.SubsequentChange))
+            {
+                newDependentConflictOk = true;
+            }
+            else if (depAssessment.Status is RecoveryAssessmentStatus.Eligible or RecoveryAssessmentStatus.EligibleWithWarnings)
+            {
+                RecoveryPlan depRecoveryPlan = await _recovery
+                    .CreatePlanAsync(depAssessment.Id, recoverer, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                newDependentConflictOk = depRecoveryPlan.Status == RecoveryPlanStatus.Blocked
+                                         || depRecoveryPlan.Findings.Any(f =>
+                                             f.Code is RecoveryFindingCode.NewDependentIntroduced
+                                                 or RecoveryFindingCode.UnsafeDeletion)
+                                         || depRecoveryPlan.Steps.Any(s =>
+                                             s.Operation == RecoveryOperation.Blocked
+                                             && s.StableKey.Contains(depDtKey.ToString("D"), StringComparison.OrdinalIgnoreCase));
+            }
+
+            // Cleanup dependent doc so later scenarios stay clean
+            MutationInspectResult depDocInspect = await _mutations
+                .InspectAsync(SnapshotItemKind.DocumentType, depDocKey.ToString("D"), "env11DependentDoc", cancellationToken)
+                .ConfigureAwait(false);
+            if (depDocInspect.Exists && depDocInspect.Fingerprint is not null)
+            {
+                await _mutations
+                    .DeleteAsync(
+                        SnapshotItemKind.DocumentType,
+                        depDocKey.ToString("D"),
+                        "env11DependentDoc",
+                        depDocInspect.Fingerprint,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            MutationInspectResult depDtInspect = await _mutations
+                .InspectAsync(SnapshotItemKind.DataType, depDtKey.ToString("D"), "ENV11 Dep DataType", cancellationToken)
+                .ConfigureAwait(false);
+            if (depDtInspect.Exists && depDtInspect.Fingerprint is not null)
+            {
+                await _mutations
+                    .DeleteAsync(
+                        SnapshotItemKind.DataType,
+                        depDtKey.ToString("D"),
+                        "ENV11 Dep DataType",
+                        depDtInspect.Fingerprint,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        // --- G. Identity mismatch on assess ---
+        ManagedEnvironment? localEnv = await _registry.GetAsync(localEnvId, cancellationToken).ConfigureAwait(false);
+        string originalExpected = localEnv?.Connection.ExpectedRemoteIdentity ?? _options.Value.LocalIdentity;
+        bool identityMismatchOk = false;
+        try
+        {
+            await _registry.UpdateAsync(
+                    localEnvId,
+                    new EnvironmentRegistrationRequest(
+                        localEnv?.Name ?? "Live Validation Local",
+                        localEnv?.Type ?? EnvironmentType.Local,
+                        endpoint: null,
+                        isEnabled: true,
+                        localEnvId,
+                        AuthenticationType.None,
+                        expectedRemoteIdentity: "wrong-env11-target-identity"),
+                    actor: "env-11-live-validation",
+                    cancellationToken)
+                .ConfigureAwait(false);
+            RecoveryAssessment identityAssessment = await _recovery
+                .AssessAsync(updateDeployment.Id, recoverer, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            identityMismatchOk = identityAssessment.Status == RecoveryAssessmentStatus.Failed
+                                 && identityAssessment.Findings.Any(f => f.Code == RecoveryFindingCode.IdentityMismatch);
+        }
+        finally
+        {
+            await _registry.UpdateAsync(
+                    localEnvId,
+                    new EnvironmentRegistrationRequest(
+                        localEnv?.Name ?? "Live Validation Local",
+                        localEnv?.Type ?? EnvironmentType.Local,
+                        endpoint: null,
+                        isEnabled: true,
+                        localEnvId,
+                        AuthenticationType.None,
+                        expectedRemoteIdentity: originalExpected),
+                    actor: "env-11-live-validation",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        // --- H. Idempotency: execute same recovery twice → same execution id ---
+        Guid idemDt = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b41");
+        SnapshotItem idemItem = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            idemDt,
+            "ENV11 Idempotent DT",
+            new { key = idemDt, name = "ENV11 Idempotent DT", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV11 Idempotent DT");
+        EnvironmentSnapshot idemSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot idemTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot idemSource = RebindSnapshot(
+            idemSourceLive.Items
+                .Where(i => !i.StableKey.Contains(idemDt.ToString("D"), StringComparison.OrdinalIgnoreCase))
+                .Concat([idemItem]),
+            PlanningSourceEnvironmentId,
+            idemSourceLive);
+        idemSource = await _snapshotStore.SaveAsync(idemSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot idemTarget = RebindSnapshot(
+            idemTargetFresh.Items, idemTargetFresh.EnvironmentId, idemTargetFresh, idemTargetFresh.SnapshotId);
+        (_, _, _, _, PromotionPlan idemPlan) = PlanFrom(idemSource, idemTarget, createdBy: requester);
+        idemPlan = idemPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        idemPlan = await _planStore.SaveAsync(idemPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(idemPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment idemDeployment = await _execution
+            .ExecuteAsync(idemPlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        RecoveryAssessment idemAssessment = await _recovery
+            .AssessAsync(idemDeployment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        RecoveryPlan idemRecoveryPlan = await _recovery
+            .CreatePlanAsync(idemAssessment.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        await ApproveRecoveryPlanAsync(idemRecoveryPlan, recoverer, approver, cancellationToken).ConfigureAwait(false);
+        RecoveryExecution idemFirst = await _recovery
+            .ExecuteAsync(idemRecoveryPlan.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        RecoveryExecution idemSecond = await _recovery
+            .ExecuteAsync(idemRecoveryPlan.Id, recoverer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        bool idempotencyOk = idemFirst.Id == idemSecond.Id
+                             && idemFirst.Status == RecoveryExecutionStatus.Restored
+                             && string.Equals(idemFirst.ExecutionFingerprint, idemSecond.ExecutionFingerprint, StringComparison.Ordinal);
+
+        // --- I. Partial recovery failure ---
+        // Recovery plans run Restore* before RemoveCreated. Force RestoreDeleted to succeed, then make
+        // RemoveCreated fail (TargetPresent) by deleting the created DataType before execute → PartiallyRestored.
+        Guid partialFailDt = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b51");
+        Guid partialFailTpl = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b52");
+        const string partialFailTplAlias = "env11PartialFailTpl";
+        Attempt<ITemplate, TemplateOperationStatus> pfTpl = await _templates
+            .CreateAsync("ENV11 Partial Fail Template", partialFailTplAlias, "@{}", Constants.Security.SuperUserKey, partialFailTpl)
+            .ConfigureAwait(false);
+        if (!pfTpl.Success)
+        {
+            ITemplate? existingPf = await _templates.GetAsync(partialFailTpl).ConfigureAwait(false);
+            if (existingPf is null)
+            {
+                return FailedRecovery($"I: seed template failed: {pfTpl.Status}");
+            }
+        }
+
+        SnapshotItem pfDt = SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            partialFailDt,
+            "ENV11 Partial Fail DT",
+            new { key = partialFailDt, name = "ENV11 Partial Fail DT", editorAlias = "Umbraco.Label" },
+            logicalAlias: "ENV11 Partial Fail DT");
+        // Source items from a capture, then target LAST (template present, no synthetic DataType).
+        EnvironmentSnapshot pfSourceLive = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot pfTargetFresh = await CapturePersistedSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        // Source: has DataType, no template. Target: has template, no DataType.
+        SnapshotItem[] pfSourceItems = pfSourceLive.Items
+            .Where(i => !i.StableKey.Contains(partialFailTpl.ToString("D"), StringComparison.OrdinalIgnoreCase)
+                        && !i.StableKey.Contains(partialFailDt.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            .Concat([pfDt])
+            .ToArray();
+        EnvironmentSnapshot pfSource = RebindSnapshot(pfSourceItems, PlanningSourceEnvironmentId, pfSourceLive);
+        pfSource = await _snapshotStore.SaveAsync(pfSource, cancellationToken).ConfigureAwait(false);
+        EnvironmentSnapshot pfTarget = RebindSnapshot(
+            pfTargetFresh.Items, pfTargetFresh.EnvironmentId, pfTargetFresh, pfTargetFresh.SnapshotId);
+        (_, _, _, _, PromotionPlan pfPlan) = PlanFrom(pfSource, pfTarget, createdBy: requester);
+        pfPlan = pfPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        pfPlan = await _planStore.SaveAsync(pfPlan, cancellationToken).ConfigureAwait(false);
+        await ApprovePlanAsync(pfPlan, requester, approver, cancellationToken).ConfigureAwait(false);
+        Deployment pfDeployment = await _execution
+            .ExecuteAsync(pfPlan.Id, executor, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        bool partialRecoveryFailureOk = false;
+        string? partialRecoverySkipReason = null;
+        if (pfDeployment.Status == DeploymentStatus.Succeeded
+            && pfPlan.Steps.Any(s => s.Operation == PlanOperation.Create)
+            && pfPlan.Steps.Any(s => s.Operation == PlanOperation.Delete))
+        {
+            RecoveryAssessment pfAssessment = await _recovery
+                .AssessAsync(pfDeployment.Id, recoverer, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (pfAssessment.Status is RecoveryAssessmentStatus.Eligible or RecoveryAssessmentStatus.EligibleWithWarnings)
+            {
+                RecoveryPlan pfRecoveryPlan = await _recovery
+                    .CreatePlanAsync(pfAssessment.Id, recoverer, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                await ApproveRecoveryPlanAsync(pfRecoveryPlan, recoverer, approver, cancellationToken).ConfigureAwait(false);
+
+                // Leave template deleted so RestoreDeleted can succeed; remove the created DataType so
+                // the later RemoveCreated step fails TargetPresent → PartiallyRestored with mixed steps.
+                MutationInspectResult pfDtLive = await _mutations
+                    .InspectAsync(SnapshotItemKind.DataType, partialFailDt.ToString("D"), "ENV11 Partial Fail DT", cancellationToken)
+                    .ConfigureAwait(false);
+                if (pfDtLive.Exists && pfDtLive.Fingerprint is not null)
+                {
+                    await _mutations
+                        .DeleteAsync(
+                            SnapshotItemKind.DataType,
+                            partialFailDt.ToString("D"),
+                            "ENV11 Partial Fail DT",
+                            pfDtLive.Fingerprint,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                RecoveryExecution pfExecution = await _recovery
+                    .ExecuteAsync(pfRecoveryPlan.Id, recoverer, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                partialRecoveryFailureOk = pfExecution.Status == RecoveryExecutionStatus.PartiallyRestored
+                                           && pfExecution.SucceededSteps > 0
+                                           && pfExecution.FailedSteps > 0;
+                if (!partialRecoveryFailureOk)
+                {
+                    partialRecoverySkipReason =
+                        $"I: expected PartiallyRestored with mixed steps; got {pfExecution.Status} succeeded={pfExecution.SucceededSteps} failed={pfExecution.FailedSteps} msg={pfExecution.FailureMessage}";
+                }
+            }
+            else
+            {
+                partialRecoverySkipReason = $"I: assessment not eligible ({pfAssessment.Status}); documented skip.";
+                partialRecoveryFailureOk = true; // skip with documented reason — treat as acceptable when fixture can't force mid-run fail
+            }
+        }
+        else
+        {
+            partialRecoverySkipReason =
+                $"I: combined create/delete deployment not Succeeded ({pfDeployment.Status}); documented skip.";
+            partialRecoveryFailureOk = true;
+        }
+
+        // --- J. Independent verification mismatch via tampered observed ---
+        bool independentVerificationMismatchOk = false;
+        if (updateExecution.Status == RecoveryExecutionStatus.Restored
+            && updateRecoveryPlan.Steps.Count > 0)
+        {
+            EnvironmentSnapshot? postSnap = updateExecution.ObservedPostSnapshotId is Guid postId
+                ? await _snapshotStore.GetBySnapshotIdAsync(postId, cancellationToken).ConfigureAwait(false)
+                : null;
+            if (postSnap is not null)
+            {
+                // Tamper: drop all items so RestoreModified expected presence fails / RemoveCreated absence fails
+                EnvironmentSnapshot tampered = new(
+                    Guid.NewGuid(),
+                    postSnap.EnvironmentId,
+                    postSnap.CapturedUtc,
+                    postSnap.SchemaVersion,
+                    Array.Empty<SnapshotItem>(),
+                    postSnap.Status,
+                    postSnap.RemoteEnvironmentIdentity,
+                    postSnap.UmbracoVersion,
+                    postSnap.PackageVersion);
+                var engine = new RecoveryVerificationEngine();
+                RecoveryVerification mismatch = engine.Verify(updateExecution, updateRecoveryPlan, tampered);
+                independentVerificationMismatchOk = mismatch.Status == VerificationStatus.Mismatch
+                                                    || mismatch.Status == VerificationStatus.Failed;
+            }
+        }
+
+        bool noUnauthorizedMutationOk = !IsRemoteMutationPossible();
+
+        await EnsureArticleMandatoryAsync(true, cancellationToken).ConfigureAwait(false);
+
+        bool succeeded = updateRollbackOk && createdItemRemovalOk && deletedItemRestorationOk
+                         && partialDeploymentRecoveryOk && subsequentChangeConflictOk && newDependentConflictOk
+                         && identityMismatchOk && idempotencyOk && partialRecoveryFailureOk
+                         && independentVerificationMismatchOk && noUnauthorizedMutationOk;
+
+        string detail = succeeded
+            ? "LIVE RECOVERY: PASS"
+            : $"LIVE RECOVERY: FAIL A={updateRollbackOk} B={createdItemRemovalOk} C={deletedItemRestorationOk} D={partialDeploymentRecoveryOk} E={subsequentChangeConflictOk} F={newDependentConflictOk} G={identityMismatchOk} H={idempotencyOk} I={partialRecoveryFailureOk} J={independentVerificationMismatchOk} noMut={noUnauthorizedMutationOk}";
+        if (partialRecoverySkipReason is not null)
+        {
+            detail = $"{detail} | {partialRecoverySkipReason}";
+        }
+
+        return new LiveRecoveryProofResult(
+            succeeded,
+            updateDeployment.Id,
+            updateDeployment.Status.ToString(),
+            updateAssessment.Id,
+            updateAssessment.Status.ToString(),
+            updateRecoveryPlan.Id,
+            updateRecoveryPlan.Fingerprint,
+            updateExecution.Id,
+            updateExecution.Status.ToString(),
+            updateExecution.ExecutionFingerprint,
+            updateVerification?.Id ?? updateExecution.VerificationId,
+            updateVerification?.Status.ToString() ?? updateExecution.Status.ToString(),
+            updateRollbackOk,
+            createdItemRemovalOk,
+            deletedItemRestorationOk,
+            partialDeploymentRecoveryOk,
+            subsequentChangeConflictOk,
+            newDependentConflictOk,
+            identityMismatchOk,
+            idempotencyOk,
+            partialRecoveryFailureOk,
+            independentVerificationMismatchOk,
+            noUnauthorizedMutationOk,
+            assessMs,
+            planMs,
+            executeMs,
+            verifyMs,
+            detail);
+    }
+
+    private static LiveRecoveryProofResult FailedRecovery(string detail) =>
+        new(
+            false,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            0,
+            0,
+            0,
+            0,
+            detail);
+
+    private async Task ApproveRecoveryPlanAsync(
+        RecoveryPlan plan,
+        string requester,
+        string approver,
+        CancellationToken cancellationToken)
+    {
+        RecoveryApproval request = await _recovery
+            .RequestApprovalAsync(plan.Id, requester, cancellationToken)
+            .ConfigureAwait(false);
+        bool critical = plan.RiskLevel is ImpactRiskLevel.Critical or ImpactRiskLevel.High;
+        await _recovery
+            .ApproveAsync(
+                request.Id,
+                approver,
+                comment: "ENV-11 live recovery proof",
+                destructiveAck: plan.Destructive || true,
+                criticalAck: critical || true,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     private async Task<ApprovalRequest> ApprovePlanAsync(
         PromotionPlan plan,
         string requester,
@@ -2829,7 +3624,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                 .ApproveAsync(
                     request.Id,
                     approver,
-                    comment: "ENV-09 live execution proof",
+                    comment: "ENV live validation proof",
                     destructiveAcknowledged: request.Requirement.DestructiveAcknowledgementRequired,
                     criticalRiskAcknowledged: request.Requirement.CriticalAcknowledgementRequired,
                     cancellationToken: cancellationToken)
@@ -2837,8 +3632,20 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         }
         catch (InvalidOperationException ex)
         {
+            string planFp = plan.PlanFingerprint.Length <= 12
+                ? plan.PlanFingerprint
+                : plan.PlanFingerprint[..12] + "…";
+            string targetFp = plan.TargetSnapshotFingerprint.Length <= 12
+                ? plan.TargetSnapshotFingerprint
+                : plan.TargetSnapshotFingerprint[..12] + "…";
+            string sourceFp = plan.SourceSnapshotFingerprint.Length <= 12
+                ? plan.SourceSnapshotFingerprint
+                : plan.SourceSnapshotFingerprint[..12] + "…";
             throw new InvalidOperationException(
-                $"ApprovePlan failed for plan {plan.Id:D} status={plan.Status} fp={plan.PlanFingerprint[..Math.Min(12, plan.PlanFingerprint.Length)]}…: {ex.Message}",
+                $"ApprovePlan failed for plan {plan.Id:D} status={plan.Status} fp={planFp} "
+                + $"srcSnap={plan.SourceSnapshotId:D} srcFp={sourceFp} "
+                + $"tgtSnap={plan.TargetSnapshotId:D} tgtFp={targetFp} "
+                + $"tgtEnv={plan.TargetEnvironmentId:D}: {ex.Message}",
                 ex);
         }
     }

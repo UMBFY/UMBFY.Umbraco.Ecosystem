@@ -69,6 +69,9 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-10 post-promotion verification proof. Read-only; never mutates via verification.</summary>
     Task<LiveVerificationProofResult> RunVerificationProofAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>ENV-11 recovery assessment / plan / approve / execute / verify proof.</summary>
+    Task<LiveRecoveryProofResult> RunRecoveryProofAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Generic remote mutation gateway remains unavailable (ENV-02…08 invariant).
     /// Narrow ENV-09 <c>mutation/step</c> is separate and replay-protected.
@@ -346,4 +349,34 @@ public sealed record LiveVerificationProofResult(
     long UnexpectedChangeMs,
     long DependencyVerifyMs,
     long PersistenceMs,
+    string Detail);
+
+public sealed record LiveRecoveryProofResult(
+    bool Succeeded,
+    Guid? DeploymentId,
+    string? DeploymentStatus,
+    Guid? AssessmentId,
+    string? AssessmentStatus,
+    Guid? RecoveryPlanId,
+    string? RecoveryPlanFingerprint,
+    Guid? ExecutionId,
+    string? ExecutionStatus,
+    string? ExecutionFingerprint,
+    Guid? VerificationId,
+    string? VerificationStatus,
+    bool UpdateRollbackOk,
+    bool CreatedItemRemovalOk,
+    bool DeletedItemRestorationOk,
+    bool PartialDeploymentRecoveryOk,
+    bool SubsequentChangeConflictOk,
+    bool NewDependentConflictOk,
+    bool IdentityMismatchOk,
+    bool IdempotencyOk,
+    bool PartialRecoveryFailureOk,
+    bool IndependentVerificationMismatchOk,
+    bool NoUnauthorizedMutationOk,
+    long AssessDurationMs,
+    long PlanDurationMs,
+    long ExecuteDurationMs,
+    long VerifyDurationMs,
     string Detail);

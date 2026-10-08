@@ -245,6 +245,105 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
             .GetBySnapshotIdAsync(plan.TargetSnapshotId, cancellationToken)
             .ConfigureAwait(false);
 
+        // ENV-11: fail closed before first mutation when recovery baseline cannot be established.
+        if (targetSnapshot is null
+            || targetSnapshot.Status != SnapshotCaptureStatus.Completed
+            || string.IsNullOrWhiteSpace(targetSnapshot.StateFingerprint))
+        {
+            _logger.LogError(
+                "ENV-09 refusing execution: recovery baseline missing for plan {PlanId} targetSnapshotId={TargetSnapshotId}",
+                plan.Id,
+                plan.TargetSnapshotId);
+            Deployment baselineFail = running.With(
+                status: DeploymentStatus.Failed,
+                completedUtc: DateTimeOffset.UtcNow,
+                events: running.Events.Concat(
+                [
+                    new DeploymentEvent(
+                        Guid.NewGuid(),
+                        DeploymentEventKind.DeploymentFailed,
+                        actor.Trim(),
+                        DateTimeOffset.UtcNow,
+                        running.Id,
+                        plan.Id,
+                        plan.PlanFingerprint,
+                        plan.TargetEnvironmentId,
+                        approval?.Id,
+                        failureCode: DeploymentFailureCode.RecoveryBaselineMissing,
+                        reason: "RecoveryBaselineMissing: target baseline snapshot is missing or incomplete."),
+                    new DeploymentEvent(
+                        Guid.NewGuid(),
+                        DeploymentEventKind.LockReleased,
+                        actor.Trim(),
+                        DateTimeOffset.UtcNow,
+                        running.Id,
+                        plan.Id,
+                        plan.PlanFingerprint,
+                        plan.TargetEnvironmentId,
+                        approval?.Id),
+                ]).ToArray(),
+                failureCode: DeploymentFailureCode.RecoveryBaselineMissing,
+                failureMessage: "RecoveryBaselineMissing");
+            Deployment? savedBaselineFail = await _deployments
+                .TryUpdateAsync(baselineFail, running.ConcurrencyToken, cancellationToken)
+                .ConfigureAwait(false);
+            await _deployments.ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, cancellationToken)
+                .ConfigureAwait(false);
+            return savedBaselineFail ?? baselineFail;
+        }
+
+        if (target is not null)
+        {
+            // Integrity validation uses SnapshotIntegrityValidator via local health path when available;
+            // fail closed if baseline fingerprint does not match recomputed state.
+            string recomputed = SnapshotFingerprint.ComputeSnapshotFingerprint(
+                targetSnapshot.SchemaVersion,
+                targetSnapshot.Items);
+            if (!string.Equals(recomputed, targetSnapshot.StateFingerprint, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogError(
+                    "ENV-09 refusing execution: recovery baseline integrity invalid for plan {PlanId} snapshot={SnapshotId}",
+                    plan.Id,
+                    targetSnapshot.SnapshotId);
+                Deployment integrityFail = running.With(
+                    status: DeploymentStatus.Failed,
+                    completedUtc: DateTimeOffset.UtcNow,
+                    events: running.Events.Concat(
+                    [
+                        new DeploymentEvent(
+                            Guid.NewGuid(),
+                            DeploymentEventKind.DeploymentFailed,
+                            actor.Trim(),
+                            DateTimeOffset.UtcNow,
+                            running.Id,
+                            plan.Id,
+                            plan.PlanFingerprint,
+                            plan.TargetEnvironmentId,
+                            approval?.Id,
+                            failureCode: DeploymentFailureCode.PlanInvalid,
+                            reason: "RecoveryBaselineMissing: target baseline snapshot failed integrity validation."),
+                        new DeploymentEvent(
+                            Guid.NewGuid(),
+                            DeploymentEventKind.LockReleased,
+                            actor.Trim(),
+                            DateTimeOffset.UtcNow,
+                            running.Id,
+                            plan.Id,
+                            plan.PlanFingerprint,
+                            plan.TargetEnvironmentId,
+                            approval?.Id),
+                    ]).ToArray(),
+                    failureCode: DeploymentFailureCode.PlanInvalid,
+                    failureMessage: "RecoveryBaselineMissing");
+                Deployment? savedIntegrityFail = await _deployments
+                    .TryUpdateAsync(integrityFail, running.ConcurrencyToken, cancellationToken)
+                    .ConfigureAwait(false);
+                await _deployments.ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, cancellationToken)
+                    .ConfigureAwait(false);
+                return savedIntegrityFail ?? integrityFail;
+            }
+        }
+
         var stepStates = running.Steps.ToList();
         bool anyMutationSucceeded = false;
         DeploymentFailureCode terminalFailure = DeploymentFailureCode.None;
