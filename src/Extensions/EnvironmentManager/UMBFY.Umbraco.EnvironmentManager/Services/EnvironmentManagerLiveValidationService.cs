@@ -97,9 +97,16 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly IRemoteEnvironmentClient _remoteClient;
     private readonly SnapshotIntegrityValidator _integrity;
     private readonly IRemoteMutationGateway _mutationGateway;
+    private readonly IEnvironmentDashboardService _dashboard;
+    private readonly ISetupStateService _setup;
+    private readonly IPromotionRouteService _routes;
+    private readonly ICredentialAdministrationService _credentialAdmin;
+    private readonly IEnvironmentBootstrapService _bootstrap;
     private readonly ILogger<EnvironmentManagerLiveValidationService> _logger;
 
     private static readonly Guid PlanningSourceEnvironmentId = Guid.Parse("77777777-7777-4777-8777-777777777707");
+    private static readonly Guid DashboardSourceEnvironmentId = Guid.Parse("a2222222-2222-4222-8222-222222222212");
+    private static readonly Guid DashboardTargetEnvironmentId = Guid.Parse("b3333333-3333-4333-8333-333333333312");
 
     public EnvironmentManagerLiveValidationService(
         IOptions<EnvironmentManagerOptions> options,
@@ -137,6 +144,11 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         IRemoteEnvironmentClient remoteClient,
         SnapshotIntegrityValidator integrity,
         IRemoteMutationGateway mutationGateway,
+        IEnvironmentDashboardService dashboard,
+        ISetupStateService setup,
+        IPromotionRouteService routes,
+        ICredentialAdministrationService credentialAdmin,
+        IEnvironmentBootstrapService bootstrap,
         ILogger<EnvironmentManagerLiveValidationService> logger)
     {
         _options = Ensure.NotNull(options, nameof(options));
@@ -174,6 +186,11 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _remoteClient = Ensure.NotNull(remoteClient, nameof(remoteClient));
         _integrity = Ensure.NotNull(integrity, nameof(integrity));
         _mutationGateway = Ensure.NotNull(mutationGateway, nameof(mutationGateway));
+        _dashboard = Ensure.NotNull(dashboard, nameof(dashboard));
+        _setup = Ensure.NotNull(setup, nameof(setup));
+        _routes = Ensure.NotNull(routes, nameof(routes));
+        _credentialAdmin = Ensure.NotNull(credentialAdmin, nameof(credentialAdmin));
+        _bootstrap = Ensure.NotNull(bootstrap, nameof(bootstrap));
         _logger = Ensure.NotNull(logger, nameof(logger));
     }
 
@@ -2831,6 +2848,162 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         }
     }
 
+    public async Task<LiveDashboardProofResult> RunDashboardProofAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await RunDashboardProofCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "ENV-12 live dashboard proof failed");
+            return FailedDashboard($"Dashboard proof exception: {ex.Message}");
+        }
+    }
+
+    private async Task<LiveDashboardProofResult> RunDashboardProofCoreAsync(CancellationToken cancellationToken)
+    {
+        EnsureLiveValidationEnabled();
+        LiveValidationSeedResult seed = await SeedControlledSchemaAsync(cancellationToken).ConfigureAwait(false);
+        if (!seed.Succeeded)
+        {
+            return FailedDashboard($"Seed failed: {seed.Detail}");
+        }
+
+        const string actor = "env-12-dashboard-proof";
+        Guid localId = await EnsureLocalEnvironmentAsync(cancellationToken).ConfigureAwait(false);
+
+        // Disposable source/target fixtures for routes + bootstrap.
+        await UpsertDashboardFixtureAsync(
+                DashboardSourceEnvironmentId,
+                "ENV-12 Dashboard Source",
+                EnvironmentType.Development,
+                "env-12-source",
+                actor,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await UpsertDashboardFixtureAsync(
+                DashboardTargetEnvironmentId,
+                "ENV-12 Dashboard Target",
+                EnvironmentType.Staging,
+                "env-12-target",
+                actor,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        var swDashboard = Stopwatch.StartNew();
+        Domain.Dashboard.DashboardSummary summary = await _dashboard.GetSummaryAsync(cancellationToken).ConfigureAwait(false);
+        swDashboard.Stop();
+        bool dashboardOk = summary.Environments.Total > 0;
+
+        var swSetup = Stopwatch.StartNew();
+        Domain.Setup.SetupState saved = await _setup
+            .SaveAsync(
+                [
+                    Domain.Setup.SetupStep.CurrentEnvironmentIdentified,
+                    Domain.Setup.SetupStep.RemoteAccessConfigured,
+                    Domain.Setup.SetupStep.RemoteRegistered,
+                ],
+                cancellationToken)
+            .ConfigureAwait(false);
+        Domain.Setup.SetupState loaded = await _setup.GetAsync(cancellationToken).ConfigureAwait(false);
+        swSetup.Stop();
+        bool setupOk = loaded.CompletedSteps.Count == saved.CompletedSteps.Count
+                       && loaded.CompletedSteps.Contains(Domain.Setup.SetupStep.RemoteRegistered);
+
+        var swRoute = Stopwatch.StartNew();
+        Domain.Routes.PromotionRoute route = await _routes
+            .UpsertRouteAsync(DashboardSourceEnvironmentId, DashboardTargetEnvironmentId, isEnabled: true, actor, cancellationToken)
+            .ConfigureAwait(false);
+        swRoute.Stop();
+        bool routeOk = route.SourceEnvironmentId == DashboardSourceEnvironmentId
+                       && route.TargetEnvironmentId == DashboardTargetEnvironmentId;
+
+        var swCred = Stopwatch.StartNew();
+        Domain.Credentials.CredentialRotationResult rotated = await _credentialAdmin
+            .RotateApiKeyAsync(localId, actor, cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<Domain.Credentials.CredentialMetadata> listed = await _credentialAdmin
+            .ListCredentialMetadataAsync(localId, cancellationToken)
+            .ConfigureAwait(false);
+        swCred.Stop();
+        string listedJson = System.Text.Json.JsonSerializer.Serialize(listed);
+        bool rotateOk = !string.IsNullOrWhiteSpace(rotated.PlaintextSecret)
+                        && listed.Count > 0
+                        && listed.All(m => !m.Revoked);
+        bool noSecretInGet = !listedJson.Contains(rotated.PlaintextSecret, StringComparison.Ordinal)
+                             && listed.All(m => !string.Equals(m.CredentialReference, rotated.PlaintextSecret, StringComparison.Ordinal));
+
+        // Bootstrap: capture source (seeded) + empty target snapshot via local capture for both registered ids.
+        // Target fixture has no schema collectors tied to its id — capture local schema into each env id via CaptureAsync.
+        EnvironmentSnapshot sourceSnap = await _snapshots.CaptureAsync(DashboardSourceEnvironmentId, actor, cancellationToken)
+            .ConfigureAwait(false);
+        // Persist an empty completed snapshot for target to simulate near-empty managed schema.
+        var emptyTarget = new EnvironmentSnapshot(
+            Guid.NewGuid(),
+            DashboardTargetEnvironmentId,
+            DateTimeOffset.UtcNow,
+            sourceSnap.SchemaVersion,
+            Array.Empty<SnapshotItem>(),
+            SnapshotCaptureStatus.Completed,
+            remoteEnvironmentIdentity: "env-12-target",
+            umbracoVersion: sourceSnap.UmbracoVersion,
+            packageVersion: sourceSnap.PackageVersion);
+        await _snapshotStore.SaveAsync(emptyTarget, cancellationToken).ConfigureAwait(false);
+
+        var swBoot = Stopwatch.StartNew();
+        Domain.Bootstrap.BootstrapPreview preview = await _bootstrap
+            .PreviewAsync(DashboardSourceEnvironmentId, DashboardTargetEnvironmentId, actor, cancellationToken)
+            .ConfigureAwait(false);
+        swBoot.Stop();
+        bool bootstrapOk = preview.SourceEnvironmentId == DashboardSourceEnvironmentId
+                           && preview.TargetEnvironmentId == DashboardTargetEnvironmentId
+                           && preview.TargetManagedItemCount <= EnvironmentManagerConstants.BootstrapNearZeroManagedItemThreshold
+                           && (preview.IsBootstrapCandidate
+                               || preview.Readiness == Domain.Bootstrap.BootstrapReadiness.ReadyForReview
+                               || preview.Readiness == Domain.Bootstrap.BootstrapReadiness.Blocked);
+
+        bool succeeded = dashboardOk && setupOk && routeOk && rotateOk && noSecretInGet && bootstrapOk;
+        string detail = succeeded
+            ? "LIVE DASHBOARD: PASS"
+            : $"LIVE DASHBOARD: FAIL dashboard={dashboardOk} setup={setupOk} route={routeOk} rotate={rotateOk} noSecret={noSecretInGet} bootstrap={bootstrapOk} readiness={preview.Readiness}";
+
+        return new LiveDashboardProofResult(
+            succeeded,
+            dashboardOk,
+            summary.Environments.Total,
+            setupOk,
+            routeOk,
+            rotateOk,
+            noSecretInGet,
+            bootstrapOk,
+            preview.Readiness.ToString(),
+            swDashboard.ElapsedMilliseconds,
+            swSetup.ElapsedMilliseconds,
+            swRoute.ElapsedMilliseconds,
+            swCred.ElapsedMilliseconds,
+            swBoot.ElapsedMilliseconds,
+            detail);
+    }
+
+    private static LiveDashboardProofResult FailedDashboard(string detail) =>
+        new(
+            false,
+            false,
+            0,
+            false,
+            false,
+            false,
+            false,
+            false,
+            null,
+            0,
+            0,
+            0,
+            0,
+            0,
+            detail);
+
     private async Task<LiveRecoveryProofResult> RunRecoveryProofCoreAsync(CancellationToken cancellationToken)
     {
         EnsureLiveValidationEnabled();
@@ -4357,6 +4530,34 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                 cancellationToken)
             .ConfigureAwait(false);
         return id;
+    }
+
+    private async Task UpsertDashboardFixtureAsync(
+        Guid id,
+        string name,
+        EnvironmentType type,
+        string expectedIdentity,
+        string actor,
+        CancellationToken cancellationToken)
+    {
+        ManagedEnvironment? existing = await _registry.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        var request = new EnvironmentRegistrationRequest(
+            name,
+            type,
+            endpoint: null,
+            isEnabled: true,
+            id,
+            AuthenticationType.None,
+            expectedIdentity);
+
+        if (existing is null)
+        {
+            await _registry.RegisterAsync(request, actor, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await _registry.UpdateAsync(id, request, actor, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task UpsertRemoteEnvironmentAsync(

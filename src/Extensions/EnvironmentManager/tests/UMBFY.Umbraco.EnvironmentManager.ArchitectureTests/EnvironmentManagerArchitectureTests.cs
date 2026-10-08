@@ -521,6 +521,50 @@ public sealed class EnvironmentManagerArchitectureTests
         Assert.True(result.IsSuccessful, Format(result));
     }
 
+    [Fact]
+    public void DashboardAndBootstrapDomain_MustNotDependOnUmbracoHttpOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Dashboard")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Bootstrap")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Setup")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Routes")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Credentials")
+            .Or()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain.Diagnostics")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "Umbraco.Cms.Core",
+                "Umbraco.Cms.Infrastructure",
+                "System.Net.Http",
+                "NPoco",
+                "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "UMBFY.Umbraco.EnvironmentManager.Remote",
+                "UMBFY.Umbraco.EnvironmentManager.Api",
+                "Microsoft.AspNetCore.Mvc")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
+    [Fact]
+    public void Controllers_MustNotContainBootstrapCandidateEvaluator()
+    {
+        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+            .That()
+            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Api")
+            .ShouldNot()
+            .HaveDependencyOn("UMBFY.Umbraco.EnvironmentManager.Domain.Bootstrap.BootstrapCandidateEvaluator")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

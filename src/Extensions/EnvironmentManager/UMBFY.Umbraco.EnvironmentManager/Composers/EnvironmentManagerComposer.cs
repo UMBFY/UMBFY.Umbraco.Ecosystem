@@ -50,6 +50,9 @@ public sealed class EnvironmentManagerComposer : IComposer
 
         builder.Services.AddSingleton<IEnvironmentRegistry, NPocoEnvironmentRegistry>();
         builder.Services.AddSingleton<IEnvironmentCredentialStore, DataProtectionCredentialStore>();
+        builder.Services.AddSingleton<ICredentialAuditStore, NPocoCredentialAuditStore>();
+        builder.Services.AddSingleton<IPromotionRouteStore, NPocoPromotionRouteStore>();
+        builder.Services.AddSingleton<ISetupStateStore, NPocoSetupStateStore>();
         builder.Services.AddSingleton<IComparisonStore, NPocoComparisonStore>();
         builder.Services.AddSingleton<IDriftStore, NPocoDriftStore>();
         builder.Services.AddSingleton<IDependencyStore, NPocoDependencyStore>();
@@ -116,6 +119,12 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<RecoveryVerificationEngine>();
         builder.Services.AddSingleton<IPromotionRecoveryGate, PromotionRecoveryGate>();
         builder.Services.AddSingleton<IEnvironmentRecoveryService, EnvironmentRecoveryService>();
+        builder.Services.AddSingleton<IPromotionRouteService, PromotionRouteService>();
+        builder.Services.AddSingleton<ISetupStateService, SetupStateService>();
+        builder.Services.AddSingleton<ICredentialAdministrationService, CredentialAdministrationService>();
+        builder.Services.AddSingleton<IEnvironmentDashboardService, EnvironmentDashboardService>();
+        builder.Services.AddSingleton<IEnvironmentDiagnosticsService, EnvironmentDiagnosticsService>();
+        builder.Services.AddSingleton<IEnvironmentBootstrapService, EnvironmentBootstrapService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 

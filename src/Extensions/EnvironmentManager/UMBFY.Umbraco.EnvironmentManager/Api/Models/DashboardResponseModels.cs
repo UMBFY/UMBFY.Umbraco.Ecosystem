@@ -1,0 +1,167 @@
+namespace UMBFY.Umbraco.EnvironmentManager.Api.Models;
+
+public sealed class DashboardSummaryResponseModel
+{
+    public required DashboardEnvironmentsResponseModel Environments { get; init; }
+    public required DashboardDeploymentsResponseModel Deployments { get; init; }
+    public required DashboardApprovalsResponseModel Approvals { get; init; }
+    public required DashboardDriftResponseModel Drift { get; init; }
+    public required DashboardActivityResponseModel[] RecentActivity { get; init; }
+    public required bool SetupIncomplete { get; init; }
+}
+
+public sealed class DashboardEnvironmentsResponseModel
+{
+    public required int Total { get; init; }
+    public required int Connected { get; init; }
+    public required int Healthy { get; init; }
+    public required DashboardEnvironmentItemResponseModel[] Items { get; init; }
+}
+
+public sealed class DashboardEnvironmentItemResponseModel
+{
+    public required Guid Id { get; init; }
+    public required string Name { get; init; }
+    public required string EnvironmentType { get; init; }
+    public required string ConnectionStatus { get; init; }
+    public string? VerifiedRemoteIdentity { get; init; }
+    public DateTimeOffset? LastCheckedUtc { get; init; }
+    public DateTimeOffset? LastSnapshotUtc { get; init; }
+}
+
+public sealed class DashboardDeploymentsResponseModel
+{
+    public required int Active { get; init; }
+    public required int Succeeded { get; init; }
+    public required int Failed { get; init; }
+    public required int PartiallyApplied { get; init; }
+    public required int RecoveryRequired { get; init; }
+    public required int VerificationMismatch { get; init; }
+    public required DashboardDeploymentItemResponseModel[] Recent { get; init; }
+}
+
+public sealed class DashboardDeploymentItemResponseModel
+{
+    public required Guid Id { get; init; }
+    public required Guid PlanId { get; init; }
+    public required Guid SourceEnvironmentId { get; init; }
+    public required Guid TargetEnvironmentId { get; init; }
+    public required string Status { get; init; }
+    public required DateTimeOffset StartedUtc { get; init; }
+    public DateTimeOffset? CompletedUtc { get; init; }
+}
+
+public sealed class DashboardApprovalsResponseModel
+{
+    public required int Pending { get; init; }
+    public required int HighRisk { get; init; }
+    public required int Stale { get; init; }
+}
+
+public sealed class DashboardDriftResponseModel
+{
+    public required int EnvironmentsWithActiveFindings { get; init; }
+}
+
+public sealed class DashboardActivityResponseModel
+{
+    public required string Kind { get; init; }
+    public required string Summary { get; init; }
+    public required DateTimeOffset OccurredUtc { get; init; }
+    public Guid? RelatedId { get; init; }
+    public Guid? EnvironmentId { get; init; }
+}
+
+public sealed class PromotionRouteResponseModel
+{
+    public required Guid Id { get; init; }
+    public required Guid SourceEnvironmentId { get; init; }
+    public required Guid TargetEnvironmentId { get; init; }
+    public required bool IsEnabled { get; init; }
+    public required DateTimeOffset CreatedUtc { get; init; }
+    public string? CreatedBy { get; init; }
+}
+
+public sealed class UpsertPromotionRouteRequestModel
+{
+    public Guid SourceEnvironmentId { get; set; }
+    public Guid TargetEnvironmentId { get; set; }
+    public bool IsEnabled { get; set; } = true;
+}
+
+public sealed class SetupStateResponseModel
+{
+    public required string[] CompletedSteps { get; init; }
+    public required DateTimeOffset UpdatedUtc { get; init; }
+    public DateTimeOffset? CompletedUtc { get; init; }
+    public required bool IsIncomplete { get; init; }
+}
+
+public sealed class SaveSetupStateRequestModel
+{
+    public string[]? CompletedSteps { get; set; }
+}
+
+public sealed class CredentialMetadataResponseModel
+{
+    public required Guid EnvironmentId { get; init; }
+    public required string CredentialReference { get; init; }
+    public required string AuthenticationType { get; init; }
+    public required DateTimeOffset CreatedUtc { get; init; }
+    public DateTimeOffset? LastUsedUtc { get; init; }
+    public required bool Revoked { get; init; }
+    public required string[] Scopes { get; init; }
+}
+
+public sealed class CredentialRotationResponseModel
+{
+    public required string PlaintextSecret { get; init; }
+    public required string CredentialReference { get; init; }
+    public required string[] Scopes { get; init; }
+    public required DateTimeOffset CreatedUtc { get; init; }
+}
+
+public sealed class EnvironmentDiagnosticsResponseModel
+{
+    public required Guid EnvironmentId { get; init; }
+    public required DiagnosticCheckResponseModel Connection { get; init; }
+    public required DiagnosticCheckResponseModel Authentication { get; init; }
+    public required DiagnosticCheckResponseModel Identity { get; init; }
+    public required DiagnosticCheckResponseModel Protocol { get; init; }
+    public required DiagnosticCheckResponseModel Snapshot { get; init; }
+    public required DiagnosticCheckResponseModel Promotion { get; init; }
+    public required DiagnosticCheckResponseModel Verification { get; init; }
+    public required DiagnosticCheckResponseModel Recovery { get; init; }
+    public required string[] DiscoveredCapabilities { get; init; }
+    public required string[] LocalCapabilities { get; init; }
+}
+
+public sealed class DiagnosticCheckResponseModel
+{
+    public required bool Available { get; init; }
+    public required string Status { get; init; }
+    public string? Message { get; init; }
+}
+
+public sealed class BootstrapPairRequestModel
+{
+    public Guid SourceEnvironmentId { get; set; }
+    public Guid TargetEnvironmentId { get; set; }
+}
+
+public sealed class BootstrapPreviewResponseModel
+{
+    public required Guid SourceEnvironmentId { get; init; }
+    public required Guid TargetEnvironmentId { get; init; }
+    public Guid? SourceSnapshotId { get; init; }
+    public Guid? TargetSnapshotId { get; init; }
+    public required Dictionary<string, int> SourceItemCountsByKind { get; init; }
+    public required Dictionary<string, int> TargetItemCountsByKind { get; init; }
+    public required int SourceManagedItemCount { get; init; }
+    public required int TargetManagedItemCount { get; init; }
+    public required bool IsBootstrapCandidate { get; init; }
+    public required string Readiness { get; init; }
+    public required string[] UnsupportedRequiredOperations { get; init; }
+    public required string[] BlockingReasons { get; init; }
+    public required string[] Warnings { get; init; }
+}

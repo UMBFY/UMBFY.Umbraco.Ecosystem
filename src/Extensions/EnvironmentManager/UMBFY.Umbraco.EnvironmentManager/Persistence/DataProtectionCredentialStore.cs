@@ -103,12 +103,34 @@ public sealed class DataProtectionCredentialStore : IEnvironmentCredentialStore
         scope.Complete();
         return Task.CompletedTask;
     }
+
+    public Task<StoredCredentialMetadata?> GetMetadataAsync(
+        Guid environmentId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        CredentialDto? row = scope.Database.SingleOrDefault<CredentialDto>(
+            $"SELECT * FROM {EnvironmentManagerConstants.CredentialsTableName} WHERE environmentId = @0",
+            environmentId);
+        if (row is null)
+        {
+            return Task.FromResult<StoredCredentialMetadata?>(null);
+        }
+
+        return Task.FromResult<StoredCredentialMetadata?>(new StoredCredentialMetadata(
+            row.EnvironmentId,
+            row.CredentialReference,
+            (AuthenticationType)row.AuthenticationType,
+            new DateTimeOffset(DateTime.SpecifyKind(row.UpdatedUtc, DateTimeKind.Utc)),
+            HasSecret: !string.IsNullOrWhiteSpace(row.ProtectedSecret)));
+    }
 }
 
 /// <summary>In-memory credential store for unit tests.</summary>
 public sealed class InMemoryCredentialStore : IEnvironmentCredentialStore
 {
-    private readonly Dictionary<Guid, (string Reference, string ApiKey)> _items = new();
+    private readonly Dictionary<Guid, (string Reference, string ApiKey, DateTimeOffset UpdatedUtc)> _items = new();
 
     public Task<string> SaveApiKeyAsync(
         Guid environmentId,
@@ -117,7 +139,7 @@ public sealed class InMemoryCredentialStore : IEnvironmentCredentialStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         string reference = EnvironmentManagerConstants.CredentialReferencePrefix + environmentId.ToString("N");
-        _items[environmentId] = (reference, apiKey);
+        _items[environmentId] = (reference, apiKey, DateTimeOffset.UtcNow);
         return Task.FromResult(reference);
     }
 
@@ -141,5 +163,23 @@ public sealed class InMemoryCredentialStore : IEnvironmentCredentialStore
         cancellationToken.ThrowIfCancellationRequested();
         _items.Remove(environmentId);
         return Task.CompletedTask;
+    }
+
+    public Task<StoredCredentialMetadata?> GetMetadataAsync(
+        Guid environmentId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_items.TryGetValue(environmentId, out var item))
+        {
+            return Task.FromResult<StoredCredentialMetadata?>(null);
+        }
+
+        return Task.FromResult<StoredCredentialMetadata?>(new StoredCredentialMetadata(
+            environmentId,
+            item.Reference,
+            AuthenticationType.ApiKey,
+            item.UpdatedUtc,
+            HasSecret: !string.IsNullOrWhiteSpace(item.ApiKey)));
     }
 }

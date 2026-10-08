@@ -18,4 +18,5 @@ public enum EnvironmentCapabilityKind
     Plan = 12,
     Approval = 13,
     Recovery = 14,
+    Dashboard = 15,
 }
