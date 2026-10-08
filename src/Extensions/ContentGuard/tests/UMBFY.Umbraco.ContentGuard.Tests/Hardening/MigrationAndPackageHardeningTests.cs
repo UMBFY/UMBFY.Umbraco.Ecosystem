@@ -59,7 +59,8 @@ public sealed class MigrationAndPackageHardeningTests
         Assert.DoesNotContain("UMBFY.Umbraco.Web", csproj, StringComparison.Ordinal);
         Assert.DoesNotContain("UMBFY.Umbraco.Core", csproj, StringComparison.Ordinal);
         Assert.Contains("UMBFY.Umbraco.Shared", csproj, StringComparison.Ordinal);
-        Assert.Contains("UMBFY.Umbraco.Hub", csproj, StringComparison.Ordinal);
+        // Hub is optional at install time; packages must not hard-reference it.
+        Assert.DoesNotContain("UMBFY.Umbraco.Hub", csproj, StringComparison.Ordinal);
     }
 
     [Fact]
