@@ -392,6 +392,9 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
                 "LIVE A == B: NO. " + diff);
         }
 
+        // Idempotent seed may leave Mandatory=true from a prior same-host proof; reset before mutation.
+        await EnsureArticleMandatoryAsync(mandatory: false, cancellationToken).ConfigureAwait(false);
+
         LiveValidationMutationResult mutation = await ApplyControlledSemanticChangeAsync(cancellationToken)
             .ConfigureAwait(false);
         if (!mutation.Succeeded)

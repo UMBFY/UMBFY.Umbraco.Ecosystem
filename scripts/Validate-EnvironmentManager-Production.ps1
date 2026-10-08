@@ -50,12 +50,18 @@ try {
         Write-Step "Disposable live proofs ENV-02…15 (channel $Channel)"
         $keep = @()
         if ($KeepHosts) { $keep = @('-KeepHosts') }
-        $liveReport = & pwsh (Join-Path $PSScriptRoot 'Validate-EnvironmentManager-Live.ps1') `
-            -Channel $Channel -StartupTimeoutSeconds $StartupTimeoutSeconds @keep
+        $liveScript = Join-Path $PSScriptRoot 'Validate-EnvironmentManager-Live.ps1'
+        $liveOutput = & pwsh -File $liveScript -Channel $Channel -StartupTimeoutSeconds $StartupTimeoutSeconds @keep 2>&1
+        $liveExit = $LASTEXITCODE
+        $liveOutput | ForEach-Object { Write-Host $_ }
+        if ($liveExit -ne 0) {
+            throw "Live validation failed with exit code $liveExit"
+        }
+        $liveReport = ($liveOutput | Select-Object -Last 1).ToString().Trim()
         $report.results.liveValidation = 'PASS'
-        $report.results.liveReportPath = [string]$liveReport
-        if (Test-Path -LiteralPath ([string]$liveReport)) {
-            Copy-Item -LiteralPath ([string]$liveReport) -Destination (Join-Path $artifacts 'live-report.json') -Force
+        $report.results.liveReportPath = $liveReport
+        if ($liveReport -and (Test-Path -LiteralPath $liveReport)) {
+            Copy-Item -LiteralPath $liveReport -Destination (Join-Path $artifacts 'live-report.json') -Force
         }
     }
     else {

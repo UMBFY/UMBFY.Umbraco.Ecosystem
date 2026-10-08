@@ -192,6 +192,20 @@ function Stop-ValidationHost([System.Diagnostics.Process]$Proc) {
 }
 
 try {
+    foreach ($port in @(39829, 39839, 44372, 44382)) {
+        $busy = $false
+        try {
+            $client = [System.Net.Sockets.TcpClient]::new()
+            $iar = $client.BeginConnect('127.0.0.1', $port, $null, $null)
+            $busy = $iar.AsyncWaitHandle.WaitOne(200) -and $client.Connected
+            $client.Close()
+        }
+        catch { $busy = $false }
+        if ($busy) {
+            throw "Validation port $port is already in use. Stop leftover Umbraco validation hosts before re-running."
+        }
+    }
+
     Write-Step "Building validation host (channel $Channel / Umbraco $hostVersion)"
     Invoke-Native -FilePath 'dotnet' -ArgumentList @(
         'build', $project,
