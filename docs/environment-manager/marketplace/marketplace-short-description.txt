@@ -1,0 +1,3 @@
+# Marketplace — short description
+
+UMBFY Environment Manager compares, plans, approves, promotes, verifies, and recovers Umbraco schema across environments — Free without Hub, paid editions via signed licenses.

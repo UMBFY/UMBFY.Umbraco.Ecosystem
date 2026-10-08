@@ -1,0 +1,168 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.EnvironmentManager.Configuration;
+using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.HubConfiguration;
+using UMBFY.Umbraco.EnvironmentManager.HubDiagnostics;
+using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
+using UMBFY.Umbraco.EnvironmentManager.Persistence;
+using UMBFY.Umbraco.EnvironmentManager.Remote;
+using UMBFY.Umbraco.EnvironmentManager.Safety;
+using UMBFY.Umbraco.EnvironmentManager.Licensing;
+using UMBFY.Umbraco.EnvironmentManager.Security;
+using UMBFY.Umbraco.EnvironmentManager.Services;
+using UMBFY.Umbraco.Shared.Licensing;
+using UMBFY.Umbraco.Shared.Licensing.Entitlements;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies.Extractors;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Impact.Rules;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Recovery;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Verification;
+using UMBFY.Umbraco.EnvironmentManager.Mutations;
+using UMBFY.Umbraco.EnvironmentManager.Snapshots;
+using UMBFY.Umbraco.Hub.DependencyInjection;
+using UMBFY.Umbraco.Shared.Configuration;
+using Umbraco.Cms.Core.Composing;
+using Umbraco.Cms.Core.DependencyInjection;
+
+namespace UMBFY.Umbraco.EnvironmentManager.Composers;
+
+public sealed class EnvironmentManagerComposer : IComposer
+{
+    public void Compose(IUmbracoBuilder builder)
+    {
+        builder.Services
+            .AddOptions<EnvironmentManagerOptions>()
+            .Bind(builder.Config.GetSection(EnvironmentManagerOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<EnvironmentManagerOptions>, EnvironmentManagerOptionsValidator>();
+        builder.Services.AddSingleton<UmbfyOptionsOverrideStore<EnvironmentManagerOptions>>();
+        builder.Services.AddSingleton<IConfigureOptions<EnvironmentManagerOptions>, EnvironmentManagerOptionsOverrideConfigurer>();
+
+        builder.Services.AddSingleton<IEnvironmentManagerModule, EnvironmentManagerModule>();
+        builder.Services.AddUmbfyPackage<EnvironmentManagerUmbfyPackage>();
+        builder.Services.AddUmbfyPackageConfigurationProvider<EnvironmentManagerConfigurationProvider>();
+        builder.Services.AddUmbfyPackageDiagnosticsProvider<EnvironmentManagerDiagnosticsProvider>();
+
+        builder.Services.AddSingleton<IEnvironmentRegistry, NPocoEnvironmentRegistry>();
+        builder.Services.AddSingleton<IEnvironmentCredentialStore, DataProtectionCredentialStore>();
+        builder.Services.AddSingleton<ICredentialAuditStore, NPocoCredentialAuditStore>();
+        builder.Services.AddSingleton<IPromotionRouteStore, NPocoPromotionRouteStore>();
+        builder.Services.AddSingleton<ISetupStateStore, NPocoSetupStateStore>();
+        builder.Services.AddSingleton<IComparisonStore, NPocoComparisonStore>();
+        builder.Services.AddSingleton<IDriftStore, NPocoDriftStore>();
+        builder.Services.AddSingleton<IDependencyStore, NPocoDependencyStore>();
+        builder.Services.AddSingleton<IImpactStore, NPocoImpactStore>();
+        builder.Services.AddSingleton<IPromotionPlanStore, NPocoPromotionPlanStore>();
+        builder.Services.AddSingleton<IApprovalRequestStore, NPocoApprovalRequestStore>();
+        builder.Services.AddSingleton<IDeploymentStore, NPocoDeploymentStore>();
+        builder.Services.AddSingleton<IClusterNodeStore, NPocoClusterNodeStore>();
+        builder.Services.AddSingleton<ILocalNodeIdentity, LocalNodeIdentity>();
+        builder.Services.AddSingleton<IDistributedExecutionCoordinator, DistributedExecutionCoordinator>();
+        builder.Services.AddSingleton<IEnvironmentClusterProvider, LocalUmbracoClusterProvider>();
+        builder.Services.AddSingleton<IVerificationStore, NPocoVerificationStore>();
+        builder.Services.AddSingleton<IRecoveryAssessmentStore, NPocoRecoveryAssessmentStore>();
+        builder.Services.AddSingleton<IRecoveryPlanStore, NPocoRecoveryPlanStore>();
+        builder.Services.AddSingleton<IRecoveryExecutionStore, NPocoRecoveryExecutionStore>();
+        builder.Services.AddSingleton<IRecoveryApprovalStore, NPocoRecoveryApprovalStore>();
+        builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
+        builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
+        builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
+        // Generic remote mutation remains denied. Controlled promotion uses ISchemaMutationAdapter / execution service.
+        builder.Services.AddSingleton<IRemoteMutationGateway, DenyRemoteMutationGateway>();
+        builder.Services.AddSingleton<ISchemaMutationAdapter, LocalUmbracoSchemaMutationAdapter>();
+        builder.Services.AddSingleton<RemoteEndpointValidator>();
+        builder.Services.AddSingleton<ISensitiveConfigurationFilter, SensitiveConfigurationFilter>();
+        builder.Services.AddSingleton<SnapshotIntegrityValidator>();
+        builder.Services.AddSingleton<EnvironmentRegistryService>();
+        builder.Services.AddSingleton<EnvironmentConnectionService>();
+        builder.Services.AddSingleton<LocalEnvironmentHealthService>();
+        builder.Services.AddSingleton<SnapshotComparisonEngine>();
+        builder.Services.AddSingleton<IEnvironmentComparisonService, EnvironmentComparisonService>();
+        builder.Services.AddSingleton<IDriftSeverityEvaluator, RuleBasedDriftSeverityEvaluator>();
+        builder.Services.AddSingleton<DriftEvaluator>();
+        builder.Services.AddSingleton<IEnvironmentDriftService, EnvironmentDriftService>();
+        builder.Services.AddSingleton<IDependencyExtractor, DocumentTypeDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, ElementTypeDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, CompositionDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, DataTypeDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, TemplateDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, DictionaryDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, LanguageDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, DomainDependencyExtractor>();
+        builder.Services.AddSingleton<DependencyAnalysisEngine>();
+        builder.Services.AddSingleton<IEnvironmentDependencyService, EnvironmentDependencyService>();
+        builder.Services.AddSingleton<IImpactRule, ChangeNatureRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, DestructiveFieldRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, BlastRadiusRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, MissingRequiredDependencyRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, DependencyResolutionRiskRule>();
+        builder.Services.AddSingleton<IImpactRule, DriftContextRiskRule>();
+        builder.Services.AddSingleton<ImpactAnalysisEngine>();
+        builder.Services.AddSingleton<IEnvironmentImpactService, EnvironmentImpactService>();
+        builder.Services.AddSingleton<PromotionPlanEngine>();
+        builder.Services.AddSingleton<IEnvironmentPromotionPlanService, EnvironmentPromotionPlanService>();
+        builder.Services.AddSingleton<ApprovalPolicyEvaluator>();
+        builder.Services.AddSingleton<ApprovalRequestFactory>();
+        builder.Services.AddSingleton<GovernanceEvaluator>();
+        builder.Services.AddSingleton<IEnvironmentApprovalService, EnvironmentApprovalService>();
+        builder.Services.AddSingleton<ExecutionPolicy>(_ => ExecutionPolicy.Default);
+        builder.Services.AddSingleton<ExecutionRevalidator>();
+        builder.Services.AddSingleton<DeploymentFactory>();
+        builder.Services.AddSingleton<IPromotionExecutionGate, PromotionExecutionGate>();
+        builder.Services.AddSingleton<IEnvironmentPromotionExecutionService, EnvironmentPromotionExecutionService>();
+        builder.Services.AddSingleton<DeploymentVerificationEngine>();
+        builder.Services.AddSingleton<IPromotionVerificationGate, PromotionVerificationGate>();
+        builder.Services.AddSingleton<IEnvironmentDeploymentVerificationService, EnvironmentDeploymentVerificationService>();
+        builder.Services.AddSingleton<RecoveryAssessmentEngine>();
+        builder.Services.AddSingleton<RecoveryPlanEngine>();
+        builder.Services.AddSingleton<RecoveryVerificationEngine>();
+        builder.Services.AddSingleton<IPromotionRecoveryGate, PromotionRecoveryGate>();
+        builder.Services.AddSingleton<IEnvironmentRecoveryService, EnvironmentRecoveryService>();
+        builder.Services.AddSingleton<IPromotionRouteService, PromotionRouteService>();
+        builder.Services.AddSingleton<ISetupStateService, SetupStateService>();
+        builder.Services.AddSingleton<ICredentialAdministrationService, CredentialAdministrationService>();
+        builder.Services.AddSingleton<IEnvironmentDashboardService, EnvironmentDashboardService>();
+        builder.Services.AddSingleton<IEnvironmentDiagnosticsService, EnvironmentDiagnosticsService>();
+        builder.Services.AddSingleton<IEnvironmentBootstrapService, EnvironmentBootstrapService>();
+
+        // ENV-14 commercial licensing (shared SDK + signed offline licenses). Hub context preferred.
+        builder.Services.TryAddSingleton<IUmbfyLicenseContext, FallbackUmbfyLicenseContext>();
+        builder.Services.AddSingleton<IEnvironmentManagerLicenseStore, FileEnvironmentManagerLicenseStore>();
+        builder.Services.AddSingleton<ISignedLicenseValidator>(_ =>
+            new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load()));
+        builder.Services.AddSingleton<IUmbfyEntitlementService, EnvironmentManagerEntitlementService>();
+        builder.Services.AddSingleton<IEnvironmentManagerLicenseService, EnvironmentManagerLicenseService>();
+
+        builder.Services.AddTransient<SameHostRedirectHandler>();
+        builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
+
+        builder.Services.AddSingleton<ISnapshotCollector, DocumentTypeSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, ElementTypeSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, DataTypeSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, TemplateSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, DictionarySnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, LanguageSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCollector, DomainSnapshotCollector>();
+        builder.Services.AddSingleton<ISnapshotCaptureService, SnapshotCaptureService>();
+        builder.Services.AddSingleton<IEnvironmentManagerLiveValidationService, EnvironmentManagerLiveValidationService>();
+
+        builder.Services
+            .AddHttpClient(HttpRemoteEnvironmentClient.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                // Do not disable TLS validation. Development certificates rely on the normal trust store.
+                CheckCertificateRevocationList = false,
+            })
+            .AddHttpMessageHandler<SameHostRedirectHandler>();
+    }
+}

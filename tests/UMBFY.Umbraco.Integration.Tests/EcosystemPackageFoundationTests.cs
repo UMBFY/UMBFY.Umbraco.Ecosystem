@@ -5,6 +5,9 @@ using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.ContentGuard.Composers;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
+using UMBFY.Umbraco.EnvironmentManager;
+using UMBFY.Umbraco.EnvironmentManager.Composers;
+using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.Hub.Composers;
 using UMBFY.Umbraco.Hub.HubRegistration;
@@ -60,6 +63,16 @@ public sealed class EcosystemPackageFoundationTests
     }
 
     [Fact]
+    public void EnvironmentManagerComposer_IsDiscoverableFromThePackageAssembly()
+    {
+        Type[] composers = typeof(EnvironmentManagerComposer).Assembly.GetTypes()
+            .Where(type => typeof(IComposer).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false })
+            .ToArray();
+
+        Assert.Contains(typeof(EnvironmentManagerComposer), composers);
+    }
+
+    [Fact]
     public void WebHost_LoadsExtensionAssemblies()
     {
         string[] referenced = typeof(Program).Assembly.GetReferencedAssemblies()
@@ -69,6 +82,7 @@ public sealed class EcosystemPackageFoundationTests
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
         Assert.Contains("UMBFY.Umbraco.ContentGuard", referenced);
+        Assert.Contains("UMBFY.Umbraco.EnvironmentManager", referenced);
         Assert.Contains("UMBFY.Umbraco.Hub", referenced);
     }
 
@@ -80,13 +94,15 @@ public sealed class EcosystemPackageFoundationTests
             new MediaOrderUmbfyPackage(),
             new CollaborationUmbfyPackage(),
             new ContentGuardUmbfyPackage(),
+            new EnvironmentManagerUmbfyPackage(),
             new HubUmbfyPackage(),
         ]);
 
-        Assert.Equal(4, registry.Count);
+        Assert.Equal(5, registry.Count);
         Assert.NotNull(registry.GetById(MediaOrderConstants.PackageId));
         Assert.NotNull(registry.GetById(CollaborationConstants.PackageId));
         Assert.NotNull(registry.GetById(ContentGuardConstants.PackageId));
+        Assert.NotNull(registry.GetById(EnvironmentManagerConstants.PackageId));
         Assert.NotNull(registry.GetById(HubConstants.PackageId));
         Assert.All(registry.GetAll(), package => Assert.False(string.IsNullOrWhiteSpace(package.Version)));
     }
@@ -109,6 +125,14 @@ public sealed class EcosystemPackageFoundationTests
     }
 
     [Fact]
+    public void EnvironmentManagerMarketplaceMetadata_MatchesPackageIdentity()
+    {
+        string path = Path.Combine(RepoRoot.Find(), "src", "Extensions", "EnvironmentManager", "umbraco-marketplace.json");
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(EnvironmentManagerConstants.PackageTitle, document.RootElement.GetProperty("Title").GetString());
+    }
+
+    [Fact]
     public void CollaborationPackageJson_UsesRequiredStaticAssetPath()
     {
         string path = Path.Combine(
@@ -126,6 +150,26 @@ public sealed class EcosystemPackageFoundationTests
         Assert.Equal("bundle", bundle.GetProperty("type").GetString());
         Assert.Equal("/App_Plugins/UMBFY.Collaboration/umbfy-collaboration.js", bundle.GetProperty("js").GetString());
         Assert.Equal(CollaborationConstants.PackageId, document.RootElement.GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public void EnvironmentManagerPackageJson_UsesRequiredStaticAssetPath()
+    {
+        string path = Path.Combine(
+            RepoRoot.Find(),
+            "src",
+            "Extensions",
+            "EnvironmentManager",
+            "UMBFY.Umbraco.EnvironmentManager",
+            "Client",
+            "public",
+            "umbraco-package.json");
+
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(EnvironmentManagerConstants.PackageId, document.RootElement.GetProperty("id").GetString());
+        JsonElement bundle = document.RootElement.GetProperty("extensions")[0];
+        Assert.Equal("bundle", bundle.GetProperty("type").GetString());
+        Assert.Equal("/App_Plugins/UMBFY.EnvironmentManager/umbfy-environment-manager.js", bundle.GetProperty("js").GetString());
     }
 
     [Fact]
