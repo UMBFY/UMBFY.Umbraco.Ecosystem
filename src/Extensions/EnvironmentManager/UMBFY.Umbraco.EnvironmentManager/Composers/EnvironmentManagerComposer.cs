@@ -60,6 +60,10 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IPromotionPlanStore, NPocoPromotionPlanStore>();
         builder.Services.AddSingleton<IApprovalRequestStore, NPocoApprovalRequestStore>();
         builder.Services.AddSingleton<IDeploymentStore, NPocoDeploymentStore>();
+        builder.Services.AddSingleton<IClusterNodeStore, NPocoClusterNodeStore>();
+        builder.Services.AddSingleton<ILocalNodeIdentity, LocalNodeIdentity>();
+        builder.Services.AddSingleton<IDistributedExecutionCoordinator, DistributedExecutionCoordinator>();
+        builder.Services.AddSingleton<IEnvironmentClusterProvider, LocalUmbracoClusterProvider>();
         builder.Services.AddSingleton<IVerificationStore, NPocoVerificationStore>();
         builder.Services.AddSingleton<IRecoveryAssessmentStore, NPocoRecoveryAssessmentStore>();
         builder.Services.AddSingleton<IRecoveryPlanStore, NPocoRecoveryPlanStore>();

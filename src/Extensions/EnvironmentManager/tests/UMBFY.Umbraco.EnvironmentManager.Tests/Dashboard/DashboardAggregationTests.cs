@@ -120,10 +120,29 @@ public sealed class DashboardAggregationTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Deployment>>([]);
 
-        public Task<bool> TryAcquireLockAsync(DeploymentLock deploymentLock, CancellationToken cancellationToken = default) =>
+        public Task<DeploymentLock?> TryAcquireLockAsync(DeploymentLock deploymentLock, CancellationToken cancellationToken = default) =>
+            Task.FromResult<DeploymentLock?>(deploymentLock);
+
+        public Task<bool> TryRenewLockAsync(
+            Guid targetEnvironmentId,
+            Guid deploymentId,
+            long fencingToken,
+            DateTimeOffset leaseExpiresUtc,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
 
-        public Task ReleaseLockAsync(Guid targetEnvironmentId, Guid deploymentId, CancellationToken cancellationToken = default) =>
+        public Task<bool> ValidateFenceAsync(
+            Guid targetEnvironmentId,
+            Guid deploymentId,
+            long fencingToken,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+
+        public Task ReleaseLockAsync(
+            Guid targetEnvironmentId,
+            Guid deploymentId,
+            long? fencingToken = null,
+            CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
         public Task<DeploymentLock?> GetLockAsync(Guid targetEnvironmentId, CancellationToken cancellationToken = default) =>

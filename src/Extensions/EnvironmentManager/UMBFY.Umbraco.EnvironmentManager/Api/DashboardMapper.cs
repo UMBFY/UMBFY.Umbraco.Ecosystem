@@ -67,6 +67,34 @@ internal static class DashboardMapper
                 EnvironmentId = a.EnvironmentId,
             }).ToArray(),
             SetupIncomplete = summary.SetupIncomplete,
+            Cluster = summary.Cluster is null
+                ? null
+                : new DashboardClusterResponseModel
+                {
+                    LogicalEnvironmentIdentity = summary.Cluster.LogicalEnvironmentIdentity,
+                    ClusterMode = summary.Cluster.ClusterMode,
+                    TopologyConfidence = summary.Cluster.TopologyConfidence,
+                    HostingProvider = summary.Cluster.HostingProvider,
+                    NodeCount = summary.Cluster.NodeCount,
+                    HealthyNodes = summary.Cluster.HealthyNodes,
+                    UnhealthyNodes = summary.Cluster.UnhealthyNodes,
+                    PromotionReadiness = summary.Cluster.PromotionReadiness,
+                    Convergence = summary.Cluster.Convergence,
+                    SchedulingPublisherNodeIdentity = summary.Cluster.SchedulingPublisherNodeIdentity,
+                    ActiveCoordinatorNodeIdentity = summary.Cluster.ActiveCoordinatorNodeIdentity,
+                    ActiveFenceToken = summary.Cluster.ActiveFenceToken,
+                    Nodes = summary.Cluster.Nodes.Select(n => new DashboardClusterNodeResponseModel
+                    {
+                        NodeIdentity = n.NodeIdentity,
+                        Role = n.Role,
+                        HealthStatus = n.HealthStatus,
+                        UmbracoVersion = n.UmbracoVersion,
+                        PackageVersion = n.PackageVersion,
+                        LastHeartbeatUtc = n.LastHeartbeatUtc,
+                        ObservationKind = n.ObservationKind,
+                    }).ToArray(),
+                    Warnings = summary.Cluster.Warnings.ToArray(),
+                },
         };
 
     public static PromotionRouteResponseModel Map(PromotionRoute route) =>

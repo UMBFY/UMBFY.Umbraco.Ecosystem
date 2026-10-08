@@ -47,6 +47,7 @@ public static class EnvironmentManagerConstants
     public const string PromotionRoutesTableName = "umbfyEnvironmentManagerPromotionRoutes";
     public const string CredentialAuditsTableName = "umbfyEnvironmentManagerCredentialAudits";
     public const string SetupStateTableName = "umbfyEnvironmentManagerSetupState";
+    public const string ClusterNodesTableName = "umbfyEnvironmentManagerClusterNodes";
 
     /// <summary>
     /// Sentinel environment id for inbound RemoteProtocol API keys stored in the credentials table.
@@ -56,4 +57,7 @@ public static class EnvironmentManagerConstants
 
     public const int DefaultDashboardRecentTake = 20;
     public const int BootstrapNearZeroManagedItemThreshold = 2;
+
+    /// <summary>Heartbeats older than this are marked Stale and never reported as Healthy.</summary>
+    public static readonly TimeSpan DefaultNodeHeartbeatStale = TimeSpan.FromMinutes(2);
 }

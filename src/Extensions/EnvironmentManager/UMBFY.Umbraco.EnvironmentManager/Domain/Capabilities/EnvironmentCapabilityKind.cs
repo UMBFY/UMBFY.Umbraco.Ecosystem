@@ -19,4 +19,5 @@ public enum EnvironmentCapabilityKind
     Approval = 13,
     Recovery = 14,
     Dashboard = 15,
+    Cluster = 16,
 }

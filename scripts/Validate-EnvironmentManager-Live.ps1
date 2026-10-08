@@ -250,6 +250,7 @@ try {
     $verificationProof = $null
     $recoveryProof = $null
     $dashboardProof = $null
+    $clusterProof = $null
     $runtimeB = $null
 
     # Historical A vs C is local-only; run before ENV-04+ proofs flood snapshot retention.
@@ -323,6 +324,12 @@ try {
         throw "Dashboard proof failed: $($dashboardProof | ConvertTo-Json -Depth 8)"
     }
 
+    Write-Step "ENV-13 cluster / fencing proof"
+    $clusterProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/cluster"
+    if (-not ($clusterProof.succeeded -or $clusterProof.Succeeded)) {
+        throw "Cluster proof failed: $($clusterProof | ConvertTo-Json -Depth 8)"
+    }
+
     if (-not $SkipRemote) {
         Write-Step "Starting Host B (validation-target) on $hostBHttp"
         $procB = New-ValidationEnv -Identity 'validation-target' -HttpUrl $hostBHttp -HttpsUrl $hostBHttps -DbFile $dbB -LogFile $logB
@@ -394,6 +401,7 @@ try {
         verificationProof      = $verificationProof
         recoveryProof          = $recoveryProof
         dashboardProof         = $dashboardProof
+        clusterProof           = $clusterProof
         workRoot               = $workRoot
         logA                   = $logA
         logB                   = $logB
@@ -401,13 +409,13 @@ try {
 
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding utf8
     Write-Host ""
-    Write-Host "ENV-12 RESULT: PASS" -ForegroundColor Green
+    Write-Host "ENV-13 RESULT: PASS" -ForegroundColor Green
     Write-Host "Report: $reportPath"
     Write-Output $reportPath
 }
 catch {
     Write-Host ""
-    Write-Host "ENV-12 RESULT: BLOCKED" -ForegroundColor Red
+    Write-Host "ENV-13 RESULT: BLOCKED" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (Test-Path -LiteralPath $workRoot) {
         $_ | Out-String | Set-Content -LiteralPath (Join-Path $workRoot 'failure.txt') -Encoding utf8

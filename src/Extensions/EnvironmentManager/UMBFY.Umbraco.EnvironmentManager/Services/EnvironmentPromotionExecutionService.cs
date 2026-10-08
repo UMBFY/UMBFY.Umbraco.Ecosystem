@@ -27,6 +27,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
     private readonly ExecutionRevalidator _revalidator;
     private readonly DeploymentFactory _factory;
     private readonly ExecutionPolicy _policy;
+    private readonly ILocalNodeIdentity? _localNode;
     private readonly ILogger<EnvironmentPromotionExecutionService> _logger;
 
     public EnvironmentPromotionExecutionService(
@@ -40,7 +41,8 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         ILogger<EnvironmentPromotionExecutionService> logger,
         ExecutionRevalidator? revalidator = null,
         DeploymentFactory? factory = null,
-        ExecutionPolicy? policy = null)
+        ExecutionPolicy? policy = null,
+        ILocalNodeIdentity? localNode = null)
     {
         _plans = Ensure.NotNull(plans, nameof(plans));
         _approvals = Ensure.NotNull(approvals, nameof(approvals));
@@ -53,6 +55,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         _policy = policy ?? ExecutionPolicy.Default;
         _revalidator = revalidator ?? new ExecutionRevalidator(_policy);
         _factory = factory ?? new DeploymentFactory(_policy);
+        _localNode = localNode;
     }
 
     public async Task<Deployment> ExecuteAsync(
@@ -181,9 +184,11 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
             actor.Trim(),
             DateTimeOffset.UtcNow,
             DateTimeOffset.UtcNow.Add(_policy.LockLease),
-            plan.TargetRemoteIdentity);
-        bool locked = await _deployments.TryAcquireLockAsync(lockModel, cancellationToken).ConfigureAwait(false);
-        if (!locked)
+            plan.TargetRemoteIdentity,
+            fencingToken: 1,
+            coordinatorNodeIdentity: _localNode?.NodeIdentity);
+        DeploymentLock? acquired = await _deployments.TryAcquireLockAsync(lockModel, cancellationToken).ConfigureAwait(false);
+        if (acquired is null)
         {
             Deployment lockedFail = pending.With(
                 status: DeploymentStatus.Failed,
@@ -209,6 +214,14 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                 .ConfigureAwait(false);
             return saved ?? lockedFail;
         }
+
+        long fencingToken = acquired.FencingToken;
+        _logger.LogInformation(
+            "ENV-13 lock acquired deployment={DeploymentId} target={TargetId} fence={Fence} coordinator={Coordinator}",
+            pending.Id,
+            plan.TargetEnvironmentId,
+            fencingToken,
+            acquired.CoordinatorNodeIdentity);
 
         events = pending.Events.Concat(
         [
@@ -287,7 +300,8 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
             Deployment? savedBaselineFail = await _deployments
                 .TryUpdateAsync(baselineFail, running.ConcurrencyToken, cancellationToken)
                 .ConfigureAwait(false);
-            await _deployments.ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, cancellationToken)
+            await _deployments
+                .ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, fencingToken, cancellationToken)
                 .ConfigureAwait(false);
             return savedBaselineFail ?? baselineFail;
         }
@@ -338,7 +352,8 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                 Deployment? savedIntegrityFail = await _deployments
                     .TryUpdateAsync(integrityFail, running.ConcurrencyToken, cancellationToken)
                     .ConfigureAwait(false);
-                await _deployments.ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, cancellationToken)
+                await _deployments
+                    .ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, fencingToken, cancellationToken)
                     .ConfigureAwait(false);
                 return savedIntegrityFail ?? integrityFail;
             }
@@ -355,6 +370,31 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                          .Select(ps => new PromotionPlanStepPair(ps, stepStates.First(ds => ds.PlanStepId == ps.Id))))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                // ENV-13: stale coordinator must not mutate after lease transfer.
+                bool fenceValid = await _deployments
+                    .ValidateFenceAsync(plan.TargetEnvironmentId, running.Id, fencingToken, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!fenceValid)
+                {
+                    _logger.LogError(
+                        "ENV-13 fencing denied mutation deployment={DeploymentId} fence={Fence} — ownership lost",
+                        running.Id,
+                        fencingToken);
+                    terminalFailure = DeploymentFailureCode.TargetLocked;
+                    terminalMessage = "FencedOut: coordinator no longer owns the execution lock.";
+                    MarkRemainingSkipped(stepStates, 0, DeploymentStepStatus.Skipped);
+                    goto Finalize;
+                }
+
+                _ = await _deployments.TryRenewLockAsync(
+                        plan.TargetEnvironmentId,
+                        running.Id,
+                        fencingToken,
+                        DateTimeOffset.UtcNow.Add(_policy.LockLease),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
                 Deployment? latest = await _deployments.GetByIdAsync(running.Id, cancellationToken).ConfigureAwait(false);
                 if (latest?.CancellationRequested == true)
                 {
@@ -627,7 +667,9 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         Deployment? savedFinal = await _deployments
             .TryUpdateAsync(finished, running.ConcurrencyToken, cancellationToken)
             .ConfigureAwait(false);
-        await _deployments.ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, cancellationToken).ConfigureAwait(false);
+        await _deployments
+            .ReleaseLockAsync(plan.TargetEnvironmentId, running.Id, fencingToken, cancellationToken)
+            .ConfigureAwait(false);
         return savedFinal ?? finished;
     }
 

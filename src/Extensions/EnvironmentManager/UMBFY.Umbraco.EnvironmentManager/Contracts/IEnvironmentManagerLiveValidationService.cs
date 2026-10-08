@@ -75,6 +75,9 @@ public interface IEnvironmentManagerLiveValidationService
     /// <summary>ENV-12 dashboard / setup / routes / credentials / bootstrap proof.</summary>
     Task<LiveDashboardProofResult> RunDashboardProofAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>ENV-13 cluster topology / fencing / concurrent lock proof.</summary>
+    Task<LiveClusterProofResult> RunClusterProofAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Generic remote mutation gateway remains unavailable (ENV-02…08 invariant).
     /// Narrow ENV-09 <c>mutation/step</c> is separate and replay-protected.
@@ -399,4 +402,20 @@ public sealed record LiveDashboardProofResult(
     long RouteDurationMs,
     long CredentialDurationMs,
     long BootstrapDurationMs,
+    string Detail);
+
+public sealed record LiveClusterProofResult(
+    bool Succeeded,
+    bool SingleNodeOk,
+    bool MultiNodeTopologyOk,
+    bool NodeIdentityDistinctOk,
+    bool ConcurrentLockRejectedOk,
+    bool LeaseTransferFenceOk,
+    bool StaleOwnerDeniedOk,
+    bool MixedVersionBlockedOk,
+    bool UnknownHealthNotHealthyOk,
+    string? ClusterMode,
+    string? TopologyConfidence,
+    int ObservedNodeCount,
+    long DurationMs,
     string Detail);

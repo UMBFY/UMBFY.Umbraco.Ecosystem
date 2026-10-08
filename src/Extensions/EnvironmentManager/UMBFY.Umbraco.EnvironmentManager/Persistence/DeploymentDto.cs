@@ -90,6 +90,19 @@ public sealed class DeploymentLockDto
     [NullSetting(NullSetting = NullSettings.Null)]
     [Length(256)]
     public string? TargetRemoteIdentity { get; set; }
+
+    /// <summary>ENV-13 fencing generation. Incremented on ownership transfer.</summary>
+    [Column("fencingToken")]
+    public long FencingToken { get; set; } = 1;
+
+    [Column("coordinatorNodeIdentity")]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    [Length(128)]
+    public string? CoordinatorNodeIdentity { get; set; }
+
+    [Column("lastRenewedUtc")]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    public DateTime? LastRenewedUtc { get; set; }
 }
 
 [TableName(EnvironmentManagerConstants.RemoteExecutionReceiptsTableName)]

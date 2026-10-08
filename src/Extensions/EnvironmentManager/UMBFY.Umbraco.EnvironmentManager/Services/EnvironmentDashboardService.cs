@@ -24,6 +24,7 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
     private readonly ISnapshotStore _snapshots;
     private readonly ISetupStateStore _setup;
     private readonly IRecoveryAssessmentStore _recoveryAssessments;
+    private readonly IEnvironmentClusterProvider? _cluster;
 
     public EnvironmentDashboardService(
         IEnvironmentRegistry registry,
@@ -33,7 +34,8 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
         IDriftStore drift,
         ISnapshotStore snapshots,
         ISetupStateStore setup,
-        IRecoveryAssessmentStore recoveryAssessments)
+        IRecoveryAssessmentStore recoveryAssessments,
+        IEnvironmentClusterProvider? cluster = null)
     {
         _registry = Ensure.NotNull(registry, nameof(registry));
         _deployments = Ensure.NotNull(deployments, nameof(deployments));
@@ -43,6 +45,7 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
         _snapshots = Ensure.NotNull(snapshots, nameof(snapshots));
         _setup = Ensure.NotNull(setup, nameof(setup));
         _recoveryAssessments = Ensure.NotNull(recoveryAssessments, nameof(recoveryAssessments));
+        _cluster = cluster;
     }
 
     public async Task<DashboardSummary> GetSummaryAsync(CancellationToken cancellationToken = default)
@@ -202,6 +205,44 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
             .Take(EnvironmentManagerConstants.DefaultDashboardRecentTake)
             .ToArray();
 
+        DashboardClusterSummary? clusterSummary = null;
+        if (_cluster is not null)
+        {
+            try
+            {
+                Domain.Cluster.ClusterHealthResult health = await _cluster
+                    .CheckHealthAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                clusterSummary = new DashboardClusterSummary(
+                    health.Topology.LogicalEnvironmentIdentity,
+                    health.Topology.ClusterMode.ToString(),
+                    health.Topology.Confidence.ToString(),
+                    health.Topology.HostingProvider.ToString(),
+                    health.Topology.Nodes.Count,
+                    health.Topology.HealthyNodeCount,
+                    health.Topology.UnhealthyNodeCount,
+                    health.PromotionReadiness.ToString(),
+                    health.Convergence.ToString(),
+                    health.Topology.SchedulingPublisherNodeIdentity,
+                    health.ActiveCoordinatorNodeIdentity,
+                    health.ActiveFenceToken,
+                    health.Topology.Nodes.Select(n => new DashboardClusterNodeItem(
+                        n.NodeIdentity,
+                        n.Role.ToString(),
+                        n.HealthStatus.ToString(),
+                        n.UmbracoVersion,
+                        n.PackageVersion,
+                        n.LastHeartbeatUtc,
+                        n.ObservationKind.ToString())).ToArray(),
+                    health.CompatibilityWarnings);
+            }
+            catch
+            {
+                // Cluster discovery must not break the operator dashboard.
+                clusterSummary = null;
+            }
+        }
+
         return new DashboardSummary(
             new DashboardEnvironmentSummary(environments.Count, connected, healthy, envItems),
             new DashboardDeploymentSummary(
@@ -215,6 +256,7 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
             new DashboardApprovalSummary(pendingApprovals, highRisk, stale),
             new DashboardDriftSummary(driftEnvs),
             recentActivity,
-            setupIncomplete: setup.IsIncomplete);
+            setupIncomplete: setup.IsIncomplete,
+            cluster: clusterSummary);
     }
 }

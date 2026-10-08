@@ -48,6 +48,30 @@ export type DashboardSummaryDto = {
     environmentId?: string | null;
   }>;
   setupIncomplete: boolean;
+  cluster?: {
+    logicalEnvironmentIdentity: string;
+    clusterMode: string;
+    topologyConfidence: string;
+    hostingProvider: string;
+    nodeCount: number;
+    healthyNodes: number;
+    unhealthyNodes: number;
+    promotionReadiness: string;
+    convergence: string;
+    schedulingPublisherNodeIdentity?: string | null;
+    activeCoordinatorNodeIdentity?: string | null;
+    activeFenceToken?: number | null;
+    nodes: Array<{
+      nodeIdentity: string;
+      role: string;
+      healthStatus: string;
+      umbracoVersion?: string | null;
+      packageVersion?: string | null;
+      lastHeartbeatUtc: string;
+      observationKind: string;
+    }>;
+    warnings: string[];
+  } | null;
 };
 
 type OpenApiConfig = { base?: string; token: () => Promise<string | undefined> };

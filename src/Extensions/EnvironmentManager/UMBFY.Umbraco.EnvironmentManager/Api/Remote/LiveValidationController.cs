@@ -481,6 +481,25 @@ public sealed class LiveValidationController : ControllerBase
         return Ok(await _validation.RunDashboardProofAsync(cancellationToken).ConfigureAwait(false));
     }
 
+    [HttpPost("proof/cluster")]
+    [ProducesResponseType(typeof(LiveClusterProofResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RunClusterProof(CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return Unauthorized();
+        }
+
+        if (!_options.Value.LiveValidation.Enabled)
+        {
+            return NotFound();
+        }
+
+        return Ok(await _validation.RunClusterProofAsync(cancellationToken).ConfigureAwait(false));
+    }
+
     [HttpGet("safety")]
     [ProducesResponseType(typeof(LiveSafetyStatusModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

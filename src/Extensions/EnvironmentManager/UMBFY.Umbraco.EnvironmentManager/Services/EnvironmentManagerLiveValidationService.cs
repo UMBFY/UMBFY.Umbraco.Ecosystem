@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Cluster;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies;
@@ -10,6 +11,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Drift;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Impact;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Hosting;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
@@ -102,6 +104,9 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
     private readonly IPromotionRouteService _routes;
     private readonly ICredentialAdministrationService _credentialAdmin;
     private readonly IEnvironmentBootstrapService _bootstrap;
+    private readonly IClusterNodeStore? _clusterNodes;
+    private readonly IEnvironmentClusterProvider? _cluster;
+    private readonly ILocalNodeIdentity? _localNode;
     private readonly ILogger<EnvironmentManagerLiveValidationService> _logger;
 
     private static readonly Guid PlanningSourceEnvironmentId = Guid.Parse("77777777-7777-4777-8777-777777777707");
@@ -155,7 +160,10 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         IPromotionRouteService routes,
         ICredentialAdministrationService credentialAdmin,
         IEnvironmentBootstrapService bootstrap,
-        ILogger<EnvironmentManagerLiveValidationService> logger)
+        ILogger<EnvironmentManagerLiveValidationService> logger,
+        IClusterNodeStore? clusterNodes = null,
+        IEnvironmentClusterProvider? cluster = null,
+        ILocalNodeIdentity? localNode = null)
     {
         _options = Ensure.NotNull(options, nameof(options));
         _runtimeState = Ensure.NotNull(runtimeState, nameof(runtimeState));
@@ -198,6 +206,9 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         _credentialAdmin = Ensure.NotNull(credentialAdmin, nameof(credentialAdmin));
         _bootstrap = Ensure.NotNull(bootstrap, nameof(bootstrap));
         _logger = Ensure.NotNull(logger, nameof(logger));
+        _clusterNodes = clusterNodes;
+        _cluster = cluster;
+        _localNode = localNode;
     }
 
     public Task<LiveValidationRuntimeStatus> GetRuntimeStatusAsync(CancellationToken cancellationToken = default)
@@ -2143,7 +2154,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         lockPlan = await _planStore.SaveAsync(lockPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(lockPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Guid holderDeploymentId = Guid.NewGuid();
-        bool lockAcquired = await _deployments.TryAcquireLockAsync(
+        DeploymentLock? holderLock = await _deployments.TryAcquireLockAsync(
                 new DeploymentLock(
                     targetEnvId,
                     holderDeploymentId,
@@ -2152,6 +2163,7 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
                     DateTimeOffset.UtcNow.AddHours(1)),
                 cancellationToken)
             .ConfigureAwait(false);
+        bool lockAcquired = holderLock is not null;
         Deployment lockedDeployment = await _execution
             .ExecuteAsync(lockPlan.Id, executor, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
@@ -2161,7 +2173,9 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
         bool lockOk = lockAcquired
                       && lockedDeployment.FailureCode == DeploymentFailureCode.TargetLocked
                       && !lockInspect.Exists;
-        await _deployments.ReleaseLockAsync(targetEnvId, holderDeploymentId, cancellationToken).ConfigureAwait(false);
+        await _deployments
+            .ReleaseLockAsync(targetEnvId, holderDeploymentId, holderLock?.FencingToken, cancellationToken)
+            .ConfigureAwait(false);
 
         // --- Remote replay protection (receipt) ---
         Guid replayKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0919");
@@ -3044,6 +3058,207 @@ public sealed class EnvironmentManagerLiveValidationService : IEnvironmentManage
             0,
             0,
             detail);
+
+    public async Task<LiveClusterProofResult> RunClusterProofAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureLiveValidationEnabled();
+        EnsureRuntimeRun();
+        cancellationToken.ThrowIfCancellationRequested();
+        var sw = Stopwatch.StartNew();
+
+        if (_cluster is null || _clusterNodes is null || _localNode is null)
+        {
+            return FailedCluster("Cluster services are not registered.");
+        }
+
+        // --- Single-node discovery (self heartbeat) ---
+        ClusterTopologyResult single = await _cluster.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+        bool singleOk = single.Nodes.Count >= 1
+                        && single.Nodes.Any(n =>
+                            string.Equals(n.NodeIdentity, _localNode.NodeIdentity, StringComparison.Ordinal));
+        bool nodeDistinctOk = !string.Equals(
+            _localNode.NodeIdentity,
+            _options.Value.LocalIdentity,
+            StringComparison.OrdinalIgnoreCase);
+
+        // --- Multi-node topology via second confirmed heartbeat (shared DB membership signal) ---
+        var peer = new EnvironmentNode(
+            "env13-peer-node-" + Guid.NewGuid().ToString("N")[..12],
+            machineIdentity: "peer-machine",
+            instanceIdentity: "peer-instance",
+            NodeRole.Subscriber,
+            applicationVersion: null,
+            umbracoVersion: _umbracoVersion.Version.ToString(3),
+            packageVersion: _module.Version,
+            lastHeartbeatUtc: DateTimeOffset.UtcNow,
+            healthStatus: NodeHealthStatus.Healthy,
+            cacheStatus: "Unknown",
+            hostingProvider: HostingProvider.Docker,
+            observationKind: NodeObservationKind.Confirmed);
+        await _clusterNodes.UpsertHeartbeatAsync(peer, cancellationToken).ConfigureAwait(false);
+        ClusterTopologyResult multi = await _cluster.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+        bool multiOk = multi.ClusterMode == ClusterMode.MultiNode
+                       && multi.ConfirmedNodeCount >= 2
+                       && multi.Confidence is TopologyConfidence.Partial or TopologyConfidence.Confirmed;
+
+        // --- Mixed version blocks promotion readiness ---
+        var mismatched = new EnvironmentNode(
+            peer.NodeIdentity,
+            peer.MachineIdentity,
+            peer.InstanceIdentity,
+            peer.Role,
+            peer.ApplicationVersion,
+            umbracoVersion: "17.0.0",
+            packageVersion: "9.9.9",
+            peer.LastHeartbeatUtc,
+            peer.HealthStatus,
+            peer.CacheStatus,
+            peer.HostingProvider,
+            peer.ObservationKind);
+        await _clusterNodes.UpsertHeartbeatAsync(mismatched, cancellationToken).ConfigureAwait(false);
+        ClusterHealthResult mixedHealth = await _cluster.CheckHealthAsync(cancellationToken).ConfigureAwait(false);
+        bool mixedBlockedOk = !mixedHealth.VersionCompatible
+                              && mixedHealth.PromotionReadiness == ClusterPromotionReadiness.BlockedVersionMismatch;
+
+        // Restore peer versions for subsequent checks
+        await _clusterNodes.UpsertHeartbeatAsync(peer, cancellationToken).ConfigureAwait(false);
+
+        // --- Unknown health never reported Healthy ---
+        var stalePeer = new EnvironmentNode(
+            "env13-stale-" + Guid.NewGuid().ToString("N")[..8],
+            "stale-machine",
+            "stale-instance",
+            NodeRole.Unknown,
+            null,
+            _umbracoVersion.Version.ToString(3),
+            _module.Version,
+            DateTimeOffset.UtcNow.AddMinutes(-30),
+            NodeHealthStatus.Unknown,
+            "Unknown",
+            HostingProvider.Unknown,
+            NodeObservationKind.RecentlyObserved);
+        await _clusterNodes.UpsertHeartbeatAsync(stalePeer, cancellationToken).ConfigureAwait(false);
+        ClusterTopologyResult afterStale = await _cluster.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+        EnvironmentNode? observedStale = afterStale.Nodes.FirstOrDefault(n => n.NodeIdentity == stalePeer.NodeIdentity);
+        bool unknownNotHealthyOk = observedStale is not null
+                                   && observedStale.HealthStatus != NodeHealthStatus.Healthy;
+
+        // --- Concurrent lock rejection + fencing transfer ---
+        Guid target = Guid.Parse("cccccccc-cccc-4ccc-8ccc-cccccccc0013");
+        Guid deploymentA = Guid.NewGuid();
+        Guid deploymentB = Guid.NewGuid();
+        DeploymentLock? lockA = await _deployments.TryAcquireLockAsync(
+                new DeploymentLock(
+                    target,
+                    deploymentA,
+                    "coordinator-a",
+                    DateTimeOffset.UtcNow,
+                    DateTimeOffset.UtcNow.AddHours(1),
+                    coordinatorNodeIdentity: "node-a"),
+                cancellationToken)
+            .ConfigureAwait(false);
+        DeploymentLock? lockBDenied = await _deployments.TryAcquireLockAsync(
+                new DeploymentLock(
+                    target,
+                    deploymentB,
+                    "coordinator-b",
+                    DateTimeOffset.UtcNow,
+                    DateTimeOffset.UtcNow.AddHours(1),
+                    coordinatorNodeIdentity: "node-b"),
+                cancellationToken)
+            .ConfigureAwait(false);
+        bool concurrentRejectedOk = lockA is not null && lockBDenied is null;
+
+        // Expire A by releasing and inserting an already-expired row, then B takes over with fence++.
+        await _deployments.ReleaseLockAsync(target, deploymentA, lockA?.FencingToken, cancellationToken)
+            .ConfigureAwait(false);
+        DeploymentLock? expiredHolder = await _deployments.TryAcquireLockAsync(
+                new DeploymentLock(
+                    target,
+                    deploymentA,
+                    "coordinator-a",
+                    DateTimeOffset.UtcNow.AddHours(-2),
+                    DateTimeOffset.UtcNow.AddMinutes(-1),
+                    fencingToken: 1,
+                    coordinatorNodeIdentity: "node-a"),
+                cancellationToken)
+            .ConfigureAwait(false);
+        // Force expiry: renew fails once lease is past; acquire B after writing expired lease via raw takeover path.
+        // Re-acquire with expired lease on A then let B takeover.
+        if (expiredHolder is not null)
+        {
+            // Overwrite with expired lease by releasing and acquiring with negative lease window.
+            await _deployments
+                .ReleaseLockAsync(target, deploymentA, expiredHolder.FencingToken, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        DeploymentLock? shortLease = await _deployments.TryAcquireLockAsync(
+                new DeploymentLock(
+                    target,
+                    deploymentA,
+                    "coordinator-a",
+                    DateTimeOffset.UtcNow.AddMinutes(-5),
+                    DateTimeOffset.UtcNow.AddMilliseconds(1),
+                    coordinatorNodeIdentity: "node-a"),
+                cancellationToken)
+            .ConfigureAwait(false);
+        await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+        DeploymentLock? lockB = await _deployments.TryAcquireLockAsync(
+                new DeploymentLock(
+                    target,
+                    deploymentB,
+                    "coordinator-b",
+                    DateTimeOffset.UtcNow,
+                    DateTimeOffset.UtcNow.AddHours(1),
+                    coordinatorNodeIdentity: "node-b"),
+                cancellationToken)
+            .ConfigureAwait(false);
+        bool transferOk = shortLease is not null
+                          && lockB is not null
+                          && lockB.FencingToken > shortLease.FencingToken;
+        bool staleDeniedOk = shortLease is not null
+                             && !await _deployments
+                                 .ValidateFenceAsync(target, deploymentA, shortLease.FencingToken, cancellationToken)
+                                 .ConfigureAwait(false)
+                             && lockB is not null
+                             && await _deployments
+                                 .ValidateFenceAsync(target, deploymentB, lockB.FencingToken, cancellationToken)
+                                 .ConfigureAwait(false);
+
+        if (lockB is not null)
+        {
+            await _deployments
+                .ReleaseLockAsync(target, deploymentB, lockB.FencingToken, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        sw.Stop();
+        bool succeeded = singleOk && multiOk && nodeDistinctOk && concurrentRejectedOk
+                         && transferOk && staleDeniedOk && mixedBlockedOk && unknownNotHealthyOk;
+        string detail = succeeded
+            ? "LIVE CLUSTER: PASS (topology + fencing + mixed-version block)"
+            : $"LIVE CLUSTER: FAIL single={singleOk} multi={multiOk} distinct={nodeDistinctOk} concurrent={concurrentRejectedOk} transfer={transferOk} staleDenied={staleDeniedOk} mixed={mixedBlockedOk} unknownNotHealthy={unknownNotHealthyOk} mode={multi.ClusterMode} confidence={multi.Confidence} nodes={multi.Nodes.Count}";
+
+        return new LiveClusterProofResult(
+            succeeded,
+            singleOk,
+            multiOk,
+            nodeDistinctOk,
+            concurrentRejectedOk,
+            transferOk,
+            staleDeniedOk,
+            mixedBlockedOk,
+            unknownNotHealthyOk,
+            multi.ClusterMode.ToString(),
+            multi.Confidence.ToString(),
+            multi.Nodes.Count,
+            sw.ElapsedMilliseconds,
+            detail);
+    }
+
+    private static LiveClusterProofResult FailedCluster(string detail) =>
+        new(false, false, false, false, false, false, false, false, false, null, null, 0, 0, detail);
 
     private async Task<LiveRecoveryProofResult> RunRecoveryProofCoreAsync(CancellationToken cancellationToken)
     {

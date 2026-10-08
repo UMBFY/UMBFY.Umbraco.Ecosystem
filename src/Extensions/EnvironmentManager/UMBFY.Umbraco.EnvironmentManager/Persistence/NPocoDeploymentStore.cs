@@ -158,49 +158,187 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
             rows.Skip(skip).Take(take).Select(FromDto).ToArray());
     }
 
-    public Task<bool> TryAcquireLockAsync(DeploymentLock deploymentLock, CancellationToken cancellationToken = default)
+    public Task<DeploymentLock?> TryAcquireLockAsync(DeploymentLock deploymentLock, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(deploymentLock, nameof(deploymentLock));
         using IScope scope = _scopeProvider.CreateScope();
-        DeploymentLockDto? existing = scope.Database.SingleOrDefault<DeploymentLockDto>(
-            $"SELECT * FROM {EnvironmentManagerConstants.DeploymentLocksTableName} WHERE targetEnvironmentId = @0",
-            deploymentLock.TargetEnvironmentId);
+        string table = EnvironmentManagerConstants.DeploymentLocksTableName;
         DateTime now = DateTime.UtcNow;
-        if (existing is not null)
-        {
-            bool expired = existing.LeaseExpiresUtc <= now;
-            bool same = existing.DeploymentId == deploymentLock.DeploymentId;
-            if (!expired && !same)
-            {
-                scope.Complete();
-                return Task.FromResult(false);
-            }
+        DeploymentLockDto? existing = scope.Database.SingleOrDefault<DeploymentLockDto>(
+            $"SELECT * FROM {table} WHERE targetEnvironmentId = @0",
+            deploymentLock.TargetEnvironmentId);
 
-            scope.Database.Delete(existing);
+        if (existing is null)
+        {
+            var inserted = new DeploymentLockDto
+            {
+                TargetEnvironmentId = deploymentLock.TargetEnvironmentId,
+                DeploymentId = deploymentLock.DeploymentId,
+                Owner = deploymentLock.Owner,
+                AcquiredUtc = deploymentLock.AcquiredUtc.UtcDateTime,
+                LeaseExpiresUtc = deploymentLock.LeaseExpiresUtc.UtcDateTime,
+                TargetRemoteIdentity = deploymentLock.TargetRemoteIdentity,
+                FencingToken = 1,
+                CoordinatorNodeIdentity = deploymentLock.CoordinatorNodeIdentity,
+                LastRenewedUtc = now,
+            };
+            try
+            {
+                scope.Database.Insert(inserted);
+                scope.Complete();
+                return Task.FromResult<DeploymentLock?>(ToLock(inserted));
+            }
+            catch
+            {
+                // Concurrent insert lost the race — fail closed.
+                scope.Complete();
+                return Task.FromResult<DeploymentLock?>(null);
+            }
         }
 
-        scope.Database.Insert(new DeploymentLockDto
+        bool expired = existing.LeaseExpiresUtc <= now;
+        bool sameDeployment = existing.DeploymentId == deploymentLock.DeploymentId;
+        if (!expired && !sameDeployment)
         {
-            TargetEnvironmentId = deploymentLock.TargetEnvironmentId,
-            DeploymentId = deploymentLock.DeploymentId,
-            Owner = deploymentLock.Owner,
-            AcquiredUtc = deploymentLock.AcquiredUtc.UtcDateTime,
-            LeaseExpiresUtc = deploymentLock.LeaseExpiresUtc.UtcDateTime,
-            TargetRemoteIdentity = deploymentLock.TargetRemoteIdentity,
-        });
+            scope.Complete();
+            return Task.FromResult<DeploymentLock?>(null);
+        }
+
+        long nextFence = sameDeployment && !expired
+            ? Math.Max(1, existing.FencingToken)
+            : Math.Max(1, existing.FencingToken) + 1;
+
+        // Conditional ownership transfer / re-acquire — prevents lost updates without fencing.
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {table}
+             SET deploymentId = @0,
+                 owner = @1,
+                 acquiredUtc = @2,
+                 leaseExpiresUtc = @3,
+                 targetRemoteIdentity = @4,
+                 fencingToken = @5,
+                 coordinatorNodeIdentity = @6,
+                 lastRenewedUtc = @7
+             WHERE targetEnvironmentId = @8
+               AND deploymentId = @9
+               AND fencingToken = @10
+               AND (@11 = 1 OR leaseExpiresUtc <= @12)
+             """,
+            deploymentLock.DeploymentId,
+            deploymentLock.Owner,
+            sameDeployment && !expired ? existing.AcquiredUtc : deploymentLock.AcquiredUtc.UtcDateTime,
+            deploymentLock.LeaseExpiresUtc.UtcDateTime,
+            deploymentLock.TargetRemoteIdentity ?? (object)DBNull.Value,
+            nextFence,
+            deploymentLock.CoordinatorNodeIdentity ?? (object)DBNull.Value,
+            now,
+            deploymentLock.TargetEnvironmentId,
+            existing.DeploymentId,
+            existing.FencingToken,
+            sameDeployment ? 1 : 0,
+            now);
+
+        if (affected != 1)
+        {
+            scope.Complete();
+            return Task.FromResult<DeploymentLock?>(null);
+        }
+
         scope.Complete();
-        return Task.FromResult(true);
+        return Task.FromResult<DeploymentLock?>(new DeploymentLock(
+            deploymentLock.TargetEnvironmentId,
+            deploymentLock.DeploymentId,
+            deploymentLock.Owner,
+            sameDeployment && !expired
+                ? DateTime.SpecifyKind(existing.AcquiredUtc, DateTimeKind.Utc)
+                : deploymentLock.AcquiredUtc,
+            deploymentLock.LeaseExpiresUtc,
+            deploymentLock.TargetRemoteIdentity,
+            nextFence,
+            deploymentLock.CoordinatorNodeIdentity,
+            now));
     }
 
-    public Task ReleaseLockAsync(Guid targetEnvironmentId, Guid deploymentId, CancellationToken cancellationToken = default)
+    public Task<bool> TryRenewLockAsync(
+        Guid targetEnvironmentId,
+        Guid deploymentId,
+        long fencingToken,
+        DateTimeOffset leaseExpiresUtc,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using IScope scope = _scopeProvider.CreateScope();
-        scope.Database.Execute(
-            $"DELETE FROM {EnvironmentManagerConstants.DeploymentLocksTableName} WHERE targetEnvironmentId = @0 AND deploymentId = @1",
+        DateTime now = DateTime.UtcNow;
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {EnvironmentManagerConstants.DeploymentLocksTableName}
+             SET leaseExpiresUtc = @0, lastRenewedUtc = @1
+             WHERE targetEnvironmentId = @2
+               AND deploymentId = @3
+               AND fencingToken = @4
+               AND leaseExpiresUtc > @1
+             """,
+            leaseExpiresUtc.UtcDateTime,
+            now,
             targetEnvironmentId,
-            deploymentId);
+            deploymentId,
+            fencingToken);
+        scope.Complete();
+        return Task.FromResult(affected == 1);
+    }
+
+    public Task<bool> ValidateFenceAsync(
+        Guid targetEnvironmentId,
+        Guid deploymentId,
+        long fencingToken,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        DeploymentLockDto? dto = scope.Database.SingleOrDefault<DeploymentLockDto>(
+            $"SELECT * FROM {EnvironmentManagerConstants.DeploymentLocksTableName} WHERE targetEnvironmentId = @0",
+            targetEnvironmentId);
+        if (dto is null)
+        {
+            return Task.FromResult(false);
+        }
+
+        DateTime now = DateTime.UtcNow;
+        bool valid = dto.DeploymentId == deploymentId
+                     && dto.FencingToken == fencingToken
+                     && dto.LeaseExpiresUtc > now;
+        return Task.FromResult(valid);
+    }
+
+    public Task ReleaseLockAsync(
+        Guid targetEnvironmentId,
+        Guid deploymentId,
+        long? fencingToken = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        if (fencingToken is long fence)
+        {
+            scope.Database.Execute(
+                $"""
+                 DELETE FROM {EnvironmentManagerConstants.DeploymentLocksTableName}
+                 WHERE targetEnvironmentId = @0 AND deploymentId = @1 AND fencingToken = @2
+                 """,
+                targetEnvironmentId,
+                deploymentId,
+                fence);
+        }
+        else
+        {
+            scope.Database.Execute(
+                $"DELETE FROM {EnvironmentManagerConstants.DeploymentLocksTableName} WHERE targetEnvironmentId = @0 AND deploymentId = @1",
+                targetEnvironmentId,
+                deploymentId);
+        }
+
         scope.Complete();
         return Task.CompletedTask;
     }
@@ -212,18 +350,7 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
         DeploymentLockDto? dto = scope.Database.SingleOrDefault<DeploymentLockDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.DeploymentLocksTableName} WHERE targetEnvironmentId = @0",
             targetEnvironmentId);
-        if (dto is null)
-        {
-            return Task.FromResult<DeploymentLock?>(null);
-        }
-
-        return Task.FromResult<DeploymentLock?>(new DeploymentLock(
-            dto.TargetEnvironmentId,
-            dto.DeploymentId,
-            dto.Owner,
-            DateTime.SpecifyKind(dto.AcquiredUtc, DateTimeKind.Utc),
-            DateTime.SpecifyKind(dto.LeaseExpiresUtc, DateTimeKind.Utc),
-            dto.TargetRemoteIdentity));
+        return Task.FromResult(dto is null ? null : ToLock(dto));
     }
 
     public async Task MarkStaleLockRecoveryAsync(
@@ -234,7 +361,8 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
         Deployment? deployment = await GetByIdAsync(deploymentId, cancellationToken).ConfigureAwait(false);
         if (deployment is null || deployment.IsTerminal)
         {
-            await ReleaseLockAsync(targetEnvironmentId, deploymentId, cancellationToken).ConfigureAwait(false);
+            await ReleaseLockAsync(targetEnvironmentId, deploymentId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -257,8 +385,23 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
             failureCode: DeploymentFailureCode.RecoveryRequired,
             failureMessage: "Execution outcome requires reconciliation after abandoned lock.");
         await TryUpdateAsync(updated, deployment.ConcurrencyToken, cancellationToken).ConfigureAwait(false);
-        await ReleaseLockAsync(targetEnvironmentId, deploymentId, cancellationToken).ConfigureAwait(false);
+        await ReleaseLockAsync(targetEnvironmentId, deploymentId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
+
+    private static DeploymentLock ToLock(DeploymentLockDto dto) =>
+        new(
+            dto.TargetEnvironmentId,
+            dto.DeploymentId,
+            dto.Owner,
+            DateTime.SpecifyKind(dto.AcquiredUtc, DateTimeKind.Utc),
+            DateTime.SpecifyKind(dto.LeaseExpiresUtc, DateTimeKind.Utc),
+            dto.TargetRemoteIdentity,
+            dto.FencingToken < 1 ? 1 : dto.FencingToken,
+            dto.CoordinatorNodeIdentity,
+            dto.LastRenewedUtc is DateTime renewed
+                ? DateTime.SpecifyKind(renewed, DateTimeKind.Utc)
+                : DateTime.SpecifyKind(dto.AcquiredUtc, DateTimeKind.Utc));
 
     public Task<RemoteExecutionReceipt?> GetReceiptAsync(
         Guid deploymentId,
