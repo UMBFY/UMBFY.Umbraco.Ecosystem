@@ -14,9 +14,16 @@
 - Commercial README, marketplace listing metadata, marketplace copy, and consumer documentation set
 - Hosting compatibility matrix documenting architectural vs tested status (reuses ENV-13 evidence)
 
+### Fixed
+
+- NuGet packaging no longer declares unpublished `UMBFY.Umbraco.Hub` as a mandatory dependency
+- Declares published `UMBFY.Umbraco.Shared` with compatible range `[1.0.0,2.0.0)` so independent installs restore cleanly
+- Hub registration helpers moved to Shared so Free capabilities install and run without Hub
+
 ### Notes
 
 - Release candidate packaging. Does not claim Marketplace approval, public NuGet publication, or live cloud certification.
+- Publish `UMBFY.Umbraco.Shared` before Environment Manager.
 - License credentials remain separate from remote Environment API credentials.
 - Non-goals unchanged: no content/media sync, no app binary deploy, no full database restore.
 

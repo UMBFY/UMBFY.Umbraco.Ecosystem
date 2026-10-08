@@ -101,6 +101,23 @@
         "resolved": "2.6.2",
         "contentHash": "7oWOcvnntmMKNzDLsdxAYqApt+AjpRpP2CShjMfIa3umZ42UQMvH0tl1qAliYPNYO6vTdcGMqnRrCPmsfzTI1w=="
       },
+      "Clean.Core": {
+        "type": "Transitive",
+        "resolved": "8.0.1",
+        "contentHash": "STktWlazhw/1pHkqMpdwgPVJzOjrVBSfvSkHG//iaFXykRxvqGjQvlmUap1V13OotDd5U/E6abhoSQyFxMck6g==",
+        "dependencies": {
+          "Umbraco.Cms.Web.Website": "18.0.1"
+        }
+      },
+      "Clean.Headless": {
+        "type": "Transitive",
+        "resolved": "8.0.1",
+        "contentHash": "xw/VgxxGl2dr15QJTma/c4SwrIRCMgatNxgw3/dBT9qH1rj2ZG8K8K8ZQsTS5d/nTVX9wqW7dbATrY6Nge4lDQ==",
+        "dependencies": {
+          "Umbraco.Cms.Api.Common": "18.0.1",
+          "Umbraco.Cms.Web.Website": "18.0.1"
+        }
+      },
       "Dazinator.Extensions.FileProviders": {
         "type": "Transitive",
         "resolved": "2.0.0",
@@ -628,11 +645,6 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.10"
         }
       },
-      "Microsoft.Extensions.DependencyInjection.Abstractions": {
-        "type": "Transitive",
-        "resolved": "10.0.10",
-        "contentHash": "z/2xXlFw2aLGjHyEm6E0tQ+In6VfzQzTrtArbQ2c0TQE16ZbyDCMGPvaUT9I0s8rgy9sRWlU2P9waW37qV04qA=="
-      },
       "Microsoft.Extensions.DependencyInjection.AutoActivation": {
         "type": "Transitive",
         "resolved": "10.8.0",
@@ -961,11 +973,11 @@
       },
       "Microsoft.IdentityModel.Protocols.OpenIdConnect": {
         "type": "Transitive",
-        "resolved": "7.7.1",
-        "contentHash": "yT2Hdj8LpPbcT9C9KlLVxXl09C8zjFaVSaApdOwuecMuoV4s6Sof/mnTDz/+F/lILPIBvrWugR9CC7iRVZgbfQ==",
+        "resolved": "8.0.1",
+        "contentHash": "AQDbfpL+yzuuGhO/mQhKNsp44pm5Jv8/BI4KiFXR7beVGZoSH35zMV3PrmcfvSTsyI6qrcR898NzUauD6SRigg==",
         "dependencies": {
-          "Microsoft.IdentityModel.Protocols": "7.7.1",
-          "System.IdentityModel.Tokens.Jwt": "7.7.1"
+          "Microsoft.IdentityModel.Protocols": "8.0.1",
+          "System.IdentityModel.Tokens.Jwt": "8.0.1"
         }
       },
       "Microsoft.IdentityModel.Tokens": {
@@ -1548,15 +1560,6 @@
         "type": "Transitive",
         "resolved": "9.0.4",
         "contentHash": "getRQEXD8idlpb1KW56XuxImMy0FKp2WJPDf3Qr0kI/QKxxJSftqfDFVo0DZ3HCJRLU73qHSruv5q2l5O47jQQ=="
-      },
-      "System.IdentityModel.Tokens.Jwt": {
-        "type": "Transitive",
-        "resolved": "7.7.1",
-        "contentHash": "rQkO1YbAjLwnDJSMpRhRtrc6XwIcEOcUvoEcge+evurpzSZM3UNK+MZfD3sKyTlYsvknZ6eJjSBfnmXqwOsT9Q==",
-        "dependencies": {
-          "Microsoft.IdentityModel.JsonWebTokens": "7.7.1",
-          "Microsoft.IdentityModel.Tokens": "7.7.1"
-        }
       },
       "System.Interactive.Async": {
         "type": "Transitive",
@@ -2291,6 +2294,7 @@
       "umbfy.ecosystem.api": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.8, )",
           "UMBFY.Ecosystem.Application": "[1.0.0, )",
           "UMBFY.Ecosystem.Infrastructure": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )"
@@ -2315,6 +2319,7 @@
           "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.10, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.10, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )",
+          "System.IdentityModel.Tokens.Jwt": "[8.14.0, )",
           "UMBFY.Ecosystem.Application": "[1.0.0, )",
           "UMBFY.Ecosystem.Domain": "[1.0.0, )"
         }
@@ -2324,7 +2329,6 @@
         "dependencies": {
           "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.8, )",
           "StackExchange.Redis": "[2.8.41, )",
-          "UMBFY.Umbraco.Hub": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -2334,17 +2338,7 @@
       "umbfy.umbraco.contentguard": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Hub": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
-          "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
-          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
-          "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
-          "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
-        }
-      },
-      "umbfy.umbraco.contentguard": {
-        "type": "Project",
-        "dependencies": {
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -2356,6 +2350,16 @@
         "dependencies": {
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms.Core": "[18.1.1, )"
+        }
+      },
+      "umbfy.umbraco.environmentmanager": {
+        "type": "Project",
+        "dependencies": {
+          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
         }
       },
       "umbfy.umbraco.hub": {
@@ -2370,7 +2374,6 @@
       "umbfy.umbraco.mediaorder": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Hub": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -2378,16 +2381,21 @@
         }
       },
       "umbfy.umbraco.shared": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.10, )"
+        }
       },
       "umbfy.umbraco.web": {
         "type": "Project",
         "dependencies": {
+          "Clean": "[8.0.1, )",
           "Microsoft.ICU.ICU4C.Runtime": "[72.1.0.3, )",
           "UMBFY.Umbraco.Collaboration": "[1.0.0, )",
           "UMBFY.Umbraco.ContentGuard": "[1.0.0, )",
           "UMBFY.Umbraco.Core": "[1.0.0, )",
-          "UMBFY.Umbraco.Hub": "[0.1.0, )",
+          "UMBFY.Umbraco.EnvironmentManager": "[1.0.0-rc.1, )",
+          "UMBFY.Umbraco.Hub": "[1.0.0-rc.1, )",
           "UMBFY.Umbraco.MediaOrder": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms": "[18.1.1, )",
@@ -2396,6 +2404,26 @@
           "Umbraco.Cms.DevelopmentMode.Backoffice": "[18.1.1, )",
           "Umbraco.Cms.Infrastructure": "[18.1.1, )",
           "Umbraco.Cms.Web.Common": "[18.1.1, )"
+        }
+      },
+      "Clean": {
+        "type": "CentralTransitive",
+        "requested": "[8.0.1, )",
+        "resolved": "8.0.1",
+        "contentHash": "KnPcESEM/CLUgJ7gcClQ87VQDvAiQbjy/lHyIOYpRwcIJ808+r3MLT/qWaapCDh+K1HOxeFzYBORh746+4Il+g==",
+        "dependencies": {
+          "Clean.Core": "8.0.1",
+          "Clean.Headless": "8.0.1",
+          "Umbraco.Cms.Web.Website": "18.0.1"
+        }
+      },
+      "Microsoft.AspNetCore.Authentication.JwtBearer": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.8, )",
+        "resolved": "10.0.8",
+        "contentHash": "oGnE+X/SN6jdqao9WOkOIfyZ5+a0AtluJWy1Mxndq+kcWG6sx5k6l6tucu8/wJ7o9fHfLgVCzm/c4v/KVgVk6w==",
+        "dependencies": {
+          "Microsoft.IdentityModel.Protocols.OpenIdConnect": "8.0.1"
         }
       },
       "Microsoft.AspNetCore.SignalR.StackExchangeRedis": {
@@ -2461,6 +2489,12 @@
           "Microsoft.Extensions.Logging": "10.0.10"
         }
       },
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.10, )",
+        "resolved": "10.0.10",
+        "contentHash": "z/2xXlFw2aLGjHyEm6E0tQ+In6VfzQzTrtArbQ2c0TQE16ZbyDCMGPvaUT9I0s8rgy9sRWlU2P9waW37qV04qA=="
+      },
       "Microsoft.ICU.ICU4C.Runtime": {
         "type": "CentralTransitive",
         "requested": "[72.1.0.3, )",
@@ -2499,6 +2533,16 @@
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "6.0.0",
           "Pipelines.Sockets.Unofficial": "2.2.8"
+        }
+      },
+      "System.IdentityModel.Tokens.Jwt": {
+        "type": "CentralTransitive",
+        "requested": "[8.14.0, )",
+        "resolved": "8.14.0",
+        "contentHash": "EYGgN/S+HK7S6F3GaaPLFAfK0UzMrkXFyWCvXpQWFYmZln3dqtbyIO7VuTM/iIIPMzkelg8ZLlBPvMhxj6nOAA==",
+        "dependencies": {
+          "Microsoft.IdentityModel.JsonWebTokens": "8.14.0",
+          "Microsoft.IdentityModel.Tokens": "8.14.0"
         }
       },
       "Umbraco.Cms": {

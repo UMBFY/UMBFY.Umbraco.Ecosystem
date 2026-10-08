@@ -61,16 +61,33 @@ try {
         if (-not $meta.repository.url) { $failures.Add('Repository URL missing') }
         if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
         if (-not $meta.readme) { $failures.Add('README missing from package metadata') }
-        if (-not $meta.icon) { $failures.Add('Package icon missing from nuspec metadata') }
+        if ($Name -ne 'Shared' -and -not $meta.icon) { $failures.Add('Package icon missing from nuspec metadata') }
 
         $dependencies = @($meta.dependencies.group.dependency)
-        foreach ($packageId in @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common', 'Umbraco.Cms.Infrastructure')) {
-            $dependency = $dependencies | Where-Object { $_.id -eq $packageId } | Select-Object -First 1
-            if (-not $dependency) {
-                $failures.Add("$packageId dependency missing from nuspec")
+        if ($Name -ne 'Shared') {
+            foreach ($packageId in @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common', 'Umbraco.Cms.Infrastructure')) {
+                $dependency = $dependencies | Where-Object { $_.id -eq $packageId } | Select-Object -First 1
+                if (-not $dependency) {
+                    $failures.Add("$packageId dependency missing from nuspec")
+                }
+                elseif ($dependency.version -notmatch '\[17\.0\.0,\s*19\.0\.0\)') {
+                    $failures.Add("$packageId version is '$($dependency.version)', expected [17.0.0,19.0.0)")
+                }
             }
-            elseif ($dependency.version -notmatch '\[17\.0\.0,\s*19\.0\.0\)') {
-                $failures.Add("$packageId version is '$($dependency.version)', expected [17.0.0,19.0.0)")
+        }
+
+        $hubDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Hub' } | Select-Object -First 1
+        if ($Name -ne 'Hub' -and $hubDependency) {
+            $failures.Add("UMBFY.Umbraco.Hub must not be a mandatory NuGet dependency (found version '$($hubDependency.version)')")
+        }
+
+        if ($Name -ne 'Shared') {
+            $sharedDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Shared' } | Select-Object -First 1
+            if (-not $sharedDependency) {
+                $failures.Add('UMBFY.Umbraco.Shared dependency missing from nuspec')
+            }
+            elseif ($sharedDependency.version -notmatch '\[1\.0\.0,\s*2\.0\.0\)') {
+                $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected [1.0.0,2.0.0)")
             }
         }
     }
@@ -84,22 +101,30 @@ try {
         $failures.Add("NuGet lock file must not be packed: $($lockFile.FullName.Substring($extract.Length))")
     }
 
-    $packageJson = Get-ChildItem $extract -Filter 'umbraco-package.json' -Recurse | Select-Object -First 1
-    if (-not $packageJson) {
-        $failures.Add('umbraco-package.json missing from nupkg')
+    if ($Name -ne 'Shared') {
+        $packageJson = Get-ChildItem $extract -Filter 'umbraco-package.json' -Recurse | Select-Object -First 1
+        if (-not $packageJson) {
+            $failures.Add('umbraco-package.json missing from nupkg')
+        }
+        else {
+            $json = Get-Content $packageJson.FullName -Raw | ConvertFrom-Json
+            if ($json.id -ne $expectedPackageId) { $failures.Add('umbraco-package.json id mismatch') }
+            $entry = $json.extensions[0]
+            $jsPath = $entry.js
+            if ([string]::IsNullOrWhiteSpace($jsPath)) { $jsPath = $entry.js }
+            if ($jsPath -notmatch '/App_Plugins/') { $failures.Add('js entry is not under /App_Plugins/') }
+        }
+
+        $js = Get-ChildItem $extract -Filter '*.js' -Recurse | Where-Object { $_.Name -like 'umbfy-*.js' }
+        if (-not $js) {
+            $failures.Add('Compiled JS entry point missing')
+        }
     }
     else {
-        $json = Get-Content $packageJson.FullName -Raw | ConvertFrom-Json
-        if ($json.id -ne $expectedPackageId) { $failures.Add('umbraco-package.json id mismatch') }
-        $entry = $json.extensions[0]
-        $jsPath = $entry.js
-        if ([string]::IsNullOrWhiteSpace($jsPath)) { $jsPath = $entry.js }
-        if ($jsPath -notmatch '/App_Plugins/') { $failures.Add('js entry is not under /App_Plugins/') }
-    }
-
-    $js = Get-ChildItem $extract -Filter '*.js' -Recurse | Where-Object { $_.Name -like 'umbfy-*.js' }
-    if (-not $js) {
-        $failures.Add('Compiled JS entry point missing')
+        $sharedDll = Get-ChildItem $extract -Filter 'UMBFY.Umbraco.Shared.dll' -Recurse | Select-Object -First 1
+        if (-not $sharedDll) {
+            $failures.Add('UMBFY.Umbraco.Shared.dll missing from Shared nupkg')
+        }
     }
 
     if ($Name -eq 'Collaboration') {
