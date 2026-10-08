@@ -48,9 +48,9 @@ jobs:
 
       - name: Backend restore/build/test
         run: |
-          dotnet restore src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/UMBFY.Umbraco.EnvironmentManager.csproj
-          dotnet build src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/UMBFY.Umbraco.EnvironmentManager.csproj -c Release --no-restore
-          dotnet test src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests/UMBFY.Umbraco.EnvironmentManager.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~SqlServer"
+          dotnet restore src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests/UMBFY.Umbraco.EnvironmentManager.Tests.csproj
+          dotnet build src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests/UMBFY.Umbraco.EnvironmentManager.Tests.csproj -c Release --no-restore
+          dotnet test src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests/UMBFY.Umbraco.EnvironmentManager.Tests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName!~SqlServer"
 
       - name: Pack release candidate
         run: |
