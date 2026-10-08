@@ -1,0 +1,70 @@
+name: Environment Manager Release Candidate
+
+# Builds and validates an installable Environment Manager release candidate artifact.
+# Does NOT publish to nuget.org. Production publication requires an explicit authorized
+# tag push handled by release-package.yml (EnvironmentManager/vX.Y.Z[-rc.N]).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: SemVer for the RC (for example 1.0.0-rc.1). Leave empty to use csproj Version.
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - 'src/Extensions/EnvironmentManager/**'
+      - 'src/Shared/UMBFY.Umbraco.Shared/Licensing/**'
+      - 'scripts/Pack-Extension.ps1'
+      - 'scripts/Validate-Package.ps1'
+      - '.github/workflows/environment-manager-release-candidate.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  release-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: npm ci
+
+      - name: Frontend lint/check/test/build (Environment Manager workspace)
+        run: |
+          npm run lint --workspace @umbfy/umbraco-environment-manager
+          npm run check --workspace @umbfy/umbraco-environment-manager
+          npm run test --workspace @umbfy/umbraco-environment-manager
+          npm run build --workspace @umbfy/umbraco-environment-manager
+
+      - name: Backend restore/build/test
+        run: |
+          dotnet restore src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/UMBFY.Umbraco.EnvironmentManager.csproj
+          dotnet build src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/UMBFY.Umbraco.EnvironmentManager.csproj -c Release --no-restore
+          dotnet test src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests/UMBFY.Umbraco.EnvironmentManager.Tests.csproj -c Release --no-build --filter "FullyQualifiedName!~SqlServer"
+
+      - name: Pack release candidate
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            pwsh ./scripts/Pack-Extension.ps1 -Name EnvironmentManager -Version ${{ inputs.version }}
+          else
+            pwsh ./scripts/Pack-Extension.ps1 -Name EnvironmentManager
+          fi
+
+      - name: Validate package contents (no private keys / secrets)
+        run: pwsh ./scripts/Validate-Package.ps1 -Name EnvironmentManager
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EnvironmentManager-rc-nupkg
+          path: artifacts/packages/EnvironmentManager/*.nupkg
+          if-no-files-found: error

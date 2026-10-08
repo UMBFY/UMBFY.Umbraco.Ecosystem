@@ -132,6 +132,19 @@ export const manifests: Array<UmbExtensionManifest> = [
   },
   {
     type: "sectionView",
+    alias: "UMBFY.EnvironmentManager.SectionView.Licensing",
+    name: "Environment Manager Licensing",
+    element: () => import("./components/licensing.element.js"),
+    weight: 52,
+    meta: {
+      label: "#environmentManager_navLicensing",
+      pathname: "licensing",
+      icon: "icon-lock",
+    },
+    conditions: [sectionCondition],
+  },
+  {
+    type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Settings",
     name: "Environment Manager Settings",
     element: () => import("./components/settings.element.js"),

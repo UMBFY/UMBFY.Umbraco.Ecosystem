@@ -14,6 +14,7 @@ describe("manifests", () => {
     expect(aliases).toContain("UMBFY.EnvironmentManager.SectionView.Recovery");
     expect(aliases).toContain("UMBFY.EnvironmentManager.SectionView.Bootstrap");
     expect(aliases).toContain("UMBFY.EnvironmentManager.SectionView.History");
+    expect(aliases).toContain("UMBFY.EnvironmentManager.SectionView.Licensing");
     expect(aliases).toContain("UMBFY.EnvironmentManager.SectionView.Settings");
   });
 

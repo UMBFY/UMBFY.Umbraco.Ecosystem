@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
+using UMBFY.Umbraco.EnvironmentManager.Licensing;
+using UMBFY.Umbraco.Shared.Licensing.Entitlements;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Security;
@@ -24,15 +26,18 @@ public sealed class DeploymentsController : ManagementApiControllerBase
 {
     private readonly IEnvironmentPromotionExecutionService _execution;
     private readonly IPromotionExecutionGate _executionGate;
+    private readonly IUmbfyEntitlementService _entitlements;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public DeploymentsController(
         IEnvironmentPromotionExecutionService execution,
         IPromotionExecutionGate executionGate,
+        IUmbfyEntitlementService entitlements,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _execution = execution;
         _executionGate = executionGate;
+        _entitlements = entitlements;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -59,6 +64,15 @@ public sealed class DeploymentsController : ManagementApiControllerBase
         if (!_executionGate.CanExecute(actor, isAuthenticated: true, hasExecutePermission, user.IsAdmin()))
         {
             return Forbid();
+        }
+
+        EntitlementDecision entitlement = await EntitlementResponses
+            .EvaluateSafeAsync(_entitlements, EnvironmentManagerCapabilities.PromotionExecute, cancellationToken)
+            .ConfigureAwait(false);
+        IActionResult? entitlementDenied = EntitlementResponses.DenyIfNotAllowed(entitlement);
+        if (entitlementDenied is not null)
+        {
+            return entitlementDenied;
         }
 
         // Never accept client-supplied mutation steps — request body may only acknowledge production intent.

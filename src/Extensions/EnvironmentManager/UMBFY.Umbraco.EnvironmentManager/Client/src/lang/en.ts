@@ -9,6 +9,7 @@ export default {
     navRecovery: "Recovery",
     navBootstrap: "Bootstrap",
     navHistory: "History",
+    navLicensing: "Licensing",
     navSettings: "Settings",
     overviewTitle: "Dashboard",
     overviewSubtitle: "Environment topology, promotions, approvals, drift, and recent activity.",

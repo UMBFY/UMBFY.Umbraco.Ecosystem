@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Recovery;
+using UMBFY.Umbraco.EnvironmentManager.Licensing;
+using UMBFY.Umbraco.Shared.Licensing.Entitlements;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Security;
@@ -24,15 +26,18 @@ public sealed class RecoveryController : ManagementApiControllerBase
 {
     private readonly IEnvironmentRecoveryService _recovery;
     private readonly IPromotionRecoveryGate _gate;
+    private readonly IUmbfyEntitlementService _entitlements;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public RecoveryController(
         IEnvironmentRecoveryService recovery,
         IPromotionRecoveryGate gate,
+        IUmbfyEntitlementService entitlements,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _recovery = recovery;
         _gate = gate;
+        _entitlements = entitlements;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -233,6 +238,15 @@ public sealed class RecoveryController : ManagementApiControllerBase
         if (denied is not null)
         {
             return denied;
+        }
+
+        EntitlementDecision entitlement = await EntitlementResponses
+            .EvaluateSafeAsync(_entitlements, EnvironmentManagerCapabilities.RecoveryExecute, cancellationToken)
+            .ConfigureAwait(false);
+        IActionResult? entitlementDenied = EntitlementResponses.DenyIfNotAllowed(entitlement);
+        if (entitlementDenied is not null)
+        {
+            return entitlementDenied;
         }
 
         if (body?.Steps is { Count: > 0 })

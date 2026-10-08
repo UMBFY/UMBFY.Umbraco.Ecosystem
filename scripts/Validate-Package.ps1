@@ -120,6 +120,27 @@ try {
         }
     }
 
+    if ($Name -eq 'EnvironmentManager') {
+        if (-not (Get-ChildItem $extract -Filter 'icon.png' -Recurse | Select-Object -First 1)) {
+            $failures.Add('EnvironmentManager PackageIcon (icon.png) missing from nupkg')
+        }
+        $secretHits = @(Get-ChildItem $extract -Recurse -File | Where-Object {
+                $_.Name -match '(?i)(^private\.pem$|\.pfx$|\.p12$|^\.env$|^appsettings\..*secrets|connectionstrings\.json$)' -or
+                $_.FullName -match '[\\/](bin|obj|node_modules)[\\/]' -or
+                ($_.FullName -match '[\\/]tests?[\\/]' -and $_.FullName -notmatch 'EnvironmentManager')
+            })
+        foreach ($bad in $secretHits) {
+            $failures.Add("EnvironmentManager forbidden secret/dev entry: $($bad.FullName.Substring($extract.Length))")
+        }
+        $pemFiles = @(Get-ChildItem $extract -Recurse -Filter '*.pem' -File -ErrorAction SilentlyContinue)
+        foreach ($pem in $pemFiles) {
+            $text = Get-Content -LiteralPath $pem.FullName -Raw -ErrorAction SilentlyContinue
+            if ($text -match 'PRIVATE KEY') {
+                $failures.Add("EnvironmentManager nupkg must not contain private key PEM: $($pem.FullName.Substring($extract.Length))")
+            }
+        }
+    }
+
     if ($failures.Count -gt 0) {
         $failures | ForEach-Object { Write-Host "FAIL: $_" }
         throw "Package validation failed for $Name ($($failures.Count) issues). File: $($nupkg.FullName)"
