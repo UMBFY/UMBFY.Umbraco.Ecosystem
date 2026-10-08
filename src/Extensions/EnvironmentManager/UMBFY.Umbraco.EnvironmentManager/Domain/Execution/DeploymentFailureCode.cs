@@ -23,4 +23,5 @@ public enum DeploymentFailureCode
     Unauthorized = 18,
     IdempotentReplay = 19,
     RecoveryRequired = 20,
+    RecoveryBaselineMissing = 21,
 }

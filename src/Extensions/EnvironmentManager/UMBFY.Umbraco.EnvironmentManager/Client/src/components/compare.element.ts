@@ -32,6 +32,17 @@ import {
   verifyDeployment,
   type VerificationDto,
 } from "../api/verifications.api.js";
+import {
+  approveRecovery,
+  assessRecovery,
+  createRecoveryPlan,
+  executeRecovery,
+  requestRecoveryApproval,
+  type RecoveryApprovalDto,
+  type RecoveryAssessmentDto,
+  type RecoveryExecutionDto,
+  type RecoveryPlanDto,
+} from "../api/recovery.api.js";
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
 type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
@@ -71,6 +82,15 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _verifications: VerificationDto[] = [];
   @state() private _verifying = false;
   @state() private _verifyPhase = "";
+  @state() private _recoveryAssessment: RecoveryAssessmentDto | null = null;
+  @state() private _recoveryPlan: RecoveryPlanDto | null = null;
+  @state() private _recoveryApproval: RecoveryApprovalDto | null = null;
+  @state() private _recoveryExecution: RecoveryExecutionDto | null = null;
+  @state() private _recovering = false;
+  @state() private _recoveryPhase = "";
+  @state() private _recoveryDestructiveAck = false;
+  @state() private _recoveryCriticalAck = false;
+  @state() private _recoveryProductionConfirmed = false;
 
   #abort?: AbortController;
 
@@ -310,6 +330,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._verification = null;
     this._verifications = [];
     this._verifyPhase = "";
+    this.#resetRecoveryState();
     try {
       this._deployment = await this.#withAuth((getConfig) =>
         executePlan(getConfig, this._plan!.id, this._productionConfirmed, this.#abort?.signal),
@@ -349,6 +370,142 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     }
   }
 
+  #resetRecoveryState(): void {
+    this._recoveryAssessment = null;
+    this._recoveryPlan = null;
+    this._recoveryApproval = null;
+    this._recoveryExecution = null;
+    this._recoveryPhase = "";
+    this._recoveryDestructiveAck = false;
+    this._recoveryCriticalAck = false;
+    this._recoveryProductionConfirmed = false;
+  }
+
+  #shouldOfferRecovery(): boolean {
+    if (!this._deployment) return false;
+    const status = this._deployment.status;
+    if (status === "PartiallyApplied" || status === "Failed") return true;
+    if (status === "Succeeded") {
+      const v = this._verification?.status;
+      return v === "Mismatch" || v === "Incomplete" || v === "Failed" || !v;
+    }
+    return true;
+  }
+
+  #recoveryEligible(status: string): boolean {
+    return status === "Eligible" || status === "EligibleWithWarnings";
+  }
+
+  async #assessRecovery(): Promise<void> {
+    if (!this._deployment) return;
+    this._recovering = true;
+    this._error = "";
+    this._recoveryPlan = null;
+    this._recoveryApproval = null;
+    this._recoveryExecution = null;
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseAssess");
+      this._recoveryAssessment = await this.#withAuth((getConfig) =>
+        assessRecovery(getConfig, this._deployment!.id, this.#abort?.signal),
+      );
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async #createRecoveryPlan(): Promise<void> {
+    if (!this._recoveryAssessment || !this.#recoveryEligible(this._recoveryAssessment.status)) return;
+    this._recovering = true;
+    this._error = "";
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhasePlan");
+      this._recoveryPlan = await this.#withAuth((getConfig) =>
+        createRecoveryPlan(getConfig, this._recoveryAssessment!.id, this.#abort?.signal),
+      );
+      this._recoveryApproval = null;
+      this._recoveryExecution = null;
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async #requestRecoveryApproval(): Promise<void> {
+    if (!this._recoveryPlan) return;
+    this._recovering = true;
+    this._error = "";
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseApprove");
+      this._recoveryApproval = await this.#withAuth((getConfig) =>
+        requestRecoveryApproval(getConfig, this._recoveryPlan!.id, this.#abort?.signal),
+      );
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async #approveRecovery(): Promise<void> {
+    if (!this._recoveryApproval || this._recoveryApproval.status !== "Pending") return;
+    this._recovering = true;
+    this._error = "";
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseApprove");
+      this._recoveryApproval = await this.#withAuth((getConfig) =>
+        approveRecovery(
+          getConfig,
+          this._recoveryApproval!.id,
+          {
+            destructiveAcknowledged: this._recoveryDestructiveAck,
+            criticalAcknowledged: this._recoveryCriticalAck,
+          },
+          this.#abort?.signal,
+        ),
+      );
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async #executeRecovery(): Promise<void> {
+    if (!this._recoveryPlan || this._recoveryApproval?.status !== "Approved") return;
+    this._recovering = true;
+    this._error = "";
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseExecute");
+      this._recoveryExecution = await this.#withAuth((getConfig) =>
+        executeRecovery(
+          getConfig,
+          this._recoveryPlan!.id,
+          this._recoveryProductionConfirmed,
+          this.#abort?.signal,
+        ),
+      );
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseVerify");
+      await Promise.resolve();
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
   #verificationStatusLabel(status: string): string {
     switch (status) {
       case "Verified":
@@ -361,6 +518,19 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
         return this.localize.term("environmentManager_verifyStatusIncomplete");
       case "Failed":
         return this.localize.term("environmentManager_verifyStatusFailed");
+      default:
+        return status;
+    }
+  }
+
+  #recoveryExecutionStatusLabel(status: string): string {
+    switch (status) {
+      case "Restored":
+        return this.localize.term("environmentManager_recoveryStatusRestored");
+      case "PartiallyRestored":
+        return this.localize.term("environmentManager_recoveryStatusPartial");
+      case "Failed":
+        return this.localize.term("environmentManager_recoveryStatusFailed");
       default:
         return status;
     }
@@ -833,6 +1003,230 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                                         `
                                       : nothing}
                                   </div>
+                                  ${this.#shouldOfferRecovery()
+                                    ? html`
+                                        <div class="recovery-panel">
+                                          <h4>${this.localize.term("environmentManager_recoveryTitle")}</h4>
+                                          <p class="readonly">${this.localize.term("environmentManager_recoveryManagedOnly")}</p>
+                                          <uui-button
+                                            look="secondary"
+                                            label=${this.localize.term("environmentManager_recoveryAssess")}
+                                            ?disabled=${this._recovering}
+                                            @click=${() => void this.#assessRecovery()}
+                                          ></uui-button>
+                                          ${this._recovering && this._recoveryPhase
+                                            ? html`<p class="meta">${this._recoveryPhase}</p>`
+                                            : nothing}
+                                          ${this._recoveryAssessment
+                                            ? html`
+                                                <div class="recovery-result">
+                                                  <p>
+                                                    <strong>${this._recoveryAssessment.status}</strong>
+                                                    · ${this.localize.term("environmentManager_recoveryReadiness")}
+                                                  </p>
+                                                  <ul>
+                                                    <li>
+                                                      ${this.localize.term("environmentManager_recoveryApplied")}:
+                                                      ${this._recoveryAssessment.summary.appliedCount}
+                                                    </li>
+                                                    <li>
+                                                      ${this.localize.term("environmentManager_recoveryUnapplied")}:
+                                                      ${this._recoveryAssessment.summary.unappliedCount}
+                                                    </li>
+                                                    <li>
+                                                      ${this.localize.term("environmentManager_recoverySubsequent")}:
+                                                      ${this._recoveryAssessment.summary.subsequentCount}
+                                                    </li>
+                                                    <li>
+                                                      ${this.localize.term("environmentManager_recoveryConflicts")}:
+                                                      ${this._recoveryAssessment.summary.conflictCount}
+                                                    </li>
+                                                  </ul>
+                                                  ${this._recoveryAssessment.findings?.length
+                                                    ? html`
+                                                        <p>
+                                                          <strong
+                                                            >${this.localize.term("environmentManager_recoveryFindings")}</strong
+                                                          >
+                                                        </p>
+                                                        <ul>
+                                                          ${repeat(
+                                                            this._recoveryAssessment.findings,
+                                                            (f) => `${f.code}:${f.identity ?? ""}:${f.message}`,
+                                                            (f) => html`<li><code>${f.code}</code> ${f.message}</li>`,
+                                                          )}
+                                                        </ul>
+                                                      `
+                                                    : nothing}
+                                                  ${this._recoveryAssessment.status === "Blocked"
+                                                    ? html`<p class="error">
+                                                        ${this.localize.term("environmentManager_recoveryBlocked")}
+                                                      </p>`
+                                                    : nothing}
+                                                  ${this.#recoveryEligible(this._recoveryAssessment.status)
+                                                    ? html`
+                                                        <uui-button
+                                                          look="secondary"
+                                                          label=${this.localize.term("environmentManager_recoveryCreatePlan")}
+                                                          ?disabled=${this._recovering}
+                                                          @click=${() => void this.#createRecoveryPlan()}
+                                                        ></uui-button>
+                                                      `
+                                                    : nothing}
+                                                </div>
+                                              `
+                                            : nothing}
+                                          ${this._recoveryPlan
+                                            ? html`
+                                                <div class="recovery-plan">
+                                                  <p>
+                                                    <strong>${this._recoveryPlan.status}</strong>
+                                                    · ${this.localize.term("environmentManager_recoveryRisk")}:
+                                                    ${this._recoveryPlan.riskLevel}
+                                                    · ${this._recoveryPlan.stepCount}
+                                                    ${this.localize.term("environmentManager_recoverySteps")}
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._recoveryPlan.steps ?? [],
+                                                      (s) => s.id,
+                                                      (s) =>
+                                                        html`<li>
+                                                          ${s.sequence}. ${s.operation} ${s.displayName}
+                                                          ${s.blockedReason ? html` — ${s.blockedReason}` : nothing}
+                                                        </li>`,
+                                                    )}
+                                                  </ul>
+                                                  ${this._recoveryPlan.status !== "Blocked"
+                                                    ? html`
+                                                        <uui-button
+                                                          look="secondary"
+                                                          label=${this.localize.term(
+                                                            "environmentManager_recoveryRequestApproval",
+                                                          )}
+                                                          ?disabled=${this._recovering}
+                                                          @click=${() => void this.#requestRecoveryApproval()}
+                                                        ></uui-button>
+                                                      `
+                                                    : nothing}
+                                                </div>
+                                              `
+                                            : nothing}
+                                          ${this._recoveryApproval
+                                            ? html`
+                                                <div class="recovery-approval">
+                                                  <p>
+                                                    <strong>${this._recoveryApproval.status}</strong>
+                                                  </p>
+                                                  ${this._recoveryApproval.status === "Pending"
+                                                    ? html`
+                                                        ${this._recoveryPlan?.destructive
+                                                          ? html`
+                                                              <label>
+                                                                <input
+                                                                  type="checkbox"
+                                                                  .checked=${this._recoveryDestructiveAck}
+                                                                  @change=${(e: Event) => {
+                                                                    this._recoveryDestructiveAck = (
+                                                                      e.target as HTMLInputElement
+                                                                    ).checked;
+                                                                  }}
+                                                                />
+                                                                ${this.localize.term(
+                                                                  "environmentManager_recoveryDestructiveAck",
+                                                                )}
+                                                              </label>
+                                                            `
+                                                          : nothing}
+                                                        ${this._recoveryPlan?.riskLevel === "Critical" ||
+                                                        this._recoveryPlan?.riskLevel === "High"
+                                                          ? html`
+                                                              <label>
+                                                                <input
+                                                                  type="checkbox"
+                                                                  .checked=${this._recoveryCriticalAck}
+                                                                  @change=${(e: Event) => {
+                                                                    this._recoveryCriticalAck = (
+                                                                      e.target as HTMLInputElement
+                                                                    ).checked;
+                                                                  }}
+                                                                />
+                                                                ${this.localize.term(
+                                                                  "environmentManager_recoveryCriticalAck",
+                                                                )}
+                                                              </label>
+                                                            `
+                                                          : nothing}
+                                                        <uui-button
+                                                          look="primary"
+                                                          label=${this.localize.term("environmentManager_recoveryApprove")}
+                                                          ?disabled=${this._recovering}
+                                                          @click=${() => void this.#approveRecovery()}
+                                                        ></uui-button>
+                                                      `
+                                                    : nothing}
+                                                  ${this._recoveryApproval.status === "Approved"
+                                                    ? html`
+                                                        <label>
+                                                          <input
+                                                            type="checkbox"
+                                                            .checked=${this._recoveryProductionConfirmed}
+                                                            @change=${(e: Event) => {
+                                                              this._recoveryProductionConfirmed = (
+                                                                e.target as HTMLInputElement
+                                                              ).checked;
+                                                            }}
+                                                          />
+                                                          ${this.localize.term(
+                                                            "environmentManager_recoveryConfirmProduction",
+                                                          )}
+                                                        </label>
+                                                        <uui-button
+                                                          look="primary"
+                                                          label=${this.localize.term("environmentManager_recoveryExecute")}
+                                                          ?disabled=${this._recovering}
+                                                          @click=${() => void this.#executeRecovery()}
+                                                        ></uui-button>
+                                                      `
+                                                    : nothing}
+                                                </div>
+                                              `
+                                            : nothing}
+                                          ${this._recoveryExecution
+                                            ? html`
+                                                <div class="recovery-execution">
+                                                  <p>
+                                                    <strong
+                                                      >${this.#recoveryExecutionStatusLabel(
+                                                        this._recoveryExecution.status,
+                                                      )}</strong
+                                                    >
+                                                    · ${this._recoveryExecution.succeededSteps}
+                                                    ${this.localize.term("environmentManager_verifyMatched")}
+                                                    ${this._recoveryExecution.status === "Restored"
+                                                      ? html` ·
+                                                        ${this.localize.term("environmentManager_recoveryStatusVerified")}`
+                                                      : nothing}
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._recoveryExecution.steps ?? [],
+                                                      (s) => s.id,
+                                                      (s) =>
+                                                        html`<li>
+                                                          ${s.sequence}. ${s.status} ${s.operation} ${s.displayName}
+                                                        </li>`,
+                                                    )}
+                                                  </ul>
+                                                  ${this._recoveryExecution.failureMessage
+                                                    ? html`<p class="error">${this._recoveryExecution.failureMessage}</p>`
+                                                    : nothing}
+                                                </div>
+                                              `
+                                            : nothing}
+                                        </div>
+                                      `
+                                    : nothing}
                                 </div>
                               `
                             : nothing}

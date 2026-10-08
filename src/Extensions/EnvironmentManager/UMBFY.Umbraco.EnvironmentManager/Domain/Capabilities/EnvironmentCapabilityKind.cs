@@ -17,4 +17,5 @@ public enum EnvironmentCapabilityKind
     Impact = 11,
     Plan = 12,
     Approval = 13,
+    Recovery = 14,
 }

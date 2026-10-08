@@ -187,9 +187,9 @@ Production targets require explicit `productionConfirmed` acknowledgement in add
 
 Advertises: Identity, Health, CapabilityDiscovery, Snapshot, Compare, Drift, Dependencies, Impact, Plan, Approval, **Promotion**.
 
-Does **not** advertise: Verification, Rollback.
+Does **not** advertise: Verification, Recovery.
 
-ENV-10 adds **Verification** to capability discovery (see `docs/ENV-10.md`).
+ENV-10 adds **Verification**; ENV-11 adds **Recovery** (there is no separate Rollback capability). See `docs/ENV-10.md` and `docs/ENV-11.md`.
 
 ## Limitations
 

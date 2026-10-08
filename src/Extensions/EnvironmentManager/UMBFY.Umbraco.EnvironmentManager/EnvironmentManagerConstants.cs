@@ -40,4 +40,8 @@ public static class EnvironmentManagerConstants
     public const string DeploymentLocksTableName = "umbfyEnvironmentManagerDeploymentLocks";
     public const string RemoteExecutionReceiptsTableName = "umbfyEnvironmentManagerRemoteReceipts";
     public const string VerificationsTableName = "umbfyEnvironmentManagerVerifications";
+    public const string RecoveryAssessmentsTableName = "umbfyEnvironmentManagerRecoveryAssessments";
+    public const string RecoveryPlansTableName = "umbfyEnvironmentManagerRecoveryPlans";
+    public const string RecoveryExecutionsTableName = "umbfyEnvironmentManagerRecoveryExecutions";
+    public const string RecoveryApprovalsTableName = "umbfyEnvironmentManagerRecoveryApprovals";
 }

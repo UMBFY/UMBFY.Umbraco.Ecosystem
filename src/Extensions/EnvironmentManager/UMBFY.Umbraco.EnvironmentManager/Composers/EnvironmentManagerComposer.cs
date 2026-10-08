@@ -19,6 +19,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Impact.Rules;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Recovery;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Verification;
 using UMBFY.Umbraco.EnvironmentManager.Mutations;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
@@ -57,6 +58,10 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IApprovalRequestStore, NPocoApprovalRequestStore>();
         builder.Services.AddSingleton<IDeploymentStore, NPocoDeploymentStore>();
         builder.Services.AddSingleton<IVerificationStore, NPocoVerificationStore>();
+        builder.Services.AddSingleton<IRecoveryAssessmentStore, NPocoRecoveryAssessmentStore>();
+        builder.Services.AddSingleton<IRecoveryPlanStore, NPocoRecoveryPlanStore>();
+        builder.Services.AddSingleton<IRecoveryExecutionStore, NPocoRecoveryExecutionStore>();
+        builder.Services.AddSingleton<IRecoveryApprovalStore, NPocoRecoveryApprovalStore>();
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
@@ -106,6 +111,11 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<DeploymentVerificationEngine>();
         builder.Services.AddSingleton<IPromotionVerificationGate, PromotionVerificationGate>();
         builder.Services.AddSingleton<IEnvironmentDeploymentVerificationService, EnvironmentDeploymentVerificationService>();
+        builder.Services.AddSingleton<RecoveryAssessmentEngine>();
+        builder.Services.AddSingleton<RecoveryPlanEngine>();
+        builder.Services.AddSingleton<RecoveryVerificationEngine>();
+        builder.Services.AddSingleton<IPromotionRecoveryGate, PromotionRecoveryGate>();
+        builder.Services.AddSingleton<IEnvironmentRecoveryService, EnvironmentRecoveryService>();
         builder.Services.AddTransient<SameHostRedirectHandler>();
         builder.Services.AddSingleton<IRemoteEnvironmentClient, HttpRemoteEnvironmentClient>();
 

@@ -121,7 +121,7 @@ Live-validation disposable proof:
 
 Advertises: Identity, Health, CapabilityDiscovery, Snapshot, Compare, Drift, Dependencies, Impact, Plan, Approval, Promotion, **Verification**.
 
-Does **not** advertise: Rollback.
+Does **not** advertise: Recovery (ENV-11). There is no separate Rollback capability.
 
 ## Client UX
 
@@ -154,4 +154,4 @@ Success detail: `LIVE VERIFICATION: PASS`.
 
 ## Next
 
-ENV-11 — Rollback consumes verification and deployment evidence; ENV-10 itself never rolls back.
+ENV-11 — Recovery consumes verification and deployment evidence to restore supported managed state; ENV-10 itself never recovers or rolls back. See `docs/ENV-11.md`.
