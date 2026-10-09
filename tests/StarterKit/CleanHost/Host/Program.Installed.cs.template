@@ -489,9 +489,11 @@ app.MapGet("/__umbfy/validation/property-editors/harness", () => Results.Content
 
 app.MapGet("/__umbfy/validation/inventory", async (
     IContentTypeService contentTypes,
+    IDataTypeService dataTypes,
     IContentService content,
     IMediaService media,
-    ITemplateService templates) =>
+    ITemplateService templates,
+    IStarterKitSchemaValidator schemaValidator) =>
 {
     HashSet<string> docTypeSet = new(contentTypes.GetAll().Select(t => t.Alias), StringComparer.OrdinalIgnoreCase);
     // U18 GetAll() can lag Get(alias) for freshly provisioned Document Types; merge known package aliases.
@@ -541,6 +543,32 @@ app.MapGet("/__umbfy/validation/inventory", async (
         .Where(a => forbiddenTemplates.Contains(a, StringComparer.OrdinalIgnoreCase))
         .ToArray();
 
+    IReadOnlyList<string> schemaFindings = await schemaValidator.ValidateAsync().ConfigureAwait(false);
+
+    static object? DescribeProperty(IContentTypeService cts, string typeAlias, string propertyAlias)
+    {
+        Umbraco.Cms.Core.Models.IContentType? type = cts.Get(typeAlias);
+        Umbraco.Cms.Core.Models.IPropertyType? property = type?.PropertyTypes
+            .FirstOrDefault(p => string.Equals(p.Alias, propertyAlias, StringComparison.Ordinal));
+        if (property is null)
+        {
+            return null;
+        }
+
+        return new
+        {
+            property.Alias,
+            property.Name,
+            property.PropertyEditorAlias,
+            property.DataTypeKey,
+        };
+    }
+
+    Umbraco.Cms.Core.Models.IDataType? buttonGroup =
+        await dataTypes.GetAsync(ComponentSchemaAliases.ButtonGroupDataTypeKey).ConfigureAwait(false);
+    Umbraco.Cms.Core.Models.IDataType? blockGrid =
+        await dataTypes.GetAsync(ComponentSchemaAliases.DemoBlockGridDataTypeKey).ConfigureAwait(false);
+
     return Results.Json(new
     {
         documentTypeAliases = docTypes,
@@ -550,7 +578,28 @@ app.MapGet("/__umbfy/validation/inventory", async (
         cleanStarterKitDetected = unexpectedDocTypes.Length > 0 || unexpectedTemplates.Length > 0,
         unexpectedDocumentTypes = unexpectedDocTypes,
         unexpectedTemplates,
-        note = "SK-05–SK-07 provision umbfy* Element Types / demo pages when AutoInstallComponentSchema is enabled; Corporate library remains SK-08."
+        schemaInstallerVersion = ComponentSchemaAliases.SchemaInstallerVersion,
+        schemaValidationFindings = schemaFindings,
+        schemaValidationOk = schemaFindings.Count == 0,
+        buttonGroupDataType = buttonGroup is null ? null : new
+        {
+            buttonGroup.Name,
+            buttonGroup.EditorAlias,
+            buttonGroup.EditorUiAlias,
+            buttonGroup.Key,
+        },
+        blockGridDataType = blockGrid is null ? null : new
+        {
+            blockGrid.Name,
+            blockGrid.EditorAlias,
+            blockGrid.EditorUiAlias,
+            blockGrid.Key,
+        },
+        heroMedia = DescribeProperty(contentTypes, ComponentSchemaAliases.HeroContent, "media"),
+        heroButtons = DescribeProperty(contentTypes, ComponentSchemaAliases.HeroContent, "buttons"),
+        buttonLink = DescribeProperty(contentTypes, ComponentSchemaAliases.Button, "link"),
+        featureItems = DescribeProperty(contentTypes, ComponentSchemaAliases.FeatureGridContent, "items"),
+        note = "SK-05–SK-07 production schema v4: folders, native editors, Block List buttons/items, legacy fields preserved."
     });
 });
 
