@@ -1,5 +1,4 @@
-@* SK-07 FeatureGrid — CleanHost/tests use IMarketingMarkupRenderer; this is the Razor host entry. *@
-@model dynamic
-<section class="umbfy-component umbfy-component--feature-grid" data-umbfy-component="feature-grid" data-umbfy-variant="default">
-  <div class="umbfy-container"></div>
-</section>
+@* Packaged FeatureGrid view. Override by placing a file at the same path in your site (or a {Variant}.cshtml next to it). *@
+@model UMBFY.Umbraco.StarterKit.Components.Marketing.MarketingRenderModel<UMBFY.Umbraco.StarterKit.Components.Marketing.FeatureGridContent>
+@inject UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer Renderer
+@Html.Raw(Renderer.RenderFeatureGrid(Model))

@@ -32,4 +32,6 @@ public sealed record HeroRenderModel(
     ResolvedAppearance Appearance,
     string ThemeScopeAttribute,
     string CssClasses,
-    string? StylesheetUrl);
+    string? StylesheetUrl,
+    string? InlineStyle = null,
+    string? AnchorId = null);

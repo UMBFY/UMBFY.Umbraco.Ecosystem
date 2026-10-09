@@ -1,0 +1,526 @@
+using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services.OperationStatus;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Schema;
+
+/// <summary>
+/// Site Builder schema: layout blocks, page document types, per-component variant pickers, friendly
+/// Block Grid configuration (groups, labels, areas, fixed full-width blocks) and editor help text.
+/// Everything is keyed and non-destructive; package-owned configuration is reconciled in place.
+/// </summary>
+public sealed partial class StarterKitComponentSchemaInstaller
+{
+    public const string VariantPickerUiAlias = "Umbfy.StarterKit.PropertyEditorUi.VariantPicker";
+    public const string IconPickerUiAlias = "Umbfy.StarterKit.PropertyEditorUi.IconPicker";
+
+    /// <summary>Component id → settings element key, for variant pickers and universal settings.</summary>
+    internal static readonly IReadOnlyList<(string ComponentId, Guid SettingsKey)> ComponentSettings =
+    [
+        (StarterKitConstants.TextSectionComponentId, ComponentSchemaAliases.TextSectionSettingsKey),
+        (StarterKitConstants.HeroComponentId, ComponentSchemaAliases.HeroSettingsKey),
+        (StarterKitConstants.FeatureGridComponentId, ComponentSchemaAliases.FeatureGridSettingsKey),
+        (StarterKitConstants.CardGridComponentId, ComponentSchemaAliases.CardGridSettingsKey),
+        (StarterKitConstants.ContentMediaComponentId, ComponentSchemaAliases.ContentMediaSettingsKey),
+        (StarterKitConstants.CtaBannerComponentId, ComponentSchemaAliases.CtaBannerSettingsKey),
+        (StarterKitConstants.FaqAccordionComponentId, ComponentSchemaAliases.FaqSettingsKey),
+        (StarterKitConstants.TestimonialsComponentId, ComponentSchemaAliases.TestimonialsSettingsKey),
+        (StarterKitConstants.StatisticsComponentId, ComponentSchemaAliases.StatisticsSettingsKey),
+        (StarterKitConstants.LogoCloudComponentId, ComponentSchemaAliases.LogoCloudSettingsKey),
+        (StarterKitConstants.PricingTableComponentId, ComponentSchemaAliases.PricingSettingsKey),
+        (StarterKitConstants.ImageGalleryComponentId, ComponentSchemaAliases.ImageGallerySettingsKey),
+        (StarterKitConstants.IconListComponentId, ComponentSchemaAliases.IconListSettingsKey),
+        (StarterKitConstants.RelatedContentComponentId, ComponentSchemaAliases.RelatedContentSettingsKey),
+        (StarterKitConstants.VideoEmbedComponentId, ComponentSchemaAliases.VideoEmbedSettingsKey),
+        (StarterKitConstants.TabsComponentId, ComponentSchemaAliases.TabsSettingsKey),
+    ];
+
+    private async Task EnsureSiteBuilderAsync(
+        StarterKitDataTypeSet dts,
+        IDataType buttonGroup,
+        IDataType socialLinks,
+        IDataType blockGrid,
+        List<string> created,
+        List<string> skipped,
+        List<string> diagnostics,
+        CancellationToken cancellationToken)
+    {
+        // 1. Data types --------------------------------------------------------------------
+        IDataType ratio = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.ColumnRatioDataTypeKey, "UMBFY - Column Ratio", SchemaFolderCatalog.DtLayoutResponsiveKey,
+                ["50-50", "33-67", "67-33", "25-75", "75-25"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType verticalAlign = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.VerticalAlignDataTypeKey, "UMBFY - Vertical Alignment", SchemaFolderCatalog.DtLayoutResponsiveKey,
+                ["start", "center", "end", "stretch"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType spacerSize = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.SpacerSizeDataTypeKey, "UMBFY - Spacer Size", SchemaFolderCatalog.DtLayoutResponsiveKey,
+                ["small", "medium", "large", "extra-large"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType aspectRatio = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.AspectRatioDataTypeKey, "UMBFY - Aspect Ratio", SchemaFolderCatalog.DtMediaKey,
+                ["auto", "16-9", "4-3", "3-2", "1-1", "3-4", "21-9"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType iconPicker = await _siteDataTypes.EnsureStringEditorAsync(
+                SiteBuilderAliases.IconPickerDataTypeKey, "UMBFY - Icon Picker", SchemaFolderCatalog.DtContentKey,
+                IconPickerUiAlias, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Schema v4 shipped "sm/md/lg" button sizes the renderer never understood; align with the resolver.
+        await _siteDataTypes.EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.ButtonSizeKey, StarterKitDataTypeCatalog.ButtonSizeName, SchemaFolderCatalog.DtContentKey,
+                ["small", "medium", "large"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        await _siteDataTypes.EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.IconPositionKey, StarterKitDataTypeCatalog.IconPositionName, SchemaFolderCatalog.DtContentKey,
+                ["none", "start", "end"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        Dictionary<Guid, IDataType> variantPickers = [];
+        foreach ((string componentId, Guid settingsKey) in ComponentSettings)
+        {
+            if (!_registry.TryGet(componentId, out IComponentDescriptor? component) || component is null)
+            {
+                continue;
+            }
+
+            variantPickers[settingsKey] = await _siteDataTypes.EnsureDropdownAsync(
+                    SiteBuilderAliases.VariantDataTypeKey(componentId),
+                    "UMBFY - " + component.Name + " Variant",
+                    SchemaFolderCatalog.DtThemeAppearanceKey,
+                    component.SupportedVariants.Select(v => v.Id).ToArray(),
+                    VariantPickerUiAlias,
+                    reconcile: true,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        IDataType headerVariant = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.VariantDataTypeKey(StarterKitConstants.HeaderComponentId), "UMBFY - Header Variant",
+                SchemaFolderCatalog.DtThemeAppearanceKey, HeaderComponent.Instance.SupportedVariants.Select(v => v.Id).ToArray(),
+                VariantPickerUiAlias, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType footerVariant = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.VariantDataTypeKey(StarterKitConstants.FooterComponentId), "UMBFY - Footer Variant",
+                SchemaFolderCatalog.DtThemeAppearanceKey, FooterComponent.Instance.SupportedVariants.Select(v => v.Id).ToArray(),
+                VariantPickerUiAlias, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        // 2. Element types -------------------------------------------------------------------
+        await EnsureElementAsync(
+                SiteBuilderAliases.FooterColumnItemKey, SiteBuilderAliases.FooterColumnItem, "UMBFY Footer Column",
+                "A titled group of footer links.", "icon-navigation-vertical", SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("title", "Column Title", dts.TextBox, "content", "Content", 0, "Heading shown above the links, e.g. \"Company\"."),
+                    Prop("links", "Links", dts.NavigationLinks, "content", "Content", 1, "Pages or external links in this column."),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        IDataType footerColumns = await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.FooterColumnsDataTypeKey, "UMBFY - Footer Columns", SiteBuilderAliases.FooterColumnItemKey,
+                SchemaFolderCatalog.DtLinksButtonsKey, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        SchemaPropertyDefinition[] layoutAppearance =
+        [
+            Prop("background", "Background", dts.Background, "appearance", "Appearance", 0, "Colour or image behind the whole section."),
+            Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 1, "Leave on \"inherit\" unless the background needs contrasting text."),
+            Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 2, "Space above and below the section."),
+            Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
+            Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this section on specific devices."),
+        ];
+
+        await EnsureElementAsync(
+                SiteBuilderAliases.SectionBlockKey, SiteBuilderAliases.SectionBlock, "Section",
+                "A full-width band with its own background. Drop any blocks inside it.", "icon-layout",
+                SchemaFolderCatalog.DocComponentsKey,
+                [Prop("internalName", "Name (editors only)", dts.TextBox, "content", "Content", 0, "Optional label shown in the backoffice to find this section quickly. Not shown on the website.")],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureElementAsync(
+                SiteBuilderAliases.SectionBlockSettingsKey, SiteBuilderAliases.SectionBlockSettings, "Section Settings",
+                "Section appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
+                layoutAppearance, created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                SiteBuilderAliases.TwoColumnsBlockKey, SiteBuilderAliases.TwoColumnsBlock, "Two Columns",
+                "Place blocks side by side. Columns stack on mobile.", "icon-layout",
+                SchemaFolderCatalog.DocComponentsKey,
+                [Prop("internalName", "Name (editors only)", dts.TextBox, "content", "Content", 0, "Optional label shown in the backoffice. Not shown on the website.")],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureElementAsync(
+                SiteBuilderAliases.TwoColumnsSettingsKey, SiteBuilderAliases.TwoColumnsSettings, "Two Columns Settings",
+                "Column layout.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("ratio", "Column Widths", ratio, "layout", "Layout", 0, "Width of the left and right column, e.g. 33-67 = one third / two thirds."),
+                    Prop("verticalAlign", "Vertical Alignment", verticalAlign, "layout", "Layout", 1, "How columns of different heights line up."),
+                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", 2, "Space between the columns."),
+                    Prop("reverseOnMobile", "Right column first on mobile", dts.TrueFalse, "layout", "Layout", 3, "Useful when the right column holds an image that should appear first on phones."),
+                    .. layoutAppearance,
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                SiteBuilderAliases.ThreeColumnsBlockKey, SiteBuilderAliases.ThreeColumnsBlock, "Three Columns",
+                "Three equal columns. Columns stack on mobile.", "icon-layout",
+                SchemaFolderCatalog.DocComponentsKey,
+                [Prop("internalName", "Name (editors only)", dts.TextBox, "content", "Content", 0, "Optional label shown in the backoffice. Not shown on the website.")],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureElementAsync(
+                SiteBuilderAliases.ThreeColumnsSettingsKey, SiteBuilderAliases.ThreeColumnsSettings, "Three Columns Settings",
+                "Column layout.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("verticalAlign", "Vertical Alignment", verticalAlign, "layout", "Layout", 0, "How columns of different heights line up."),
+                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", 1, "Space between the columns."),
+                    .. layoutAppearance,
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                SiteBuilderAliases.ImageBlockKey, SiteBuilderAliases.ImageBlock, "Image",
+                "A single image with optional caption and link.", "icon-picture",
+                SchemaFolderCatalog.DocMediaKey,
+                [
+                    Prop("image", "Image", dts.SingleImage, "content", "Content", 0, "Choose an image from the media library."),
+                    Prop("altText", "Alternative Text", dts.TextBox, "content", "Content", 1, "Describe the image for screen readers. Leave empty only for decorative images."),
+                    Prop("caption", "Caption", dts.TextBox, "content", "Content", 2, "Optional text shown below the image."),
+                    Prop("link", "Link", dts.SingleLink, "content", "Content", 3, "Optional — makes the image clickable."),
+                    Prop("aspectRatio", "Shape", aspectRatio, "content", "Content", 4, "Crop the image to a fixed shape, or \"auto\" to keep its original proportions."),
+                    Prop("rounded", "Rounded Corners", dts.TrueFalse, "content", "Content", 5),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureElementAsync(
+                SiteBuilderAliases.ImageBlockSettingsKey, SiteBuilderAliases.ImageBlockSettings, "Image Settings",
+                "Image appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 0),
+                    Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this image on specific devices."),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                SiteBuilderAliases.SpacerBlockKey, SiteBuilderAliases.SpacerBlock, "Spacer",
+                "Adds vertical space, optionally with a divider line.", "icon-navigation-vertical",
+                SchemaFolderCatalog.DocComponentsKey,
+                [
+                    Prop("size", "Size", spacerSize, "content", "Content", 0, "How much space to add."),
+                    Prop("showDivider", "Show Divider Line", dts.TrueFalse, "content", "Content", 1),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        // Pricing plans get editor-friendly features + buttons (legacy JSON fields stay readable).
+        await EnsureElementAsync(
+                ComponentSchemaAliases.PricingPlanKey, ComponentSchemaAliases.PricingPlan, "UMBFY Pricing Plan",
+                "Typed pricing plan (no payment secrets).", "icon-bill", SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("features", "Features", dts.Description, "content", "Content", 8, "One feature per line. Start a line with \"-\" to show it as not included."),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 9, "Call-to-action for this plan."),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        // 3. Universal settings + variant pickers + icon pickers on existing components ---------
+        foreach ((_, Guid settingsKey) in ComponentSettings)
+        {
+            IContentType? settings = _contentTypes.Get(settingsKey);
+            if (settings is null)
+            {
+                continue;
+            }
+
+            await EnsureMissingPropertiesAsync(
+                    settings,
+                    [
+                        Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 2, "Leave on \"inherit\" — text switches to a readable colour automatically on dark backgrounds."),
+                        Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing."),
+                        Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the block on the website without deleting it."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            await EnsurePropertyLabelsAsync(settingsKey, SettingsLabels, created, cancellationToken).ConfigureAwait(false);
+
+            if (variantPickers.TryGetValue(settingsKey, out IDataType? picker))
+            {
+                await RepointPropertyAsync(
+                        settingsKey,
+                        "variant",
+                        picker,
+                        [StarterKitDataTypeCatalog.ComponentVariantKey, StarterKitDataTypeCatalog.HeroVariantKey],
+                        created,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        foreach (Guid key in new[] { ComponentSchemaAliases.FeatureItemKey, ComponentSchemaAliases.ButtonElementKey })
+        {
+            await RepointPropertyAsync(key, "iconKey", iconPicker, [dts.TextBox.Key], created, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Friendly names, descriptions and icons for the "Add block" catalogue (package-owned types only).
+        foreach ((Guid key, string name, string description, string icon) in FriendlyElements)
+        {
+            await EnsurePresentationAsync(key, name, description, icon, created, cancellationToken).ConfigureAwait(false);
+        }
+
+        // 4. Block Grid ----------------------------------------------------------------------
+        await ReconcileBlockGridAsync(blockGrid, created, cancellationToken).ConfigureAwait(false);
+
+        // 5. Document types ------------------------------------------------------------------
+        IContentType seo = await EnsureElementAsync(
+                SiteBuilderAliases.SeoCompositionKey, SiteBuilderAliases.SeoComposition, "SEO",
+                "Search and social sharing fields (composition).", "icon-search", SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    Prop(SiteBuilderAliases.MetaTitle, "Page Title", dts.TextBox, "seo", "SEO", 0, "Shown in search results and browser tabs. Leave empty to use the page name."),
+                    Prop(SiteBuilderAliases.MetaDescription, "Description", dts.Description, "seo", "SEO", 1, "One or two sentences (around 155 characters) shown under the title in search results."),
+                    Prop(SiteBuilderAliases.SocialImage, "Sharing Image", dts.SingleImage, "seo", "SEO", 2, "Image used when the page is shared on social media. Also used as the card image in listings."),
+                    Prop(SiteBuilderAliases.NoIndex, "Hide From Search Engines", dts.TrueFalse, "seo", "SEO", 3, "Ask search engines not to index this page."),
+                ],
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
+        IContentType navigation = await EnsureElementAsync(
+                SiteBuilderAliases.NavigationCompositionKey, SiteBuilderAliases.NavigationComposition, "Navigation",
+                "Menu behaviour (composition).", "icon-navigation", SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    Prop(SiteBuilderAliases.NavigationTitle, "Menu Title", dts.TextBox, "navigation", "Navigation", 0, "Shorter name for menus and breadcrumbs. Leave empty to use the page name."),
+                    Prop(SiteBuilderAliases.HideFromNavigation, "Hide From Menu", dts.TrueFalse, "navigation", "Navigation", 1, "The page stays published but is not listed in the main menu."),
+                ],
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
+        IContentType page = await EnsureElementAsync(
+                SiteBuilderAliases.PageDocumentTypeKey, SiteBuilderAliases.PageDocumentType, "Page",
+                "A content page built from blocks.", "icon-document", SchemaFolderCatalog.DocPagesKey,
+                [Prop(SiteBuilderAliases.BlocksProperty, "Page Content", blockGrid, "content", "Content", 0, "Build the page from sections and blocks. Start with a Hero, then add sections.")],
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
+        IContentType home = await EnsureElementAsync(
+                SiteBuilderAliases.HomeDocumentTypeKey, SiteBuilderAliases.HomeDocumentType, "Home (Website)",
+                "The start of a website. Holds the site name, logo, menu, header and footer for every page below it.",
+                "icon-home", SchemaFolderCatalog.DocPagesKey,
+                [
+                    Prop(SiteBuilderAliases.BlocksProperty, "Page Content", blockGrid, "content", "Content", 0, "Build the home page from sections and blocks."),
+                    Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "site", "Website", 0, "Shown in the header when there is no logo, and in browser tabs."),
+                    Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "site", "Website", 1, "SVG or PNG. Shown in the header and footer."),
+                    Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "site", "Website", 2, "Read aloud by screen readers. Defaults to the site name."),
+                    Prop(SiteBuilderAliases.Theme, "Theme", dts.ThemeSelector, "site", "Website", 3, "Colours, fonts and spacing for this website. \"Inherit\" uses the active theme."),
+                    Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", dts.TrueFalse, "site", "Website", 4, "Show the \"Home › Section › Page\" trail on sub pages."),
+                    Prop(SiteBuilderAliases.HeaderVariant, "Header Style", headerVariant, "header", "Header & Menu", 0, "Layout of the logo, menu and buttons."),
+                    Prop(SiteBuilderAliases.StickyHeader, "Sticky Header", dts.TrueFalse, "header", "Header & Menu", 1, "Keep the header visible while scrolling."),
+                    Prop(SiteBuilderAliases.MainNavigation, "Main Menu", dts.NavigationLinks, "header", "Header & Menu", 2, "Leave empty to build the menu automatically from the pages below Home. Add links to control it yourself."),
+                    Prop(SiteBuilderAliases.HeaderButtons, "Header Buttons", buttonGroup, "header", "Header & Menu", 3, "Optional call-to-action buttons, e.g. \"Contact us\"."),
+                    Prop(SiteBuilderAliases.FooterVariant, "Footer Style", footerVariant, "footer", "Footer", 0, "Layout of the footer."),
+                    Prop(SiteBuilderAliases.FooterColumns, "Footer Link Columns", footerColumns, "footer", "Footer", 1, "Groups of links, e.g. Company, Services, Legal."),
+                    Prop(SiteBuilderAliases.SocialLinks, "Social Links", socialLinks, "footer", "Footer", 2, "Links to your social profiles."),
+                    Prop(SiteBuilderAliases.Copyright, "Copyright Text", dts.TextBox, "footer", "Footer", 3, "Use {year} for the current year, e.g. \"© {year} Acme Ltd.\""),
+                ],
+                created, skipped, cancellationToken, isElement: false, allowedAsRoot: true).ConfigureAwait(false);
+
+        await EnsureDocumentStructureAsync(page, [seo, navigation], [page], created, cancellationToken).ConfigureAwait(false);
+        await EnsureDocumentStructureAsync(home, [seo], [page], created, cancellationToken).ConfigureAwait(false);
+
+        diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);
+    }
+
+    /// <summary>Editor-facing presentation of the block catalogue.</summary>
+    internal static readonly IReadOnlyList<(Guid Key, string Name, string Description, string Icon)> FriendlyElements =
+    [
+        (ComponentSchemaAliases.HeroContentKey, "Hero", "Big opening banner: heading, short text, buttons and an optional image.", "icon-picture"),
+        (ComponentSchemaAliases.TextSectionContentKey, "Text", "Heading, formatted text and buttons.", "icon-article"),
+        (ComponentSchemaAliases.ContentMediaContentKey, "Text + Image", "Text next to an image — choose image left or right.", "icon-split"),
+        (ComponentSchemaAliases.FaqContentKey, "FAQ", "Questions and answers that open when clicked.", "icon-help-alt"),
+        (ComponentSchemaAliases.TabsContentKey, "Tabs", "Switch between panels of content.", "icon-layout-list"),
+        (ComponentSchemaAliases.FeatureGridContentKey, "Features", "A grid of benefits, each with an icon.", "icon-grid"),
+        (ComponentSchemaAliases.IconListContentKey, "Icon List", "A compact checklist with icons.", "icon-bulleted-list"),
+        (ComponentSchemaAliases.CardGridContentKey, "Cards", "Cards with image, text and a link.", "icon-thumbnails"),
+        (ComponentSchemaAliases.RelatedContentKey, "Page Listing", "Automatically lists the pages below a page you pick — great for news, blogs and services.", "icon-documents"),
+        (ComponentSchemaAliases.TestimonialsContentKey, "Testimonials", "Customer quotes with name and role.", "icon-quote"),
+        (ComponentSchemaAliases.StatisticsContentKey, "Statistics", "Big numbers with short labels.", "icon-chart"),
+        (ComponentSchemaAliases.LogoCloudContentKey, "Logos", "A row of client or partner logos.", "icon-pictures-alt-2"),
+        (ComponentSchemaAliases.CtaBannerContentKey, "Call to Action", "A bold banner that asks visitors to act.", "icon-trophy"),
+        (ComponentSchemaAliases.PricingContentKey, "Pricing", "Pricing plans side by side.", "icon-bill"),
+        (ComponentSchemaAliases.ImageGalleryContentKey, "Gallery", "A grid of images.", "icon-pictures-alt"),
+        (ComponentSchemaAliases.VideoEmbedContentKey, "Video", "A YouTube or Vimeo video.", "icon-video"),
+        (SiteBuilderAliases.SectionBlockKey, "Section", "A full-width band with its own background. Put any blocks inside it.", "icon-layout"),
+        (SiteBuilderAliases.TwoColumnsBlockKey, "Two Columns", "Place blocks side by side. Stacks on phones.", "icon-columns-2"),
+        (SiteBuilderAliases.ThreeColumnsBlockKey, "Three Columns", "Three equal columns. Stacks on phones.", "icon-columns-3"),
+        (SiteBuilderAliases.SpacerBlockKey, "Spacer", "Adds vertical space, optionally with a divider line.", "icon-navigation-vertical"),
+        (SiteBuilderAliases.ImageBlockKey, "Image", "A single image with optional caption and link.", "icon-picture"),
+        (ComponentSchemaAliases.TabItemKey, "Tab", "One tab: label and content.", "icon-layout-list"),
+    ];
+
+    /// <summary>Friendly labels + help text for the shared settings properties.</summary>
+    internal static readonly IReadOnlyDictionary<string, (string Name, string Description)> SettingsLabels =
+        new Dictionary<string, (string Name, string Description)>(StringComparer.Ordinal)
+        {
+            ["variant"] = ("Style", "How this block is laid out. Pick the card that looks closest to what you want."),
+            ["background"] = ("Background", "Colour or image behind the block. Theme colours keep the site consistent."),
+            ["spacing"] = ("Spacing", "Space above and below the block."),
+            ["alignment"] = ("Width & Alignment", "Content width and text alignment."),
+            ["gap"] = ("Gap", "Space between items."),
+            ["responsive"] = ("Visibility", "Choose which devices show this block."),
+            ["typography"] = ("Text Style", "Size and style of the text."),
+        };
+
+    private async Task EnsurePropertyLabelsAsync(
+        Guid contentTypeKey,
+        IReadOnlyDictionary<string, (string Name, string Description)> labels,
+        List<string> created,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IContentType? contentType = _contentTypes.Get(contentTypeKey);
+        if (contentType is null)
+        {
+            return;
+        }
+
+        bool dirty = false;
+        foreach (IPropertyType property in contentType.PropertyTypes)
+        {
+            if (labels.TryGetValue(property.Alias, out (string Name, string Description) label) &&
+                (property.Name != label.Name || property.Description != label.Description))
+            {
+                property.Name = label.Name;
+                property.Description = label.Description;
+                dirty = true;
+            }
+        }
+
+        if (!dirty)
+        {
+            return;
+        }
+
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(contentType.Alias + ":labels");
+        }
+    }
+
+    private async Task EnsurePresentationAsync(
+        Guid key,
+        string name,
+        string description,
+        string icon,
+        List<string> created,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IContentType? contentType = _contentTypes.Get(key);
+        if (contentType is null ||
+            (contentType.Name == name && contentType.Description == description && contentType.Icon == icon))
+        {
+            return;
+        }
+
+        contentType.Name = name;
+        contentType.Description = description;
+        contentType.Icon = icon;
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(contentType.Alias + ":presentation");
+        }
+        else
+        {
+            _logger.LogWarning("Could not update presentation of {Alias}: {Status}", contentType.Alias, update.Result);
+        }
+    }
+
+    /// <summary>
+    /// Points a package-owned property at a new data type when it still uses one of the expected
+    /// previous data types (never touches properties a site has re-pointed itself).
+    /// </summary>
+    private async Task RepointPropertyAsync(
+        Guid contentTypeKey,
+        string propertyAlias,
+        IDataType target,
+        IReadOnlyCollection<Guid> expectedPrevious,
+        List<string> created,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IContentType? contentType = _contentTypes.Get(contentTypeKey);
+        IPropertyType? property = contentType?.PropertyTypes.FirstOrDefault(p => p.Alias == propertyAlias);
+        if (contentType is null || property is null || property.DataTypeKey == target.Key || !expectedPrevious.Contains(property.DataTypeKey))
+        {
+            return;
+        }
+
+        property.DataTypeId = target.Id;
+        property.DataTypeKey = target.Key;
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(contentType.Alias + "." + propertyAlias + ":repointed");
+        }
+        else
+        {
+            _logger.LogWarning("Could not re-point {Alias}.{Property}: {Status}", contentType.Alias, propertyAlias, update.Result);
+        }
+    }
+
+    private async Task EnsureDocumentStructureAsync(
+        IContentType documentType,
+        IReadOnlyList<IContentType> compositions,
+        IReadOnlyList<IContentType> allowedChildren,
+        List<string> created,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IContentType current = _contentTypes.Get(documentType.Key) ?? documentType;
+        bool dirty = false;
+        foreach (IContentType composition in compositions)
+        {
+            if (!current.ContentTypeCompositionExists(composition.Alias) && current.AddContentType(composition))
+            {
+                dirty = true;
+            }
+        }
+
+        List<ContentTypeSort> allowed = current.AllowedContentTypes?.ToList() ?? [];
+        foreach (IContentType child in allowedChildren)
+        {
+            if (allowed.All(a => a.Key != child.Key))
+            {
+                allowed.Add(new ContentTypeSort(child.Key, allowed.Count, child.Alias));
+                dirty = true;
+            }
+        }
+
+        if (!dirty)
+        {
+            return;
+        }
+
+        current.AllowedContentTypes = allowed;
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(current, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(current.Alias + ":structure");
+        }
+        else
+        {
+            _logger.LogWarning("Could not update structure of {Alias}: {Status}", current.Alias, update.Result);
+        }
+    }
+
+    private async Task ReconcileBlockGridAsync(IDataType blockGrid, List<string> created, CancellationToken cancellationToken)
+    {
+        IDictionary<string, object> configuration = BlockGridLayout.BuildConfiguration(blockGrid.ConfigurationData);
+        if (BlockGridLayout.IsEquivalent(blockGrid.ConfigurationData, configuration))
+        {
+            return;
+        }
+
+        await _siteDataTypes.ReplaceConfigurationAsync(blockGrid, configuration, created, cancellationToken).ConfigureAwait(false);
+    }
+}

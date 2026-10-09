@@ -1,5 +1,4 @@
-@* SK-07 ImageGallery — CleanHost/tests use IMarketingMarkupRenderer; this is the Razor host entry. *@
-@model dynamic
-<section class="umbfy-component umbfy-component--image-gallery" data-umbfy-component="image-gallery" data-umbfy-variant="default">
-  <div class="umbfy-container"></div>
-</section>
+@* Packaged ImageGallery view. Override by placing a file at the same path in your site (or a {Variant}.cshtml next to it). *@
+@model UMBFY.Umbraco.StarterKit.Components.Marketing.MarketingRenderModel<UMBFY.Umbraco.StarterKit.Components.Marketing.ImageGalleryContent>
+@inject UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer Renderer
+@Html.Raw(Renderer.RenderGallery(Model))

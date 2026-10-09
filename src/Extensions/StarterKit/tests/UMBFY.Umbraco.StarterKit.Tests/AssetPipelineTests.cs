@@ -73,7 +73,8 @@ public sealed class AssetPipelineTests
         string minified = optimizer.Minify(input);
         Assert.DoesNotContain("ordinary comment", minified, StringComparison.Ordinal);
         Assert.Contains("--umbfy-color-primary:#2563eb", minified, StringComparison.Ordinal);
-        Assert.Contains("calc(1rem+2px)", minified, StringComparison.Ordinal);
+        // Whitespace around "+" inside calc() is required by CSS; "calc(1rem+2px)" is invalid.
+        Assert.Contains("calc(1rem + 2px)", minified, StringComparison.Ordinal);
     }
 
     [Fact]

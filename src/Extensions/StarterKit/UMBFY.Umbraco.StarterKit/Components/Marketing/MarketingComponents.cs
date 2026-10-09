@@ -404,7 +404,7 @@ public sealed class TabsComponent : IComponentDescriptor
     public string Name => "Tabs";
     public string Category => ComponentCategory.ContentAndText.Id;
     public string Description => "Accessible WAI-ARIA tabs with progressive enhancement.";
-    public string Icon => "icon-tab";
+    public string Icon => "icon-layout-list";
     public IReadOnlyList<string> Keywords { get; } = ["tabs", "panels", "sections"];
     public string ContentSchemaReference => "umbfy.content.tabs/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;

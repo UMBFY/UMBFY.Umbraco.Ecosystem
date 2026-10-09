@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** SK-00 → SK-07 marketing components (package `0.9.0`; not yet published to NuGet.org)
+**Status:** SK-00 → SK-07.5 Site Builder (package `0.10.0`; not yet published to NuGet.org)
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -21,7 +21,24 @@ dotnet add package UMBFY.Umbraco.StarterKit
 
 Consumers do not need Node.js. The package ships compiled App_Plugins assets.
 
-## What is included (through SK-06)
+## Quick start — a working website in minutes
+
+1. Install the package and start the site. The schema (document types, blocks, pickers) installs automatically.
+2. In the backoffice create a **Home (Website)** node at the root, set the site name and logo, publish.
+3. Add **Page** nodes below it and build them from blocks (*Add section or block*).
+
+The package renders everything — header, menu, blocks, footer, SEO and theme. No templates, controllers or CSS to write.
+Editors: [EDITOR-GUIDE.md](../../docs/packages/StarterKit/EDITOR-GUIDE.md) · Developers: [SITE-BUILDER.md](../../docs/packages/StarterKit/SITE-BUILDER.md).
+
+Already have templates? Use the components anywhere:
+
+```razor
+@using UMBFY.Umbraco.StarterKit.SiteBuilder
+@await Html.UmbfyHeadAsync()
+@await Html.UmbfyBlocksAsync(Model, "myBlockGrid")
+```
+
+## What is included
 
 - Semantic design tokens and Theme Engine (SK-01/SK-02)
 - Lit property editors for styling configuration (SK-03)
@@ -29,13 +46,15 @@ Consumers do not need Node.js. The package ships compiled App_Plugins assets.
 - Component Framework + Text Section Block Grid slice (SK-05)
 - Foundation library: Header, Navigation (mobile drawer), Footer, Branding, Hero (5 variants), Section Container, Columns, Button / Button Group, Social Links, Breadcrumbs (SK-06)
 - Site-scoped configuration contract for Header/Footer
+- Marketing components: Features, Cards, Text + Image, Call to Action, FAQ, Testimonials, Statistics, Logos, Pricing, Gallery, Icon List, Page Listing, Video, Tabs (SK-07)
+- **Site Builder (SK-07.5):** Home/Page document types, layout blocks (Section, Two/Three Columns, Image, Spacer), published-content rendering with overridable Razor views, theme-agnostic site stylesheet + icon set, visual Style / Icon / Visibility pickers, multi-site themes, SEO and navigation
 - Clean Umbraco 17/18 CMS validation hosts
 
 ## What is not included yet
 
 - Official UMBFY company website
-- Corporate / Pro / Enterprise starter kit packages
-- Full marketing component catalogue / Design Studio dashboard
+- Corporate / Pro / Enterprise starter kit packages (patterns, blueprints, sample content)
+- Design Studio dashboard
 - Analytics dispatch runtime (tracking metadata only)
 - NuGet.org publishing
 
@@ -46,7 +65,9 @@ Consumers do not need Node.js. The package ships compiled App_Plugins assets.
   "UMBFY": {
     "StarterKit": {
       "ActiveThemeId": "umbfy.theme.neutral",
-      "RegisterBuiltInDefaults": true
+      "RegisterBuiltInDefaults": true,
+      "AutoInstallComponentSchema": true,
+      "InstallDemoDocumentTypes": false
     }
   }
 }

@@ -133,13 +133,33 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         ArgumentNullException.ThrowIfNull(model);
         int level = Math.Clamp(model.Content.HeadingLevel, 1, 6);
         StringBuilder sb = new();
-        sb.Append("<section class=\"").Append(E(model.CssClasses))
-            .Append("\" data-umbfy-component=\"hero\" data-umbfy-variant=\"")
-            .Append(E(model.Variant.Id))
-            .Append("\" data-umbfy-theme=\"").Append(E(model.ThemeScopeAttribute)).Append('"');
+        sb.Append("<section class=\"").Append(E(model.CssClasses));
         if (model.Settings.UseOverlay && model.Content.HasMedia)
         {
-            sb.Append(" style=\"background-image:url('").Append(E(model.Content.MediaUrl)).Append("')\"");
+            sb.Append(" umbfy-has-bg-image");
+        }
+
+        sb.Append('"');
+        if (!string.IsNullOrWhiteSpace(model.AnchorId))
+        {
+            sb.Append(" id=\"").Append(E(model.AnchorId)).Append('"');
+        }
+
+        sb.Append(" data-umbfy-component=\"hero\" data-umbfy-variant=\"").Append(E(model.Variant.Id)).Append('"');
+        if (!string.IsNullOrWhiteSpace(model.ThemeScopeAttribute))
+        {
+            sb.Append(" data-umbfy-theme=\"").Append(E(model.ThemeScopeAttribute)).Append('"');
+        }
+
+        string style = model.InlineStyle ?? string.Empty;
+        if (model.Settings.UseOverlay && model.Content.HasMedia && SafeCssUrl(model.Content.MediaUrl) is { } bg)
+        {
+            style = "background-image:url('" + bg + "');" + style;
+        }
+
+        if (style.Length > 0)
+        {
+            sb.Append(" style=\"").Append(E(style)).Append('"');
         }
 
         sb.Append('>');
@@ -150,8 +170,11 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append("<p class=\"umbfy-hero__eyebrow\">").Append(E(model.Content.Eyebrow)).Append("</p>");
         }
 
-        sb.Append("<h").Append(level).Append(" class=\"umbfy-hero__heading\">")
-            .Append(E(model.Content.Heading)).Append("</h").Append(level).Append('>');
+        if (!string.IsNullOrWhiteSpace(model.Content.Heading))
+        {
+            sb.Append("<h").Append(level).Append(" class=\"umbfy-hero__heading\">")
+                .Append(E(model.Content.Heading)).Append("</h").Append(level).Append('>');
+        }
         if (!string.IsNullOrWhiteSpace(model.Content.Description))
         {
             sb.Append("<p class=\"umbfy-hero__description\">").Append(E(model.Content.Description)).Append("</p>");
@@ -422,6 +445,30 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         {
             sb.Append(" rel=\"").Append(E(link.Rel)).Append('"');
         }
+    }
+
+    /// <summary>Only same-origin paths or http(s) URLs without characters that could break out of url('').</summary>
+    internal static string? SafeCssUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        string trimmed = url.Trim();
+        if (trimmed.IndexOfAny(['\'', '"', '(', ')', '\\', '<', '>', ';', '\n', '\r']) >= 0)
+        {
+            return null;
+        }
+
+        if (trimmed.StartsWith('/') && !trimmed.StartsWith("//", StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri) && uri.Scheme is "https" or "http"
+            ? uri.AbsoluteUri
+            : null;
     }
 
     private static string SanitizeAnchor(string value)
