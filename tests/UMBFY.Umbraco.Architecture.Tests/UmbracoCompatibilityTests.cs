@@ -41,6 +41,54 @@ public sealed class UmbracoCompatibilityTests
             && element.Attribute("VersionOverride")?.Value.Contains("UmbracoPackageVersionRange", StringComparison.Ordinal) == true);
     }
 
+    [Fact]
+    public void ValidationHost_DoesNotReferenceThirdPartyCleanStarterKit()
+    {
+        string repo = FindRepoRoot();
+        XDocument web = XDocument.Load(Path.Combine(repo, "src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj"));
+        XDocument packages = XDocument.Load(Path.Combine(repo, "Directory.Packages.props"));
+
+        string[] webPackageRefs = web.Root!
+            .Elements()
+            .Where(element => element.Name.LocalName == "ItemGroup")
+            .SelectMany(group => group.Elements())
+            .Where(element => element.Name.LocalName == "PackageReference")
+            .Select(element => element.Attribute("Include")?.Value)
+            .Where(value => value is not null)
+            .Select(value => value!)
+            .ToArray();
+
+        Assert.DoesNotContain("Clean", webPackageRefs);
+
+        string[] packageVersions = packages.Root!
+            .Elements()
+            .Where(element => element.Name.LocalName == "ItemGroup")
+            .SelectMany(group => group.Elements())
+            .Where(element => element.Name.LocalName == "PackageVersion")
+            .Select(element => element.Attribute("Include")?.Value)
+            .Where(value => value is not null)
+            .Select(value => value!)
+            .ToArray();
+
+        Assert.DoesNotContain("Clean", packageVersions);
+
+        string webCsproj = File.ReadAllText(Path.Combine(repo, "src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj"));
+        Assert.DoesNotContain("RemoveCleanCaseConflictingViews", webCsproj, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StarterKit_CleanHostTemplates_ExistForIsolatedValidation()
+    {
+        string root = Path.Combine(FindRepoRoot(), "tests/StarterKit/CleanHost");
+        Assert.True(File.Exists(Path.Combine(root, "Host/Program.Vanilla.cs.template")));
+        Assert.True(File.Exists(Path.Combine(root, "Host/Program.Installed.cs.template")));
+        Assert.True(File.Exists(Path.Combine(root, "Host/CleanHost.Vanilla.csproj.template")));
+        Assert.True(File.Exists(Path.Combine(root, "Host/CleanHost.Installed.csproj.template")));
+        Assert.True(File.Exists(Path.Combine(root, "Configuration/appsettings.Validation.json")));
+        Assert.True(File.Exists(Path.Combine(root, "Fixtures/expected-baseline.json")));
+        Assert.True(File.Exists(Path.Combine(root, "Fixtures/expected-installed.json")));
+    }
+
     private static string FindRepoRoot()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);

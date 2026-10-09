@@ -101,23 +101,6 @@
         "resolved": "2.6.2",
         "contentHash": "7oWOcvnntmMKNzDLsdxAYqApt+AjpRpP2CShjMfIa3umZ42UQMvH0tl1qAliYPNYO6vTdcGMqnRrCPmsfzTI1w=="
       },
-      "Clean.Core": {
-        "type": "Transitive",
-        "resolved": "8.0.1",
-        "contentHash": "STktWlazhw/1pHkqMpdwgPVJzOjrVBSfvSkHG//iaFXykRxvqGjQvlmUap1V13OotDd5U/E6abhoSQyFxMck6g==",
-        "dependencies": {
-          "Umbraco.Cms.Web.Website": "18.0.1"
-        }
-      },
-      "Clean.Headless": {
-        "type": "Transitive",
-        "resolved": "8.0.1",
-        "contentHash": "xw/VgxxGl2dr15QJTma/c4SwrIRCMgatNxgw3/dBT9qH1rj2ZG8K8K8ZQsTS5d/nTVX9wqW7dbATrY6Nge4lDQ==",
-        "dependencies": {
-          "Umbraco.Cms.Api.Common": "18.0.1",
-          "Umbraco.Cms.Web.Website": "18.0.1"
-        }
-      },
       "Dazinator.Extensions.FileProviders": {
         "type": "Transitive",
         "resolved": "2.0.0",
@@ -2398,7 +2381,6 @@
       "umbfy.umbraco.web": {
         "type": "Project",
         "dependencies": {
-          "Clean": "[8.0.1, )",
           "Microsoft.ICU.ICU4C.Runtime": "[72.1.0.3, )",
           "UMBFY.Umbraco.Collaboration": "[1.0.0, )",
           "UMBFY.Umbraco.ContentGuard": "[1.0.0, )",
@@ -2414,17 +2396,6 @@
           "Umbraco.Cms.DevelopmentMode.Backoffice": "[18.1.1, )",
           "Umbraco.Cms.Infrastructure": "[18.1.1, )",
           "Umbraco.Cms.Web.Common": "[18.1.1, )"
-        }
-      },
-      "Clean": {
-        "type": "CentralTransitive",
-        "requested": "[8.0.1, )",
-        "resolved": "8.0.1",
-        "contentHash": "KnPcESEM/CLUgJ7gcClQ87VQDvAiQbjy/lHyIOYpRwcIJ808+r3MLT/qWaapCDh+K1HOxeFzYBORh746+4Il+g==",
-        "dependencies": {
-          "Clean.Core": "8.0.1",
-          "Clean.Headless": "8.0.1",
-          "Umbraco.Cms.Web.Website": "18.0.1"
         }
       },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {

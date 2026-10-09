@@ -18,6 +18,7 @@
 - Validation host project references for in-repo composition
 - CI pack/validate steps in `.github/workflows/ci.yml`
 - Clean-install local-feed pattern from Environment Manager (packs Shared into the feed)
+- SK-00.1 isolated CMS hosts under `tests/StarterKit/CleanHost` + `artifacts/starter-kit/` (see CLEAN-VALIDATION.md)
 
 ## Deviations from the proposed plan
 

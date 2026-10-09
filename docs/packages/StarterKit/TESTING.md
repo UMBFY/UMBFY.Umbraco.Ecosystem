@@ -15,13 +15,24 @@
 .\scripts\Validate-Package.ps1 -Name StarterKit
 ```
 
-## Clean consumer installation
+## Clean consumer installation (NuGet smoke)
 
 ```powershell
 .\scripts\Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
 ```
 
-Creates temporary hosts under `artifacts/sk00-clean-install/` (gitignored), restores the packed nupkg from a local feed, builds against Umbraco 17.6.2 and 18.1.1, and smoke-checks package identity + static web assets.
+Creates temporary hosts outside the monorepo, restores the packed nupkg from a local feed, builds against Umbraco 17.6.2 and 18.1.1, and smoke-checks package identity + static web assets. This is **not** a CMS RuntimeLevel proof.
+
+## Clean CMS installation (SK-00.1)
+
+```powershell
+.\scripts\Pack-Extension.ps1 -Name Shared
+.\scripts\Pack-Extension.ps1 -Name StarterKit
+$env:UMBFY_SK001_ADMIN_PASSWORD = '…'
+.\scripts\Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both
+```
+
+Provisions isolated SQLite databases under `artifacts/starter-kit/runs/`, boots real Umbraco hosts (vanilla + Starter Kit installed) for channels 17 and 18, verifies `RuntimeLevel.Run`, backoffice auth, absence of third-party Clean schema, theme/component registration, static assets, and restart persistence. Full design: [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
 
 ## Ecosystem regression
 

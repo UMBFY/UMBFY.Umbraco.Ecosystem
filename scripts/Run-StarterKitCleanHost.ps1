@@ -1,0 +1,192 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('17', '18')]
+    [string]$Channel = '18',
+
+    [ValidateSet('baseline', 'installed')]
+    [string]$Scenario = 'baseline',
+
+    [Parameter(Mandatory)]
+    [string]$RunId,
+
+    [string]$Urls = '',
+
+    [string]$NupkgPath = '',
+
+    [int]$StartupTimeoutSeconds = 240,
+
+    [switch]$SkipRestoreBuild
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+$repo = Get-RepoRoot
+$templatesRoot = Join-Path $repo 'tests/StarterKit/CleanHost'
+$channelKey = "u$Channel"
+$hostVersion = if ($Channel -eq '17') { '17.6.2' } else { '18.1.1' }
+$runRoot = Join-Path $repo "artifacts/starter-kit/runs/$RunId"
+$scenarioRoot = Join-Path $runRoot "$channelKey/$Scenario"
+$initPath = Join-Path $scenarioRoot 'db-init.json'
+if (-not (Test-Path $initPath)) {
+    throw "Missing db-init.json. Run Initialize-StarterKitTestDb.ps1 first for run '$RunId' / $Channel / $Scenario."
+}
+$init = Get-Content -LiteralPath $initPath -Raw | ConvertFrom-Json
+$dbFile = [string]$init.dbFile
+$hostScratch = [string]$init.hostScratchRoot
+$logFile = Join-Path $scenarioRoot 'host.log'
+$errLogFile = Join-Path $scenarioRoot 'host.err.log'
+
+$adminUser = if ($env:UMBFY_SK001_ADMIN_EMAIL) { $env:UMBFY_SK001_ADMIN_EMAIL } else { 'admin@local.test' }
+$adminPassword = if ($env:UMBFY_SK001_ADMIN_PASSWORD) { $env:UMBFY_SK001_ADMIN_PASSWORD } else {
+    if ($env:UMBFY_ENV021_ADMIN_PASSWORD) { $env:UMBFY_ENV021_ADMIN_PASSWORD } else { 'Sk00_1_Val!dation_P@ss1' }
+}
+$adminName = if ($env:UMBFY_SK001_ADMIN_NAME) { $env:UMBFY_SK001_ADMIN_NAME } else { 'Administrator' }
+
+if ([string]::IsNullOrWhiteSpace($Urls)) {
+    $httpPort = Get-Random -Minimum 45000 -Maximum 52000
+    $Urls = "http://127.0.0.1:$httpPort"
+}
+
+function Assert-DisposablePath([string]$Path) {
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $artifactRoot = [System.IO.Path]::GetFullPath((Join-Path $repo 'artifacts/starter-kit'))
+    $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
+    $ok = $full.StartsWith($artifactRoot, [StringComparison]::OrdinalIgnoreCase) -or
+        ($full.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -and $full -match 'umbfy-sk001-')
+    if (-not $ok) {
+        throw "Refusing to materialize host outside disposable Starter Kit paths: $full"
+    }
+}
+
+Assert-DisposablePath $hostScratch
+Assert-DisposablePath $scenarioRoot
+
+$builtProject = Join-Path $hostScratch 'CleanHost.csproj'
+$needsMaterialize = -not (Test-Path $builtProject)
+if ($needsMaterialize -or -not $SkipRestoreBuild) {
+    if (Test-Path $hostScratch) {
+        Remove-Item -LiteralPath $hostScratch -Recurse -Force
+    }
+    New-Item -ItemType Directory -Force -Path $hostScratch | Out-Null
+
+    $feedDir = Join-Path $hostScratch 'local-feed'
+    New-Item -ItemType Directory -Force -Path $feedDir | Out-Null
+
+    $packageVersion = '0.0.0'
+    if ($Scenario -eq 'installed') {
+        if (-not $NupkgPath) {
+            $output = Join-Path $repo 'artifacts/packages/StarterKit'
+            $nupkg = Get-ChildItem $output -Filter 'UMBFY.Umbraco.StarterKit*.nupkg' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+                Sort-Object LastWriteTime -Descending |
+                Select-Object -First 1
+            if (-not $nupkg) { throw "No StarterKit nupkg found. Pack first." }
+            $NupkgPath = $nupkg.FullName
+        }
+        Copy-Item $NupkgPath $feedDir
+        $snupkg = [System.IO.Path]::ChangeExtension($NupkgPath, '.snupkg')
+        if (Test-Path $snupkg) { Copy-Item $snupkg $feedDir }
+        $packageVersion = [regex]::Match((Split-Path $NupkgPath -Leaf), 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
+
+        $sharedDir = Join-Path $repo 'artifacts/packages/Shared'
+        if (-not (Test-Path $sharedDir) -or -not (Get-ChildItem $sharedDir -Filter 'UMBFY.Umbraco.Shared*.nupkg' -ErrorAction SilentlyContinue)) {
+            Invoke-Native -FilePath 'pwsh' -ArgumentList @(
+                (Join-Path $repo 'scripts/Pack-Extension.ps1'),
+                '-Name', 'Shared'
+            ) -WorkingDirectory $repo
+        }
+        Get-ChildItem $sharedDir -Filter 'UMBFY.Umbraco.Shared*.nupkg' |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+            ForEach-Object { Copy-Item $_.FullName $feedDir }
+    }
+
+    $nugetConfig = @"
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+$(if ($Scenario -eq 'installed') { "    <add key=`"local-starter-kit`" value=`"$feedDir`" />" })
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+</configuration>
+"@
+    Set-Content -Path (Join-Path $hostScratch 'nuget.config') -Value $nugetConfig -Encoding UTF8
+
+    $csprojTemplateName = if ($Scenario -eq 'installed') { 'CleanHost.Installed.csproj.template' } else { 'CleanHost.Vanilla.csproj.template' }
+    $programTemplateName = if ($Scenario -eq 'installed') { 'Program.Installed.cs.template' } else { 'Program.Vanilla.cs.template' }
+
+    $csproj = (Get-Content -LiteralPath (Join-Path $templatesRoot "Host/$csprojTemplateName") -Raw) `
+        -replace '\{\{UMBRACO_VERSION\}\}', $hostVersion `
+        -replace '\{\{STARTERKIT_VERSION\}\}', $packageVersion
+    $program = Get-Content -LiteralPath (Join-Path $templatesRoot "Host/$programTemplateName") -Raw
+    $appsettings = Get-Content -LiteralPath (Join-Path $templatesRoot 'Configuration/appsettings.Validation.json') -Raw
+
+    Set-Content -Path (Join-Path $hostScratch 'CleanHost.csproj') -Value $csproj -Encoding UTF8
+    Set-Content -Path (Join-Path $hostScratch 'Program.cs') -Value $program -Encoding UTF8
+    Set-Content -Path (Join-Path $hostScratch 'appsettings.json') -Value $appsettings -Encoding UTF8
+    Set-Content -Path (Join-Path $hostScratch 'appsettings.Development.json') -Value "{}" -Encoding UTF8
+
+    Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', 'CleanHost.csproj') -WorkingDirectory $hostScratch
+    Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostScratch
+}
+else {
+    $packageVersion = '0.0.0'
+    if ($Scenario -eq 'installed' -and $NupkgPath) {
+        $packageVersion = [regex]::Match((Split-Path $NupkgPath -Leaf), 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
+    }
+}
+
+# Isolate env mutations to this process launch via a wrapper script so the parent shell is untouched.
+$launcher = Join-Path $hostScratch 'run-host.sh'
+$launcherBody = @"
+#!/usr/bin/env bash
+set -euo pipefail
+export ASPNETCORE_ENVIRONMENT=Development
+export ASPNETCORE_URLS='$Urls'
+export DOTNET_LAUNCH_PROFILE=
+export ConnectionStrings__umbracoDbDSN='Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True'
+export ConnectionStrings__umbracoDbDSN_ProviderName='Microsoft.Data.Sqlite'
+export Umbraco__CMS__Unattended__InstallUnattended=true
+export Umbraco__CMS__Unattended__UpgradeUnattended=true
+export Umbraco__CMS__Global__InstallMissingDatabase=true
+export Umbraco__CMS__Unattended__UnattendedUserName='$adminName'
+export Umbraco__CMS__Unattended__UnattendedUserEmail='$adminUser'
+export Umbraco__CMS__Unattended__UnattendedUserPassword='$adminPassword'
+export Umbraco__CMS__Unattended__UnattendedTelemetryLevel=Minimal
+export Umbraco__CMS__WebRouting__UmbracoApplicationUrl='$($Urls.TrimEnd('/'))/'
+export UMBFY__StarterKit__ActiveThemeId='umbfy.theme.neutral'
+cd '$hostScratch'
+exec dotnet run --project CleanHost.csproj -c Release --no-build --no-launch-profile
+"@
+Set-Content -Path $launcher -Value $launcherBody -Encoding UTF8
+& chmod +x $launcher
+
+if (Test-Path $logFile) { Remove-Item -LiteralPath $logFile -Force }
+if (Test-Path $errLogFile) { Remove-Item -LiteralPath $errLogFile -Force }
+
+$proc = Start-Process -FilePath '/bin/bash' -ArgumentList @($launcher) `
+    -WorkingDirectory $hostScratch `
+    -PassThru `
+    -RedirectStandardOutput $logFile `
+    -RedirectStandardError $errLogFile
+
+$meta = [ordered]@{
+    runId               = $RunId
+    channel             = $Channel
+    scenario            = $Scenario
+    urls                = $Urls
+    dbFile              = $dbFile
+    hostScratch         = $hostScratch
+    logFile             = $logFile
+    errLogFile          = $errLogFile
+    processId           = $proc.Id
+    packageVersion      = $packageVersion
+    adminEmail          = $adminUser
+    startupTimeoutSec   = $StartupTimeoutSeconds
+}
+($meta | ConvertTo-Json -Depth 6) | Set-Content -Path (Join-Path $scenarioRoot 'host-meta.json') -Encoding UTF8
+
+Write-Host "Started CleanHost PID=$($proc.Id) urls=$Urls scenario=$Scenario channel=$Channel"
+Write-Output ($meta | ConvertTo-Json -Depth 6 -Compress)

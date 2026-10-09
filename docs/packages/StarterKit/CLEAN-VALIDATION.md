@@ -1,0 +1,147 @@
+# SK-00.1 — Clean Umbraco baseline & isolated validation
+
+## Purpose
+
+Provide a **reproducible, disposable** Umbraco environment for UMBFY Starter Kit installation validation:
+
+- Fresh SQLite database per run (never the platform development DB)
+- No third-party **Clean** starter kit
+- No sample content / Clean document types / Clean templates
+- Independent Umbraco **17** and **18** channels
+- Real CMS boot (`RuntimeLevel.Run`), backoffice auth checks, and NuGet install proofs
+
+This is **not** the official UMBFY website and does not deploy marketing content.
+
+## Environment architecture
+
+```text
+tests/StarterKit/CleanHost/
+  Host/            # Program + csproj templates (vanilla / installed)
+  Configuration/   # Unattended-install appsettings
+  Fixtures/        # Expected inventory + registration assertions
+  Tests/           # Pointers to PowerShell CMS validation
+
+scripts/
+  Initialize-StarterKitTestDb.ps1   # Isolated run dirs + SQLite paths
+  Run-StarterKitCleanHost.ps1       # Materialize host outside monorepo + boot
+  Validate-StarterKitCmsInstall.ps1 # Orchestrates U17/U18 baseline + installed
+  Validate-StarterKit-CleanInstall.ps1  # Lightweight NuGet DI/SWA smoke (separate)
+
+artifacts/starter-kit/              # gitignored
+  runs/{run-id}/
+    u17/baseline|installed/
+    u18/baseline|installed/
+    reports/
+  reports/{run-id}.json
+```
+
+Consumer hosts are generated under OS temp (`umbfy-sk001-*`) so monorepo `Directory.Build.props` / CPM do **not** leak into clean consumers. Databases and reports live under `artifacts/starter-kit/`.
+
+## Database isolation
+
+| Rule | Enforcement |
+| --- | --- |
+| Unique DB per run/channel/scenario | `umbraco-u{17\|18}-{baseline\|installed}.sqlite.db` under `artifacts/starter-kit/runs/{run-id}/` |
+| No platform DB reuse | Connection string always points at the run-scoped file |
+| Safe cleanup only | Scripts refuse to delete paths unless under `artifacts/starter-kit` or `*/umbfy-sk001-*` **and** a `.umbfy-starter-kit-disposable` marker is present |
+| Parallel runs | Distinct `run-id` + random HTTP ports |
+
+Credentials come from test-only env vars (never hardcoded into committed config):
+
+| Variable | Default (local/CI fallback) |
+| --- | --- |
+| `UMBFY_SK001_ADMIN_EMAIL` | `admin@local.test` |
+| `UMBFY_SK001_ADMIN_PASSWORD` | CI secret or local fallback password |
+| `UMBFY_SK001_ADMIN_NAME` | `Administrator` |
+
+## Commands
+
+### Fresh database allocation
+
+```powershell
+.\scripts\Initialize-StarterKitTestDb.ps1 -Channel 18 -Scenario baseline
+.\scripts\Initialize-StarterKitTestDb.ps1 -Channel 17 -Scenario installed -RunId <same-run-id>
+```
+
+### Pack + local NuGet feed workflow
+
+```powershell
+.\scripts\Pack-Extension.ps1 -Name Shared
+.\scripts\Pack-Extension.ps1 -Name StarterKit
+.\scripts\Validate-Package.ps1 -Name StarterKit
+```
+
+`Run-StarterKitCleanHost.ps1` copies the Starter Kit + Shared nupkgs into an isolated `local-feed` and generates a consumer `nuget.config` with `<clear />` + nuget.org.
+
+### Full CMS validation (Umbraco 17 + 18)
+
+```powershell
+$env:UMBFY_SK001_ADMIN_PASSWORD = '…'   # required in CI via secret
+.\scripts\Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both
+```
+
+Per channel the script:
+
+1. Provisions a fresh SQLite DB
+2. Boots vanilla Umbraco → `RuntimeLevel.Run`
+3. Verifies backoffice auth / shell reachability
+4. Asserts no Clean document types/templates/content
+5. Installs `UMBFY.Umbraco.StarterKit` into a new host + fresh DB
+6. Verifies theme registry, text-section component, static web assets / manifests
+7. Restarts against the same DB (persistence)
+8. Writes JSON reports under `artifacts/starter-kit/`
+
+### NuGet smoke only (not a CMS proof)
+
+```powershell
+.\scripts\Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
+```
+
+Reports separately from CMS installation. A green smoke test alone is **not** SK-00.1 PASS.
+
+### Safe reset
+
+```powershell
+# Only removes disposable Starter Kit runs (marker required)
+Remove-Item -Recurse -Force .\artifacts\starter-kit\runs\<run-id>
+# Temp hosts
+Remove-Item -Recurse -Force $env:TEMP\umbfy-sk001-*
+```
+
+Never delete `src/Platform/UMBFY.Umbraco.Web/umbraco/Data/` or other development databases as part of Starter Kit validation.
+
+## What SK-00 verifies today
+
+| Check | Vanilla | With Starter Kit NuGet |
+| --- | --- | --- |
+| Unattended install + `RuntimeLevel.Run` | Yes | Yes |
+| Backoffice auth / shell | Yes | Yes |
+| No Clean schema/content | Yes | Yes |
+| Theme registry + neutral theme | — | Yes |
+| Text-section component | — | Yes |
+| App_Plugins JS + `umbraco-package.json` | — | Yes |
+| Restart persistence | Yes | Yes |
+
+## Pending until Corporate Starter Kit (SK-08)
+
+- Corporate document types
+- Page templates
+- Demo content tree
+- Block Grid compositions
+- Real backoffice **browser UI** automation (programmatic Management API / shell checks are used until then)
+
+## Troubleshooting
+
+| Symptom | Likely cause | Action |
+| --- | --- | --- |
+| Host never reaches `Run` | Restore/build failed or unattended credentials rejected | Inspect `artifacts/starter-kit/runs/.../host.log` + `host.err.log` |
+| `NU1101` Starter Kit | Package not packed / feed missing | Pack Shared + StarterKit; re-run |
+| Cleanup refused | Path not disposable / missing marker | Only delete under `artifacts/starter-kit` or `umbfy-sk001-*` |
+| Clean aliases detected | Third-party Clean still referenced | Ensure Web host has no `Clean` PackageReference |
+
+## Expected evidence
+
+- Aggregate report: `artifacts/starter-kit/reports/{run-id}.json`
+- Per-scenario JSON under `artifacts/starter-kit/runs/{run-id}/reports/`
+- CI artifact upload: `starter-kit-cms-validation`
+- Architecture tests: validation host must not reference `Clean`

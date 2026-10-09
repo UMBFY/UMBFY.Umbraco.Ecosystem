@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine contracts, component registry, and package installation boundaries.
 
-**Status:** SK-00 foundation (not yet published to NuGet.org)
+**Status:** SK-00 foundation + SK-00.1 clean baseline validation (not yet published to NuGet.org)
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -48,6 +48,16 @@ Consumers do not need Node.js. The package ships compiled App_Plugins assets.
   }
 }
 ```
+
+## Clean validation (SK-00.1)
+
+```powershell
+.\scripts\Pack-Extension.ps1 -Name Shared
+.\scripts\Pack-Extension.ps1 -Name StarterKit
+.\scripts\Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both
+```
+
+See [CLEAN-VALIDATION.md](../../docs/packages/StarterKit/CLEAN-VALIDATION.md).
 
 ## Documentation
 

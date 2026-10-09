@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 Foundation (implemented in this branch)
+**Phase:** SK-00 Foundation + SK-00.1 Clean baseline (this branch)
 
 ## Product purpose
 
@@ -60,9 +60,19 @@ docs/packages/StarterKit/       # contributor documentation
 npm ci
 dotnet restore
 dotnet build src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/UMBFY.Umbraco.StarterKit.csproj -c Release
+.\scripts\Pack-Extension.ps1 -Name Shared
 .\scripts\Pack-Extension.ps1 -Name StarterKit
 .\scripts\Validate-Package.ps1 -Name StarterKit
 .\scripts\Validate-StarterKit-CleanInstall.ps1
+```
+
+## Clean CMS validation (SK-00.1)
+
+Isolated vanilla + NuGet CMS install against fresh SQLite databases (Umbraco 17 and 18). See [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
+
+```powershell
+$env:UMBFY_SK001_ADMIN_PASSWORD = '…'
+.\scripts\Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both
 ```
 
 ## Design token model
@@ -118,6 +128,7 @@ dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.T
 | Phase | Focus | Status |
 | --- | --- | --- |
 | SK-00 | Foundation, architecture, project setup | **Implemented** |
+| SK-00.1 | Clean Umbraco baseline & isolated validation | **Implemented** |
 | SK-01 | Design System Foundation | Planned |
 | SK-02 | Theme Engine expansion | Planned |
 | SK-03 | Component catalog foundation | Planned |

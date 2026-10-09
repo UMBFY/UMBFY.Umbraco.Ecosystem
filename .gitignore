@@ -514,35 +514,16 @@ appsettings.*.local.json
 **/umbraco/mediacache/
 **/umbraco/models/
 src/Platform/UMBFY.Umbraco.Web/wwwroot/
-# Clean starter kit assets can also leak into test projects that reference the web host.
+# Test projects that reference the web host can materialize static assets locally.
 tests/**/wwwroot/
-tests/**/Views/Components/
-# Clean starter kit may materialize these into the validation host on first run/build.
-# Keep tracked Views/Home.cshtml + Partials; ignore case-conflicting Clean copies.
-src/Platform/UMBFY.Umbraco.Web/Views/home.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/article.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/articleList.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/Author.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/AuthorList.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/contact.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/content.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/error.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/master.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/search.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/xMLSitemap.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/Components/
-src/Platform/UMBFY.Umbraco.Web/Views/Partials/authors.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/Partials/footer.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/Partials/mainNavigation.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/Partials/metaData.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/Partials/pageHeader.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/Partials/xmlSitemap.cshtml
-src/Platform/UMBFY.Umbraco.Web/Views/Partials/blocklist/Components/
 appsettings-schema.json
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
 *.sdf
+
+# Starter Kit isolated CMS validation runs (never development databases)
+artifacts/starter-kit/
 
 # Generated extension static assets (built by Vite before pack)
 src/Extensions/**/wwwroot/App_Plugins/
