@@ -1,7 +1,9 @@
 using UMBFY.Umbraco.StarterKit;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
+using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Services;
@@ -31,10 +33,12 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
     IThemeInheritanceResolver inheritance,
     IThemeManagementService themeManagement,
     IThemeStore themeStore,
+    IThemeMutationGate mutationGate,
     IComponentRegistry components,
     AppearanceResolver appearanceResolver,
     ICssGenerator cssGenerator,
-    DesignTokenValidator tokenValidator) =>
+    DesignTokenValidator tokenValidator,
+    PropertyEditorValueValidator peValidator) =>
 {
     var active = themeResolver.ResolveActiveTheme();
     components.TryGet(StarterKitConstants.TextSectionComponentId, out var textSection);
@@ -45,6 +49,8 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
     EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
     EffectiveTheme siteDefault = await themeManagement.GetEffectiveForSiteAsync(ThemeSiteScope.Default);
     var storeThemes = await themeStore.ListThemesAsync();
+    var colorPreset = TokenStyleValue.Preset("color.primary");
+    var peOk = peValidator.ValidateToken(colorPreset).IsValid;
     return Results.Json(new
     {
         packageId = module.PackageId,
@@ -73,9 +79,59 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
             siteFallbackThemeId = siteDefault.ThemeId,
             storeThemeCount = storeThemes.Count,
             packageMigrationPlan = typeof(UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence.StarterKitThemePackageMigrationPlan).FullName
+        },
+        propertyEditors = new
+        {
+            catalogCount = PropertyEditorCatalog.All.Count,
+            aliases = PropertyEditorCatalog.All.Select(d => d.Alias).ToArray(),
+            colorPresetValid = peOk,
+            mutationGateType = mutationGate.GetType().Name,
+            mutationGateIsBackofficeAware = mutationGate is BackofficeThemeMutationGate,
+            mutationGateIsNotPermissive = mutationGate is not PermissiveThemeMutationGate
         }
     });
 });
+
+app.MapGet("/__umbfy/validation/property-editors/harness", () => Results.Content(
+    """
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <title>UMBFY Starter Kit Property Editor Harness</title>
+      <style>
+        body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #f6f6f9; color: #1a1a1a; }
+        h1 { font-size: 1.25rem; }
+        .grid { display: grid; gap: 1rem; }
+        .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
+        #status { margin-top: 1rem; }
+      </style>
+      <script type="module">
+        // Lightweight harness: load package bundle and mount color picker without full UmbLit host.
+        // Full UmbLitElement editors require Umbraco backoffice contexts; this page verifies assets load.
+        const status = document.getElementById('status');
+        try {
+          await import('/App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js');
+          status.textContent = 'bundle-loaded';
+          status.dataset.ok = 'true';
+        } catch (err) {
+          status.textContent = 'bundle-failed: ' + err;
+          status.dataset.ok = 'false';
+        }
+      </script>
+    </head>
+    <body>
+      <h1>UMBFY Property Editor Asset Harness</h1>
+      <div class="grid">
+        <div class="card">
+          <p>Validates that the Starter Kit App_Plugins bundle is served by the CMS host.</p>
+          <p id="status" data-ok="pending">loading…</p>
+        </div>
+      </div>
+    </body>
+    </html>
+    """,
+    "text/html"));
 
 app.MapGet("/__umbfy/validation/inventory", async (
     IContentTypeService contentTypes,

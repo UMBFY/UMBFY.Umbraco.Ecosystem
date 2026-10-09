@@ -1,12 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Shared.DependencyInjection;
+using UMBFY.Umbraco.StarterKit.Api;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Umbraco.Cms.Core.Composing;
@@ -33,6 +35,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<DesignTokenValidator>();
         builder.Services.AddSingleton<AppearanceResolver>();
         builder.Services.AddSingleton<ThemeConfigurationValidator>();
+        builder.Services.AddSingleton<PropertyEditorValueValidator>();
         builder.Services.AddSingleton<IThemeRegistry, ThemeRegistry>();
         builder.Services.AddSingleton<IThemeInheritanceResolver, ThemeInheritanceResolver>();
         builder.Services.AddSingleton<IThemeResolver, ThemeResolver>();
@@ -40,9 +43,12 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ThemeEffectiveCache>();
         builder.Services.AddSingleton<IThemeCacheInvalidator, ThemeCacheInvalidator>();
         builder.Services.AddSingleton<IThemeStore, NPocoThemeStore>();
-        builder.Services.AddSingleton<IThemeMutationGate, PermissiveThemeMutationGate>();
+        builder.Services.AddSingleton<IThemeAuthorizationService, ThemeAuthorizationService>();
+        // Production default: backoffice-aware gate (deny when unauthenticated).
+        builder.Services.AddSingleton<IThemeMutationGate, BackofficeThemeMutationGate>();
         builder.Services.AddSingleton<ThemeImportExportService>();
         builder.Services.AddSingleton<IThemeManagementService, ThemeManagementService>();
+        builder.Services.AddSingleton<IThemeColorPreviewService, ThemeColorPreviewService>();
         builder.Services.AddSingleton<IInteractionTrackingExtensionPoint, NullInteractionTrackingExtensionPoint>();
         builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();

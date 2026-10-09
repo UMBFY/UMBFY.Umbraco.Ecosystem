@@ -1,3 +1,39 @@
 export const STARTER_KIT_PACKAGE_ID = "UMBFY.Umbraco.StarterKit";
 export const STARTER_KIT_ALIAS_PREFIX = "Umbfy.StarterKit";
 export const STARTER_KIT_ASSETS_PATH = "/App_Plugins/UMBFY.StarterKit/";
+
+/** Management API base path (appended to OpenAPI base). */
+export const STARTER_KIT_API_BASE_PATH =
+  "/umbraco/management/api/v1/umbfy/starter-kit";
+
+/** Property editor UI aliases (mirror PropertyEditorCatalog). */
+export const PE_THEME_SELECTOR = "Umbfy.StarterKit.PropertyEditorUi.ThemeSelector";
+export const PE_COLOR_TOKEN_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker";
+export const PE_TYPOGRAPHY_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.TypographyPicker";
+export const PE_SPACING_PICKER = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
+export const PE_LAYOUT_PICKER = "Umbfy.StarterKit.PropertyEditorUi.LayoutPicker";
+export const PE_BACKGROUND_EDITOR =
+  "Umbfy.StarterKit.PropertyEditorUi.BackgroundEditor";
+export const PE_RESPONSIVE_EDITOR =
+  "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
+export const PE_SECTION_APPEARANCE =
+  "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
+export const PE_BUTTON_STYLE_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
+export const PE_TRACKING_SETTINGS =
+  "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
+
+export const ALL_PROPERTY_EDITOR_ALIASES = [
+  PE_THEME_SELECTOR,
+  PE_COLOR_TOKEN_PICKER,
+  PE_TYPOGRAPHY_PICKER,
+  PE_SPACING_PICKER,
+  PE_LAYOUT_PICKER,
+  PE_BACKGROUND_EDITOR,
+  PE_RESPONSIVE_EDITOR,
+  PE_SECTION_APPEARANCE,
+  PE_BUTTON_STYLE_PICKER,
+  PE_TRACKING_SETTINGS,
+] as const;

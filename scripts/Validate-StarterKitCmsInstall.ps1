@@ -232,6 +232,21 @@ function Invoke-ScenarioValidation {
                     throw "Theme Engine site fallback expected neutral: $($sk.themeEngine | ConvertTo-Json -Compress)"
                 }
             }
+            if ($null -ne $sk.propertyEditors) {
+                if ([int]$sk.propertyEditors.catalogCount -lt 10) {
+                    throw "Property editor catalog incomplete: $($sk.propertyEditors | ConvertTo-Json -Compress)"
+                }
+                if ($sk.propertyEditors.colorPresetValid -ne $true) {
+                    throw "Property editor color preset validation failed"
+                }
+                if ($sk.propertyEditors.mutationGateIsBackofficeAware -ne $true -or $sk.propertyEditors.mutationGateIsNotPermissive -ne $true) {
+                    throw "Permissive theme mutation gate still registered: $($sk.propertyEditors | ConvertTo-Json -Compress)"
+                }
+                $harness = Invoke-WebRequest -Uri "$base/__umbfy/validation/property-editors/harness" -UseBasicParsing -TimeoutSec 30
+                if ($harness.StatusCode -ne 200 -or $harness.Content -notmatch 'UMBFY Property Editor Asset Harness') {
+                    throw "Property editor harness page missing"
+                }
+            }
 
             # Static web assets / manifests from build output
             $hostScratch = [string]$hostInfo.Meta.hostScratch

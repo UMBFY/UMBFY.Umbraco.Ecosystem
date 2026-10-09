@@ -1,4 +1,6 @@
 using UMBFY.Umbraco.StarterKit.Composers;
+using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Core.Composing;
 using Xunit;
@@ -31,6 +33,13 @@ public sealed class Umbraco17CompatibilityTests
     {
         Assert.Contains(typeof(IThemeManagementService), typeof(ThemeManagementService).GetInterfaces());
         Assert.Contains(typeof(IThemeInheritanceResolver), typeof(ThemeInheritanceResolver).GetInterfaces());
-        Assert.Equal("umbfy.starterkit.theme/1", Core.StarterKitSchemaVersions.ThemePackage);
+        Assert.Equal("umbfy.starterkit.theme/1", StarterKitSchemaVersions.ThemePackage);
+    }
+
+    [Fact]
+    public void PropertyEditors_ExposeSk03Catalog()
+    {
+        Assert.Equal(10, PropertyEditorCatalog.All.Count);
+        Assert.Equal("umbfy.starterkit.property-editor-value/1", StarterKitSchemaVersions.PropertyEditorValue);
     }
 }

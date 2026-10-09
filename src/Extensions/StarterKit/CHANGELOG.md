@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- SK-03: production property editors (theme, color, typography, spacing, layout, background, responsive, section appearance, button style, tracking), secured backoffice theme Management API, granular `IThemeMutationGate` with `BackofficeThemeMutationGate` as the production default (no permissive production path), property value schema `umbfy.starterkit.property-editor-value/1`.
+
 ## 0.3.0
 
 - SK-02: production Theme Engine — multi-theme registry (built-in vs managed), parent-child inheritance with provenance, NPoco persistence + package migrations, site-scoped activation, draft/publish/archive revisions, optimistic concurrency, safe rollback, JSON import/export, light/dark/system color-scheme policy, component + button style presets, effective-theme caching/invalidation, interaction-tracking extension contracts. Package schema `umbfy.starterkit.theme/1`.

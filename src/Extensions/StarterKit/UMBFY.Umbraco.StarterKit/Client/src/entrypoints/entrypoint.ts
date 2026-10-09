@@ -4,10 +4,11 @@ import type {
 } from "@umbraco-cms/backoffice/extension-api";
 
 /**
- * SK-00 backoffice boundary. Design Studio registration arrives in later phases.
+ * SK-03: property editor UIs load lazily via manifest `element` imports.
+ * Side-effect imports are intentionally omitted so unused editors stay code-split.
  */
 export const onInit: UmbEntryPointOnInit = (_host, _extensionRegistry) => {
-  // Intentionally empty: package loading and composer DI are validated in SK-00.
+  // Property editor registration is handled by the bundle manifests.
 };
 
 export const onUnload: UmbEntryPointOnUnload = (_host, _extensionRegistry) => {

@@ -1,5 +1,7 @@
+using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Umbraco.Cms.Core.Composing;
@@ -26,5 +28,13 @@ public sealed class Umbraco18CompatibilityTests
         Assert.Equal(StarterKitConstants.PackageId, new StarterKitThemePackageMigrationPlan().PackageId);
         Assert.Contains(typeof(IThemeStore), typeof(NPocoThemeStore).GetInterfaces());
         Assert.Equal(StarterKitSchemaVersions.ThemePackage, "umbfy.starterkit.theme/1");
+    }
+
+    [Fact]
+    public void PropertyEditors_AndSecuredGate_CompatibleWithUmbraco18()
+    {
+        Assert.Equal(10, PropertyEditorCatalog.All.Count);
+        Assert.True(typeof(BackofficeThemeMutationGate).IsSealed);
+        Assert.Equal(StarterKitSchemaVersions.PropertyEditorValue, "umbfy.starterkit.property-editor-value/1");
     }
 }

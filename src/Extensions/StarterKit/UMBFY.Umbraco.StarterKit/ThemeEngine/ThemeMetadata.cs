@@ -26,7 +26,7 @@ public sealed record ThemeMetadata(
         Description: "Neutral default theme for foundation testing. Not branded to UMBFY company colors.",
         Category: ThemeConstants.ThemeCategoryBuiltIn,
         Publisher: "UMBFY",
-        SupportedStarterKitVersionRange: "[0.2.0,2.0.0)",
+        SupportedStarterKitVersionRange: "[0.2.0,2.0.0)", // includes SK-02/SK-03 package range
         SupportedCapabilities: ["section", "content", "button"],
         DefaultColorScheme: ThemeConfiguration.ColorSchemeLight,
         AvailableColorSchemes:
