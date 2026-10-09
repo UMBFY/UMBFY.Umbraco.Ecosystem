@@ -1,0 +1,89 @@
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using Umbraco.Cms.Core.Models.PublishedContent;
+
+namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+
+/// <summary>
+/// Request-level rendering context shared by every block on a page.
+/// </summary>
+public sealed record UmbfyRenderContext(
+    EffectiveTheme Theme,
+    IPublishedContent? CurrentPage,
+    string? Culture,
+    bool IsPreview,
+    bool Rtl = false)
+{
+    public string ThemeScope => Theme.ThemeId;
+}
+
+/// <summary>
+/// Input for a block mapper: the block's content + settings elements, its stable key (used for
+/// unique DOM ids), and the already-rendered HTML of its Block Grid areas (layout blocks).
+/// </summary>
+public sealed record UmbfyBlockContext(
+    IPublishedElement Content,
+    IPublishedElement? Settings,
+    Guid BlockKey,
+    UmbfyRenderContext Render,
+    IReadOnlyDictionary<string, string> AreasHtml)
+{
+    public string ContentTypeAlias => Content.ContentType.Alias;
+
+    /// <summary>Short, DOM-safe instance token derived from the block key.</summary>
+    public string InstanceId => "b" + BlockKey.ToString("N")[..10];
+
+    public string Area(string alias) => AreasHtml.TryGetValue(alias, out string? html) ? html : string.Empty;
+}
+
+/// <summary>
+/// The output of a mapper: the view to render (overridable by sites), its model, and a C#
+/// markup fallback used when no Razor view is available.
+/// </summary>
+public sealed record UmbfyBlockView(
+    IComponentDescriptor? Component,
+    string ViewFolder,
+    string VariantId,
+    object Model,
+    Func<string> RenderFallback);
+
+/// <summary>
+/// Maps one or more Element Type aliases to a render-ready block view. Register additional
+/// mappers in DI to support custom components — the Site Builder picks them up automatically.
+/// </summary>
+public interface IUmbfyBlockMapper
+{
+    IReadOnlyCollection<string> ContentTypeAliases { get; }
+
+    /// <summary>Returns null when the block should not render (e.g. hidden or empty).</summary>
+    UmbfyBlockView? Map(UmbfyBlockContext context);
+}
+
+/// <summary>Resolves the mapper for an element type alias (last registration wins, so sites can override).</summary>
+public interface IUmbfyBlockMapperRegistry
+{
+    IUmbfyBlockMapper? Find(string contentTypeAlias);
+
+    IReadOnlyCollection<string> SupportedAliases { get; }
+}
+
+public sealed class UmbfyBlockMapperRegistry : IUmbfyBlockMapperRegistry
+{
+    private readonly Dictionary<string, IUmbfyBlockMapper> _byAlias = new(StringComparer.OrdinalIgnoreCase);
+
+    public UmbfyBlockMapperRegistry(IEnumerable<IUmbfyBlockMapper> mappers)
+    {
+        foreach (IUmbfyBlockMapper mapper in mappers)
+        {
+            foreach (string alias in mapper.ContentTypeAliases)
+            {
+                _byAlias[alias] = mapper;
+            }
+        }
+    }
+
+    public IReadOnlyCollection<string> SupportedAliases => _byAlias.Keys;
+
+    public IUmbfyBlockMapper? Find(string contentTypeAlias) =>
+        _byAlias.TryGetValue(contentTypeAlias, out IUmbfyBlockMapper? mapper) ? mapper : null;
+}

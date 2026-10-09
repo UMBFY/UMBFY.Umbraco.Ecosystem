@@ -68,7 +68,7 @@ public sealed class StarterKitDataTypeSet
     public required IDataType ThemeSelector { get; init; }
 }
 
-public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
+public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
 {
     private readonly IDataTypeService _dataTypes;
     private readonly IStarterKitSchemaFolderInstaller _folders;

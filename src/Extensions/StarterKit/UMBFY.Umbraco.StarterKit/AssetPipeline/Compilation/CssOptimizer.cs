@@ -23,6 +23,10 @@ public sealed class CssOptimizer : ICssOptimizer
         bool preserveComment = false;
         StringBuilder commentBuffer = new();
 
+        // Inside functions such as calc()/clamp()/min(), "+" and "-" are arithmetic operators that
+        // REQUIRE surrounding whitespace; stripping it makes the whole declaration invalid.
+        int parenDepth = 0;
+
         for (int i = 0; i < css.Length; i++)
         {
             char c = css[i];
@@ -105,6 +109,12 @@ public sealed class CssOptimizer : ICssOptimizer
                     continue;
                 }
 
+                if (parenDepth > 0 && (output[^1] is '+' or '-' || next is '+' or '-'))
+                {
+                    output.Append(' ');
+                    continue;
+                }
+
                 if (IsCssDelimiter(output[^1]) || IsCssDelimiter(next))
                 {
                     continue;
@@ -112,6 +122,15 @@ public sealed class CssOptimizer : ICssOptimizer
 
                 output.Append(' ');
                 continue;
+            }
+
+            if (c == '(')
+            {
+                parenDepth++;
+            }
+            else if (c == ')' && parenDepth > 0)
+            {
+                parenDepth--;
             }
 
             // Drop space before/after common delimiters already handled; keep semicolon/brace tight.

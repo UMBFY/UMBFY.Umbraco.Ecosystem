@@ -61,7 +61,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     element: () => import("./spacing-picker.element.js"),
     meta: {
       label: "Spacing Picker",
-      icon: "icon-indentation",
+      icon: "icon-navigation-vertical",
       group: "Spacing",
       propertyEditorSchemaAlias: SCHEMA,
     },

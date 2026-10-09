@@ -24,10 +24,14 @@ using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 
 namespace UMBFY.Umbraco.StarterKit.Composers;
@@ -88,7 +92,9 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IBlockGridIntegrationBoundary, BlockGridComponentMapper>();
         builder.Services.AddSingleton<BlockGridComponentMapper>();
         builder.Services.AddSingleton<IStarterKitSchemaFolderInstaller, StarterKitSchemaFolderInstaller>();
-        builder.Services.AddSingleton<IStarterKitDataTypeInstaller, StarterKitDataTypeInstaller>();
+        builder.Services.AddSingleton<StarterKitDataTypeInstaller>();
+        builder.Services.AddSingleton<IStarterKitDataTypeInstaller>(sp => sp.GetRequiredService<StarterKitDataTypeInstaller>());
+        builder.Services.AddSingleton<IStarterKitSiteBuilderDataTypes>(sp => sp.GetRequiredService<StarterKitDataTypeInstaller>());
         builder.Services.AddSingleton<IStarterKitSchemaValidator, StarterKitSchemaValidator>();
         builder.Services.AddSingleton<IStarterKitComponentSchemaInstaller, StarterKitComponentSchemaInstaller>();
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
@@ -113,6 +119,20 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<PreviewAssetAccessPolicy>();
         builder.Services.AddSingleton<IThemeAssetRecoveryService, ThemeAssetRecoveryService>();
 
+        // Site Builder: published content -> components -> HTML (request-scoped; uses the published cache).
+        builder.Services.AddSingleton<ISiteBuilderMarkupRenderer, SiteBuilderMarkupRenderer>();
+        builder.Services.AddScoped<IUmbfyMediaResolver, UmbfyMediaResolver>();
+        builder.Services.AddScoped<IBlockAppearanceMapper, BlockAppearanceMapper>();
+        builder.Services.AddScoped<BlockMappingServices>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, TextSectionBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, HeroBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, MarketingBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, LayoutBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, UtilityBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapperRegistry, UmbfyBlockMapperRegistry>();
+        builder.Services.AddScoped<IUmbfyBlockRenderer, UmbfyBlockRenderer>();
+        builder.Services.AddScoped<IUmbfySiteContextFactory, UmbfySiteContextFactory>();
+
         builder.CacheRefreshers().Add<ThemeAssetCacheRefresher>();
 
         builder.Services.Configure<UmbracoPipelineOptions>(options =>
@@ -124,6 +144,6 @@ public sealed class StarterKitComposer : IComposer
         });
 
         builder.Services.AddHostedService<StarterKitBootstrapHostedService>();
-        builder.Services.AddHostedService<StarterKitComponentSchemaHostedService>();
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, StarterKitSchemaStartupHandler>();
     }
 }

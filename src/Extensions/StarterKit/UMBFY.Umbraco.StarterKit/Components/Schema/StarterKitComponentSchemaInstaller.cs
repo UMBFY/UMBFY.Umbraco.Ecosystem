@@ -1,5 +1,7 @@
 using System.Data;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.StarterKit.Core;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
@@ -23,7 +25,7 @@ public sealed record ComponentSchemaInstallationResult(
     IReadOnlyList<string> Skipped,
     IReadOnlyList<string> Diagnostics);
 
-public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSchemaInstaller
+public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComponentSchemaInstaller
 {
     private static readonly SemaphoreSlim InstallGate = new(1, 1);
 
@@ -32,6 +34,9 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
     private readonly IStarterKitSchemaFolderInstaller _folders;
     private readonly IStarterKitDataTypeInstaller _dataTypes;
     private readonly IStarterKitSchemaValidator _validator;
+    private readonly IStarterKitSiteBuilderDataTypes _siteDataTypes;
+    private readonly IComponentRegistry _registry;
+    private readonly IOptions<StarterKitOptions> _options;
     private readonly ILogger<StarterKitComponentSchemaInstaller> _logger;
 
     public StarterKitComponentSchemaInstaller(
@@ -40,6 +45,9 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         IStarterKitSchemaFolderInstaller folders,
         IStarterKitDataTypeInstaller dataTypes,
         IStarterKitSchemaValidator validator,
+        IStarterKitSiteBuilderDataTypes siteDataTypes,
+        IComponentRegistry registry,
+        IOptions<StarterKitOptions> options,
         ILogger<StarterKitComponentSchemaInstaller> logger)
     {
         _contentTypes = contentTypes;
@@ -47,6 +55,9 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         _folders = folders;
         _dataTypes = dataTypes;
         _validator = validator;
+        _siteDataTypes = siteDataTypes;
+        _registry = registry;
+        _options = options;
         _logger = logger;
     }
 
@@ -255,38 +266,48 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            await EnsureDemoDocumentTypeAsync(
-                    ComponentSchemaAliases.DemoDocumentTypeKey,
-                    ComponentSchemaAliases.DemoDocumentType,
-                    "UMBFY SK-05 Demo Page",
-                    "Disposable demo page for Starter Kit component framework validation.",
-                    blockGrid,
-                    created,
-                    skipped,
-                    cancellationToken)
+            await EnsureSiteBuilderAsync(dts, buttonGroup, socialLinks, blockGrid, created, skipped, diagnostics, cancellationToken)
                 .ConfigureAwait(false);
 
-            await EnsureDemoDocumentTypeAsync(
-                    ComponentSchemaAliases.DemoSk06DocumentTypeKey,
-                    ComponentSchemaAliases.DemoSk06DocumentType,
-                    "UMBFY SK-06 Foundation Demo Page",
-                    "Disposable demo page for Header/Hero/Footer foundation validation.",
-                    blockGrid,
-                    created,
-                    skipped,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            if (_options.Value.InstallDemoDocumentTypes)
+            {
+                await EnsureDemoDocumentTypeAsync(
+                        ComponentSchemaAliases.DemoDocumentTypeKey,
+                        ComponentSchemaAliases.DemoDocumentType,
+                        "UMBFY SK-05 Demo Page",
+                        "Disposable demo page for Starter Kit component framework validation.",
+                        blockGrid,
+                        created,
+                        skipped,
+                        cancellationToken)
+                    .ConfigureAwait(false);
 
-            await EnsureDemoDocumentTypeAsync(
-                    ComponentSchemaAliases.DemoSk07DocumentTypeKey,
-                    ComponentSchemaAliases.DemoSk07DocumentType,
-                    "UMBFY SK-07 Marketing Demo Page",
-                    "Disposable demo page for Feature Grid, CTA, and marketing Block Grid validation.",
-                    blockGrid,
-                    created,
-                    skipped,
-                    cancellationToken)
-                .ConfigureAwait(false);
+                await EnsureDemoDocumentTypeAsync(
+                        ComponentSchemaAliases.DemoSk06DocumentTypeKey,
+                        ComponentSchemaAliases.DemoSk06DocumentType,
+                        "UMBFY SK-06 Foundation Demo Page",
+                        "Disposable demo page for Header/Hero/Footer foundation validation.",
+                        blockGrid,
+                        created,
+                        skipped,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                await EnsureDemoDocumentTypeAsync(
+                        ComponentSchemaAliases.DemoSk07DocumentTypeKey,
+                        ComponentSchemaAliases.DemoSk07DocumentType,
+                        "UMBFY SK-07 Marketing Demo Page",
+                        "Disposable demo page for Feature Grid, CTA, and marketing Block Grid validation.",
+                        blockGrid,
+                        created,
+                        skipped,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                diagnostics.Add("demo-document-types:skipped");
+            }
 
             IReadOnlyList<string> validation = await _validator.ValidateAsync(cancellationToken).ConfigureAwait(false);
             diagnostics.AddRange(validation.Select(v => "validate:" + v));
@@ -493,7 +514,7 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 ComponentSchemaAliases.TabItem,
                 "UMBFY Tab Item",
                 "Tab panel item.",
-                "icon-tab",
+                "icon-layout-list",
                 SchemaFolderCatalog.DocSharedItemsKey,
                 [
                     Prop("label", "Label", dts.TextBox, "content", "Content", 0),
@@ -998,7 +1019,7 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 ComponentSchemaAliases.TabsContent,
                 "UMBFY Tabs",
                 "Accessible tabs section.",
-                "icon-tab",
+                "icon-layout-list",
                 SchemaFolderCatalog.DocInteractiveKey,
                 ComponentSchemaAliases.TabsSettingsKey,
                 ComponentSchemaAliases.TabsSettings,
@@ -1285,7 +1306,8 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         bool dirty = false;
         foreach (SchemaPropertyDefinition definition in properties)
         {
-            if (existing.PropertyTypeExists(definition.Alias))
+            // Legacy (schema v1–v3) fields are only kept where they already exist, never added.
+            if (definition.IsLegacy || existing.PropertyTypeExists(definition.Alias))
             {
                 continue;
             }
@@ -1345,7 +1367,8 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
 
     private void ApplyProperties(IContentType element, SchemaPropertyDefinition[] properties)
     {
-        foreach (SchemaPropertyDefinition definition in properties)
+        // New installs never get legacy free-text JSON/URL fields; upgraded sites keep theirs (still read by the renderers).
+        foreach (SchemaPropertyDefinition definition in properties.Where(p => !p.IsLegacy))
         {
             var property = new PropertyType(_shortStringHelper, definition.DataType, definition.Alias)
             {

@@ -1,0 +1,25 @@
+@* UMBFY Site Builder master layout. Copy to your site at the same path to customise. *@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@{
+    var site = await Html.UmbfySiteAsync();
+}
+<!DOCTYPE html>
+<html lang="@site.Seo.Language" dir="@(site.Render.Rtl ? "rtl" : "ltr")" data-umbfy-theme="@site.Render.ThemeScope">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    @await Html.UmbfyHeadAsync()
+    @RenderSection("head", required: false)
+</head>
+<body class="umbfy-site" data-umbfy-theme="@site.Render.ThemeScope">
+    <a class="umbfy-skip-link" href="#umbfy-main">Skip to content</a>
+    @await Html.UmbfyHeaderAsync()
+    <main id="umbfy-main" class="umbfy-main" tabindex="-1">
+        @await Html.UmbfyBreadcrumbsAsync()
+        @RenderBody()
+    </main>
+    @await Html.UmbfyFooterAsync()
+    @Html.UmbfyScripts()
+    @RenderSection("scripts", required: false)
+</body>
+</html>

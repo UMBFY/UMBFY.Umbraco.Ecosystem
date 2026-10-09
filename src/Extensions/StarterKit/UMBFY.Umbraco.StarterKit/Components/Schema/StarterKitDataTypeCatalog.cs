@@ -33,12 +33,14 @@ public static class StarterKitDataTypeCatalog
 
     public const string SingleImageName = "UMBFY - Single Image";
     public const string MultipleImagesName = "UMBFY - Multiple Images";
+    /// <summary>Reserved name; never provisioned (backgrounds use the Background editor).</summary>
     public const string BackgroundMediaName = "UMBFY - Background Media";
     public const string LogoMediaName = "UMBFY - Logo Media";
 
     public const string SingleLinkName = "UMBFY - Single Link";
     public const string ButtonGroupName = "UMBFY - Button Group";
     public const string NavigationLinkListName = "UMBFY - Navigation Link List";
+    /// <summary>Reserved name; never provisioned (social links use <see cref="SocialLinksName"/>).</summary>
     public const string SocialLinkListName = "UMBFY - Social Link List";
 
     public const string PageSectionsName = "UMBFY Starter Kit Block Grid";
@@ -130,12 +132,10 @@ public static class StarterKitDataTypeCatalog
         (ContainerWidthName, ContainerWidthKey),
         (SingleImageName, SingleImageKey),
         (MultipleImagesName, MultipleImagesKey),
-        (BackgroundMediaName, BackgroundMediaKey),
         (LogoMediaName, LogoMediaKey),
         (SingleLinkName, SingleLinkKey),
         (ButtonGroupName, ComponentSchemaAliases.ButtonGroupDataTypeKey),
         (NavigationLinkListName, NavigationLinkListKey),
-        (SocialLinkListName, SocialLinkListKey),
         (PageSectionsName, ComponentSchemaAliases.DemoBlockGridDataTypeKey),
         (ThemeSelectorName, ThemeSelectorKey),
         (ColorTokenPickerName, ColorTokenPickerKey),

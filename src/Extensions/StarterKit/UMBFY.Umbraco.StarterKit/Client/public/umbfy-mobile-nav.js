@@ -31,6 +31,14 @@
     else close();
   });
   closeBtn?.addEventListener("click", close);
+  // Clicking the dimmed backdrop (outside the panel) closes the drawer.
+  panelRoot.addEventListener("click", (e) => {
+    if (e.target === panelRoot) close();
+  });
+  // Following a link inside the drawer closes it (same-page anchors otherwise leave it open).
+  panelRoot.addEventListener("click", (e) => {
+    if (e.target instanceof Element && e.target.closest("a")) close();
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !panelRoot.hidden) {
       e.preventDefault();

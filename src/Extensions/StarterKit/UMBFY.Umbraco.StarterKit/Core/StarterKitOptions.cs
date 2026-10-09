@@ -30,8 +30,15 @@ public sealed class StarterKitOptions
     public string? AssetPublicBaseUrl { get; set; }
 
     /// <summary>
-    /// When true, provision SK-05 Element Types / Block Grid demo schema at runtime start.
-    /// Default false — validation hosts enable explicitly.
+    /// When true (default), the Starter Kit schema — data types, components, layout blocks and the
+    /// Home / Page document types — is provisioned when Umbraco starts. Provisioning is idempotent,
+    /// non-destructive and runs only on the scheduling (or single) server.
     /// </summary>
-    public bool AutoInstallComponentSchema { get; set; }
+    public bool AutoInstallComponentSchema { get; set; } = true;
+
+    /// <summary>
+    /// When true, the disposable SK-05/06/07 demo document types are also installed (validation hosts).
+    /// Default false so production sites only get the real Home / Page document types.
+    /// </summary>
+    public bool InstallDemoDocumentTypes { get; set; }
 }

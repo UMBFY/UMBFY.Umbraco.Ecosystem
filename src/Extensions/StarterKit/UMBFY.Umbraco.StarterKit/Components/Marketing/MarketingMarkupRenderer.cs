@@ -168,7 +168,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
             if (!c.AllowMultipleOpen)
             {
-                sb.Append(" name=\"umbfy-faq\"");
+                sb.Append(" name=\"umbfy-faq-").Append(E(InstanceToken(model))).Append('"');
             }
 
             sb.Append("><summary>").Append(E(item.Question)).Append("</summary>");
@@ -374,7 +374,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             return Close(sb);
         }
 
-        sb.Append("<div class=\"umbfy-video\" style=\"aspect-ratio:").Append(E(c.AspectRatio)).Append("\">");
+        sb.Append("<div class=\"umbfy-video\" style=\"aspect-ratio:").Append(SafeAspectRatio(c.AspectRatio)).Append("\">");
         sb.Append("<iframe src=\"").Append(E(c.EmbedUrl))
             .Append("\" title=\"").Append(E(c.Heading))
             .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe>");
@@ -392,13 +392,14 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         TabsContent c = model.Content;
         StringBuilder sb = OpenSection(model, "tabs", c.HeadingLevel, c.Heading, null, null);
         int active = Math.Clamp(c.DefaultActiveIndex, 0, Math.Max(0, c.Items.Count - 1));
+        string prefix = "umbfy-" + InstanceToken(model);
         sb.Append("<div class=\"umbfy-tabs\" data-umbfy-tabs>");
         sb.Append("<div role=\"tablist\" class=\"umbfy-tabs__list\">");
         for (int i = 0; i < c.Items.Count; i++)
         {
             TabItem tab = c.Items[i];
-            string tabId = $"umbfy-tab-{i}";
-            string panelId = tab.PanelId ?? $"umbfy-tab-panel-{i}";
+            string tabId = $"{prefix}-tab-{i}";
+            string panelId = tab.PanelId ?? $"{prefix}-panel-{i}";
             bool selected = i == active;
             sb.Append("<button type=\"button\" role=\"tab\" id=\"").Append(tabId)
                 .Append("\" aria-controls=\"").Append(E(panelId))
@@ -411,8 +412,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         for (int i = 0; i < c.Items.Count; i++)
         {
             TabItem tab = c.Items[i];
-            string tabId = $"umbfy-tab-{i}";
-            string panelId = tab.PanelId ?? $"umbfy-tab-panel-{i}";
+            string tabId = $"{prefix}-tab-{i}";
+            string panelId = tab.PanelId ?? $"{prefix}-panel-{i}";
             bool selected = i == active;
             sb.Append("<div role=\"tabpanel\" id=\"").Append(E(panelId))
                 .Append("\" aria-labelledby=\"").Append(tabId).Append('"');
@@ -442,20 +443,50 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         int level = Math.Clamp(headingLevel, 1, 6);
         StringBuilder sb = new();
         string rtl = model.Rtl ? " rtl" : string.Empty;
-        sb.Append("<section class=\"").Append(E(model.CssClasses)).Append(rtl)
-            .Append("\" data-umbfy-component=\"").Append(component)
-            .Append("\" data-umbfy-variant=\"").Append(E(model.VariantId))
-            .Append("\" data-umbfy-theme=\"").Append(E(model.ThemeScopeAttribute)).Append("\">");
+        sb.Append("<section class=\"").Append(E(model.CssClasses)).Append(rtl).Append('"');
+        if (!string.IsNullOrWhiteSpace(model.AnchorId))
+        {
+            sb.Append(" id=\"").Append(E(model.AnchorId)).Append('"');
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.InlineStyle))
+        {
+            sb.Append(" style=\"").Append(E(model.InlineStyle)).Append('"');
+        }
+
+        sb.Append(" data-umbfy-component=\"").Append(component)
+            .Append("\" data-umbfy-variant=\"").Append(E(model.VariantId)).Append('"');
+        if (!string.IsNullOrWhiteSpace(model.ThemeScopeAttribute))
+        {
+            sb.Append(" data-umbfy-theme=\"").Append(E(model.ThemeScopeAttribute)).Append('"');
+        }
+
+        sb.Append('>');
         sb.Append("<div class=\"umbfy-container\">");
+        bool hasIntro = !string.IsNullOrWhiteSpace(eyebrow) || !string.IsNullOrWhiteSpace(heading) || !string.IsNullOrWhiteSpace(description);
+        if (hasIntro)
+        {
+            sb.Append("<header class=\"umbfy-section-header\">");
+        }
+
         if (!string.IsNullOrWhiteSpace(eyebrow))
         {
             sb.Append("<p class=\"umbfy-eyebrow\">").Append(E(eyebrow)).Append("</p>");
         }
 
-        sb.Append('<').Append('h').Append(level).Append('>').Append(E(heading)).Append("</h").Append(level).Append('>');
+        if (!string.IsNullOrWhiteSpace(heading))
+        {
+            sb.Append("<h").Append(level).Append(" class=\"umbfy-section-heading\">").Append(E(heading)).Append("</h").Append(level).Append('>');
+        }
+
         if (!string.IsNullOrWhiteSpace(description))
         {
             sb.Append("<p class=\"umbfy-lead\">").Append(E(description)).Append("</p>");
+        }
+
+        if (hasIntro)
+        {
+            sb.Append("</header>");
         }
 
         return sb;
@@ -524,16 +555,71 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             return string.Empty;
         }
 
-        // Defensive: never allow script/iframe/object/embed.
-        string stripped = Regexes.Dangerous.Replace(html, string.Empty);
+        // Defensive: never allow script/iframe/object/embed, inline handlers, or script URLs.
+        string stripped = Regexes.DangerousBlocks.Replace(html, string.Empty);
+        stripped = Regexes.Dangerous.Replace(stripped, string.Empty);
         stripped = Regexes.OnAttr.Replace(stripped, string.Empty);
+        stripped = Regexes.ScriptUrl.Replace(stripped, "$1=\"#\"");
         return stripped;
+    }
+
+    private static string InstanceToken<T>(MarketingRenderModel<T> model)
+    {
+        string source = string.IsNullOrWhiteSpace(model.InstanceId) ? "block" : model.InstanceId!;
+        char[] buffer = new char[Math.Min(source.Length, 40)];
+        int n = 0;
+        foreach (char ch in source)
+        {
+            if (n == buffer.Length)
+            {
+                break;
+            }
+
+            if (char.IsAsciiLetterOrDigit(ch) || ch == '-')
+            {
+                buffer[n++] = char.ToLowerInvariant(ch);
+            }
+        }
+
+        return n == 0 ? "block" : new string(buffer, 0, n);
+    }
+
+    /// <summary>Accepts "16/9", "16:9", "4 / 3" or a positive decimal; anything else falls back to 16/9.</summary>
+    internal static string SafeAspectRatio(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "16/9";
+        }
+
+        string[] parts = value.Replace(':', '/').Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 2 &&
+            int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int w) &&
+            int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int h) &&
+            w is > 0 and <= 100 && h is > 0 and <= 100)
+        {
+            return w.ToString(CultureInfo.InvariantCulture) + "/" + h.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return parts.Length == 1 &&
+               decimal.TryParse(parts[0], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal ratio) &&
+               ratio is > 0.1m and < 10m
+            ? ratio.ToString("0.###", CultureInfo.InvariantCulture)
+            : "16/9";
     }
 
     private static class Regexes
     {
+        public static readonly System.Text.RegularExpressions.Regex DangerousBlocks = new(
+            @"<(script|style|iframe|object|embed)\b[^>]*>.*?</\1\s*>",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        public static readonly System.Text.RegularExpressions.Regex ScriptUrl = new(
+            @"\b(href|src|action|formaction|xlink:href)\s*=\s*(""\s*(?:javascript|vbscript|data):[^""]*""|'\s*(?:javascript|vbscript|data):[^']*'|(?:javascript|vbscript|data):[^\s>]*)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
         public static readonly System.Text.RegularExpressions.Regex Dangerous = new(
-            @"</?(script|iframe|object|embed|link|meta|form)[^>]*>",
+            @"</?(script|style|iframe|object|embed|link|meta|form|base)\b[^>]*>",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         public static readonly System.Text.RegularExpressions.Regex OnAttr = new(

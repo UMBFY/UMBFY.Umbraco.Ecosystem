@@ -2,7 +2,9 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 → SK-07 Marketing Components (`0.8.0`)
+**Phase:** SK-00 → SK-07.5 Site Builder (`0.10.0`)
+
+**Start here:** [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
 ## Product purpose
 
@@ -29,6 +31,7 @@ Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
 | Backoffice / Api | Secured theme Management API + mutation gate | **SK-03 implemented** |
 | Components | Registry, Text Section, foundation library (Header/Nav/Footer/Hero/Columns/Button Group/Social/Breadcrumbs) | **SK-05/SK-06 implemented** |
 | PageBuilder | Block Grid Element Types + site-scoped globals | **SK-05/SK-06** |
+| SiteBuilder | Published content → HTML, Home/Page types, layout blocks, site context, page controllers | **SK-07.5 implemented** |
 | AssetPipeline | CSS compile/minify/hash, immutable storage, manifests, publish, preview, CDN/cache, rollback | **SK-04 implemented** |
 | Installation | Manifest + schema ownership | Implemented |
 | Backoffice | Registration strategy | Entrypoint boundary only |
@@ -140,6 +143,7 @@ dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.T
 | SK-05 | Component Framework, Block Grid & rendering | **Implemented** |
 | SK-06 | Global components & foundation library | **Implemented** |
 | SK-07 | Content & marketing components | **Implemented** |
+| SK-07.5 | Site Builder: rendering pipeline, page types, layout blocks, site CSS, editor pickers | **Implemented** |
 | SK-08 | Corporate Starter Kit package | Planned |
 | SK-09 | Theme preview & variants | Planned |
 | SK-10 | Installation / upgrade hardening | Planned |

@@ -5,6 +5,8 @@ import {
   state,
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import "@umbraco-cms/backoffice/media";
+import type { UmbInputMediaElement } from "@umbraco-cms/backoffice/media";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import {
   SCHEMA_VERSION,
@@ -22,11 +24,11 @@ const DEFAULT: BackgroundStyleValue = {
 };
 
 const KINDS: { id: BackgroundKind; label: string }[] = [
-  { id: "inherit", label: "Inherit" },
+  { id: "inherit", label: "Default (from theme)" },
   { id: "transparent", label: "Transparent" },
-  { id: "semantic", label: "Semantic token" },
-  { id: "custom", label: "Custom color" },
-  { id: "media", label: "Media" },
+  { id: "semantic", label: "Theme colour" },
+  { id: "custom", label: "Custom colour" },
+  { id: "media", label: "Image" },
 ];
 
 const SURFACE_TOKENS = COLOR_TOKEN_CATALOG.filter(
@@ -83,8 +85,8 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
         <div class="sk-header">
           <span class="sk-label">Background</span>
           <span class="sk-help"
-            >Configure a section background: inherit, transparent, semantic,
-            custom, or media.</span
+            >Choose what sits behind this section: a theme colour (recommended),
+            a custom colour, or an image.</span
           >
         </div>
 
@@ -153,21 +155,21 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
         ${kind === "media"
           ? html`
               <div class="sk-field">
-                <label for="sk-bg-media">Media key (GUID)</label>
-                <input
-                  id="sk-bg-media"
-                  class="sk-input"
-                  type="text"
-                  placeholder="00000000-0000-0000-0000-000000000000"
-                  .value=${this._value.mediaKey ?? ""}
-                  @change=${(e: Event) =>
+                <span class="sk-label">Background image</span>
+                <umb-input-media
+                  max="1"
+                  .selection=${this._value.mediaKey ? [this._value.mediaKey] : []}
+                  @change=${(e: Event) => {
+                    const selection = (e.target as UmbInputMediaElement).selection ?? [];
                     this.#commit({
                       ...this._value,
                       mode: "preset",
                       kind: "media",
-                      mediaKey: (e.target as HTMLInputElement).value || undefined,
-                    })}
-                />
+                      mediaKey: selection[0] || undefined,
+                    });
+                  }}
+                ></umb-input-media>
+                <span class="sk-help">Pick an image from the media library. Large photos work best; text sits on top.</span>
               </div>
               <div class="sk-field">
                 <label for="sk-bg-fit">Fit</label>

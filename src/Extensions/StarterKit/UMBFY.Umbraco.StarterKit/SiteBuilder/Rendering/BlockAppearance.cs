@@ -1,0 +1,436 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using UMBFY.Umbraco.StarterKit.AssetPipeline;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using Umbraco.Cms.Core.Models.PublishedContent;
+
+namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+
+/// <summary>
+/// Render-ready, theme-agnostic appearance for one block. Everything is expressed as UMBFY utility
+/// classes or <c>var(--umbfy-*)</c> token references, so any theme (and any future theme) styles
+/// the block without component-specific CSS.
+/// </summary>
+public sealed record BlockAppearance(
+    string VariantId,
+    IReadOnlyList<string> Classes,
+    string? InlineStyle,
+    string? AnchorId,
+    bool Hidden)
+{
+    public string ClassAttribute => string.Join(' ', Classes);
+
+    public static BlockAppearance Default(string variantId) => new(variantId, [], null, null, false);
+}
+
+/// <summary>
+/// Maps a block's settings element (written with the UMBFY appearance editors) to
+/// <see cref="BlockAppearance"/>. Unknown, legacy, or unsafe values are ignored rather than rendered.
+/// </summary>
+public interface IBlockAppearanceMapper
+{
+    BlockAppearance Map(IComponentDescriptor? component, IPublishedElement? settings);
+
+    /// <summary>Resolves a stored variant value (including legacy values) to a supported variant id.</summary>
+    string ResolveVariant(IComponentDescriptor? component, string? stored);
+}
+
+public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
+{
+    /// <summary>Legacy variant values written by schema v4 dropdowns, mapped to registry ids.</summary>
+    private static readonly IReadOnlyDictionary<string, string> LegacyVariantAliases =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["split"] = "split-left",
+            ["mediaBackground"] = "background",
+            ["media-background"] = "background",
+            ["fullBleed"] = "full-background",
+        };
+
+    private static readonly HashSet<string> SpacingPresets = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "none", "compact", "comfortable", "spacious", "extra-spacious",
+    };
+
+    private static readonly HashSet<string> ContainerWidths = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "narrow", "default", "standard", "wide", "extra-wide", "full",
+    };
+
+    private static readonly HashSet<string> Alignments = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "start", "center", "end",
+    };
+
+    private static readonly string[] Breakpoints = ["mobile", "tablet", "desktop"];
+
+    private readonly IUmbfyMediaResolver _media;
+    private readonly IComponentVariantResolver _variants;
+
+    public BlockAppearanceMapper(IUmbfyMediaResolver media, IComponentVariantResolver variants)
+    {
+        _media = media;
+        _variants = variants;
+    }
+
+    public string ResolveVariant(IComponentDescriptor? component, string? stored)
+    {
+        if (component is null)
+        {
+            return string.IsNullOrWhiteSpace(stored) ? "default" : SafeToken(stored);
+        }
+
+        string? candidate = stored?.Trim();
+        if (!string.IsNullOrEmpty(candidate))
+        {
+            // Accept the id, the display name, or a legacy alias.
+            ComponentVariant? byName = component.SupportedVariants.FirstOrDefault(v =>
+                string.Equals(v.Name, candidate, StringComparison.OrdinalIgnoreCase));
+            if (byName is not null)
+            {
+                return byName.Id;
+            }
+
+            if (LegacyVariantAliases.TryGetValue(candidate, out string? mapped))
+            {
+                candidate = mapped;
+            }
+        }
+
+        return _variants.Resolve(component, candidate).Id;
+    }
+
+    public BlockAppearance Map(IComponentDescriptor? component, IPublishedElement? settings)
+    {
+        string variant = ResolveVariant(component, PublishedValues.Text(settings, "variant"));
+        if (settings is null)
+        {
+            return BlockAppearance.Default(variant);
+        }
+
+        List<string> classes = [];
+        StringBuilder style = new();
+
+        string? backgroundToken = ApplyBackground(settings, classes, style);
+        if (!ApplyTextColor(settings, style) && IsDarkSurface(backgroundToken))
+        {
+            // Editor picked a dark/brand background and left text on "inherit": keep it readable.
+            AppendStyle(style, "color", "var(--umbfy-color-text-inverse)");
+            classes.Add("umbfy-on-dark");
+        }
+        ApplySpacing(settings, "spacing", "umbfy-pad-", classes, style);
+        ApplySpacing(settings, "gap", "umbfy-gap-", classes, style: null);
+        ApplyLayout(settings, classes);
+        ApplyTypography(settings, classes);
+        ApplyResponsive(settings, classes);
+
+        string? containerWidth = PublishedValues.Text(settings, "mediaWidth");
+        if (containerWidth is not null && ContainerWidths.Contains(containerWidth))
+        {
+            classes.Add("umbfy-media-width-" + containerWidth.ToLowerInvariant());
+        }
+
+        if (PublishedValues.Bool(settings, "equalHeight"))
+        {
+            classes.Add("umbfy-equal-height");
+        }
+
+        string? anchor = SanitizeAnchor(PublishedValues.Text(settings, SiteBuilderAliases.AnchorId));
+        bool hidden = PublishedValues.Bool(settings, SiteBuilderAliases.HideBlock);
+
+        return new BlockAppearance(
+            variant,
+            classes.Distinct(StringComparer.Ordinal).ToArray(),
+            style.Length == 0 ? null : style.ToString(),
+            anchor,
+            hidden);
+    }
+
+    /// <summary>Background tokens that need light text in every UMBFY theme.</summary>
+    private static readonly HashSet<string> DarkSurfaceTokens = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "color.surface.inverse", "color.primary", "color.primary-hover", "color.primary-active",
+        "color.secondary", "color.secondary-hover", "color.accent", "color.accent-hover",
+        "color.button.primary.bg", "color.button.primary.hover", "color.foreground", "color.text.primary",
+        "color.status.success", "color.status.error", "color.status.info", "color.status.warning",
+    };
+
+    internal static bool IsDarkSurface(string? tokenId) => tokenId is not null && DarkSurfaceTokens.Contains(tokenId);
+
+    /// <summary>Applies the background and returns the semantic token id used (if any).</summary>
+    private string? ApplyBackground(IPublishedElement settings, List<string> classes, StringBuilder style)
+    {
+        BackgroundStyleValue? background = PublishedValues.Json<BackgroundStyleValue>(settings, "background");
+        string? kind = background?.Kind?.ToLowerInvariant();
+
+        if (background is not null && kind == BackgroundStyleValue.KindSemantic && TokenVar(background.ColorTokenId) is { } semantic)
+        {
+            AppendStyle(style, "background-color", semantic);
+            classes.Add("umbfy-has-bg");
+            return background.ColorTokenId!.Trim();
+        }
+        else if (background is not null && kind == BackgroundStyleValue.KindCustom &&
+                 CssValueValidation.IsColor(background.CustomColor) &&
+                 !CssValueValidation.ContainsUnsafeCss(background.CustomColor))
+        {
+            AppendStyle(style, "background-color", background.CustomColor!.Trim());
+            classes.Add("umbfy-has-bg");
+        }
+        else if (background is not null && kind == BackgroundStyleValue.KindMedia && background.MediaKey is Guid key)
+        {
+            string? url = _media.UrlForKey(key);
+            if (SafeUrl(url) is { } safe)
+            {
+                AppendStyle(style, "background-image", "url('" + safe + "')");
+                classes.Add("umbfy-has-bg");
+                classes.Add("umbfy-has-bg-image");
+                if (background.Fit is "contain" or "cover")
+                {
+                    AppendStyle(style, "background-size", background.Fit);
+                }
+
+                if (TokenVar(background.OverlayTokenId) is { } overlay)
+                {
+                    AppendStyle(style, "--umbfy-overlay-color", overlay);
+                }
+
+                if (background.OverlayOpacity is double opacity && opacity > 0)
+                {
+                    double clamped = Math.Clamp(opacity, 0, 0.95);
+                    AppendStyle(style, "--umbfy-overlay-opacity", clamped.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+                    classes.Add("umbfy-has-overlay");
+                }
+            }
+        }
+        else if (background is not null && kind == BackgroundStyleValue.KindTransparent)
+        {
+            AppendStyle(style, "background", "transparent");
+        }
+        else if (TokenVar(PublishedValues.Text(settings, "backgroundToken")) is { } legacy)
+        {
+            // Legacy schema v1-v3 free-text token field.
+            AppendStyle(style, "background-color", legacy);
+            classes.Add("umbfy-has-bg");
+            return PublishedValues.Text(settings, "backgroundToken");
+        }
+
+        return null;
+    }
+
+    private static bool ApplyTextColor(IPublishedElement settings, StringBuilder style)
+    {
+        TokenStyleValue? text = PublishedValues.Json<TokenStyleValue>(settings, "textToken");
+        string? token = text?.Mode == StyleValueMode.Preset ? text.TokenId : null;
+        token ??= text is null ? PublishedValues.Text(settings, "textToken") : null;
+        if (TokenVar(token) is not { } color)
+        {
+            return false;
+        }
+
+        AppendStyle(style, "color", color);
+        AppendStyle(style, "--umbfy-color-text-primary", color);
+        AppendStyle(style, "--umbfy-color-text-secondary", color);
+        return true;
+    }
+
+    private static void ApplySpacing(
+        IPublishedElement settings,
+        string alias,
+        string classPrefix,
+        List<string> classes,
+        StringBuilder? style)
+    {
+        SpacingStyleValue? spacing = PublishedValues.Json<SpacingStyleValue>(settings, alias);
+        if (spacing is null || spacing.Mode == StyleValueMode.Inherit)
+        {
+            return;
+        }
+
+        if (spacing.Mode == StyleValueMode.Preset && spacing.Preset is { } preset && SpacingPresets.Contains(preset))
+        {
+            classes.Add(classPrefix + preset.ToLowerInvariant());
+            return;
+        }
+
+        if (style is not null && spacing.Mode == StyleValueMode.Custom && spacing.CustomBox is { } box)
+        {
+            AppendSpacing(style, "padding-top", box.Top);
+            AppendSpacing(style, "padding-bottom", box.Bottom);
+            AppendSpacing(style, "padding-left", box.Left);
+            AppendSpacing(style, "padding-right", box.Right);
+        }
+    }
+
+    private static void ApplyLayout(IPublishedElement settings, List<string> classes)
+    {
+        // "alignment" holds a Layout value on most settings elements; fall back to a plain dropdown value.
+        LayoutStyleValue? layout = PublishedValues.Json<LayoutStyleValue>(settings, "alignment")
+            ?? PublishedValues.Json<LayoutStyleValue>(settings, "layout");
+        if (layout is not null && layout.Mode != StyleValueMode.Inherit)
+        {
+            if (layout.ContainerWidth is { } width && ContainerWidths.Contains(width))
+            {
+                classes.Add("umbfy-width-" + width.ToLowerInvariant());
+            }
+
+            if (layout.TextAlignment is { } textAlign && Alignments.Contains(textAlign))
+            {
+                classes.Add("umbfy-text-" + textAlign.ToLowerInvariant());
+            }
+
+            if (layout.ContentAlignment is { } contentAlign && Alignments.Contains(contentAlign))
+            {
+                classes.Add("umbfy-justify-" + contentAlign.ToLowerInvariant());
+            }
+
+            if (layout.MediaPosition is "start" or "end")
+            {
+                classes.Add("umbfy-media-" + layout.MediaPosition);
+            }
+
+            return;
+        }
+
+        string? plain = PublishedValues.Text(settings, "alignment");
+        if (plain is not null && Alignments.Contains(plain))
+        {
+            classes.Add("umbfy-text-" + plain.ToLowerInvariant());
+        }
+    }
+
+    private static void ApplyTypography(IPublishedElement settings, List<string> classes)
+    {
+        TypographyStyleValue? typography = PublishedValues.Json<TypographyStyleValue>(settings, "typography");
+        if (typography is null || typography.Mode == StyleValueMode.Inherit)
+        {
+            return;
+        }
+
+        if (typography.RoleId is { } role && role.StartsWith("type.", StringComparison.Ordinal) && TokenIdPattern().IsMatch(role))
+        {
+            classes.Add("umbfy-type-" + role["type.".Length..]);
+        }
+
+        if (typography.Alignment is { } align && Alignments.Contains(align))
+        {
+            classes.Add("umbfy-text-" + align.ToLowerInvariant());
+        }
+    }
+
+    private static void ApplyResponsive(IPublishedElement settings, List<string> classes)
+    {
+        ResponsiveStyleValue? responsive = PublishedValues.Json<ResponsiveStyleValue>(settings, "responsive");
+        if (responsive?.Responsive is null)
+        {
+            return;
+        }
+
+        foreach (string breakpoint in Breakpoints)
+        {
+            if (responsive.Responsive.TryGetValue(breakpoint, out IReadOnlyDictionary<string, string>? values) &&
+                values.TryGetValue("visibility", out string? visibility) &&
+                string.Equals(visibility, "hidden", StringComparison.OrdinalIgnoreCase))
+            {
+                classes.Add("umbfy-hide-" + breakpoint);
+            }
+
+            if (values is not null &&
+                values.TryGetValue("padding", out string? padding) &&
+                SpacingPresets.Contains(padding ?? string.Empty))
+            {
+                classes.Add("umbfy-" + breakpoint + "-pad-" + padding!.ToLowerInvariant());
+            }
+        }
+    }
+
+    /// <summary>Converts a design-token id (e.g. <c>color.surface.inverse</c>) to a CSS var reference.</summary>
+    internal static string? TokenVar(string? tokenId)
+    {
+        if (string.IsNullOrWhiteSpace(tokenId))
+        {
+            return null;
+        }
+
+        string trimmed = tokenId.Trim();
+        if (trimmed.StartsWith("var(", StringComparison.Ordinal))
+        {
+            string? referenced = CssValueValidation.TryGetTokenReferenceId(trimmed);
+            return referenced is null ? null : TokenVar(referenced);
+        }
+
+        return TokenIdPattern().IsMatch(trimmed)
+            ? "var(--" + CssVariableGenerator.ToCssName(trimmed) + ")"
+            : null;
+    }
+
+    private static void AppendSpacing(StringBuilder style, string property, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        string? css = TokenVar(value) ?? (CssValueValidation.IsCssLength(value) && !CssValueValidation.ContainsUnsafeCss(value) ? value.Trim() : null);
+        if (css is not null)
+        {
+            AppendStyle(style, property, css);
+        }
+    }
+
+    private static void AppendStyle(StringBuilder style, string property, string value) =>
+        style.Append(property).Append(':').Append(value).Append(';');
+
+    internal static string? SafeUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        string trimmed = url.Trim();
+        if (trimmed.IndexOfAny(['\'', '"', '(', ')', '\\', '<', '>', ';', '\n', '\r']) >= 0)
+        {
+            return null;
+        }
+
+        if (trimmed.StartsWith('/') && !trimmed.StartsWith("//", StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri) && uri.Scheme is "https" or "http"
+            ? uri.AbsoluteUri
+            : null;
+    }
+
+    internal static string? SanitizeAnchor(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string cleaned = AnchorStrip().Replace(value.Trim().TrimStart('#').Replace(' ', '-'), string.Empty).ToLowerInvariant();
+        if (cleaned.Length == 0)
+        {
+            return null;
+        }
+
+        return char.IsAsciiLetter(cleaned[0]) ? cleaned : "s-" + cleaned;
+    }
+
+    private static string SafeToken(string value)
+    {
+        string cleaned = AnchorStrip().Replace(value.Trim(), string.Empty).ToLowerInvariant();
+        return cleaned.Length == 0 ? "default" : cleaned;
+    }
+
+    [GeneratedRegex("^[a-z][a-z0-9-]*(\\.[a-z0-9-]+){1,4}$", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenIdPattern();
+
+    [GeneratedRegex("[^A-Za-z0-9_-]", RegexOptions.CultureInvariant)]
+    private static partial Regex AnchorStrip();
+}

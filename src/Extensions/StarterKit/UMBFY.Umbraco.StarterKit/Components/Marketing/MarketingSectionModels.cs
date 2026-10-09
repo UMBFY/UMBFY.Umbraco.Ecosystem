@@ -120,4 +120,7 @@ public sealed record MarketingRenderModel<TContent>(
     string ThemeScopeAttribute,
     string CssClasses,
     string? StylesheetUrl = null,
-    bool Rtl = false);
+    bool Rtl = false,
+    string? InlineStyle = null,
+    string? AnchorId = null,
+    string? InstanceId = null);
