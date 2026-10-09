@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 Foundation + SK-00.1 Clean baseline (this branch)
+**Phase:** SK-00 Foundation + SK-00.1 Clean baseline + SK-01 Design System
 
 ## Product purpose
 
@@ -23,12 +23,12 @@ Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
 | Module | Role | SK-00 status |
 | --- | --- | --- |
 | Core | Options, schema versions, DI identity | Implemented |
-| DesignSystem | Tokens, validation, serialization | Implemented |
-| ThemeEngine | Registry, resolver, neutral theme | Implemented (inheritance/preview/rollback: contracts only) |
+| DesignSystem | Semantic tokens, presets, appearance resolution, validation, serialization | **SK-01 implemented** |
+| ThemeEngine | Registry, resolver, neutral theme | Implemented (inheritance/preview/rollback: SK-02) |
 | Components | Registry + text-section demo | Implemented |
 | PageBuilder | Composition / Block Grid boundaries | Contracts only |
 | PropertyEditors | Editor contracts / settings schemas | Contracts only |
-| AssetPipeline | CSS generation + storage abstractions | Minimal CSS variable generator |
+| AssetPipeline | CSS custom-property generation + storage abstractions | **SK-01 generator**; publish/CDN = SK-04 |
 | Installation | Manifest + schema ownership | Implemented |
 | Backoffice | Registration strategy | Entrypoint boundary only |
 | StarterKits | Corporate/Pro/Enterprise package ids | Contracts / ids only |
@@ -77,12 +77,14 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 
 ## Design token model
 
-- Schema: `umbfy.starterkit.design-tokens/1`
+- Schema: `umbfy.starterkit.design-tokens/1` (SK-01 additive; SK-00 JSON remains valid)
 - Stable ids in `DesignTokenIds`
-- Neutral defaults in `DesignTokens.CreateNeutralDefaults()`
-- Validation via `DesignTokenValidator`
+- Neutral light/dark via `DesignPresets` / `DesignTokens.CreateNeutralDefaults()`
+- Validation via `DesignTokenValidator` (hex/rgba, clamp typography, shadows, breakpoints)
+- Appearance merge via `AppearanceResolver`
 - Deterministic JSON via `DesignTokenSerializer`
-- Extension tokens allowed if they do not collide with built-in ids
+- CSS via `ICssGenerator.GenerateFromDesignTokens`
+- Docs: [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md), [TOKENS.md](./TOKENS.md), [TYPOGRAPHY.md](./TYPOGRAPHY.md), [RESPONSIVE.md](./RESPONSIVE.md), [STYLING-INHERITANCE.md](./STYLING-INHERITANCE.md), [CSS-GENERATION.md](./CSS-GENERATION.md)
 
 ## Theme contract
 
@@ -129,7 +131,7 @@ dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.T
 | --- | --- | --- |
 | SK-00 | Foundation, architecture, project setup | **Implemented** |
 | SK-00.1 | Clean Umbraco baseline & isolated validation | **Implemented** |
-| SK-01 | Design System Foundation | Planned |
+| SK-01 | Design System Foundation | **Implemented** |
 | SK-02 | Theme Engine expansion | Planned |
 | SK-03 | Component catalog foundation | Planned |
 | SK-04 | Page Builder / Block Grid | Planned |

@@ -1,11 +1,15 @@
+using UMBFY.Umbraco.StarterKit.DesignSystem;
+
 namespace UMBFY.Umbraco.StarterKit.AssetPipeline;
 
 /// <summary>
-/// CSS generation boundary for later design-token compiler phases.
+/// CSS generation boundary for design-token compilation (publishing/CDN belongs to SK-04).
 /// </summary>
 public interface ICssGenerator
 {
     string GenerateCssVariables(IReadOnlyDictionary<string, string> tokens);
+
+    string GenerateFromDesignTokens(DesignTokens tokens);
 }
 
 /// <summary>

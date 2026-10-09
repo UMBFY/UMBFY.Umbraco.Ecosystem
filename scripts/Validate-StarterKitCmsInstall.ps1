@@ -213,6 +213,14 @@ function Invoke-ScenarioValidation {
             if ($sk.textSectionComponentId -ne $installedFixture.textSectionComponentId) {
                 throw "Text section component missing: $($sk | ConvertTo-Json -Compress)"
             }
+            if ($null -ne $sk.designSystem) {
+                if ($sk.designSystem.lightValid -ne $true -or $sk.designSystem.darkValid -ne $true) {
+                    throw "Design System presets failed validation: $($sk.designSystem | ConvertTo-Json -Compress)"
+                }
+                if ($sk.designSystem.cssContainsPrimary -ne $true) {
+                    throw "CSS generation missing --umbfy-color-primary"
+                }
+            }
 
             # Static web assets / manifests from build output
             $hostScratch = [string]$hostInfo.Meta.hostScratch

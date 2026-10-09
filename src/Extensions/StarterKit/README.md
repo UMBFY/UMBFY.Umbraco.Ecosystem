@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine contracts, component registry, and package installation boundaries.
 
-**Status:** SK-00 foundation + SK-00.1 clean baseline validation (not yet published to NuGet.org)
+**Status:** SK-00 / SK-00.1 / SK-01 design system (not yet published to NuGet.org)
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -21,19 +21,24 @@ dotnet add package UMBFY.Umbraco.StarterKit
 
 Consumers do not need Node.js. The package ships compiled App_Plugins assets.
 
-## What SK-00 includes
+## What is included (through SK-01)
 
-- Design token models with validation and deterministic JSON serialization
+- Semantic design tokens (color, typography, spacing, containers, responsive, radius, shadow, motion)
+- Neutral light/dark + spacing presets with validation and deterministic JSON serialization
+- Appearance resolution (component / section / responsive precedence)
+- Namespaced CSS custom-property generation (`--umbfy-*`)
 - Theme registry / resolver with a neutral test theme
 - Component registry with a minimal text-section demonstration component
 - Umbraco composer DI registration and backoffice package entrypoint boundary
 - Installation manifest / schema ownership contracts
+- Clean Umbraco 17/18 CMS validation hosts
 
-## What SK-00 does not include
+## What is not included yet
 
 - Official UMBFY company website
 - Corporate / Pro / Enterprise starter kit packages
-- Full component catalog, Design Studio UI, CSS compiler, or theme preview
+- Full component catalog, Design Studio UI, or theme inheritance persistence (SK-02+)
+- Asset CDN publishing (SK-04)
 - NuGet.org publishing
 
 ## Configuration
