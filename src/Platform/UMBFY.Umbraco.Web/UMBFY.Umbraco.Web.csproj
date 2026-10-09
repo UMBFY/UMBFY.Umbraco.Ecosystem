@@ -15,7 +15,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Clean" />
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />
     <!--
@@ -57,22 +56,4 @@
     <InternalsVisibleTo Include="UMBFY.Umbraco.Architecture.Tests" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.Integration.Tests" />
   </ItemGroup>
-
-  <!--
-    Clean starter kit may copy Views/home.cshtml (lowercase) beside tracked Views/Home.cshtml.
-    On case-sensitive filesystems the SDK then reports NETSDK1022 duplicate Content items.
-  -->
-  <ItemGroup>
-    <Content Remove="Views/home.cshtml" />
-    <None Remove="Views/home.cshtml" />
-    <Content Remove="Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
-    <None Remove="Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
-  </ItemGroup>
-
-  <Target Name="RemoveCleanCaseConflictingViews" BeforeTargets="PrepareForBuild">
-    <ItemGroup>
-      <_CleanConflictViews Include="Views/home.cshtml;Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
-    </ItemGroup>
-    <Delete Files="@(_CleanConflictViews)" TreatErrorsAsWarnings="true" />
-  </Target>
 </Project>

@@ -1,0 +1,17 @@
+{
+  "packageId": "UMBFY.Umbraco.StarterKit",
+  "defaultThemeId": "umbfy.theme.neutral",
+  "textSectionComponentId": "umbfy.component.text-section",
+  "staticAssetsPath": "/App_Plugins/UMBFY.StarterKit/",
+  "requiredStaticAssets": [
+    "App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js",
+    "App_Plugins/UMBFY.StarterKit/umbraco-package.json"
+  ],
+  "cleanStarterKitDetected": false,
+  "pendingCorporateChecks": [
+    "Corporate document types provisioned",
+    "Corporate page templates provisioned",
+    "Demo content tree created",
+    "Block Grid compositions installed"
+  ]
+}

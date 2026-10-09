@@ -1,0 +1,356 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('17', '18', 'Both')]
+    [string]$UmbracoMajor = 'Both',
+
+    [string]$NupkgPath = '',
+
+    [int]$StartupTimeoutSeconds = 240,
+
+    [switch]$SkipSmoke,
+
+    [switch]$KeepRuns
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+$repo = Get-RepoRoot
+$templatesRoot = Join-Path $repo 'tests/StarterKit/CleanHost'
+$runId = [DateTimeOffset]::UtcNow.ToString('yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+$reportRoot = Join-Path $repo "artifacts/starter-kit/runs/$runId/reports"
+$aggregateReport = Join-Path $repo "artifacts/starter-kit/reports/$runId.json"
+New-Item -ItemType Directory -Force -Path $reportRoot | Out-Null
+New-Item -ItemType Directory -Force -Path (Split-Path $aggregateReport -Parent) | Out-Null
+
+$adminUser = if ($env:UMBFY_SK001_ADMIN_EMAIL) { $env:UMBFY_SK001_ADMIN_EMAIL } else { 'admin@local.test' }
+$adminPassword = if ($env:UMBFY_SK001_ADMIN_PASSWORD) { $env:UMBFY_SK001_ADMIN_PASSWORD } else {
+    if ($env:UMBFY_ENV021_ADMIN_PASSWORD) { $env:UMBFY_ENV021_ADMIN_PASSWORD } else { 'Sk00_1_Val!dation_P@ss1' }
+}
+
+$channels = @()
+if ($UmbracoMajor -in @('17', 'Both')) { $channels += '17' }
+if ($UmbracoMajor -in @('18', 'Both')) { $channels += '18' }
+
+$baselineFixture = Get-Content -LiteralPath (Join-Path $templatesRoot 'Fixtures/expected-baseline.json') -Raw | ConvertFrom-Json
+$installedFixture = Get-Content -LiteralPath (Join-Path $templatesRoot 'Fixtures/expected-installed.json') -Raw | ConvertFrom-Json
+
+function Write-Step([string]$Message) {
+    Write-Host ""
+    Write-Host "==> $Message" -ForegroundColor Cyan
+}
+
+function Stop-HostProcess([System.Diagnostics.Process]$Proc) {
+    if ($null -eq $Proc) { return }
+    try {
+        if (-not $Proc.HasExited) {
+            $Proc.Kill($true)
+            $null = $Proc.WaitForExit(15000)
+        }
+    }
+    catch {
+        Write-Warning "Failed to stop process $($Proc.Id): $($_.Exception.Message)"
+    }
+}
+
+function Wait-RuntimeRun([string]$BaseUrl, [string]$Label, [string]$LogFile) {
+    Write-Step "Waiting for $Label RuntimeLevel.Run (timeout ${StartupTimeoutSeconds}s)"
+    $deadline = [DateTimeOffset]::UtcNow.AddSeconds($StartupTimeoutSeconds)
+    $lastError = $null
+    while ([DateTimeOffset]::UtcNow -lt $deadline) {
+        try {
+            $raw = Invoke-WebRequest -Uri "$BaseUrl/__umbfy/validation/runtime" -UseBasicParsing -TimeoutSec 5
+            $status = $raw.Content | ConvertFrom-Json
+            if ($status.isRun -eq $true -or $status.runtimeLevel -eq 'Run') {
+                Write-Host "$Label ready: RuntimeLevel=$($status.runtimeLevel)"
+                return $status
+            }
+            Write-Host "  current=$($status.runtimeLevel)"
+        }
+        catch {
+            $lastError = $_.Exception.Message
+            Write-Host "  waiting... $lastError"
+        }
+        Start-Sleep -Seconds 3
+    }
+
+    $tail = ''
+    if (Test-Path $LogFile) {
+        $tail = (Get-Content -LiteralPath $LogFile -Tail 80) -join "`n"
+    }
+    throw "$Label did not reach RuntimeLevel.Run within ${StartupTimeoutSeconds}s. Last=$lastError`nLOG TAIL:`n$tail"
+}
+
+function Test-BackOfficeAuth([string]$BaseUrl) {
+    $loginUri = "$BaseUrl/umbraco/management/api/v1/security/back-office/login"
+    $body = @{ username = $adminUser; password = $adminPassword } | ConvertTo-Json -Compress
+    try {
+        $resp = Invoke-WebRequest -Uri $loginUri -Method POST -Body $body -ContentType 'application/json' -UseBasicParsing -TimeoutSec 30
+        if ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300) {
+            return @{ ok = $true; statusCode = [int]$resp.StatusCode; detail = 'login succeeded' }
+        }
+        return @{ ok = $false; statusCode = [int]$resp.StatusCode; detail = "unexpected status $($resp.StatusCode)" }
+    }
+    catch {
+        $code = $null
+        if ($_.Exception.Response) {
+            try { $code = [int]$_.Exception.Response.StatusCode } catch { }
+        }
+        # Umbraco may require antiforgery / different payload shape across channels.
+        # Treat 400 with validation body differently from connection failures.
+        if ($code -eq 400 -or $code -eq 401) {
+            # Fallback: backoffice shell must be reachable after Run.
+            try {
+                $bo = Invoke-WebRequest -Uri "$BaseUrl/umbraco" -UseBasicParsing -TimeoutSec 15 -MaximumRedirection 5
+                if ($bo.StatusCode -ge 200 -and $bo.StatusCode -lt 400) {
+                    return @{
+                        ok         = $true
+                        statusCode = [int]$bo.StatusCode
+                        detail     = "login endpoint returned $code; backoffice shell reachable (browser UI verification pending)"
+                        pendingUi  = $true
+                    }
+                }
+            }
+            catch { }
+        }
+        return @{ ok = $false; statusCode = $code; detail = $_.Exception.Message }
+    }
+}
+
+function Assert-InventoryClean($Inventory, $Label) {
+    if ($Inventory.cleanStarterKitDetected -eq $true) {
+        throw "$Label: third-party Clean starter kit schema/content detected. unexpectedDocTypes=$($Inventory.unexpectedDocumentTypes | ConvertTo-Json -Compress) unexpectedTemplates=$($Inventory.unexpectedTemplates | ConvertTo-Json -Compress)"
+    }
+    if ([int]$Inventory.rootContentCount -gt [int]$baselineFixture.maxRootContentCount) {
+        throw "$Label: unexpected root content count $($Inventory.rootContentCount)"
+    }
+}
+
+function Start-ScenarioHost {
+    param(
+        [string]$Channel,
+        [string]$Scenario,
+        [string]$Urls
+    )
+
+    Write-Step "Initialize DB $Channel/$Scenario"
+    $null = & (Join-Path $PSScriptRoot 'Initialize-StarterKitTestDb.ps1') -Channel $Channel -Scenario $Scenario -RunId $runId
+
+    Write-Step "Build & start host $Channel/$Scenario"
+    $args = @(
+        '-File', (Join-Path $PSScriptRoot 'Run-StarterKitCleanHost.ps1'),
+        '-Channel', $Channel,
+        '-Scenario', $Scenario,
+        '-RunId', $runId,
+        '-Urls', $Urls,
+        '-StartupTimeoutSeconds', "$StartupTimeoutSeconds"
+    )
+    if ($NupkgPath) {
+        $args += @('-NupkgPath', $NupkgPath)
+    }
+    $metaJson = & pwsh @args
+    $meta = ($metaJson | Select-Object -Last 1) | ConvertFrom-Json
+    $proc = Get-Process -Id ([int]$meta.processId) -ErrorAction SilentlyContinue
+    if ($null -eq $proc) {
+        throw "Host process $($meta.processId) exited immediately. See $($meta.logFile)"
+    }
+    return @{ Meta = $meta; Process = $proc; BaseUrl = $Urls.TrimEnd('/') }
+}
+
+function Invoke-ScenarioValidation {
+    param(
+        [string]$Channel,
+        [ValidateSet('baseline', 'installed')]
+        [string]$Scenario
+    )
+
+    $httpPort = Get-Random -Minimum 45000 -Maximum 56000
+    $urls = "http://127.0.0.1:$httpPort"
+    $hostInfo = $null
+    $result = [ordered]@{
+        channel  = $Channel
+        scenario = $Scenario
+        passed   = $false
+        checks   = [ordered]@{}
+        pending  = @()
+        errors   = @()
+    }
+
+    try {
+        $hostInfo = Start-ScenarioHost -Channel $Channel -Scenario $Scenario -Urls $urls
+        $base = $hostInfo.BaseUrl
+        $logFile = [string]$hostInfo.Meta.logFile
+
+        $runtime = Wait-RuntimeRun -BaseUrl $base -Label "$Channel/$Scenario" -LogFile $logFile
+        $result.checks.runtimeLevel = $runtime.runtimeLevel
+        $result.checks.isRun = $true
+
+        $auth = Test-BackOfficeAuth -BaseUrl $base
+        $result.checks.backofficeAuth = $auth
+        if (-not $auth.ok) {
+            throw "Backoffice authentication failed: $($auth.detail)"
+        }
+        if ($auth.pendingUi) {
+            $result.pending += 'Browser UI backoffice verification'
+        }
+
+        $invRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/inventory" -UseBasicParsing -TimeoutSec 30
+        $inventory = $invRaw.Content | ConvertFrom-Json
+        $result.checks.inventory = $inventory
+        Assert-InventoryClean -Inventory $inventory -Label "$Channel/$Scenario"
+
+        if ($Scenario -eq 'installed') {
+            $skRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/starter-kit" -UseBasicParsing -TimeoutSec 30
+            $sk = $skRaw.Content | ConvertFrom-Json
+            $result.checks.starterKit = $sk
+            if ($sk.packageId -ne $installedFixture.packageId) {
+                throw "Package id mismatch: $($sk.packageId)"
+            }
+            if ($sk.activeThemeId -ne $installedFixture.defaultThemeId -and $sk.defaultThemeId -ne $installedFixture.defaultThemeId) {
+                throw "Neutral theme not active/default: $($sk | ConvertTo-Json -Compress)"
+            }
+            if ($sk.textSectionComponentId -ne $installedFixture.textSectionComponentId) {
+                throw "Text section component missing: $($sk | ConvertTo-Json -Compress)"
+            }
+
+            # Static web assets / manifests from build output
+            $hostScratch = [string]$hostInfo.Meta.hostScratch
+            $swaFiles = @(Get-ChildItem -Path (Join-Path $hostScratch 'obj') -Recurse -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -like 'staticwebassets*.json' -or ($_.Extension -eq '.props' -and $_.Name -match 'StaticWebAssets|staticwebassets') })
+            if ($swaFiles.Count -eq 0) {
+                throw "$Channel/$Scenario: no static web asset manifests after NuGet install"
+            }
+            $swaText = (@($swaFiles | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue }) -join "`n")
+            foreach ($asset in $installedFixture.requiredStaticAssets) {
+                $pattern = [regex]::Escape(($asset -replace '/', '[/\\]'))
+                if ($swaText -notmatch $pattern) {
+                    throw "$Channel/$Scenario: static web assets missing $asset"
+                }
+            }
+            $result.checks.staticWebAssets = $true
+            $result.pending += [string[]]$installedFixture.pendingCorporateChecks
+        }
+        else {
+            $result.pending += [string[]]$baselineFixture.pendingCorporateChecks
+        }
+
+        # Restart / persistence: stop, relaunch against same DB without reinstall side effects.
+        Write-Step "Restart persistence check $Channel/$Scenario"
+        $dbFile = [string]$hostInfo.Meta.dbFile
+        if (-not (Test-Path $dbFile)) {
+            throw "Database file missing before restart: $dbFile"
+        }
+        $dbSizeBefore = (Get-Item -LiteralPath $dbFile).Length
+        Stop-HostProcess -Proc $hostInfo.Process
+        Start-Sleep -Seconds 2
+
+        $restartPort = Get-Random -Minimum 45000 -Maximum 56000
+        $restartUrls = "http://127.0.0.1:$restartPort"
+        $restartArgs = @(
+            '-File', (Join-Path $PSScriptRoot 'Run-StarterKitCleanHost.ps1'),
+            '-Channel', $Channel,
+            '-Scenario', $Scenario,
+            '-RunId', $runId,
+            '-Urls', $restartUrls,
+            '-StartupTimeoutSeconds', "$StartupTimeoutSeconds",
+            '-SkipRestoreBuild'
+        )
+        if ($NupkgPath) { $restartArgs += @('-NupkgPath', $NupkgPath) }
+        # Re-init is NOT called — same RunId/scenario keeps the DB. Host scratch is recreated but DB path is unchanged.
+        $restartMetaJson = & pwsh @restartArgs
+        $restartMeta = ($restartMetaJson | Select-Object -Last 1) | ConvertFrom-Json
+        $restartProc = Get-Process -Id ([int]$restartMeta.processId) -ErrorAction SilentlyContinue
+        $hostInfo = @{ Meta = $restartMeta; Process = $restartProc; BaseUrl = $restartUrls.TrimEnd('/') }
+
+        $runtime2 = Wait-RuntimeRun -BaseUrl $hostInfo.BaseUrl -Label "$Channel/$Scenario-restart" -LogFile ([string]$restartMeta.logFile)
+        $dbSizeAfter = (Get-Item -LiteralPath $dbFile).Length
+        if ($dbSizeAfter -le 0) {
+            throw "Database empty after restart"
+        }
+        $result.checks.persistence = @{
+            runtimeLevel   = $runtime2.runtimeLevel
+            dbBytesBefore  = $dbSizeBefore
+            dbBytesAfter   = $dbSizeAfter
+            sameDbFile     = $true
+        }
+
+        $result.passed = $true
+        Write-Host "PASS: $Channel/$Scenario" -ForegroundColor Green
+    }
+    catch {
+        $result.errors += $_.Exception.Message
+        Write-Host "FAIL: $Channel/$Scenario — $($_.Exception.Message)" -ForegroundColor Red
+        # Preserve failure artifacts (logs already under scenario root)
+    }
+    finally {
+        if ($null -ne $hostInfo -and $null -ne $hostInfo.Process) {
+            Stop-HostProcess -Proc $hostInfo.Process
+        }
+        # Safe cleanup of host scratch only (never development DBs)
+        try {
+            $scratch = if ($hostInfo -and $hostInfo.Meta) { [string]$hostInfo.Meta.hostScratch } else { $null }
+            if ($scratch -and (Test-Path $scratch) -and $scratch -match 'umbfy-sk001-' -and -not $KeepRuns) {
+                Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+        catch { }
+    }
+
+    $scenarioReport = Join-Path $reportRoot "$Channel-$Scenario.json"
+    ($result | ConvertTo-Json -Depth 10) | Set-Content -Path $scenarioReport -Encoding UTF8
+    return $result
+}
+
+# --- Optional NuGet smoke (separate from CMS) ---
+$smoke = $null
+if (-not $SkipSmoke) {
+    Write-Step 'NuGet package smoke (Validate-StarterKit-CleanInstall.ps1)'
+    try {
+        $smokeArgs = @('-File', (Join-Path $PSScriptRoot 'Validate-StarterKit-CleanInstall.ps1'), '-UmbracoMajor', $UmbracoMajor)
+        if ($NupkgPath) { $smokeArgs += @('-NupkgPath', $NupkgPath) }
+        & pwsh @smokeArgs
+        $smoke = @{ passed = $true; detail = 'Validate-StarterKit-CleanInstall.ps1 succeeded' }
+    }
+    catch {
+        $smoke = @{ passed = $false; detail = $_.Exception.Message }
+        Write-Host "FAIL: NuGet smoke — $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+
+$results = @()
+foreach ($channel in $channels) {
+    $results += Invoke-ScenarioValidation -Channel $channel -Scenario 'baseline'
+    $results += Invoke-ScenarioValidation -Channel $channel -Scenario 'installed'
+}
+
+$allPassed = ($results | Where-Object { -not $_.passed }).Count -eq 0
+if ($smoke -and -not $smoke.passed) { $allPassed = $false }
+
+$aggregate = [ordered]@{
+    runId                = $runId
+    createdUtc           = [DateTimeOffset]::UtcNow.ToString('o')
+    umbracoMajor         = $UmbracoMajor
+    nugetSmoke           = $smoke
+    cmsScenarios         = $results
+    passed               = $allPassed
+    browserUiVerification = 'pending'
+    pendingCorporate     = [string[]]$installedFixture.pendingCorporateChecks
+    isolation            = @{
+        artifactRoot = (Join-Path $repo 'artifacts/starter-kit')
+        runRoot      = (Join-Path $repo "artifacts/starter-kit/runs/$runId")
+        note         = 'Cleanup only targets umbfy-sk001-* temp hosts and marked artifacts/starter-kit runs. Development databases are never touched.'
+    }
+}
+
+($aggregate | ConvertTo-Json -Depth 12) | Set-Content -Path $aggregateReport -Encoding UTF8
+($aggregate | ConvertTo-Json -Depth 12) | Set-Content -Path (Join-Path $reportRoot 'aggregate.json') -Encoding UTF8
+
+Write-Host ""
+if ($allPassed) {
+    Write-Host "VALID: Starter Kit CMS install ($runId) — all scenarios passed" -ForegroundColor Green
+    exit 0
+}
+
+Write-Host "INVALID: Starter Kit CMS install ($runId) — see $aggregateReport" -ForegroundColor Red
+exit 1

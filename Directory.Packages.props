@@ -10,9 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-  <PackageVersion Include="Clean" Version="7.0.8" Condition="'$(UmbracoChannel)' == '17'"/>
-    <PackageVersion Include="Clean" Version="8.0.1" Condition="'$(UmbracoChannel)' == '18'"/>
-    
     <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Core" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="$(UmbracoHostVersion)" />
