@@ -170,6 +170,7 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
             schemaVersion = schema.Version,
             schemaCreated = schema.Created.ToArray(),
             schemaSkipped = schema.Skipped.ToArray(),
+            schemaDiagnostics = schema.Diagnostics.ToArray(),
             renderSuccess = renderContext.IsSuccess,
             renderVariant = renderContext.Variant.Id,
             renderThemeId = renderContext.IsSuccess ? renderContext.Theme?.ThemeId : null,

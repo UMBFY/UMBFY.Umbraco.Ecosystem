@@ -28,6 +28,7 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
 {
     private readonly IContentTypeService _contentTypes;
     private readonly IDataTypeService _dataTypes;
+    private readonly PropertyEditorCollection _propertyEditors;
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IConfigurationEditorJsonSerializer _serializer;
     private readonly ILogger<StarterKitComponentSchemaInstaller> _logger;
@@ -35,12 +36,14 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
     public StarterKitComponentSchemaInstaller(
         IContentTypeService contentTypes,
         IDataTypeService dataTypes,
+        PropertyEditorCollection propertyEditors,
         IShortStringHelper shortStringHelper,
         IConfigurationEditorJsonSerializer serializer,
         ILogger<StarterKitComponentSchemaInstaller> logger)
     {
         _contentTypes = contentTypes;
         _dataTypes = dataTypes;
+        _propertyEditors = propertyEditors;
         _shortStringHelper = shortStringHelper;
         _serializer = serializer;
         _logger = logger;
@@ -141,7 +144,7 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         catch (Exception ex)
         {
             _logger.LogError(ex, "SK-05 schema installation failed");
-            diagnostics.Add("error:" + ex.GetType().Name);
+            diagnostics.Add("error:" + ex.GetType().Name + ":" + Truncate(ex.Message, 240));
             return new ComponentSchemaInstallationResult(
                 false,
                 ComponentSchemaAliases.SchemaInstallerVersion,
@@ -150,6 +153,9 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 diagnostics);
         }
     }
+
+    private static string Truncate(string value, int max) =>
+        string.IsNullOrEmpty(value) ? string.Empty : (value.Length <= max ? value : value[..max]);
 
     private async Task<IDataType> RequireEditorDataTypeAsync(string editorAlias, CancellationToken cancellationToken)
     {
@@ -241,11 +247,15 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
             return existing;
         }
 
+        // Prefer an existing Block Grid data type as a template; otherwise resolve the editor
+        // from PropertyEditorCollection (clean hosts may have zero Block Grid data types).
         IDataType? template = (await _dataTypes
                 .GetByEditorAliasAsync(Constants.PropertyEditors.Aliases.BlockGrid)
                 .ConfigureAwait(false))
             .FirstOrDefault();
-        if (template?.Editor is null)
+        IDataEditor? editor = template?.Editor;
+        if (editor is null &&
+            !_propertyEditors.TryGet(Constants.PropertyEditors.Aliases.BlockGrid, out editor))
         {
             throw new InvalidOperationException("Block Grid data editor is unavailable.");
         }
@@ -261,20 +271,20 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     SettingsElementTypeKey = settingsElementKey,
                     AllowAtRoot = true,
                     AllowInAreas = false,
-                    Areas = [],
+                    Areas = Array.Empty<BlockGridConfiguration.BlockGridAreaConfiguration>(),
                 },
             ],
         };
 
-        IDictionary<string, object> configurationData = template.Editor
+        IDictionary<string, object> configurationData = editor
             .GetConfigurationEditor()
             .FromConfigurationObject(configuration, _serializer);
 
-        var dataType = new DataType(template.Editor, _serializer, Constants.System.Root)
+        var dataType = new DataType(editor, _serializer, Constants.System.Root)
         {
             Key = ComponentSchemaAliases.DemoBlockGridDataTypeKey,
             Name = ComponentSchemaAliases.DemoBlockGridDataType,
-            DatabaseType = ValueStorageType.Ntext,
+            DatabaseType = template?.DatabaseType ?? ValueStorageType.Ntext,
             ConfigurationData = configurationData,
         };
 

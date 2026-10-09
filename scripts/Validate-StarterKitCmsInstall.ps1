@@ -281,13 +281,19 @@ function Invoke-ScenarioValidation {
             if ($null -ne $sk.componentFramework) {
                 $cf = $sk.componentFramework
                 if ($cf.schemaSuccess -ne $true) {
-                    throw "Component schema install failed: $($cf | ConvertTo-Json -Compress)"
+                    throw "Component schema install failed: $($cf | ConvertTo-Json -Depth 6 -Compress)"
                 }
                 if ($cf.renderSuccess -ne $true -or $cf.markupContainsHeading -ne $true -or $cf.markupContainsButton -ne $true) {
                     throw "Component render smoke failed: $($cf | ConvertTo-Json -Compress)"
                 }
                 if ($cf.contentElementAlias -ne 'umbfyTextSection' -or $cf.settingsElementAlias -ne 'umbfyTextSectionSettings') {
                     throw "Block Grid element alias mapping incorrect: $($cf | ConvertTo-Json -Compress)"
+                }
+                $invTypes = @($inventory.documentTypeAliases)
+                foreach ($alias in @('umbfyTextSection','umbfyTextSectionSettings','umbfyButton','umbfySk05DemoPage')) {
+                    if ($invTypes -notcontains $alias) {
+                        throw "Expected Element/Document Type '$alias' missing after schema install. inventory=$($invTypes -join ',')"
+                    }
                 }
                 $cfSmokeRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/component-framework/smoke" -UseBasicParsing -TimeoutSec 30
                 $cfSmoke = $cfSmokeRaw.Content | ConvertFrom-Json
