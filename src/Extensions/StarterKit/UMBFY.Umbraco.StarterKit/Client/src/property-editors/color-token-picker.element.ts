@@ -90,19 +90,17 @@ export class UmbfySkColorTokenPickerElement extends UmbLitElement {
           >
             Inherit
           </button>
-          <label class="sk-field" style="flex:1;min-width:10rem">
-            <span class="uui-sr-only">Search tokens</span>
-            <input
-              class="sk-input"
-              type="search"
-              placeholder="Search tokens…"
-              .value=${this._search}
-              aria-label="Search color tokens"
-              @input=${(e: Event) => {
-                this._search = (e.target as HTMLInputElement).value;
-              }}
-            />
-          </label>
+          <input
+            class="sk-input"
+            type="search"
+            placeholder="Search tokens…"
+            .value=${this._search}
+            aria-label="Search color tokens"
+            style="flex:1;min-width:10rem"
+            @input=${(e: Event) => {
+              this._search = (e.target as HTMLInputElement).value;
+            }}
+          />
         </div>
 
         ${COLOR_TOKEN_CATEGORIES.map((category) => {
