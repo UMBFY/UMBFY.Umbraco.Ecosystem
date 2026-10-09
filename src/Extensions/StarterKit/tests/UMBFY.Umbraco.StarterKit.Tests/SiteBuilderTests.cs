@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
 using UMBFY.Umbraco.StarterKit.AssetPipeline.Compilation;
@@ -610,8 +609,23 @@ public sealed class SiteBuilderTests
         return char.ToUpperInvariant(spaced[0]) + spaced[1..];
     }
 
-    private static string PackageRoot([CallerFilePath] string here = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "UMBFY.Umbraco.StarterKit"));
+    /// <summary>
+    /// Walks up from the test output folder (CI builds map source paths to "/_/", so
+    /// [CallerFilePath] cannot be used to find files on disk).
+    /// </summary>
+    private static string PackageRoot()
+    {
+        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            string candidate = Path.Combine(dir.FullName, "UMBFY.Umbraco.StarterKit");
+            if (Directory.Exists(Path.Combine(candidate, "Client")))
+            {
+                return candidate;
+            }
+        }
+
+        throw new DirectoryNotFoundException("Could not locate UMBFY.Umbraco.StarterKit from " + AppContext.BaseDirectory);
+    }
 
     private static int CountOccurrences(string text, string value)
     {
