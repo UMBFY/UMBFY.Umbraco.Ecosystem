@@ -1,0 +1,123 @@
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.DesignSystem;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
+
+public sealed record FeatureGridContent(
+    string Heading,
+    IReadOnlyList<FeatureItem> Items,
+    string? Eyebrow = null,
+    string? Description = null,
+    UmbfyButtonGroup? Buttons = null,
+    int HeadingLevel = 2,
+    int Columns = 3);
+
+public sealed record CardGridContent(
+    string Heading,
+    IReadOnlyList<CardItem> Items,
+    string? Eyebrow = null,
+    string? Description = null,
+    UmbfyButtonGroup? Buttons = null,
+    int HeadingLevel = 2,
+    int Columns = 3,
+    CardDataSourceMode DataSource = CardDataSourceMode.Manual);
+
+public sealed record ContentMediaContent(
+    string Heading,
+    string? Eyebrow = null,
+    string? RichTextHtml = null,
+    string? MediaUrl = null,
+    string? MediaAlt = null,
+    UmbfyButtonGroup? Buttons = null,
+    int HeadingLevel = 2);
+
+public sealed record CtaBannerContent(
+    string Heading,
+    string? Eyebrow = null,
+    string? Description = null,
+    string? MediaUrl = null,
+    string? MediaAlt = null,
+    UmbfyButtonGroup? Buttons = null,
+    int HeadingLevel = 2);
+
+public sealed record FaqAccordionContent(
+    string Heading,
+    IReadOnlyList<FaqItem> Items,
+    string? Introduction = null,
+    bool AllowMultipleOpen = true,
+    int HeadingLevel = 2);
+
+public sealed record TestimonialsContent(
+    string Heading,
+    IReadOnlyList<TestimonialItem> Items,
+    string? Description = null,
+    int HeadingLevel = 2);
+
+public sealed record StatisticsContent(
+    string Heading,
+    IReadOnlyList<StatisticItem> Items,
+    string? Description = null,
+    int HeadingLevel = 2);
+
+public sealed record LogoCloudContent(
+    string Heading,
+    IReadOnlyList<LogoItem> Items,
+    string? Description = null,
+    int HeadingLevel = 2);
+
+public sealed record PricingTableContent(
+    string Heading,
+    IReadOnlyList<PricingPlan> Plans,
+    string? Description = null,
+    int HeadingLevel = 2);
+
+public sealed record ImageGalleryContent(
+    string Heading,
+    IReadOnlyList<GalleryItem> Items,
+    string? Description = null,
+    bool EnableLightbox = false,
+    int HeadingLevel = 2);
+
+public sealed record IconListContent(
+    string Heading,
+    IReadOnlyList<FeatureItem> Items,
+    string? Description = null,
+    int HeadingLevel = 2);
+
+public sealed record RelatedContentSection(
+    string Heading,
+    IReadOnlyList<CardItem> Items,
+    string? Description = null,
+    int MaxItems = 6,
+    int HeadingLevel = 2);
+
+public sealed record VideoEmbedContent(
+    string Heading,
+    ApprovedVideoProvider Provider,
+    string? EmbedUrl = null,
+    string? PosterUrl = null,
+    string? Caption = null,
+    string AspectRatio = "16/9",
+    int HeadingLevel = 2);
+
+public sealed record TabsContent(
+    string Heading,
+    IReadOnlyList<TabItem> Items,
+    int DefaultActiveIndex = 0,
+    int HeadingLevel = 2);
+
+public sealed record MarketingAppearanceSettings(
+    string VariantId,
+    ComponentAppearanceSettings Appearance,
+    int Columns = 3,
+    string Gap = "medium",
+    bool EqualHeight = true,
+    string TextAlignment = "start");
+
+public sealed record MarketingRenderModel<TContent>(
+    TContent Content,
+    string VariantId,
+    string ThemeScopeAttribute,
+    string CssClasses,
+    string? StylesheetUrl = null,
+    bool Rtl = false);

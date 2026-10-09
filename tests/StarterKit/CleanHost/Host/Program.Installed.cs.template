@@ -7,6 +7,7 @@ using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.PageBuilder;
@@ -58,7 +59,10 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
     IStarterKitComponentSchemaInstaller schemaInstaller,
     ComponentRenderingDiagnostics renderingDiagnostics,
     IFoundationComponentRenderer foundationRenderer,
-    IFoundationMarkupRenderer foundationMarkup) =>
+    IFoundationMarkupRenderer foundationMarkup,
+    IMarketingMarkupRenderer marketingMarkup,
+    IMarketingItemNormalizer marketingNormalizer,
+    IUmbfyLinkResolver linkResolver) =>
 {
     var active = themeResolver.ResolveActiveTheme();
     components.TryGet(StarterKitConstants.TextSectionComponentId, out var textSection);
@@ -135,6 +139,43 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
         "centered",
         ThemeConstants.DefaultSiteScopeId);
     string heroHtml = foundationMarkup.RenderHero(heroModel);
+
+    List<string> marketingDiagnostics = [];
+    IReadOnlyList<FeatureItem> featureItems = marketingNormalizer.NormalizeFeatures(
+        [
+            new FeatureItem("Fast", "Ship quickly", "icon.bolt", SortOrder: 0),
+            new FeatureItem("Safe", "Validated", "icon.shield", SortOrder: 1),
+            new FeatureItem("Accessible", "Semantic HTML", "icon.a11y", SortOrder: 2),
+        ],
+        MarketingValidation.FeatureMin,
+        MarketingValidation.FeatureMax,
+        marketingDiagnostics);
+    string featureHtml = marketingMarkup.RenderFeatureGrid(new MarketingRenderModel<FeatureGridContent>(
+        new FeatureGridContent("Features", featureItems, Buttons: heroButtons, Columns: 3),
+        "icon-top",
+        StarterKitConstants.DefaultThemeId,
+        "umbfy-component umbfy-component--feature-grid"));
+    string ctaHtml = marketingMarkup.RenderCtaBanner(new MarketingRenderModel<CtaBannerContent>(
+        new CtaBannerContent("Ready to ship?", Description: "SK-07 CTA", Buttons: heroButtons),
+        "centered",
+        StarterKitConstants.DefaultThemeId,
+        "umbfy-component umbfy-component--cta-banner"));
+    string faqHtml = marketingMarkup.RenderFaq(new MarketingRenderModel<FaqAccordionContent>(
+        new FaqAccordionContent("FAQ", [new FaqItem("What is SK-07?", "<p>Marketing components</p>")]),
+        "single-column",
+        StarterKitConstants.DefaultThemeId,
+        "umbfy-component umbfy-component--faq"));
+    var videoResolved = VideoEmbedValidator.TryResolve("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    string videoHtml = marketingMarkup.RenderVideo(new MarketingRenderModel<VideoEmbedContent>(
+        new VideoEmbedContent("Video", videoResolved.Provider, videoResolved.EmbedUrl),
+        "responsive",
+        StarterKitConstants.DefaultThemeId,
+        "umbfy-component umbfy-component--video-embed"));
+    string tabsHtml = marketingMarkup.RenderTabs(new MarketingRenderModel<TabsContent>(
+        new TabsContent("Tabs", [new TabItem("A", "<p>One</p>"), new TabItem("B", "<p>Two</p>")]),
+        "horizontal",
+        StarterKitConstants.DefaultThemeId,
+        "umbfy-component umbfy-component--tabs")) + marketingMarkup.RenderTabsScriptTag();
 
     return Results.Json(new
     {
@@ -233,7 +274,83 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
             schemaIncludesSk06Demo = schema.Created.Contains(ComponentSchemaAliases.DemoSk06DocumentType) ||
                                      schema.Skipped.Contains(ComponentSchemaAliases.DemoSk06DocumentType),
             mobileNavAsset = foundationMarkup.RenderMobileNavScriptTag()
+        },
+        marketingComponents = new
+        {
+            registeredMarketingCount = MarketingComponentRegistration.All.Count,
+            featureGridRegistered = components.TryGet(StarterKitConstants.FeatureGridComponentId, out _),
+            ctaRegistered = components.TryGet(StarterKitConstants.CtaBannerComponentId, out _),
+            faqRegistered = components.TryGet(StarterKitConstants.FaqAccordionComponentId, out _),
+            tabsRegistered = components.TryGet(StarterKitConstants.TabsComponentId, out _),
+            featureElementAlias = ComponentSchemaAliases.FeatureGridContent,
+            ctaElementAlias = ComponentSchemaAliases.CtaBannerContent,
+            featureHtmlBytes = featureHtml.Length,
+            featureHasThreeItems = featureHtml.Contains("Fast", StringComparison.Ordinal) &&
+                                   featureHtml.Contains("Safe", StringComparison.Ordinal) &&
+                                   featureHtml.Contains("Accessible", StringComparison.Ordinal),
+            ctaHtmlBytes = ctaHtml.Length,
+            ctaHasTwoButtons = ctaHtml.Contains("umbfy-btn--primary", StringComparison.Ordinal) &&
+                               ctaHtml.Contains("umbfy-btn--outline", StringComparison.Ordinal),
+            faqHtmlBytes = faqHtml.Length,
+            faqUsesDetails = faqHtml.Contains("<details", StringComparison.Ordinal),
+            videoHtmlBytes = videoHtml.Length,
+            videoIsAllowListed = videoHtml.Contains("youtube-nocookie.com", StringComparison.Ordinal),
+            tabsHtmlBytes = tabsHtml.Length,
+            tabsHasTablist = tabsHtml.Contains("role=\"tablist\"", StringComparison.Ordinal),
+            tabsScriptIncluded = tabsHtml.Contains("umbfy-tabs.js", StringComparison.Ordinal),
+            schemaIncludesFeatureGrid = schema.Created.Contains(ComponentSchemaAliases.FeatureGridContent) ||
+                                        schema.Skipped.Any(s => s.StartsWith(ComponentSchemaAliases.FeatureGridContent, StringComparison.Ordinal)),
+            schemaIncludesSk07Demo = schema.Created.Contains(ComponentSchemaAliases.DemoSk07DocumentType) ||
+                                     schema.Skipped.Contains(ComponentSchemaAliases.DemoSk07DocumentType),
+            schemaVersion = schema.Version
         }
+    });
+});
+
+app.MapGet("/__umbfy/validation/marketing-components/smoke", (
+    IMarketingMarkupRenderer marketingMarkup,
+    IMarketingItemNormalizer marketingNormalizer,
+    PropertyEditorValueValidator peValidator,
+    IUmbfyLinkResolver linkResolver) =>
+{
+    var buttons = new ButtonGroupResolver(linkResolver, peValidator).Resolve(
+        [
+            new UmbfyButtonInput(new UmbfyLinkInput("Primary", Url: "https://example.com/a"), ButtonStyleValue.Primary()),
+            new UmbfyButtonInput(
+                new UmbfyLinkInput("Secondary", Url: "https://example.com/b"),
+                new ButtonStyleValue(
+                    UMBFY.Umbraco.StarterKit.Core.StarterKitSchemaVersions.PropertyEditorValue,
+                    StyleValueMode.Preset,
+                    Variant: "outline",
+                    Size: "medium")),
+        ],
+        ButtonGroupAppearance.CtaDefaults);
+    List<string> diagnostics = [];
+    IReadOnlyList<FeatureItem> items = marketingNormalizer.NormalizeFeatures(
+        [
+            new FeatureItem("One", IconKey: "icon.one", SortOrder: 0),
+            new FeatureItem("Two", IconKey: "icon.two", SortOrder: 1),
+            new FeatureItem("Three", IconKey: "icon.three", SortOrder: 2),
+        ],
+        1, 12, diagnostics);
+    string feature = marketingMarkup.RenderFeatureGrid(new MarketingRenderModel<FeatureGridContent>(
+        new FeatureGridContent("Smoke Features", items, Buttons: buttons),
+        "icon-top", StarterKitConstants.DefaultThemeId, "umbfy-component umbfy-component--feature-grid"));
+    string cta = marketingMarkup.RenderCtaBanner(new MarketingRenderModel<CtaBannerContent>(
+        new CtaBannerContent("Smoke CTA", Buttons: buttons),
+        "centered", StarterKitConstants.DefaultThemeId, "umbfy-component umbfy-component--cta-banner"));
+    string page = feature + cta + marketingMarkup.RenderTabsScriptTag();
+    return Results.Json(new
+    {
+        featureHtmlBytes = feature.Length,
+        ctaHtmlBytes = cta.Length,
+        pageHtmlBytes = page.Length,
+        hasFeatureGrid = page.Contains("data-umbfy-component=\"feature-grid\"", StringComparison.Ordinal),
+        hasCta = page.Contains("data-umbfy-component=\"cta-banner\"", StringComparison.Ordinal),
+        hasTwoButtonStyles = page.Contains("umbfy-btn--primary", StringComparison.Ordinal) &&
+                             page.Contains("umbfy-btn--outline", StringComparison.Ordinal),
+        hasTabsScript = page.Contains("umbfy-tabs.js", StringComparison.Ordinal),
+        containsUnsafeScriptInjection = page.Contains("javascript:", StringComparison.OrdinalIgnoreCase)
     });
 });
 

@@ -23,4 +23,20 @@ public static class StarterKitConstants
     public const string ButtonGroupComponentId = "umbfy.component.button-group";
     public const string SocialLinksComponentId = "umbfy.component.social-links";
     public const string BreadcrumbsComponentId = "umbfy.component.breadcrumbs";
+
+    // SK-07 marketing component ids
+    public const string FeatureGridComponentId = "umbfy.component.feature-grid";
+    public const string CardGridComponentId = "umbfy.component.card-grid";
+    public const string ContentMediaComponentId = "umbfy.component.content-media";
+    public const string CtaBannerComponentId = "umbfy.component.cta-banner";
+    public const string FaqAccordionComponentId = "umbfy.component.faq-accordion";
+    public const string TestimonialsComponentId = "umbfy.component.testimonials";
+    public const string StatisticsComponentId = "umbfy.component.statistics";
+    public const string LogoCloudComponentId = "umbfy.component.logo-cloud";
+    public const string PricingTableComponentId = "umbfy.component.pricing-table";
+    public const string ImageGalleryComponentId = "umbfy.component.image-gallery";
+    public const string IconListComponentId = "umbfy.component.icon-list";
+    public const string RelatedContentComponentId = "umbfy.component.related-content";
+    public const string VideoEmbedComponentId = "umbfy.component.video-embed";
+    public const string TabsComponentId = "umbfy.component.tabs";
 }

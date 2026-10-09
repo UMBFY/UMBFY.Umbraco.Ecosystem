@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 → SK-06 Foundation Components (`0.7.1`)
+**Phase:** SK-00 → SK-07 Marketing Components (`0.8.0`)
 
 ## Product purpose
 
@@ -99,7 +99,7 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 - `IComponentDescriptor` + `IComponentRegistry` (single registry)
 - SK-05: `umbfy.component.text-section`
 - SK-06: Header, Navigation, Footer, Branding, Hero, Section, Columns, Button Group, Social Links, Breadcrumbs
-- Docs: [FOUNDATION-COMPONENTS.md](./FOUNDATION-COMPONENTS.md), [GLOBAL-COMPONENTS.md](./GLOBAL-COMPONENTS.md), [HERO.md](./HERO.md), [BUTTON-GROUP.md](./BUTTON-GROUP.md)
+- Docs: [FOUNDATION-COMPONENTS.md](./FOUNDATION-COMPONENTS.md), [MARKETING-COMPONENTS.md](./MARKETING-COMPONENTS.md), [HERO.md](./HERO.md), [BUTTON-GROUP.md](./BUTTON-GROUP.md)
 
 ## Installation approach
 
@@ -139,7 +139,7 @@ dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.T
 | SK-04 | CSS & asset pipeline | **Implemented** |
 | SK-05 | Component Framework, Block Grid & rendering | **Implemented** |
 | SK-06 | Global components & foundation library | **Implemented** |
-| SK-07 | Content & marketing components | Planned |
+| SK-07 | Content & marketing components | **Implemented** |
 | SK-08 | Corporate Starter Kit package | Planned |
 | SK-09 | Theme preview & variants | Planned |
 | SK-10 | Installation / upgrade hardening | Planned |

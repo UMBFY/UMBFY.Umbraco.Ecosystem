@@ -29,8 +29,8 @@ public static class StarterKitSchemaVersions
     /// <summary>Component settings schema family introduced in SK-05.</summary>
     public const string TextSectionSettings = "umbfy.appearance.component/1";
 
-    /// <summary>Element Type / Block Grid schema installer family (SK-05 v1, SK-06 v2).</summary>
-    public const string ComponentSchemaInstaller = "umbfy.starterkit.component-schema/2";
+    /// <summary>Element Type / Block Grid schema installer family (SK-05 v1, SK-06 v2, SK-07 v3).</summary>
+    public const string ComponentSchemaInstaller = "umbfy.starterkit.component-schema/3";
 
     /// <summary>Site configuration document schema introduced in SK-06.</summary>
     public const string SiteConfiguration = "umbfy.starterkit.site-configuration/1";

@@ -1,0 +1,459 @@
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.DesignSystem;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
+
+file static class Mc
+{
+    public static ComponentAppearanceSettings Defaults => ComponentAppearanceSettings.TextSectionDefaults with
+    {
+        PaddingTokenId = "space.8",
+    };
+
+    public static ComponentCapability Standard =>
+        ComponentCapability.SupportsVariants | ComponentCapability.SupportsAppearanceTokens |
+        ComponentCapability.SupportsResponsive | ComponentCapability.Previewable;
+
+    public static ComponentCapability WithButtons =>
+        Standard | ComponentCapability.SupportsButtonGroup | ComponentCapability.SupportsTracking;
+}
+
+public sealed class FeatureGridComponent : IComponentDescriptor
+{
+    public static FeatureGridComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.FeatureGridComponentId;
+    public string Name => "Feature Grid";
+    public string Category => ComponentCategory.FeaturesAndBenefits.Id;
+    public string Description => "Reorderable feature items with icons and optional CTA.";
+    public string Icon => "icon-grid";
+    public IReadOnlyList<string> Keywords { get; } = ["feature", "grid", "benefits", "icons"];
+    public string ContentSchemaReference => "umbfy.content.feature-grid/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.FeatureGridContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.FeatureGridSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("icon-top", "Icon Top", "Icon above title."),
+        new("icon-left", "Icon Left", "Icon beside title."),
+        new("bordered", "Bordered Cards", "Card borders."),
+        new("minimal", "Minimal List", "Compact list."),
+        new("featured-first", "Featured First", "Emphasize first item."),
+    ];
+    public string DefaultVariantId => "icon-top";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:feature-grid", "component:button-group"];
+    public string ViewFolder => "FeatureGrid";
+    public int CatalogSortOrder => 30;
+}
+
+public sealed class CardGridComponent : IComponentDescriptor
+{
+    public static CardGridComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.CardGridComponentId;
+    public string Name => "Card Grid";
+    public string Category => ComponentCategory.CardsAndListings.Id;
+    public string Description => "Curated or referenced content cards.";
+    public string Icon => "icon-thumbnail-list";
+    public IReadOnlyList<string> Keywords { get; } = ["card", "grid", "listing", "services"];
+    public string ContentSchemaReference => "umbfy.content.card-grid/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.CardGridContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.CardGridSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("standard", "Standard", "Balanced card layout."),
+        new("image-top", "Image Top", "Media above text."),
+        new("image-side", "Image Side", "Media beside text."),
+        new("horizontal", "Horizontal", "Wide horizontal cards."),
+        new("featured", "Featured", "Emphasized first card."),
+        new("minimal", "Minimal", "Text-forward cards."),
+    ];
+    public string DefaultVariantId => "standard";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:card-grid", "component:button-group"];
+    public string ViewFolder => "CardGrid";
+    public int CatalogSortOrder => 40;
+}
+
+public sealed class ContentMediaComponent : IComponentDescriptor
+{
+    public static ContentMediaComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.ContentMediaComponentId;
+    public string Name => "Content + Media";
+    public string Category => ComponentCategory.ContentAndText.Id;
+    public string Description => "Rich text with media split layouts.";
+    public string Icon => "icon-picture";
+    public IReadOnlyList<string> Keywords { get; } = ["content", "media", "split", "rich text"];
+    public string ContentSchemaReference => "umbfy.content.content-media/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.ContentMediaContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.ContentMediaSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("image-left", "Image Left", "Media before text."),
+        new("image-right", "Image Right", "Text before media."),
+        new("image-top", "Image Top", "Stacked media first."),
+        new("overlapping", "Overlapping Media", "Offset media."),
+        new("contained", "Contained Media", "Inset media frame."),
+    ];
+    public string DefaultVariantId => "image-right";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:content-media", "component:button-group"];
+    public string ViewFolder => "ContentMedia";
+    public int CatalogSortOrder => 21;
+}
+
+public sealed class CtaBannerComponent : IComponentDescriptor
+{
+    public static CtaBannerComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.CtaBannerComponentId;
+    public string Name => "CTA Banner";
+    public string Category => ComponentCategory.ConversionAndCta.Id;
+    public string Description => "Conversion banner with reusable Button Group.";
+    public string Icon => "icon-trophy";
+    public IReadOnlyList<string> Keywords { get; } = ["cta", "banner", "conversion", "call to action"];
+    public string ContentSchemaReference => "umbfy.content.cta-banner/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.CtaBannerContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.CtaBannerSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("centered", "Centered", "Centered copy and actions."),
+        new("horizontal", "Horizontal", "Inline actions."),
+        new("split", "Split", "Text and media split."),
+        new("full-background", "Full Background", "Immersive background."),
+        new("compact", "Compact", "Dense CTA strip."),
+    ];
+    public string DefaultVariantId => "centered";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults with { Alignment = "center" };
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:cta-banner", "component:button-group"];
+    public string ViewFolder => "CtaBanner";
+    public int CatalogSortOrder => 60;
+}
+
+public sealed class FaqAccordionComponent : IComponentDescriptor
+{
+    public static FaqAccordionComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.FaqAccordionComponentId;
+    public string Name => "FAQ Accordion";
+    public string Category => ComponentCategory.ContentAndText.Id;
+    public string Description => "Accessible FAQ using details/summary.";
+    public string Icon => "icon-help-alt";
+    public IReadOnlyList<string> Keywords { get; } = ["faq", "accordion", "questions"];
+    public string ContentSchemaReference => "umbfy.content.faq/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.FaqContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.FaqSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("single-column", "Single Column", "Stacked FAQ."),
+        new("two-column", "Two Column", "Two FAQ columns."),
+        new("bordered", "Bordered", "Bordered items."),
+        new("minimal", "Minimal", "Quiet list."),
+    ];
+    public string DefaultVariantId => "single-column";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:faq"];
+    public string ViewFolder => "FaqAccordion";
+    public int CatalogSortOrder => 25;
+}
+
+public sealed class TestimonialsComponent : IComponentDescriptor
+{
+    public static TestimonialsComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.TestimonialsComponentId;
+    public string Name => "Testimonials";
+    public string Category => ComponentCategory.CardsAndListings.Id;
+    public string Description => "Customer quotes and social proof.";
+    public string Icon => "icon-chat";
+    public IReadOnlyList<string> Keywords { get; } = ["testimonial", "quote", "review"];
+    public string ContentSchemaReference => "umbfy.content.testimonials/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.TestimonialsContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.TestimonialsSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("single", "Single Quote", "One highlighted quote."),
+        new("grid", "Grid", "Multiple quotes."),
+        new("highlighted", "Highlighted Quote", "Emphasis layout."),
+        new("featured-card", "Featured Card", "Card presentation."),
+        new("carousel", "Carousel", "Accessible rotating quotes."),
+    ];
+    public string DefaultVariantId => "grid";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:testimonials"];
+    public string ViewFolder => "Testimonials";
+    public int CatalogSortOrder => 45;
+}
+
+public sealed class StatisticsComponent : IComponentDescriptor
+{
+    public static StatisticsComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.StatisticsComponentId;
+    public string Name => "Statistics";
+    public string Category => ComponentCategory.ContentAndText.Id;
+    public string Description => "Numeric counters with readable final values.";
+    public string Icon => "icon-chart";
+    public IReadOnlyList<string> Keywords { get; } = ["stats", "counters", "metrics", "numbers"];
+    public string ContentSchemaReference => "umbfy.content.statistics/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.StatisticsContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.StatisticsSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("inline", "Inline", "Inline metrics."),
+        new("grid", "Grid", "Metric grid."),
+        new("cards", "Cards", "Card metrics."),
+        new("highlighted", "Highlighted", "Emphasized statistics."),
+    ];
+    public string DefaultVariantId => "grid";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:statistics"];
+    public string ViewFolder => "Statistics";
+    public int CatalogSortOrder => 22;
+}
+
+public sealed class LogoCloudComponent : IComponentDescriptor
+{
+    public static LogoCloudComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.LogoCloudComponentId;
+    public string Name => "Logo Cloud";
+    public string Category => ComponentCategory.CardsAndListings.Id;
+    public string Description => "Brand logos with accessible names.";
+    public string Icon => "icon-pictures-alt-2";
+    public IReadOnlyList<string> Keywords { get; } = ["logo", "brands", "partners", "customers"];
+    public string ContentSchemaReference => "umbfy.content.logo-cloud/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.LogoCloudContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.LogoCloudSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("static-grid", "Static Grid", "Static logo grid."),
+        new("inline-row", "Inline Row", "Single row."),
+        new("bordered", "Bordered Grid", "Bordered cells."),
+        new("muted", "Muted/Grayscale", "Desaturated logos."),
+    ];
+    public string DefaultVariantId => "static-grid";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:logo-cloud"];
+    public string ViewFolder => "LogoCloud";
+    public int CatalogSortOrder => 46;
+}
+
+public sealed class PricingTableComponent : IComponentDescriptor
+{
+    public static PricingTableComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.PricingTableComponentId;
+    public string Name => "Pricing Table";
+    public string Category => ComponentCategory.ConversionAndCta.Id;
+    public string Description => "Typed pricing plans with feature lists and CTAs.";
+    public string Icon => "icon-bill";
+    public IReadOnlyList<string> Keywords { get; } = ["pricing", "plans", "subscription"];
+    public string ContentSchemaReference => "umbfy.content.pricing/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.PricingContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.PricingSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("two-plans", "Two Plans", "Two columns."),
+        new("three-plans", "Three Plans", "Three columns."),
+        new("comparison", "Comparison", "Comparison layout."),
+        new("compact", "Compact", "Dense pricing."),
+    ];
+    public string DefaultVariantId => "three-plans";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:pricing", "component:button-group"];
+    public string ViewFolder => "PricingTable";
+    public int CatalogSortOrder => 61;
+}
+
+public sealed class ImageGalleryComponent : IComponentDescriptor
+{
+    public static ImageGalleryComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.ImageGalleryComponentId;
+    public string Name => "Image Gallery";
+    public string Category => ComponentCategory.MediaAndGalleries.Id;
+    public string Description => "Responsive image gallery with optional lightbox.";
+    public string Icon => "icon-pictures-alt";
+    public IReadOnlyList<string> Keywords { get; } = ["gallery", "images", "photos"];
+    public string ContentSchemaReference => "umbfy.content.image-gallery/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.ImageGalleryContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.ImageGallerySettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("grid", "Grid", "Equal grid."),
+        new("masonry", "Masonry-like", "Varied heights."),
+        new("featured", "Featured Image", "Lead image."),
+        new("carousel", "Carousel", "Accessible carousel."),
+    ];
+    public string DefaultVariantId => "grid";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:image-gallery"];
+    public string ViewFolder => "ImageGallery";
+    public int CatalogSortOrder => 50;
+}
+
+public sealed class IconListComponent : IComponentDescriptor
+{
+    public static IconListComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.IconListComponentId;
+    public string Name => "Icon List";
+    public string Category => ComponentCategory.FeaturesAndBenefits.Id;
+    public string Description => "Icon + text list items.";
+    public string Icon => "icon-checkbox";
+    public IReadOnlyList<string> Keywords { get; } = ["icon", "list", "checklist", "benefits"];
+    public string ContentSchemaReference => "umbfy.content.icon-list/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.IconListContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.IconListSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("vertical", "Vertical", "Stacked list."),
+        new("two-column", "Two Column", "Two columns."),
+        new("inline", "Inline", "Inline chips."),
+        new("checklist", "Checklist", "Check-style markers."),
+    ];
+    public string DefaultVariantId => "vertical";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:icon-list"];
+    public string ViewFolder => "IconList";
+    public int CatalogSortOrder => 31;
+}
+
+public sealed class RelatedContentComponent : IComponentDescriptor
+{
+    public static RelatedContentComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.RelatedContentComponentId;
+    public string Name => "Related Content";
+    public string Category => ComponentCategory.CardsAndListings.Id;
+    public string Description => "Bounded related published-content cards.";
+    public string Icon => "icon-link";
+    public IReadOnlyList<string> Keywords { get; } = ["related", "cards", "content"];
+    public string ContentSchemaReference => "umbfy.content.related/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.RelatedContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.RelatedContentSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("standard", "Standard", "Standard related cards."),
+        new("compact", "Compact", "Compact cards."),
+    ];
+    public string DefaultVariantId => "standard";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:related-content", "component:card-grid"];
+    public string ViewFolder => "RelatedContent";
+    public int CatalogSortOrder => 47;
+}
+
+public sealed class VideoEmbedComponent : IComponentDescriptor
+{
+    public static VideoEmbedComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.VideoEmbedComponentId;
+    public string Name => "Video Embed";
+    public string Category => ComponentCategory.MediaAndGalleries.Id;
+    public string Description => "Allow-listed video embeds with safe iframe attributes.";
+    public string Icon => "icon-video";
+    public IReadOnlyList<string> Keywords { get; } = ["video", "youtube", "vimeo", "embed"];
+    public string ContentSchemaReference => "umbfy.content.video-embed/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.VideoEmbedContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.VideoEmbedSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("responsive", "Responsive", "Responsive frame."),
+        new("contained", "Contained", "Contained frame."),
+    ];
+    public string DefaultVariantId => "responsive";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard | ComponentCapability.SupportsTracking;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:video-embed"];
+    public string ViewFolder => "VideoEmbed";
+    public int CatalogSortOrder => 51;
+}
+
+public sealed class TabsComponent : IComponentDescriptor
+{
+    public static TabsComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.TabsComponentId;
+    public string Name => "Tabs";
+    public string Category => ComponentCategory.ContentAndText.Id;
+    public string Description => "Accessible WAI-ARIA tabs with progressive enhancement.";
+    public string Icon => "icon-tab";
+    public IReadOnlyList<string> Keywords { get; } = ["tabs", "panels", "sections"];
+    public string ContentSchemaReference => "umbfy.content.tabs/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.TabsContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.TabsSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("horizontal", "Horizontal", "Top tabs."),
+        new("vertical", "Vertical", "Side tabs."),
+    ];
+    public string DefaultVariantId => "horizontal";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:tabs", "component:tabs-js"];
+    public string ViewFolder => "Tabs";
+    public int CatalogSortOrder => 26;
+}
+
+/// <summary>Registers all SK-07 marketing components onto the shared registry.</summary>
+public static class MarketingComponentRegistration
+{
+    public static IReadOnlyList<IComponentDescriptor> All { get; } =
+    [
+        FeatureGridComponent.Instance,
+        CardGridComponent.Instance,
+        ContentMediaComponent.Instance,
+        CtaBannerComponent.Instance,
+        FaqAccordionComponent.Instance,
+        TestimonialsComponent.Instance,
+        StatisticsComponent.Instance,
+        LogoCloudComponent.Instance,
+        PricingTableComponent.Instance,
+        ImageGalleryComponent.Instance,
+        IconListComponent.Instance,
+        RelatedContentComponent.Instance,
+        VideoEmbedComponent.Instance,
+        TabsComponent.Instance,
+    ];
+
+    public static void RegisterAll(IComponentRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        foreach (IComponentDescriptor component in All)
+        {
+            if (!registry.TryGet(component.Id, out _))
+            {
+                registry.Register(component);
+            }
+        }
+    }
+}

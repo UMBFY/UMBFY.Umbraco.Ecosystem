@@ -1,0 +1,113 @@
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Links;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
+
+/// <summary>Shared feature / icon-list item (SK-07).</summary>
+public sealed record FeatureItem(
+    string Title,
+    string? Description = null,
+    string? IconKey = null,
+    UmbfyLinkInput? Link = null,
+    string? Badge = null,
+    int SortOrder = 0);
+
+/// <summary>Reusable card item — manual curation or published-content projection.</summary>
+public sealed record CardItem(
+    string Title,
+    string? Description = null,
+    string? Eyebrow = null,
+    string? Badge = null,
+    string? ImageUrl = null,
+    string? ImageAlt = null,
+    UmbfyLinkInput? Link = null,
+    UmbfyButtonGroup? Buttons = null,
+    Guid? ContentKey = null,
+    int SortOrder = 0);
+
+/// <summary>Testimonial quote item.</summary>
+public sealed record TestimonialItem(
+    string Quote,
+    string AuthorName,
+    string? Role = null,
+    string? Organization = null,
+    string? AvatarUrl = null,
+    string? LogoUrl = null,
+    int? Rating = null,
+    string? SourceUrl = null,
+    int SortOrder = 0);
+
+/// <summary>FAQ question/answer.</summary>
+public sealed record FaqItem(
+    string Question,
+    string AnswerHtml,
+    string? AnchorId = null,
+    bool InitiallyOpen = false,
+    int SortOrder = 0);
+
+/// <summary>Logo cloud entry.</summary>
+public sealed record LogoItem(
+    string BrandName,
+    string? LogoUrl = null,
+    string? AltText = null,
+    UmbfyLinkInput? Link = null,
+    int SortOrder = 0);
+
+/// <summary>Statistic / counter item.</summary>
+public sealed record StatisticItem(
+    decimal Value,
+    string Label,
+    string? Prefix = null,
+    string? Suffix = null,
+    string? Description = null,
+    string? IconKey = null,
+    string? DisplayText = null,
+    int SortOrder = 0);
+
+/// <summary>Pricing plan feature bullet.</summary>
+public sealed record PricingFeature(string Text, bool Included = true, int SortOrder = 0);
+
+/// <summary>Pricing plan.</summary>
+public sealed record PricingPlan(
+    string Name,
+    decimal? Price,
+    string CurrencyCode = "USD",
+    string? BillingPeriod = null,
+    string? Description = null,
+    string? DisplayPriceText = null,
+    bool Highlighted = false,
+    string? Badge = null,
+    IReadOnlyList<PricingFeature>? Features = null,
+    UmbfyButtonGroup? Buttons = null,
+    int SortOrder = 0);
+
+/// <summary>Gallery media item.</summary>
+public sealed record GalleryItem(
+    string ImageUrl,
+    string? AltText = null,
+    string? Caption = null,
+    string? ThumbnailUrl = null,
+    int SortOrder = 0);
+
+/// <summary>Tab panel item.</summary>
+public sealed record TabItem(
+    string Label,
+    string ContentHtml,
+    string? PanelId = null,
+    int SortOrder = 0);
+
+/// <summary>Bounded related-content data source.</summary>
+public enum CardDataSourceMode
+{
+    Manual = 0,
+    PublishedReferences = 1,
+}
+
+/// <summary>Video provider allow-list.</summary>
+public enum ApprovedVideoProvider
+{
+    None = 0,
+    YouTube = 1,
+    Vimeo = 2,
+    NativeMedia = 3,
+}

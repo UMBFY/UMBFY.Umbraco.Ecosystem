@@ -34,7 +34,47 @@ public static class ComponentSchemaAliases
     /// <summary>Umbraco 14+ Block Grid property editor UI alias required on data types.</summary>
     public const string BlockGridPropertyEditorUiAlias = "Umb.PropertyEditorUi.BlockGrid";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v2";
+    // SK-07 marketing content / settings
+    public const string FeatureItem = "umbfyFeatureItem";
+    public const string FeatureGridContent = "umbfyFeatureGrid";
+    public const string FeatureGridSettings = "umbfyFeatureGridSettings";
+    public const string CardItem = "umbfyCardItem";
+    public const string CardGridContent = "umbfyCardGrid";
+    public const string CardGridSettings = "umbfyCardGridSettings";
+    public const string ContentMediaContent = "umbfyContentMedia";
+    public const string ContentMediaSettings = "umbfyContentMediaSettings";
+    public const string CtaBannerContent = "umbfyCtaBanner";
+    public const string CtaBannerSettings = "umbfyCtaBannerSettings";
+    public const string FaqItem = "umbfyFaqItem";
+    public const string FaqContent = "umbfyFaq";
+    public const string FaqSettings = "umbfyFaqSettings";
+    public const string TestimonialItem = "umbfyTestimonialItem";
+    public const string TestimonialsContent = "umbfyTestimonials";
+    public const string TestimonialsSettings = "umbfyTestimonialsSettings";
+    public const string StatisticItem = "umbfyStatisticItem";
+    public const string StatisticsContent = "umbfyStatistics";
+    public const string StatisticsSettings = "umbfyStatisticsSettings";
+    public const string LogoItem = "umbfyLogoItem";
+    public const string LogoCloudContent = "umbfyLogoCloud";
+    public const string LogoCloudSettings = "umbfyLogoCloudSettings";
+    public const string PricingPlan = "umbfyPricingPlan";
+    public const string PricingContent = "umbfyPricing";
+    public const string PricingSettings = "umbfyPricingSettings";
+    public const string GalleryItem = "umbfyGalleryItem";
+    public const string ImageGalleryContent = "umbfyImageGallery";
+    public const string ImageGallerySettings = "umbfyImageGallerySettings";
+    public const string IconListContent = "umbfyIconList";
+    public const string IconListSettings = "umbfyIconListSettings";
+    public const string RelatedContent = "umbfyRelatedContent";
+    public const string RelatedContentSettings = "umbfyRelatedContentSettings";
+    public const string VideoEmbedContent = "umbfyVideoEmbed";
+    public const string VideoEmbedSettings = "umbfyVideoEmbedSettings";
+    public const string TabItem = "umbfyTabItem";
+    public const string TabsContent = "umbfyTabs";
+    public const string TabsSettings = "umbfyTabsSettings";
+    public const string DemoSk07DocumentType = "umbfySk07DemoPage";
+
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v3";
 
     public static readonly Guid TextSectionContentKey = Guid.Parse("a1000001-0005-4000-8000-000000000001");
     public static readonly Guid TextSectionSettingsKey = Guid.Parse("a1000001-0005-4000-8000-000000000002");
@@ -51,4 +91,44 @@ public static class ComponentSchemaAliases
     public static readonly Guid ButtonGroupDataTypeKey = Guid.Parse("a1000001-0006-4000-8000-000000000020");
     public static readonly Guid DemoSk06DocumentTypeKey = Guid.Parse("a1000001-0006-4000-8000-000000000010");
     public static readonly Guid SiteSettingsKey = Guid.Parse("a1000001-0006-4000-8000-000000000030");
+
+    // SK-07 keys
+    public static readonly Guid FeatureItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000001");
+    public static readonly Guid FeatureGridContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000002");
+    public static readonly Guid FeatureGridSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000003");
+    public static readonly Guid CardItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000004");
+    public static readonly Guid CardGridContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000005");
+    public static readonly Guid CardGridSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000006");
+    public static readonly Guid ContentMediaContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000007");
+    public static readonly Guid ContentMediaSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000008");
+    public static readonly Guid CtaBannerContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000009");
+    public static readonly Guid CtaBannerSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000000a");
+    public static readonly Guid FaqItemKey = Guid.Parse("a1000001-0007-4000-8000-00000000000b");
+    public static readonly Guid FaqContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000000c");
+    public static readonly Guid FaqSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000000d");
+    public static readonly Guid TestimonialItemKey = Guid.Parse("a1000001-0007-4000-8000-00000000000e");
+    public static readonly Guid TestimonialsContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000000f");
+    public static readonly Guid TestimonialsSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000010");
+    public static readonly Guid StatisticItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000011");
+    public static readonly Guid StatisticsContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000012");
+    public static readonly Guid StatisticsSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000013");
+    public static readonly Guid LogoItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000014");
+    public static readonly Guid LogoCloudContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000015");
+    public static readonly Guid LogoCloudSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000016");
+    public static readonly Guid PricingPlanKey = Guid.Parse("a1000001-0007-4000-8000-000000000017");
+    public static readonly Guid PricingContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000018");
+    public static readonly Guid PricingSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000019");
+    public static readonly Guid GalleryItemKey = Guid.Parse("a1000001-0007-4000-8000-00000000001a");
+    public static readonly Guid ImageGalleryContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000001b");
+    public static readonly Guid ImageGallerySettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000001c");
+    public static readonly Guid IconListContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000001d");
+    public static readonly Guid IconListSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000001e");
+    public static readonly Guid RelatedContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000001f");
+    public static readonly Guid RelatedContentSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000020");
+    public static readonly Guid VideoEmbedContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000021");
+    public static readonly Guid VideoEmbedSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000022");
+    public static readonly Guid TabItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000023");
+    public static readonly Guid TabsContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000024");
+    public static readonly Guid TabsSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000025");
+    public static readonly Guid DemoSk07DocumentTypeKey = Guid.Parse("a1000001-0007-4000-8000-000000000030");
 }

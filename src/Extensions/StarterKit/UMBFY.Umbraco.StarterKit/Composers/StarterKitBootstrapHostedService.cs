@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 
@@ -47,6 +48,7 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
         }
 
         FoundationComponentRegistration.RegisterAll(_componentRegistry);
+        MarketingComponentRegistration.RegisterAll(_componentRegistry);
 
         return Task.CompletedTask;
     }

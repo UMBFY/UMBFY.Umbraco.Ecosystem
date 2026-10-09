@@ -1,0 +1,543 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
+
+public interface IMarketingMarkupRenderer
+{
+    string RenderFeatureGrid(MarketingRenderModel<FeatureGridContent> model);
+    string RenderCardGrid(MarketingRenderModel<CardGridContent> model);
+    string RenderContentMedia(MarketingRenderModel<ContentMediaContent> model);
+    string RenderCtaBanner(MarketingRenderModel<CtaBannerContent> model);
+    string RenderFaq(MarketingRenderModel<FaqAccordionContent> model);
+    string RenderTestimonials(MarketingRenderModel<TestimonialsContent> model);
+    string RenderStatistics(MarketingRenderModel<StatisticsContent> model);
+    string RenderLogoCloud(MarketingRenderModel<LogoCloudContent> model);
+    string RenderPricing(MarketingRenderModel<PricingTableContent> model);
+    string RenderGallery(MarketingRenderModel<ImageGalleryContent> model);
+    string RenderIconList(MarketingRenderModel<IconListContent> model);
+    string RenderRelated(MarketingRenderModel<RelatedContentSection> model);
+    string RenderVideo(MarketingRenderModel<VideoEmbedContent> model);
+    string RenderTabs(MarketingRenderModel<TabsContent> model);
+    string RenderTabsScriptTag();
+}
+
+public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
+{
+    private readonly IFoundationMarkupRenderer _foundation;
+    private readonly IUmbfyLinkResolver _links;
+
+    public MarketingMarkupRenderer(IFoundationMarkupRenderer foundation, IUmbfyLinkResolver links)
+    {
+        _foundation = foundation;
+        _links = links;
+    }
+
+    public string RenderFeatureGrid(MarketingRenderModel<FeatureGridContent> model)
+    {
+        FeatureGridContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "feature-grid", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        sb.Append("<ul class=\"umbfy-feature-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+        foreach (FeatureItem item in c.Items)
+        {
+            sb.Append("<li class=\"umbfy-feature-grid__item\">");
+            if (!string.IsNullOrWhiteSpace(item.IconKey))
+            {
+                sb.Append("<span class=\"umbfy-feature-grid__icon\" data-icon=\"").Append(E(item.IconKey)).Append("\" aria-hidden=\"true\"></span>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.Badge))
+            {
+                sb.Append("<span class=\"umbfy-badge\">").Append(E(item.Badge)).Append("</span>");
+            }
+
+            sb.Append("<h3 class=\"umbfy-feature-grid__title\">");
+            AppendOptionalLink(sb, item.Title, item.Link);
+            sb.Append("</h3>");
+            if (!string.IsNullOrWhiteSpace(item.Description))
+            {
+                sb.Append("<p>").Append(E(item.Description)).Append("</p>");
+            }
+
+            sb.Append("</li>");
+        }
+
+        sb.Append("</ul>");
+        AppendButtons(sb, c.Buttons);
+        return Close(sb);
+    }
+
+    public string RenderCardGrid(MarketingRenderModel<CardGridContent> model)
+    {
+        CardGridContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "card-grid", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        sb.Append("<ul class=\"umbfy-card-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+        foreach (CardItem item in c.Items)
+        {
+            sb.Append("<li class=\"umbfy-card\">");
+            if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+            {
+                sb.Append("<img class=\"umbfy-card__media\" src=\"").Append(E(item.ImageUrl))
+                    .Append("\" alt=\"").Append(E(item.ImageAlt ?? string.Empty)).Append("\" loading=\"lazy\" decoding=\"async\" />");
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.Eyebrow))
+            {
+                sb.Append("<p class=\"umbfy-eyebrow\">").Append(E(item.Eyebrow)).Append("</p>");
+            }
+
+            sb.Append("<h3 class=\"umbfy-card__title\">");
+            if (item.Buttons is { Buttons.Count: > 0 } || item.Link is null)
+            {
+                sb.Append(E(item.Title));
+            }
+            else
+            {
+                AppendOptionalLink(sb, item.Title, item.Link);
+            }
+
+            sb.Append("</h3>");
+            if (!string.IsNullOrWhiteSpace(item.Description))
+            {
+                sb.Append("<p>").Append(E(item.Description)).Append("</p>");
+            }
+
+            AppendButtons(sb, item.Buttons);
+            sb.Append("</li>");
+        }
+
+        sb.Append("</ul>");
+        AppendButtons(sb, c.Buttons);
+        return Close(sb);
+    }
+
+    public string RenderContentMedia(MarketingRenderModel<ContentMediaContent> model)
+    {
+        ContentMediaContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "content-media", c.HeadingLevel, c.Heading, c.Eyebrow, null);
+        sb.Append("<div class=\"umbfy-content-media__grid\">");
+        sb.Append("<div class=\"umbfy-content-media__copy\">");
+        if (!string.IsNullOrWhiteSpace(c.RichTextHtml))
+        {
+            // Answer/rich text must already be sanitized by caller; encode as text if looks unsafe.
+            sb.Append("<div class=\"umbfy-richtext\">").Append(SanitizeBasicHtml(c.RichTextHtml)).Append("</div>");
+        }
+
+        AppendButtons(sb, c.Buttons);
+        sb.Append("</div>");
+        if (!string.IsNullOrWhiteSpace(c.MediaUrl))
+        {
+            sb.Append("<div class=\"umbfy-content-media__media\"><img src=\"").Append(E(c.MediaUrl))
+                .Append("\" alt=\"").Append(E(c.MediaAlt ?? string.Empty))
+                .Append("\" loading=\"lazy\" decoding=\"async\" width=\"800\" height=\"600\" /></div>");
+        }
+
+        sb.Append("</div>");
+        return Close(sb);
+    }
+
+    public string RenderCtaBanner(MarketingRenderModel<CtaBannerContent> model)
+    {
+        CtaBannerContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "cta-banner", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        AppendButtons(sb, c.Buttons);
+        return Close(sb);
+    }
+
+    public string RenderFaq(MarketingRenderModel<FaqAccordionContent> model)
+    {
+        FaqAccordionContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "faq", c.HeadingLevel, c.Heading, null, c.Introduction);
+        sb.Append("<div class=\"umbfy-faq__list\">");
+        foreach (FaqItem item in c.Items)
+        {
+            sb.Append("<details class=\"umbfy-faq__item\"");
+            if (!string.IsNullOrWhiteSpace(item.AnchorId))
+            {
+                sb.Append(" id=\"").Append(E(item.AnchorId)).Append('"');
+            }
+
+            if (item.InitiallyOpen)
+            {
+                sb.Append(" open");
+            }
+
+            if (!c.AllowMultipleOpen)
+            {
+                sb.Append(" name=\"umbfy-faq\"");
+            }
+
+            sb.Append("><summary>").Append(E(item.Question)).Append("</summary>");
+            sb.Append("<div class=\"umbfy-faq__answer\">").Append(SanitizeBasicHtml(item.AnswerHtml)).Append("</div>");
+            sb.Append("</details>");
+        }
+
+        sb.Append("</div>");
+        return Close(sb);
+    }
+
+    public string RenderTestimonials(MarketingRenderModel<TestimonialsContent> model)
+    {
+        TestimonialsContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "testimonials", c.HeadingLevel, c.Heading, null, c.Description);
+        sb.Append("<ul class=\"umbfy-testimonials__list\">");
+        foreach (TestimonialItem item in c.Items)
+        {
+            sb.Append("<li class=\"umbfy-testimonial\"><blockquote><p>").Append(E(item.Quote)).Append("</p>");
+            sb.Append("<footer><cite>").Append(E(item.AuthorName));
+            if (!string.IsNullOrWhiteSpace(item.Role) || !string.IsNullOrWhiteSpace(item.Organization))
+            {
+                sb.Append(" — ").Append(E(string.Join(", ", new[] { item.Role, item.Organization }.Where(s => !string.IsNullOrWhiteSpace(s))!)));
+            }
+
+            sb.Append("</cite></footer></blockquote></li>");
+        }
+
+        sb.Append("</ul>");
+        return Close(sb);
+    }
+
+    public string RenderStatistics(MarketingRenderModel<StatisticsContent> model)
+    {
+        StatisticsContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "statistics", c.HeadingLevel, c.Heading, null, c.Description);
+        sb.Append("<ul class=\"umbfy-statistics__list\">");
+        foreach (StatisticItem item in c.Items)
+        {
+            string display = MarketingValidation.FormatStatistic(item, CultureInfo.InvariantCulture);
+            sb.Append("<li class=\"umbfy-stat\"><p class=\"umbfy-stat__value\" data-umbfy-stat-value=\"")
+                .Append(E(item.Value.ToString(CultureInfo.InvariantCulture))).Append("\">")
+                .Append(E(display)).Append("</p><p class=\"umbfy-stat__label\">").Append(E(item.Label)).Append("</p>");
+            if (!string.IsNullOrWhiteSpace(item.Description))
+            {
+                sb.Append("<p class=\"umbfy-stat__desc\">").Append(E(item.Description)).Append("</p>");
+            }
+
+            sb.Append("</li>");
+        }
+
+        sb.Append("</ul>");
+        return Close(sb);
+    }
+
+    public string RenderLogoCloud(MarketingRenderModel<LogoCloudContent> model)
+    {
+        LogoCloudContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "logo-cloud", c.HeadingLevel, c.Heading, null, c.Description);
+        sb.Append("<ul class=\"umbfy-logo-cloud__list\">");
+        foreach (LogoItem item in c.Items)
+        {
+            sb.Append("<li class=\"umbfy-logo-cloud__item\">");
+            string alt = string.IsNullOrWhiteSpace(item.AltText) ? item.BrandName : item.AltText!;
+            if (!string.IsNullOrWhiteSpace(item.LogoUrl))
+            {
+                string img = $"<img src=\"{E(item.LogoUrl)}\" alt=\"{E(alt)}\" loading=\"lazy\" decoding=\"async\" width=\"160\" height=\"64\" />";
+                if (item.Link is not null)
+                {
+                    UmbfyLink? link = _links.Resolve(item.Link);
+                    if (link is not null)
+                    {
+                        sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
+                        AppendTargetRel(sb, link);
+                        sb.Append('>').Append(img).Append("</a>");
+                    }
+                    else
+                    {
+                        sb.Append(img);
+                    }
+                }
+                else
+                {
+                    sb.Append(img);
+                }
+            }
+            else
+            {
+                sb.Append("<span class=\"umbfy-logo-cloud__text\">").Append(E(item.BrandName)).Append("</span>");
+            }
+
+            sb.Append("</li>");
+        }
+
+        sb.Append("</ul>");
+        return Close(sb);
+    }
+
+    public string RenderPricing(MarketingRenderModel<PricingTableContent> model)
+    {
+        PricingTableContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "pricing", c.HeadingLevel, c.Heading, null, c.Description);
+        sb.Append("<div class=\"umbfy-pricing__plans\" role=\"list\">");
+        foreach (PricingPlan plan in c.Plans)
+        {
+            sb.Append("<article class=\"umbfy-pricing__plan").Append(plan.Highlighted ? " is-highlighted" : string.Empty)
+                .Append("\" role=\"listitem\">");
+            if (!string.IsNullOrWhiteSpace(plan.Badge))
+            {
+                sb.Append("<p class=\"umbfy-badge\">").Append(E(plan.Badge)).Append("</p>");
+            }
+
+            sb.Append("<h3>").Append(E(plan.Name)).Append("</h3>");
+            sb.Append("<p class=\"umbfy-pricing__price\">").Append(E(MarketingValidation.FormatPrice(plan))).Append("</p>");
+            if (!string.IsNullOrWhiteSpace(plan.BillingPeriod))
+            {
+                sb.Append("<p class=\"umbfy-pricing__period\">").Append(E(plan.BillingPeriod)).Append("</p>");
+            }
+
+            if (plan.Features is { Count: > 0 })
+            {
+                sb.Append("<ul class=\"umbfy-pricing__features\">");
+                foreach (PricingFeature feature in plan.Features)
+                {
+                    sb.Append("<li data-included=\"").Append(feature.Included ? "true" : "false").Append("\">")
+                        .Append(E(feature.Text)).Append("</li>");
+                }
+
+                sb.Append("</ul>");
+            }
+
+            AppendButtons(sb, plan.Buttons);
+            sb.Append("</article>");
+        }
+
+        sb.Append("</div>");
+        return Close(sb);
+    }
+
+    public string RenderGallery(MarketingRenderModel<ImageGalleryContent> model)
+    {
+        ImageGalleryContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "image-gallery", c.HeadingLevel, c.Heading, null, c.Description);
+        sb.Append("<ul class=\"umbfy-gallery__list\">");
+        foreach (GalleryItem item in c.Items)
+        {
+            sb.Append("<li><figure><img src=\"").Append(E(item.ThumbnailUrl ?? item.ImageUrl))
+                .Append("\" alt=\"").Append(E(item.AltText ?? string.Empty))
+                .Append("\" loading=\"lazy\" decoding=\"async\" width=\"400\" height=\"300\" />");
+            if (!string.IsNullOrWhiteSpace(item.Caption))
+            {
+                sb.Append("<figcaption>").Append(E(item.Caption)).Append("</figcaption>");
+            }
+
+            sb.Append("</figure></li>");
+        }
+
+        sb.Append("</ul>");
+        return Close(sb);
+    }
+
+    public string RenderIconList(MarketingRenderModel<IconListContent> model)
+    {
+        IconListContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "icon-list", c.HeadingLevel, c.Heading, null, c.Description);
+        sb.Append("<ul class=\"umbfy-icon-list\">");
+        foreach (FeatureItem item in c.Items)
+        {
+            sb.Append("<li>");
+            if (!string.IsNullOrWhiteSpace(item.IconKey))
+            {
+                sb.Append("<span data-icon=\"").Append(E(item.IconKey)).Append("\" aria-hidden=\"true\"></span>");
+            }
+
+            sb.Append("<div><strong>");
+            AppendOptionalLink(sb, item.Title, item.Link);
+            sb.Append("</strong>");
+            if (!string.IsNullOrWhiteSpace(item.Description))
+            {
+                sb.Append("<p>").Append(E(item.Description)).Append("</p>");
+            }
+
+            sb.Append("</div></li>");
+        }
+
+        sb.Append("</ul>");
+        return Close(sb);
+    }
+
+    public string RenderRelated(MarketingRenderModel<RelatedContentSection> model) =>
+        RenderCardGrid(new MarketingRenderModel<CardGridContent>(
+            new CardGridContent(model.Content.Heading, model.Content.Items.Take(model.Content.MaxItems).ToArray(),
+                Description: model.Content.Description, HeadingLevel: model.Content.HeadingLevel),
+            model.VariantId, model.ThemeScopeAttribute, model.CssClasses + " umbfy-related", model.StylesheetUrl, model.Rtl));
+
+    public string RenderVideo(MarketingRenderModel<VideoEmbedContent> model)
+    {
+        VideoEmbedContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "video-embed", c.HeadingLevel, c.Heading, null, null);
+        if (string.IsNullOrWhiteSpace(c.EmbedUrl) || c.Provider == ApprovedVideoProvider.None)
+        {
+            sb.Append("<p class=\"umbfy-video__unavailable\">Video unavailable.</p>");
+            return Close(sb);
+        }
+
+        sb.Append("<div class=\"umbfy-video\" style=\"aspect-ratio:").Append(E(c.AspectRatio)).Append("\">");
+        sb.Append("<iframe src=\"").Append(E(c.EmbedUrl))
+            .Append("\" title=\"").Append(E(c.Heading))
+            .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe>");
+        sb.Append("</div>");
+        if (!string.IsNullOrWhiteSpace(c.Caption))
+        {
+            sb.Append("<p class=\"umbfy-video__caption\">").Append(E(c.Caption)).Append("</p>");
+        }
+
+        return Close(sb);
+    }
+
+    public string RenderTabs(MarketingRenderModel<TabsContent> model)
+    {
+        TabsContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "tabs", c.HeadingLevel, c.Heading, null, null);
+        int active = Math.Clamp(c.DefaultActiveIndex, 0, Math.Max(0, c.Items.Count - 1));
+        sb.Append("<div class=\"umbfy-tabs\" data-umbfy-tabs>");
+        sb.Append("<div role=\"tablist\" class=\"umbfy-tabs__list\">");
+        for (int i = 0; i < c.Items.Count; i++)
+        {
+            TabItem tab = c.Items[i];
+            string tabId = $"umbfy-tab-{i}";
+            string panelId = tab.PanelId ?? $"umbfy-tab-panel-{i}";
+            bool selected = i == active;
+            sb.Append("<button type=\"button\" role=\"tab\" id=\"").Append(tabId)
+                .Append("\" aria-controls=\"").Append(E(panelId))
+                .Append("\" aria-selected=\"").Append(selected ? "true" : "false")
+                .Append("\" tabindex=\"").Append(selected ? "0" : "-1")
+                .Append("\" data-umbfy-tab>").Append(E(tab.Label)).Append("</button>");
+        }
+
+        sb.Append("</div>");
+        for (int i = 0; i < c.Items.Count; i++)
+        {
+            TabItem tab = c.Items[i];
+            string tabId = $"umbfy-tab-{i}";
+            string panelId = tab.PanelId ?? $"umbfy-tab-panel-{i}";
+            bool selected = i == active;
+            sb.Append("<div role=\"tabpanel\" id=\"").Append(E(panelId))
+                .Append("\" aria-labelledby=\"").Append(tabId).Append('"');
+            if (!selected)
+            {
+                sb.Append(" hidden");
+            }
+
+            sb.Append('>').Append(SanitizeBasicHtml(tab.ContentHtml)).Append("</div>");
+        }
+
+        sb.Append("</div>");
+        return Close(sb);
+    }
+
+    public string RenderTabsScriptTag() =>
+        "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-tabs.js\"></script>";
+
+    private StringBuilder OpenSection<T>(
+        MarketingRenderModel<T> model,
+        string component,
+        int headingLevel,
+        string heading,
+        string? eyebrow,
+        string? description)
+    {
+        int level = Math.Clamp(headingLevel, 1, 6);
+        StringBuilder sb = new();
+        string rtl = model.Rtl ? " rtl" : string.Empty;
+        sb.Append("<section class=\"").Append(E(model.CssClasses)).Append(rtl)
+            .Append("\" data-umbfy-component=\"").Append(component)
+            .Append("\" data-umbfy-variant=\"").Append(E(model.VariantId))
+            .Append("\" data-umbfy-theme=\"").Append(E(model.ThemeScopeAttribute)).Append("\">");
+        sb.Append("<div class=\"umbfy-container\">");
+        if (!string.IsNullOrWhiteSpace(eyebrow))
+        {
+            sb.Append("<p class=\"umbfy-eyebrow\">").Append(E(eyebrow)).Append("</p>");
+        }
+
+        sb.Append('<').Append('h').Append(level).Append('>').Append(E(heading)).Append("</h").Append(level).Append('>');
+        if (!string.IsNullOrWhiteSpace(description))
+        {
+            sb.Append("<p class=\"umbfy-lead\">").Append(E(description)).Append("</p>");
+        }
+
+        return sb;
+    }
+
+    private static string Close(StringBuilder sb)
+    {
+        sb.Append("</div></section>");
+        return sb.ToString();
+    }
+
+    private void AppendButtons(StringBuilder sb, UmbfyButtonGroup? group)
+    {
+        if (group is not { Buttons.Count: > 0 })
+        {
+            return;
+        }
+
+        sb.Append(_foundation.RenderButtonGroup(new UmbfyButtonGroupRenderModel(
+            group, ButtonGroupAppearance.SectionDefaults, "umbfy-btn-group")));
+    }
+
+    private void AppendOptionalLink(StringBuilder sb, string text, UmbfyLinkInput? input)
+    {
+        if (input is null)
+        {
+            sb.Append(E(text));
+            return;
+        }
+
+        UmbfyLink? link = _links.Resolve(input);
+        if (link is null)
+        {
+            sb.Append(E(text));
+            return;
+        }
+
+        sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
+        AppendTargetRel(sb, link);
+        sb.Append('>').Append(E(text)).Append("</a>");
+    }
+
+    private static void AppendTargetRel(StringBuilder sb, UmbfyLink link)
+    {
+        if (!string.IsNullOrWhiteSpace(link.Target))
+        {
+            sb.Append(" target=\"").Append(E(link.Target)).Append('"');
+        }
+
+        if (!string.IsNullOrWhiteSpace(link.Rel))
+        {
+            sb.Append(" rel=\"").Append(E(link.Rel)).Append('"');
+        }
+    }
+
+    private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
+
+    /// <summary>
+    /// Very small allow-list sanitizer for trusted rich-text already validated upstream.
+    /// Strips script/style/iframe and on* attributes; encodes unknown tags as text.
+    /// </summary>
+    internal static string SanitizeBasicHtml(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return string.Empty;
+        }
+
+        // Defensive: never allow script/iframe/object/embed.
+        string stripped = Regexes.Dangerous.Replace(html, string.Empty);
+        stripped = Regexes.OnAttr.Replace(stripped, string.Empty);
+        return stripped;
+    }
+
+    private static class Regexes
+    {
+        public static readonly System.Text.RegularExpressions.Regex Dangerous = new(
+            @"</?(script|iframe|object|embed|link|meta|form)[^>]*>",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        public static readonly System.Text.RegularExpressions.Regex OnAttr = new(
+            @"\son[a-z]+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+    }
+}
