@@ -1,0 +1,43 @@
+namespace UMBFY.Umbraco.StarterKit.PropertyEditors;
+
+/// <summary>
+/// Authoritative catalog of SK-03 property editor UIs.
+/// </summary>
+public static class PropertyEditorCatalog
+{
+    public const string GroupTheme = "Theme";
+    public const string GroupColors = "Colors";
+    public const string GroupTypography = "Typography";
+    public const string GroupLayout = "Layout";
+    public const string GroupSpacing = "Spacing";
+    public const string GroupBackground = "Background";
+    public const string GroupResponsive = "Responsive";
+    public const string GroupButtons = "Buttons";
+    public const string GroupTracking = "Tracking";
+    public const string GroupAdvanced = "Advanced";
+
+    public const string ThemeSelector = "Umbfy.StarterKit.PropertyEditorUi.ThemeSelector";
+    public const string ColorTokenPicker = "Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker";
+    public const string TypographyPicker = "Umbfy.StarterKit.PropertyEditorUi.TypographyPicker";
+    public const string SpacingPicker = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
+    public const string LayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.LayoutPicker";
+    public const string BackgroundEditor = "Umbfy.StarterKit.PropertyEditorUi.BackgroundEditor";
+    public const string ResponsiveEditor = "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
+    public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
+    public const string ButtonStylePicker = "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
+    public const string TrackingSettings = "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
+
+    public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
+    [
+        new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
+        new(ColorTokenPicker, "Color Token Picker", GroupColors, "icon-colorpicker", "colorToken", "Choose a semantic color token."),
+        new(TypographyPicker, "Typography Picker", GroupTypography, "icon-font", "typography", "Choose a typography role and alignment."),
+        new(SpacingPicker, "Spacing Picker", GroupSpacing, "icon-indentation", "spacing", "Choose spacing presets or linked sides."),
+        new(LayoutPicker, "Layout Picker", GroupLayout, "icon-layout", "layout", "Configure container width and layout presets."),
+        new(BackgroundEditor, "Background Editor", GroupBackground, "icon-picture", "background", "Configure section backgrounds and overlays."),
+        new(ResponsiveEditor, "Responsive Settings", GroupResponsive, "icon-phone", "responsive", "Override values per breakpoint."),
+        new(SectionAppearance, "Section Appearance", GroupAdvanced, "icon-browser-window", "sectionAppearance", "Composite section appearance settings."),
+        new(ButtonStylePicker, "Button Style Picker", GroupButtons, "icon-button", "buttonStyle", "Choose button appearance presets."),
+        new(TrackingSettings, "Tracking Settings", GroupTracking, "icon-chart", "tracking", "Configure interaction tracking metadata."),
+    ];
+}

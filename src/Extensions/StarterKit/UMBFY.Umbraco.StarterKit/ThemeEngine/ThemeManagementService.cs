@@ -112,7 +112,7 @@ public sealed class ThemeManagementService : IThemeManagementService
         long? expectedRowVersion,
         CancellationToken cancellationToken = default)
     {
-        _mutationGate.EnsureAuthorized();
+        _mutationGate.EnsureCanEditDraft();
         if (metadata.IsBuiltIn ||
             string.Equals(metadata.Id, StarterKitConstants.DefaultThemeId, StringComparison.Ordinal))
         {
@@ -136,7 +136,7 @@ public sealed class ThemeManagementService : IThemeManagementService
         long expectedThemeRowVersion,
         CancellationToken cancellationToken = default)
     {
-        _mutationGate.EnsureAuthorized();
+        _mutationGate.EnsureCanEditDraft();
         ThemeConfigurationValidationResult validation = _validator.Validate(configuration);
         if (!validation.IsValid)
         {
@@ -200,7 +200,7 @@ public sealed class ThemeManagementService : IThemeManagementService
         string? publishedBy,
         CancellationToken cancellationToken = default)
     {
-        _mutationGate.EnsureAuthorized();
+        _mutationGate.EnsureCanPublish();
         ThemeRevision? draft = await _store.GetRevisionAsync(draftRevisionId, cancellationToken).ConfigureAwait(false);
         if (draft is null)
         {
@@ -239,7 +239,7 @@ public sealed class ThemeManagementService : IThemeManagementService
         string? updatedBy,
         CancellationToken cancellationToken = default)
     {
-        _mutationGate.EnsureAuthorized();
+        _mutationGate.EnsureCanActivate();
         await EnsureManagedPublishedAsync(themeId, cancellationToken).ConfigureAwait(false);
         if (!_registry.TryGet(themeId, out _))
         {
@@ -283,7 +283,7 @@ public sealed class ThemeManagementService : IThemeManagementService
         string? changeDescription,
         CancellationToken cancellationToken = default)
     {
-        _mutationGate.EnsureAuthorized();
+        _mutationGate.EnsureCanRollback();
         ThemeRevision? target = await _store.GetRevisionAsync(targetRevisionId, cancellationToken).ConfigureAwait(false);
         if (target is null || !string.Equals(target.ThemeId, themeId, StringComparison.Ordinal))
         {
@@ -342,7 +342,7 @@ public sealed class ThemeManagementService : IThemeManagementService
     {
         if (!dryRun)
         {
-            _mutationGate.EnsureAuthorized();
+            _mutationGate.EnsureCanEditDraft();
         }
 
         ThemeImportResult analysis = _importExport.Analyze(json, allowOverwriteExisting: true);

@@ -14,6 +14,9 @@ public static class StarterKitSchemaVersions
     /// <summary>Portable theme package schema introduced in SK-02 (import/export).</summary>
     public const string ThemePackage = "umbfy.starterkit.theme/1";
 
+    /// <summary>Property editor value documents introduced in SK-03.</summary>
+    public const string PropertyEditorValue = "umbfy.starterkit.property-editor-value/1";
+
     /// <summary>Package installation manifest schema introduced in SK-00.</summary>
     public const string InstallationManifest = "umbfy.starterkit.installation/1";
 }
