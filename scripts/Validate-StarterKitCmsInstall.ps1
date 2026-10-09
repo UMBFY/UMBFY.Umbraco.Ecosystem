@@ -88,9 +88,9 @@ function Test-BackOfficeAuth([string]$BaseUrl) {
     try {
         $resp = Invoke-WebRequest -Uri $loginUri -Method POST -Body $body -ContentType 'application/json' -UseBasicParsing -TimeoutSec 30
         if ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300) {
-            return @{ ok = $true; statusCode = [int]$resp.StatusCode; detail = 'login succeeded' }
+            return @{ ok = $true; statusCode = [int]$resp.StatusCode; detail = 'login succeeded'; pendingUi = $true }
         }
-        return @{ ok = $false; statusCode = [int]$resp.StatusCode; detail = "unexpected status $($resp.StatusCode)" }
+        return @{ ok = $false; statusCode = [int]$resp.StatusCode; detail = "unexpected status $($resp.StatusCode)"; pendingUi = $false }
     }
     catch {
         $code = $null
@@ -114,16 +114,16 @@ function Test-BackOfficeAuth([string]$BaseUrl) {
             }
             catch { }
         }
-        return @{ ok = $false; statusCode = $code; detail = $_.Exception.Message }
+        return @{ ok = $false; statusCode = $code; detail = $_.Exception.Message; pendingUi = $false }
     }
 }
 
 function Assert-InventoryClean($Inventory, $Label) {
     if ($Inventory.cleanStarterKitDetected -eq $true) {
-        throw "$Label: third-party Clean starter kit schema/content detected. unexpectedDocTypes=$($Inventory.unexpectedDocumentTypes | ConvertTo-Json -Compress) unexpectedTemplates=$($Inventory.unexpectedTemplates | ConvertTo-Json -Compress)"
+        throw "${Label}: third-party Clean starter kit schema/content detected. unexpectedDocTypes=$($Inventory.unexpectedDocumentTypes | ConvertTo-Json -Compress) unexpectedTemplates=$($Inventory.unexpectedTemplates | ConvertTo-Json -Compress)"
     }
     if ([int]$Inventory.rootContentCount -gt [int]$baselineFixture.maxRootContentCount) {
-        throw "$Label: unexpected root content count $($Inventory.rootContentCount)"
+        throw "${Label}: unexpected root content count $($Inventory.rootContentCount)"
     }
 }
 
@@ -188,10 +188,10 @@ function Invoke-ScenarioValidation {
 
         $auth = Test-BackOfficeAuth -BaseUrl $base
         $result.checks.backofficeAuth = $auth
-        if (-not $auth.ok) {
-            throw "Backoffice authentication failed: $($auth.detail)"
+        if (-not $auth['ok']) {
+            throw "Backoffice authentication failed: $($auth['detail'])"
         }
-        if ($auth.pendingUi) {
+        if ($auth.ContainsKey('pendingUi') -and $auth['pendingUi']) {
             $result.pending += 'Browser UI backoffice verification'
         }
 
@@ -219,13 +219,15 @@ function Invoke-ScenarioValidation {
             $swaFiles = @(Get-ChildItem -Path (Join-Path $hostScratch 'obj') -Recurse -File -ErrorAction SilentlyContinue |
                 Where-Object { $_.Name -like 'staticwebassets*.json' -or ($_.Extension -eq '.props' -and $_.Name -match 'StaticWebAssets|staticwebassets') })
             if ($swaFiles.Count -eq 0) {
-                throw "$Channel/$Scenario: no static web asset manifests after NuGet install"
+                throw "${Channel}/${Scenario}: no static web asset manifests after NuGet install"
             }
             $swaText = (@($swaFiles | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue }) -join "`n")
             foreach ($asset in $installedFixture.requiredStaticAssets) {
-                $pattern = [regex]::Escape(($asset -replace '/', '[/\\]'))
+                # Build a separator-flexible regex: Escape each segment, join with [/\\]
+                $segments = $asset -split '/'
+                $pattern = ($segments | ForEach-Object { [regex]::Escape($_) }) -join '[/\\]'
                 if ($swaText -notmatch $pattern) {
-                    throw "$Channel/$Scenario: static web assets missing $asset"
+                    throw "${Channel}/${Scenario}: static web assets missing $asset"
                 }
             }
             $result.checks.staticWebAssets = $true
@@ -324,8 +326,9 @@ foreach ($channel in $channels) {
     $results += Invoke-ScenarioValidation -Channel $channel -Scenario 'installed'
 }
 
-$allPassed = ($results | Where-Object { -not $_.passed }).Count -eq 0
-if ($smoke -and -not $smoke.passed) { $allPassed = $false }
+$failures = @($results | Where-Object { -not $_.passed })
+$allPassed = $failures.Count -eq 0
+if ($smoke -and -not $smoke['passed']) { $allPassed = $false }
 
 $aggregate = [ordered]@{
     runId                = $runId
