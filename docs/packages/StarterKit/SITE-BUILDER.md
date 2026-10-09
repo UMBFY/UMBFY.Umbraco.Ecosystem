@@ -1,4 +1,4 @@
-# Site Builder (0.10.0)
+# Site Builder (0.10.0+)
 
 The Site Builder turns the Starter Kit from a set of contracts into a **working website**:
 editors build pages from blocks in the backoffice and the package renders them — header, menu,
@@ -8,6 +8,7 @@ It is theme-agnostic (every colour, font and space is a design token) and multi-
 (each "Home (Website)" node is its own site with its own theme, menu and footer).
 
 - Editors: see [EDITOR-GUIDE.md](./EDITOR-GUIDE.md).
+- One-click complete websites, contact forms, sitemap/robots/404 (0.11.0): see [STARTER-SITES.md](./STARTER-SITES.md).
 - This page: architecture, extension points and operations for developers.
 
 ---
@@ -19,10 +20,10 @@ idempotent and non-destructive.
 
 | Kind | Items |
 | --- | --- |
-| Document types | **Home (Website)** `umbfyHome` (allowed at root) · **Page** `umbfyPage` |
+| Document types | **Home (Website)** `umbfyHome` (allowed at root) · **Page** `umbfyPage` · **Article** `umbfyArticle` (0.11.0) |
 | Compositions | **SEO** `umbfySeoComposition` · **Navigation** `umbfyNavigationComposition` |
 | Layout blocks | **Section** (1 area) · **Two Columns** (ratio 50-50 / 33-67 / 67-33 / 25-75 / 75-25) · **Three Columns** · **Spacer** |
-| Content blocks | Hero, Text, Text + Image, Image, FAQ, Tabs, Features, Icon List, Cards, Page Listing, Testimonials, Statistics, Logos, Call to Action, Pricing, Gallery, Video |
+| Content blocks | Hero, Text, Text + Image, Image, FAQ, Tabs, Features, Icon List, Cards, Page Listing, Testimonials, Statistics, Logos, Call to Action, Pricing, Contact Form (0.11.0), Gallery, Video |
 | Pickers | Per-component **Style** pickers (visual cards), **Icon Picker** (43 icons), **Visibility** editor, Background editor with the media library |
 
 Page structure: `Home (Website)` → `Page` → `Page` … Home holds the site settings

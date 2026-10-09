@@ -24,15 +24,20 @@ using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
+using UMBFY.Umbraco.StarterKit.StarterSites;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.StarterKit.Composers;
 
@@ -100,6 +105,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
         builder.Services.AddSingleton<BackofficeRegistrationStrategy>();
         builder.Services.AddSingleton<IThemeProvider, NeutralTestTheme>();
+        builder.Services.AddSingleton<IThemeProvider, BrandThemeProvider>();
 
         // SK-04 asset pipeline
         builder.Services.AddSingleton<AssetPipelineDiagnostics>();
@@ -129,9 +135,21 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddScoped<IUmbfyBlockMapper, MarketingBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, LayoutBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, UtilityBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, ContactFormBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapperRegistry, UmbfyBlockMapperRegistry>();
         builder.Services.AddScoped<IUmbfyBlockRenderer, UmbfyBlockRenderer>();
         builder.Services.AddScoped<IUmbfySiteContextFactory, UmbfySiteContextFactory>();
+
+        // Site essentials: contact forms, sitemap/robots, per-site 404.
+        builder.Services.AddSingleton<ContactFormTimingTokens>();
+        builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
+        builder.Services.AddScoped<ContactFormSubmissionHandler>();
+        builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();
+        builder.Services.AddUnique<IContentLastChanceFinder, UmbfyNotFoundContentFinder>();
+
+        // Starter sites: one-click complete websites.
+        builder.Services.AddSingleton<IStarterSiteCatalog, EmbeddedStarterSiteCatalog>();
+        builder.Services.AddScoped<IStarterSiteImporter, StarterSiteImporter>();
 
         builder.CacheRefreshers().Add<ThemeAssetCacheRefresher>();
 
@@ -139,7 +157,12 @@ public sealed class StarterKitComposer : IComposer
         {
             options.AddFilter(new UmbracoPipelineFilter(nameof(ThemeAssetEndpointExtensions))
             {
-                Endpoints = app => app.UseEndpoints(endpoints => endpoints.MapUmbfyThemeAssets()),
+                Endpoints = app => app.UseEndpoints(endpoints =>
+                {
+                    endpoints.MapUmbfyThemeAssets();
+                    endpoints.MapUmbfyContactForm();
+                    endpoints.MapUmbfySiteEssentials();
+                }),
             });
         });
 

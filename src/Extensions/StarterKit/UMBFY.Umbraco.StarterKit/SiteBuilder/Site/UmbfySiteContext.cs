@@ -25,7 +25,9 @@ public sealed record UmbfyPageSeo(
     string? ImageUrl,
     bool NoIndex,
     string SiteName,
-    string Language);
+    string Language,
+    string OgType = "website",
+    DateTime? PublishedDate = null);
 
 /// <summary>Theme stylesheet delivery: a published immutable file, or compiled inline CSS as a fallback.</summary>
 public sealed record UmbfyThemeStylesheet(string? Href, string? InlineCss);
@@ -325,15 +327,19 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         string? metaTitle = PublishedValues.Text(page, SiteBuilderAliases.MetaTitle);
         string title = metaTitle ?? (PublishedContentCompat.SameAs(page, root) ? siteName : NavigationLabel(page) + " | " + siteName);
         string? image = _blocks.Media.Image(page, SiteBuilderAliases.SocialImage)?.Url
+                        ?? _blocks.Media.Image(page, SiteBuilderAliases.ArticleImage)?.Url
                         ?? _blocks.Media.Image(root, SiteBuilderAliases.SocialImage)?.Url;
+        bool isArticle = string.Equals(page.ContentType.Alias, SiteBuilderAliases.ArticleDocumentType, StringComparison.Ordinal);
         return new UmbfyPageSeo(
             title,
-            PublishedValues.Text(page, SiteBuilderAliases.MetaDescription),
+            PublishedValues.FirstText(page, SiteBuilderAliases.MetaDescription, SiteBuilderAliases.ArticleExcerpt),
             SafeUrl(page, UrlMode.Absolute),
             image,
             PublishedValues.Bool(page, SiteBuilderAliases.NoIndex),
             siteName,
-            string.IsNullOrEmpty(language) ? "en" : language);
+            string.IsNullOrEmpty(language) ? "en" : language,
+            isArticle ? "article" : "website",
+            isArticle ? PublishedValues.Date(page, SiteBuilderAliases.ArticleDate) : null);
     }
 
     internal static string NavigationLabel(IPublishedContent content) =>

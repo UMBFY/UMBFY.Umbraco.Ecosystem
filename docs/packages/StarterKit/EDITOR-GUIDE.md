@@ -4,6 +4,20 @@ This guide is for the people who write and update the website. No code is needed
 
 ## 1. Create the website (once)
 
+**Fastest: start from a ready-made site.** Go to **Content › Starter Sites** (the tab above the content
+area) and:
+
+1. Pick a starting point — *Agency*, *SaaS*, *Local Business*, *Consultant* or *Blank*. Each one comes with
+   all its pages, texts, images, menu, footer and a contact form.
+2. Pick a theme (colours and fonts). The preview updates as you click.
+3. Type your site name. Leave *Domain* empty while you build the site.
+4. Click **Create website**, then **Open in Content**.
+
+Then replace the logo (Home › Website › Logo), the images and the texts — everything is a normal page you
+can edit. Set **Home › Website › Notification Email** so contact form messages reach you.
+
+**Or build it yourself:**
+
 1. In **Content**, click **+** next to "Content" and choose **Home (Website)**.
 2. On the **Website** tab enter the **Site Name** and pick a **Logo** (SVG or PNG).
 3. Optional: choose a **Theme** (colours and fonts). Leave it on *Inherit* to use the default.
@@ -14,7 +28,8 @@ Everything you add below Home becomes part of this website. To run a second webs
 
 ## 2. Add pages
 
-Click **+** next to Home (or any page) and choose **Page**. Pages appear in the main menu automatically,
+Click **+** next to Home (or any page) and choose **Page** — or **Article** for blog posts and news
+(date, author, summary, header image and text). Pages appear in the main menu automatically,
 in the order they appear in the tree (drag to reorder).
 
 | You want to… | Do this |
@@ -35,7 +50,7 @@ Open a page and click **Add section or block** under *Page Content*. Blocks are 
 | Content | Text, Text + Image, Image, FAQ, Tabs | Everyday content |
 | Features & Lists | Features, Icon List, Cards, Page Listing | Services, benefits, latest news |
 | Social Proof | Testimonials, Statistics, Logos | Building trust |
-| Conversion | Call to Action, Pricing | Getting visitors to act |
+| Conversion | Call to Action, Pricing, Contact Form | Getting visitors to act |
 | Media | Gallery, Video | Images and YouTube/Vimeo |
 
 Tips:
@@ -75,12 +90,30 @@ Each block has two parts: **Content** (what it says) and **Settings** (how it lo
 | Header & Menu | Header Style, Sticky Header, Main Menu, Header Buttons (e.g. "Contact us") |
 | Footer | Footer Style, Footer Link Columns, Social Links, Copyright (`{year}` = current year) |
 
-## 7. Preview before publishing
+## 7. Contact forms and messages
+
+- Add a **Contact Form** block to any page. Choose which fields to ask for (phone, company, subject) and
+  an optional consent checkbox with a link to your privacy policy.
+- Messages are emailed to the form's **Send Submissions To** address, or else to the Home page's
+  **Notification Email**.
+- Every message is also saved: **Content › Starter Sites › Form submissions** (with CSV export) — even
+  if email is not set up yet.
+- Spam protection is built in; there is nothing to configure.
+
+## 8. Page not found, search engines and sharing
+
+- **Home › Website › Page Not Found** picks the page visitors see for broken links.
+- A sitemap (`/sitemap.xml`) and `robots.txt` are created automatically. Pages with **Hide From Search
+  Engines** are left out.
+- The **Sharing Image** (SEO tab) is used on social media and in page listings; articles use their header
+  image when no sharing image is set.
+
+## 9. Preview before publishing
 
 Use **Save and preview**. In preview the site shows yellow notes for anything that will not appear on
 the live site (for example an empty block, or a block you hid) — these notes are never shown to visitors.
 
-## 8. Good practice
+## 10. Good practice
 
 - Always fill in **Alternative Text** for images that carry meaning.
 - Keep page titles under ~60 characters and descriptions under ~155 characters.

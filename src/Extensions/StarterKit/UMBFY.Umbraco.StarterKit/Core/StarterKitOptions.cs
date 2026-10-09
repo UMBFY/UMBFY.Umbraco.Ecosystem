@@ -41,4 +41,31 @@ public sealed class StarterKitOptions
     /// Default false so production sites only get the real Home / Page document types.
     /// </summary>
     public bool InstallDemoDocumentTypes { get; set; }
+
+    /// <summary>Contact form delivery and abuse protection.</summary>
+    public StarterKitFormOptions Forms { get; set; } = new();
+
+    /// <summary>When true (default), /sitemap.xml, /robots.txt and the per-site 404 page are enabled.</summary>
+    public bool EnableSiteEssentials { get; set; } = true;
+}
+
+/// <summary>Contact form configuration (<c>UMBFY:StarterKit:Forms</c>).</summary>
+public sealed class StarterKitFormOptions
+{
+    /// <summary>Fallback recipient when neither the form nor the Home page sets one.</summary>
+    public string? DefaultRecipient { get; set; }
+
+    /// <summary>Sender address. Defaults to Umbraco's <c>Global:Smtp:From</c>.</summary>
+    public string? FromAddress { get; set; }
+
+    /// <summary>Store submissions in the database (shown in the backoffice). Default true.</summary>
+    public bool StoreSubmissions { get; set; } = true;
+
+    /// <summary>Submissions faster than this are treated as bots.</summary>
+    public int MinimumFillSeconds { get; set; } = 3;
+
+    /// <summary>Maximum submissions per visitor (IP) within <see cref="RateLimitWindowMinutes"/>.</summary>
+    public int MaxSubmissionsPerWindow { get; set; } = 5;
+
+    public int RateLimitWindowMinutes { get; set; } = 10;
 }

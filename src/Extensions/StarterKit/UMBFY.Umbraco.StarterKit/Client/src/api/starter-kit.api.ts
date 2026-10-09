@@ -56,7 +56,7 @@ export const NEUTRAL_THEME_FALLBACK: StarterKitThemeSummary = {
   defaultColorScheme: "light",
 };
 
-async function starterKitFetch<T>(
+export async function starterKitFetch<T>(
   getConfig: StarterKitAuthConfigProvider,
   path: string,
   init?: RequestInit,
@@ -86,6 +86,29 @@ async function starterKitFetch<T>(
   }
 
   return (await response.json()) as T;
+}
+
+/** Authenticated request returning the raw response (text, SVG, CSV downloads). */
+export async function starterKitFetchRaw(
+  getConfig: StarterKitAuthConfigProvider,
+  path: string,
+  init?: RequestInit,
+): Promise<Response> {
+  const config = await getConfig();
+  const token = (await config.token()) ?? "";
+  const response = await fetch(`${config.base ?? ""}${STARTER_KIT_API_BASE_PATH}/${path}`, {
+    method: init?.method ?? "GET",
+    credentials: config.credentials ?? "include",
+    headers: { Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) },
+    body: init?.body,
+    signal: init?.signal,
+  });
+  if (!response.ok) {
+    const error = new Error(`UMBFY Starter Kit request failed (${response.status})`) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
+  return response;
 }
 
 function normalizeTheme(raw: Record<string, unknown>): StarterKitThemeSummary {

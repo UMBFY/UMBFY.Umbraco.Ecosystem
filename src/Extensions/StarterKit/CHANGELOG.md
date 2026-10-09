@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.11.0
+
+SK-07.6 **Starter Sites** — a complete, ready-to-edit website in one click. See `docs/packages/StarterKit/STARTER-SITES.md`.
+
+- **Five starter sites:** Agency & Studio (18 pages), SaaS & Product (12), Local Business (15), Consultant & Professional Services (15) and Blank (6). Each has real copy, header buttons, footer columns, social links, legal pages, a 404 page, articles and a working contact form.
+- **Four brand themes:** Studio, Launch, Harbor and Advisor, all tested for WCAG AA contrast. They use system font stacks only.
+- **Themed media:** the logo, illustrations, avatars, client wordmarks and article covers are SVGs generated in the chosen theme's colours.
+- **Importer:** blueprints are JSON. Values are converted to each property editor's stored format, including Block Grid areas, Block Lists, links, media, rich text, dates and style values. Each import runs in one transaction, publishes every page and can assign a domain. The importer is reachable from the Management API (admins only) and from the new **Content › Starter Sites** dashboard, which shows live themed previews.
+- **Contact Form block:** stacked, split and card styles; optional phone, company, subject and consent fields; works with and without JavaScript. Submissions are protected by antiforgery, a honeypot, a signed timing token and a rate limit. They are stored in a new table (`umbfyStarterKitFormSubmission`), shown in the dashboard with CSV export, and emailed. The recipient is always resolved on the server.
+- **Article document type:** date, author, summary, header image and rich-text body. Articles get a reading-time estimate, Open Graph `article` tags and JSON-LD, and Page Listing sorts them newest first.
+- **Site essentials:**
+  - per-site `/sitemap.xml` and `/robots.txt`
+  - a per-site **Page Not Found** page returned with HTTP 404
+  - responsive `srcset` for raster media
+  - a generated favicon
+  - **Width & Alignment** on every component
+- **Fixes:**
+  - Page Listing dropped its background, spacing and anchor.
+  - On dark backgrounds with an explicit text colour, statistics and accents stayed in the brand colour and became unreadable.
+  - Logos were invisible on the dark footer.
+- **Umbraco 17/18:** `IEmailSender.SendAsync` has no overload common to both versions, so it is now bound at runtime. The binary-compatibility test caught this. `UpdateDate` is read in a version-safe way.
+- **Upgrade:** a package migration adds the submissions table, and the schema (site-builder v2) adds the new types and properties without removing anything.
+
 ## 0.10.0
 
 SK-07.5 **Site Builder** — published content now renders as a complete website. See `docs/packages/StarterKit/SITE-BUILDER.md` and `EDITOR-GUIDE.md`.

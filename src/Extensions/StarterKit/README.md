@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** SK-00 → SK-07.5 Site Builder (package `0.10.0`; not yet published to NuGet.org)
+**Status:** SK-00 → SK-07.6 Starter Sites (package `0.11.0`; not yet published to NuGet.org)
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -28,7 +28,10 @@ Consumers do not need Node.js. The package ships compiled App_Plugins assets.
 3. Add **Page** nodes below it and build them from blocks (*Add section or block*).
 
 The package renders everything — header, menu, blocks, footer, SEO and theme. No templates, controllers or CSS to write.
-Editors: [EDITOR-GUIDE.md](../../docs/packages/StarterKit/EDITOR-GUIDE.md) · Developers: [SITE-BUILDER.md](../../docs/packages/StarterKit/SITE-BUILDER.md).
+Then open **Content › Starter Sites**, pick a kit and a theme and click **Create website** — a complete,
+published site in seconds.
+
+Editors: [EDITOR-GUIDE.md](../../docs/packages/StarterKit/EDITOR-GUIDE.md) · Developers: [SITE-BUILDER.md](../../docs/packages/StarterKit/SITE-BUILDER.md) · Starter sites: [STARTER-SITES.md](../../docs/packages/StarterKit/STARTER-SITES.md).
 
 Already have templates? Use the components anywhere:
 
@@ -47,6 +50,7 @@ Already have templates? Use the components anywhere:
 - Foundation library: Header, Navigation (mobile drawer), Footer, Branding, Hero (5 variants), Section Container, Columns, Button / Button Group, Social Links, Breadcrumbs (SK-06)
 - Site-scoped configuration contract for Header/Footer
 - Marketing components: Features, Cards, Text + Image, Call to Action, FAQ, Testimonials, Statistics, Logos, Pricing, Gallery, Icon List, Page Listing, Video, Tabs (SK-07)
+- **Starter Sites (SK-07.6):** five complete kits (Agency, SaaS, Local Business, Consultant, Blank), four brand themes, one-click import from a backoffice dashboard, Contact Form block (stored + emailed, spam-protected), Article pages, per-site sitemap.xml / robots.txt / 404, responsive images
 - **Site Builder (SK-07.5):** Home/Page document types, layout blocks (Section, Two/Three Columns, Image, Spacer), published-content rendering with overridable Razor views, theme-agnostic site stylesheet + icon set, visual Style / Icon / Visibility pickers, multi-site themes, SEO and navigation
 - Clean Umbraco 17/18 CMS validation hosts
 

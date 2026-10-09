@@ -1,0 +1,316 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.IO;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.ContentEditing;
+using Umbraco.Cms.Core.PropertyEditors;
+using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Services.OperationStatus;
+using Umbraco.Cms.Core.Strings;
+using Umbraco.Extensions;
+
+namespace UMBFY.Umbraco.StarterKit.StarterSites;
+
+public sealed record StarterSiteImportRequest(string KitId, string? ThemeId = null, string? SiteName = null, string? Hostname = null);
+
+public sealed record StarterSiteImportResult(
+    bool Success,
+    Guid? HomeKey,
+    int PagesCreated,
+    int MediaCreated,
+    IReadOnlyList<string> Warnings,
+    string? Error = null)
+{
+    public static StarterSiteImportResult Failed(string error) => new(false, null, 0, 0, [], error);
+}
+
+public interface IStarterSiteImporter
+{
+    Task<StarterSiteImportResult> ImportAsync(StarterSiteImportRequest request, int userId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Creates a complete site from a blueprint in one transaction: themed media, the page tree, every
+/// block and setting, publishing, and optionally a host name. Each import creates a new, independent
+/// site (multi-site friendly); nothing existing is modified.
+/// </summary>
+public sealed partial class StarterSiteImporter : IStarterSiteImporter
+{
+    private const string FolderMediaType = "Folder";
+    private const string VectorMediaType = "umbracoMediaVectorGraphics";
+
+    private readonly IStarterSiteCatalog _catalog;
+    private readonly IThemeManagementService _themes;
+    private readonly IStarterKitComponentSchemaInstaller _schemaInstaller;
+    private readonly IContentTypeService _contentTypes;
+    private readonly IDataTypeService _dataTypes;
+    private readonly IContentService _content;
+    private readonly IMediaService _media;
+    private readonly MediaFileManager _mediaFiles;
+    private readonly MediaUrlGeneratorCollection _mediaUrlGenerators;
+    private readonly IShortStringHelper _shortStrings;
+    private readonly IContentTypeBaseServiceProvider _contentTypeProvider;
+    private readonly IDomainService _domains;
+    private readonly ILanguageService _languages;
+    private readonly ICoreScopeProvider _scopes;
+    private readonly ILogger<StarterSiteImporter> _logger;
+    private readonly TimeProvider _time;
+
+    public StarterSiteImporter(
+        IStarterSiteCatalog catalog,
+        IThemeManagementService themes,
+        IStarterKitComponentSchemaInstaller schemaInstaller,
+        IContentTypeService contentTypes,
+        IDataTypeService dataTypes,
+        IContentService content,
+        IMediaService media,
+        MediaFileManager mediaFiles,
+        MediaUrlGeneratorCollection mediaUrlGenerators,
+        IShortStringHelper shortStrings,
+        IContentTypeBaseServiceProvider contentTypeProvider,
+        IDomainService domains,
+        ILanguageService languages,
+        ICoreScopeProvider scopes,
+        ILogger<StarterSiteImporter> logger,
+        TimeProvider? time = null)
+    {
+        _catalog = catalog;
+        _themes = themes;
+        _schemaInstaller = schemaInstaller;
+        _contentTypes = contentTypes;
+        _dataTypes = dataTypes;
+        _content = content;
+        _media = media;
+        _mediaFiles = mediaFiles;
+        _mediaUrlGenerators = mediaUrlGenerators;
+        _shortStrings = shortStrings;
+        _contentTypeProvider = contentTypeProvider;
+        _domains = domains;
+        _languages = languages;
+        _scopes = scopes;
+        _logger = logger;
+        _time = time ?? TimeProvider.System;
+    }
+
+    public async Task<StarterSiteImportResult> ImportAsync(StarterSiteImportRequest request, int userId, CancellationToken cancellationToken = default)
+    {
+        StarterSiteBlueprint? kit = _catalog.Find(request.KitId);
+        if (kit is null)
+        {
+            return StarterSiteImportResult.Failed($"Unknown starter site '{request.KitId}'.");
+        }
+
+        BlueprintValidationResult validation = BlueprintParser.Validate(kit, t => _catalog.Template(t) is not null);
+        if (!validation.IsValid)
+        {
+            return StarterSiteImportResult.Failed("The starter site is invalid: " + string.Join(" ", validation.Errors));
+        }
+
+        string siteName = (request.SiteName ?? kit.SiteName).Trim();
+        if (siteName.Length is 0 or > 100)
+        {
+            return StarterSiteImportResult.Failed("Please enter a site name (up to 100 characters).");
+        }
+
+        string? hostname = NormalizeHost(request.Hostname);
+        if (request.Hostname is { Length: > 0 } && hostname is null)
+        {
+            return StarterSiteImportResult.Failed("The host name is not valid. Use a name like www.example.com or localhost:5000.");
+        }
+
+        if (hostname is not null && _domains.Exists(hostname))
+        {
+            return StarterSiteImportResult.Failed($"The host name '{hostname}' is already assigned to another site.");
+        }
+
+        ThemeDefinition? theme = await ResolveThemeAsync(request.ThemeId ?? kit.DefaultTheme, cancellationToken).ConfigureAwait(false);
+        if (theme is null)
+        {
+            return StarterSiteImportResult.Failed($"Unknown theme '{request.ThemeId}'.");
+        }
+
+        if (_contentTypes.Get(SiteBuilderAliases.HomeDocumentType) is null ||
+            _contentTypes.Get(SiteBuilderAliases.ArticleDocumentType) is null ||
+            _contentTypes.Get(SiteBuilderAliases.ContactFormBlock) is null)
+        {
+            ComponentSchemaInstallationResult installed = await _schemaInstaller.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
+            if (!installed.Success)
+            {
+                return StarterSiteImportResult.Failed("The Starter Kit schema could not be installed: " + string.Join(" ", installed.Diagnostics));
+            }
+        }
+
+        UmbracoBlueprintSchema schema = await UmbracoBlueprintSchema.LoadAsync(_contentTypes, _dataTypes).ConfigureAwait(false);
+        BlueprintReferences refs = new(siteName, _time.GetLocalNow().DateTime);
+        BlueprintValueConverter converter = new(schema, refs);
+        IReadOnlyDictionary<string, string> themeVars = SvgTemplates.ThemeVariables(theme, siteName);
+
+        try
+        {
+            using ICoreScope scope = _scopes.CreateCoreScope();
+
+            // 1. Media (themed SVG illustrations, logo, avatars) in a folder named after the site.
+            IMedia folder = _media.CreateMedia(siteName, Constants.System.Root, FolderMediaType, userId);
+            _media.Save(folder, userId);
+            foreach (BlueprintMedia item in kit.Media)
+            {
+                string svg = SvgTemplates.Render(_catalog.Template(item.Template)!, themeVars, item.Variables);
+                IMedia media = _media.CreateMedia(item.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal), folder, VectorMediaType, userId);
+                using MemoryStream stream = new(Encoding.UTF8.GetBytes(svg));
+                media.SetValue(_mediaFiles, _mediaUrlGenerators, _shortStrings, _contentTypeProvider, Constants.Conventions.Media.File, item.Ref + ".svg", stream);
+                _media.Save(media, userId);
+                refs.Media[item.Ref] = media.Key;
+            }
+
+            // 2. Page tree (created first so pages can link to each other).
+            List<(BlueprintPage Page, IContent Content)> created = [];
+            CreatePage(kit.Home, Constants.System.Root, siteName, userId, refs, created);
+
+            // 3. Values and blocks.
+            foreach ((BlueprintPage page, IContent content) in created)
+            {
+                ApplyValues(page, content, schema, converter, refs);
+                if (page.Type == BlueprintPage.HomeType)
+                {
+                    content.SetValue(SiteBuilderAliases.SiteName, siteName);
+                    content.SetValue(SiteBuilderAliases.Theme, JsonSerializer.Serialize(
+                        new JsonObject
+                        {
+                            ["schemaVersion"] = StarterKitSchemaVersions.PropertyEditorValue,
+                            ["mode"] = "preset",
+                            ["themeId"] = theme.Metadata.Id,
+                        }));
+                }
+
+                _content.Save(content, userId);
+            }
+
+            // 4. Publish parents before children.
+            foreach ((BlueprintPage page, IContent content) in created)
+            {
+                PublishResult result = _content.Publish(content, ["*"], userId);
+                if (!result.Success)
+                {
+                    refs.Warnings.Add($"Page '{page.Name}' was created but not published ({result.Result}).");
+                }
+            }
+
+            // 5. Optional host name.
+            Guid homeKey = created[0].Content.Key;
+            if (hostname is not null)
+            {
+                string iso = await _languages.GetDefaultIsoCodeAsync().ConfigureAwait(false);
+                Attempt<DomainUpdateResult, DomainOperationStatus> domain = await _domains.UpdateDomainsAsync(
+                        homeKey,
+                        new DomainsUpdateModel { Domains = [new DomainModel { DomainName = hostname, IsoCode = iso }] })
+                    .ConfigureAwait(false);
+                if (!domain.Success)
+                {
+                    refs.Warnings.Add($"The host name could not be assigned ({domain.Status}). Assign it in Content › {siteName} › Culture and Hostnames.");
+                }
+            }
+
+            scope.Complete();
+            _logger.LogInformation(
+                "Starter site {Kit} imported as {Site} ({Pages} pages, {Media} media, theme {Theme})",
+                kit.Id,
+                siteName,
+                created.Count,
+                kit.Media.Count,
+                theme.Metadata.Id);
+            return new StarterSiteImportResult(true, homeKey, created.Count, kit.Media.Count, refs.Warnings.Distinct().ToArray());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogError(ex, "Starter site {Kit} could not be imported", kit.Id);
+            return StarterSiteImportResult.Failed("The site could not be created: " + ex.Message);
+        }
+    }
+
+    private void CreatePage(BlueprintPage page, int parentId, string siteName, int userId, BlueprintReferences refs, List<(BlueprintPage, IContent)> created)
+    {
+        string alias = page.Type switch
+        {
+            BlueprintPage.HomeType => SiteBuilderAliases.HomeDocumentType,
+            BlueprintPage.ArticleType => SiteBuilderAliases.ArticleDocumentType,
+            _ => SiteBuilderAliases.PageDocumentType,
+        };
+        string name = page.Type == BlueprintPage.HomeType ? siteName : page.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal);
+        IContent content = _content.Create(name, parentId, alias, userId);
+        _content.Save(content, userId);
+        refs.Pages[page.Ref] = content.Key;
+        refs.PageNames[page.Ref] = name;
+        created.Add((page, content));
+        foreach (BlueprintPage child in page.Children)
+        {
+            CreatePage(child, content.Id, siteName, userId, refs, created);
+        }
+    }
+
+    private static void ApplyValues(BlueprintPage page, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs)
+    {
+        BlueprintContentType? type = schema.Get(content.ContentType.Alias);
+        if (type is null)
+        {
+            refs.Warnings.Add($"Document type '{content.ContentType.Alias}' is missing.");
+            return;
+        }
+
+        foreach ((string alias, JsonNode? value) in page.Values)
+        {
+            if (!type.Properties.TryGetValue(alias, out BlueprintProperty? property))
+            {
+                refs.Warnings.Add($"'{type.Alias}' has no property '{alias}' (value skipped).");
+                continue;
+            }
+
+            content.SetValue(alias, converter.DocumentValue(property, value));
+        }
+
+        if (page.Blocks.Count > 0 && type.Properties.TryGetValue(SiteBuilderAliases.BlocksProperty, out BlueprintProperty? blocks))
+        {
+            content.SetValue(SiteBuilderAliases.BlocksProperty, converter.BuildGrid(blocks, page.Blocks).ToJsonString());
+        }
+    }
+
+    private async Task<ThemeDefinition?> ResolveThemeAsync(string themeId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ThemeDefinition> themes = await _themes.ListAvailableThemesAsync(cancellationToken).ConfigureAwait(false);
+        return themes.FirstOrDefault(t => string.Equals(t.Metadata.Id, themeId, StringComparison.Ordinal));
+    }
+
+    /// <summary>Accepts "example.com", "www.example.com", "localhost:5000" or a URL; returns the host[:port] or null.</summary>
+    internal static string? NormalizeHost(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string candidate = value.Trim();
+        if (!candidate.Contains("://", StringComparison.Ordinal))
+        {
+            candidate = "https://" + candidate;
+        }
+
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out Uri? uri) || !HostPattern().IsMatch(uri.Host) ||
+            uri.AbsolutePath is not ("/" or "") || !string.IsNullOrEmpty(uri.Query))
+        {
+            return null;
+        }
+
+        return uri.IsDefaultPort ? uri.Host : uri.Host + ":" + uri.Port;
+    }
+
+    [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$", RegexOptions.CultureInvariant)]
+    private static partial Regex HostPattern();
+}

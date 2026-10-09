@@ -10,6 +10,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
 public static class UmbfyViews
 {
     public const string Page = "~/Views/Umbfy/Page.cshtml";
+    public const string Article = "~/Views/Umbfy/Article.cshtml";
     public const string Layout = "~/Views/Umbfy/Layout.cshtml";
 }
 
@@ -31,6 +32,9 @@ public abstract class UmbfyPageControllerBase : RenderController
         _viewEngine = compositeViewEngine;
     }
 
+    /// <summary>Packaged view used when the site has not assigned its own template.</summary>
+    protected virtual string PackagedView => UmbfyViews.Page;
+
     public override IActionResult Index()
     {
         string? template = UmbracoRouteValues.TemplateName;
@@ -40,7 +44,7 @@ public abstract class UmbfyPageControllerBase : RenderController
             return CurrentTemplate(CurrentPage);
         }
 
-        return View(UmbfyViews.Page, CurrentPage);
+        return View(PackagedView, CurrentPage);
     }
 }
 
@@ -66,4 +70,18 @@ public sealed class UmbfyPageController : UmbfyPageControllerBase
         : base(logger, compositeViewEngine, umbracoContextAccessor)
     {
     }
+}
+
+/// <summary>Route hijack for <c>umbfyArticle</c>.</summary>
+public sealed class UmbfyArticleController : UmbfyPageControllerBase
+{
+    public UmbfyArticleController(
+        ILogger<RenderController> logger,
+        ICompositeViewEngine compositeViewEngine,
+        IUmbracoContextAccessor umbracoContextAccessor)
+        : base(logger, compositeViewEngine, umbracoContextAccessor)
+    {
+    }
+
+    protected override string PackagedView => UmbfyViews.Article;
 }

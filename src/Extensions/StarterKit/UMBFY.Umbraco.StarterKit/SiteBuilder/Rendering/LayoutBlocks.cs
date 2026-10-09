@@ -36,6 +36,8 @@ public interface ISiteBuilderMarkupRenderer
     string RenderImage(ImageBlockRenderModel model);
 
     string RenderSpacer(SpacerBlockRenderModel model);
+
+    string RenderContactForm(Forms.ContactFormRenderModel model);
 }
 
 public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
@@ -80,6 +82,7 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
 
         string img = "<img class=\"umbfy-image__img" + (model.Rounded ? " umbfy-rounded" : string.Empty) +
                      "\" src=\"" + E(model.Image.Url) + "\" alt=\"" + E(model.Image.Alt) + "\"" +
+                     Components.Rendering.ResponsiveImages.Attributes(model.Image.Url, Components.Rendering.ResponsiveImages.Full, model.Image.Width) +
                      (model.Image.Width is int w && model.Image.Height is int h ? $" width=\"{w}\" height=\"{h}\"" : string.Empty) +
                      " loading=\"lazy\" decoding=\"async\" />";
         sb.Append("<div class=\"umbfy-image__frame umbfy-ratio-").Append(E(model.AspectRatio)).Append("\">");
@@ -116,6 +119,122 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
     public string RenderSpacer(SpacerBlockRenderModel model) =>
         "<div class=\"umbfy-block umbfy-spacer umbfy-spacer--" + E(model.Size) + "\" aria-hidden=\"true\">" +
         (model.ShowDivider ? "<hr class=\"umbfy-divider\" />" : string.Empty) + "</div>";
+
+    public string RenderContactForm(Forms.ContactFormRenderModel m)
+    {
+        string id = m.InstanceId;
+        StringBuilder sb = new();
+        sb.Append("<section class=\"").Append(E(m.CssClasses)).Append('"');
+        AppendCommon(sb, m.AnchorId, m.InlineStyle);
+        sb.Append("><div class=\"umbfy-container\"><div class=\"umbfy-contact-form__layout\">");
+
+        if (!string.IsNullOrWhiteSpace(m.Heading) || !string.IsNullOrWhiteSpace(m.Description))
+        {
+            sb.Append("<div class=\"umbfy-contact-form__intro\">");
+            if (!string.IsNullOrWhiteSpace(m.Heading))
+            {
+                sb.Append("<h2 class=\"umbfy-contact-form__heading\">").Append(E(m.Heading)).Append("</h2>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(m.Description))
+            {
+                sb.Append("<p class=\"umbfy-contact-form__description\">").Append(E(m.Description)).Append("</p>");
+            }
+
+            sb.Append("</div>");
+        }
+
+        sb.Append("<div class=\"umbfy-contact-form__panel\">");
+        if (m.IsPreview && !m.DeliveryConfigured)
+        {
+            sb.Append("<div class=\"umbfy-preview-note\" role=\"note\">Email sending is not configured yet. Submissions are still saved — see Content › Starter Sites › Form Submissions. Configure Umbraco:CMS:Global:Smtp to receive them by email.</div>");
+        }
+
+        if (m.ShowSuccess)
+        {
+            sb.Append("<div class=\"umbfy-contact-form__status umbfy-contact-form__status--success\" role=\"status\">")
+                .Append(E(m.SuccessMessage)).Append("</div></div></div></div></section>");
+            return sb.ToString();
+        }
+
+        sb.Append("<div class=\"umbfy-contact-form__status").Append(m.ShowError ? " umbfy-contact-form__status--error" : string.Empty)
+            .Append("\" role=\"status\" aria-live=\"polite\" tabindex=\"-1\"").Append(m.ShowError ? string.Empty : " hidden").Append('>')
+            .Append(m.ShowError ? "Sorry, your message could not be sent. Please check the form and try again." : string.Empty)
+            .Append("</div>");
+
+        sb.Append("<form class=\"umbfy-contact-form__form\" method=\"post\" action=\"").Append(E(m.ActionUrl))
+            .Append("\" data-umbfy-contact-form data-success=\"").Append(E(m.SuccessMessage)).Append("\">");
+        Hidden(sb, m.AntiforgeryFieldName, m.AntiforgeryToken);
+        Hidden(sb, Forms.ContactFormFields.Timing, m.TimingToken);
+        Hidden(sb, Forms.ContactFormFields.Page, m.PageKey.ToString("N"));
+        Hidden(sb, Forms.ContactFormFields.Block, m.BlockKey.ToString("N"));
+
+        // Honeypot: invisible to people, irresistible to bots.
+        sb.Append("<div class=\"umbfy-hp\" aria-hidden=\"true\"><label>Leave this empty<input type=\"text\" name=\"")
+            .Append(Forms.ContactFormFields.Honeypot).Append("\" tabindex=\"-1\" autocomplete=\"off\" /></label></div>");
+
+        sb.Append("<div class=\"umbfy-form-grid\">");
+        Field(sb, id, Forms.ContactFormFields.Name, "Name", "text", "name", required: true, Forms.ContactFormValidator.MaxName);
+        Field(sb, id, Forms.ContactFormFields.Email, "Email", "email", "email", required: true, Forms.ContactFormValidator.MaxEmail);
+        if (m.ShowPhone)
+        {
+            Field(sb, id, Forms.ContactFormFields.Phone, "Phone", "tel", "tel", required: false, Forms.ContactFormValidator.MaxPhone);
+        }
+
+        if (m.ShowCompany)
+        {
+            Field(sb, id, Forms.ContactFormFields.Company, "Company", "text", "organization", required: false, Forms.ContactFormValidator.MaxCompany);
+        }
+
+        if (m.ShowSubject)
+        {
+            Field(sb, id, Forms.ContactFormFields.Subject, "Subject", "text", "off", required: false, Forms.ContactFormValidator.MaxSubject, wide: true);
+        }
+
+        string messageId = id + "-" + Forms.ContactFormFields.Message;
+        sb.Append("<div class=\"umbfy-field umbfy-field--wide\"><label for=\"").Append(messageId).Append("\">Message <span class=\"umbfy-field__required\" aria-hidden=\"true\">*</span></label>")
+            .Append("<textarea id=\"").Append(messageId).Append("\" name=\"").Append(Forms.ContactFormFields.Message)
+            .Append("\" rows=\"6\" required maxlength=\"").Append(Forms.ContactFormValidator.MaxMessage)
+            .Append("\" aria-describedby=\"").Append(messageId).Append("-error\"></textarea>")
+            .Append("<p class=\"umbfy-field__error\" id=\"").Append(messageId).Append("-error\" hidden></p></div>");
+
+        if (!string.IsNullOrWhiteSpace(m.ConsentText))
+        {
+            string consentId = id + "-" + Forms.ContactFormFields.Consent;
+            sb.Append("<div class=\"umbfy-field umbfy-field--wide umbfy-field--check\"><input type=\"checkbox\" id=\"").Append(consentId)
+                .Append("\" name=\"").Append(Forms.ContactFormFields.Consent).Append("\" value=\"true\" required aria-describedby=\"")
+                .Append(consentId).Append("-error\" /><label for=\"").Append(consentId).Append("\">").Append(E(m.ConsentText)).Append("</label>");
+            if (!string.IsNullOrWhiteSpace(m.PrivacyUrl))
+            {
+                sb.Append(" <a href=\"").Append(E(m.PrivacyUrl)).Append("\">").Append(E(m.PrivacyLabel)).Append("</a>");
+            }
+
+            sb.Append("<p class=\"umbfy-field__error\" id=\"").Append(consentId).Append("-error\" hidden></p></div>");
+        }
+
+        sb.Append("</div><div class=\"umbfy-contact-form__actions\"><button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">")
+            .Append(E(m.SubmitLabel)).Append("</button></div></form></div></div></div></section>");
+        return sb.ToString();
+    }
+
+    private static void Hidden(StringBuilder sb, string name, string value) =>
+        sb.Append("<input type=\"hidden\" name=\"").Append(E(name)).Append("\" value=\"").Append(E(value)).Append("\" />");
+
+    private static void Field(StringBuilder sb, string instance, string name, string label, string type, string autocomplete, bool required, int maxLength, bool wide = false)
+    {
+        string id = instance + "-" + name;
+        sb.Append("<div class=\"umbfy-field").Append(wide ? " umbfy-field--wide" : string.Empty).Append("\"><label for=\"").Append(id).Append("\">").Append(E(label));
+        if (required)
+        {
+            sb.Append(" <span class=\"umbfy-field__required\" aria-hidden=\"true\">*</span>");
+        }
+
+        sb.Append("</label><input id=\"").Append(id).Append("\" name=\"").Append(name).Append("\" type=\"").Append(type)
+            .Append("\" autocomplete=\"").Append(autocomplete).Append("\" maxlength=\"").Append(maxLength).Append('"')
+            .Append(required ? " required" : string.Empty)
+            .Append(" aria-describedby=\"").Append(id).Append("-error\" />")
+            .Append("<p class=\"umbfy-field__error\" id=\"").Append(id).Append("-error\" hidden></p></div>");
+    }
 
     private static void AppendCommon(StringBuilder sb, string? anchor, string? style)
     {

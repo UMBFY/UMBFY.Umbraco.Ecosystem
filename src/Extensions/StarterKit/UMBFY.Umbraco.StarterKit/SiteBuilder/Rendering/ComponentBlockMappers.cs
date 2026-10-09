@@ -655,9 +655,16 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             pages.AddRange(children.Length > 0 ? children : [source]);
         }
 
+        // Articles (anything with a publish date) list newest first; other pages keep tree order.
+        IPublishedContent[] distinct = pages.DistinctBy(p => p.Key).ToArray();
+        if (distinct.Length > 1 && distinct.All(p => PublishedValues.Date(p, SiteBuilderAliases.ArticleDate) is not null))
+        {
+            distinct = distinct.OrderByDescending(p => PublishedValues.Date(p, SiteBuilderAliases.ArticleDate)).ToArray();
+        }
+
         List<CardItem> cards = [];
         int order = 0;
-        foreach (IPublishedContent page in pages.DistinctBy(p => p.Key).Take(max))
+        foreach (IPublishedContent page in distinct.Take(max))
         {
             string? url = SafePageUrl(page);
             if (url is null)
@@ -666,10 +673,13 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             }
 
             string title = PublishedValues.Text(page, SiteBuilderAliases.NavigationTitle) ?? PublishedContentCompat.DisplayName(page);
-            UmbfyImage? image = _services.Media.Image(page, SiteBuilderAliases.SocialImage);
+            UmbfyImage? image = _services.Media.Image(page, SiteBuilderAliases.ArticleImage)
+                ?? _services.Media.Image(page, SiteBuilderAliases.SocialImage);
+            DateTime? published = PublishedValues.Date(page, SiteBuilderAliases.ArticleDate);
             cards.Add(new CardItem(
                 title,
-                PublishedValues.Text(page, SiteBuilderAliases.MetaDescription),
+                PublishedValues.FirstText(page, SiteBuilderAliases.ArticleExcerpt, SiteBuilderAliases.MetaDescription),
+                Eyebrow: published?.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture),
                 ImageUrl: image?.Url,
                 ImageAlt: image?.Alt,
                 Link: new Components.Links.UmbfyLinkInput(title, Url: url),
