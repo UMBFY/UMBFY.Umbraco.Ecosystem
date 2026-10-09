@@ -6,6 +6,7 @@ using UMBFY.Umbraco.EnvironmentManager;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
+using UMBFY.Umbraco.StarterKit;
 using UMBFY.Umbraco.Web;
 using Xunit;
 
@@ -41,11 +42,17 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
+        TestResult starterKit = Types.InAssembly(typeof(StarterKitConstants).Assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
+            .GetResult();
+
         Assert.True(mediaOrder.IsSuccessful, Format(mediaOrder));
         Assert.True(collaboration.IsSuccessful, Format(collaboration));
         Assert.True(contentGuard.IsSuccessful, Format(contentGuard));
         Assert.True(environmentManager.IsSuccessful, Format(environmentManager));
         Assert.True(hub.IsSuccessful, Format(hub));
+        Assert.True(starterKit.IsSuccessful, Format(starterKit));
     }
 
     [Fact]
@@ -60,7 +67,8 @@ public sealed class DependencyBoundaryTests
                 "UMBFY.Umbraco.Collaboration",
                 "UMBFY.Umbraco.ContentGuard",
                 "UMBFY.Umbraco.EnvironmentManager",
-                "UMBFY.Umbraco.Hub")
+                "UMBFY.Umbraco.Hub",
+                "UMBFY.Umbraco.StarterKit")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
@@ -100,6 +108,15 @@ public sealed class DependencyBoundaryTests
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
         Assert.Contains("UMBFY.Umbraco.ContentGuard", referenced);
         Assert.Contains("UMBFY.Umbraco.EnvironmentManager", referenced);
+        Assert.Contains("UMBFY.Umbraco.StarterKit", referenced);
+    }
+
+    [Fact]
+    public void StarterKit_MayReferenceShared_Only()
+    {
+        AssertAllowedPackageReferences(
+            typeof(StarterKitConstants).Assembly,
+            selfName: "UMBFY.Umbraco.StarterKit");
     }
 
     [Fact]
@@ -357,6 +374,7 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.EnvironmentManager", referenced.Where(n => n != selfName));
+        Assert.DoesNotContain("UMBFY.Umbraco.StarterKit", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
     }
