@@ -4,7 +4,7 @@
 
 | Project | Coverage |
 | --- | --- |
-| `UMBFY.Umbraco.StarterKit.Tests` | Design system (colors, typography, spacing, responsive, appearance, CSS, presets, serialization), theme engine, component registry, bootstrap, Umbraco 18 metadata |
+| `UMBFY.Umbraco.StarterKit.Tests` | Design system, theme engine, property editors/auth, **asset pipeline** (compile/minify/hash/storage/publish/rollback/preview/CDN/2-node shared-store), bootstrap, Umbraco 18 metadata |
 | `UMBFY.Umbraco.StarterKit.ArchitectureTests` | Assembly dependency boundaries, module registration |
 | `UMBFY.Umbraco.StarterKit.Umbraco17.Tests` | Umbraco 17 channel metadata / composer compatibility |
 

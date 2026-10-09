@@ -19,4 +19,7 @@ public static class StarterKitSchemaVersions
 
     /// <summary>Package installation manifest schema introduced in SK-00.</summary>
     public const string InstallationManifest = "umbfy.starterkit.installation/1";
+
+    /// <summary>Published theme asset manifest schema introduced in SK-04.</summary>
+    public const string ThemeAssetManifest = "umbfy.starterkit.theme-asset-manifest/1";
 }

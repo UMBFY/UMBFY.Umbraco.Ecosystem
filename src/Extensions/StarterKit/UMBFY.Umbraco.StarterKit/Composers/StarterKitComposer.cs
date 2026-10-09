@@ -1,8 +1,12 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using UMBFY.Umbraco.StarterKit.Api;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
+using UMBFY.Umbraco.StarterKit.AssetPipeline.Compilation;
+using UMBFY.Umbraco.StarterKit.AssetPipeline.Http;
+using UMBFY.Umbraco.StarterKit.AssetPipeline.Storage;
 using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Core;
@@ -13,6 +17,7 @@ using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Web.Common.ApplicationBuilder;
 
 namespace UMBFY.Umbraco.StarterKit.Composers;
 
@@ -54,6 +59,35 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
         builder.Services.AddSingleton<BackofficeRegistrationStrategy>();
         builder.Services.AddSingleton<IThemeProvider, NeutralTestTheme>();
+
+        // SK-04 asset pipeline
+        builder.Services.AddSingleton<AssetPipelineDiagnostics>();
+        builder.Services.AddSingleton<ICssOptimizer, CssOptimizer>();
+        builder.Services.AddSingleton<IThemeCssCompiler, ThemeCssCompiler>();
+        builder.Services.AddSingleton<AssetPipelineOptionsAccessor>();
+        builder.Services.AddSingleton<LocalFileAssetStorageProvider>();
+        builder.Services.AddSingleton<IAssetStorageProvider>(sp => sp.GetRequiredService<LocalFileAssetStorageProvider>());
+        builder.Services.AddSingleton<ISharedAssetStorageProvider>(sp => sp.GetRequiredService<LocalFileAssetStorageProvider>());
+        builder.Services.AddSingleton<ThemeAssetManifestService>();
+        builder.Services.AddSingleton<IThemeAssetManifestStore>(sp => sp.GetRequiredService<ThemeAssetManifestService>());
+        builder.Services.AddSingleton<IAssetInvalidationCoordinator, AssetInvalidationCoordinator>();
+        builder.Services.AddSingleton<IThemeAssetPublisher, ThemeAssetPublisher>();
+        builder.Services.AddSingleton<AssetPublicationCoordinator>();
+        builder.Services.AddSingleton<IThemeAssetResolver, ThemeAssetResolver>();
+        builder.Services.AddSingleton<IThemePreviewCssService, ThemePreviewCssService>();
+        builder.Services.AddSingleton<PreviewAssetAccessPolicy>();
+        builder.Services.AddSingleton<IThemeAssetRecoveryService, ThemeAssetRecoveryService>();
+
+        builder.CacheRefreshers().Add<ThemeAssetCacheRefresher>();
+
+        builder.Services.Configure<UmbracoPipelineOptions>(options =>
+        {
+            options.AddFilter(new UmbracoPipelineFilter(nameof(ThemeAssetEndpointExtensions))
+            {
+                Endpoints = app => app.UseEndpoints(endpoints => endpoints.MapUmbfyThemeAssets()),
+            });
+        });
+
         builder.Services.AddHostedService<StarterKitBootstrapHostedService>();
     }
 }

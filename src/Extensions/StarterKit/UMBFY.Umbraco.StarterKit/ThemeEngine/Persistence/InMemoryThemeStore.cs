@@ -214,6 +214,12 @@ public sealed class InMemoryThemeStore : IThemeStore
         return Task.FromResult(activation);
     }
 
+    public Task<IReadOnlyList<ThemeActivation>> ListActivationsAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<ThemeActivation>>(_activations.Values.ToArray());
+    }
+
     public Task<ThemeRevision> RollbackAsync(
         string themeId,
         Guid targetRevisionId,
