@@ -2,7 +2,13 @@ using UMBFY.Umbraco.StarterKit;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Models;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Core;
@@ -42,7 +48,14 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
     IThemeAssetResolver assetResolver,
     IAssetStorageProvider assetStorage,
     DesignTokenValidator tokenValidator,
-    PropertyEditorValueValidator peValidator) =>
+    PropertyEditorValueValidator peValidator,
+    IComponentCatalog catalog,
+    IComponentVariantResolver variants,
+    IComponentRenderer componentRenderer,
+    ITextSectionMarkupRenderer markupRenderer,
+    IBlockGridIntegrationBoundary blockGrid,
+    IStarterKitComponentSchemaInstaller schemaInstaller,
+    ComponentRenderingDiagnostics renderingDiagnostics) =>
 {
     var active = themeResolver.ResolveActiveTheme();
     components.TryGet(StarterKitConstants.TextSectionComponentId, out var textSection);
@@ -64,6 +77,36 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
         validationRevision);
     ThemeStylesheetReference? resolved = await assetResolver.ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId);
     bool assetExists = await assetStorage.ExistsAsync(publishedAssets.Reference.RelativePath);
+
+    ComponentSchemaInstallationResult schema = await schemaInstaller.EnsureInstalledAsync();
+    ComponentRenderContext renderContext = await componentRenderer.BuildTextSectionAsync(
+        new TextSectionRenderRequest(
+            SiteScopeId: ThemeConstants.DefaultSiteScopeId,
+            Heading: "SK-05 Text Section",
+            Body: "Persisted vertical-slice content for component framework validation.",
+            Introduction: "CleanHost demonstration",
+            Buttons:
+            [
+                new UmbfyButtonInput(
+                    new UmbfyLinkInput("Get Started", Url: "https://example.com/start", Target: "_blank"),
+                    ButtonStyleValue.Primary()),
+                new UmbfyButtonInput(
+                    new UmbfyLinkInput("Learn More", Url: "/about"),
+                    new ButtonStyleValue(
+                        UMBFY.Umbraco.StarterKit.Core.StarterKitSchemaVersions.PropertyEditorValue,
+                        StyleValueMode.Preset,
+                        Variant: "outline",
+                        Size: "medium")),
+            ],
+            VariantId: "centered",
+            SectionAppearance: null));
+    string? markup = null;
+    if (renderContext.IsSuccess && renderContext.Content is TextSectionRenderModel model)
+    {
+        markup = markupRenderer.Render(model);
+    }
+
+    var diagnostics = renderingDiagnostics.Snapshot();
 
     return Results.Json(new
     {
@@ -114,6 +157,32 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
             publicUrl = publishedAssets.Reference.PublicUrl,
             resolvedHash = resolved?.ContentHash,
             hashesMatch = resolved is not null && resolved.ContentHash == publishedAssets.Reference.ContentHash
+        },
+        componentFramework = new
+        {
+            catalogCategoryCount = catalog.Categories.Count,
+            contentCategoryCount = catalog.GetByCategory("content").Count,
+            variantDefault = textSection is null ? null : variants.Resolve(textSection, null).Id,
+            variantCentered = textSection is null ? null : variants.Resolve(textSection, "centered").Id,
+            contentElementAlias = blockGrid.TryMapComponentToElementAlias(StarterKitConstants.TextSectionComponentId),
+            settingsElementAlias = blockGrid.TryMapComponentToSettingsAlias(StarterKitConstants.TextSectionComponentId),
+            schemaSuccess = schema.Success,
+            schemaVersion = schema.Version,
+            schemaCreated = schema.Created.ToArray(),
+            schemaSkipped = schema.Skipped.ToArray(),
+            schemaDiagnostics = schema.Diagnostics.ToArray(),
+            renderSuccess = renderContext.IsSuccess,
+            renderVariant = renderContext.Variant.Id,
+            renderThemeId = renderContext.IsSuccess ? renderContext.Theme?.ThemeId : null,
+            stylesheetUrl = renderContext.Stylesheet?.PublicUrl,
+            stylesheetHash = renderContext.Stylesheet?.ContentHash,
+            assetDependencyCount = renderContext.AssetDependencies.Count,
+            markupContainsHeading = markup?.Contains("SK-05 Text Section", StringComparison.Ordinal) == true,
+            markupContainsButton = markup?.Contains("umbfy-btn--primary", StringComparison.Ordinal) == true,
+            markupIsCentered = markup?.Contains("data-umbfy-variant=\"centered\"", StringComparison.Ordinal) == true,
+            markupHtmlBytes = markup?.Length ?? 0,
+            renderLatencyMs = diagnostics.LastRenderMilliseconds,
+            renderCount = diagnostics.Renders
         }
     });
 });
@@ -142,6 +211,41 @@ app.MapGet("/__umbfy/validation/asset-pipeline/smoke", async (
         fetchUrl = url,
         exists = await assetStorage.ExistsAsync(published.Reference.RelativePath),
         expectedCacheControl = "public, max-age=31536000, immutable"
+    });
+});
+
+app.MapGet("/__umbfy/validation/component-framework/smoke", async (
+    IComponentRenderer componentRenderer,
+    ITextSectionMarkupRenderer markupRenderer,
+    IThemeAssetResolver assetResolver,
+    IStarterKitComponentSchemaInstaller schemaInstaller) =>
+{
+    ComponentSchemaInstallationResult schema = await schemaInstaller.EnsureInstalledAsync();
+    ThemeStylesheetReference? stylesheet = await assetResolver.ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId);
+    ComponentRenderContext context = await componentRenderer.BuildTextSectionAsync(
+        new TextSectionRenderRequest(
+            ThemeConstants.DefaultSiteScopeId,
+            "Component smoke",
+            "Renders Text Section with theme CSS.",
+            null,
+            [
+                new UmbfyButtonInput(new UmbfyLinkInput("Open", Url: "https://example.com"), ButtonStyleValue.Primary()),
+            ],
+            "default",
+            null));
+    string html = context.IsSuccess && context.Content is TextSectionRenderModel model
+        ? markupRenderer.Render(model)
+        : string.Empty;
+    return Results.Json(new
+    {
+        schemaSuccess = schema.Success,
+        schemaVersion = schema.Version,
+        renderSuccess = context.IsSuccess,
+        htmlBytes = html.Length,
+        htmlPreview = html.Length > 400 ? html[..400] : html,
+        stylesheetUrl = stylesheet?.PublicUrl ?? context.Stylesheet?.PublicUrl,
+        containsSection = html.Contains("umbfy-component--text-section", StringComparison.Ordinal),
+        containsUnsafeScript = html.Contains("<script", StringComparison.OrdinalIgnoreCase)
     });
 });
 
@@ -227,7 +331,7 @@ app.MapGet("/__umbfy/validation/inventory", async (
         cleanStarterKitDetected = unexpectedDocTypes.Length > 0 || unexpectedTemplates.Length > 0,
         unexpectedDocumentTypes = unexpectedDocTypes,
         unexpectedTemplates,
-        note = "SK-00 foundation does not provision document types or demo content; Corporate provisioning is pending SK-08."
+        note = "SK-05 provisions minimal umbfy* Element Types / demo Block Grid when AutoInstallComponentSchema is enabled; Corporate library remains SK-08."
     });
 });
 

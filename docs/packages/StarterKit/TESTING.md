@@ -4,7 +4,7 @@
 
 | Project | Coverage |
 | --- | --- |
-| `UMBFY.Umbraco.StarterKit.Tests` | Design system, theme engine, property editors/auth, **asset pipeline** (compile/minify/hash/storage/publish/rollback/preview/CDN/2-node shared-store), bootstrap, Umbraco 18 metadata |
+| `UMBFY.Umbraco.StarterKit.Tests` | Design system, theme engine, property editors/auth, asset pipeline, **component framework** (registry/catalog/variants/links/buttons/tracking/rendering/schema aliases), bootstrap, Umbraco 18 metadata |
 | `UMBFY.Umbraco.StarterKit.ArchitectureTests` | Assembly dependency boundaries, module registration |
 | `UMBFY.Umbraco.StarterKit.Umbraco17.Tests` | Umbraco 17 channel metadata / composer compatibility |
 
@@ -32,7 +32,9 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 .\scripts\Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both
 ```
 
-Provisions isolated SQLite databases under `artifacts/starter-kit/runs/`, boots real Umbraco hosts (vanilla + Starter Kit installed) for channels 17 and 18, verifies `RuntimeLevel.Run`, backoffice auth, absence of third-party Clean schema, theme/component registration, static assets, and restart persistence. Full design: [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
+Provisions isolated SQLite databases under `artifacts/starter-kit/runs/`, boots real Umbraco hosts (vanilla + Starter Kit installed) for channels 17 and 18, verifies `RuntimeLevel.Run`, backoffice auth, absence of third-party Clean schema, theme/component registration, asset pipeline, **SK-05 Element Type provisioning + Text Section render smoke**, static assets, and restart persistence. Full design: [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
+
+Authenticated backoffice Block Grid document workspace browser automation remains a pending release gate when browser automation is unavailable.
 
 ## Ecosystem regression
 

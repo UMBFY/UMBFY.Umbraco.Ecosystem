@@ -22,4 +22,13 @@ public static class StarterKitSchemaVersions
 
     /// <summary>Published theme asset manifest schema introduced in SK-04.</summary>
     public const string ThemeAssetManifest = "umbfy.starterkit.theme-asset-manifest/1";
+
+    /// <summary>Component content schema family introduced in SK-05.</summary>
+    public const string TextSectionContent = "umbfy.content.text-section/1";
+
+    /// <summary>Component settings schema family introduced in SK-05.</summary>
+    public const string TextSectionSettings = "umbfy.appearance.component/1";
+
+    /// <summary>Element Type / Block Grid schema installer family introduced in SK-05.</summary>
+    public const string ComponentSchemaInstaller = "umbfy.starterkit.component-schema/1";
 }

@@ -1,3 +1,5 @@
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
@@ -41,5 +43,14 @@ public sealed class Umbraco17CompatibilityTests
     {
         Assert.Equal(10, PropertyEditorCatalog.All.Count);
         Assert.Equal("umbfy.starterkit.property-editor-value/1", StarterKitSchemaVersions.PropertyEditorValue);
+    }
+
+    [Fact]
+    public void ComponentFramework_ExposesSk05Contracts()
+    {
+        Assert.Equal("umbfy.component.text-section", StarterKitConstants.TextSectionComponentId);
+        Assert.Equal("umbfyTextSection", ComponentSchemaAliases.TextSectionContent);
+        Assert.Equal("umbfy.starterkit.component-schema/1", StarterKitSchemaVersions.ComponentSchemaInstaller);
+        Assert.Contains(typeof(IComponentRegistry), typeof(ComponentRegistry).GetInterfaces());
     }
 }

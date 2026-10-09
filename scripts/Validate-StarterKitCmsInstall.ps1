@@ -278,6 +278,41 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'SK-04 asset pipeline CMS smoke (endpoint missing)'
             }
 
+            if ($null -ne $sk.componentFramework) {
+                $cf = $sk.componentFramework
+                if ($cf.schemaSuccess -ne $true) {
+                    throw "Component schema install failed: $($cf | ConvertTo-Json -Depth 6 -Compress)"
+                }
+                if ($cf.renderSuccess -ne $true -or $cf.markupContainsHeading -ne $true -or $cf.markupContainsButton -ne $true) {
+                    throw "Component render smoke failed: $($cf | ConvertTo-Json -Compress)"
+                }
+                if ($cf.contentElementAlias -ne 'umbfyTextSection' -or $cf.settingsElementAlias -ne 'umbfyTextSectionSettings') {
+                    throw "Block Grid element alias mapping incorrect: $($cf | ConvertTo-Json -Compress)"
+                }
+                $invTypes = @($inventory.documentTypeAliases)
+                foreach ($alias in @('umbfyTextSection','umbfyTextSectionSettings','umbfyButton','umbfySk05DemoPage')) {
+                    if ($invTypes -notcontains $alias) {
+                        throw "Expected Element/Document Type '$alias' missing after schema install. inventory=$($invTypes -join ',')"
+                    }
+                }
+                $cfSmokeRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/component-framework/smoke" -UseBasicParsing -TimeoutSec 30
+                $cfSmoke = $cfSmokeRaw.Content | ConvertFrom-Json
+                if ($cfSmoke.renderSuccess -ne $true -or $cfSmoke.containsSection -ne $true -or $cfSmoke.containsUnsafeScript -eq $true) {
+                    throw "Component framework smoke endpoint failed: $($cfSmoke | ConvertTo-Json -Compress)"
+                }
+                $result.checks.componentFramework = @{
+                    schemaVersion = $cf.schemaVersion
+                    renderLatencyMs = $cf.renderLatencyMs
+                    markupHtmlBytes = $cf.markupHtmlBytes
+                    stylesheetUrl = $cf.stylesheetUrl
+                    assetDependencyCount = $cf.assetDependencyCount
+                    smokeHtmlBytes = $cfSmoke.htmlBytes
+                }
+            }
+            else {
+                $result.pending += 'SK-05 component framework CMS smoke (endpoint missing)'
+            }
+
             # Static web assets / manifests from build output
             $hostScratch = [string]$hostInfo.Meta.hostScratch
             $swaFiles = @(Get-ChildItem -Path (Join-Path $hostScratch 'obj') -Recurse -File -ErrorAction SilentlyContinue |

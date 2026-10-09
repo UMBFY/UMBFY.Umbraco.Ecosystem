@@ -9,7 +9,15 @@ using UMBFY.Umbraco.StarterKit.AssetPipeline.Http;
 using UMBFY.Umbraco.StarterKit.AssetPipeline.Storage;
 using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Assets;
+using UMBFY.Umbraco.StarterKit.Components.BlockGrid;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Models;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
@@ -56,6 +64,18 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IThemeColorPreviewService, ThemeColorPreviewService>();
         builder.Services.AddSingleton<IInteractionTrackingExtensionPoint, NullInteractionTrackingExtensionPoint>();
         builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
+        builder.Services.AddSingleton<IComponentCatalog, ComponentCatalog>();
+        builder.Services.AddSingleton<IComponentVariantResolver, ComponentVariantResolver>();
+        builder.Services.AddSingleton<IUmbfyLinkResolver, UmbfyLinkResolver>();
+        builder.Services.AddSingleton<IButtonGroupResolver, ButtonGroupResolver>();
+        builder.Services.AddSingleton<ITextSectionContentMapper, TextSectionContentMapper>();
+        builder.Services.AddSingleton<IComponentAssetDependencyResolver, ComponentAssetDependencyResolver>();
+        builder.Services.AddSingleton<ComponentRenderingDiagnostics>();
+        builder.Services.AddSingleton<IComponentRenderer, ComponentRenderer>();
+        builder.Services.AddSingleton<ITextSectionMarkupRenderer, TextSectionMarkupRenderer>();
+        builder.Services.AddSingleton<IBlockGridIntegrationBoundary, BlockGridComponentMapper>();
+        builder.Services.AddSingleton<BlockGridComponentMapper>();
+        builder.Services.AddSingleton<IStarterKitComponentSchemaInstaller, StarterKitComponentSchemaInstaller>();
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
         builder.Services.AddSingleton<BackofficeRegistrationStrategy>();
         builder.Services.AddSingleton<IThemeProvider, NeutralTestTheme>();
@@ -89,5 +109,6 @@ public sealed class StarterKitComposer : IComposer
         });
 
         builder.Services.AddHostedService<StarterKitBootstrapHostedService>();
+        builder.Services.AddHostedService<StarterKitComponentSchemaHostedService>();
     }
 }

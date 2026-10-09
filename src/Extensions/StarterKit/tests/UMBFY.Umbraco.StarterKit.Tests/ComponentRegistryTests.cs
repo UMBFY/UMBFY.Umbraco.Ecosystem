@@ -13,12 +13,14 @@ public sealed class ComponentRegistryTests
 
         IComponentDescriptor component = registry.GetRequired(StarterKitConstants.TextSectionComponentId);
         Assert.Equal("Text Section", component.Name);
-        Assert.Equal("Content", component.Category);
+        Assert.Equal(ComponentCategory.ContentAndText.Id, component.Category);
         Assert.Equal(RenderingStrategy.RazorPartial, component.RenderingStrategy);
         Assert.Equal(2, component.SupportedVariants.Count);
         Assert.Contains(component.SupportedVariants, variant => variant.Id == "default");
         Assert.Contains(component.SupportedVariants, variant => variant.Id == "centered");
         Assert.True(component.Capabilities.HasFlag(ComponentCapability.SupportsVariants));
+        Assert.Equal("umbfyTextSection", component.ContentElementAlias);
+        Assert.Equal("umbfyTextSectionSettings", component.SettingsElementAlias);
     }
 
     [Fact]
@@ -46,7 +48,7 @@ public sealed class ComponentRegistryTests
     {
         TextSectionComponent component = TextSectionComponent.Instance;
         Assert.Equal("umbfy.content.text-section/1", component.ContentSchemaReference);
-        Assert.Equal("umbfy.appearance.basic/1", component.AppearanceSettingsSchemaReference);
+        Assert.Equal("umbfy.appearance.component/1", component.AppearanceSettingsSchemaReference);
         Assert.False(string.IsNullOrWhiteSpace(component.DefaultAppearance.PaddingTokenId));
     }
 }

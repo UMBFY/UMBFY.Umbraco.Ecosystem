@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+- SK-05 hotfix: Block Grid data type provisioning falls back to `PropertyEditorCollection` when clean hosts have no existing Block Grid template data type.
+
+## 0.6.0
+
+- SK-05: Component Framework — extended `IComponentDescriptor`/registry/catalog/variants, content/settings separation, Block Grid Element Type provisioning (`umbfyTextSection` + settings), typed rendering context, Razor + markup Text Section vertical slice, AppearanceResolver + SK-04 stylesheet integration, Button Group + Link + tracking metadata contracts, safe HTML/a11y rendering, idempotent schema installer. Schema family `umbfy.starterkit.component-schema/1`.
+
 ## 0.5.0
 
 - SK-04: production CSS asset pipeline — theme CSS compiler (scoped `--umbfy-*` tokens, button/component presets), deterministic minification, content-addressed immutable assets, versioned manifests, local storage with path safety, atomic prepare/activate publishing coordinated with Theme Engine, draft preview isolation, HTTP Cache-Control/ETag delivery, CDN base URL resolution, Umbraco distributed cache refresher, rollback/recovery, diagnostics. Schema `umbfy.starterkit.theme-asset-manifest/1`.
