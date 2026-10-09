@@ -49,6 +49,32 @@ public static partial class CssValueValidation
         value.StartsWith('{') &&
         value.EndsWith('}');
 
+    /// <summary>
+    /// Rejects values that look like script/CSS injection rather than token ids or approved literals.
+    /// Token references of the form <c>{token.id}</c> are allowed.
+    /// </summary>
+    public static bool ContainsUnsafeCss(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return false;
+        }
+
+        if (IsTokenReference(value))
+        {
+            return false;
+        }
+
+        return value.Contains('<', StringComparison.Ordinal) ||
+               value.Contains('>', StringComparison.Ordinal) ||
+               value.Contains('{', StringComparison.Ordinal) ||
+               value.Contains('}', StringComparison.Ordinal) ||
+               value.Contains("javascript:", StringComparison.OrdinalIgnoreCase) ||
+               value.Contains("expression(", StringComparison.OrdinalIgnoreCase) ||
+               value.Contains('\n') ||
+               value.Contains('\r');
+    }
+
     public static string? TryGetTokenReferenceId(string? value)
     {
         if (!IsTokenReference(value))

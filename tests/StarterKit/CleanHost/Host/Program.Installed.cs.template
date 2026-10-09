@@ -24,10 +24,13 @@ app.MapGet("/__umbfy/validation/runtime", (IRuntimeState runtime) => Results.Jso
     isRun = runtime.Level == RuntimeLevel.Run
 }));
 
-app.MapGet("/__umbfy/validation/starter-kit", (
+app.MapGet("/__umbfy/validation/starter-kit", async (
     IStarterKitModule module,
     IThemeRegistry themes,
     IThemeResolver themeResolver,
+    IThemeInheritanceResolver inheritance,
+    IThemeManagementService themeManagement,
+    IThemeStore themeStore,
     IComponentRegistry components,
     AppearanceResolver appearanceResolver,
     ICssGenerator cssGenerator,
@@ -39,6 +42,9 @@ app.MapGet("/__umbfy/validation/starter-kit", (
     DesignTokens dark = DesignPresets.NeutralDark();
     var appearance = appearanceResolver.Resolve(light, ComponentAppearanceSettings.TextSectionDefaults);
     string css = cssGenerator.GenerateFromDesignTokens(light);
+    EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
+    EffectiveTheme siteDefault = await themeManagement.GetEffectiveForSiteAsync(ThemeSiteScope.Default);
+    var storeThemes = await themeStore.ListThemesAsync();
     return Results.Json(new
     {
         packageId = module.PackageId,
@@ -58,6 +64,15 @@ app.MapGet("/__umbfy/validation/starter-kit", (
             cssContainsDarkScheme = css.Contains("data-umbfy-color-scheme", StringComparison.Ordinal),
             appearanceBackground = appearance.ResolvedBackgroundCss,
             appearanceSpacing = appearance.SpacingPreset.ToString()
+        },
+        themeEngine = new
+        {
+            inheritanceChainLength = effective.InheritanceChain.Count,
+            componentPresetCount = effective.ComponentPresets.Count,
+            buttonPresetCount = effective.ButtonPresets.Count,
+            siteFallbackThemeId = siteDefault.ThemeId,
+            storeThemeCount = storeThemes.Count,
+            packageMigrationPlan = typeof(UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence.StarterKitThemePackageMigrationPlan).FullName
         }
     });
 });

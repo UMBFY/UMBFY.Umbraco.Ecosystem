@@ -5,17 +5,22 @@ using UMBFY.Umbraco.StarterKit.DesignSystem;
 namespace UMBFY.Umbraco.StarterKit.ThemeEngine;
 
 /// <summary>
-/// Resolves the configured active theme and its design tokens.
+/// Resolves the configured active theme and its design tokens, including inheritance.
 /// </summary>
 public sealed class ThemeResolver : IThemeResolver
 {
     private readonly IThemeRegistry _registry;
     private readonly IOptions<StarterKitOptions> _options;
+    private readonly IThemeInheritanceResolver _inheritance;
 
-    public ThemeResolver(IThemeRegistry registry, IOptions<StarterKitOptions> options)
+    public ThemeResolver(
+        IThemeRegistry registry,
+        IOptions<StarterKitOptions> options,
+        IThemeInheritanceResolver inheritance)
     {
         _registry = registry;
         _options = options;
+        _inheritance = inheritance;
     }
 
     public ThemeDefinition ResolveActiveTheme() =>
@@ -24,7 +29,7 @@ public sealed class ThemeResolver : IThemeResolver
     public ThemeDefinition ResolveTheme(string themeId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
-        return _registry.GetRequired(themeId);
+        return _inheritance.ResolveInherited(themeId);
     }
 
     public DesignTokens ResolveTokens(string? themeId = null)
@@ -38,7 +43,11 @@ public sealed class ThemeResolver : IThemeResolver
     public string? TryGetTokenValue(string tokenId, string? themeId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenId);
-        DesignTokens tokens = ResolveTokens(themeId);
-        return tokens.ToFlatTokenMap().TryGetValue(tokenId, out string? value) ? value : null;
+        string id = themeId ?? _options.Value.ActiveThemeId;
+        EffectiveTheme effective = _inheritance.ResolveEffective(id);
+        IReadOnlyDictionary<string, string> map = ThemeTokenMerger.ToEffectiveFlatMap(
+            effective.Tokens,
+            effective.Leaf.Configuration.SparseTokenOverrides);
+        return map.TryGetValue(tokenId, out string? value) ? value : null;
     }
 }

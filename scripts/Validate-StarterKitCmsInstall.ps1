@@ -221,6 +221,17 @@ function Invoke-ScenarioValidation {
                     throw "CSS generation missing --umbfy-color-primary"
                 }
             }
+            if ($null -ne $sk.themeEngine) {
+                if ([int]$sk.themeEngine.inheritanceChainLength -lt 1) {
+                    throw "Theme Engine inheritance missing: $($sk.themeEngine | ConvertTo-Json -Compress)"
+                }
+                if ([int]$sk.themeEngine.buttonPresetCount -lt 1) {
+                    throw "Theme Engine button presets missing: $($sk.themeEngine | ConvertTo-Json -Compress)"
+                }
+                if ($sk.themeEngine.siteFallbackThemeId -ne $installedFixture.defaultThemeId) {
+                    throw "Theme Engine site fallback expected neutral: $($sk.themeEngine | ConvertTo-Json -Compress)"
+                }
+            }
 
             # Static web assets / manifests from build output
             $hostScratch = [string]$hostInfo.Meta.hostScratch

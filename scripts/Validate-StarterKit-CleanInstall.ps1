@@ -109,6 +109,7 @@ builder.Services.AddSingleton<DesignTokenValidator>();
 builder.Services.AddSingleton<AppearanceResolver>();
 builder.Services.AddSingleton<ThemeConfigurationValidator>();
 builder.Services.AddSingleton<IThemeRegistry, ThemeRegistry>();
+builder.Services.AddSingleton<IThemeInheritanceResolver, ThemeInheritanceResolver>();
 builder.Services.AddSingleton<IThemeResolver, ThemeResolver>();
 builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
 builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();

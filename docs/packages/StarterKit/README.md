@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 Foundation + SK-00.1 Clean baseline + SK-01 Design System
+**Phase:** SK-00 Foundation + SK-00.1 Clean baseline + SK-01 Design System + SK-02 Theme Engine
 
 ## Product purpose
 
@@ -24,7 +24,7 @@ Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
 | --- | --- | --- |
 | Core | Options, schema versions, DI identity | Implemented |
 | DesignSystem | Semantic tokens, presets, appearance resolution, validation, serialization | **SK-01 implemented** |
-| ThemeEngine | Registry, resolver, neutral theme | Implemented (inheritance/preview/rollback: SK-02) |
+| ThemeEngine | Registry, inheritance, persistence, activation, versioning, import/export, caching | **SK-02 implemented** |
 | Components | Registry + text-section demo | Implemented |
 | PageBuilder | Composition / Block Grid boundaries | Contracts only |
 | PropertyEditors | Editor contracts / settings schemas | Contracts only |
@@ -86,12 +86,12 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 - CSS via `ICssGenerator.GenerateFromDesignTokens`
 - Docs: [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md), [TOKENS.md](./TOKENS.md), [TYPOGRAPHY.md](./TYPOGRAPHY.md), [RESPONSIVE.md](./RESPONSIVE.md), [STYLING-INHERITANCE.md](./STYLING-INHERITANCE.md), [CSS-GENERATION.md](./CSS-GENERATION.md)
 
-## Theme contract
+## Theme Engine (SK-02)
 
-- Register via `IThemeRegistry`
-- Resolve via `IThemeResolver` using `UMBFY:StarterKit:ActiveThemeId`
+- Register via `IThemeRegistry` (built-in) / `UpsertManaged` + `IThemeStore` (persisted)
+- Resolve via `IThemeResolver` / `IThemeInheritanceResolver` / `IThemeManagementService`
 - Neutral theme id: `umbfy.theme.neutral`
-- Future interfaces (unimplemented): `IThemeInheritanceResolver`, `IThemeVariantSelector`, `IThemePreviewContext`, `IThemeRollbackService`
+- Docs: [THEME-ENGINE.md](./THEME-ENGINE.md), [THEME-INHERITANCE.md](./THEME-INHERITANCE.md), [THEME-PERSISTENCE.md](./THEME-PERSISTENCE.md), [THEME-ACTIVATION.md](./THEME-ACTIVATION.md), [THEME-VERSIONING.md](./THEME-VERSIONING.md), [THEME-IMPORT-EXPORT.md](./THEME-IMPORT-EXPORT.md), [BUTTON-STYLE-PRESETS.md](./BUTTON-STYLE-PRESETS.md), [THEME-CACHING.md](./THEME-CACHING.md)
 
 ## Component contract
 
