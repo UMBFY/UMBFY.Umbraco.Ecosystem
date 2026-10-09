@@ -5,7 +5,8 @@
   "staticAssetsPath": "/App_Plugins/UMBFY.StarterKit/",
   "requiredStaticAssets": [
     "App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js",
-    "App_Plugins/UMBFY.StarterKit/umbraco-package.json"
+    "App_Plugins/UMBFY.StarterKit/umbraco-package.json",
+    "App_Plugins/UMBFY.StarterKit/umbfy-mobile-nav.js"
   ],
   "cleanStarterKitDetected": false,
   "pendingCorporateChecks": [

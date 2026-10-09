@@ -81,12 +81,14 @@ public sealed class RegistrationAndAssetTests
     [Fact]
     public void InstallationManifest_OwnsExpectedSchemas()
     {
-        PackageInstallationManifest manifest = PackageInstallationManifest.CreateCurrent("0.6.1");
+        PackageInstallationManifest manifest = PackageInstallationManifest.CreateCurrent("0.7.1");
         Assert.Equal(StarterKitSchemaVersions.InstallationManifest, manifest.SchemaVersion);
         Assert.Equal(StarterKitConstants.PackageId, manifest.PackageId);
         Assert.Contains(manifest.OwnedSchemas, ownership => ownership.SchemaFamily == "umbfy.starterkit.design-tokens");
         Assert.Contains(manifest.OwnedSchemas, ownership => ownership.SchemaFamily == "umbfy.content.text-section");
         Assert.Contains(manifest.OwnedSchemas, ownership => ownership.SchemaFamily == "umbfy.appearance.component");
         Assert.Contains(manifest.OwnedSchemas, ownership => ownership.SchemaFamily == "umbfy.starterkit.component-schema");
+        Assert.Contains(manifest.OwnedSchemas, ownership => ownership.SchemaFamily == "umbfy.content.hero");
+        Assert.Contains(manifest.OwnedSchemas, ownership => ownership is { SchemaFamily: "umbfy.starterkit.component-schema", MajorVersion: "2" });
     }
 }

@@ -313,6 +313,36 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'SK-05 component framework CMS smoke (endpoint missing)'
             }
 
+            if ($null -ne $sk.foundationComponents) {
+                $fc = $sk.foundationComponents
+                if ($fc.heroRegistered -ne $true -or $fc.headerRegistered -ne $true -or $fc.footerRegistered -ne $true) {
+                    throw "Foundation components missing from registry: $($fc | ConvertTo-Json -Compress)"
+                }
+                if ($fc.headerHasMobileToggle -ne $true -or $fc.heroHasTwoButtons -ne $true -or $fc.footerHasSocial -ne $true) {
+                    throw "Foundation render smoke failed: $($fc | ConvertTo-Json -Compress)"
+                }
+                if ($fc.heroElementAlias -ne 'umbfyHero') {
+                    throw "Hero Block Grid alias incorrect: $($fc.heroElementAlias)"
+                }
+                $fcSmokeRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/foundation-components/smoke" -UseBasicParsing -TimeoutSec 30
+                $fcSmoke = $fcSmokeRaw.Content | ConvertFrom-Json
+                if ($fcSmoke.schemaSuccess -ne $true -or $fcSmoke.hasHeader -ne $true -or $fcSmoke.hasHero -ne $true -or $fcSmoke.hasFooter -ne $true -or $fcSmoke.containsUnsafeScriptInjection -eq $true) {
+                    throw "Foundation components smoke endpoint failed: $($fcSmoke | ConvertTo-Json -Compress)"
+                }
+                $result.checks.foundationComponents = @{
+                    registeredComponentCount = $fc.registeredComponentCount
+                    headerHtmlBytes = $fc.headerHtmlBytes
+                    heroHtmlBytes = $fc.heroHtmlBytes
+                    footerHtmlBytes = $fc.footerHtmlBytes
+                    smokePageHtmlBytes = $fcSmoke.pageHtmlBytes
+                    hasMobileNavScript = $fcSmoke.hasMobileNavScript
+                }
+                $result.pending += 'Authenticated Block Grid document workspace browser UI'
+            }
+            else {
+                $result.pending += 'SK-06 foundation components CMS smoke (endpoint missing)'
+            }
+
             # Static web assets / manifests from build output
             $hostScratch = [string]$hostInfo.Meta.hostScratch
             $swaFiles = @(Get-ChildItem -Path (Join-Path $hostScratch 'obj') -Recurse -File -ErrorAction SilentlyContinue |

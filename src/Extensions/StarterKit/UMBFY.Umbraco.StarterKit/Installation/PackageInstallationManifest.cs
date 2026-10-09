@@ -24,6 +24,8 @@ public sealed record PackageInstallationManifest(
                 new SchemaOwnership("umbfy.appearance.basic", "1", "DesignSystem"),
                 new SchemaOwnership("umbfy.appearance.component", "1", "DesignSystem"),
                 new SchemaOwnership("umbfy.starterkit.theme-asset-manifest", "1", "AssetPipeline"),
-                new SchemaOwnership("umbfy.starterkit.component-schema", "1", "Components"),
+                new SchemaOwnership("umbfy.starterkit.component-schema", "2", "Components"),
+                new SchemaOwnership("umbfy.starterkit.site-configuration", "1", "Components"),
+                new SchemaOwnership("umbfy.content.hero", "1", "Components"),
             ]);
 }

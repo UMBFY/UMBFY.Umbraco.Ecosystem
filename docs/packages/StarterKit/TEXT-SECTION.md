@@ -19,4 +19,4 @@
 
 ## Implemented vs deferred
 
-Implemented: vertical slice with Block Grid schema, theme CSS, multi-button group. Deferred: rich Umbraco Block List button editor UX, media fields, nested blocks (SK-06+).
+Implemented: vertical slice with Block Grid schema, theme CSS, multi-button group. SK-06 extends Button Group Element Types and Hero/layout siblings; media-rich Text Section and marketing catalogue remain later.

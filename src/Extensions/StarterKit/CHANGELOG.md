@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+- Fix: Block Grid demo data type now sets `EditorUiAlias` (`Umb.PropertyEditorUi.BlockGrid`) on create and repairs empty UI aliases on package-owned instances so authenticated document-workspace editing can load the Block Grid property editor UI.
+
+## 0.7.0
+
+- SK-06: Foundation & global components — Header, Navigation (incl. mobile drawer JS), Footer, Branding, Hero (5 variants), Section Container, Columns, Button Group (limits/shapes/alignment), Social Links, Breadcrumbs; site-scoped `ISiteConfigurationStore`; schema installer v2 (`umbfyHero`, site settings, SK-06 demo page); theme/CSS integration preserved.
+
 ## 0.6.1
 
 - SK-05 hotfix: Block Grid data type provisioning falls back to `PropertyEditorCollection` when clean hosts have no existing Block Grid template data type.

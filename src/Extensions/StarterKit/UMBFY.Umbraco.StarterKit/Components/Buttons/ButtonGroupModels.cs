@@ -48,7 +48,7 @@ public sealed record UmbfyButtonGroup(
 
 public interface IButtonGroupResolver
 {
-    UmbfyButtonGroup Resolve(IEnumerable<UmbfyButtonInput>? inputs);
+    UmbfyButtonGroup Resolve(IEnumerable<UmbfyButtonInput>? inputs, ButtonGroupAppearance? appearance = null);
 }
 
 public sealed class ButtonGroupResolver : IButtonGroupResolver
@@ -69,6 +69,11 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
         ButtonStylePreset.VariantText,
     };
 
+    private static readonly HashSet<string> AllowedShapes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "square", "rounded", "pill", "default",
+    };
+
     private readonly IUmbfyLinkResolver _links;
     private readonly PropertyEditorValueValidator _validator;
 
@@ -78,16 +83,22 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
         _validator = validator;
     }
 
-    public UmbfyButtonGroup Resolve(IEnumerable<UmbfyButtonInput>? inputs)
+    public UmbfyButtonGroup Resolve(IEnumerable<UmbfyButtonInput>? inputs, ButtonGroupAppearance? appearance = null)
     {
         if (inputs is null)
         {
             return UmbfyButtonGroup.Empty;
         }
 
+        ButtonGroupAppearance group = appearance ?? ButtonGroupAppearance.SectionDefaults;
         List<UmbfyButton> buttons = [];
         foreach (UmbfyButtonInput input in inputs)
         {
+            if (buttons.Count >= group.MaxItems)
+            {
+                break;
+            }
+
             UmbfyLink link = _links.Resolve(input.Link);
             if (!link.CanRender)
             {
@@ -110,14 +121,19 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
             }
 
             string size = string.IsNullOrWhiteSpace(input.Size)
-                ? (style.Size ?? ButtonStylePreset.SizeMedium)
+                ? (group.DefaultSize ?? style.Size ?? ButtonStylePreset.SizeMedium)
                 : input.Size!;
             if (!AllowedSizes.Contains(size))
             {
                 size = ButtonStylePreset.SizeMedium;
             }
 
-            string shape = string.IsNullOrWhiteSpace(input.Shape) ? "default" : SanitizeToken(input.Shape!);
+            string shape = string.IsNullOrWhiteSpace(input.Shape) ? "rounded" : SanitizeToken(input.Shape!);
+            if (!AllowedShapes.Contains(shape))
+            {
+                shape = "rounded";
+            }
+
             string iconPosition = string.Equals(input.IconPosition, "end", StringComparison.OrdinalIgnoreCase)
                 ? "end"
                 : "start";
@@ -128,11 +144,11 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
                 StyleVariant: variant.ToLowerInvariant(),
                 ColorTokenId: input.ColorTokenId,
                 Size: size.ToLowerInvariant(),
-                Shape: shape,
+                Shape: shape.ToLowerInvariant(),
                 Icon: string.IsNullOrWhiteSpace(input.Icon) ? null : SanitizeToken(input.Icon!),
                 IconPosition: iconPosition,
                 Tracking: tracking,
-                CssModifier: "umbfy-btn--" + variant.ToLowerInvariant()));
+                CssModifier: "umbfy-btn--" + variant.ToLowerInvariant() + " umbfy-btn--shape-" + shape.ToLowerInvariant()));
         }
 
         return new UmbfyButtonGroup(buttons);

@@ -10,7 +10,7 @@ using Umbraco.Cms.Core.Strings;
 namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 
 /// <summary>
-/// Idempotent, non-destructive provisioning of SK-05 Element Types and demo Block Grid schema.
+/// Idempotent, non-destructive provisioning of SK-05/SK-06 Element Types and demo Block Grid schema.
 /// </summary>
 public interface IStarterKitComponentSchemaInstaller
 {
@@ -112,6 +112,127 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                         ("url", "URL", textBox, 1),
                         ("styleVariant", "Style", textBox, 2),
                         ("size", "Size", textBox, 3),
+                        ("shape", "Shape", textBox, 4),
+                        ("colorToken", "Color Token", textBox, 5),
+                    ],
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            IContentType heroContent = await EnsureElementAsync(
+                    ComponentSchemaAliases.HeroContentKey,
+                    ComponentSchemaAliases.HeroContent,
+                    "UMBFY Hero",
+                    "Hero section content.",
+                    "icon-picture",
+                    [
+                        ("eyebrow", "Eyebrow", textBox, 0),
+                        ("heading", "Heading", textBox, 1),
+                        ("description", "Description", textArea, 2),
+                        ("supportingText", "Supporting Text", textBox, 3),
+                        ("mediaUrl", "Media URL", textBox, 4),
+                        ("mediaAlt", "Media Alt", textBox, 5),
+                        ("buttonsJson", "Buttons JSON", textArea, 6),
+                        ("headingLevel", "Heading Level", textBox, 7),
+                    ],
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            IContentType heroSettings = await EnsureElementAsync(
+                    ComponentSchemaAliases.HeroSettingsKey,
+                    ComponentSchemaAliases.HeroSettings,
+                    "UMBFY Hero Settings",
+                    "Hero appearance settings.",
+                    "icon-settings",
+                    [
+                        ("variant", "Variant", textBox, 0),
+                        ("backgroundToken", "Background Token", textBox, 1),
+                        ("textToken", "Text Token", textBox, 2),
+                        ("alignment", "Alignment", textBox, 3),
+                        ("overlay", "Overlay", textBox, 4),
+                    ],
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            _ = await EnsureElementAsync(
+                    ComponentSchemaAliases.HeaderSettingsKey,
+                    ComponentSchemaAliases.HeaderSettings,
+                    "UMBFY Header Settings",
+                    "Site header settings element.",
+                    "icon-navigation",
+                    [
+                        ("variant", "Variant", textBox, 0),
+                        ("sticky", "Sticky", textBox, 1),
+                        ("showCta", "Show CTA", textBox, 2),
+                    ],
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            _ = await EnsureElementAsync(
+                    ComponentSchemaAliases.FooterSettingsKey,
+                    ComponentSchemaAliases.FooterSettings,
+                    "UMBFY Footer Settings",
+                    "Site footer settings element.",
+                    "icon-footer",
+                    [
+                        ("variant", "Variant", textBox, 0),
+                        ("copyright", "Copyright", textBox, 1),
+                    ],
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            _ = await EnsureElementAsync(
+                    ComponentSchemaAliases.ColumnsSettingsKey,
+                    ComponentSchemaAliases.ColumnsSettings,
+                    "UMBFY Columns Settings",
+                    "Column layout settings.",
+                    "icon-thumbnail-list",
+                    [
+                        ("layout", "Layout", textBox, 0),
+                        ("gap", "Gap", textBox, 1),
+                        ("mobileStackOrder", "Mobile Stack Order", textBox, 2),
+                    ],
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            _ = await EnsureElementAsync(
+                    ComponentSchemaAliases.SocialLinkKey,
+                    ComponentSchemaAliases.SocialLink,
+                    "UMBFY Social Link",
+                    "Social link item.",
+                    "icon-chat",
+                    [
+                        ("platformId", "Platform", textBox, 0),
+                        ("url", "URL", textBox, 1),
+                        ("label", "Label", textBox, 2),
+                    ],
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            _ = await EnsureElementAsync(
+                    ComponentSchemaAliases.SiteSettingsKey,
+                    ComponentSchemaAliases.SiteSettings,
+                    "UMBFY Site Settings",
+                    "Minimal site-scoped settings for Header/Footer (SK-06).",
+                    "icon-settings-alt",
+                    [
+                        ("siteName", "Site Name", textBox, 0),
+                        ("brandText", "Brand Text", textBox, 1),
+                        ("copyright", "Copyright", textBox, 2),
+                        ("themeId", "Theme Id", textBox, 3),
                     ],
                     created,
                     skipped,
@@ -121,12 +242,21 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
             IDataType blockGrid = await EnsureBlockGridDataTypeAsync(
                     contentElement.Key,
                     settingsElement.Key,
+                    heroContent.Key,
+                    heroSettings.Key,
                     created,
                     skipped,
                     cancellationToken)
                 .ConfigureAwait(false);
 
             await EnsureDemoDocumentTypeAsync(
+                    blockGrid,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            await EnsureSk06DemoDocumentTypeAsync(
                     blockGrid,
                     created,
                     skipped,
@@ -143,7 +273,7 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "SK-05 schema installation failed");
+            _logger.LogError(ex, "SK-06 schema installation failed");
             diagnostics.Add(
                 "error=" + ex.GetType().FullName +
                 "; message=" + Truncate(ex.Message, 240) +
@@ -245,6 +375,8 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
     private async Task<IDataType> EnsureBlockGridDataTypeAsync(
         Guid contentElementKey,
         Guid settingsElementKey,
+        Guid heroContentKey,
+        Guid heroSettingsKey,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -254,13 +386,16 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
             .ConfigureAwait(false);
         if (existing is not null)
         {
-            skipped.Add("datatype:" + ComponentSchemaAliases.DemoBlockGridDataType);
-            return existing;
+            IDataType repaired = await EnsureBlockGridEditorUiAliasAsync(existing, created, skipped, cancellationToken)
+                .ConfigureAwait(false);
+            return repaired;
         }
 
-        // Prefer an existing Block Grid data type as a template; otherwise resolve the editor
-        // from PropertyEditorCollection (clean hosts may have zero Block Grid data types).
         IDataType? template = (await _dataTypes
+                .GetByEditorAliasAsync(Constants.PropertyEditors.Aliases.BlockGrid)
+                .ConfigureAwait(false))
+            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.EditorUiAlias));
+        template ??= (await _dataTypes
                 .GetByEditorAliasAsync(Constants.PropertyEditors.Aliases.BlockGrid)
                 .ConfigureAwait(false))
             .FirstOrDefault();
@@ -284,6 +419,14 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     AllowInAreas = false,
                     Areas = Array.Empty<BlockGridConfiguration.BlockGridAreaConfiguration>(),
                 },
+                new BlockGridConfiguration.BlockGridBlockConfiguration
+                {
+                    ContentElementTypeKey = heroContentKey,
+                    SettingsElementTypeKey = heroSettingsKey,
+                    AllowAtRoot = true,
+                    AllowInAreas = false,
+                    Areas = Array.Empty<BlockGridConfiguration.BlockGridAreaConfiguration>(),
+                },
             ],
         };
 
@@ -291,12 +434,17 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
             .GetConfigurationEditor()
             .FromConfigurationObject(configuration, _serializer);
 
+        string editorUiAlias = !string.IsNullOrWhiteSpace(template?.EditorUiAlias)
+            ? template!.EditorUiAlias!
+            : ComponentSchemaAliases.BlockGridPropertyEditorUiAlias;
+
         var dataType = new DataType(editor, _serializer, Constants.System.Root)
         {
             Key = ComponentSchemaAliases.DemoBlockGridDataTypeKey,
             Name = ComponentSchemaAliases.DemoBlockGridDataType,
             DatabaseType = template?.DatabaseType ?? ValueStorageType.Ntext,
             ConfigurationData = configurationData,
+            EditorUiAlias = editorUiAlias,
         };
 
         Attempt<IDataType, DataTypeOperationStatus> createdAttempt =
@@ -308,6 +456,40 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
 
         created.Add("datatype:" + ComponentSchemaAliases.DemoBlockGridDataType);
         return createdAttempt.Result;
+    }
+
+    /// <summary>
+    /// Repairs package-owned Block Grid data types missing <see cref="IDataType.EditorUiAlias"/>
+    /// (SK-05/0.6.x created editor alias only; backoffice requires UI alias).
+    /// </summary>
+    private async Task<IDataType> EnsureBlockGridEditorUiAliasAsync(
+        IDataType existing,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!string.IsNullOrWhiteSpace(existing.EditorUiAlias))
+        {
+            skipped.Add("datatype:" + ComponentSchemaAliases.DemoBlockGridDataType);
+            return existing;
+        }
+
+        existing.EditorUiAlias = ComponentSchemaAliases.BlockGridPropertyEditorUiAlias;
+        Attempt<IDataType, DataTypeOperationStatus> updated =
+            await _dataTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!updated.Success || updated.Result is null)
+        {
+            _logger.LogWarning(
+                "Could not repair Block Grid EditorUiAlias on {DataType}: {Status}",
+                ComponentSchemaAliases.DemoBlockGridDataType,
+                updated.Status);
+            skipped.Add("datatype:" + ComponentSchemaAliases.DemoBlockGridDataType);
+            return existing;
+        }
+
+        created.Add("datatype-ui:" + ComponentSchemaAliases.DemoBlockGridDataType);
+        return updated.Result;
     }
 
     private async Task EnsureDemoDocumentTypeAsync(
@@ -349,6 +531,50 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         if (!result.Success)
         {
             throw new InvalidOperationException($"Demo document type create failed: {result.Result}");
+        }
+
+        created.Add(alias);
+    }
+
+    private async Task EnsureSk06DemoDocumentTypeAsync(
+        IDataType blockGrid,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        string alias = ComponentSchemaAliases.DemoSk06DocumentType;
+        if (_contentTypes.Get(ComponentSchemaAliases.DemoSk06DocumentTypeKey) is not null ||
+            _contentTypes.Get(alias) is not null)
+        {
+            skipped.Add(alias);
+            return;
+        }
+
+        var documentType = new ContentType(_shortStringHelper, Constants.System.Root)
+        {
+            Key = ComponentSchemaAliases.DemoSk06DocumentTypeKey,
+            Alias = alias,
+            Name = "UMBFY SK-06 Foundation Demo Page",
+            Description = "Disposable demo page for Header/Hero/Footer foundation validation.",
+            Icon = "icon-document",
+            IsElement = false,
+            AllowedAsRoot = true,
+        };
+
+        var blocks = new PropertyType(_shortStringHelper, blockGrid, ComponentSchemaAliases.DemoBlockGridProperty)
+        {
+            Name = "Blocks",
+            Mandatory = false,
+            SortOrder = 0,
+        };
+        documentType.AddPropertyType(blocks, "content", "Content");
+
+        Attempt<ContentTypeOperationStatus> result =
+            await _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException($"SK-06 demo document type create failed: {result.Result}");
         }
 
         created.Add(alias);

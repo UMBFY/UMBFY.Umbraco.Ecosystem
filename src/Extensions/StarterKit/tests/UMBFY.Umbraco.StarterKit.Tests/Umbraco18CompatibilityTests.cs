@@ -44,8 +44,10 @@ public sealed class Umbraco18CompatibilityTests
     public void ComponentFramework_ContractsCompatibleWithUmbraco18()
     {
         Assert.Equal("umbfyTextSection", ComponentSchemaAliases.TextSectionContent);
-        Assert.Equal(StarterKitSchemaVersions.ComponentSchemaInstaller, "umbfy.starterkit.component-schema/1");
+        Assert.Equal("umbfyHero", ComponentSchemaAliases.HeroContent);
+        Assert.Equal(StarterKitSchemaVersions.ComponentSchemaInstaller, "umbfy.starterkit.component-schema/2");
         Assert.Contains(typeof(IComponentDescriptor), typeof(TextSectionComponent).GetInterfaces());
+        Assert.Contains(typeof(IComponentDescriptor), typeof(HeroComponent).GetInterfaces());
         Assert.Contains(typeof(IStarterKitComponentSchemaInstaller), typeof(StarterKitComponentSchemaInstaller).GetInterfaces());
     }
 }

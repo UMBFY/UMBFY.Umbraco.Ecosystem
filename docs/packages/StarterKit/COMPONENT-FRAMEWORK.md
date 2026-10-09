@@ -4,7 +4,7 @@ Production-ready, extensible component framework for UMBFY Starter Kit.
 
 ## Status
 
-**Implemented** in package `0.6.0`. One vertical slice: Text Section via Block Grid Element Types, typed models, Razor/markup rendering, theme appearance, and SK-04 CSS assets.
+**Implemented** in package `0.6.x` (Text Section) and extended in `0.7.0` (SK-06 foundation library). Text Section + Hero Block Grid slices; site-scoped Header/Footer; typed models; Razor/markup rendering; theme appearance; SK-04 CSS assets.
 
 ## Pipeline
 
@@ -24,7 +24,8 @@ Umbraco Published Page → Block Grid Item → Component Lookup → Content Mapp
 | `IComponentVariantResolver` | Validated variant → view mapping |
 | `IComponentRenderer` | Typed `ComponentRenderContext` |
 | `ITextSectionMarkupRenderer` | Deterministic HTML for tests/CMS smoke |
-| `IStarterKitComponentSchemaInstaller` | Idempotent Element Type provisioning |
+| `IFoundationComponentRenderer` / `IFoundationMarkupRenderer` | Header/Footer/Hero (+ shared) models and HTML |
+| `IStarterKitComponentSchemaInstaller` | Idempotent Element Type provisioning (v2) |
 
 ## Content vs settings
 
@@ -47,7 +48,8 @@ registry.Register(new MyComponentDescriptor(...));
 
 ## Deferred
 
-- Full Hero / Card / CTA library (SK-06+)
+- Marketing catalogue (testimonials, pricing, galleries) — SK-07+
+- Full mega-menu visual composition
 - Custom Component Explorer UI
 - Analytics dispatch (tracking metadata only)
 - Corporate document type library (SK-08)

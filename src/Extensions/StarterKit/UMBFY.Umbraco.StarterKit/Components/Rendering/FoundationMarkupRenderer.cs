@@ -1,0 +1,443 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Global;
+using UMBFY.Umbraco.StarterKit.Components.Sections;
+using UMBFY.Umbraco.StarterKit.Components.Site;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Rendering;
+
+public interface IFoundationMarkupRenderer
+{
+    string RenderHeader(HeaderRenderModel model);
+    string RenderFooter(FooterRenderModel model);
+    string RenderHero(HeroRenderModel model);
+    string RenderNavigation(ResolvedNavigation nav, string? id = null);
+    string RenderBranding(BrandIdentity brand, bool preferAlternate = false);
+    string RenderButtonGroup(UmbfyButtonGroupRenderModel model);
+    string RenderSocialLinks(IReadOnlyList<ResolvedSocialLink> links);
+    string RenderBreadcrumbs(BreadcrumbTrail trail);
+    string RenderSectionContainer(SectionContainerRenderModel model);
+    string RenderColumns(ColumnsRenderModel model);
+    string RenderMobileNavScriptTag();
+}
+
+public sealed record HeaderRenderModel(
+    BrandIdentity Brand,
+    ResolvedNavigation Navigation,
+    UmbfyButtonGroup? Cta,
+    HeaderConfiguration Configuration,
+    string VariantId,
+    string ThemeScopeAttribute,
+    string CssClasses,
+    bool Rtl = false);
+
+public sealed record FooterRenderModel(
+    BrandIdentity Brand,
+    FooterConfiguration Configuration,
+    IReadOnlyList<(string Title, IReadOnlyList<Links.UmbfyLink> Links)> LinkGroups,
+    IReadOnlyList<ResolvedSocialLink> SocialLinks,
+    string? Copyright,
+    string VariantId,
+    string ThemeScopeAttribute,
+    string CssClasses);
+
+public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
+{
+    public string RenderHeader(HeaderRenderModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        StringBuilder sb = new();
+        string sticky = model.Configuration.Sticky ? " umbfy-header--sticky" : string.Empty;
+        string transparent = model.Configuration.Transparent ? " umbfy-header--transparent" : string.Empty;
+        string dir = model.Rtl ? " rtl" : string.Empty;
+        sb.Append("<header class=\"")
+            .Append(E(model.CssClasses)).Append(sticky).Append(transparent).Append(dir)
+            .Append("\" data-umbfy-component=\"header\" data-umbfy-variant=\"")
+            .Append(E(model.VariantId))
+            .Append("\" data-umbfy-theme=\"")
+            .Append(E(model.ThemeScopeAttribute))
+            .Append("\">");
+        sb.Append("<div class=\"umbfy-header__inner umbfy-container\">");
+        sb.Append(RenderBranding(model.Brand));
+        sb.Append("<button type=\"button\" class=\"umbfy-header__menu-toggle\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>");
+        sb.Append("<span class=\"umbfy-visually-hidden\">Open menu</span>");
+        sb.Append("<span aria-hidden=\"true\">☰</span></button>");
+        sb.Append(RenderNavigation(model.Navigation, "umbfy-primary-nav"));
+        if (model.Configuration.ShowCta && model.Cta is { Buttons.Count: > 0 })
+        {
+            sb.Append(RenderButtonGroup(new UmbfyButtonGroupRenderModel(
+                model.Cta, ButtonGroupAppearance.HeroDefaults, "umbfy-header__cta")));
+        }
+
+        sb.Append("</div>");
+        sb.Append("<div id=\"umbfy-mobile-nav\" class=\"umbfy-mobile-nav\" hidden data-umbfy-mobile-nav>");
+        sb.Append("<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Mobile navigation\">");
+        sb.Append(RenderNavigation(model.Navigation with { DisplayVariant = "mobile" }, "umbfy-mobile-nav-list"));
+        sb.Append("<button type=\"button\" class=\"umbfy-mobile-nav__close\" data-umbfy-nav-close>Close</button>");
+        sb.Append("</div></div>");
+        sb.Append("</header>");
+        return sb.ToString();
+    }
+
+    public string RenderFooter(FooterRenderModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        StringBuilder sb = new();
+        sb.Append("<footer class=\"")
+            .Append(E(model.CssClasses))
+            .Append("\" data-umbfy-component=\"footer\" data-umbfy-variant=\"")
+            .Append(E(model.VariantId))
+            .Append("\" data-umbfy-theme=\"")
+            .Append(E(model.ThemeScopeAttribute))
+            .Append("\">");
+        sb.Append("<div class=\"umbfy-footer__inner umbfy-container\">");
+        sb.Append(RenderBranding(model.Brand));
+        if (model.LinkGroups.Count > 0)
+        {
+            sb.Append("<div class=\"umbfy-footer__groups\">");
+            foreach ((string title, var links) in model.LinkGroups)
+            {
+                sb.Append("<nav class=\"umbfy-footer__group\" aria-label=\"").Append(E(title)).Append("\">");
+                sb.Append("<h2 class=\"umbfy-footer__group-title\">").Append(E(title)).Append("</h2><ul>");
+                foreach (var link in links.Where(l => l.CanRender))
+                {
+                    sb.Append("<li><a href=\"").Append(E(link.Href)).Append('"');
+                    AppendTargetRel(sb, link);
+                    sb.Append('>').Append(E(link.Label)).Append("</a></li>");
+                }
+
+                sb.Append("</ul></nav>");
+            }
+
+            sb.Append("</div>");
+        }
+
+        if (model.SocialLinks.Count > 0)
+        {
+            sb.Append(RenderSocialLinks(model.SocialLinks));
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.Copyright))
+        {
+            sb.Append("<p class=\"umbfy-footer__copyright\">").Append(E(model.Copyright)).Append("</p>");
+        }
+
+        sb.Append("</div></footer>");
+        return sb.ToString();
+    }
+
+    public string RenderHero(HeroRenderModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        int level = Math.Clamp(model.Content.HeadingLevel, 1, 6);
+        StringBuilder sb = new();
+        sb.Append("<section class=\"").Append(E(model.CssClasses))
+            .Append("\" data-umbfy-component=\"hero\" data-umbfy-variant=\"")
+            .Append(E(model.Variant.Id))
+            .Append("\" data-umbfy-theme=\"").Append(E(model.ThemeScopeAttribute)).Append('"');
+        if (model.Settings.UseOverlay && model.Content.HasMedia)
+        {
+            sb.Append(" style=\"background-image:url('").Append(E(model.Content.MediaUrl)).Append("')\"");
+        }
+
+        sb.Append('>');
+        sb.Append("<div class=\"umbfy-hero__inner umbfy-container umbfy-align-")
+            .Append(E(model.Settings.TextAlignment)).Append("\">");
+        if (!string.IsNullOrWhiteSpace(model.Content.Eyebrow))
+        {
+            sb.Append("<p class=\"umbfy-hero__eyebrow\">").Append(E(model.Content.Eyebrow)).Append("</p>");
+        }
+
+        sb.Append("<h").Append(level).Append(" class=\"umbfy-hero__heading\">")
+            .Append(E(model.Content.Heading)).Append("</h").Append(level).Append('>');
+        if (!string.IsNullOrWhiteSpace(model.Content.Description))
+        {
+            sb.Append("<p class=\"umbfy-hero__description\">").Append(E(model.Content.Description)).Append("</p>");
+        }
+
+        if (model.Content.HasButtons)
+        {
+            sb.Append(RenderButtonGroup(new UmbfyButtonGroupRenderModel(
+                model.Content.Buttons!, ButtonGroupAppearance.HeroDefaults, "umbfy-hero__actions")));
+        }
+
+        if (model.Content.HasMedia && !model.Settings.UseOverlay)
+        {
+            string loading = model.Settings.PrioritizeImage ? "eager" : "lazy";
+            string fetch = model.Settings.PrioritizeImage ? " fetchpriority=\"high\"" : string.Empty;
+            sb.Append("<div class=\"umbfy-hero__media umbfy-hero__media--")
+                .Append(E(model.Settings.MediaPosition)).Append("\">");
+            sb.Append("<img src=\"").Append(E(model.Content.MediaUrl)).Append("\" alt=\"")
+                .Append(E(model.Content.MediaAlt ?? string.Empty))
+                .Append("\" loading=\"").Append(loading).Append('"').Append(fetch).Append(" width=\"960\" height=\"640\" />");
+            sb.Append("</div>");
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.Content.SupportingText))
+        {
+            sb.Append("<p class=\"umbfy-hero__support\">").Append(E(model.Content.SupportingText)).Append("</p>");
+        }
+
+        sb.Append("</div></section>");
+        return sb.ToString();
+    }
+
+    public string RenderNavigation(ResolvedNavigation nav, string? id = null)
+    {
+        ArgumentNullException.ThrowIfNull(nav);
+        StringBuilder sb = new();
+        sb.Append("<nav");
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            sb.Append(" id=\"").Append(E(id)).Append('"');
+        }
+
+        sb.Append(" class=\"umbfy-nav umbfy-nav--").Append(E(nav.DisplayVariant))
+            .Append("\" aria-label=\"Primary\">");
+        sb.Append("<ul class=\"umbfy-nav__list\">");
+        foreach (ResolvedNavigationItem item in nav.Items.Where(i => i.CanRender))
+        {
+            AppendNavItem(sb, item);
+        }
+
+        sb.Append("</ul></nav>");
+        return sb.ToString();
+    }
+
+    public string RenderBranding(BrandIdentity brand, bool preferAlternate = false)
+    {
+        ArgumentNullException.ThrowIfNull(brand);
+        string? logo = preferAlternate && !string.IsNullOrWhiteSpace(brand.AlternateLogoUrl)
+            ? brand.AlternateLogoUrl
+            : brand.LogoUrl;
+        StringBuilder sb = new();
+        sb.Append("<a class=\"umbfy-brand umbfy-brand--").Append(E(brand.LogoSize)).Append("\" href=\"")
+            .Append(E(brand.HomeUrl ?? "/")).Append("\">");
+        if (!string.IsNullOrWhiteSpace(logo))
+        {
+            sb.Append("<img class=\"umbfy-brand__logo\" src=\"").Append(E(logo))
+                .Append("\" alt=\"").Append(E(brand.AltText ?? brand.TextFallback))
+                .Append("\" width=\"160\" height=\"40\" loading=\"eager\" />");
+        }
+        else if (!string.IsNullOrWhiteSpace(brand.TextFallback))
+        {
+            sb.Append("<span class=\"umbfy-brand__text\">").Append(E(brand.TextFallback)).Append("</span>");
+        }
+
+        sb.Append("</a>");
+        return sb.ToString();
+    }
+
+    public string RenderButtonGroup(UmbfyButtonGroupRenderModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        StringBuilder sb = new();
+        string align = E(model.Appearance.Alignment);
+        string gap = E(model.Appearance.Gap);
+        string wrap = model.Appearance.Wrap ? "umbfy-btn-group--wrap" : "umbfy-btn-group--nowrap";
+        string stack = model.Appearance.StackOnMobile ? " umbfy-btn-group--stack-mobile" : string.Empty;
+        sb.Append("<div class=\"").Append(E(model.CssClasses))
+            .Append(" umbfy-btn-group umbfy-btn-group--align-").Append(align)
+            .Append(" umbfy-btn-group--gap-").Append(gap).Append(' ').Append(wrap).Append(stack)
+            .Append("\" role=\"group\" aria-label=\"Actions\">");
+        foreach (UmbfyButton button in model.Group.Buttons.Where(b => b.CanRender))
+        {
+            var link = button.Link;
+            sb.Append("<a class=\"umbfy-btn ").Append(E(button.CssModifier))
+                .Append(" umbfy-btn--").Append(E(button.Size)).Append("\" href=\"")
+                .Append(E(link.Href)).Append('"');
+            AppendTargetRel(sb, link);
+            if (!string.IsNullOrEmpty(link.AriaLabel))
+            {
+                sb.Append(" aria-label=\"").Append(E(link.AriaLabel)).Append('"');
+            }
+
+            if (button.Tracking.Enabled && !string.IsNullOrWhiteSpace(button.Tracking.InteractionId))
+            {
+                sb.Append(" data-umbfy-track=\"").Append(E(button.Tracking.InteractionId)).Append('"');
+                if (!string.IsNullOrWhiteSpace(button.Tracking.EventName))
+                {
+                    sb.Append(" data-umbfy-event=\"").Append(E(button.Tracking.EventName)).Append('"');
+                }
+            }
+
+            sb.Append('>');
+            if (button.Icon is not null && button.IconPosition == "start")
+            {
+                sb.Append("<span class=\"umbfy-btn__icon\" aria-hidden=\"true\" data-icon=\"")
+                    .Append(E(button.Icon)).Append("\"></span>");
+            }
+
+            sb.Append(E(link.Label));
+            if (button.Icon is not null && button.IconPosition == "end")
+            {
+                sb.Append("<span class=\"umbfy-btn__icon\" aria-hidden=\"true\" data-icon=\"")
+                    .Append(E(button.Icon)).Append("\"></span>");
+            }
+
+            sb.Append("</a>");
+        }
+
+        sb.Append("</div>");
+        return sb.ToString();
+    }
+
+    public string RenderSocialLinks(IReadOnlyList<ResolvedSocialLink> links)
+    {
+        StringBuilder sb = new();
+        sb.Append("<ul class=\"umbfy-social\" aria-label=\"Social links\">");
+        foreach (ResolvedSocialLink item in links.Where(l => l.CanRender))
+        {
+            sb.Append("<li><a class=\"umbfy-social__link umbfy-social__link--")
+                .Append(E(item.PlatformId)).Append("\" href=\"").Append(E(item.Link.Href)).Append('"');
+            AppendTargetRel(sb, item.Link);
+            sb.Append(" aria-label=\"").Append(E(item.AccessibleLabel)).Append("\">")
+                .Append(E(item.AccessibleLabel)).Append("</a></li>");
+        }
+
+        sb.Append("</ul>");
+        return sb.ToString();
+    }
+
+    public string RenderBreadcrumbs(BreadcrumbTrail trail)
+    {
+        if (trail.Items.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        StringBuilder sb = new();
+        sb.Append("<nav class=\"umbfy-breadcrumbs\" aria-label=\"Breadcrumb\"><ol>");
+        foreach (BreadcrumbItem item in trail.Items)
+        {
+            sb.Append("<li>");
+            if (item.IsCurrent || string.IsNullOrWhiteSpace(item.Href))
+            {
+                sb.Append("<span aria-current=\"page\">").Append(E(item.Label)).Append("</span>");
+            }
+            else
+            {
+                sb.Append("<a href=\"").Append(E(item.Href)).Append("\">").Append(E(item.Label)).Append("</a>");
+            }
+
+            sb.Append("</li>");
+        }
+
+        sb.Append("</ol></nav>");
+        if (trail.IncludeStructuredData)
+        {
+            var jsonLd = new
+            {
+                context = "https://schema.org",
+                type = "BreadcrumbList",
+                itemListElement = trail.Items.Select((item, index) => new
+                {
+                    type = "ListItem",
+                    position = index + 1,
+                    name = item.Label,
+                    item = item.Href,
+                }).ToArray(),
+            };
+            string json = JsonSerializer.Serialize(jsonLd)
+                .Replace("\"context\"", "\"@context\"", StringComparison.Ordinal)
+                .Replace("\"type\"", "\"@type\"", StringComparison.Ordinal);
+            sb.Append("<script type=\"application/ld+json\">").Append(json).Append("</script>");
+        }
+
+        return sb.ToString();
+    }
+
+    public string RenderSectionContainer(SectionContainerRenderModel model)
+    {
+        StringBuilder sb = new();
+        sb.Append("<section class=\"").Append(E(model.CssClasses)).Append('"');
+        if (!string.IsNullOrWhiteSpace(model.Settings.AnchorId))
+        {
+            sb.Append(" id=\"").Append(E(SanitizeAnchor(model.Settings.AnchorId!))).Append('"');
+        }
+
+        sb.Append(" data-umbfy-component=\"section-container\" data-umbfy-theme=\"")
+            .Append(E(model.ThemeScopeAttribute)).Append("\">");
+        sb.Append("<div class=\"umbfy-section__inner umbfy-container\">")
+            .Append(model.InnerHtml ?? string.Empty)
+            .Append("</div></section>");
+        return sb.ToString();
+    }
+
+    public string RenderColumns(ColumnsRenderModel model)
+    {
+        StringBuilder sb = new();
+        sb.Append("<div class=\"").Append(E(model.CssClasses))
+            .Append("\" data-umbfy-component=\"columns\" style=\"display:grid;grid-template-columns:")
+            .Append(E(model.GridTemplate)).Append(";gap:var(--umbfy-space-4);\">");
+        foreach (string col in model.ColumnHtml)
+        {
+            sb.Append("<div class=\"umbfy-columns__col\">").Append(col).Append("</div>");
+        }
+
+        sb.Append("</div>");
+        return sb.ToString();
+    }
+
+    public string RenderMobileNavScriptTag() =>
+        "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-mobile-nav.js\"></script>";
+
+    private static void AppendNavItem(StringBuilder sb, ResolvedNavigationItem item)
+    {
+        string active = item.IsActive ? " umbfy-nav__item--active" : string.Empty;
+        string ancestor = item.IsAncestorActive ? " umbfy-nav__item--ancestor" : string.Empty;
+        sb.Append("<li class=\"umbfy-nav__item").Append(active).Append(ancestor).Append("\">");
+        sb.Append("<a class=\"umbfy-nav__link\" href=\"").Append(E(item.Link.Href)).Append('"');
+        AppendTargetRel(sb, item.Link);
+        if (item.IsActive)
+        {
+            sb.Append(" aria-current=\"page\"");
+        }
+
+        sb.Append('>').Append(E(item.Label)).Append("</a>");
+        if (item.Children.Count > 0)
+        {
+            sb.Append("<ul class=\"umbfy-nav__children\">");
+            foreach (ResolvedNavigationItem child in item.Children.Where(c => c.CanRender))
+            {
+                AppendNavItem(sb, child);
+            }
+
+            sb.Append("</ul>");
+        }
+
+        sb.Append("</li>");
+    }
+
+    private static void AppendTargetRel(StringBuilder sb, Links.UmbfyLink link)
+    {
+        if (!string.IsNullOrEmpty(link.Target))
+        {
+            sb.Append(" target=\"").Append(E(link.Target)).Append('"');
+        }
+
+        if (!string.IsNullOrEmpty(link.Rel))
+        {
+            sb.Append(" rel=\"").Append(E(link.Rel)).Append('"');
+        }
+    }
+
+    private static string SanitizeAnchor(string value)
+    {
+        char[] buffer = new char[value.Length];
+        int n = 0;
+        foreach (char c in value.Trim())
+        {
+            if (char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':')
+            {
+                buffer[n++] = c;
+            }
+        }
+
+        return n == 0 ? "section" : new string(buffer, 0, n);
+    }
+
+    private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
+}
