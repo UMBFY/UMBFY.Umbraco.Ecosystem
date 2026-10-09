@@ -81,7 +81,7 @@ public sealed class RegistrationAndAssetTests
     [Fact]
     public void InstallationManifest_OwnsExpectedSchemas()
     {
-        PackageInstallationManifest manifest = PackageInstallationManifest.CreateCurrent("0.6.0");
+        PackageInstallationManifest manifest = PackageInstallationManifest.CreateCurrent("0.6.1");
         Assert.Equal(StarterKitSchemaVersions.InstallationManifest, manifest.SchemaVersion);
         Assert.Equal(StarterKitConstants.PackageId, manifest.PackageId);
         Assert.Contains(manifest.OwnedSchemas, ownership => ownership.SchemaFamily == "umbfy.starterkit.design-tokens");

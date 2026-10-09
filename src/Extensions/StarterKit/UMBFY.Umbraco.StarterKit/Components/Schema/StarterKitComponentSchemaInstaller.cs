@@ -144,7 +144,11 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         catch (Exception ex)
         {
             _logger.LogError(ex, "SK-05 schema installation failed");
-            diagnostics.Add("error:" + ex.GetType().Name + ":" + Truncate(ex.Message, 240));
+            diagnostics.Add(
+                "error=" + ex.GetType().FullName +
+                "; message=" + Truncate(ex.Message, 240) +
+                "; created=" + created.Count +
+                "; skipped=" + skipped.Count);
             return new ComponentSchemaInstallationResult(
                 false,
                 ComponentSchemaAliases.SchemaInstallerVersion,
@@ -154,8 +158,15 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         }
     }
 
-    private static string Truncate(string value, int max) =>
-        string.IsNullOrEmpty(value) ? string.Empty : (value.Length <= max ? value : value[..max]);
+    private static string Truncate(string? value, int max)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return "(none)";
+        }
+
+        return value.Length <= max ? value : value[..max];
+    }
 
     private async Task<IDataType> RequireEditorDataTypeAsync(string editorAlias, CancellationToken cancellationToken)
     {

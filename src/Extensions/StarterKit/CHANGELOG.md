@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- SK-05 hotfix: Block Grid data type provisioning falls back to `PropertyEditorCollection` when clean hosts have no existing Block Grid template data type.
+
 ## 0.6.0
 
 - SK-05: Component Framework — extended `IComponentDescriptor`/registry/catalog/variants, content/settings separation, Block Grid Element Type provisioning (`umbfyTextSection` + settings), typed rendering context, Razor + markup Text Section vertical slice, AppearanceResolver + SK-04 stylesheet integration, Button Group + Link + tracking metadata contracts, safe HTML/a11y rendering, idempotent schema installer. Schema family `umbfy.starterkit.component-schema/1`.
