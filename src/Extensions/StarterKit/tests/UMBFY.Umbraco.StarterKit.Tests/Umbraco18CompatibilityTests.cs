@@ -1,4 +1,7 @@
 using UMBFY.Umbraco.StarterKit.Composers;
+using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Umbraco.Cms.Core.Composing;
 using Xunit;
 
@@ -15,5 +18,13 @@ public sealed class Umbraco18CompatibilityTests
         Assert.Equal("UMBFY.Umbraco.StarterKit", StarterKitConstants.PackageId);
         Assert.Contains(typeof(IStarterKitModule), typeof(StarterKitModule).GetInterfaces());
         Assert.Contains(typeof(IComposer), typeof(StarterKitComposer).GetInterfaces());
+    }
+
+    [Fact]
+    public void ThemeEngine_PersistenceCompatibleWithUmbraco18()
+    {
+        Assert.Equal(StarterKitConstants.PackageId, new StarterKitThemePackageMigrationPlan().PackageId);
+        Assert.Contains(typeof(IThemeStore), typeof(NPocoThemeStore).GetInterfaces());
+        Assert.Equal(StarterKitSchemaVersions.ThemePackage, "umbfy.starterkit.theme/1");
     }
 }

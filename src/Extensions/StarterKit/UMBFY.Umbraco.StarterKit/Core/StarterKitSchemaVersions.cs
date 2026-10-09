@@ -11,6 +11,9 @@ public static class StarterKitSchemaVersions
     /// <summary>Theme configuration document schema introduced in SK-00.</summary>
     public const string ThemeConfiguration = "umbfy.starterkit.theme-configuration/1";
 
+    /// <summary>Portable theme package schema introduced in SK-02 (import/export).</summary>
+    public const string ThemePackage = "umbfy.starterkit.theme/1";
+
     /// <summary>Package installation manifest schema introduced in SK-00.</summary>
     public const string InstallationManifest = "umbfy.starterkit.installation/1";
 }

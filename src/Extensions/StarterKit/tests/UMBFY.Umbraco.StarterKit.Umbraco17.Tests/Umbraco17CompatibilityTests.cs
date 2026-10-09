@@ -25,4 +25,12 @@ public sealed class Umbraco17CompatibilityTests
         Assert.Contains(typeof(IComposer), typeof(StarterKitComposer).GetInterfaces());
         Assert.True(typeof(NeutralTestTheme).IsSealed);
     }
+
+    [Fact]
+    public void ThemeEngine_ExposesSk02Contracts()
+    {
+        Assert.Contains(typeof(IThemeManagementService), typeof(ThemeManagementService).GetInterfaces());
+        Assert.Contains(typeof(IThemeInheritanceResolver), typeof(ThemeInheritanceResolver).GetInterfaces());
+        Assert.Equal("umbfy.starterkit.theme/1", Core.StarterKitSchemaVersions.ThemePackage);
+    }
 }

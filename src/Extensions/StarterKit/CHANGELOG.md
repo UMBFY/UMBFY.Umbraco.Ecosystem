@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- SK-02: production Theme Engine — multi-theme registry (built-in vs managed), parent-child inheritance with provenance, NPoco persistence + package migrations, site-scoped activation, draft/publish/archive revisions, optimistic concurrency, safe rollback, JSON import/export, light/dark/system color-scheme policy, component + button style presets, effective-theme caching/invalidation, interaction-tracking extension contracts. Package schema `umbfy.starterkit.theme/1`.
+
 ## 0.2.0
 
 - SK-01: production design system — semantic colors (light/dark), typography roles, spacing/container/layout tokens, responsive overrides, radius/shadow/motion, appearance resolution, presets, deterministic namespaced CSS generation. Schema `design-tokens/1` remains additive/backward compatible with SK-00 documents.
