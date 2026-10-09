@@ -46,10 +46,7 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
             }
         }
 
-        if (!_componentRegistry.TryGet(TextSectionComponent.Instance.Id, out _))
-        {
-            _componentRegistry.Register(TextSectionComponent.Instance);
-        }
+        FoundationComponentRegistration.RegisterAll(_componentRegistry);
 
         return Task.CompletedTask;
     }

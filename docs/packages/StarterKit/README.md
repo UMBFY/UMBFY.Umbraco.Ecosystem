@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 → SK-04 CSS Asset Pipeline
+**Phase:** SK-00 → SK-06 Foundation Components (`0.7.0`)
 
 ## Product purpose
 
@@ -27,9 +27,8 @@ Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
 | ThemeEngine | Registry, inheritance, persistence, activation, versioning, import/export, caching | **SK-02 implemented** |
 | PropertyEditors | Lit PE UIs + value contracts + validation | **SK-03 implemented** |
 | Backoffice / Api | Secured theme Management API + mutation gate | **SK-03 implemented** |
-| Components | Registry + text-section demo | Implemented |
-| PageBuilder | Composition / Block Grid boundaries | Contracts only |
-| PropertyEditors | Editor contracts / settings schemas | Contracts only |
+| Components | Registry, Text Section, foundation library (Header/Nav/Footer/Hero/Columns/Button Group/Social/Breadcrumbs) | **SK-05/SK-06 implemented** |
+| PageBuilder | Block Grid Element Types + site-scoped globals | **SK-05/SK-06** |
 | AssetPipeline | CSS compile/minify/hash, immutable storage, manifests, publish, preview, CDN/cache, rollback | **SK-04 implemented** |
 | Installation | Manifest + schema ownership | Implemented |
 | Backoffice | Registration strategy | Entrypoint boundary only |
@@ -97,9 +96,10 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 
 ## Component contract
 
-- `IComponentDescriptor` + `IComponentRegistry`
-- Demo component: `umbfy.component.text-section`
-- Variants: `default`, `centered`
+- `IComponentDescriptor` + `IComponentRegistry` (single registry)
+- SK-05: `umbfy.component.text-section`
+- SK-06: Header, Navigation, Footer, Branding, Hero, Section, Columns, Button Group, Social Links, Breadcrumbs
+- Docs: [FOUNDATION-COMPONENTS.md](./FOUNDATION-COMPONENTS.md), [GLOBAL-COMPONENTS.md](./GLOBAL-COMPONENTS.md), [HERO.md](./HERO.md), [BUTTON-GROUP.md](./BUTTON-GROUP.md)
 
 ## Installation approach
 
@@ -138,8 +138,8 @@ dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.T
 | SK-03 | Property editors | **Implemented** |
 | SK-04 | CSS & asset pipeline | **Implemented** |
 | SK-05 | Component Framework, Block Grid & rendering | **Implemented** |
-| SK-06 | Global components & foundation library | Planned |
-| SK-07 | Backoffice Design Studio shell | Planned |
+| SK-06 | Global components & foundation library | **Implemented** |
+| SK-07 | Content & marketing components | Planned |
 | SK-08 | Corporate Starter Kit package | Planned |
 | SK-09 | Theme preview & variants | Planned |
 | SK-10 | Installation / upgrade hardening | Planned |

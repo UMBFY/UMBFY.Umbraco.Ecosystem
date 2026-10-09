@@ -7,6 +7,7 @@ using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
@@ -55,7 +56,9 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
     ITextSectionMarkupRenderer markupRenderer,
     IBlockGridIntegrationBoundary blockGrid,
     IStarterKitComponentSchemaInstaller schemaInstaller,
-    ComponentRenderingDiagnostics renderingDiagnostics) =>
+    ComponentRenderingDiagnostics renderingDiagnostics,
+    IFoundationComponentRenderer foundationRenderer,
+    IFoundationMarkupRenderer foundationMarkup) =>
 {
     var active = themeResolver.ResolveActiveTheme();
     components.TryGet(StarterKitConstants.TextSectionComponentId, out var textSection);
@@ -107,6 +110,31 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
     }
 
     var diagnostics = renderingDiagnostics.Snapshot();
+
+    HeaderRenderModel headerModel = await foundationRenderer.BuildHeaderAsync(ThemeConstants.DefaultSiteScopeId, "/");
+    string headerHtml = foundationMarkup.RenderHeader(headerModel);
+    FooterRenderModel footerModel = await foundationRenderer.BuildFooterAsync(ThemeConstants.DefaultSiteScopeId);
+    string footerHtml = foundationMarkup.RenderFooter(footerModel);
+    var heroButtons = new ButtonGroupResolver(
+            app.Services.GetRequiredService<IUmbfyLinkResolver>(),
+            peValidator)
+        .Resolve(
+        [
+            new UmbfyButtonInput(new UmbfyLinkInput("Primary", Url: "https://example.com/start"), ButtonStyleValue.Primary()),
+            new UmbfyButtonInput(
+                new UmbfyLinkInput("Secondary", Url: "/learn"),
+                new ButtonStyleValue(
+                    UMBFY.Umbraco.StarterKit.Core.StarterKitSchemaVersions.PropertyEditorValue,
+                    StyleValueMode.Preset,
+                    Variant: "outline",
+                    Size: "medium")),
+        ],
+        ButtonGroupAppearance.HeroDefaults);
+    (HeroRenderModel heroModel, ComponentRenderContext heroCtx) = await foundationRenderer.BuildHeroAsync(
+        new HeroContent("SK-06 Hero", Eyebrow: "Foundation", Description: "Reusable hero with button group.", Buttons: heroButtons, HeadingLevel: 1),
+        "centered",
+        ThemeConstants.DefaultSiteScopeId);
+    string heroHtml = foundationMarkup.RenderHero(heroModel);
 
     return Results.Json(new
     {
@@ -183,6 +211,28 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
             markupHtmlBytes = markup?.Length ?? 0,
             renderLatencyMs = diagnostics.LastRenderMilliseconds,
             renderCount = diagnostics.Renders
+        },
+        foundationComponents = new
+        {
+            registeredComponentCount = components.GetAll().Count(),
+            heroRegistered = components.TryGet(StarterKitConstants.HeroComponentId, out _),
+            headerRegistered = components.TryGet(StarterKitConstants.HeaderComponentId, out _),
+            footerRegistered = components.TryGet(StarterKitConstants.FooterComponentId, out _),
+            heroElementAlias = blockGrid.TryMapComponentToElementAlias(StarterKitConstants.HeroComponentId),
+            headerHtmlBytes = headerHtml.Length,
+            headerHasMobileToggle = headerHtml.Contains("data-umbfy-nav-toggle", StringComparison.Ordinal),
+            footerHtmlBytes = footerHtml.Length,
+            footerHasSocial = footerHtml.Contains("umbfy-social", StringComparison.Ordinal),
+            heroRenderSuccess = heroCtx.IsSuccess,
+            heroHtmlBytes = heroHtml.Length,
+            heroHasTwoButtons = heroHtml.Contains("umbfy-btn--primary", StringComparison.Ordinal) &&
+                                heroHtml.Contains("umbfy-btn--outline", StringComparison.Ordinal),
+            heroIsH1 = heroHtml.Contains("<h1", StringComparison.Ordinal),
+            schemaIncludesHero = schema.Created.Contains(ComponentSchemaAliases.HeroContent) ||
+                                 schema.Skipped.Any(s => s.StartsWith(ComponentSchemaAliases.HeroContent, StringComparison.Ordinal)),
+            schemaIncludesSk06Demo = schema.Created.Contains(ComponentSchemaAliases.DemoSk06DocumentType) ||
+                                     schema.Skipped.Contains(ComponentSchemaAliases.DemoSk06DocumentType),
+            mobileNavAsset = foundationMarkup.RenderMobileNavScriptTag()
         }
     });
 });
@@ -211,6 +261,36 @@ app.MapGet("/__umbfy/validation/asset-pipeline/smoke", async (
         fetchUrl = url,
         exists = await assetStorage.ExistsAsync(published.Reference.RelativePath),
         expectedCacheControl = "public, max-age=31536000, immutable"
+    });
+});
+
+app.MapGet("/__umbfy/validation/foundation-components/smoke", async (
+    IFoundationComponentRenderer foundationRenderer,
+    IFoundationMarkupRenderer foundationMarkup,
+    IStarterKitComponentSchemaInstaller schemaInstaller) =>
+{
+    ComponentSchemaInstallationResult schema = await schemaInstaller.EnsureInstalledAsync();
+    HeaderRenderModel header = await foundationRenderer.BuildHeaderAsync(ThemeConstants.DefaultSiteScopeId, "/");
+    FooterRenderModel footer = await foundationRenderer.BuildFooterAsync(ThemeConstants.DefaultSiteScopeId);
+    (HeroRenderModel hero, ComponentRenderContext heroCtx) = await foundationRenderer.BuildHeroAsync(
+        new HeroContent("Smoke Hero", Description: "SK-06", Buttons: UmbfyButtonGroup.Empty, HeadingLevel: 2),
+        "minimal",
+        ThemeConstants.DefaultSiteScopeId);
+    string page = foundationMarkup.RenderHeader(header)
+        + foundationMarkup.RenderHero(hero)
+        + foundationMarkup.RenderFooter(footer)
+        + foundationMarkup.RenderMobileNavScriptTag();
+    return Results.Json(new
+    {
+        schemaSuccess = schema.Success,
+        schemaVersion = schema.Version,
+        heroSuccess = heroCtx.IsSuccess,
+        pageHtmlBytes = page.Length,
+        hasHeader = page.Contains("data-umbfy-component=\"header\"", StringComparison.Ordinal),
+        hasHero = page.Contains("data-umbfy-component=\"hero\"", StringComparison.Ordinal),
+        hasFooter = page.Contains("data-umbfy-component=\"footer\"", StringComparison.Ordinal),
+        hasMobileNavScript = page.Contains("umbfy-mobile-nav.js", StringComparison.Ordinal),
+        containsUnsafeScriptInjection = page.Contains("javascript:", StringComparison.OrdinalIgnoreCase)
     });
 });
 

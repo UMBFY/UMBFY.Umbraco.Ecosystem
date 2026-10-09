@@ -22,6 +22,6 @@ Reusable multi-button collection — not hardcoded Primary/Secondary link fields
 
 Unresolved or unsafe links are dropped from the renderable group.
 
-## SK-05 scope
+## SK-05 / SK-06 scope
 
-Canonical models + Text Section integration. Full UX polish and additional component integrations belong to SK-06.
+Canonical models + Text Section integration (SK-05). SK-06 adds `ButtonGroupAppearance` (min/max, alignment, shapes), Hero/CTA/section presets, Element Type `umbfyButton`, data type `UMBFY - Button Group`, and stand-alone Button Group component registration. See [BUTTON-GROUP.md](./BUTTON-GROUP.md).

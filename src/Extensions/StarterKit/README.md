@@ -1,8 +1,8 @@
 # UMBFY Starter Kit for Umbraco
 
-Reusable website-building foundation for Umbraco: design tokens, theme engine contracts, component registry, and package installation boundaries.
+Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** SK-00 → SK-03 property editors (not yet published to NuGet.org)
+**Status:** SK-00 → SK-06 foundation components (package `0.7.0`; not yet published to NuGet.org)
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -21,21 +21,22 @@ dotnet add package UMBFY.Umbraco.StarterKit
 
 Consumers do not need Node.js. The package ships compiled App_Plugins assets.
 
-## What is included (through SK-03)
+## What is included (through SK-06)
 
 - Semantic design tokens and Theme Engine (SK-01/SK-02)
-- Ten Lit property editor UIs for styling configuration
-- Secured theme Management API + backoffice-aware mutation gate
-- Component + button style presets; tracking configuration contracts
+- Lit property editors for styling configuration (SK-03)
+- Production CSS asset pipeline (SK-04)
+- Component Framework + Text Section Block Grid slice (SK-05)
+- Foundation library: Header, Navigation (mobile drawer), Footer, Branding, Hero (5 variants), Section Container, Columns, Button / Button Group, Social Links, Breadcrumbs (SK-06)
+- Site-scoped configuration contract for Header/Footer
 - Clean Umbraco 17/18 CMS validation hosts
 
 ## What is not included yet
 
 - Official UMBFY company website
 - Corporate / Pro / Enterprise starter kit packages
-- Full component catalog / Design Studio dashboard
-- Button Group rendering / analytics dispatch runtime
-- Asset CDN publishing (SK-04)
+- Full marketing component catalogue / Design Studio dashboard
+- Analytics dispatch runtime (tracking metadata only)
 - NuGet.org publishing
 
 ## Configuration
@@ -64,6 +65,8 @@ See [CLEAN-VALIDATION.md](../../docs/packages/StarterKit/CLEAN-VALIDATION.md).
 ## Documentation
 
 Contributor docs: [docs/packages/StarterKit](../../docs/packages/StarterKit/README.md)
+
+SK-06: [FOUNDATION-COMPONENTS.md](../../docs/packages/StarterKit/FOUNDATION-COMPONENTS.md)
 
 ## Support / Feedback
 
