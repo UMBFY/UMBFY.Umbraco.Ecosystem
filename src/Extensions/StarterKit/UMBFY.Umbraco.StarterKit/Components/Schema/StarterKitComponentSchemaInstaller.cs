@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
@@ -24,6 +25,8 @@ public sealed record ComponentSchemaInstallationResult(
 
 public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSchemaInstaller
 {
+    private static readonly SemaphoreSlim InstallGate = new(1, 1);
+
     private readonly IContentTypeService _contentTypes;
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IStarterKitSchemaFolderInstaller _folders;
@@ -49,6 +52,20 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
 
     public async Task<ComponentSchemaInstallationResult> EnsureInstalledAsync(
         CancellationToken cancellationToken = default)
+    {
+        await InstallGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await EnsureInstalledCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            InstallGate.Release();
+        }
+    }
+
+    private async Task<ComponentSchemaInstallationResult> EnsureInstalledCoreAsync(
+        CancellationToken cancellationToken)
     {
         List<string> created = [];
         List<string> skipped = [];
@@ -1124,30 +1141,19 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         int parentId = await _folders.ResolveContentTypeFolderIdAsync(folderKey, cancellationToken)
             .ConfigureAwait(false);
 
-        IContentType? byKey = _contentTypes.Get(key);
-        IContentType? byAlias = _contentTypes.Get(alias);
-
-        if (byKey is null && byAlias is not null)
+        IContentType? existing = ResolveExistingContentType(key, alias);
+        if (existing is not null)
         {
-            skipped.Add(alias + ":alias-collision-preserved");
-            return byAlias;
-        }
-
-        if (byKey is not null)
-        {
-            bool updated = await EnsureMissingPropertiesAsync(byKey, properties, cancellationToken)
+            return await EnsureExistingElementAsync(
+                    existing,
+                    key,
+                    alias,
+                    folderKey,
+                    properties,
+                    created,
+                    skipped,
+                    cancellationToken)
                 .ConfigureAwait(false);
-            await TryMoveAsync(byKey.Key, folderKey, cancellationToken).ConfigureAwait(false);
-            if (updated)
-            {
-                created.Add(alias + ":properties-upgraded");
-            }
-            else
-            {
-                skipped.Add(alias);
-            }
-
-            return _contentTypes.Get(key) ?? byKey;
         }
 
         var element = new ContentType(_shortStringHelper, parentId)
@@ -1163,16 +1169,111 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
 
         ApplyProperties(element, properties);
 
-        Attempt<ContentTypeOperationStatus> result =
-            await _contentTypes.CreateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
-        if (!result.Success)
+        try
         {
-            throw new InvalidOperationException($"Failed to create '{alias}': {result.Result}");
+            Attempt<ContentTypeOperationStatus> result =
+                await _contentTypes.CreateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            if (!result.Success)
+            {
+                IContentType? raced = ResolveExistingContentType(key, alias);
+                if (raced is not null)
+                {
+                    _logger.LogWarning(
+                        "Create '{Alias}' returned {Status}; treating as existing (concurrent install).",
+                        alias,
+                        result.Result);
+                    return await EnsureExistingElementAsync(
+                            raced,
+                            key,
+                            alias,
+                            folderKey,
+                            properties,
+                            created,
+                            skipped,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                throw new InvalidOperationException($"Failed to create '{alias}': {result.Result}");
+            }
+
+            created.Add(alias);
+            return _contentTypes.Get(key)
+                ?? _contentTypes.Get(alias)
+                ?? throw new InvalidOperationException($"'{alias}' created but could not be reloaded.");
+        }
+        catch (DuplicateNameException ex)
+        {
+            IContentType? raced = ResolveExistingContentType(key, alias);
+            if (raced is null)
+            {
+                throw new InvalidOperationException(
+                    $"Duplicate name for '{alias}' but content type could not be reloaded.",
+                    ex);
+            }
+
+            _logger.LogWarning(ex, "DuplicateNameException creating '{Alias}'; upgrading existing type.", alias);
+            return await EnsureExistingElementAsync(
+                    raced,
+                    key,
+                    alias,
+                    folderKey,
+                    properties,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private IContentType? ResolveExistingContentType(Guid key, string alias)
+    {
+        IContentType? byKey = _contentTypes.Get(key);
+        if (byKey is not null)
+        {
+            return byKey;
         }
 
-        created.Add(alias);
-        return _contentTypes.Get(key)
-            ?? throw new InvalidOperationException($"'{alias}' created but could not be reloaded.");
+        IContentType? byAlias = _contentTypes.Get(alias);
+        if (byAlias is not null)
+        {
+            return byAlias;
+        }
+
+        // U17/U18 GetAll() can lag Get(alias) immediately after provisioning in the same request.
+        return _contentTypes.GetAll().FirstOrDefault(t =>
+            string.Equals(t.Alias, alias, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<IContentType> EnsureExistingElementAsync(
+        IContentType existing,
+        Guid expectedKey,
+        string alias,
+        Guid folderKey,
+        SchemaPropertyDefinition[] properties,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        if (existing.Key != expectedKey)
+        {
+            skipped.Add(alias + ":alias-collision-preserved");
+            return existing;
+        }
+
+        bool updated = await EnsureMissingPropertiesAsync(existing, properties, cancellationToken)
+            .ConfigureAwait(false);
+        await TryMoveAsync(existing.Key, folderKey, cancellationToken).ConfigureAwait(false);
+        if (updated)
+        {
+            created.Add(alias + ":properties-upgraded");
+        }
+        else
+        {
+            skipped.Add(alias);
+        }
+
+        return _contentTypes.Get(expectedKey) ?? existing;
     }
 
     private async Task<bool> EnsureMissingPropertiesAsync(
