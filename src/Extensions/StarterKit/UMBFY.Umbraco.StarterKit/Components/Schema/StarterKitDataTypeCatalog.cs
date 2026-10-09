@@ -1,0 +1,192 @@
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Schema;
+
+/// <summary>
+/// Stable reusable Data Type definitions for Starter Kit schema architecture.
+/// </summary>
+public static class StarterKitDataTypeCatalog
+{
+    public const string BlockListUiAlias = "Umb.PropertyEditorUi.BlockList";
+    public const string BlockGridUiAlias = "Umb.PropertyEditorUi.BlockGrid";
+    public const string DropdownUiAlias = "Umb.PropertyEditorUi.Dropdown";
+    public const string MediaPickerUiAlias = "Umb.PropertyEditorUi.MediaPicker";
+    public const string MultiUrlPickerUiAlias = "Umb.PropertyEditorUi.MultiUrlPicker";
+    public const string ToggleUiAlias = "Umb.PropertyEditorUi.Toggle";
+    public const string TextBoxUiAlias = "Umb.PropertyEditorUi.TextBox";
+    public const string TextAreaUiAlias = "Umb.PropertyEditorUi.TextArea";
+    public const string IntegerUiAlias = "Umb.PropertyEditorUi.Integer";
+    public const string DecimalUiAlias = "Umb.PropertyEditorUi.Decimal";
+    public const string ContentPickerUiAlias = "Umb.PropertyEditorUi.ContentPicker";
+    public const string RichTextUiAlias = "Umb.PropertyEditorUi.Tiptap";
+
+    public const string HeadingLevelName = "UMBFY - Heading Level";
+    public const string RichTextName = "UMBFY - Rich Text";
+    public const string DescriptionName = "UMBFY - Description";
+    public const string ComponentVariantName = "UMBFY - Component Variant";
+    public const string HeroVariantName = "UMBFY - Hero Variant";
+    public const string ButtonSizeName = "UMBFY - Button Size";
+    public const string ButtonShapeName = "UMBFY - Button Shape";
+    public const string IconPositionName = "UMBFY - Icon Position";
+    public const string AlignmentName = "UMBFY - Alignment";
+    public const string ContainerWidthName = "UMBFY - Container Width";
+
+    public const string SingleImageName = "UMBFY - Single Image";
+    public const string MultipleImagesName = "UMBFY - Multiple Images";
+    public const string BackgroundMediaName = "UMBFY - Background Media";
+    public const string LogoMediaName = "UMBFY - Logo Media";
+
+    public const string SingleLinkName = "UMBFY - Single Link";
+    public const string ButtonGroupName = "UMBFY - Button Group";
+    public const string NavigationLinkListName = "UMBFY - Navigation Link List";
+    public const string SocialLinkListName = "UMBFY - Social Link List";
+
+    public const string PageSectionsName = "UMBFY Starter Kit Block Grid";
+
+    public const string ThemeSelectorName = "UMBFY - Theme Selector";
+    public const string ColorTokenPickerName = "UMBFY - Color Token Picker";
+    public const string TypographyPickerName = "UMBFY - Typography Picker";
+    public const string BackgroundEditorName = "UMBFY - Background Editor";
+    public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
+    public const string SpacingPickerName = "UMBFY - Spacing Picker";
+    public const string LayoutPickerName = "UMBFY - Layout Picker";
+    public const string SectionAppearanceName = "UMBFY - Section Appearance";
+    public const string ResponsiveSettingsName = "UMBFY - Responsive Settings";
+    public const string TrackingSettingsName = "UMBFY - Tracking Settings";
+
+    public const string FeatureItemsName = "UMBFY - Feature Items";
+    public const string CardItemsName = "UMBFY - Card Items";
+    public const string FaqItemsName = "UMBFY - FAQ Items";
+    public const string TestimonialItemsName = "UMBFY - Testimonial Items";
+    public const string StatisticItemsName = "UMBFY - Statistic Items";
+    public const string LogoItemsName = "UMBFY - Logo Items";
+    public const string PricingPlansName = "UMBFY - Pricing Plans";
+    public const string GalleryItemsName = "UMBFY - Gallery Items";
+    public const string TabItemsName = "UMBFY - Tab Items";
+    public const string SocialLinksName = "UMBFY - Social Links";
+    public const string RelatedContentPickerName = "UMBFY - Related Content Picker";
+    public const string TrueFalseName = "UMBFY - True/False";
+    public const string IntegerName = "UMBFY - Integer";
+    public const string DecimalName = "UMBFY - Decimal";
+
+    // 4444 series data type keys
+    public static readonly Guid HeadingLevelKey = Guid.Parse("a1000001-4444-4000-8000-000000000001");
+    public static readonly Guid RichTextKey = Guid.Parse("a1000001-4444-4000-8000-000000000002");
+    public static readonly Guid DescriptionKey = Guid.Parse("a1000001-4444-4000-8000-000000000003");
+    public static readonly Guid ComponentVariantKey = Guid.Parse("a1000001-4444-4000-8000-000000000004");
+    public static readonly Guid HeroVariantKey = Guid.Parse("a1000001-4444-4000-8000-000000000005");
+    public static readonly Guid ButtonSizeKey = Guid.Parse("a1000001-4444-4000-8000-000000000006");
+    public static readonly Guid ButtonShapeKey = Guid.Parse("a1000001-4444-4000-8000-000000000007");
+    public static readonly Guid IconPositionKey = Guid.Parse("a1000001-4444-4000-8000-000000000008");
+    public static readonly Guid AlignmentKey = Guid.Parse("a1000001-4444-4000-8000-000000000009");
+    public static readonly Guid ContainerWidthKey = Guid.Parse("a1000001-4444-4000-8000-00000000000a");
+
+    public static readonly Guid SingleImageKey = Guid.Parse("a1000001-4444-4000-8000-000000000011");
+    public static readonly Guid MultipleImagesKey = Guid.Parse("a1000001-4444-4000-8000-000000000012");
+    public static readonly Guid BackgroundMediaKey = Guid.Parse("a1000001-4444-4000-8000-000000000013");
+    public static readonly Guid LogoMediaKey = Guid.Parse("a1000001-4444-4000-8000-000000000014");
+
+    public static readonly Guid SingleLinkKey = Guid.Parse("a1000001-4444-4000-8000-000000000021");
+    public static readonly Guid NavigationLinkListKey = Guid.Parse("a1000001-4444-4000-8000-000000000022");
+    public static readonly Guid SocialLinkListKey = Guid.Parse("a1000001-4444-4000-8000-000000000023");
+
+    public static readonly Guid ThemeSelectorKey = Guid.Parse("a1000001-4444-4000-8000-000000000031");
+    public static readonly Guid ColorTokenPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000032");
+    public static readonly Guid TypographyPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000033");
+    public static readonly Guid BackgroundEditorKey = Guid.Parse("a1000001-4444-4000-8000-000000000034");
+    public static readonly Guid ButtonStylePickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000035");
+    public static readonly Guid SpacingPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000036");
+    public static readonly Guid LayoutPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000037");
+    public static readonly Guid SectionAppearanceKey = Guid.Parse("a1000001-4444-4000-8000-000000000038");
+    public static readonly Guid ResponsiveSettingsKey = Guid.Parse("a1000001-4444-4000-8000-000000000039");
+    public static readonly Guid TrackingSettingsKey = Guid.Parse("a1000001-4444-4000-8000-00000000003a");
+
+    public static readonly Guid FeatureItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000041");
+    public static readonly Guid CardItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000042");
+    public static readonly Guid FaqItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000043");
+    public static readonly Guid TestimonialItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000044");
+    public static readonly Guid StatisticItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000045");
+    public static readonly Guid LogoItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000046");
+    public static readonly Guid PricingPlansKey = Guid.Parse("a1000001-4444-4000-8000-000000000047");
+    public static readonly Guid GalleryItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000048");
+    public static readonly Guid TabItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000049");
+    public static readonly Guid SocialLinksKey = Guid.Parse("a1000001-4444-4000-8000-00000000004a");
+    public static readonly Guid RelatedContentPickerKey = Guid.Parse("a1000001-4444-4000-8000-00000000004b");
+    public static readonly Guid TrueFalseKey = Guid.Parse("a1000001-4444-4000-8000-00000000004c");
+    public static readonly Guid IntegerKey = Guid.Parse("a1000001-4444-4000-8000-00000000004d");
+    public static readonly Guid DecimalKey = Guid.Parse("a1000001-4444-4000-8000-00000000004e");
+
+    public static IReadOnlyList<(string Name, Guid Key)> AllNamedKeys { get; } =
+    [
+        (HeadingLevelName, HeadingLevelKey),
+        (RichTextName, RichTextKey),
+        (DescriptionName, DescriptionKey),
+        (ComponentVariantName, ComponentVariantKey),
+        (HeroVariantName, HeroVariantKey),
+        (ButtonSizeName, ButtonSizeKey),
+        (ButtonShapeName, ButtonShapeKey),
+        (IconPositionName, IconPositionKey),
+        (AlignmentName, AlignmentKey),
+        (ContainerWidthName, ContainerWidthKey),
+        (SingleImageName, SingleImageKey),
+        (MultipleImagesName, MultipleImagesKey),
+        (BackgroundMediaName, BackgroundMediaKey),
+        (LogoMediaName, LogoMediaKey),
+        (SingleLinkName, SingleLinkKey),
+        (ButtonGroupName, ComponentSchemaAliases.ButtonGroupDataTypeKey),
+        (NavigationLinkListName, NavigationLinkListKey),
+        (SocialLinkListName, SocialLinkListKey),
+        (PageSectionsName, ComponentSchemaAliases.DemoBlockGridDataTypeKey),
+        (ThemeSelectorName, ThemeSelectorKey),
+        (ColorTokenPickerName, ColorTokenPickerKey),
+        (TypographyPickerName, TypographyPickerKey),
+        (BackgroundEditorName, BackgroundEditorKey),
+        (ButtonStylePickerName, ButtonStylePickerKey),
+        (SpacingPickerName, SpacingPickerKey),
+        (LayoutPickerName, LayoutPickerKey),
+        (SectionAppearanceName, SectionAppearanceKey),
+        (ResponsiveSettingsName, ResponsiveSettingsKey),
+        (TrackingSettingsName, TrackingSettingsKey),
+        (FeatureItemsName, FeatureItemsKey),
+        (CardItemsName, CardItemsKey),
+        (FaqItemsName, FaqItemsKey),
+        (TestimonialItemsName, TestimonialItemsKey),
+        (StatisticItemsName, StatisticItemsKey),
+        (LogoItemsName, LogoItemsKey),
+        (PricingPlansName, PricingPlansKey),
+        (GalleryItemsName, GalleryItemsKey),
+        (TabItemsName, TabItemsKey),
+        (SocialLinksName, SocialLinksKey),
+        (RelatedContentPickerName, RelatedContentPickerKey),
+        (TrueFalseName, TrueFalseKey),
+        (IntegerName, IntegerKey),
+        (DecimalName, DecimalKey),
+    ];
+
+    public static IReadOnlyDictionary<string, string> UmbFyEditorUiByDataTypeName { get; } =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [ThemeSelectorName] = PropertyEditorCatalog.ThemeSelector,
+            [ColorTokenPickerName] = PropertyEditorCatalog.ColorTokenPicker,
+            [TypographyPickerName] = PropertyEditorCatalog.TypographyPicker,
+            [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
+            [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
+            [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
+            [LayoutPickerName] = PropertyEditorCatalog.LayoutPicker,
+            [SectionAppearanceName] = PropertyEditorCatalog.SectionAppearance,
+            [ResponsiveSettingsName] = PropertyEditorCatalog.ResponsiveEditor,
+            [TrackingSettingsName] = PropertyEditorCatalog.TrackingSettings,
+        };
+
+    public static IReadOnlyList<string> HeadingLevelItems { get; } = ["h1", "h2", "h3", "h4"];
+    public static IReadOnlyList<string> ComponentVariantItems { get; } =
+        ["default", "compact", "emphasized", "minimal", "split", "centered", "fullBleed"];
+    public static IReadOnlyList<string> HeroVariantItems { get; } =
+        ["default", "centered", "split", "mediaBackground", "minimal"];
+    public static IReadOnlyList<string> ButtonSizeItems { get; } = ["sm", "md", "lg"];
+    public static IReadOnlyList<string> ButtonShapeItems { get; } = ["rounded", "pill", "square"];
+    public static IReadOnlyList<string> IconPositionItems { get; } = ["none", "start", "end"];
+    public static IReadOnlyList<string> AlignmentItems { get; } = ["start", "center", "end"];
+    public static IReadOnlyList<string> ContainerWidthItems { get; } =
+        ["narrow", "default", "wide", "full"];
+}

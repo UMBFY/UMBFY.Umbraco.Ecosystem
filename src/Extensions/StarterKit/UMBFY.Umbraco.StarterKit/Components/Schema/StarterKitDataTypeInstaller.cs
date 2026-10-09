@@ -1,0 +1,800 @@
+using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.PropertyEditors;
+using Umbraco.Cms.Core.Serialization;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Services.OperationStatus;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Schema;
+
+public interface IStarterKitDataTypeInstaller
+{
+    Task<StarterKitDataTypeSet> EnsureDataTypesAsync(
+        List<string> created,
+        List<string> skipped,
+        List<string> diagnostics,
+        CancellationToken cancellationToken = default);
+
+    Task<IDataType> EnsureBlockListAsync(
+        Guid key,
+        string name,
+        Guid contentElementTypeKey,
+        Guid folderKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default);
+
+    Task<IDataType> EnsureBlockGridAsync(
+        IReadOnlyList<(Guid ContentKey, Guid? SettingsKey)> blocks,
+        Guid folderKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class StarterKitDataTypeSet
+{
+    public required IDataType TextBox { get; init; }
+    public required IDataType TextArea { get; init; }
+    public required IDataType Description { get; init; }
+    public required IDataType RichText { get; init; }
+    public required IDataType HeadingLevel { get; init; }
+    public required IDataType ComponentVariant { get; init; }
+    public required IDataType HeroVariant { get; init; }
+    public required IDataType ButtonSize { get; init; }
+    public required IDataType ButtonShape { get; init; }
+    public required IDataType IconPosition { get; init; }
+    public required IDataType Alignment { get; init; }
+    public required IDataType ContainerWidth { get; init; }
+    public required IDataType SingleImage { get; init; }
+    public required IDataType MultipleImages { get; init; }
+    public required IDataType LogoMedia { get; init; }
+    public required IDataType SingleLink { get; init; }
+    public required IDataType NavigationLinks { get; init; }
+    public required IDataType TrueFalse { get; init; }
+    public required IDataType Integer { get; init; }
+    public required IDataType Decimal { get; init; }
+    public required IDataType RelatedContent { get; init; }
+    public required IDataType ColorToken { get; init; }
+    public required IDataType Typography { get; init; }
+    public required IDataType Background { get; init; }
+    public required IDataType ButtonStyle { get; init; }
+    public required IDataType Spacing { get; init; }
+    public required IDataType Layout { get; init; }
+    public required IDataType SectionAppearance { get; init; }
+    public required IDataType Responsive { get; init; }
+    public required IDataType Tracking { get; init; }
+    public required IDataType ThemeSelector { get; init; }
+}
+
+public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
+{
+    private readonly IDataTypeService _dataTypes;
+    private readonly IStarterKitSchemaFolderInstaller _folders;
+    private readonly PropertyEditorCollection _propertyEditors;
+    private readonly IConfigurationEditorJsonSerializer _serializer;
+    private readonly ILogger<StarterKitDataTypeInstaller> _logger;
+
+    public StarterKitDataTypeInstaller(
+        IDataTypeService dataTypes,
+        IStarterKitSchemaFolderInstaller folders,
+        PropertyEditorCollection propertyEditors,
+        IConfigurationEditorJsonSerializer serializer,
+        ILogger<StarterKitDataTypeInstaller> logger)
+    {
+        _dataTypes = dataTypes;
+        _folders = folders;
+        _propertyEditors = propertyEditors;
+        _serializer = serializer;
+        _logger = logger;
+    }
+
+    public async Task<StarterKitDataTypeSet> EnsureDataTypesAsync(
+        List<string> created,
+        List<string> skipped,
+        List<string> diagnostics,
+        CancellationToken cancellationToken = default)
+    {
+        IDataType textBox = await RequireBuiltinAsync(Constants.PropertyEditors.Aliases.TextBox, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType textArea = await RequireBuiltinAsync(Constants.PropertyEditors.Aliases.TextArea, cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType description = await EnsureConfiguredAsync(
+                StarterKitDataTypeCatalog.DescriptionKey,
+                StarterKitDataTypeCatalog.DescriptionName,
+                Constants.PropertyEditors.Aliases.TextArea,
+                StarterKitDataTypeCatalog.TextAreaUiAlias,
+                SchemaFolderCatalog.DtContentKey,
+                configuration: null,
+                ValueStorageType.Ntext,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        string richTextUi = await ResolveEditorUiAliasAsync(
+                Constants.PropertyEditors.Aliases.RichText,
+                StarterKitDataTypeCatalog.RichTextUiAlias,
+                cancellationToken)
+            .ConfigureAwait(false);
+        IDataType richText = await EnsureConfiguredAsync(
+                StarterKitDataTypeCatalog.RichTextKey,
+                StarterKitDataTypeCatalog.RichTextName,
+                Constants.PropertyEditors.Aliases.RichText,
+                richTextUi,
+                SchemaFolderCatalog.DtContentKey,
+                configuration: null,
+                ValueStorageType.Ntext,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType headingLevel = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.HeadingLevelKey,
+                StarterKitDataTypeCatalog.HeadingLevelName,
+                SchemaFolderCatalog.DtContentKey,
+                StarterKitDataTypeCatalog.HeadingLevelItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType componentVariant = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.ComponentVariantKey,
+                StarterKitDataTypeCatalog.ComponentVariantName,
+                SchemaFolderCatalog.DtContentKey,
+                StarterKitDataTypeCatalog.ComponentVariantItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType heroVariant = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.HeroVariantKey,
+                StarterKitDataTypeCatalog.HeroVariantName,
+                SchemaFolderCatalog.DtContentKey,
+                StarterKitDataTypeCatalog.HeroVariantItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType buttonSize = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.ButtonSizeKey,
+                StarterKitDataTypeCatalog.ButtonSizeName,
+                SchemaFolderCatalog.DtContentKey,
+                StarterKitDataTypeCatalog.ButtonSizeItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType buttonShape = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.ButtonShapeKey,
+                StarterKitDataTypeCatalog.ButtonShapeName,
+                SchemaFolderCatalog.DtContentKey,
+                StarterKitDataTypeCatalog.ButtonShapeItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType iconPosition = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.IconPositionKey,
+                StarterKitDataTypeCatalog.IconPositionName,
+                SchemaFolderCatalog.DtContentKey,
+                StarterKitDataTypeCatalog.IconPositionItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType alignment = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.AlignmentKey,
+                StarterKitDataTypeCatalog.AlignmentName,
+                SchemaFolderCatalog.DtLayoutResponsiveKey,
+                StarterKitDataTypeCatalog.AlignmentItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType containerWidth = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.ContainerWidthKey,
+                StarterKitDataTypeCatalog.ContainerWidthName,
+                SchemaFolderCatalog.DtLayoutResponsiveKey,
+                StarterKitDataTypeCatalog.ContainerWidthItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType singleImage = await EnsureMediaPickerAsync(
+                StarterKitDataTypeCatalog.SingleImageKey,
+                StarterKitDataTypeCatalog.SingleImageName,
+                multiple: false,
+                max: 1,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType multipleImages = await EnsureMediaPickerAsync(
+                StarterKitDataTypeCatalog.MultipleImagesKey,
+                StarterKitDataTypeCatalog.MultipleImagesName,
+                multiple: true,
+                max: 50,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType logoMedia = await EnsureMediaPickerAsync(
+                StarterKitDataTypeCatalog.LogoMediaKey,
+                StarterKitDataTypeCatalog.LogoMediaName,
+                multiple: false,
+                max: 1,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType singleLink = await EnsureMultiUrlAsync(
+                StarterKitDataTypeCatalog.SingleLinkKey,
+                StarterKitDataTypeCatalog.SingleLinkName,
+                max: 1,
+                SchemaFolderCatalog.DtLinksButtonsKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType navigationLinks = await EnsureMultiUrlAsync(
+                StarterKitDataTypeCatalog.NavigationLinkListKey,
+                StarterKitDataTypeCatalog.NavigationLinkListName,
+                max: 20,
+                SchemaFolderCatalog.DtLinksButtonsKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType trueFalse = await EnsureConfiguredAsync(
+                StarterKitDataTypeCatalog.TrueFalseKey,
+                StarterKitDataTypeCatalog.TrueFalseName,
+                Constants.PropertyEditors.Aliases.Boolean,
+                StarterKitDataTypeCatalog.ToggleUiAlias,
+                SchemaFolderCatalog.DtContentKey,
+                configuration: null,
+                ValueStorageType.Integer,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType integer = await EnsureConfiguredAsync(
+                StarterKitDataTypeCatalog.IntegerKey,
+                StarterKitDataTypeCatalog.IntegerName,
+                Constants.PropertyEditors.Aliases.Integer,
+                StarterKitDataTypeCatalog.IntegerUiAlias,
+                SchemaFolderCatalog.DtContentKey,
+                configuration: null,
+                ValueStorageType.Integer,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType decimalDt = await EnsureConfiguredAsync(
+                StarterKitDataTypeCatalog.DecimalKey,
+                StarterKitDataTypeCatalog.DecimalName,
+                Constants.PropertyEditors.Aliases.Decimal,
+                StarterKitDataTypeCatalog.DecimalUiAlias,
+                SchemaFolderCatalog.DtContentKey,
+                configuration: null,
+                ValueStorageType.Decimal,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType relatedContent = await EnsureConfiguredAsync(
+                StarterKitDataTypeCatalog.RelatedContentPickerKey,
+                StarterKitDataTypeCatalog.RelatedContentPickerName,
+                Constants.PropertyEditors.Aliases.ContentPicker,
+                StarterKitDataTypeCatalog.ContentPickerUiAlias,
+                SchemaFolderCatalog.DtContentKey,
+                configuration: null,
+                ValueStorageType.Nvarchar,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType colorToken = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.ColorTokenPickerKey,
+                StarterKitDataTypeCatalog.ColorTokenPickerName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType typography = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.TypographyPickerKey,
+                StarterKitDataTypeCatalog.TypographyPickerName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType background = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.BackgroundEditorKey,
+                StarterKitDataTypeCatalog.BackgroundEditorName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType buttonStyle = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.ButtonStylePickerKey,
+                StarterKitDataTypeCatalog.ButtonStylePickerName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType spacing = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.SpacingPickerKey,
+                StarterKitDataTypeCatalog.SpacingPickerName,
+                SchemaFolderCatalog.DtLayoutResponsiveKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType layout = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.LayoutPickerKey,
+                StarterKitDataTypeCatalog.LayoutPickerName,
+                SchemaFolderCatalog.DtLayoutResponsiveKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType sectionAppearance = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.SectionAppearanceKey,
+                StarterKitDataTypeCatalog.SectionAppearanceName,
+                SchemaFolderCatalog.DtLayoutResponsiveKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType responsive = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.ResponsiveSettingsKey,
+                StarterKitDataTypeCatalog.ResponsiveSettingsName,
+                SchemaFolderCatalog.DtLayoutResponsiveKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType tracking = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.TrackingSettingsKey,
+                StarterKitDataTypeCatalog.TrackingSettingsName,
+                SchemaFolderCatalog.DtSeoTrackingKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType themeSelector = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.ThemeSelectorKey,
+                StarterKitDataTypeCatalog.ThemeSelectorName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        diagnostics.Add("datatype-catalog:" + StarterKitDataTypeCatalog.AllNamedKeys.Count);
+
+        return new StarterKitDataTypeSet
+        {
+            TextBox = textBox,
+            TextArea = textArea,
+            Description = description,
+            RichText = richText,
+            HeadingLevel = headingLevel,
+            ComponentVariant = componentVariant,
+            HeroVariant = heroVariant,
+            ButtonSize = buttonSize,
+            ButtonShape = buttonShape,
+            IconPosition = iconPosition,
+            Alignment = alignment,
+            ContainerWidth = containerWidth,
+            SingleImage = singleImage,
+            MultipleImages = multipleImages,
+            LogoMedia = logoMedia,
+            SingleLink = singleLink,
+            NavigationLinks = navigationLinks,
+            TrueFalse = trueFalse,
+            Integer = integer,
+            Decimal = decimalDt,
+            RelatedContent = relatedContent,
+            ColorToken = colorToken,
+            Typography = typography,
+            Background = background,
+            ButtonStyle = buttonStyle,
+            Spacing = spacing,
+            Layout = layout,
+            SectionAppearance = sectionAppearance,
+            Responsive = responsive,
+            Tracking = tracking,
+            ThemeSelector = themeSelector,
+        };
+    }
+
+    public async Task<IDataType> EnsureBlockListAsync(
+        Guid key,
+        string name,
+        Guid contentElementTypeKey,
+        Guid folderKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            if (string.IsNullOrWhiteSpace(existing.EditorUiAlias))
+            {
+                existing.EditorUiAlias = StarterKitDataTypeCatalog.BlockListUiAlias;
+                Attempt<IDataType, DataTypeOperationStatus> repaired =
+                    await _dataTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                if (repaired.Success && repaired.Result is not null)
+                {
+                    created.Add("datatype-ui:" + name);
+                    return repaired.Result;
+                }
+            }
+
+            skipped.Add("datatype:" + name);
+            return existing;
+        }
+
+        var configuration = new BlockListConfiguration
+        {
+            Blocks =
+            [
+                new BlockListConfiguration.BlockConfiguration
+                {
+                    ContentElementTypeKey = contentElementTypeKey,
+                },
+            ],
+            ValidationLimit = new BlockListConfiguration.NumberRange { Min = 0, Max = 50 },
+        };
+
+        return await CreateDataTypeAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.BlockList,
+                StarterKitDataTypeCatalog.BlockListUiAlias,
+                folderKey,
+                configuration,
+                ValueStorageType.Ntext,
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IDataType> EnsureBlockGridAsync(
+        IReadOnlyList<(Guid ContentKey, Guid? SettingsKey)> blocks,
+        Guid folderKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Guid key = ComponentSchemaAliases.DemoBlockGridDataTypeKey;
+        string name = ComponentSchemaAliases.DemoBlockGridDataType;
+
+        IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            if (string.IsNullOrWhiteSpace(existing.EditorUiAlias))
+            {
+                existing.EditorUiAlias = StarterKitDataTypeCatalog.BlockGridUiAlias;
+                Attempt<IDataType, DataTypeOperationStatus> repaired =
+                    await _dataTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                if (repaired.Success && repaired.Result is not null)
+                {
+                    created.Add("datatype-ui:" + name);
+                    return repaired.Result;
+                }
+            }
+
+            skipped.Add("datatype:" + name);
+            return existing;
+        }
+
+        var configuration = new BlockGridConfiguration
+        {
+            GridColumns = 12,
+            Blocks = blocks.Select(b => new BlockGridConfiguration.BlockGridBlockConfiguration
+            {
+                ContentElementTypeKey = b.ContentKey,
+                SettingsElementTypeKey = b.SettingsKey,
+                AllowAtRoot = true,
+                AllowInAreas = false,
+                Areas = Array.Empty<BlockGridConfiguration.BlockGridAreaConfiguration>(),
+            }).ToArray(),
+        };
+
+        return await CreateDataTypeAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.BlockGrid,
+                StarterKitDataTypeCatalog.BlockGridUiAlias,
+                folderKey,
+                configuration,
+                ValueStorageType.Ntext,
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<IDataType> EnsureDropdownAsync(
+        Guid key,
+        string name,
+        Guid folderKey,
+        IReadOnlyList<string> items,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        var configuration = new DropDownFlexibleConfiguration
+        {
+            Multiple = false,
+            Items = items.ToList(),
+        };
+
+        return await EnsureConfiguredAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.DropDownListFlexible,
+                StarterKitDataTypeCatalog.DropdownUiAlias,
+                folderKey,
+                configuration,
+                ValueStorageType.Nvarchar,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<IDataType> EnsureMediaPickerAsync(
+        Guid key,
+        string name,
+        bool multiple,
+        int max,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        var configuration = new MediaPicker3Configuration
+        {
+            Multiple = multiple,
+            ValidationLimit = new MediaPicker3Configuration.NumberRange { Min = 0, Max = max },
+        };
+
+        return await EnsureConfiguredAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.MediaPicker3,
+                StarterKitDataTypeCatalog.MediaPickerUiAlias,
+                SchemaFolderCatalog.DtMediaKey,
+                configuration,
+                ValueStorageType.Ntext,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<IDataType> EnsureMultiUrlAsync(
+        Guid key,
+        string name,
+        int max,
+        Guid folderKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        var configuration = new MultiUrlPickerConfiguration
+        {
+            MinNumber = 0,
+            MaxNumber = max,
+        };
+
+        return await EnsureConfiguredAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.MultiUrlPicker,
+                StarterKitDataTypeCatalog.MultiUrlPickerUiAlias,
+                folderKey,
+                configuration,
+                ValueStorageType.Ntext,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<IDataType> EnsureUmbFyJsonAsync(
+        Guid key,
+        string name,
+        Guid folderKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        if (!StarterKitDataTypeCatalog.UmbFyEditorUiByDataTypeName.TryGetValue(name, out string? uiAlias))
+        {
+            throw new InvalidOperationException("Missing UMBFY editor UI alias for " + name);
+        }
+
+        return await EnsureConfiguredAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.PlainJson,
+                uiAlias,
+                folderKey,
+                configuration: null,
+                ValueStorageType.Ntext,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<IDataType> EnsureConfiguredAsync(
+        Guid key,
+        string name,
+        string editorAlias,
+        string editorUiAlias,
+        Guid folderKey,
+        object? configuration,
+        ValueStorageType storageType,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            bool repaired = false;
+            if (string.IsNullOrWhiteSpace(existing.EditorUiAlias) ||
+                !string.Equals(existing.EditorUiAlias, editorUiAlias, StringComparison.Ordinal))
+            {
+                existing.EditorUiAlias = editorUiAlias;
+                repaired = true;
+            }
+
+            if (repaired)
+            {
+                Attempt<IDataType, DataTypeOperationStatus> update =
+                    await _dataTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                if (update.Success && update.Result is not null)
+                {
+                    created.Add("datatype-ui:" + name);
+                    return update.Result;
+                }
+
+                _logger.LogWarning("Could not repair EditorUiAlias on {DataType}: {Status}", name, update.Status);
+            }
+
+            skipped.Add("datatype:" + name);
+            return existing;
+        }
+
+        return await CreateDataTypeAsync(
+                key,
+                name,
+                editorAlias,
+                editorUiAlias,
+                folderKey,
+                configuration,
+                storageType,
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<IDataType> CreateDataTypeAsync(
+        Guid key,
+        string name,
+        string editorAlias,
+        string editorUiAlias,
+        Guid folderKey,
+        object? configuration,
+        ValueStorageType storageType,
+        List<string> created,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_propertyEditors.TryGet(editorAlias, out IDataEditor? editor) || editor is null)
+        {
+            // Fall back to an already-installed datatype of the same editor when the collection
+            // has not yet surfaced the editor (rare on early boot).
+            IDataType? template = (await _dataTypes.GetByEditorAliasAsync(editorAlias).ConfigureAwait(false))
+                .FirstOrDefault();
+            editor = template?.Editor;
+            if (editor is null)
+            {
+                throw new InvalidOperationException($"Property editor '{editorAlias}' is unavailable.");
+            }
+        }
+
+        int parentId = await _folders.ResolveDataTypeFolderIdAsync(folderKey, cancellationToken)
+            .ConfigureAwait(false);
+
+        IDictionary<string, object> configurationData = configuration is null
+            ? new Dictionary<string, object>()
+            : editor.GetConfigurationEditor().FromConfigurationObject(configuration, _serializer);
+
+        var dataType = new DataType(editor, _serializer, parentId)
+        {
+            Key = key,
+            Name = name,
+            DatabaseType = storageType,
+            ConfigurationData = configurationData,
+            EditorUiAlias = editorUiAlias,
+        };
+
+        Attempt<IDataType, DataTypeOperationStatus> attempt =
+            await _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!attempt.Success || attempt.Result is null)
+        {
+            throw new InvalidOperationException($"Failed to create data type '{name}': {attempt.Status}");
+        }
+
+        created.Add("datatype:" + name);
+        return attempt.Result;
+    }
+
+    private async Task<IDataType> RequireBuiltinAsync(string editorAlias, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IDataType? existing = (await _dataTypes.GetByEditorAliasAsync(editorAlias).ConfigureAwait(false))
+            .FirstOrDefault();
+        if (existing is null)
+        {
+            throw new InvalidOperationException($"Required built-in data editor '{editorAlias}' is unavailable.");
+        }
+
+        return existing;
+    }
+
+    private async Task<string> ResolveEditorUiAliasAsync(
+        string editorAlias,
+        string fallbackUiAlias,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IDataType? template = (await _dataTypes.GetByEditorAliasAsync(editorAlias).ConfigureAwait(false))
+            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.EditorUiAlias));
+        return !string.IsNullOrWhiteSpace(template?.EditorUiAlias)
+            ? template!.EditorUiAlias!
+            : fallbackUiAlias;
+    }
+}

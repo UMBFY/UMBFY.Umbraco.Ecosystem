@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+- Production Umbraco schema architecture (schema installer v4): Document Type / Data Type folder trees under `UMBFY Starter Kit`; reusable native Data Types (Media Picker, Multi URL Picker, Block List collections, Dropdown variants, True/False, Integer/Decimal, Rich Text); UMBFY appearance editors (Color Token, Background, Typography, Spacing, Layout, Responsive, Button Style, Tracking); Button Group as Block List; Hero/Text Section/SK-07 marketing Element Types with Content/Items/Appearance/Responsive/Advanced tabs; non-destructive legacy field preservation (`buttonsJson`/`itemsJson`/`mediaUrl`) with structured replacements; schema validator; additive property upgrade on existing installs.
+
 ## 0.8.0
 
 - SK-07: Content & marketing components — Feature Grid, Card Grid, Content+Media, CTA Banner, FAQ Accordion, Testimonials, Statistics, Logo Cloud, Pricing Table, Image Gallery, Icon List, Related Content, Video Embed (allow-listed), Tabs; reusable item models; marketing markup renderer; schema installer v3 with native Media/URL/RTE/Toggle fallbacks; `umbfy-tabs.js`; CleanHost marketing smoke.

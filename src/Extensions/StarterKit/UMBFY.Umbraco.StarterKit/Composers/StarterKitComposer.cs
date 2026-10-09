@@ -87,6 +87,9 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IMarketingMarkupRenderer, MarketingMarkupRenderer>();
         builder.Services.AddSingleton<IBlockGridIntegrationBoundary, BlockGridComponentMapper>();
         builder.Services.AddSingleton<BlockGridComponentMapper>();
+        builder.Services.AddSingleton<IStarterKitSchemaFolderInstaller, StarterKitSchemaFolderInstaller>();
+        builder.Services.AddSingleton<IStarterKitDataTypeInstaller, StarterKitDataTypeInstaller>();
+        builder.Services.AddSingleton<IStarterKitSchemaValidator, StarterKitSchemaValidator>();
         builder.Services.AddSingleton<IStarterKitComponentSchemaInstaller, StarterKitComponentSchemaInstaller>();
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
         builder.Services.AddSingleton<BackofficeRegistrationStrategy>();
