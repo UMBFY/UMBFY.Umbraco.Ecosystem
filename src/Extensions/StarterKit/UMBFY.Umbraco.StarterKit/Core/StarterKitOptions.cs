@@ -28,4 +28,10 @@ public sealed class StarterKitOptions
     /// served from the local <c>/assets/umbfy/…</c> endpoint.
     /// </summary>
     public string? AssetPublicBaseUrl { get; set; }
+
+    /// <summary>
+    /// When true, provision SK-05 Element Types / Block Grid demo schema at runtime start.
+    /// Default false — validation hosts enable explicitly.
+    /// </summary>
+    public bool AutoInstallComponentSchema { get; set; }
 }

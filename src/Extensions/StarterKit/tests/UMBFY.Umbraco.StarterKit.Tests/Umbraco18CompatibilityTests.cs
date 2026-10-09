@@ -1,4 +1,6 @@
 using UMBFY.Umbraco.StarterKit.Backoffice;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
@@ -36,5 +38,14 @@ public sealed class Umbraco18CompatibilityTests
         Assert.Equal(10, PropertyEditorCatalog.All.Count);
         Assert.True(typeof(BackofficeThemeMutationGate).IsSealed);
         Assert.Equal(StarterKitSchemaVersions.PropertyEditorValue, "umbfy.starterkit.property-editor-value/1");
+    }
+
+    [Fact]
+    public void ComponentFramework_ContractsCompatibleWithUmbraco18()
+    {
+        Assert.Equal("umbfyTextSection", ComponentSchemaAliases.TextSectionContent);
+        Assert.Equal(StarterKitSchemaVersions.ComponentSchemaInstaller, "umbfy.starterkit.component-schema/1");
+        Assert.Contains(typeof(IComponentDescriptor), typeof(TextSectionComponent).GetInterfaces());
+        Assert.Contains(typeof(IStarterKitComponentSchemaInstaller), typeof(StarterKitComponentSchemaInstaller).GetInterfaces());
     }
 }

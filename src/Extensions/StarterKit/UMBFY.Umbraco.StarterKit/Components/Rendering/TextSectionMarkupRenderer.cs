@@ -1,0 +1,99 @@
+using System.Net;
+using System.Text;
+using UMBFY.Umbraco.StarterKit.Components.Models;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Rendering;
+
+/// <summary>
+/// Deterministic HTML renderer for Text Section (used by tests and CMS smoke).
+/// Razor partials remain the packaged view strategy for hosts.
+/// </summary>
+public interface ITextSectionMarkupRenderer
+{
+    string Render(TextSectionRenderModel model);
+}
+
+public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
+{
+    public string Render(TextSectionRenderModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        StringBuilder sb = new();
+        string align = string.Equals(model.Variant.Id, "centered", StringComparison.OrdinalIgnoreCase)
+            ? "center"
+            : WebUtility.HtmlEncode(model.Appearance.Alignment);
+
+        sb.Append("<section class=\"")
+            .Append(WebUtility.HtmlEncode(model.CssClasses))
+            .Append("\" data-umbfy-theme=\"")
+            .Append(WebUtility.HtmlEncode(model.ThemeScopeAttribute))
+            .Append("\" data-umbfy-component=\"text-section\" data-umbfy-variant=\"")
+            .Append(WebUtility.HtmlEncode(model.Variant.Id))
+            .Append("\" style=\"background:")
+            .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedBackgroundCss))
+            .Append(";color:")
+            .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedTextCss))
+            .Append(";padding:")
+            .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedPaddingCss))
+            .Append(";max-width:")
+            .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedContainerCss))
+            .Append(";margin-inline:auto;text-align:")
+            .Append(align)
+            .Append(";\">");
+
+        sb.Append("<div class=\"umbfy-text-section__inner\">");
+        sb.Append("<h2 class=\"umbfy-text-section__heading\">")
+            .Append(WebUtility.HtmlEncode(model.Content.Heading))
+            .Append("</h2>");
+
+        if (model.Content.HasIntroduction)
+        {
+            sb.Append("<p class=\"umbfy-text-section__intro\">")
+                .Append(WebUtility.HtmlEncode(model.Content.Introduction))
+                .Append("</p>");
+        }
+
+        sb.Append("<div class=\"umbfy-text-section__body\">")
+            .Append(model.Content.BodyHtml)
+            .Append("</div>");
+
+        if (model.Content.HasButtons)
+        {
+            sb.Append("<div class=\"umbfy-text-section__actions\" role=\"group\" aria-label=\"Actions\">");
+            foreach (var button in model.Content.Buttons!.Buttons.Where(b => b.CanRender))
+            {
+                var link = button.Link;
+                sb.Append("<a class=\"umbfy-btn ")
+                    .Append(WebUtility.HtmlEncode(button.CssModifier))
+                    .Append(" umbfy-btn--")
+                    .Append(WebUtility.HtmlEncode(button.Size))
+                    .Append("\" href=\"")
+                    .Append(WebUtility.HtmlEncode(link.Href))
+                    .Append('"');
+                if (!string.IsNullOrEmpty(link.Target))
+                {
+                    sb.Append(" target=\"").Append(WebUtility.HtmlEncode(link.Target)).Append('"');
+                }
+
+                if (!string.IsNullOrEmpty(link.Rel))
+                {
+                    sb.Append(" rel=\"").Append(WebUtility.HtmlEncode(link.Rel)).Append('"');
+                }
+
+                if (!string.IsNullOrEmpty(link.AriaLabel))
+                {
+                    sb.Append(" aria-label=\"").Append(WebUtility.HtmlEncode(link.AriaLabel)).Append('"');
+                }
+
+                sb.Append('>')
+                    .Append(WebUtility.HtmlEncode(link.Label))
+                    .Append("</a>");
+            }
+
+            sb.Append("</div>");
+        }
+
+        sb.Append("</div></section>");
+        return sb.ToString();
+    }
+}

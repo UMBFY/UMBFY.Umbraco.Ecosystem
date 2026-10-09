@@ -1,0 +1,36 @@
+@model UMBFY.Umbraco.StarterKit.Components.Models.TextSectionRenderModel
+@{
+    var content = Model.Content;
+    var appearance = Model.Appearance;
+}
+<section class="@Model.CssClasses"
+         data-umbfy-theme="@Model.ThemeScopeAttribute"
+         data-umbfy-component="text-section"
+         data-umbfy-variant="@Model.Variant.Id"
+         style="background:@appearance.ResolvedBackgroundCss;color:@appearance.ResolvedTextCss;padding:@appearance.ResolvedPaddingCss;max-width:@appearance.ResolvedContainerCss;margin-inline:auto;text-align:@appearance.Alignment;">
+    <div class="umbfy-text-section__inner">
+        <h2 class="umbfy-text-section__heading">@content.Heading</h2>
+        @if (content.HasIntroduction)
+        {
+            <p class="umbfy-text-section__intro">@content.Introduction</p>
+        }
+        <div class="umbfy-text-section__body">
+            @Html.Raw(content.BodyHtml)
+        </div>
+        @if (content.HasButtons)
+        {
+            <div class="umbfy-text-section__actions" role="group" aria-label="Actions">
+                @foreach (var button in content.Buttons!.Buttons)
+                {
+                    if (!button.CanRender) { continue; }
+                    var link = button.Link;
+                    <a class="umbfy-btn @button.CssModifier umbfy-btn--@button.Size"
+                       href="@link.Href"
+                       target="@(link.Target)"
+                       rel="@(link.Rel)"
+                       aria-label="@(link.AriaLabel)">@link.Label</a>
+                }
+            </div>
+        }
+    </div>
+</section>

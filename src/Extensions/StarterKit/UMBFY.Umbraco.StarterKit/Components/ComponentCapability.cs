@@ -11,4 +11,7 @@ public enum ComponentCapability
     SupportsAppearanceTokens = 2,
     SupportsNesting = 4,
     Previewable = 8,
+    SupportsButtonGroup = 16,
+    SupportsResponsive = 32,
+    SupportsTracking = 64,
 }

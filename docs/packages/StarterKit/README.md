@@ -127,18 +127,18 @@ dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.T
 .\scripts\Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
 ```
 
-## Development phases SK-01 through SK-15
+## Development phases SK-00 through SK-15
 
 | Phase | Focus | Status |
 | --- | --- | --- |
 | SK-00 | Foundation, architecture, project setup | **Implemented** |
 | SK-00.1 | Clean Umbraco baseline & isolated validation | **Implemented** |
 | SK-01 | Design System Foundation | **Implemented** |
-| SK-02 | Theme Engine expansion | Planned |
-| SK-03 | Component catalog foundation | Planned |
-| SK-04 | Page Builder / Block Grid | Planned |
-| SK-05 | Property editors | Planned |
-| SK-06 | Asset pipeline / CSS compiler | Planned |
+| SK-02 | Theme Engine | **Implemented** |
+| SK-03 | Property editors | **Implemented** |
+| SK-04 | CSS & asset pipeline | **Implemented** |
+| SK-05 | Component Framework, Block Grid & rendering | **Implemented** |
+| SK-06 | Global components & foundation library | Planned |
 | SK-07 | Backoffice Design Studio shell | Planned |
 | SK-08 | Corporate Starter Kit package | Planned |
 | SK-09 | Theme preview & variants | Planned |

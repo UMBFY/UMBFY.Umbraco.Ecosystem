@@ -72,6 +72,19 @@ public sealed class StarterKitArchitectureTests
         Assert.Contains(typeof(IComposer), typeof(StarterKitComposer).GetInterfaces());
     }
 
+    [Fact]
+    public void Components_MustNotDependOnEcosystemWeb()
+    {
+        TestResult result = Types.InAssembly(typeof(StarterKitConstants).Assembly)
+            .That()
+            .ResideInNamespaceStartingWith("UMBFY.Umbraco.StarterKit.Components")
+            .ShouldNot()
+            .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core", "UMBFY.Ecosystem")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
+    }
+
     private static string Format(TestResult result)
     {
         if (result.FailingTypeNames is null || result.FailingTypeNames.Count == 0)

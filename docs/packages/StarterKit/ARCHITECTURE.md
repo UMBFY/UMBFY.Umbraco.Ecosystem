@@ -21,6 +21,7 @@
 - SK-00.1 isolated CMS hosts under `tests/StarterKit/CleanHost` + `artifacts/starter-kit/` (see CLEAN-VALIDATION.md)
 - SK-01 Design System extends `DesignSystem/` + `CssVariableGenerator` in place (see DESIGN-SYSTEM.md)
 - SK-04 Asset Pipeline extends `AssetPipeline/` with compile/publish/storage/CDN (see CSS-ASSET-PIPELINE.md); Theme Engine remains the authoritative publication boundary
+- SK-05 Component Framework extends `Components/` with catalog, variants, Block Grid schema installer, typed rendering, Button Group/Link/tracking contracts (see COMPONENT-FRAMEWORK.md); single `ComponentRegistry` preserved
 
 ## Deviations from the proposed plan
 
