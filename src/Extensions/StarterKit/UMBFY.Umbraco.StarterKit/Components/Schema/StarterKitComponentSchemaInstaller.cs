@@ -386,11 +386,16 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
             .ConfigureAwait(false);
         if (existing is not null)
         {
-            skipped.Add("datatype:" + ComponentSchemaAliases.DemoBlockGridDataType);
-            return existing;
+            IDataType repaired = await EnsureBlockGridEditorUiAliasAsync(existing, created, skipped, cancellationToken)
+                .ConfigureAwait(false);
+            return repaired;
         }
 
         IDataType? template = (await _dataTypes
+                .GetByEditorAliasAsync(Constants.PropertyEditors.Aliases.BlockGrid)
+                .ConfigureAwait(false))
+            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.EditorUiAlias));
+        template ??= (await _dataTypes
                 .GetByEditorAliasAsync(Constants.PropertyEditors.Aliases.BlockGrid)
                 .ConfigureAwait(false))
             .FirstOrDefault();
@@ -429,12 +434,17 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
             .GetConfigurationEditor()
             .FromConfigurationObject(configuration, _serializer);
 
+        string editorUiAlias = !string.IsNullOrWhiteSpace(template?.EditorUiAlias)
+            ? template!.EditorUiAlias!
+            : ComponentSchemaAliases.BlockGridPropertyEditorUiAlias;
+
         var dataType = new DataType(editor, _serializer, Constants.System.Root)
         {
             Key = ComponentSchemaAliases.DemoBlockGridDataTypeKey,
             Name = ComponentSchemaAliases.DemoBlockGridDataType,
             DatabaseType = template?.DatabaseType ?? ValueStorageType.Ntext,
             ConfigurationData = configurationData,
+            EditorUiAlias = editorUiAlias,
         };
 
         Attempt<IDataType, DataTypeOperationStatus> createdAttempt =
@@ -446,6 +456,40 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
 
         created.Add("datatype:" + ComponentSchemaAliases.DemoBlockGridDataType);
         return createdAttempt.Result;
+    }
+
+    /// <summary>
+    /// Repairs package-owned Block Grid data types missing <see cref="IDataType.EditorUiAlias"/>
+    /// (SK-05/0.6.x created editor alias only; backoffice requires UI alias).
+    /// </summary>
+    private async Task<IDataType> EnsureBlockGridEditorUiAliasAsync(
+        IDataType existing,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!string.IsNullOrWhiteSpace(existing.EditorUiAlias))
+        {
+            skipped.Add("datatype:" + ComponentSchemaAliases.DemoBlockGridDataType);
+            return existing;
+        }
+
+        existing.EditorUiAlias = ComponentSchemaAliases.BlockGridPropertyEditorUiAlias;
+        Attempt<IDataType, DataTypeOperationStatus> updated =
+            await _dataTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!updated.Success || updated.Result is null)
+        {
+            _logger.LogWarning(
+                "Could not repair Block Grid EditorUiAlias on {DataType}: {Status}",
+                ComponentSchemaAliases.DemoBlockGridDataType,
+                updated.Status);
+            skipped.Add("datatype:" + ComponentSchemaAliases.DemoBlockGridDataType);
+            return existing;
+        }
+
+        created.Add("datatype-ui:" + ComponentSchemaAliases.DemoBlockGridDataType);
+        return updated.Result;
     }
 
     private async Task EnsureDemoDocumentTypeAsync(

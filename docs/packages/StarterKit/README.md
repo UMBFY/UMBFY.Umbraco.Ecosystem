@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 → SK-06 Foundation Components (`0.7.0`)
+**Phase:** SK-00 → SK-06 Foundation Components (`0.7.1`)
 
 ## Product purpose
 

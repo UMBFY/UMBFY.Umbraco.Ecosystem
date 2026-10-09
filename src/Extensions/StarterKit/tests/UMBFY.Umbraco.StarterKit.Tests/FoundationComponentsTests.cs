@@ -206,6 +206,7 @@ public sealed class FoundationComponentsTests
         Assert.Equal("umbfySk06DemoPage", ComponentSchemaAliases.DemoSk06DocumentType);
         Assert.Equal("starter-kit-component-schema-v2", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/2", StarterKitSchemaVersions.ComponentSchemaInstaller);
+        Assert.Equal("Umb.PropertyEditorUi.BlockGrid", ComponentSchemaAliases.BlockGridPropertyEditorUiAlias);
     }
 
     [Fact]

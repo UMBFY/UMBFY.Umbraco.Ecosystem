@@ -2,7 +2,7 @@
 
 Production-ready global and section components built on the SK-05 Component Framework.
 
-**Package version:** `0.7.0`  
+**Package version:** `0.7.1`  
 **Schema installer:** `starter-kit-component-schema-v2` / `umbfy.starterkit.component-schema/2`
 
 ## Status

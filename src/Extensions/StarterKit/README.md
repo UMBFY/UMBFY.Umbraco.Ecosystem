@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** SK-00 → SK-06 foundation components (package `0.7.0`; not yet published to NuGet.org)
+**Status:** SK-00 → SK-06 foundation components (package `0.7.1`; not yet published to NuGet.org)
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 

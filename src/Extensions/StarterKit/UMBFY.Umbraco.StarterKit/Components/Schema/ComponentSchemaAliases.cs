@@ -31,6 +31,9 @@ public static class ComponentSchemaAliases
     public const string DemoBlockGridDataType = "UMBFY Starter Kit Block Grid";
     public const string ButtonGroupDataType = "UMBFY - Button Group";
 
+    /// <summary>Umbraco 14+ Block Grid property editor UI alias required on data types.</summary>
+    public const string BlockGridPropertyEditorUiAlias = "Umb.PropertyEditorUi.BlockGrid";
+
     public const string SchemaInstallerVersion = "starter-kit-component-schema-v2";
 
     public static readonly Guid TextSectionContentKey = Guid.Parse("a1000001-0005-4000-8000-000000000001");
