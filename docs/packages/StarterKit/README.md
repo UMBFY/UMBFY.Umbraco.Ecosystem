@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 Foundation + SK-00.1 Clean baseline + SK-01 Design System + SK-02 Theme Engine
+**Phase:** SK-00 → SK-03 Property Editors
 
 ## Product purpose
 
@@ -25,6 +25,8 @@ Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
 | Core | Options, schema versions, DI identity | Implemented |
 | DesignSystem | Semantic tokens, presets, appearance resolution, validation, serialization | **SK-01 implemented** |
 | ThemeEngine | Registry, inheritance, persistence, activation, versioning, import/export, caching | **SK-02 implemented** |
+| PropertyEditors | Lit PE UIs + value contracts + validation | **SK-03 implemented** |
+| Backoffice / Api | Secured theme Management API + mutation gate | **SK-03 implemented** |
 | Components | Registry + text-section demo | Implemented |
 | PageBuilder | Composition / Block Grid boundaries | Contracts only |
 | PropertyEditors | Editor contracts / settings schemas | Contracts only |

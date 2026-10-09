@@ -75,7 +75,7 @@ public sealed class StarterKitThemesController : ManagementApiControllerBase
                 Theme = Map(effective.Leaf),
                 InheritanceChain = effective.InheritanceChain.ToArray(),
                 PreferredColorScheme = effective.PreferredColorScheme,
-                ColorPreviews = _previews.BuildColorPreviews(effective),
+                ColorPreviews = _previews.BuildColorPreviews(effective).ToArray(),
                 DraftRevisionId = draft?.RevisionId,
                 Permissions = CurrentPermissions(),
             });

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using UMBFY.Umbraco.StarterKit.Core;
-using UMBFY.Umbraco.StarterKit.DesignSystem;
 
 namespace UMBFY.Umbraco.StarterKit.PropertyEditors;
 

@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine contracts, component registry, and package installation boundaries.
 
-**Status:** SK-00 / SK-00.1 / SK-01 design system / SK-02 Theme Engine (not yet published to NuGet.org)
+**Status:** SK-00 → SK-03 property editors (not yet published to NuGet.org)
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -21,25 +21,20 @@ dotnet add package UMBFY.Umbraco.StarterKit
 
 Consumers do not need Node.js. The package ships compiled App_Plugins assets.
 
-## What is included (through SK-02)
+## What is included (through SK-03)
 
-- Semantic design tokens (color, typography, spacing, containers, responsive, radius, shadow, motion)
-- Neutral light/dark + spacing presets with validation and deterministic JSON serialization
-- Appearance resolution (component / section / responsive precedence)
-- Namespaced CSS custom-property generation (`--umbfy-*`)
-- Theme Engine: registry, inheritance, DB persistence, site activation, draft/publish, revision history, rollback, import/export, caching
-- Component + button style presets; interaction-tracking extension contracts
-- Component registry with a minimal text-section demonstration component
-- Umbraco composer DI registration and backoffice package entrypoint boundary
-- Installation manifest / schema ownership contracts
+- Semantic design tokens and Theme Engine (SK-01/SK-02)
+- Ten Lit property editor UIs for styling configuration
+- Secured theme Management API + backoffice-aware mutation gate
+- Component + button style presets; tracking configuration contracts
 - Clean Umbraco 17/18 CMS validation hosts
 
 ## What is not included yet
 
 - Official UMBFY company website
 - Corporate / Pro / Enterprise starter kit packages
-- Full component catalog or Design Studio UI (SK-03+)
-- Button Group property editor / analytics dispatch
+- Full component catalog / Design Studio dashboard
+- Button Group rendering / analytics dispatch runtime
 - Asset CDN publishing (SK-04)
 - NuGet.org publishing
 
