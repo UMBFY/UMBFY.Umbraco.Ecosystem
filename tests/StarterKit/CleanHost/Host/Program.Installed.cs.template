@@ -493,7 +493,29 @@ app.MapGet("/__umbfy/validation/inventory", async (
     IMediaService media,
     ITemplateService templates) =>
 {
-    string[] docTypes = contentTypes.GetAll().Select(t => t.Alias).OrderBy(a => a, StringComparer.Ordinal).ToArray();
+    HashSet<string> docTypeSet = new(contentTypes.GetAll().Select(t => t.Alias), StringComparer.OrdinalIgnoreCase);
+    // U18 GetAll() can lag Get(alias) for freshly provisioned Document Types; merge known package aliases.
+    string[] knownPackageAliases =
+    [
+        ComponentSchemaAliases.TextSectionContent,
+        ComponentSchemaAliases.TextSectionSettings,
+        ComponentSchemaAliases.Button,
+        ComponentSchemaAliases.HeroContent,
+        ComponentSchemaAliases.FeatureGridContent,
+        ComponentSchemaAliases.CtaBannerContent,
+        ComponentSchemaAliases.DemoDocumentType,
+        ComponentSchemaAliases.DemoSk06DocumentType,
+        ComponentSchemaAliases.DemoSk07DocumentType,
+    ];
+    foreach (string alias in knownPackageAliases)
+    {
+        if (contentTypes.Get(alias) is not null)
+        {
+            docTypeSet.Add(alias);
+        }
+    }
+
+    string[] docTypes = docTypeSet.OrderBy(a => a, StringComparer.Ordinal).ToArray();
     IEnumerable<Umbraco.Cms.Core.Models.ITemplate> allTemplates =
         await templates.GetAllAsync(Array.Empty<Guid>()).ConfigureAwait(false);
     string[] templateAliases = allTemplates.Select(t => t.Alias).OrderBy(a => a, StringComparer.Ordinal).ToArray();
@@ -528,7 +550,7 @@ app.MapGet("/__umbfy/validation/inventory", async (
         cleanStarterKitDetected = unexpectedDocTypes.Length > 0 || unexpectedTemplates.Length > 0,
         unexpectedDocumentTypes = unexpectedDocTypes,
         unexpectedTemplates,
-        note = "SK-05 provisions minimal umbfy* Element Types / demo Block Grid when AutoInstallComponentSchema is enabled; Corporate library remains SK-08."
+        note = "SK-05–SK-07 provision umbfy* Element Types / demo pages when AutoInstallComponentSchema is enabled; Corporate library remains SK-08."
     });
 });
 
