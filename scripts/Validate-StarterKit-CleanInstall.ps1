@@ -96,6 +96,7 @@ function Test-CleanHostScenario {
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit;
+using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
@@ -105,10 +106,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<IStarterKitModule, StarterKitModule>();
 builder.Services.AddSingleton(Options.Create(new StarterKitOptions()));
 builder.Services.AddSingleton<DesignTokenValidator>();
+builder.Services.AddSingleton<AppearanceResolver>();
 builder.Services.AddSingleton<ThemeConfigurationValidator>();
 builder.Services.AddSingleton<IThemeRegistry, ThemeRegistry>();
 builder.Services.AddSingleton<IThemeResolver, ThemeResolver>();
 builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
+builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
 builder.Services.AddSingleton<IThemeProvider, NeutralTestTheme>();
 
 var app = builder.Build();
@@ -123,14 +126,32 @@ var components = app.Services.GetRequiredService<IComponentRegistry>();
 components.Register(TextSectionComponent.Instance);
 
 app.MapGet("/health", () => "ok");
-app.MapGet("/starter-kit/identity", (IStarterKitModule module, IThemeResolver themes, IComponentRegistry components) => new
+app.MapGet("/starter-kit/identity", (
+    IStarterKitModule module,
+    IThemeResolver themes,
+    IComponentRegistry components,
+    AppearanceResolver appearance,
+    ICssGenerator css,
+    DesignTokenValidator validator) =>
 {
-    module.PackageId,
-    module.StaticAssetsPath,
-    module.DefaultThemeId,
-    ActiveThemeId = themes.ResolveActiveTheme().Metadata.Id,
-    Accent = themes.TryGetTokenValue("color.accent"),
-    ComponentId = components.GetRequired(StarterKitConstants.TextSectionComponentId).Id
+    var light = DesignPresets.NeutralLight();
+    var dark = DesignPresets.NeutralDark();
+    var resolved = appearance.Resolve(light, ComponentAppearanceSettings.TextSectionDefaults);
+    var generated = css.GenerateFromDesignTokens(light);
+    return new
+    {
+        module.PackageId,
+        module.StaticAssetsPath,
+        module.DefaultThemeId,
+        ActiveThemeId = themes.ResolveActiveTheme().Metadata.Id,
+        Accent = themes.TryGetTokenValue("color.accent"),
+        Primary = themes.TryGetTokenValue("color.primary"),
+        ComponentId = components.GetRequired(StarterKitConstants.TextSectionComponentId).Id,
+        LightValid = validator.Validate(light).IsValid,
+        DarkValid = validator.Validate(dark).IsValid,
+        CssHasPrimary = generated.Contains("--umbfy-color-primary:", StringComparison.Ordinal),
+        AppearanceSpacing = resolved.SpacingPreset.ToString()
+    };
 });
 app.Run();
 '@
@@ -187,6 +208,15 @@ app.Run();
         }
         if ($raw.Content -notmatch 'umbfy\.component\.text-section') {
             throw "$($Scenario.Name): text section component missing from identity endpoint"
+        }
+        if ($raw.Content -notmatch '"LightValid"\s*:\s*true' -and $raw.Content -notmatch '"lightValid"\s*:\s*true') {
+            throw "$($Scenario.Name): neutral light design preset failed validation"
+        }
+        if ($raw.Content -notmatch '"DarkValid"\s*:\s*true' -and $raw.Content -notmatch '"darkValid"\s*:\s*true') {
+            throw "$($Scenario.Name): neutral dark design preset failed validation"
+        }
+        if ($raw.Content -notmatch '"CssHasPrimary"\s*:\s*true' -and $raw.Content -notmatch '"cssHasPrimary"\s*:\s*true') {
+            throw "$($Scenario.Name): CSS generation missing primary token"
         }
 
         Write-Host "PASS: $($Scenario.Label) clean install ($packageVersion)"

@@ -29,6 +29,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IStarterKitModule, StarterKitModule>();
         builder.Services.AddUmbfyPackage<StarterKitUmbfyPackage>();
         builder.Services.AddSingleton<DesignTokenValidator>();
+        builder.Services.AddSingleton<AppearanceResolver>();
         builder.Services.AddSingleton<ThemeConfigurationValidator>();
         builder.Services.AddSingleton<IThemeRegistry, ThemeRegistry>();
         builder.Services.AddSingleton<IThemeResolver, ThemeResolver>();

@@ -45,20 +45,43 @@ public sealed class RegistrationAndAssetTests
     {
         CssVariableGenerator generator = new();
         DesignTokens tokens = DesignTokens.CreateNeutralDefaults();
-        string css = generator.GenerateCssVariables(tokens.ToFlatTokenMap());
+        string css = generator.GenerateFromDesignTokens(tokens);
 
         Assert.Contains(":root {", css, StringComparison.Ordinal);
         Assert.Contains("--color-accent:", css, StringComparison.Ordinal);
+        Assert.Contains("--umbfy-color-accent:", css, StringComparison.Ordinal);
         Assert.Contains("--space-4:", css, StringComparison.Ordinal);
-        int accent = css.IndexOf("--color-accent:", StringComparison.Ordinal);
-        int space = css.IndexOf("--space-4:", StringComparison.Ordinal);
+        Assert.Contains("--umbfy-space-4:", css, StringComparison.Ordinal);
+        int accent = css.IndexOf("--umbfy-color-accent:", StringComparison.Ordinal);
+        int space = css.IndexOf("--umbfy-space-4:", StringComparison.Ordinal);
         Assert.True(accent < space);
+    }
+
+    [Fact]
+    public void ComposerServices_IncludeAppearanceResolverAndCssGenerator()
+    {
+        ServiceCollection services = new();
+        services.AddSingleton(Options.Create(new StarterKitOptions()));
+        services.AddSingleton<DesignTokenValidator>();
+        services.AddSingleton<AppearanceResolver>();
+        services.AddSingleton<ICssGenerator, CssVariableGenerator>();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        AppearanceResolver appearance = provider.GetRequiredService<AppearanceResolver>();
+        ICssGenerator css = provider.GetRequiredService<ICssGenerator>();
+        DesignTokens tokens = DesignPresets.NeutralLight();
+        ResolvedAppearance resolved = appearance.Resolve(tokens, ComponentAppearanceSettings.TextSectionDefaults);
+        string generated = css.GenerateFromDesignTokens(tokens);
+
+        Assert.False(string.IsNullOrWhiteSpace(resolved.ResolvedBackgroundCss));
+        Assert.Contains("--umbfy-color-primary:", generated, StringComparison.Ordinal);
+        Assert.True(new DesignTokenValidator().Validate(DesignPresets.NeutralDark()).IsValid);
     }
 
     [Fact]
     public void InstallationManifest_OwnsExpectedSchemas()
     {
-        PackageInstallationManifest manifest = PackageInstallationManifest.CreateCurrent("0.1.0");
+        PackageInstallationManifest manifest = PackageInstallationManifest.CreateCurrent("0.2.0");
         Assert.Equal(StarterKitSchemaVersions.InstallationManifest, manifest.SchemaVersion);
         Assert.Equal(StarterKitConstants.PackageId, manifest.PackageId);
         Assert.Contains(manifest.OwnedSchemas, ownership => ownership.SchemaFamily == "umbfy.starterkit.design-tokens");
