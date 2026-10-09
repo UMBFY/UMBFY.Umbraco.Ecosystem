@@ -299,6 +299,16 @@ public sealed class NPocoThemeStore : IThemeStore
         return Task.FromResult(row is null ? null : ToActivation(row));
     }
 
+    public Task<IReadOnlyList<ThemeActivation>> ListActivationsAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        List<ThemeActivationDto> rows = scope.Database.Fetch<ThemeActivationDto>(
+            $"SELECT * FROM {ThemeConstants.ActivationsTableName}");
+        scope.Complete();
+        return Task.FromResult<IReadOnlyList<ThemeActivation>>(rows.Select(ToActivation).ToArray());
+    }
+
     public Task<ThemeRevision> RollbackAsync(
         string themeId,
         Guid targetRevisionId,

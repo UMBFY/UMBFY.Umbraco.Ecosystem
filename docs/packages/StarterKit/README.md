@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 → SK-03 Property Editors
+**Phase:** SK-00 → SK-04 CSS Asset Pipeline
 
 ## Product purpose
 
@@ -30,7 +30,7 @@ Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
 | Components | Registry + text-section demo | Implemented |
 | PageBuilder | Composition / Block Grid boundaries | Contracts only |
 | PropertyEditors | Editor contracts / settings schemas | Contracts only |
-| AssetPipeline | CSS custom-property generation + storage abstractions | **SK-01 generator**; publish/CDN = SK-04 |
+| AssetPipeline | CSS compile/minify/hash, immutable storage, manifests, publish, preview, CDN/cache, rollback | **SK-04 implemented** |
 | Installation | Manifest + schema ownership | Implemented |
 | Backoffice | Registration strategy | Entrypoint boundary only |
 | StarterKits | Corporate/Pro/Enterprise package ids | Contracts / ids only |

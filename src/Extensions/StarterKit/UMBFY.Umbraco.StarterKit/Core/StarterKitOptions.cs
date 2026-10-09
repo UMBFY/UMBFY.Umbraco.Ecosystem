@@ -16,4 +16,16 @@ public sealed class StarterKitOptions
     /// When true, composer registers the neutral demonstration theme and text-section component.
     /// </summary>
     public bool RegisterBuiltInDefaults { get; set; } = true;
+
+    /// <summary>
+    /// Trusted local root for generated theme assets (immutable CSS + manifests).
+    /// Defaults to a temp directory when unset.
+    /// </summary>
+    public string AssetStorageRoot { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional absolute CDN/origin base URL (https recommended). When empty, assets are
+    /// served from the local <c>/assets/umbfy/…</c> endpoint.
+    /// </summary>
+    public string? AssetPublicBaseUrl { get; set; }
 }

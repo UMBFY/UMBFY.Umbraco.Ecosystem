@@ -45,4 +45,4 @@ Illustrative output:
 }
 ```
 
-Publishing, hashing, storage, and CDN invalidation belong to **SK-04**.
+Publishing, hashing, storage, and CDN invalidation are implemented in **SK-04** — see [CSS-ASSET-PIPELINE.md](./CSS-ASSET-PIPELINE.md). `ICssGenerator` remains the token emission boundary; `ThemeCssCompiler` adds scoping, presets, minify, and hashing.

@@ -37,6 +37,10 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
     IComponentRegistry components,
     AppearanceResolver appearanceResolver,
     ICssGenerator cssGenerator,
+    IThemeCssCompiler themeCssCompiler,
+    IThemeAssetPublisher assetPublisher,
+    IThemeAssetResolver assetResolver,
+    IAssetStorageProvider assetStorage,
     DesignTokenValidator tokenValidator,
     PropertyEditorValueValidator peValidator) =>
 {
@@ -51,6 +55,16 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
     var storeThemes = await themeStore.ListThemesAsync();
     var colorPreset = TokenStyleValue.Preset("color.primary");
     var peOk = peValidator.ValidateToken(colorPreset).IsValid;
+
+    CssCompilationResult compiled = themeCssCompiler.Compile(effective);
+    Guid validationRevision = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    ThemeAssetPublicationResult publishedAssets = await assetPublisher.PublishForRevisionAsync(
+        ThemeConstants.DefaultSiteScopeId,
+        effective,
+        validationRevision);
+    ThemeStylesheetReference? resolved = await assetResolver.ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId);
+    bool assetExists = await assetStorage.ExistsAsync(publishedAssets.Reference.RelativePath);
+
     return Results.Json(new
     {
         packageId = module.PackageId,
@@ -88,7 +102,46 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
             mutationGateType = mutationGate.GetType().Name,
             mutationGateIsBackofficeAware = mutationGate is BackofficeThemeMutationGate,
             mutationGateIsNotPermissive = mutationGate is not PermissiveThemeMutationGate
+        },
+        assetPipeline = new
+        {
+            compilerVersion = compiled.CompilerVersion,
+            contentHash = compiled.ContentHash,
+            byteLength = compiled.ByteLength,
+            scopedThemeSelector = compiled.Css.Contains("data-umbfy-theme", StringComparison.Ordinal),
+            buttonPresetCss = compiled.Css.Contains("umbfy-btn--primary", StringComparison.Ordinal),
+            assetExists,
+            publicUrl = publishedAssets.Reference.PublicUrl,
+            resolvedHash = resolved?.ContentHash,
+            hashesMatch = resolved is not null && resolved.ContentHash == publishedAssets.Reference.ContentHash
         }
+    });
+});
+
+app.MapGet("/__umbfy/validation/asset-pipeline/smoke", async (
+    HttpContext http,
+    IThemeInheritanceResolver inheritance,
+    IThemeCssCompiler themeCssCompiler,
+    IThemeAssetPublisher assetPublisher,
+    IAssetStorageProvider assetStorage) =>
+{
+    EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
+    CssCompilationResult compiled = themeCssCompiler.Compile(effective);
+    Guid revision = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    ThemeAssetPublicationResult published = await assetPublisher.PublishForRevisionAsync(
+        ThemeConstants.DefaultSiteScopeId,
+        effective,
+        revision);
+    string fileName = Path.GetFileName(published.Reference.RelativePath.Replace('\\', '/'));
+    string url = $"/assets/umbfy/themes/{fileName}";
+    return Results.Json(new
+    {
+        contentHash = compiled.ContentHash,
+        relativePath = published.Reference.RelativePath,
+        publicUrl = published.Reference.PublicUrl,
+        fetchUrl = url,
+        exists = await assetStorage.ExistsAsync(published.Reference.RelativePath),
+        expectedCacheControl = "public, max-age=31536000, immutable"
     });
 });
 

@@ -247,6 +247,36 @@ function Invoke-ScenarioValidation {
                     throw "Property editor harness page missing"
                 }
             }
+            if ($null -ne $sk.assetPipeline) {
+                if ($sk.assetPipeline.assetExists -ne $true -or $sk.assetPipeline.hashesMatch -ne $true) {
+                    throw "Asset pipeline publish/resolve failed: $($sk.assetPipeline | ConvertTo-Json -Compress)"
+                }
+                if ($sk.assetPipeline.scopedThemeSelector -ne $true -or $sk.assetPipeline.buttonPresetCss -ne $true) {
+                    throw "Compiled theme CSS missing scope/button presets: $($sk.assetPipeline | ConvertTo-Json -Compress)"
+                }
+                $smokeRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/asset-pipeline/smoke" -UseBasicParsing -TimeoutSec 30
+                $smoke = $smokeRaw.Content | ConvertFrom-Json
+                $cssResp = Invoke-WebRequest -Uri "$base$($smoke.fetchUrl)" -UseBasicParsing -TimeoutSec 30
+                if ($cssResp.StatusCode -ne 200) {
+                    throw "Theme CSS asset HTTP fetch failed: $($cssResp.StatusCode)"
+                }
+                $cc = [string]$cssResp.Headers['Cache-Control']
+                if ($cc -notmatch 'immutable' -or $cc -notmatch 'max-age=31536000') {
+                    throw "Theme CSS missing immutable Cache-Control: $cc"
+                }
+                if ($cssResp.Headers['Content-Type'] -notmatch 'text/css') {
+                    throw "Theme CSS Content-Type incorrect: $($cssResp.Headers['Content-Type'])"
+                }
+                $result.checks.assetPipeline = @{
+                    contentHash = $sk.assetPipeline.contentHash
+                    fetchUrl = $smoke.fetchUrl
+                    cacheControl = $cc
+                    bytes = $cssResp.RawContentLength
+                }
+            }
+            else {
+                $result.pending += 'SK-04 asset pipeline CMS smoke (endpoint missing)'
+            }
 
             # Static web assets / manifests from build output
             $hostScratch = [string]$hostInfo.Meta.hostScratch

@@ -1,7 +1,11 @@
+using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.AssetPipeline;
+
 namespace UMBFY.Umbraco.StarterKit.ThemeEngine;
 
 /// <summary>
 /// Orchestrates theme persistence, inheritance preview, publish, activation, rollback, and import/export.
+/// Coordinates asset publication after successful theme publish/activate/rollback (SK-04).
 /// </summary>
 public sealed class ThemeManagementService : IThemeManagementService
 {
@@ -13,6 +17,9 @@ public sealed class ThemeManagementService : IThemeManagementService
     private readonly IThemeCacheInvalidator _cacheInvalidator;
     private readonly ThemeEffectiveCache _effectiveCache;
     private readonly ThemeImportExportService _importExport;
+    private readonly AssetPublicationCoordinator? _assetCoordinator;
+    private readonly IThemeAssetRecoveryService? _assetRecovery;
+    private readonly ILogger<ThemeManagementService>? _logger;
 
     public ThemeManagementService(
         IThemeStore store,
@@ -22,7 +29,10 @@ public sealed class ThemeManagementService : IThemeManagementService
         IThemeMutationGate mutationGate,
         IThemeCacheInvalidator cacheInvalidator,
         ThemeEffectiveCache effectiveCache,
-        ThemeImportExportService importExport)
+        ThemeImportExportService importExport,
+        AssetPublicationCoordinator? assetCoordinator = null,
+        IThemeAssetRecoveryService? assetRecovery = null,
+        ILogger<ThemeManagementService>? logger = null)
     {
         _store = store;
         _registry = registry;
@@ -32,6 +42,9 @@ public sealed class ThemeManagementService : IThemeManagementService
         _cacheInvalidator = cacheInvalidator;
         _effectiveCache = effectiveCache;
         _importExport = importExport;
+        _assetCoordinator = assetCoordinator;
+        _assetRecovery = assetRecovery;
+        _logger = logger;
     }
 
     public async Task<IReadOnlyList<ThemeDefinition>> ListAvailableThemesAsync(CancellationToken cancellationToken = default)
@@ -175,7 +188,6 @@ public sealed class ThemeManagementService : IThemeManagementService
             draft.Configuration.ThemeId == themeId ? null : null,
             "Preview draft");
 
-        // Isolated preview: temporarily overlay draft into registry without publishing.
         ThemeDefinition preview = new(metadata with { IsBuiltIn = false }, draft.Configuration);
         _registry.UpsertManaged(preview);
         try
@@ -184,7 +196,6 @@ public sealed class ThemeManagementService : IThemeManagementService
         }
         finally
         {
-            // Restore published overlay when available.
             ThemeRevision? published = await _store.GetPublishedAsync(themeId, cancellationToken).ConfigureAwait(false);
             if (published is not null && record is not null)
             {
@@ -228,6 +239,22 @@ public sealed class ThemeManagementService : IThemeManagementService
             _registry.UpsertManaged(new ThemeDefinition(record.Metadata, published.Configuration));
         }
 
+        EffectiveTheme effective = _inheritance.ResolveEffective(themeId);
+        if (_assetCoordinator is not null)
+        {
+            try
+            {
+                await _assetCoordinator
+                    .AfterThemePublishedAsync(effective, published.RevisionId, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // Theme revision remains published; preserve last-known-good CSS active pointer.
+                _logger?.LogError(ex, "Asset publication failed after theme publish for {ThemeId}", themeId);
+            }
+        }
+
         _cacheInvalidator.InvalidateTheme(themeId);
         return published;
     }
@@ -249,12 +276,22 @@ public sealed class ThemeManagementService : IThemeManagementService
         ThemeRevision published = await _store.GetPublishedAsync(themeId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"Theme '{themeId}' has no published revision to activate.");
 
-        // Built-in themes may not be in the store — activate only store-managed themes.
         ThemeRecord? record = await _store.GetThemeAsync(themeId, cancellationToken).ConfigureAwait(false);
         if (record is null)
         {
             throw new InvalidOperationException(
                 $"Theme '{themeId}' is not store-managed; activate a persisted customer theme, or rely on default neutral fallback.");
+        }
+
+        EffectiveTheme effective = _inheritance.ResolveEffective(themeId);
+
+        // Stage immutable CSS before DB activation; switch active pointer only after DB commit.
+        ThemeAssetPublicationResult? prepared = null;
+        if (_assetCoordinator is not null)
+        {
+            prepared = await _assetCoordinator
+                .PrepareOnlyAsync(effective, published.RevisionId, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         ThemeActivation activation = await _store.ActivateAsync(
@@ -265,6 +302,23 @@ public sealed class ThemeManagementService : IThemeManagementService
                 updatedBy,
                 cancellationToken)
             .ConfigureAwait(false);
+
+        if (prepared is not null && _assetCoordinator is not null)
+        {
+            try
+            {
+                await _assetCoordinator
+                    .ActivatePreparedAsync(scope.ScopeId, prepared.Manifest, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(
+                    ex,
+                    "Asset activation failed after theme activation for {SiteScope}; theme remains activated",
+                    scope.ScopeId);
+            }
+        }
 
         _cacheInvalidator.InvalidateSite(scope.ScopeId);
         return activation;
@@ -315,6 +369,43 @@ public sealed class ThemeManagementService : IThemeManagementService
         if (record is not null)
         {
             _registry.UpsertManaged(new ThemeDefinition(record.Metadata, published.Configuration));
+        }
+
+        EffectiveTheme effective = _inheritance.ResolveEffective(themeId);
+        if (_assetRecovery is not null)
+        {
+            IReadOnlyList<ThemeActivation> activations = await _store.ListActivationsAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (ThemeActivation activation in activations.Where(a =>
+                         string.Equals(a.ActiveThemeId, themeId, StringComparison.Ordinal)))
+            {
+                try
+                {
+                    await _assetRecovery
+                        .RollbackAssetsAsync(activation.SiteScopeId, effective, published.RevisionId, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(
+                        ex,
+                        "Asset rollback failed for site {SiteScope}; preserving prior stylesheet",
+                        activation.SiteScopeId);
+                }
+            }
+        }
+        else if (_assetCoordinator is not null)
+        {
+            try
+            {
+                await _assetCoordinator
+                    .AfterThemePublishedAsync(effective, published.RevisionId, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Asset publication after rollback failed for {ThemeId}", themeId);
+            }
         }
 
         _cacheInvalidator.InvalidateTheme(themeId);

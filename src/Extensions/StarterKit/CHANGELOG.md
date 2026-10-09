@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- SK-04: production CSS asset pipeline — theme CSS compiler (scoped `--umbfy-*` tokens, button/component presets), deterministic minification, content-addressed immutable assets, versioned manifests, local storage with path safety, atomic prepare/activate publishing coordinated with Theme Engine, draft preview isolation, HTTP Cache-Control/ETag delivery, CDN base URL resolution, Umbraco distributed cache refresher, rollback/recovery, diagnostics. Schema `umbfy.starterkit.theme-asset-manifest/1`.
+
 ## 0.4.0
 
 - SK-03: production property editors (theme, color, typography, spacing, layout, background, responsive, section appearance, button style, tracking), secured backoffice theme Management API, granular `IThemeMutationGate` with `BackofficeThemeMutationGate` as the production default (no permissive production path), property value schema `umbfy.starterkit.property-editor-value/1`.

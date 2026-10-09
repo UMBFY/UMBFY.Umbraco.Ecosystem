@@ -44,6 +44,8 @@ public interface IThemeStore
 
     Task<ThemeActivation?> GetActivationAsync(ThemeSiteScope scope, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ThemeActivation>> ListActivationsAsync(CancellationToken cancellationToken = default);
+
     Task<ThemeRevision> RollbackAsync(
         string themeId,
         Guid targetRevisionId,
