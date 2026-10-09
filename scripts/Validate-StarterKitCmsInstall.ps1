@@ -289,8 +289,13 @@ function Invoke-ScenarioValidation {
                 if ($cf.contentElementAlias -ne 'umbfyTextSection' -or $cf.settingsElementAlias -ne 'umbfyTextSectionSettings') {
                     throw "Block Grid element alias mapping incorrect: $($cf | ConvertTo-Json -Compress)"
                 }
+                # Re-fetch inventory after schema ensure — U18 content-type cache can lag GetAll()
+                # behind Get(key) immediately after Element/Document Type creation.
+                $invRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/inventory" -UseBasicParsing -TimeoutSec 30
+                $inventory = $invRaw.Content | ConvertFrom-Json
+                $result.checks.inventory = $inventory
                 $invTypes = @($inventory.documentTypeAliases)
-                foreach ($alias in @('umbfyTextSection','umbfyTextSectionSettings','umbfyButton','umbfySk05DemoPage')) {
+                foreach ($alias in @('umbfyTextSection','umbfyTextSectionSettings','umbfyButton','umbfySk05DemoPage','umbfySk06DemoPage','umbfySk07DemoPage')) {
                     if ($invTypes -notcontains $alias) {
                         throw "Expected Element/Document Type '$alias' missing after schema install. inventory=$($invTypes -join ',')"
                     }
@@ -341,6 +346,36 @@ function Invoke-ScenarioValidation {
             }
             else {
                 $result.pending += 'SK-06 foundation components CMS smoke (endpoint missing)'
+            }
+
+            if ($null -ne $sk.marketingComponents) {
+                $mc = $sk.marketingComponents
+                if ($mc.featureGridRegistered -ne $true -or $mc.ctaRegistered -ne $true -or $mc.faqRegistered -ne $true) {
+                    throw "Marketing components missing from registry: $($mc | ConvertTo-Json -Compress)"
+                }
+                if ($mc.featureHasThreeItems -ne $true -or $mc.ctaHasTwoButtons -ne $true -or $mc.faqUsesDetails -ne $true) {
+                    throw "Marketing render smoke failed: $($mc | ConvertTo-Json -Compress)"
+                }
+                if ($mc.featureElementAlias -ne 'umbfyFeatureGrid' -or $mc.ctaElementAlias -ne 'umbfyCtaBanner') {
+                    throw "Marketing Block Grid aliases incorrect: $($mc | ConvertTo-Json -Compress)"
+                }
+                $mcSmokeRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/marketing-components/smoke" -UseBasicParsing -TimeoutSec 30
+                $mcSmoke = $mcSmokeRaw.Content | ConvertFrom-Json
+                if ($mcSmoke.hasFeatureGrid -ne $true -or $mcSmoke.hasCta -ne $true -or $mcSmoke.hasTwoButtonStyles -ne $true -or $mcSmoke.containsUnsafeScriptInjection -eq $true) {
+                    throw "Marketing components smoke endpoint failed: $($mcSmoke | ConvertTo-Json -Compress)"
+                }
+                $result.checks.marketingComponents = @{
+                    registeredMarketingCount = $mc.registeredMarketingCount
+                    featureHtmlBytes = $mc.featureHtmlBytes
+                    ctaHtmlBytes = $mc.ctaHtmlBytes
+                    schemaVersion = $mc.schemaVersion
+                    smokePageHtmlBytes = $mcSmoke.pageHtmlBytes
+                    hasTabsScript = $mcSmoke.hasTabsScript
+                }
+                $result.pending += 'Authenticated Block Grid document workspace browser UI'
+            }
+            else {
+                $result.pending += 'SK-07 marketing components CMS smoke (endpoint missing)'
             }
 
             # Static web assets / manifests from build output

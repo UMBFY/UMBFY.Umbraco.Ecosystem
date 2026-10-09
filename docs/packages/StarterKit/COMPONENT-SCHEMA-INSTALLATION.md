@@ -6,7 +6,7 @@
 
 - **Idempotent** — deterministic GUID keys; existing key/alias skips without overwrite
 - **Non-destructive** — alias collisions preserve user-customized types
-- **Versioned** — installer version `starter-kit-component-schema-v1` / schema family `umbfy.starterkit.component-schema/1`
+- **Versioned** — installer version `starter-kit-component-schema-v4` / schema family `umbfy.starterkit.component-schema/4` (see [SCHEMA-ARCHITECTURE.md](SCHEMA-ARCHITECTURE.md))
 - **Optional** — `UMBFY:StarterKit:AutoInstallComponentSchema` (default `false`; CleanHost validation enables it)
 - **Hosted** — `StarterKitComponentSchemaHostedService` waits for `RuntimeLevel.Run`
 
