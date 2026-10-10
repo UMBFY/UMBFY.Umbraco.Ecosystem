@@ -1,0 +1,185 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Global;
+using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Site;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
+using Xunit;
+
+namespace UMBFY.Umbraco.StarterKit.Tests;
+
+/// <summary>SK-08.4.3: header styles and Header Design options.</summary>
+public sealed class HeaderDesignTests
+{
+    private static readonly NavigationResolver Resolver = new(new UmbfyLinkResolver());
+    private static readonly FoundationMarkupRenderer Markup = new();
+
+    private static ResolvedNavigation Menu(int count) => Resolver.Resolve(
+        Enumerable.Range(1, count).Select(i => new NavigationItem("Item " + i, new UmbfyLinkInput(null, Url: "/p" + i + "/"), SortOrder: i)).ToArray(),
+        "/",
+        "horizontal",
+        maxDepth: 2);
+
+    private static string Render(string variant = "standard", HeaderDesign? design = null, int items = 4) => Markup.RenderHeader(new HeaderRenderModel(
+        BrandIdentity.CreateDemo(),
+        Menu(items),
+        null,
+        HeaderConfiguration.CreateDefault(),
+        variant,
+        StarterKitConstants.DefaultThemeId,
+        "umbfy-component umbfy-component--header umbfy-component--variant-" + variant,
+        Design: design));
+
+    private static string HeaderClasses(string html) => Regex.Match(html, "<header class=\"([^\"]+)\"").Groups[1].Value;
+
+    [Fact]
+    public void NoDesign_RendersExactlyAsBefore()
+    {
+        foreach (string variant in new[] { "standard", "centered", "split", "minimal" })
+        {
+            string html = Render(variant);
+            Assert.Equal(html, Render(variant, new HeaderDesign()));
+            Assert.Equal($"umbfy-component umbfy-component--header umbfy-component--variant-{variant} umbfy-header--sticky", HeaderClasses(html));
+            Assert.Contains("role=\"dialog\" aria-modal=\"true\"", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("umbfy-nav__item--split", html, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Choices_BecomeClasses_ForEveryOption()
+    {
+        HeaderDesign design = new()
+        {
+            Width = "full", Height = "tall", PaddingX = "roomy", PaddingY = "small", LogoPosition = "start", MenuAlign = "center",
+            MenuGap = "loose", CtaPosition = "menu", Background = "translucent", BorderPosition = "around", BorderWidth = "medium",
+            Radius = "pill", Shadow = "floating", Offset = "large", HideOnScroll = true, ScrollBackground = "elevate", MobileLayout = "fullscreen",
+        };
+        string classes = HeaderClasses(Render(design: design));
+
+        foreach (string expected in new[]
+                 {
+                     "umbfy-header--width-full", "umbfy-header--h-tall", "umbfy-header--px-roomy", "umbfy-header--py-small",
+                     "umbfy-header--logo-start", "umbfy-header--menu-center", "umbfy-header--gap-loose", "umbfy-header--cta-menu",
+                     "umbfy-header--bg-translucent", "umbfy-header--border-around", "umbfy-header--bw-medium", "umbfy-header--radius-pill",
+                     "umbfy-header--shadow-floating", "umbfy-header--offset-large", "umbfy-header--hide-on-scroll",
+                     "umbfy-header--scroll-elevate", "umbfy-header--mobile-fullscreen",
+                 })
+        {
+            Assert.Contains(expected, classes.Split(' '));
+        }
+    }
+
+    [Fact]
+    public void StoredValues_AreValidated_UnknownValuesAndStylesAreDropped()
+    {
+        HeaderDesign d = HeaderDesign.Parse("""{"background":"url(javascript:alert(1))","radius":"large","height":"999px","hideOnScroll":true,"style":"x"}""");
+
+        Assert.Null(d.Background);
+        Assert.Null(d.Height);
+        Assert.Equal("large", d.Radius);
+        Assert.True(d.HideOnScroll);
+        Assert.Equal(new HeaderDesign(), HeaderDesign.Parse("not json"));
+        Assert.Equal(new HeaderDesign(), HeaderDesign.Parse(null));
+        Assert.True(HeaderDesign.Parse("{}").IsEmpty);
+        Assert.Equal(d, HeaderDesign.Parse(d.ToJson()));
+
+        // Every class the server can emit is a fixed, safe token.
+        foreach ((string option, string[] values) in HeaderDesign.Choices)
+        {
+            Assert.All(values, v => Assert.Matches("^[a-z-]+$", v));
+        }
+    }
+
+    [Fact]
+    public void CenteredLogo_SplitsTheMenuInBalancedHalves()
+    {
+        string html = Render(design: new HeaderDesign { LogoPosition = "center" }, items: 5);
+        string desktop = html[..html.IndexOf("id=\"umbfy-mobile-nav\"", StringComparison.Ordinal)];
+
+        // Five entries: three before the logo, two after.
+        Assert.Single(Regex.Matches(desktop, "umbfy-nav__item--split"));
+        Assert.Matches("<li class=\"umbfy-nav__item umbfy-nav__item--split\"><a class=\"umbfy-nav__link\" href=\"/p4/\"", desktop);
+        Assert.DoesNotContain("umbfy-nav__item--split", html[html.IndexOf("id=\"umbfy-mobile-nav\"", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Minimal_ShowsFourEntries_AndKeepsTheMenuButtonForMore()
+    {
+        Assert.DoesNotContain("umbfy-header--overflow", Render("minimal", items: 4), StringComparison.Ordinal);
+        Assert.Contains("umbfy-header--overflow", Render("minimal", items: 6), StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-header--overflow", Render("standard", items: 6), StringComparison.Ordinal);
+        Assert.Equal(4, FoundationMarkupRenderer.MinimalMenuItems);
+    }
+
+    [Fact]
+    public void DropdownPhoneMenu_IsANonModalRegion()
+    {
+        string html = Render(design: new HeaderDesign { MobileLayout = "dropdown" });
+        Assert.Contains("class=\"umbfy-mobile-nav__panel\" role=\"region\" aria-label=\"Mobile navigation\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("aria-modal", html, StringComparison.Ordinal);
+        Assert.Contains("role=\"dialog\" aria-modal=\"true\"", Render(design: new HeaderDesign { MobileLayout = "fullscreen" }), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HeaderStyles_IncludeClassicFloatingOverlayAndKeepLanding()
+    {
+        string[] ids = HeaderComponent.Instance.SupportedVariants.Select(v => v.Id).ToArray();
+        Assert.Equal(["standard", "floating", "centered", "split", "minimal", "overlay", "landing"], ids);
+        Assert.Equal("Classic", HeaderComponent.Instance.SupportedVariants[0].Name);
+        Assert.Equal("standard", HeaderComponent.Instance.DefaultVariantId);
+        Assert.Contains(SiteBuilderAliases.HeaderDesign, SiteBuilderAliases.HeaderProperties);
+        Assert.Contains(SiteBuilderAliases.HeaderDesign, SiteBuilderAliases.SiteConfigurationProperties);
+    }
+
+    [Fact]
+    public void Stylesheet_ImplementsEveryClass_AndStaysEquivalentWithoutChoices()
+    {
+        string css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+        Dictionary<string, string> prefix = new()
+        {
+            ["Width"] = "width", ["Height"] = "h", ["PaddingX"] = "px", ["PaddingY"] = "py", ["LogoPosition"] = "logo", ["MenuAlign"] = "menu",
+            ["MenuGap"] = "gap", ["CtaPosition"] = "cta", ["Background"] = "bg", ["BorderPosition"] = "border", ["BorderWidth"] = "bw",
+            ["Radius"] = "radius", ["Shadow"] = "shadow", ["Offset"] = "offset", ["ScrollBackground"] = "scroll", ["MobileLayout"] = "mobile",
+        };
+
+        // Defaults that equal the preset's look need no rule of their own.
+        HashSet<string> noRule = ["umbfy-header--logo-start", "umbfy-header--cta-end", "umbfy-header--border-bottom", "umbfy-header--mobile-drawer", "umbfy-header--bg-transparent"];
+        foreach ((string option, string[] values) in HeaderDesign.Choices)
+        {
+            foreach (string value in values)
+            {
+                string css_class = "umbfy-header--" + prefix[option] + "-" + value;
+                if (!noRule.Contains(css_class))
+                {
+                    Assert.True(css.Contains("." + css_class, StringComparison.Ordinal), css_class + " has no CSS rule");
+                }
+            }
+        }
+
+        // Existing rules read the new variables with their previous values as fallback.
+        Assert.Contains("min-height: var(--umbfy-header-min-height, 4.5rem)", css, StringComparison.Ordinal);
+        Assert.Contains("gap: var(--umbfy-header-menu-gap, var(--umbfy-space-6, 1.5rem))", css, StringComparison.Ordinal);
+        Assert.Contains("background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff))", css, StringComparison.Ordinal);
+
+        // A backdrop-filter on the header would trap the fixed phone menu inside it: blur only on pseudo-elements.
+        foreach (Match m in Regex.Matches(css, "[^}]*backdrop-filter[^}]*"))
+        {
+            string selector = css[..m.Index][(css[..m.Index].LastIndexOf('}') + 1)..] + m.Value;
+            Assert.Contains("::before", selector, StringComparison.Ordinal);
+        }
+    }
+
+    private static string Root()
+    {
+        string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = Path.GetDirectoryName(dir)!;
+        }
+
+        return dir!;
+    }
+}

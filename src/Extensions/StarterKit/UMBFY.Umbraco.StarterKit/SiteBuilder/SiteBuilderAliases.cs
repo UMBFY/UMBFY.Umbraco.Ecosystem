@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v7";
+    public const string SchemaVersion = "starter-kit-site-builder-v8";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -96,6 +96,7 @@ public static class SiteBuilderAliases
     public const string UtilityBar = "utilityBar";
     public const string UtilityMenu = "utilityMenu";
     public const string TransparentHeader = "transparentHeader";
+    public const string HeaderDesign = "headerDesign";
 
     // Footer (Site Settings › Footer, and Footer nodes)
     public const string FooterCtaHeading = "footerCtaHeading";
@@ -233,6 +234,7 @@ public static class SiteBuilderAliases
     public static readonly Guid ThemePickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000013");
     public static readonly Guid ThemeDesignerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000014");
     public static readonly Guid NewsletterTargetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000015");
+    public static readonly Guid HeaderDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000018");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 
@@ -245,7 +247,7 @@ public static class SiteBuilderAliases
         SiteName, Logo, LogoAlt, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
-        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader,
+        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign,
         FooterVariant, FooterColumns, SocialLinks, Copyright,
         FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
@@ -254,7 +256,7 @@ public static class SiteBuilderAliases
 
     /// <summary>Properties of a Header node (the same aliases as the site's default header).</summary>
     public static IReadOnlyList<string> HeaderProperties { get; } =
-        [HeaderVariant, StickyHeader, TransparentHeader, Menu, HeaderButtons, UtilityBar, UtilityMenu];
+        [HeaderVariant, StickyHeader, TransparentHeader, Menu, HeaderButtons, UtilityBar, UtilityMenu, HeaderDesign];
 
     /// <summary>Properties of a Footer node (the same aliases as the site's default footer).</summary>
     public static IReadOnlyList<string> FooterProperties { get; } =

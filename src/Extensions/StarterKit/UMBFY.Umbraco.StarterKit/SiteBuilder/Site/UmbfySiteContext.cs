@@ -10,6 +10,7 @@ using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
@@ -310,8 +311,17 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         bool sticky = source.Bool(SiteBuilderAliases.StickyHeader, defaultValue: true);
         bool showNavigation = variant != "landing";
 
-        // Transparent only makes sense over a Hero; anywhere else the header would cover the text.
-        bool transparent = source.Bool(SiteBuilderAliases.TransparentHeader) && page.UmbfyStartsWithHero();
+        // SK-08.4.3: structured options on top of the Header Style.
+        HeaderDesign design = HeaderDesign.Parse(PublishedValues.JsonText(source.Source(SiteBuilderAliases.HeaderDesign), SiteBuilderAliases.HeaderDesign));
+
+        // Transparent only makes sense over a Hero; anywhere else the header would cover the text. The
+        // Overlay style (or a transparent background) asks for it; without a Hero it renders solid.
+        bool wantsOverlay = source.Bool(SiteBuilderAliases.TransparentHeader) || variant == "overlay" || design.Background == "transparent";
+        bool transparent = wantsOverlay && page.UmbfyStartsWithHero();
+        if (!transparent && design.Background == "transparent")
+        {
+            design = design with { Background = null };
+        }
 
         ResolvedNavigation navigation = showNavigation
             ? _navigation.Resolve(BuildNavigation(source, site, root), currentUrl, "horizontal", maxDepth: 2)
@@ -338,7 +348,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             "umbfy-component umbfy-component--header umbfy-component--variant-" + variant,
             rtl,
             utility,
-            showNavigation);
+            showNavigation,
+            design);
     }
 
     /// <summary>

@@ -15,6 +15,10 @@ Vanilla JavaScript drawer for Header primary navigation. No SPA framework.
 - Dropdowns become an accordion (the branch of the current page starts open); focus stays inside the open drawer
 - Focus returns to toggle on close
 - Scroll-lock while open (where appropriate)
+- Layouts (Header Design, 0.19): side drawer and full screen are modal dialogs; "under the header" is a
+  non-modal region (no focus trap or scroll lock; a click outside closes it)
+- The toggle's hidden label switches between "Open menu" and "Close menu"
+- Growing to the desktop layout closes the menu
 - ARIA expanded / controls on toggle
 - Works with multiple components on the page (event delegation / isolated selectors)
 

@@ -21,17 +21,22 @@
 
 | Id | Description |
 | --- | --- |
-| `standard` | Logo left, nav center/right, CTA |
+| `standard` | Classic: logo left, nav right, CTA |
+| `floating` | Floating rounded bar with shadow (0.19) |
 | `centered` | Centered navigation |
-| `split` | Split layout |
-| `minimal` | Compact chrome |
+| `split` | Split layout (logo centred) |
+| `minimal` | Compact, up to four entries, one button |
+| `overlay` | Transparent over the opening Hero (0.19) |
+| `landing` | Logo and buttons only |
+
+Site headers are configured on Website Settings and Header nodes; see [HEADER-STYLES.md](./HEADER-STYLES.md)
+for styles and the Header Design options.
 
 ## Settings
 
-- Variant, logo size, header height preset
-- Container width, background / text tokens
-- Sticky, transparent, CTA visibility
-- Alignment / spacing via appearance inheritance
+- Header Style (variant), Sticky, Transparent Over Hero, Menu, Header Buttons, Top Bar
+- Header Design (0.19): width, height, padding, logo and menu position, menu gap, button position,
+  background, border, radius, shadow, offset, scrolling behaviour, phone menu layout
 
 ## Defaults
 

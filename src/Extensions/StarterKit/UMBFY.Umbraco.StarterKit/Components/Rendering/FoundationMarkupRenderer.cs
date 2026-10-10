@@ -33,7 +33,8 @@ public sealed record HeaderRenderModel(
     string CssClasses,
     bool Rtl = false,
     UtilityBarModel? Utility = null,
-    bool ShowNavigation = true);
+    bool ShowNavigation = true,
+    SiteBuilder.Header.HeaderDesign? Design = null);
 
 /// <summary>Slim bar above the header: contact details and small links.</summary>
 public sealed record UtilityBarModel(string? Phone, string? Email, IReadOnlyList<ResolvedNavigationItem> Links)
@@ -81,8 +82,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         string transparent = model.Configuration.Transparent ? " umbfy-header--transparent" : string.Empty;
         string landing = model.ShowNavigation ? string.Empty : " umbfy-header--no-nav";
         string dir = model.Rtl ? " rtl" : string.Empty;
+        SiteBuilder.Header.HeaderDesign design = model.Design ?? new SiteBuilder.Header.HeaderDesign();
+        string designClasses = HeaderDesignClasses(model, design);
         sb.Append("<header class=\"")
-            .Append(E(model.CssClasses)).Append(sticky).Append(transparent).Append(landing).Append(dir)
+            .Append(E(model.CssClasses)).Append(sticky).Append(transparent).Append(landing).Append(dir).Append(designClasses)
             .Append("\" data-umbfy-component=\"header\" data-umbfy-variant=\"")
             .Append(E(model.VariantId))
             .Append("\" data-umbfy-theme=\"")
@@ -100,7 +103,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append("<button type=\"button\" class=\"umbfy-header__menu-toggle\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>");
             sb.Append("<span class=\"umbfy-visually-hidden\">Open menu</span>");
             sb.Append("<span aria-hidden=\"true\">☰</span></button>");
-            sb.Append(RenderNavigation(model.Navigation, "umbfy-primary-nav"));
+            sb.Append(RenderNavigation(SplitForCenteredLogo(model, design), "umbfy-primary-nav"));
         }
 
         if (model.Configuration.ShowCta && model.Cta is { Buttons.Count: > 0 })
@@ -113,7 +116,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         if (model.ShowNavigation)
         {
             sb.Append("<div id=\"umbfy-mobile-nav\" class=\"umbfy-mobile-nav\" hidden data-umbfy-mobile-nav>");
-            sb.Append("<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Mobile navigation\">");
+            // The dropdown layout pushes the page down instead of covering it: a region, not a modal dialog.
+            sb.Append(design.MobileLayout == "dropdown"
+                ? "<div class=\"umbfy-mobile-nav__panel\" role=\"region\" aria-label=\"Mobile navigation\">"
+                : "<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Mobile navigation\">");
             sb.Append(RenderNavigation(model.Navigation with { DisplayVariant = "mobile" }, "umbfy-mobile-nav-list"));
             if (model.Utility is { Links.Count: > 0 } mobileUtility)
             {
@@ -126,6 +132,46 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
         sb.Append("</header>");
         return sb.ToString();
+    }
+
+    /// <summary>Header Design classes (SK-08.4.3), plus structural hints derived from the menu.</summary>
+    private static string HeaderDesignClasses(HeaderRenderModel model, SiteBuilder.Header.HeaderDesign design)
+    {
+        StringBuilder classes = new();
+        foreach (string css in design.CssClasses())
+        {
+            classes.Append(' ').Append(css);
+        }
+
+        // Minimal headers show up to four entries; the menu button stays available for the rest.
+        if (model.VariantId == "minimal" && model.ShowNavigation && model.Navigation.Items.Count(i => i.CanRender) > MinimalMenuItems)
+        {
+            classes.Append(" umbfy-header--overflow");
+        }
+
+        return classes.ToString();
+    }
+
+    internal const int MinimalMenuItems = 4;
+
+    /// <summary>
+    /// With the logo in the middle the menu is balanced around it: the first entry of the second half
+    /// is marked, and the stylesheet pushes it (and the entries after it) past the logo.
+    /// </summary>
+    private static ResolvedNavigation SplitForCenteredLogo(HeaderRenderModel model, SiteBuilder.Header.HeaderDesign design)
+    {
+        // Only an explicit choice: the Split style keeps its original layout.
+        if (design.LogoPosition != "center" || model.Navigation.Items.Count(i => i.CanRender) < 2)
+        {
+            return model.Navigation;
+        }
+
+        ResolvedNavigationItem[] items = model.Navigation.Items.Where(i => i.CanRender).ToArray();
+        int split = (items.Length + 1) / 2;
+        return model.Navigation with
+        {
+            Items = items.Select((item, i) => i == split ? item with { SplitStart = true } : item).ToArray(),
+        };
     }
 
     private string RenderUtilityBar(UtilityBarModel utility)
@@ -590,7 +636,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         string ancestor = item.IsAncestorActive ? " umbfy-nav__item--ancestor" : string.Empty;
         string parent = children.Length > 0 ? " umbfy-nav__item--has-children" : string.Empty;
         string mega = item.Mega && topLevel && children.Length > 0 ? " umbfy-nav__item--mega" : string.Empty;
-        sb.Append("<li class=\"umbfy-nav__item").Append(active).Append(ancestor).Append(parent).Append(mega).Append("\">");
+        string split = item.SplitStart && topLevel ? " umbfy-nav__item--split" : string.Empty;
+        sb.Append("<li class=\"umbfy-nav__item").Append(active).Append(ancestor).Append(parent).Append(mega).Append(split).Append("\">");
 
         string? submenuId = children.Length > 0 ? idPrefix + "-sub-" + (++counter).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         if (item.HasLink)

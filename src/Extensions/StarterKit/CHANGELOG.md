@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.19.0
+
+SK-08.4.3 **Dynamic header and navigation**: very different headers from the same menu and page data.
+See `docs/packages/StarterKit/HEADER-STYLES.md`.
+
+- **Header Styles:**
+  - New: **Floating** (a rounded bar floating below the top of the window, with a shadow) and **Overlay** (transparent over the opening Hero, solid after scrolling, solid on pages without a Hero).
+  - Standard is now described as Classic.
+  - **Minimal** now shows up to four menu entries on desktop. The menu button stays for the rest, and only one focused button is shown.
+  - Landing is unchanged.
+- **Header Design** (new property on Website Settings › Header & Menu and on Header nodes), edited with the new **Header Designer**:
+  - **Layout:** logo in the middle (menu split into balanced halves around it), menu alignment, button position, width.
+  - **Size and spacing:** height, padding, menu gap.
+  - **Look:** background (solid, frosted, transparent, brand colour, dark), border position and width, corners, shadow, offset.
+  - **Behaviour:** hide while scrolling down, solid or shadow after scrolling, and the phone menu as a side drawer, full screen or a panel under the header.
+  - Every option starts on *Default*; values are validated and can't carry CSS.
+- **Rendering:**
+  - One navigation implementation for every style. Choices become classes that set `--umbfy-header-*` CSS variables.
+  - The structure changes only where needed: the split menu, the overflow menu button, and the non-modal phone panel.
+- **Accessibility:**
+  - The menu button reads "Close menu" while open.
+  - The modal phone menus keep the focus trap, Escape and focus return; the panel under the header is a non-modal region.
+  - Hide-on-scroll never hides a header that has keyboard focus or an open menu.
+  - The phone menu closes when the window grows to desktop.
+- **Upgrade:**
+  - Automatic, schema site-builder v8. Headers without choices render byte-identically.
+  - Computed styles of 7 starter sites are unchanged against 0.18.0 (6,476 elements × 34 properties, 0 differences).
+
 ## 0.18.0
 
 SK-08.4.2 **Theme Designer 2.0**: every design token from 0.17 can now be set visually, with a live

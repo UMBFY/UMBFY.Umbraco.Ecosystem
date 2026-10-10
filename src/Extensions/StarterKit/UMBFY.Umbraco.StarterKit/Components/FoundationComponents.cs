@@ -19,10 +19,12 @@ public sealed class HeaderComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.HeaderSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("standard", "Standard", "Logo left, navigation right."),
-        new("centered", "Centered Navigation", "Centered primary navigation."),
-        new("split", "Split Layout", "Logo and CTA flanking navigation."),
-        new("minimal", "Minimal", "Compact header."),
+        new("standard", "Classic", "Logo left, menu right, buttons at the end."),
+        new("floating", "Floating", "A rounded bar floating over the page, with a shadow."),
+        new("centered", "Centered Navigation", "Logo left, menu centred, buttons at the end."),
+        new("split", "Centered Logo", "Logo in the middle with the menu split around it (editorial)."),
+        new("minimal", "Minimal", "Compact bar, up to four menu entries, one focused button."),
+        new("overlay", "Overlay", "Transparent over the opening Hero, solid after scrolling."),
         new("landing", "Landing", "Logo and buttons only, no menu (landing pages)."),
     ];
     public string DefaultVariantId => "standard";
