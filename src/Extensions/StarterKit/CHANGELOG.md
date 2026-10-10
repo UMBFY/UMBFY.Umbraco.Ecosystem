@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.17.0
+
+SK-08.4.1 **Design tokens**, the first phase of the Advanced Design & Layout Engine. Global design choices
+now reach every component that plays a role. See `docs/packages/StarterKit/ADVANCED-DESIGN-SYSTEM.md`.
+
+- **28 semantic tokens** (`SemanticTokens`) covering:
+  - spacing: section space, mobile factor, stack, card padding and gaps, columns;
+  - borders and per-element corners: cards, images, inputs, dropdowns, header;
+  - shadows: card, card hover, dropdown, header;
+  - typography rhythm: heading line height and tracking, body tracking, paragraph and heading space;
+  - motion: hover, menu, reveal, easing, hover lift.
+
+  See `GLOBAL-STYLE-TOKENS.md`.
+- **`umbfy-site.css` reads semantic tokens** as `var(--umbfy-<token>, <previous value>)`.
+  - Cards, testimonials, pricing, form and newsletter cards, grids, images, inputs, dropdowns, the header and headings follow one setting each.
+  - Heading tracking is zero-specificity, so component tracking (for example footer titles) still wins.
+- **Theme recipe schema 2** (additive; `null` = inherit):
+  - **New sections:**
+    - `spacing`: unit, section, mobile, gutter, card padding, gap, rhythm.
+    - `motion`: speed, easing, hover lift.
+  - **New fields:**
+    - `type`: heading line height, heading and body tracking, paragraph spacing.
+    - `shape`: per-element corners (cards, images, inputs, dropdowns), border width, card, dropdown and header shadows.
+  - **New values:** `subtle` and `pill` corners, `leaf` shapes, `fluid` width.
+  - **New lock:** `motion`. The `layout` lock also covers spacing.
+- **Validation:**
+  - Semantic token values are checked by kind and range: durations ≤ 2s, bounded `cubic-bezier()`, em tracking, 1–4 corner lengths, safe shadows.
+  - Values that could escape a declaration are refused.
+  - Advanced token overrides accept semantic ids.
+- **Reduced motion:** semantic durations collapse with the scale durations.
+- **Compatibility:**
+  - Schema 1 recipes compile to byte-identical CSS (12 golden hashes).
+  - The new stylesheet produces identical computed styles on 7 starter sites (6,476 elements, 0 differences).
+  - No database migration. See `THEME-MIGRATION.md`.
+
 ## 0.16.0
 
 SK-09 **Marketing integrations**: newsletter and CRM tools, consent-gated marketing pixels, and campaign

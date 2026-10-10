@@ -5,6 +5,7 @@ buttons, spacing) is a **Theme** node under its Website Settings. Editors design
 their own pages update as they go. Pages can use another Theme, for example for a campaign.
 
 - Editors: [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) § 6, "Change the look".
+- Schema 2 (0.17.0) adds spacing, motion and per-element shapes: [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md), [THEME-MIGRATION.md](./THEME-MIGRATION.md).
 - Underlying engine (tokens, compiler, hashed CSS files): [THEME-ENGINE.md](./THEME-ENGINE.md), [CSS-ASSET-PIPELINE.md](./CSS-ASSET-PIPELINE.md).
 
 ---
