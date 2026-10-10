@@ -96,7 +96,8 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
             ShowSuccess: isThisForm && result == "sent",
             ShowError: isThisForm && result == "error",
             context.Render.IsPreview,
-            DeliveryConfigured: SafeCanSend());
+            DeliveryConfigured: SafeCanSend(),
+            NewsletterOptIn: PublishedValues.Text(c, SiteBuilderAliases.ContactNewsletterOptIn));
 
         return new UmbfyBlockView(null, "ContactForm", variant, model, () => _markup.RenderContactForm(model));
     }

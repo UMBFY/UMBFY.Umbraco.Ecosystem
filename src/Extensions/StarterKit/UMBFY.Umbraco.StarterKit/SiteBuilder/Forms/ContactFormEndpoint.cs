@@ -53,6 +53,7 @@ public sealed class ContactFormSubmissionHandler
     private readonly IUmbfySiteSettingsService _siteSettings;
     private readonly ILogger<ContactFormSubmissionHandler> _logger;
     private readonly TimeProvider _time;
+    private readonly Marketing.INewsletterService? _newsletter;
 
     public ContactFormSubmissionHandler(
         IAntiforgery antiforgery,
@@ -66,7 +67,8 @@ public sealed class ContactFormSubmissionHandler
         IOptions<GlobalSettings> global,
         IUmbfySiteSettingsService siteSettings,
         ILogger<ContactFormSubmissionHandler> logger,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Marketing.INewsletterService? newsletter = null)
     {
         _antiforgery = antiforgery;
         _tokens = tokens;
@@ -80,6 +82,7 @@ public sealed class ContactFormSubmissionHandler
         _siteSettings = siteSettings;
         _logger = logger;
         _time = time ?? TimeProvider.System;
+        _newsletter = newsletter;
     }
 
     public async Task<IResult> HandleAsync(HttpContext http)
@@ -196,6 +199,8 @@ public sealed class ContactFormSubmissionHandler
             }
         }
 
+        await AlsoSubscribeAsync(http, form, page, block, blockKey, site, input).ConfigureAwait(false);
+
         if (!options.StoreSubmissions && status != FormSubmissionStatus.Sent)
         {
             // Nowhere to keep the lead: tell the visitor rather than silently dropping it.
@@ -203,6 +208,55 @@ public sealed class ContactFormSubmissionHandler
         }
 
         return Success(wantsJson, returnUrl, block);
+    }
+
+    /// <summary>
+    /// "Also send me the newsletter": only when the block offers it, the visitor ticked it and the
+    /// website has a newsletter list. The enquiry itself never depends on this succeeding.
+    /// </summary>
+    private async Task AlsoSubscribeAsync(
+        HttpContext http,
+        IFormCollection form,
+        IPublishedContent page,
+        IPublishedElement block,
+        Guid blockKey,
+        UmbfySiteSettings site,
+        ContactFormInput input)
+    {
+        string? optIn = PublishedValues.Text(block, SiteBuilderAliases.ContactNewsletterOptIn);
+        if (_newsletter is null || optIn is null ||
+            !string.Equals(form[Marketing.NewsletterBlockFields.AlsoSubscribe], "true", StringComparison.OrdinalIgnoreCase) ||
+            Marketing.NewsletterTargetValue.Resolve(null, site.Values) is not { } target)
+        {
+            return;
+        }
+
+        string[] names = input.Name.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        try
+        {
+            await _newsletter.SubscribeAsync(
+                    new Marketing.NewsletterRequest(
+                        target.ToTarget(["contact-form"]),
+                        input.Email,
+                        names.ElementAtOrDefault(0),
+                        names.ElementAtOrDefault(1),
+                        optIn,
+                        null,
+                        PublishedContentCompat.DisplayName(page),
+                        Marketing.NewsletterBlockFields.Attribution(form),
+                        site.Home.Key,
+                        page.Key,
+                        blockKey,
+                        Marketing.NewsletterSignupSource.ContactForm,
+                        http.Connection.RemoteIpAddress?.ToString(),
+                        http.Request.Cookies["hubspotutk"]),
+                    http.RequestAborted)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogWarning(ex, "Contact form newsletter signup failed for submission on {Page}", page.Key);
+        }
     }
 
     private async Task<string> DeliverAsync(FormSubmission s, IPublishedElement block, UmbfySiteSettings site, StarterKitFormOptions options)

@@ -30,7 +30,8 @@ public sealed record ContactFormRenderModel(
     bool ShowSuccess,
     bool ShowError,
     bool IsPreview,
-    bool DeliveryConfigured);
+    bool DeliveryConfigured,
+    string? NewsletterOptIn = null);
 
 /// <summary>Posted contact form values (already trimmed).</summary>
 public sealed record ContactFormInput(

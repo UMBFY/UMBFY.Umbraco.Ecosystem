@@ -77,6 +77,9 @@ public sealed record UmbfyConsentSettings(
     public static UmbfyConsentSettings Disabled { get; } =
         new(AnalyticsProvider.None, null, null, false, DefaultBannerText, null, null);
 
+    /// <summary>Marketing and behaviour-analytics tags (Site Settings › Marketing).</summary>
+    public UmbfyMarketingPixels Pixels { get; init; } = UmbfyMarketingPixels.None;
+
     /// <summary>Anything to render at all (banner, or a cookieless analytics script).</summary>
     public bool IsActive => ShowBanner || Provider != AnalyticsProvider.None;
 }
@@ -106,7 +109,9 @@ public static partial class UmbfyConsentSettingsFactory
         }
 
         string? text = values.Text(SiteBuilderAliases.CookieBannerText);
-        bool banner = values.Bool(SiteBuilderAliases.CookieBanner) || AnalyticsProviders.RequiresConsent(provider);
+        UmbfyMarketingPixels pixels = UmbfyMarketingPixelsFactory.Create(values);
+        bool banner = values.Bool(SiteBuilderAliases.CookieBanner) || AnalyticsProviders.RequiresConsent(provider) || pixels.Any;
+        string? problems = string.Join(" ", new[] { problem }.Concat(pixels.Problems).Where(p => p is not null));
         return new UmbfyConsentSettings(
             provider,
             id,
@@ -114,7 +119,10 @@ public static partial class UmbfyConsentSettingsFactory
             banner,
             string.IsNullOrWhiteSpace(text) ? UmbfyConsentSettings.DefaultBannerText : text.Trim(),
             policy,
-            problem);
+            problems.Length == 0 ? null : problems)
+        {
+            Pixels = pixels,
+        };
     }
 
     /// <summary>
@@ -247,6 +255,17 @@ public static class UmbfyConsentMarkup
                 provider = isPreview ? "none" : ProviderId(settings.Provider),
                 id = isPreview ? null : settings.AnalyticsId,
                 host = isPreview ? null : settings.AnalyticsHost,
+                pixels = isPreview || !settings.Pixels.Any
+                    ? null
+                    : new
+                    {
+                        meta = settings.Pixels.Meta,
+                        googleAds = settings.Pixels.GoogleAds,
+                        linkedIn = settings.Pixels.LinkedIn,
+                        tikTok = settings.Pixels.TikTok,
+                        clarity = settings.Pixels.Clarity,
+                        hotjar = settings.Pixels.Hotjar,
+                    },
             },
             Json);
 
@@ -310,8 +329,8 @@ public static class UmbfyConsentMarkup
     }
 
     private static string PreviewNote(string problem) =>
-        "<div class=\"umbfy-preview-note\" role=\"note\">Analytics is switched off: " + E(problem) +
-        " (Home › Privacy &amp; Analytics — only visible in preview)</div>\n";
+        "<div class=\"umbfy-preview-note\" role=\"note\">Tracking settings need attention: " + E(problem) +
+        " (Website Settings › Privacy &amp; Analytics and Marketing — only visible in preview)</div>\n";
 
     private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
 }

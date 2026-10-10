@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v6";
+    public const string SchemaVersion = "starter-kit-site-builder-v7";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -44,6 +44,8 @@ public static class SiteBuilderAliases
     public const string FooterColumnItem = "umbfyFooterColumn";
     public const string ContactFormBlock = "umbfyContactForm";
     public const string ContactFormSettings = "umbfyContactFormSettings";
+    public const string NewsletterBlock = "umbfyNewsletterSignup";
+    public const string NewsletterSettings = "umbfyNewsletterSignupSettings";
 
     // Block Grid area aliases
     public const string AreaContent = "content";
@@ -140,6 +142,18 @@ public static class SiteBuilderAliases
     public const string AnalyticsId = "analyticsId";
     public const string AnalyticsHost = "analyticsHost";
 
+    // Marketing (Site Settings / Global Defaults › Marketing; the newsletter target also on the block)
+    public const string NewsletterTarget = "newsletter";
+    public const string MetaPixelId = "metaPixelId";
+    public const string LinkedInPartnerId = "linkedInPartnerId";
+    public const string TikTokPixelId = "tikTokPixelId";
+    public const string GoogleAdsId = "googleAdsId";
+    public const string ClarityProjectId = "clarityProjectId";
+    public const string HotjarSiteId = "hotjarSiteId";
+
+    /// <summary>Contact form: optional "also send me the newsletter" checkbox text.</summary>
+    public const string ContactNewsletterOptIn = "newsletterOptIn";
+
     // Universal block settings (added to every component settings element)
     public const string AnchorId = "anchorId";
     public const string HideBlock = "hideBlock";
@@ -162,6 +176,8 @@ public static class SiteBuilderAliases
     public static readonly Guid FooterColumnItemKey = Guid.Parse("a1000001-0008-4000-8000-000000000019");
     public static readonly Guid ContactFormBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000020");
     public static readonly Guid ContactFormSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000021");
+    public static readonly Guid NewsletterBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000022");
+    public static readonly Guid NewsletterSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000023");
     public static readonly Guid SettingsRootDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000030");
     public static readonly Guid SiteSettingsDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000031");
     public static readonly Guid GlobalSettingsDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000032");
@@ -216,6 +232,9 @@ public static class SiteBuilderAliases
     public static readonly Guid MenuSubItemsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000012");
     public static readonly Guid ThemePickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000013");
     public static readonly Guid ThemeDesignerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000014");
+    public static readonly Guid NewsletterTargetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000015");
+    public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
+    public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 
     /// <summary>
     /// Properties that belong to a site's configuration. They live on Site Settings / Global Defaults
@@ -230,6 +249,7 @@ public static class SiteBuilderAliases
         FooterVariant, FooterColumns, SocialLinks, Copyright,
         FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
+        NewsletterTarget, MetaPixelId, LinkedInPartnerId, TikTokPixelId, GoogleAdsId, ClarityProjectId, HotjarSiteId,
     ];
 
     /// <summary>Properties of a Header node (the same aliases as the site's default header).</summary>

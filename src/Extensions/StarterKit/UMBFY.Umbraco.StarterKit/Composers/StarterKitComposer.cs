@@ -137,6 +137,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddScoped<IUmbfyBlockMapper, LayoutBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, UtilityBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, ContactFormBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Marketing.NewsletterBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapperRegistry, UmbfyBlockMapperRegistry>();
         builder.Services.AddScoped<IUmbfyBlockRenderer, UmbfyBlockRenderer>();
         builder.Services.AddScoped<IUmbfySiteContextFactory, UmbfySiteContextFactory>();
@@ -149,6 +150,27 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
         builder.Services.AddScoped<ContactFormSubmissionHandler>();
         builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();
+
+        // Marketing (SK-09): newsletter/CRM connections from configuration, signups with consent records.
+        builder.Services.AddHttpClient(SiteBuilder.Marketing.NewsletterProviderBase.HttpClientName, (sp, client) =>
+        {
+            int seconds = sp.GetRequiredService<IOptions<StarterKitOptions>>().Value.Marketing.TimeoutSeconds;
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(seconds, 2, 60));
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("UMBFY-StarterKit/1.0");
+        });
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.MailchimpProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.BrevoProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.HubSpotProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.KlaviyoProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.KitProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.ActiveCampaignProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.MailerLiteProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.WebhookProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.IMarketingConnections, SiteBuilder.Marketing.MarketingConnections>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterSignupStore, SiteBuilder.Marketing.NPocoNewsletterSignupStore>();
+        builder.Services.AddScoped<SiteBuilder.Marketing.INewsletterService, SiteBuilder.Marketing.NewsletterService>();
+        builder.Services.AddScoped<SiteBuilder.Marketing.NewsletterSubmissionHandler>();
+        builder.Services.AddHostedService<SiteBuilder.Marketing.NewsletterRetryService>();
 
         // Website configuration: Site Settings → Home (pre-0.13) → Global Defaults.
         builder.Services.AddHttpContextAccessor();
@@ -188,6 +210,7 @@ public sealed class StarterKitComposer : IComposer
                 {
                     endpoints.MapUmbfyThemeAssets();
                     endpoints.MapUmbfyContactForm();
+                    SiteBuilder.Marketing.NewsletterEndpointExtensions.MapUmbfyNewsletter(endpoints);
                     endpoints.MapUmbfySiteEssentials();
                 }),
             });

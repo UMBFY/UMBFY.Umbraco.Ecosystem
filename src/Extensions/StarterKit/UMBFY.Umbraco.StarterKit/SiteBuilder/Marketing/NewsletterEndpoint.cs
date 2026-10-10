@@ -1,0 +1,232 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.PublishedCache;
+using Umbraco.Cms.Core.Web;
+using Umbraco.Extensions;
+
+namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
+
+public static class NewsletterEndpointExtensions
+{
+    public static IEndpointRouteBuilder MapUmbfyNewsletter(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapPost(
+            NewsletterBlockFields.Endpoint,
+            (Delegate)((HttpContext http) => http.RequestServices.GetRequiredService<NewsletterSubmissionHandler>().HandleAsync(http)));
+        return endpoints;
+    }
+}
+
+/// <summary>
+/// Handles Newsletter Signup posts: honeypot, signed timing token, per-visitor rate limit, validation,
+/// then <see cref="INewsletterService"/>. The connection and list always come from published content
+/// (the block, then the website's settings), never from the post.
+/// </summary>
+public sealed class NewsletterSubmissionHandler
+{
+    private readonly ContactFormTimingTokens _tokens;
+    private readonly IMemoryCache _cache;
+    private readonly IUmbracoContextFactory _umbracoContextFactory;
+    private readonly IPublishedContentCache _contentCache;
+    private readonly IUmbfySiteSettingsService _sites;
+    private readonly INewsletterService _newsletter;
+    private readonly IOptions<StarterKitOptions> _options;
+
+    public NewsletterSubmissionHandler(
+        ContactFormTimingTokens tokens,
+        IMemoryCache cache,
+        IUmbracoContextFactory umbracoContextFactory,
+        IPublishedContentCache contentCache,
+        IUmbfySiteSettingsService sites,
+        INewsletterService newsletter,
+        IOptions<StarterKitOptions> options)
+    {
+        _tokens = tokens;
+        _cache = cache;
+        _umbracoContextFactory = umbracoContextFactory;
+        _contentCache = contentCache;
+        _sites = sites;
+        _newsletter = newsletter;
+        _options = options;
+    }
+
+    public async Task<IResult> HandleAsync(HttpContext http)
+    {
+        bool json = http.Request.Headers.Accept.Any(a => a?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true);
+        if (!http.Request.HasFormContentType)
+        {
+            return Fail(json, null, StatusCodes.Status415UnsupportedMediaType, "Unsupported request.");
+        }
+
+        IFormCollection form = await http.Request.ReadFormAsync(http.RequestAborted).ConfigureAwait(false);
+        if (!Guid.TryParseExact(form[ContactFormFields.Page], "N", out Guid pageKey) ||
+            !Guid.TryParseExact(form[ContactFormFields.Block], "N", out Guid blockKey))
+        {
+            return Fail(json, null, StatusCodes.Status400BadRequest, "Unknown form.");
+        }
+
+        using UmbracoContextReference umbraco = _umbracoContextFactory.EnsureUmbracoContext();
+        IPublishedContent? page = await _contentCache.GetByIdAsync(pageKey).ConfigureAwait(false);
+        IPublishedElement? block = page is null ? null : ContactFormSubmissionHandler.FindBlock(page, blockKey);
+        if (page is null || block is null || !string.Equals(block.ContentType.Alias, SiteBuilderAliases.NewsletterBlock, StringComparison.Ordinal))
+        {
+            return Fail(json, null, StatusCodes.Status404NotFound, "This form is no longer available.");
+        }
+
+        UmbfySiteSettings site = await _sites.ForPageAsync(page).ConfigureAwait(false);
+        NewsletterTargetValue? target = NewsletterTargetValue.Resolve(block, site.Values);
+        string returnUrl = ReturnUrl(page, blockKey);
+        string success = target?.DoubleOptIn == true
+            ? PublishedValues.Text(block, "confirmMessage") ?? "Almost done: please check your inbox and click the link to confirm."
+            : PublishedValues.Text(block, "successMessage") ?? "Thanks for subscribing!";
+
+        // Bots: honeypot filled or posted impossibly fast → pretend success, do nothing.
+        if (!string.IsNullOrEmpty(form[ContactFormFields.Honeypot]) ||
+            _tokens.Validate(form[ContactFormFields.Timing], pageKey, blockKey, _options.Value.Forms.MinimumFillSeconds) == TimingTokenResult.TooFast)
+        {
+            return Success(json, returnUrl, success);
+        }
+
+        if (_tokens.Validate(form[ContactFormFields.Timing], pageKey, blockKey, 0) != TimingTokenResult.Valid)
+        {
+            return Fail(json, returnUrl, StatusCodes.Status400BadRequest, "This form has expired. Please reload the page and try again.");
+        }
+
+        if (target is null)
+        {
+            return Fail(json, returnUrl, StatusCodes.Status503ServiceUnavailable, "Signups are not available right now.");
+        }
+
+        string? email = ContactFormSubmissionHandler.Clean(form[NewsletterBlockFields.Email]);
+        string? first = ContactFormSubmissionHandler.Clean(form[NewsletterBlockFields.FirstName]);
+        string? last = ContactFormSubmissionHandler.Clean(form[NewsletterBlockFields.LastName]);
+        string? consentText = PublishedValues.Text(block, "consentText");
+        Dictionary<string, string> errors = new(StringComparer.Ordinal);
+        if (!ContactFormValidator.IsEmail(email))
+        {
+            errors[NewsletterBlockFields.Email] = "Please enter a valid email address.";
+        }
+
+        if (first is { Length: > ContactFormValidator.MaxName } || last is { Length: > ContactFormValidator.MaxName })
+        {
+            errors[NewsletterBlockFields.FirstName] = "The name is too long.";
+        }
+
+        if (consentText is not null && !string.Equals(form[NewsletterBlockFields.Consent], "true", StringComparison.OrdinalIgnoreCase))
+        {
+            errors[NewsletterBlockFields.Consent] = "Please tick the box to continue.";
+        }
+
+        if (errors.Count > 0)
+        {
+            return json
+                ? Results.Json(new { ok = false, errors }, statusCode: StatusCodes.Status422UnprocessableEntity)
+                : Results.Redirect(Result(returnUrl, "error"), permanent: false);
+        }
+
+        StarterKitMarketingOptions marketing = _options.Value.Marketing;
+        if (!TryConsumeRateLimit(http, marketing))
+        {
+            return Fail(json, returnUrl, StatusCodes.Status429TooManyRequests, "Too many signups. Please try again in a few minutes.");
+        }
+
+        NewsletterSubmitOutcome outcome = await _newsletter.SubscribeAsync(
+                new NewsletterRequest(
+                    target.ToTarget(),
+                    email!,
+                    first,
+                    last,
+                    consentText,
+                    AbsoluteUrl(page),
+                    PublishedContentCompat.DisplayName(page),
+                    NewsletterBlockFields.Attribution(form),
+                    site.Home.Key,
+                    page.Key,
+                    blockKey,
+                    NewsletterSignupSource.Newsletter,
+                    http.Connection.RemoteIpAddress?.ToString(),
+                    http.Request.Cookies["hubspotutk"]),
+                http.RequestAborted)
+            .ConfigureAwait(false);
+
+        return outcome switch
+        {
+            NewsletterSubmitOutcome.Accepted => Success(json, returnUrl, success),
+            NewsletterSubmitOutcome.Rejected => json
+                ? Results.Json(new { ok = false, errors = new Dictionary<string, string> { [NewsletterBlockFields.Email] = "That email address can't be subscribed. Please check it or use another one." } }, statusCode: StatusCodes.Status422UnprocessableEntity)
+                : Results.Redirect(Result(returnUrl, "rejected"), permanent: false),
+            _ => Fail(json, returnUrl, StatusCodes.Status503ServiceUnavailable, "Sorry, signups are not working right now. Please try again later."),
+        };
+    }
+
+    private bool TryConsumeRateLimit(HttpContext http, StarterKitMarketingOptions options)
+    {
+        string key = "umbfy:newsletter-rate:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        int max = Math.Max(1, options.MaxSignupsPerWindow);
+        lock (_cache)
+        {
+            int count = _cache.TryGetValue(key, out int existing) ? existing : 0;
+            if (count >= max)
+            {
+                return false;
+            }
+
+            _cache.Set(key, count + 1, TimeSpan.FromMinutes(Math.Max(1, options.RateLimitWindowMinutes)));
+            return true;
+        }
+    }
+
+    private static string? AbsoluteUrl(IPublishedContent page)
+    {
+        try
+        {
+            return page.Url(mode: global::Umbraco.Cms.Core.Models.PublishedContent.UrlMode.Absolute);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    private static string ReturnUrl(IPublishedContent page, Guid blockKey)
+    {
+        string url;
+        try
+        {
+            url = page.Url();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            url = "/";
+        }
+
+        if (string.IsNullOrWhiteSpace(url) || url == "#" || !url.StartsWith('/'))
+        {
+            url = "/";
+        }
+
+        return url + (url.Contains('?', StringComparison.Ordinal) ? "&" : "?") +
+               NewsletterBlockFields.ResultQuery + "=sent&b=" + blockKey.ToString("N") + "#umbfy-newsletter-b" + blockKey.ToString("N")[..10];
+    }
+
+    private static string Result(string returnUrl, string result) =>
+        returnUrl.Replace(NewsletterBlockFields.ResultQuery + "=sent", NewsletterBlockFields.ResultQuery + "=" + result, StringComparison.Ordinal);
+
+    private static IResult Success(bool json, string returnUrl, string message) =>
+        json ? Results.Json(new { ok = true, message }) : Results.Redirect(returnUrl, permanent: false);
+
+    private static IResult Fail(bool json, string? returnUrl, int status, string message) =>
+        json || returnUrl is null
+            ? Results.Json(new { ok = false, message }, statusCode: status)
+            : Results.Redirect(Result(returnUrl, "error"), permanent: false);
+}

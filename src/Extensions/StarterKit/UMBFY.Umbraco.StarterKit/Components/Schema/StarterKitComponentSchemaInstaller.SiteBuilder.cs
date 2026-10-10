@@ -241,6 +241,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("submitLabel", "Button Text", dts.TextBox, "fields", "Fields", 5, "Defaults to \"Send message\"."),
                     Prop("successMessage", "Thank-you Message", dts.Description, "fields", "Fields", 6, "Shown after sending. Defaults to \"Thanks — we'll be in touch soon.\""),
                     Prop("recipientEmail", "Send Submissions To", dts.TextBox, "delivery", "Delivery", 0, "Email address that receives submissions. Leave empty to use the Notification Email on the Home page. Never shown on the website."),
+                    Prop(SiteBuilderAliases.ContactNewsletterOptIn, "Newsletter Checkbox Text", dts.TextBox, "fields", "Fields", 7, "Optional. Adds an unticked checkbox, e.g. \"Also send me the newsletter\". Ticked = the visitor is added to the website's newsletter (Website Settings › Marketing)."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
@@ -253,6 +254,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the form without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
+
+        IDataType newsletterTarget = await EnsureNewsletterElementsAsync(dts, layoutAppearance, created, skipped, cancellationToken).ConfigureAwait(false);
 
         // 3. Universal settings + variant pickers + icon pickers on existing components ---------
         foreach ((_, Guid settingsKey) in ComponentSettings)
@@ -390,6 +393,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.CookieBanner, "Always Show Cookie Banner", dts.TrueFalse, "privacy", "Privacy & Analytics", 3, "The banner appears automatically when the analytics tool needs consent. Switch this on if you add other cookies yourself (e.g. a chat widget)."),
                     Prop(SiteBuilderAliases.CookieBannerText, "Cookie Banner Text", dts.Description, "privacy", "Privacy & Analytics", 4, "Leave empty for a clear default text."),
                     Prop(SiteBuilderAliases.CookiePolicyLink, "Cookie Policy Link", dts.SingleLink, "privacy", "Privacy & Analytics", 5, "Usually your privacy policy page."),
+                    .. MarketingDefinitions(dts, newsletterTarget),
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
@@ -441,6 +445,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (SiteBuilderAliases.SpacerBlockKey, "Spacer", "Adds vertical space, optionally with a divider line.", "icon-navigation-vertical"),
         (SiteBuilderAliases.ImageBlockKey, "Image", "A single image with optional caption and link.", "icon-picture"),
         (SiteBuilderAliases.ContactFormBlockKey, "Contact Form", "A ready-to-use enquiry form. Submissions are emailed and saved in the backoffice.", "icon-message"),
+        (SiteBuilderAliases.NewsletterBlockKey, "Newsletter Signup", NewsletterDescription, "icon-message-unopened"),
         (ComponentSchemaAliases.TabItemKey, "Tab", "One tab: label and content.", "icon-layout-list"),
     ];
 
