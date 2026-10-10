@@ -13,7 +13,8 @@ public sealed record ResolvedNavigationItem(
     bool IsActive,
     bool IsAncestorActive,
     string? Description = null,
-    bool Mega = false)
+    bool Mega = false,
+    bool SplitStart = false)
 {
     /// <summary>A link, or a label that only opens a dropdown.</summary>
     public bool CanRender => !string.IsNullOrWhiteSpace(Label) && (Link.CanRender || Children.Any(c => c.CanRender));

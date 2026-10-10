@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
@@ -11,7 +12,8 @@ internal sealed record NavigationDataTypes(
     IDataType FooterPicker,
     IDataType MenuItems,
     IDataType ButtonGroup,
-    IDataType ToggleOn);
+    IDataType ToggleOn,
+    IDataType HeaderDesign);
 
 /// <summary>
 /// Navigation, headers and footers (SK-08.2): reusable Menu, Header and Footer nodes that live under a
@@ -60,13 +62,28 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SchemaFolderCatalog.DtLinksButtonsKey, created, skipped, cancellationToken, MenuEntryLabel)
             .ConfigureAwait(false);
 
+        // SK-08.4.3: structured header options, edited with the Header Designer.
+        IDataType headerDesign = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.HeaderDesignDataTypeKey,
+                "UMBFY - Header Design",
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.HeaderDesigner,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         return new NavigationDataTypes(
             await SettingsNodePickerAsync(SiteBuilderAliases.MenuPickerDataTypeKey, "UMBFY - Menu Picker", SiteBuilderAliases.MenuDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
             await SettingsNodePickerAsync(SiteBuilderAliases.HeaderPickerDataTypeKey, "UMBFY - Header Picker", SiteBuilderAliases.HeaderDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
             await SettingsNodePickerAsync(SiteBuilderAliases.FooterPickerDataTypeKey, "UMBFY - Footer Picker", SiteBuilderAliases.FooterDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
             menuItems,
             buttonGroup,
-            toggleOn);
+            toggleOn,
+            headerDesign);
     }
 
     /// <summary>Header properties shared by Site Settings (default header) and Header nodes.</summary>
@@ -82,6 +99,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         Prop(SiteBuilderAliases.TransparentHeader, "Transparent Over Hero", dts.TrueFalse, group, groupName, offset + 5, "Lay the header over the first Hero (white text). Use with a dark hero image or background."),
         Prop(SiteBuilderAliases.UtilityBar, "Show Top Bar", dts.TrueFalse, group, groupName, offset + 6, "A slim bar above the header with the phone number, email (Contact tab) and the Top Bar Menu."),
         Prop(SiteBuilderAliases.UtilityMenu, "Top Bar Menu", nav.MenuPicker, group, groupName, offset + 7, "Small links in the top bar, e.g. Support, Careers, Log in."),
+        Prop(SiteBuilderAliases.HeaderDesign, "Header Design", nav.HeaderDesign, group, groupName, offset + 8, "Fine-tune the chosen Header Style: width, height, logo and menu position, background, border, shadow, scrolling and the phone menu. Leave on Default to keep the style as designed."),
     ];
 
     /// <summary>Footer properties shared by Site Settings (default footer) and Footer nodes.</summary>

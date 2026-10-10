@@ -1,4 +1,4 @@
-import { PE_ICON_PICKER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
+import { PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -55,6 +55,19 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
       label: "Newsletter List",
       icon: "icon-message-unopened",
       group: "Pickers",
+      propertyEditorSchemaAlias: "Umbraco.Plain.Json",
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_HEADER_DESIGNER,
+    name: "UMBFY Header Designer",
+    elementName: "umbfy-sk-header-designer",
+    element: () => import("./header-designer.element.js"),
+    meta: {
+      label: "Header Designer",
+      icon: "icon-navigation-horizontal",
+      group: "Common",
       propertyEditorSchemaAlias: "Umbraco.Plain.Json",
     },
   },
