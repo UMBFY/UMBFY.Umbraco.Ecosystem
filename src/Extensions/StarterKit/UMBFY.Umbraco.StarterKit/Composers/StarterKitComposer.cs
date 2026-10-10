@@ -155,6 +155,9 @@ public sealed class StarterKitComposer : IComposer
         builder.AddNotificationHandler<ContentSavedNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentUnpublishingNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentSavingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
+        builder.AddNotificationHandler<ContentPublishingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
+        builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
         builder.Services.AddUnique<IContentLastChanceFinder, UmbfyNotFoundContentFinder>();
 
         // Output caching of UMBFY pages, evicted on every server when content changes.

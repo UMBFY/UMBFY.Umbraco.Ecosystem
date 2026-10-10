@@ -385,6 +385,8 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
         (SiteBuilderAliases.UtilityMenu, SiteBuilderAliases.MenuDocumentType, "menu"),
         (SiteBuilderAliases.PageHeader, SiteBuilderAliases.HeaderDocumentType, "header"),
         (SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType, "footer"),
+        (SiteBuilderAliases.SiteTheme, SiteBuilderAliases.ThemeDocumentType, "theme"),
+        (SiteBuilderAliases.PageTheme, SiteBuilderAliases.ThemeDocumentType, "theme"),
     ];
 
     public string? PickScopeProblem(IContent content)

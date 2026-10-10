@@ -359,6 +359,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         NavigationDataTypes nav = await EnsureNavigationDataTypesAsync(dts, buttonGroup, iconPicker, toggleOn, created, skipped, cancellationToken)
             .ConfigureAwait(false);
+        IDataType themePicker = await EnsureThemePickerAsync(created, skipped, cancellationToken).ConfigureAwait(false);
         IContentType siteConfiguration = await EnsureElementAsync(
                 SiteBuilderAliases.SiteConfigurationCompositionKey, SiteBuilderAliases.SiteConfigurationComposition, "Site Configuration",
                 "Logo, contact details, domains, header, footer and analytics of a website (composition).", "icon-settings",
@@ -367,10 +368,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "site", "Website", 0, "Shown in the header when there is no logo, and in browser tabs."),
                     Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "site", "Website", 1, "SVG or PNG. Shown in the header and footer."),
                     Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "site", "Website", 2, "Read aloud by screen readers. Defaults to the site name."),
-                    Prop(SiteBuilderAliases.Theme, "Theme", dts.ThemeSelector, "site", "Website", 3, "Colours, fonts and spacing for this website. \"Inherit\" uses the active theme."),
-                    Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", toggleOn, "site", "Website", 4, "Show the \"Home › Section › Page\" trail on sub pages."),
-                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 5, "Page shown when a visitor opens a link that does not exist (404)."),
-                    Prop(SiteBuilderAliases.ContactEmail, "Notification Email", dts.TextBox, "site", "Website", 6, "Receives contact form submissions unless a form sets its own address. Never shown on the website."),
+                    SiteThemeDefinition(themePicker),
+                    Prop(SiteBuilderAliases.Theme, "Built-in Theme", dts.ThemeSelector, "site", "Website", 4, "Used when no Theme is chosen above. \"Inherit\" uses the active theme."),
+                    Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", toggleOn, "site", "Website", 5, "Show the \"Home › Section › Page\" trail on sub pages."),
+                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 6, "Page shown when a visitor opens a link that does not exist (404)."),
+                    Prop(SiteBuilderAliases.ContactEmail, "Notification Email", dts.TextBox, "site", "Website", 7, "Receives contact form submissions unless a form sets its own address. Never shown on the website."),
                     Prop(SiteBuilderAliases.PublicEmail, "Email", dts.TextBox, "contact", "Contact", 0, "Public email address, shown on the website and in search results (structured data)."),
                     Prop(SiteBuilderAliases.Phone, "Phone", dts.TextBox, "contact", "Contact", 1, "Public phone number, e.g. +44 20 7946 0000."),
                     Prop(SiteBuilderAliases.Address, "Address", dts.TextArea, "contact", "Contact", 2, "Street, postcode and city — one per line."),
@@ -407,8 +409,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (IContentType siteSettings, IContentType globalDefaults) =
             await EnsureWebsiteSettingsTypesAsync(siteConfiguration, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureNavigationNodeTypesAsync(
-                dts, headerVariant, footerVariant, footerColumns, nav, siteSettings, globalDefaults, [page, article], created, skipped, cancellationToken)
+                dts, headerVariant, footerVariant, footerColumns, nav, themePicker, siteSettings, globalDefaults, [page, article], created, skipped, cancellationToken)
             .ConfigureAwait(false);
+        await EnsureThemeTypesAsync(siteConfiguration, siteSettings, globalDefaults, created, skipped, cancellationToken).ConfigureAwait(false);
 
         diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);
     }
