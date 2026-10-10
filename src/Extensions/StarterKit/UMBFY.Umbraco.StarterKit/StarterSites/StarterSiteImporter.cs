@@ -144,7 +144,10 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
         if (_contentTypes.Get(SiteBuilderAliases.HomeDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.ArticleDocumentType) is null ||
-            _contentTypes.Get(SiteBuilderAliases.ContactFormBlock) is null)
+            _contentTypes.Get(SiteBuilderAliases.ContactFormBlock) is null ||
+            _contentTypes.Get(SiteBuilderAliases.SiteSettingsDocumentType) is null ||
+            _contentTypes.Get(SiteBuilderAliases.SettingsRootDocumentType) is null ||
+            _contentTypes.Get(SiteBuilderAliases.HomeDocumentType)?.PropertyTypeExists(SiteBuilderAliases.SiteSettings) != true)
         {
             ComponentSchemaInstallationResult installed = await _schemaInstaller.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
             if (!installed.Success)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1
+
+- **Starter Sites dashboard shows the real reason when a site cannot be created.** Before, any refusal showed "Check the site name and host name", which hid the actual problem (for example a domain already used by another site, an unknown theme, or a schema error).
+- **The importer repairs a missing Website Settings schema.** If the 0.13 document types or the Home → Website Settings picker are missing (for example after an interrupted upgrade), creating a site now installs them first instead of failing.
+- Dashboard texts now point to Website Settings for the theme, logo and Notification Email.
+
 ## 0.13.0
 
 SK-08.1 **Website Settings and multi-domain**: the foundation for running many websites, each with several
