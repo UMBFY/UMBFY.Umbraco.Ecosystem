@@ -144,7 +144,8 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
         if (_contentTypes.Get(SiteBuilderAliases.HomeDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.ArticleDocumentType) is null ||
-            _contentTypes.Get(SiteBuilderAliases.ContactFormBlock) is null)
+            _contentTypes.Get(SiteBuilderAliases.ContactFormBlock) is null ||
+            _contentTypes.Get(SiteBuilderAliases.MenuDocumentType) is null)
         {
             ComponentSchemaInstallationResult installed = await _schemaInstaller.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
             if (!installed.Success)
@@ -191,6 +192,27 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                     ["themeId"] = theme.Metadata.Id,
                 }));
 
+            // 3b. The kit's menus, headers and footers, under the site's settings. Created empty first so
+            //     they can refer to each other (a header picks a menu), then filled in.
+            List<(BlueprintSettingsNode Node, IContent Content)> settingsNodes = [];
+            foreach (BlueprintSettingsNode node in kit.SettingsNodes)
+            {
+                IContent child = _content.Create(
+                    node.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal),
+                    settings.Id,
+                    SettingsNodeAlias(node.Type),
+                    userId);
+                _content.Save(child, userId);
+                refs.Settings[node.Ref] = child.Key;
+                settingsNodes.Add((node, child));
+            }
+
+            foreach ((BlueprintSettingsNode node, IContent child) in settingsNodes)
+            {
+                ApplySettingsValues(node, child, schema, converter, refs);
+                _content.Save(child, userId);
+            }
+
             // 4. Values and blocks (configuration values of the Home blueprint go to its settings).
             foreach ((BlueprintPage page, IContent content) in created)
             {
@@ -203,6 +225,15 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             if (!settingsPublished.Success)
             {
                 refs.Warnings.Add($"The Website Settings were created but not published ({settingsPublished.Result}).");
+            }
+
+            foreach ((BlueprintSettingsNode node, IContent child) in settingsNodes)
+            {
+                PublishResult result = _content.Publish(child, ["*"], userId);
+                if (!result.Success)
+                {
+                    refs.Warnings.Add($"'{child.Name}' was created under the Website Settings but not published ({result.Result}).");
+                }
             }
 
             // 5. Publish parents before children.
@@ -303,6 +334,36 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         if (page.Blocks.Count > 0 && type.Properties.TryGetValue(SiteBuilderAliases.BlocksProperty, out BlueprintProperty? blocks))
         {
             content.SetValue(SiteBuilderAliases.BlocksProperty, converter.BuildGrid(blocks, page.Blocks).ToJsonString());
+        }
+    }
+
+    private static string SettingsNodeAlias(string type) => type switch
+    {
+        BlueprintSettingsNode.MenuType => SiteBuilderAliases.MenuDocumentType,
+        BlueprintSettingsNode.HeaderType => SiteBuilderAliases.HeaderDocumentType,
+        BlueprintSettingsNode.FooterType => SiteBuilderAliases.FooterDocumentType,
+        _ => throw new InvalidDataException($"Unknown settings type '{type}'."),
+    };
+
+    private static void ApplySettingsValues(BlueprintSettingsNode node, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs)
+    {
+        BlueprintContentType? type = schema.Get(content.ContentType.Alias);
+        if (type is null)
+        {
+            refs.Warnings.Add($"Document type '{content.ContentType.Alias}' is missing.");
+            return;
+        }
+
+        foreach ((string alias, JsonNode? value) in node.Values)
+        {
+            if (type.Properties.TryGetValue(alias, out BlueprintProperty? property))
+            {
+                content.SetValue(alias, converter.DocumentValue(property, value));
+            }
+            else
+            {
+                refs.Warnings.Add($"'{type.Alias}' has no property '{alias}' (value skipped).");
+            }
         }
     }
 

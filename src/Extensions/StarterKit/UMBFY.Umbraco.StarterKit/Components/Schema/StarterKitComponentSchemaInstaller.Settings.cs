@@ -35,7 +35,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
-    private async Task EnsureWebsiteSettingsTypesAsync(
+    private async Task<(IContentType SiteSettings, IContentType GlobalDefaults)> EnsureWebsiteSettingsTypesAsync(
         IContentType siteConfiguration,
         List<string> created,
         List<string> skipped,
@@ -65,5 +65,6 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureDocumentStructureAsync(siteSettings, [siteConfiguration], [], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(globalDefaults, [siteConfiguration], [], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(root, [], [siteSettings, globalDefaults], created, cancellationToken).ConfigureAwait(false);
+        return (siteSettings, globalDefaults);
     }
 }

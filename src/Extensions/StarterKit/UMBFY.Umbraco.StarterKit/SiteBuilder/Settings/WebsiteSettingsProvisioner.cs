@@ -40,6 +40,13 @@ public interface IWebsiteSettingsProvisioner
     void EnsureSettingsRootLast(int userId = WebsiteSettingsProvisioner.SystemUserId);
 
     /// <summary>
+    /// Checks the Menu, Header and Footer pickers of <paramref name="content"/>: a pick must be of the
+    /// right type and belong to the same website's settings (or to Global Defaults). Returns the message
+    /// to show the editor, or null when everything is fine.
+    /// </summary>
+    string? PickScopeProblem(IContent content);
+
+    /// <summary>
     /// Gives every pre-0.13 site its own Site Settings node (values copied from Home) and removes the
     /// moved properties from Home once every site's published version points at its settings.
     /// Idempotent and safe to run on every start.
@@ -371,6 +378,90 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
         }
         while (page * PageSize < total);
     }
+
+    private static readonly (string Property, string DocumentType, string Noun)[] ScopedPickers =
+    [
+        (SiteBuilderAliases.Menu, SiteBuilderAliases.MenuDocumentType, "menu"),
+        (SiteBuilderAliases.UtilityMenu, SiteBuilderAliases.MenuDocumentType, "menu"),
+        (SiteBuilderAliases.PageHeader, SiteBuilderAliases.HeaderDocumentType, "header"),
+        (SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType, "footer"),
+    ];
+
+    public string? PickScopeProblem(IContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        (string Property, string DocumentType, string Noun, Guid Key)[] picks = ScopedPickers
+            .Where(p => content.Properties.Contains(p.Property))
+            .Select(p => (p.Property, p.DocumentType, p.Noun, Key: ParseKey(content.GetValue<string>(p.Property))))
+            .Where(p => p.Key is not null)
+            .Select(p => (p.Property, p.DocumentType, p.Noun, p.Key!.Value))
+            .ToArray();
+        if (picks.Length == 0)
+        {
+            return null;
+        }
+
+        IContent? root = FindSettingsRoot();
+        IContent? global = root is null ? null : FindGlobalDefaults(root);
+        IContent? owner = SettingsOwner(content);
+        foreach ((_, string documentType, string noun, Guid key) in picks)
+        {
+            if (ById(key) is not { Trashed: false } picked)
+            {
+                continue; // a deleted pick renders as "not set"; nothing for the editor to fix here
+            }
+
+            if (!IsType(picked, documentType))
+            {
+                return $"\"{picked.Name}\" is not a {noun}. Choose a {noun} from Website Settings.";
+            }
+
+            int? pickedOwner = SettingsLevelId(picked.Path);
+            bool shared = global is not null && pickedOwner == global.Id;
+            bool sameSite = owner is not null && pickedOwner == owner.Id;
+            if (!shared && !sameSite && owner is not null)
+            {
+                string ownerName = pickedOwner is { } id && _content.GetById(id) is { } other ? other.Name ?? "another website" : "another website";
+                return $"The {noun} \"{picked.Name}\" belongs to the settings of \"{ownerName}\". " +
+                       $"Choose a {noun} from this website's settings ({owner.Name}) or from Global Defaults.";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The Site Settings (or Global Defaults) node whose menus, headers and footers <paramref name="content"/>
+    /// may use: the settings node itself, the settings node above a Menu/Header/Footer, or the settings of
+    /// the website a page belongs to. Null when unknown (nothing is enforced then).
+    /// </summary>
+    private IContent? SettingsOwner(IContent content)
+    {
+        string alias = content.ContentType.Alias;
+        if (alias is SiteBuilderAliases.SiteSettingsDocumentType or SiteBuilderAliases.GlobalSettingsDocumentType)
+        {
+            return content;
+        }
+
+        IContent? parent = content.ParentId > 0 ? _content.GetById(content.ParentId) : null;
+        if (alias is SiteBuilderAliases.MenuDocumentType or SiteBuilderAliases.HeaderDocumentType or SiteBuilderAliases.FooterDocumentType)
+        {
+            return parent;
+        }
+
+        // A page: the website is the top-level ancestor; its Website Settings picker names the settings.
+        IContent? home = content.Level == 1 || parent is null
+            ? content
+            : PathIds(parent.Path).Skip(1).FirstOrDefault() is int homeId and > 0 ? _content.GetById(homeId) : null;
+        return home is not null && IsType(home, SiteBuilderAliases.HomeDocumentType) ? LinkedSettings(home) : null;
+    }
+
+    /// <summary>The id of the level-2 ancestor (a Site Settings or Global Defaults node) in a path.</summary>
+    private static int? SettingsLevelId(string? path) => PathIds(path).Skip(2).Select(i => (int?)i).FirstOrDefault();
+
+    private static IEnumerable<int> PathIds(string? path) =>
+        (path ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => int.TryParse(p, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int id) ? id : 0);
 
     /// <summary>
     /// Loads a document by key. <c>IContentService.GetById(Guid)</c> moved to a base interface in

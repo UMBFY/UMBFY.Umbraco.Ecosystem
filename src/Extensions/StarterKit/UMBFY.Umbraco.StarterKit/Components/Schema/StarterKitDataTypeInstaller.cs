@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
@@ -23,7 +25,8 @@ public interface IStarterKitDataTypeInstaller
         Guid folderKey,
         List<string> created,
         List<string> skipped,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? blockLabel = null);
 
     Task<IDataType> EnsureBlockGridAsync(
         IReadOnlyList<(Guid ContentKey, Guid? SettingsKey)> blocks,
@@ -449,7 +452,8 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         Guid folderKey,
         List<string> created,
         List<string> skipped,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? blockLabel = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
@@ -465,6 +469,11 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                     created.Add("datatype-ui:" + name);
                     return repaired.Result;
                 }
+            }
+
+            if (blockLabel is not null && !HasBlockLabel(existing, blockLabel))
+            {
+                return await WithBlockLabelAsync(existing, blockLabel, created, cancellationToken).ConfigureAwait(false);
             }
 
             skipped.Add("datatype:" + name);
@@ -483,7 +492,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             ValidationLimit = new BlockListConfiguration.NumberRange { Min = 0, Max = 50 },
         };
 
-        return await CreateDataTypeAsync(
+        IDataType dataType = await CreateDataTypeAsync(
                 key,
                 name,
                 Constants.PropertyEditors.Aliases.BlockList,
@@ -494,6 +503,32 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 created,
                 cancellationToken)
             .ConfigureAwait(false);
+        return blockLabel is null
+            ? dataType
+            : await WithBlockLabelAsync(dataType, blockLabel, created, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The block label (what each entry shows in the list) is not part of Umbraco 17's typed
+    // BlockListConfiguration, so it is written into the stored JSON configuration.
+    private static JsonArray BlockNodes(IDataType dataType) =>
+        dataType.ConfigurationData.TryGetValue("blocks", out object? blocks) && blocks is not null &&
+        JsonSerializer.SerializeToNode(blocks) is JsonArray array
+            ? array
+            : [];
+
+    private static bool HasBlockLabel(IDataType dataType, string label) =>
+        BlockNodes(dataType).OfType<JsonObject>().All(b => (string?)b["label"] == label);
+
+    private async Task<IDataType> WithBlockLabelAsync(IDataType dataType, string label, List<string> created, CancellationToken cancellationToken)
+    {
+        JsonArray blocks = BlockNodes(dataType);
+        foreach (JsonObject block in blocks.OfType<JsonObject>())
+        {
+            block["label"] = label;
+        }
+
+        Dictionary<string, object> configuration = new(dataType.ConfigurationData) { ["blocks"] = blocks };
+        return await ReplaceConfigurationAsync(dataType, configuration, created, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IDataType> EnsureBlockGridAsync(

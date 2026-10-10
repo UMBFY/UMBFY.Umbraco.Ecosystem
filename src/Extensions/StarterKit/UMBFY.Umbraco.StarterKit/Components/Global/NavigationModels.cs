@@ -11,9 +11,14 @@ public sealed record ResolvedNavigationItem(
     IReadOnlyList<ResolvedNavigationItem> Children,
     string? Icon,
     bool IsActive,
-    bool IsAncestorActive)
+    bool IsAncestorActive,
+    string? Description = null,
+    bool Mega = false)
 {
-    public bool CanRender => Link.CanRender && !string.IsNullOrWhiteSpace(Label);
+    /// <summary>A link, or a label that only opens a dropdown.</summary>
+    public bool CanRender => !string.IsNullOrWhiteSpace(Label) && (Link.CanRender || Children.Any(c => c.CanRender));
+
+    public bool HasLink => Link.CanRender;
 }
 
 public sealed record ResolvedNavigation(
@@ -103,13 +108,14 @@ public sealed class NavigationResolver : INavigationResolver
         }
 
         UmbfyLink link = _links.Resolve(item.Link with { Label = item.Label });
-        if (!link.CanRender)
+        bool hasChildren = item.Children is { Count: > 0 };
+        if (!link.CanRender && !hasChildren)
         {
             diagnostics.Add("nav-unresolved:" + item.Label);
             return null;
         }
 
-        string pathKey = (link.Href ?? string.Empty) + "|" + item.Label;
+        string pathKey = (link.CanRender ? link.Href : "#" + depth) + "|" + item.Label;
         if (!seenPaths.Add(pathKey))
         {
             diagnostics.Add("nav-circular-or-duplicate:" + item.Label);
@@ -132,13 +138,21 @@ public sealed class NavigationResolver : INavigationResolver
 
         bool ancestor = children.Any(c => c.IsActive || c.IsAncestorActive);
         seenPaths.Remove(pathKey);
+        if (!link.CanRender && children.Count == 0)
+        {
+            diagnostics.Add("nav-unresolved:" + item.Label);
+            return null;
+        }
+
         return new ResolvedNavigationItem(
             item.Label.Trim(),
             link,
             children,
             string.IsNullOrWhiteSpace(item.Icon) ? null : item.Icon.Trim(),
             isActive,
-            ancestor);
+            ancestor,
+            string.IsNullOrWhiteSpace(item.Description) ? null : item.Description.Trim(),
+            item.Mega && children.Count > 0);
     }
 
     private static bool IsActive(string? href, string? currentPath)

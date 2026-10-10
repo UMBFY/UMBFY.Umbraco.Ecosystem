@@ -23,6 +23,7 @@ public sealed class HeaderComponent : IComponentDescriptor
         new("centered", "Centered Navigation", "Centered primary navigation."),
         new("split", "Split Layout", "Logo and CTA flanking navigation."),
         new("minimal", "Minimal", "Compact header."),
+        new("landing", "Landing", "Logo and buttons only, no menu (landing pages)."),
     ];
     public string DefaultVariantId => "standard";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

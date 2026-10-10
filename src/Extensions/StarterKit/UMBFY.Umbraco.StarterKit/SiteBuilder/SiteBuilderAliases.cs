@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v4";
+    public const string SchemaVersion = "starter-kit-site-builder-v5";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -21,6 +21,14 @@ public static class SiteBuilderAliases
     public const string SiteSettingsDocumentType = "umbfySiteConfig";
     public const string GlobalSettingsDocumentType = "umbfyGlobalSettings";
     public const string SiteConfigurationComposition = "umbfySiteConfiguration";
+
+    // Navigation, headers and footers (SK-08.2): reusable nodes under Site Settings / Global Defaults.
+    public const string MenuDocumentType = "umbfyMenu";
+    public const string HeaderDocumentType = "umbfyHeader";
+    public const string FooterDocumentType = "umbfyFooter";
+    public const string MenuItemElement = "umbfyMenuItem";
+    public const string MenuSubItemElement = "umbfyMenuSubItem";
+    public const string LayoutComposition = "umbfyLayoutComposition";
 
     // Layout + utility blocks
     public const string SectionBlock = "umbfySection";
@@ -80,6 +88,33 @@ public static class SiteBuilderAliases
     public const string NotFoundPage = "notFoundPage";
     public const string ContactEmail = "contactEmail";
 
+    // Header (Site Settings › Header & Menu, and Header nodes)
+    public const string Menu = "menu";
+    public const string UtilityBar = "utilityBar";
+    public const string UtilityMenu = "utilityMenu";
+    public const string TransparentHeader = "transparentHeader";
+
+    // Footer (Site Settings › Footer, and Footer nodes)
+    public const string FooterCtaHeading = "footerCtaHeading";
+    public const string FooterCtaText = "footerCtaText";
+    public const string FooterCtaButtons = "footerCtaButtons";
+    public const string LegalLinks = "legalLinks";
+    public const string ShowContact = "showContact";
+    public const string ShowSocialLinks = "showSocialLinks";
+
+    // Menu nodes and items
+    public const string MenuItems = "menuItems";
+    public const string MenuItemLabel = "label";
+    public const string MenuItemLink = "link";
+    public const string MenuItemDescription = "description";
+    public const string MenuItemIcon = "icon";
+    public const string MenuItemMega = "megaMenu";
+    public const string MenuItemChildren = "children";
+
+    // Page layout overrides (Page / Article; inherited by sub pages)
+    public const string PageHeader = "pageHeader";
+    public const string PageFooter = "pageFooter";
+
     // Contact details (Site Settings)
     public const string PublicEmail = "publicEmail";
     public const string Phone = "phone";
@@ -125,6 +160,12 @@ public static class SiteBuilderAliases
     public static readonly Guid SiteSettingsDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000031");
     public static readonly Guid GlobalSettingsDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000032");
     public static readonly Guid SiteConfigurationCompositionKey = Guid.Parse("a1000001-0008-4000-8000-000000000033");
+    public static readonly Guid MenuDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000034");
+    public static readonly Guid HeaderDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000035");
+    public static readonly Guid FooterDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000036");
+    public static readonly Guid MenuItemElementKey = Guid.Parse("a1000001-0008-4000-8000-000000000037");
+    public static readonly Guid MenuSubItemElementKey = Guid.Parse("a1000001-0008-4000-8000-000000000038");
+    public static readonly Guid LayoutCompositionKey = Guid.Parse("a1000001-0008-4000-8000-000000000039");
 
     // Content created by the package (stable so every environment has the same nodes)
     public static readonly Guid SettingsRootContentKey = Guid.Parse("a1000001-0c0c-4000-8000-000000000001");
@@ -161,6 +202,11 @@ public static class SiteBuilderAliases
     public static readonly Guid AnalyticsProviderDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000b");
     public static readonly Guid SiteSettingsPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000c");
     public static readonly Guid ToggleOnDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000d");
+    public static readonly Guid MenuPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000e");
+    public static readonly Guid HeaderPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000f");
+    public static readonly Guid FooterPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000010");
+    public static readonly Guid MenuItemsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000011");
+    public static readonly Guid MenuSubItemsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000012");
 
     /// <summary>
     /// Properties that belong to a site's configuration. They live on Site Settings / Global Defaults
@@ -171,10 +217,19 @@ public static class SiteBuilderAliases
         SiteName, Logo, LogoAlt, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
-        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons,
+        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader,
         FooterVariant, FooterColumns, SocialLinks, Copyright,
+        FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
     ];
+
+    /// <summary>Properties of a Header node (the same aliases as the site's default header).</summary>
+    public static IReadOnlyList<string> HeaderProperties { get; } =
+        [HeaderVariant, StickyHeader, TransparentHeader, Menu, HeaderButtons, UtilityBar, UtilityMenu];
+
+    /// <summary>Properties of a Footer node (the same aliases as the site's default footer).</summary>
+    public static IReadOnlyList<string> FooterProperties { get; } =
+        [FooterVariant, FooterCtaHeading, FooterCtaText, FooterCtaButtons, FooterColumns, LegalLinks, ShowContact, ShowSocialLinks, Copyright];
 
     /// <summary>The configuration properties that existed on Home before 0.13 (moved by the upgrade).</summary>
     public static IReadOnlyList<string> LegacyHomeProperties { get; } =

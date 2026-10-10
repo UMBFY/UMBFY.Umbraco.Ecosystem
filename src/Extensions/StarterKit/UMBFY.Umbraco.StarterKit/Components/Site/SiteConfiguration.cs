@@ -116,7 +116,9 @@ public sealed record NavigationItem(
     IReadOnlyList<NavigationItem>? Children = null,
     string? Icon = null,
     bool Visible = true,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? Description = null,
+    bool Mega = false);
 
 public sealed record SocialLinkItem(
     string PlatformId,

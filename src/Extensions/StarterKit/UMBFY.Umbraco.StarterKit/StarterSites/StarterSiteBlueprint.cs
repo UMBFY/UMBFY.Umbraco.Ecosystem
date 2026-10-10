@@ -20,10 +20,25 @@ public sealed record StarterSiteBlueprint(
     string? Preview,
     IReadOnlyList<string> Features,
     IReadOnlyList<BlueprintMedia> Media,
-    BlueprintPage Home)
+    BlueprintPage Home,
+    IReadOnlyList<BlueprintSettingsNode>? Settings = null)
 {
     /// <summary>All pages (home first, depth-first).</summary>
     public IEnumerable<BlueprintPage> AllPages() => Home.SelfAndDescendants();
+
+    /// <summary>Menus, headers and footers created under the new site's Website Settings.</summary>
+    public IReadOnlyList<BlueprintSettingsNode> SettingsNodes => Settings ?? [];
+}
+
+/// <summary>
+/// A Menu, Header or Footer created under the site's settings (<c>"settings": [...]</c> in a kit).
+/// Pages and the Home settings refer to it with <c>"$settings:ref"</c>.
+/// </summary>
+public sealed record BlueprintSettingsNode(string Ref, string Name, string Type, JsonObject Values)
+{
+    public const string MenuType = "menu";
+    public const string HeaderType = "header";
+    public const string FooterType = "footer";
 }
 
 /// <summary>A media item generated from an SVG template (coloured with the chosen theme).</summary>
@@ -175,7 +190,39 @@ public static class BlueprintParser
             (string?)json["preview"],
             (json["features"] as JsonArray ?? []).Select(f => f?.ToString() ?? string.Empty).Where(f => f.Length > 0).ToArray(),
             media,
-            ParsePage(home, shared, BlueprintPage.HomeType));
+            ParsePage(home, shared, BlueprintPage.HomeType),
+            ParseSettings(json["settings"] as JsonArray, shared));
+    }
+
+    private static List<BlueprintSettingsNode> ParseSettings(JsonArray? nodes, JsonObject? shared)
+    {
+        List<BlueprintSettingsNode> result = [];
+        foreach (JsonObject source in (nodes ?? []).OfType<JsonObject>())
+        {
+            JsonObject node = source;
+            if ((string?)node["use"] is { Length: > 0 } use)
+            {
+                JsonObject template = shared?[use] as JsonObject
+                    ?? throw new InvalidDataException($"Shared settings '{use}' does not exist.");
+                node = (JsonObject)template.DeepClone();
+                foreach ((string key, JsonNode? value) in source)
+                {
+                    if (key != "use")
+                    {
+                        node[key] = value?.DeepClone();
+                    }
+                }
+            }
+
+            string name = Required(node, "name");
+            result.Add(new BlueprintSettingsNode(
+                (string?)node["ref"] ?? Slug(name),
+                name,
+                Required(node, "type"),
+                (JsonObject)(node["values"]?.DeepClone() ?? new JsonObject())));
+        }
+
+        return result;
     }
 
     private static BlueprintPage ParsePage(JsonObject node, JsonObject? shared, string? forcedType = null)
@@ -213,7 +260,7 @@ public static class BlueprintParser
             children);
     }
 
-    /// <summary>Static checks: unique refs, known page types and every $page / $media reference resolves.</summary>
+    /// <summary>Static checks: unique refs, known page and settings types, and every $page / $media / $settings reference resolves.</summary>
     public static BlueprintValidationResult Validate(StarterSiteBlueprint blueprint, Func<string, bool>? templateExists = null)
     {
         List<string> errors = [];
@@ -245,25 +292,46 @@ public static class BlueprintParser
             }
         }
 
-        foreach (BlueprintPage page in blueprint.AllPages())
+        Dictionary<string, string> settings = new(StringComparer.Ordinal);
+        foreach (BlueprintSettingsNode node in blueprint.SettingsNodes)
         {
-            foreach (string token in Tokens(page.Values).Concat(Tokens(page.Blocks)))
+            if (!settings.TryAdd(node.Ref, node.Type))
+            {
+                errors.Add($"Duplicate settings ref '{node.Ref}'.");
+            }
+
+            if (node.Type is not (BlueprintSettingsNode.MenuType or BlueprintSettingsNode.HeaderType or BlueprintSettingsNode.FooterType))
+            {
+                errors.Add($"Settings '{node.Ref}' has unknown type '{node.Type}' (use menu, header or footer).");
+            }
+        }
+
+        IEnumerable<(string Owner, JsonNode Json)> sources = blueprint.AllPages()
+            .SelectMany(p => new[] { ($"Page '{p.Ref}'", (JsonNode)p.Values), ($"Page '{p.Ref}'", p.Blocks) })
+            .Concat(blueprint.SettingsNodes.Select(n => ($"Settings '{n.Ref}'", (JsonNode)n.Values)));
+        foreach ((string owner, JsonNode json) in sources)
+        {
+            foreach (string token in Tokens(json))
             {
                 if (token.StartsWith(BlueprintTokens.Page, StringComparison.Ordinal) && !pages.Contains(token[BlueprintTokens.Page.Length..]))
                 {
-                    errors.Add($"Page '{page.Ref}' links to unknown page '{token}'.");
+                    errors.Add($"{owner} links to unknown page '{token}'.");
                 }
                 else if (token.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal) && !media.Contains(token[BlueprintTokens.Media.Length..]))
                 {
-                    errors.Add($"Page '{page.Ref}' uses unknown media '{token}'.");
+                    errors.Add($"{owner} uses unknown media '{token}'.");
+                }
+                else if (token.StartsWith(BlueprintTokens.Settings, StringComparison.Ordinal) && !settings.ContainsKey(token[BlueprintTokens.Settings.Length..]))
+                {
+                    errors.Add($"{owner} uses unknown settings '{token}'.");
                 }
             }
 
-            foreach (string pageRef in LinkPageRefs(page.Values).Concat(LinkPageRefs(page.Blocks)))
+            foreach (string pageRef in LinkPageRefs(json))
             {
                 if (!pages.Contains(pageRef))
                 {
-                    errors.Add($"Page '{page.Ref}' links to unknown page '{pageRef}'.");
+                    errors.Add($"{owner} links to unknown page '{pageRef}'.");
                 }
             }
         }
@@ -348,6 +416,9 @@ public static class BlueprintTokens
 
     /// <summary><c>$media:hero</c> — a generated media item.</summary>
     public const string Media = "$media:";
+
+    /// <summary><c>$settings:mainMenu</c> — a Menu, Header or Footer from the kit's <c>settings</c>.</summary>
+    public const string Settings = "$settings:";
 
     /// <summary><c>$date:-14</c> — today plus/minus N days (keeps blog dates fresh).</summary>
     public const string Date = "$date:";

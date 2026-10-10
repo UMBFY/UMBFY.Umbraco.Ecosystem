@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.14.0
+
+SK-08.2 **Menus, headers and footers**. Websites can keep several menus, headers and footers, and any page
+can switch to another header or footer. See `docs/packages/StarterKit/MENUS-HEADERS-FOOTERS.md`.
+
+- **Menu nodes** under Website Settings (site or Global Defaults):
+  - Entries can have a link or none (the entry then only opens its dropdown).
+  - **Dropdown Links** can have a description and icon.
+  - A **Show as Mega Menu** switch shows the links as a full-width panel in columns.
+  - Pick the menu in **Header & Menu › Menu**. Without one, the simple links or the automatic page menu are used as before.
+- **Header and Footer nodes**, and a **Layout** tab on pages and articles to use another header or footer on a page and the pages below it.
+- **Header:**
+  - New **Landing** style: logo and buttons, no menu.
+  - **Transparent Header** over an opening Hero. It turns solid on scroll and uses light text over image Heroes.
+  - **Utility Bar**: phone, email and a utility menu above the header.
+- **Footer:** **Call to Action** band, **Legal Links** next to the copyright, and switches for contact details and social links.
+- **Accessible dropdowns:**
+  - Disclosure buttons with `aria-expanded`.
+  - Keyboard: Escape closes and returns focus. Focus leaving a dropdown closes it.
+  - Touch, and hover with a grace period. Clicking outside closes a dropdown.
+  - The mobile drawer uses an accordion, opens on the current page's branch and keeps focus inside.
+  - Without JavaScript, dropdowns still open on hover and focus.
+- **Safety:** picks are checked on save. A menu, header or footer must be the right type and belong to the same website or to Global Defaults. The message names the website it belongs to.
+- **Starter sites:**
+  - Every kit creates a **Landing page header**, a **Minimal footer** and **Legal Links**.
+  - The SaaS kit gets a **Main menu** with a Product mega menu.
+  - Blueprints accept a `settings` list (menus, headers, footers) and `$settings:<ref>` references. Validation covers both.
+- **Backoffice:** menu entries show their own label in the list.
+- **Upgrade (automatic):**
+  - Schema moves to site-builder v5. Nothing is moved.
+  - Markup changes: dropdown parents get a toggle button, and the copyright moves into a `.umbfy-footer__bottom` row.
+  - Verified on seven 0.13 sites: sitemaps and robots.txt identical, pages differ only by those two changes.
+  - Also verified upgrading from 0.12 straight to 0.14.
+
 ## 0.13.0
 
 SK-08.1 **Website Settings and multi-domain**: the foundation for running many websites, each with several

@@ -44,6 +44,9 @@ public sealed class BlueprintReferences
 
     public Dictionary<string, Guid> Media { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Menus, headers and footers created under the site's settings.</summary>
+    public Dictionary<string, Guid> Settings { get; } = new(StringComparer.Ordinal);
+
     public List<string> Warnings { get; } = [];
 }
 
@@ -57,6 +60,7 @@ public sealed class BlueprintValueConverter
     public const string MediaPicker = "Umbraco.MediaPicker3";
     public const string MultiUrlPicker = "Umbraco.MultiUrlPicker";
     public const string ContentPicker = "Umbraco.ContentPicker";
+    public const string MultiNodeTreePicker = "Umbraco.MultiNodeTreePicker";
     public const string Dropdown = "Umbraco.DropDown.Flexible";
     public const string Boolean = "Umbraco.TrueFalse";
     public const string Integer = "Umbraco.Integer";
@@ -68,6 +72,8 @@ public sealed class BlueprintValueConverter
 
     private const string ButtonElement = "umbfyButton";
     private const string SocialLinkElement = "umbfySocialLink";
+    private const string MenuItemElement = "umbfyMenuItem";
+    private const string MenuSubItemElement = "umbfyMenuSubItem";
 
     /// <summary>Short block names usable in blueprints instead of element aliases.</summary>
     public static readonly IReadOnlyDictionary<string, string> BlockTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -148,6 +154,8 @@ public sealed class BlueprintValueConverter
             MediaPicker => MediaItems(value),
             MultiUrlPicker => Links(value),
             ContentPicker => PageUdi(Text(value)),
+            // Stored format: comma-separated document UDIs.
+            MultiNodeTreePicker => Nodes(value),
             // Stored format (what the backoffice saves after FromEditor): a JSON string holding the array.
             Dropdown => JsonValue.Create((value is JsonArray array ? (JsonArray)array.DeepClone() : new JsonArray(Text(value))).ToJsonString()),
             Boolean => value is JsonValue b && b.TryGetValue(out bool flag) ? flag : string.Equals(Text(value), "true", StringComparison.OrdinalIgnoreCase),
@@ -339,6 +347,22 @@ public sealed class BlueprintValueConverter
                 };
             }
 
+            // { "label": "Services", "page": "services", "children": [ ... ] }; no page or url = a heading
+            // that only opens its submenu.
+            case MenuItemElement or MenuSubItemElement when node["link"] is null:
+            {
+                JsonObject expanded = new();
+                CopyIfPresent(node, expanded, "label", "description", "icon", "megaMenu", "children");
+                if (node["page"] is not null || node["url"] is not null)
+                {
+                    JsonObject link = new() { ["label"] = node["label"]?.DeepClone() };
+                    CopyIfPresent(node, link, "page", "url", "newTab");
+                    expanded["link"] = link;
+                }
+
+                return expanded;
+            }
+
             default:
                 return node;
         }
@@ -480,6 +504,34 @@ public sealed class BlueprintValueConverter
 
         _refs.Warnings.Add($"Unknown page '{reference}'.");
         return null;
+    }
+
+    /// <summary><c>"$settings:mainMenu"</c>, <c>"$page:about"</c> or an array of them.</summary>
+    private JsonNode? Nodes(JsonNode value)
+    {
+        List<string> udis = [];
+        IEnumerable<string> references = value is JsonArray array ? array.Select(Text) : [Text(value)];
+        foreach (string reference in references.Where(r => r.Length > 0))
+        {
+            if (reference.StartsWith(BlueprintTokens.Settings, StringComparison.Ordinal))
+            {
+                string key = reference[BlueprintTokens.Settings.Length..];
+                if (_refs.Settings.TryGetValue(key, out Guid node))
+                {
+                    udis.Add("umb://document/" + node.ToString("N"));
+                }
+                else
+                {
+                    _refs.Warnings.Add($"Unknown settings '{reference}'.");
+                }
+            }
+            else if (PageUdi(reference) is JsonValue page && page.TryGetValue(out string? udi))
+            {
+                udis.Add(udi);
+            }
+        }
+
+        return udis.Count == 0 ? null : JsonValue.Create(string.Join(',', udis));
     }
 
     private static JsonObject StyleValue(JsonObject value)

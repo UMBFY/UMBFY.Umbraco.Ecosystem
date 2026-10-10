@@ -159,19 +159,6 @@
               "page": "transformation"
             }
           ]
-        },
-        {
-          "title": "Legal",
-          "links": [
-            {
-              "label": "Privacy policy",
-              "page": "privacy"
-            },
-            {
-              "label": "Terms of use",
-              "page": "terms"
-            }
-          ]
         }
       ],
       "socialLinks": [
@@ -184,7 +171,17 @@
       "cookiePolicyLink": {
         "label": "Cookie policy",
         "page": "privacy"
-      }
+      },
+      "legalLinks": [
+        {
+          "label": "Privacy policy",
+          "page": "privacy"
+        },
+        {
+          "label": "Terms of use",
+          "page": "terms"
+        }
+      ]
     },
     "blocks": [
       {
@@ -1178,5 +1175,43 @@
         "use": "not-found"
       }
     ]
-  }
+  },
+  "settings": [
+    {
+      "ref": "landing-header",
+      "type": "header",
+      "name": "Landing page header",
+      "values": {
+        "headerVariant": "landing",
+        "stickyHeader": true,
+        "headerButtons": [
+          {
+            "label": "Arrange a consultation",
+            "style": "primary",
+            "page": "contact"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "minimal-footer",
+      "type": "footer",
+      "name": "Minimal footer",
+      "values": {
+        "footerVariant": "compact",
+        "showContact": false,
+        "showSocialLinks": false,
+        "legalLinks": [
+          {
+            "label": "Privacy policy",
+            "page": "privacy"
+          },
+          {
+            "label": "Terms of use",
+            "page": "terms"
+          }
+        ]
+      }
+    }
+  ]
 }

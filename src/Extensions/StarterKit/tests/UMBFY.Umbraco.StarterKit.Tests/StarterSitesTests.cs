@@ -86,21 +86,19 @@ public sealed class StarterSitesTests
         HashSet<string> page =
         [
             SiteBuilderAliases.MetaTitle, SiteBuilderAliases.MetaDescription, SiteBuilderAliases.SocialImage, SiteBuilderAliases.NoIndex,
-            SiteBuilderAliases.NavigationTitle, SiteBuilderAliases.HideFromNavigation,
+            SiteBuilderAliases.NavigationTitle, SiteBuilderAliases.HideFromNavigation, SiteBuilderAliases.PageHeader, SiteBuilderAliases.PageFooter,
         ];
         HashSet<string> article =
         [
             .. page, SiteBuilderAliases.ArticleDate, SiteBuilderAliases.ArticleAuthor, SiteBuilderAliases.ArticleExcerpt,
             SiteBuilderAliases.ArticleImage, SiteBuilderAliases.ArticleBody,
         ];
+
+        // Home's configuration values are written to the site's Website Settings by the importer.
         HashSet<string> home =
         [
             SiteBuilderAliases.MetaTitle, SiteBuilderAliases.MetaDescription, SiteBuilderAliases.SocialImage, SiteBuilderAliases.NoIndex,
-            SiteBuilderAliases.SiteName, SiteBuilderAliases.Logo, SiteBuilderAliases.LogoAlt, SiteBuilderAliases.ShowBreadcrumbs,
-            SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail, SiteBuilderAliases.CookieBanner, SiteBuilderAliases.CookieBannerText, SiteBuilderAliases.CookiePolicyLink,
-            SiteBuilderAliases.AnalyticsProvider, SiteBuilderAliases.AnalyticsId, SiteBuilderAliases.AnalyticsHost, SiteBuilderAliases.HeaderVariant, SiteBuilderAliases.StickyHeader,
-            SiteBuilderAliases.MainNavigation, SiteBuilderAliases.HeaderButtons, SiteBuilderAliases.FooterVariant, SiteBuilderAliases.FooterColumns,
-            SiteBuilderAliases.SocialLinks, SiteBuilderAliases.Copyright,
+            .. SiteBuilderAliases.SiteConfigurationProperties,
         ];
 
         foreach (BlueprintPage p in Catalog.Find(id)!.AllPages())
@@ -116,6 +114,56 @@ public sealed class StarterSitesTests
                 Assert.True(allowed.Contains(alias), $"{p.Ref}: '{alias}' is not a {p.Type} property");
             }
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(KitIds))]
+    public void Kit_SettingsNodesUseOnlyTheirOwnProperties(string id)
+    {
+        foreach (BlueprintSettingsNode node in Catalog.Find(id)!.SettingsNodes)
+        {
+            IReadOnlyList<string> allowed = node.Type switch
+            {
+                BlueprintSettingsNode.HeaderType => SiteBuilderAliases.HeaderProperties,
+                BlueprintSettingsNode.FooterType => SiteBuilderAliases.FooterProperties,
+                _ => [SiteBuilderAliases.MenuItems],
+            };
+            foreach (string alias in node.Values.Select(v => v.Key))
+            {
+                Assert.True(allowed.Contains(alias), $"{node.Ref}: '{alias}' is not a {node.Type} property");
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(KitIds))]
+    public void Kit_ShipsLandingHeaderAndMinimalFooter(string id)
+    {
+        StarterSiteBlueprint kit = Catalog.Find(id)!;
+        Assert.Contains(kit.SettingsNodes, n => n.Type == BlueprintSettingsNode.HeaderType && (string?)n.Values[SiteBuilderAliases.HeaderVariant] == "landing");
+        Assert.Contains(kit.SettingsNodes, n => n.Type == BlueprintSettingsNode.FooterType);
+        Assert.NotNull(kit.Home.Values[SiteBuilderAliases.LegalLinks]);
+    }
+
+    [Fact]
+    public void Validate_ReportsUnknownSettingsReferencesAndTypes()
+    {
+        JsonObject kit = new()
+        {
+            ["id"] = "t",
+            ["name"] = "T",
+            ["home"] = new JsonObject { ["name"] = "Home", ["values"] = new JsonObject { ["menu"] = "$settings:missing" } },
+            ["settings"] = new JsonArray(
+                new JsonObject { ["ref"] = "a", ["type"] = "menu", ["name"] = "A" },
+                new JsonObject { ["ref"] = "a", ["type"] = "sidebar", ["name"] = "B", ["values"] = new JsonObject { ["x"] = new JsonObject { ["page"] = "nope" } } }),
+        };
+
+        BlueprintValidationResult result = BlueprintParser.Validate(BlueprintParser.Parse(kit));
+
+        Assert.Contains(result.Errors, e => e.Contains("Duplicate settings ref 'a'", StringComparison.Ordinal));
+        Assert.Contains(result.Errors, e => e.Contains("unknown type 'sidebar'", StringComparison.Ordinal));
+        Assert.Contains(result.Errors, e => e.Contains("unknown settings '$settings:missing'", StringComparison.Ordinal));
+        Assert.Contains(result.Errors, e => e.Contains("Settings 'a' links to unknown page 'nope'", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -164,6 +212,8 @@ public sealed class StarterSitesTests
     private static readonly Guid ColumnsKey = Guid.NewGuid();
     private static readonly Guid ButtonKey = Guid.NewGuid();
     private static readonly Guid LeftArea = Guid.NewGuid();
+    private static readonly Guid MenuItemKey = Guid.NewGuid();
+    private static readonly Guid MenuSubItemKey = Guid.NewGuid();
 
     private sealed class FakeSchema : IBlueprintSchema
     {
@@ -179,6 +229,14 @@ public sealed class StarterSitesTests
                 new(HeroSettingsKey, "umbfyHeroSettings", Props(P("variant", BlueprintValueConverter.Dropdown), P("background", BlueprintValueConverter.PlainJson))),
                 new(ColumnsKey, "umbfyTwoColumns", Props()),
                 new(ButtonKey, "umbfyButton", Props(P("link", BlueprintValueConverter.MultiUrlPicker), P("styleVariant", BlueprintValueConverter.PlainJson), P("iconKey", "Umbraco.Plain.String"))),
+                new(MenuSubItemKey, "umbfyMenuSubItem", Props(
+                    P("label", "Umbraco.TextBox"), P("link", BlueprintValueConverter.MultiUrlPicker), P("description", "Umbraco.TextBox"), P("icon", "Umbraco.Plain.String"))),
+                new(MenuItemKey, "umbfyMenuItem", Props(
+                    P("label", "Umbraco.TextBox"), P("link", BlueprintValueConverter.MultiUrlPicker), P("megaMenu", BlueprintValueConverter.Boolean),
+                    new BlueprintProperty("children", BlueprintValueConverter.BlockList, [MenuSubItemKey], new Dictionary<Guid, BlueprintGridBlock>()))),
+                new(Guid.NewGuid(), "umbfyMenu", Props(
+                    new BlueprintProperty("menuItems", BlueprintValueConverter.BlockList, [MenuItemKey], new Dictionary<Guid, BlueprintGridBlock>()),
+                    P("menu", BlueprintValueConverter.MultiNodeTreePicker))),
                 new(Guid.NewGuid(), "umbfyArticle", Props(
                     P("publishDate", BlueprintValueConverter.DateTimeEditor), P("bodyText", BlueprintValueConverter.RichText), P("related", BlueprintValueConverter.ContentPicker))),
             ];
@@ -261,6 +319,45 @@ public sealed class StarterSitesTests
         JsonObject settings = (JsonObject)grid["settingsData"]![0]!;
         Assert.Equal("[\"split-left\"]", (string?)Value(settings, "variant"));
         Assert.NotNull(Value(settings, "background")!["schemaVersion"]);
+    }
+
+    [Fact]
+    public void Converter_ExpandsMenuItemsAndResolvesSettingsReferences()
+    {
+        (BlueprintValueConverter converter, BlueprintReferences refs) = Converter();
+        refs.Settings["main-menu"] = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        BlueprintContentType menu = new FakeSchema().Get("umbfyMenu")!;
+
+        Assert.Equal("umb://document/33333333333333333333333333333333", converter.DocumentValue(menu.Properties["menu"], "$settings:main-menu"));
+        Assert.Equal(
+            "umb://document/33333333333333333333333333333333,umb://document/11111111111111111111111111111111",
+            converter.DocumentValue(menu.Properties["menu"], JsonNode.Parse("""["$settings:main-menu", "$page:contact"]""")));
+        Assert.Null(converter.DocumentValue(menu.Properties["menu"], "$settings:nope"));
+        Assert.Contains(refs.Warnings, w => w.Contains("$settings:nope", StringComparison.Ordinal));
+        refs.Warnings.Clear();
+
+        string stored = (string)converter.DocumentValue(menu.Properties["menuItems"], JsonNode.Parse("""
+            [
+              { "label": "Product", "megaMenu": true, "children": [ { "label": "Talk to us", "page": "contact", "description": "Sales", "icon": "mail" } ] },
+              { "label": "Docs", "url": "https://example.com/docs" }
+            ]
+            """))!;
+        Assert.Empty(refs.Warnings);
+
+        JsonNode? Value(JsonNode element, string alias) =>
+            ((JsonArray)element["values"]!).OfType<JsonObject>().FirstOrDefault(v => (string?)v["alias"] == alias)?["value"];
+
+        JsonArray items = (JsonArray)JsonNode.Parse(stored)!["contentData"]!;
+        Assert.Equal(2, items.Count);
+        Assert.Equal("Product", (string?)Value(items[0]!, "label"));
+        Assert.Null(Value(items[0]!, "link")); // a heading that only opens its submenu
+        Assert.True((bool?)Value(items[0]!, "megaMenu"));
+
+        JsonObject child = (JsonObject)Value(items[0]!, "children")!["contentData"]![0]!;
+        Assert.Equal("Sales", (string?)Value(child, "description"));
+        Assert.Equal("mail", (string?)Value(child, "icon"));
+        Assert.Equal("11111111-1111-1111-1111-111111111111", (string?)Value(child, "link")![0]!["unique"]);
+        Assert.Equal("https://example.com/docs", (string?)Value(items[1]!, "link")![0]!["url"]);
     }
 
     [Fact]

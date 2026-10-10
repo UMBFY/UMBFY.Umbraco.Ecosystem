@@ -120,6 +120,7 @@
     "name": "Home",
     "values": {
       "logo": "$media:logo",
+      "menu": "$settings:main-menu",
       "showBreadcrumbs": false,
       "stickyHeader": true,
       "notFoundPage": "$page:not-found",
@@ -168,19 +169,6 @@
               "page": "contact"
             }
           ]
-        },
-        {
-          "title": "Legal",
-          "links": [
-            {
-              "label": "Privacy policy",
-              "page": "privacy"
-            },
-            {
-              "label": "Terms of use",
-              "page": "terms"
-            }
-          ]
         }
       ],
       "socialLinks": [
@@ -205,7 +193,17 @@
       "cookiePolicyLink": {
         "label": "Cookie policy",
         "page": "privacy"
-      }
+      },
+      "legalLinks": [
+        {
+          "label": "Privacy policy",
+          "page": "privacy"
+        },
+        {
+          "label": "Terms of use",
+          "page": "terms"
+        }
+      ]
     },
     "blocks": [
       {
@@ -1147,5 +1145,101 @@
         "use": "not-found"
       }
     ]
-  }
+  },
+  "settings": [
+    {
+      "ref": "main-menu",
+      "type": "menu",
+      "name": "Main menu",
+      "values": {
+        "menuItems": [
+          {
+            "label": "Product",
+            "megaMenu": true,
+            "children": [
+              {
+                "label": "Features",
+                "page": "features",
+                "description": "Automations, dashboards and real-time collaboration.",
+                "icon": "zap"
+              },
+              {
+                "label": "Pricing",
+                "page": "pricing",
+                "description": "Simple plans for teams of every size.",
+                "icon": "dollar"
+              },
+              {
+                "label": "Customers",
+                "page": "customers",
+                "description": "How 4,000+ teams work faster with {{siteName}}.",
+                "icon": "users"
+              }
+            ]
+          },
+          {
+            "label": "Customers",
+            "page": "customers"
+          },
+          {
+            "label": "Pricing",
+            "page": "pricing"
+          },
+          {
+            "label": "Resources",
+            "children": [
+              {
+                "label": "Blog",
+                "page": "blog",
+                "description": "Product news, guides and ideas.",
+                "icon": "file"
+              },
+              {
+                "label": "Contact sales",
+                "page": "contact",
+                "description": "Plans, demos and security reviews.",
+                "icon": "message"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "ref": "landing-header",
+      "type": "header",
+      "name": "Landing page header",
+      "values": {
+        "headerVariant": "landing",
+        "stickyHeader": true,
+        "headerButtons": [
+          {
+            "label": "Start free trial",
+            "style": "primary",
+            "page": "pricing"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "minimal-footer",
+      "type": "footer",
+      "name": "Minimal footer",
+      "values": {
+        "footerVariant": "compact",
+        "showContact": false,
+        "showSocialLinks": false,
+        "legalLinks": [
+          {
+            "label": "Privacy policy",
+            "page": "privacy"
+          },
+          {
+            "label": "Terms of use",
+            "page": "terms"
+          }
+        ]
+      }
+    }
+  ]
 }

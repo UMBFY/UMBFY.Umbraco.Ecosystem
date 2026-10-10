@@ -28,6 +28,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "image-top": { name: "Image top", description: "" },
   "inline": { name: "Inline", description: "" },
   "inline-row": { name: "Inline Row", description: "Single row." },
+  "landing": { name: "Landing", description: "Logo and buttons only, no menu (landing pages)." },
   "masonry": { name: "Masonry-like", description: "Varied heights." },
   "mega": { name: "Mega-menu ready", description: "Contract for future mega-menu content." },
   "minimal": { name: "Minimal", description: "" },

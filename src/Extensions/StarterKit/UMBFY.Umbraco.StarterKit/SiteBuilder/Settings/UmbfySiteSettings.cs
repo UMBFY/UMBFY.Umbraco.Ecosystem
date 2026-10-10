@@ -30,6 +30,18 @@ public sealed class UmbfySettingsChain
         _sources = new IPublishedElement?[] { siteSettings, home, globalDefaults }.OfType<IPublishedElement>().ToArray();
     }
 
+    private UmbfySettingsChain(IPublishedContent home, IPublishedElement[] sources)
+    {
+        Home = home;
+        _sources = sources;
+    }
+
+    /// <summary>
+    /// Values of one node only (a Header or Footer chosen for a page): what it leaves empty stays empty,
+    /// it does not fall back to the site's own header or footer.
+    /// </summary>
+    public static UmbfySettingsChain Single(IPublishedContent home, IPublishedElement node) => new(home, [node]);
+
     public IPublishedContent Home { get; }
 
     public IPublishedContent? SiteSettings { get; }

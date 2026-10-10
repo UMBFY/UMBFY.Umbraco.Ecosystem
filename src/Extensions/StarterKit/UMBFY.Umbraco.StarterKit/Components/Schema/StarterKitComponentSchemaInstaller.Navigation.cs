@@ -1,0 +1,183 @@
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Schema;
+
+/// <summary>Data types shared by the site's default header/footer and the Header/Footer nodes.</summary>
+internal sealed record NavigationDataTypes(
+    IDataType MenuPicker,
+    IDataType HeaderPicker,
+    IDataType FooterPicker,
+    IDataType MenuItems,
+    IDataType ButtonGroup,
+    IDataType ToggleOn);
+
+/// <summary>
+/// Navigation, headers and footers (SK-08.2): reusable Menu, Header and Footer nodes that live under a
+/// site's Site Settings (or Global Defaults, to share them), and per-page/section overrides.
+/// </summary>
+public sealed partial class StarterKitComponentSchemaInstaller
+{
+    private async Task<NavigationDataTypes> EnsureNavigationDataTypesAsync(
+        StarterKitDataTypeSet dts,
+        IDataType buttonGroup,
+        IDataType iconPicker,
+        IDataType toggleOn,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        await EnsureElementAsync(
+                SiteBuilderAliases.MenuSubItemElementKey, SiteBuilderAliases.MenuSubItemElement, "UMBFY Menu Link",
+                "A link inside a dropdown or mega menu.", "icon-link", SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop(SiteBuilderAliases.MenuItemLabel, "Label", dts.TextBox, "content", "Content", 0, "Text shown in the menu."),
+                    Prop(SiteBuilderAliases.MenuItemLink, "Link", dts.SingleLink, "content", "Content", 1, "A page, a file or another website."),
+                    Prop(SiteBuilderAliases.MenuItemDescription, "Description", dts.TextBox, "content", "Content", 2, "Optional short line under the label (mega menus)."),
+                    Prop(SiteBuilderAliases.MenuItemIcon, "Icon", iconPicker, "content", "Content", 3, "Optional icon (mega menus)."),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        IDataType subItems = await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.MenuSubItemsDataTypeKey, "UMBFY - Menu Links", SiteBuilderAliases.MenuSubItemElementKey,
+                SchemaFolderCatalog.DtLinksButtonsKey, created, skipped, cancellationToken, MenuEntryLabel)
+            .ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                SiteBuilderAliases.MenuItemElementKey, SiteBuilderAliases.MenuItemElement, "UMBFY Menu Item",
+                "A menu entry, optionally with a dropdown or mega menu.", "icon-navigation-horizontal", SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop(SiteBuilderAliases.MenuItemLabel, "Label", dts.TextBox, "content", "Content", 0, "Text shown in the menu."),
+                    Prop(SiteBuilderAliases.MenuItemLink, "Link", dts.SingleLink, "content", "Content", 1, "Where the entry goes. Can be left empty when it only opens a dropdown."),
+                    Prop(SiteBuilderAliases.MenuItemChildren, "Dropdown Links", subItems, "content", "Content", 2, "Links shown in a dropdown under this entry."),
+                    Prop(SiteBuilderAliases.MenuItemMega, "Show as Mega Menu", dts.TrueFalse, "content", "Content", 3, "A wide panel with descriptions and icons instead of a simple dropdown."),
+                    Prop(SiteBuilderAliases.MenuItemDescription, "Description", dts.TextBox, "content", "Content", 4, "Optional short line shown in mega menus."),
+                    Prop(SiteBuilderAliases.MenuItemIcon, "Icon", iconPicker, "content", "Content", 5, "Optional icon."),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        IDataType menuItems = await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.MenuItemsDataTypeKey, "UMBFY - Menu Items", SiteBuilderAliases.MenuItemElementKey,
+                SchemaFolderCatalog.DtLinksButtonsKey, created, skipped, cancellationToken, MenuEntryLabel)
+            .ConfigureAwait(false);
+
+        return new NavigationDataTypes(
+            await SettingsNodePickerAsync(SiteBuilderAliases.MenuPickerDataTypeKey, "UMBFY - Menu Picker", SiteBuilderAliases.MenuDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
+            await SettingsNodePickerAsync(SiteBuilderAliases.HeaderPickerDataTypeKey, "UMBFY - Header Picker", SiteBuilderAliases.HeaderDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
+            await SettingsNodePickerAsync(SiteBuilderAliases.FooterPickerDataTypeKey, "UMBFY - Footer Picker", SiteBuilderAliases.FooterDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
+            menuItems,
+            buttonGroup,
+            toggleOn);
+    }
+
+    /// <summary>Header properties shared by Site Settings (default header) and Header nodes.</summary>
+    /// <summary>Block label (Umbraco Flavored Markdown): each entry shows its own text instead of the element name.</summary>
+    private const string MenuEntryLabel = "{umbValue: label}";
+
+    private static SchemaPropertyDefinition[] HeaderDefinitions(StarterKitDataTypeSet dts, IDataType headerVariant, NavigationDataTypes nav, string group, string groupName, int offset) =>
+    [
+        Prop(SiteBuilderAliases.HeaderVariant, "Header Style", headerVariant, group, groupName, offset, "Layout of the logo, menu and buttons. \"Landing\" shows only the logo and buttons."),
+        Prop(SiteBuilderAliases.StickyHeader, "Sticky Header", nav.ToggleOn, group, groupName, offset + 1, "Keep the header visible while scrolling."),
+        Prop(SiteBuilderAliases.Menu, "Menu", nav.MenuPicker, group, groupName, offset + 2, "A Menu from Website Settings (with dropdowns and mega menus). Leave empty for an automatic menu from your pages."),
+        Prop(SiteBuilderAliases.HeaderButtons, "Header Buttons", nav.ButtonGroup, group, groupName, offset + 4, "Optional call-to-action buttons, e.g. \"Contact us\"."),
+        Prop(SiteBuilderAliases.TransparentHeader, "Transparent Over Hero", dts.TrueFalse, group, groupName, offset + 5, "Lay the header over the first Hero (white text). Use with a dark hero image or background."),
+        Prop(SiteBuilderAliases.UtilityBar, "Show Top Bar", dts.TrueFalse, group, groupName, offset + 6, "A slim bar above the header with the phone number, email (Contact tab) and the Top Bar Menu."),
+        Prop(SiteBuilderAliases.UtilityMenu, "Top Bar Menu", nav.MenuPicker, group, groupName, offset + 7, "Small links in the top bar, e.g. Support, Careers, Log in."),
+    ];
+
+    /// <summary>Footer properties shared by Site Settings (default footer) and Footer nodes.</summary>
+    private static SchemaPropertyDefinition[] FooterDefinitions(StarterKitDataTypeSet dts, IDataType footerVariant, IDataType footerColumns, NavigationDataTypes nav, string group, string groupName, int offset) =>
+    [
+        Prop(SiteBuilderAliases.FooterVariant, "Footer Style", footerVariant, group, groupName, offset, "Layout of the footer."),
+        Prop(SiteBuilderAliases.FooterColumns, "Footer Link Columns", footerColumns, group, groupName, offset + 1, "Groups of links, e.g. Company, Services, Legal."),
+        Prop(SiteBuilderAliases.Copyright, "Copyright Text", dts.TextBox, group, groupName, offset + 3, "Use {year} for the current year, e.g. \"© {year} Acme Ltd.\""),
+        Prop(SiteBuilderAliases.FooterCtaHeading, "Call to Action Heading", dts.TextBox, group, groupName, offset + 4, "Optional band above the footer, e.g. \"Ready to start?\"."),
+        Prop(SiteBuilderAliases.FooterCtaText, "Call to Action Text", dts.Description, group, groupName, offset + 5),
+        Prop(SiteBuilderAliases.FooterCtaButtons, "Call to Action Buttons", nav.ButtonGroup, group, groupName, offset + 6),
+        Prop(SiteBuilderAliases.LegalLinks, "Legal Links", dts.NavigationLinks, group, groupName, offset + 7, "Small links next to the copyright, e.g. Privacy, Terms, Cookie settings (link to #cookie-settings)."),
+        Prop(SiteBuilderAliases.ShowContact, "Show Contact Details", nav.ToggleOn, group, groupName, offset + 8, "Show the address, phone and email from the Contact tab."),
+        Prop(SiteBuilderAliases.ShowSocialLinks, "Show Social Links", nav.ToggleOn, group, groupName, offset + 9),
+    ];
+
+    private async Task EnsureNavigationNodeTypesAsync(
+        StarterKitDataTypeSet dts,
+        IDataType headerVariant,
+        IDataType footerVariant,
+        IDataType footerColumns,
+        NavigationDataTypes nav,
+        IContentType siteSettings,
+        IContentType globalDefaults,
+        IReadOnlyList<IContentType> pages,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        IContentType menu = await EnsureElementAsync(
+                SiteBuilderAliases.MenuDocumentTypeKey, SiteBuilderAliases.MenuDocumentType, "Menu",
+                "A reusable menu with dropdowns and mega menus. Choose it on a Header (or the site's Header & Menu tab).",
+                "icon-navigation", SchemaFolderCatalog.DocSiteSettingsKey,
+                [Prop(SiteBuilderAliases.MenuItems, "Menu Items", nav.MenuItems, "menu", "Menu", 0, "Entries from left to right. Add Dropdown Links to an entry for a dropdown.")],
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
+        IContentType header = await EnsureElementAsync(
+                SiteBuilderAliases.HeaderDocumentTypeKey, SiteBuilderAliases.HeaderDocumentType, "Header",
+                "An alternative header, e.g. for landing pages. Choose it on a page's Layout tab; sub pages use it too.",
+                "icon-window-sizes", SchemaFolderCatalog.DocSiteSettingsKey,
+                HeaderDefinitions(dts, headerVariant, nav, "header", "Header", 0),
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
+        IContentType footer = await EnsureElementAsync(
+                SiteBuilderAliases.FooterDocumentTypeKey, SiteBuilderAliases.FooterDocumentType, "Footer",
+                "An alternative footer, e.g. a minimal footer for landing pages. Choose it on a page's Layout tab; sub pages use it too.",
+                "icon-layout", SchemaFolderCatalog.DocSiteSettingsKey,
+                FooterDefinitions(dts, footerVariant, footerColumns, nav, "footer", "Footer", 0),
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
+        IContentType layout = await EnsureElementAsync(
+                SiteBuilderAliases.LayoutCompositionKey, SiteBuilderAliases.LayoutComposition, "Layout",
+                "Header and footer overrides for a page and the pages below it (composition).", "icon-layout",
+                SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    Prop(SiteBuilderAliases.PageHeader, "Header", nav.HeaderPicker, "layout", "Layout", 0, "Use another Header on this page and the pages below it (e.g. a landing header). Leave empty for the site's header."),
+                    Prop(SiteBuilderAliases.PageFooter, "Footer", nav.FooterPicker, "layout", "Layout", 1, "Use another Footer on this page and the pages below it. Leave empty for the site's footer."),
+                ],
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
+        await EnsureDocumentStructureAsync(siteSettings, [], [menu, header, footer], created, cancellationToken).ConfigureAwait(false);
+        await EnsureDocumentStructureAsync(globalDefaults, [], [menu, header, footer], created, cancellationToken).ConfigureAwait(false);
+        foreach (IContentType page in pages)
+        {
+            await EnsureDocumentStructureAsync(page, [layout], [], created, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<IDataType> SettingsNodePickerAsync(
+        Guid key,
+        string name,
+        Guid documentTypeKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken) =>
+        await _siteDataTypes.EnsureConfiguredEditorAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.MultiNodeTreePicker,
+                StarterKitDataTypeCatalog.ContentPickerUiAlias,
+                SchemaFolderCatalog.DtContentKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>
+                {
+                    ["startNode"] = new Dictionary<string, object>
+                    {
+                        ["type"] = "content",
+                        ["id"] = SiteBuilderAliases.SettingsRootContentKey.ToString(),
+                    },
+                    ["filter"] = documentTypeKey.ToString(),
+                    ["minNumber"] = 0,
+                    ["maxNumber"] = 1,
+                    ["ignoreUserStartNodes"] = false,
+                },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+}
