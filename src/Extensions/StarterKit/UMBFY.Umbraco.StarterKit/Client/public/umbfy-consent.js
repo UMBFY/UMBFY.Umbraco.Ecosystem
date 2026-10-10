@@ -94,6 +94,73 @@
 
   const plausible = () => inject(config.host + "js/script.js", { "data-domain": config.id, defer: "" });
 
+  // Marketing pixels (Website Settings › Marketing): ad tags need "marketing", behaviour analytics "analytics".
+  const px = config.pixels || {};
+  const pixelsStarted = new Set();
+  const once = (name, allowed, start) => {
+    if (!allowed || pixelsStarted.has(name)) return;
+    pixelsStarted.add(name);
+    start();
+  };
+  const pixels = (state) => {
+    if (px.meta) once("meta", state.marketing, () => {
+      if (!window.fbq) {
+        const n = (window.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); });
+        window._fbq = window._fbq || n;
+        n.push = n; n.loaded = true; n.version = "2.0"; n.queue = [];
+      }
+      window.fbq("init", px.meta);
+      window.fbq("track", "PageView");
+      inject("https://connect.facebook.net/en_US/fbevents.js");
+    });
+    if (px.googleAds) once("googleAds", state.marketing, () => {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || gtag;
+      if (!googleStarted) {
+        window.gtag("consent", "default", { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+        window.gtag("consent", "update", { analytics_storage: state.analytics ? "granted" : "denied", ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted" });
+        window.gtag("js", new Date());
+      }
+      window.gtag("config", px.googleAds);
+      inject("https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(px.googleAds));
+    });
+    if (px.linkedIn) once("linkedIn", state.marketing, () => {
+      window._linkedin_partner_id = px.linkedIn;
+      window._linkedin_data_partner_ids = window._linkedin_data_partner_ids || [];
+      window._linkedin_data_partner_ids.push(px.linkedIn);
+      inject("https://snap.licdn.com/li.lms-analytics/insight.min.js");
+    });
+    if (px.tikTok) once("tikTok", state.marketing, () => {
+      const ttq = (window.ttq = window.ttq || []);
+      ttq.methods = ["page", "track", "identify", "instances", "debug", "on", "off", "once", "ready", "alias", "group", "enableCookie", "disableCookie"];
+      ttq.setAndDefer = (t, e) => { t[e] = function () { t.push([e].concat([].slice.call(arguments, 0))); }; };
+      ttq.methods.forEach((m) => ttq.setAndDefer(ttq, m));
+      ttq._i = ttq._i || {}; ttq._i[px.tikTok] = []; ttq._i[px.tikTok]._u = "https://analytics.tiktok.com/i18n/pixel/events.js";
+      ttq._t = ttq._t || {}; ttq._t[px.tikTok] = Date.now();
+      ttq._o = ttq._o || {}; ttq._o[px.tikTok] = {};
+      inject("https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=" + encodeURIComponent(px.tikTok) + "&lib=ttq");
+      ttq.page();
+    });
+    if (px.clarity) once("clarity", state.analytics, () => {
+      window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+      inject("https://www.clarity.ms/tag/" + encodeURIComponent(px.clarity));
+    });
+    if (px.hotjar) once("hotjar", state.analytics, () => {
+      window.hj = window.hj || function () { (window.hj.q = window.hj.q || []).push(arguments); };
+      window._hjSettings = { hjid: Number(px.hotjar), hjsv: 6 };
+      inject("https://static.hotjar.com/c/hotjar-" + encodeURIComponent(px.hotjar) + ".js?sv=6");
+    });
+  };
+
+  // Form conversions (umbfy-forms.js): one "lead" event for whichever tools are loaded.
+  window.addEventListener("umbfy:conversion", (event) => {
+    const type = (event.detail && event.detail.type) || "form";
+    if (typeof window.gtag === "function" && (googleStarted || pixelsStarted.has("googleAds"))) window.gtag("event", "generate_lead", { form_type: type });
+    if (typeof window.fbq === "function" && pixelsStarted.has("meta")) window.fbq("track", "Lead", { content_name: type });
+    if (window.ttq && pixelsStarted.has("tikTok")) window.ttq.track("SubmitForm", { content_name: type });
+    if (typeof window.plausible === "function") window.plausible("Lead", { props: { form: type } });
+  });
+
   // Scripts the site added as <script type="text/plain" data-umbfy-consent="analytics|marketing">.
   const activateDeferred = (state) => {
     document.querySelectorAll('script[type="text/plain"][data-umbfy-consent]').forEach((el) => {
@@ -113,6 +180,7 @@
       case "gtm": if (config.id) google(state); break;
       case "matomo": if (config.id && config.host) matomo(state); break;
     }
+    pixels(state);
     activateDeferred(state);
     window.dispatchEvent(new CustomEvent("umbfy:consent", { detail: { ...state } }));
   };
@@ -159,7 +227,7 @@
     hide();
     // Withdrawing consent after Google or Matomo already loaded: reload so nothing keeps running.
     const withdrawn = previous && ((previous.analytics && !state.analytics) || (previous.marketing && !state.marketing));
-    if (withdrawn && (googleStarted || deferredActivated)) {
+    if (withdrawn && (googleStarted || deferredActivated || pixelsStarted.size > 0)) {
       location.reload();
       return;
     }

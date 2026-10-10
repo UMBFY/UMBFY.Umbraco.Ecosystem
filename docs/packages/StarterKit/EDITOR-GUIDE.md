@@ -207,6 +207,34 @@ while previewing.
 Published changes appear immediately — the site caches pages for speed and clears that cache on every
 publish.
 
+### Newsletter and marketing tools
+
+**Collect newsletter signups.** A developer connects your newsletter tool once: Mailchimp, Brevo,
+HubSpot, Klaviyo, Kit, ActiveCampaign, MailerLite, or Zapier and other automation tools through a webhook.
+Then:
+
+1. Open **Website Settings › your site › Marketing › Newsletter**. Choose the **Tool**, then pick your
+   list (it's read straight from the tool). Leave **Send a confirmation email first** on: it's
+   recommended in the EU, and it stops anyone signing up someone else.
+2. Add a **Newsletter Signup** block to any page (in **Conversion**). Choose a style: stacked, inline
+   (email and button on one line), card or banner. Fill in a consent text, e.g. "Yes, send me the
+   newsletter. I can unsubscribe at any time."
+3. Want a campaign page to fill another list? Open the block's **Delivery** tab and choose a different list.
+
+Until a list is chosen, the block is hidden from visitors, and **Save and preview** shows why.
+Contact forms can offer the newsletter too: fill in **Newsletter Checkbox Text** on the form's **Fields** tab.
+
+Every signup is kept as proof of consent: what the visitor agreed to, when, and on which page. If your
+newsletter tool is briefly unavailable, signups are sent again automatically.
+
+**Campaign links:** links with `utm_campaign=…` (from ads, emails or social posts) are recorded with each
+signup and enquiry, so you can see which campaign brought someone in.
+
+**Marketing pixels:** on the same **Marketing** tab, paste your Meta (Facebook) Pixel, Google Ads, LinkedIn
+Insight or TikTok ID for advertising, or a Microsoft Clarity or Hotjar ID for heatmaps. They load only
+after a visitor accepts cookies, and never while you preview. A wrong ID is switched off, and the preview
+says why.
+
 ## 10. Preview before publishing
 
 Use **Save and preview**. In preview the site shows yellow notes for anything that will not appear on

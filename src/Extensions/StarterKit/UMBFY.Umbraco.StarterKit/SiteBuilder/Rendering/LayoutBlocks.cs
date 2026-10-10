@@ -38,6 +38,8 @@ public interface ISiteBuilderMarkupRenderer
     string RenderSpacer(SpacerBlockRenderModel model);
 
     string RenderContactForm(Forms.ContactFormRenderModel model);
+
+    string RenderNewsletter(Marketing.NewsletterRenderModel model) => string.Empty;
 }
 
 public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
@@ -212,8 +214,103 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
             sb.Append("<p class=\"umbfy-field__error\" id=\"").Append(consentId).Append("-error\" hidden></p></div>");
         }
 
+        if (!string.IsNullOrWhiteSpace(m.NewsletterOptIn))
+        {
+            string optInId = id + "-" + Marketing.NewsletterBlockFields.AlsoSubscribe;
+            sb.Append("<div class=\"umbfy-field umbfy-field--wide umbfy-field--check\"><input type=\"checkbox\" id=\"").Append(optInId)
+                .Append("\" name=\"").Append(Marketing.NewsletterBlockFields.AlsoSubscribe).Append("\" value=\"true\" /><label for=\"")
+                .Append(optInId).Append("\">").Append(E(m.NewsletterOptIn)).Append("</label></div>");
+        }
+
         sb.Append("</div><div class=\"umbfy-contact-form__actions\"><button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">")
             .Append(E(m.SubmitLabel)).Append("</button></div></form></div></div></div></section>");
+        return sb.ToString();
+    }
+
+    public string RenderNewsletter(Marketing.NewsletterRenderModel m)
+    {
+        string id = m.InstanceId;
+        StringBuilder sb = new();
+        sb.Append("<section class=\"").Append(E(m.CssClasses)).Append('"');
+        AppendCommon(sb, m.AnchorId, m.InlineStyle);
+        sb.Append("><div class=\"umbfy-container\"><div class=\"umbfy-newsletter__layout\">");
+        if (!string.IsNullOrWhiteSpace(m.Heading) || !string.IsNullOrWhiteSpace(m.Description))
+        {
+            sb.Append("<div class=\"umbfy-newsletter__intro\">");
+            if (!string.IsNullOrWhiteSpace(m.Heading))
+            {
+                sb.Append("<h2 class=\"umbfy-newsletter__heading\">").Append(E(m.Heading)).Append("</h2>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(m.Description))
+            {
+                sb.Append("<p class=\"umbfy-newsletter__description\">").Append(E(m.Description)).Append("</p>");
+            }
+
+            sb.Append("</div>");
+        }
+
+        sb.Append("<div class=\"umbfy-newsletter__panel\">");
+        if (m.IsPreview && m.PreviewProblem is not null)
+        {
+            sb.Append("<div class=\"umbfy-preview-note\" role=\"note\">").Append(E(m.PreviewProblem)).Append(" Visitors don't see this form until then.</div>");
+        }
+
+        if (m.Result == "sent")
+        {
+            sb.Append("<div class=\"umbfy-newsletter__status umbfy-newsletter__status--success\" role=\"status\">")
+                .Append(E(m.SuccessMessage)).Append("</div></div></div></div></section>");
+            return sb.ToString();
+        }
+
+        string? error = m.Result switch
+        {
+            "rejected" => "That email address can't be subscribed. Please check it or use another one.",
+            "error" => "Sorry, that didn't work. Please check the form and try again.",
+            _ => null,
+        };
+        sb.Append("<div class=\"umbfy-newsletter__status").Append(error is null ? string.Empty : " umbfy-newsletter__status--error")
+            .Append("\" role=\"status\" aria-live=\"polite\" tabindex=\"-1\"").Append(error is null ? " hidden" : string.Empty).Append('>')
+            .Append(E(error)).Append("</div>");
+
+        sb.Append("<form class=\"umbfy-newsletter__form\" method=\"post\" action=\"").Append(E(m.ActionUrl))
+            .Append("\" data-umbfy-newsletter data-success=\"").Append(E(m.SuccessMessage)).Append("\">");
+        Hidden(sb, Forms.ContactFormFields.Timing, m.TimingToken);
+        Hidden(sb, Forms.ContactFormFields.Page, m.PageKey.ToString("N"));
+        Hidden(sb, Forms.ContactFormFields.Block, m.BlockKey.ToString("N"));
+        sb.Append("<div class=\"umbfy-hp\" aria-hidden=\"true\"><label>Leave this empty<input type=\"text\" name=\"")
+            .Append(Forms.ContactFormFields.Honeypot).Append("\" tabindex=\"-1\" autocomplete=\"off\" /></label></div>");
+
+        sb.Append("<div class=\"umbfy-newsletter__fields\">");
+        if (m.NameFields is "first" or "full")
+        {
+            Field(sb, id, Marketing.NewsletterBlockFields.FirstName, "First name", "text", "given-name", required: false, Forms.ContactFormValidator.MaxName);
+        }
+
+        if (m.NameFields == "full")
+        {
+            Field(sb, id, Marketing.NewsletterBlockFields.LastName, "Last name", "text", "family-name", required: false, Forms.ContactFormValidator.MaxName);
+        }
+
+        Field(sb, id, Marketing.NewsletterBlockFields.Email, "Email", "email", "email", required: true, Forms.ContactFormValidator.MaxEmail);
+        sb.Append("<div class=\"umbfy-newsletter__actions\"><button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">")
+            .Append(E(m.ButtonLabel)).Append("</button></div></div>");
+
+        if (!string.IsNullOrWhiteSpace(m.ConsentText))
+        {
+            string consentId = id + "-" + Marketing.NewsletterBlockFields.Consent;
+            sb.Append("<div class=\"umbfy-field umbfy-field--check\"><input type=\"checkbox\" id=\"").Append(consentId)
+                .Append("\" name=\"").Append(Marketing.NewsletterBlockFields.Consent).Append("\" value=\"true\" required aria-describedby=\"")
+                .Append(consentId).Append("-error\" /><label for=\"").Append(consentId).Append("\">").Append(E(m.ConsentText)).Append("</label>");
+            if (!string.IsNullOrWhiteSpace(m.PrivacyUrl))
+            {
+                sb.Append(" <a href=\"").Append(E(m.PrivacyUrl)).Append("\">").Append(E(m.PrivacyLabel)).Append("</a>");
+            }
+
+            sb.Append("<p class=\"umbfy-field__error\" id=\"").Append(consentId).Append("-error\" hidden></p></div>");
+        }
+
+        sb.Append("</form></div></div></div></section>");
         return sb.ToString();
     }
 

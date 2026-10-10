@@ -1009,6 +1009,16 @@
             "heading": "Latest",
             "content": "$page:news",
             "maxItems": 12
+          },
+          {
+            "type": "newsletter",
+            "heading": "Health tips and news",
+            "description": "Exercises, seasonal advice and opening-hour changes. About once a month.",
+            "consentText": "Yes, send me the newsletter. I can unsubscribe at any time.",
+            "buttonLabel": "Subscribe",
+            "settings": {
+              "variant": "card"
+            }
           }
         ],
         "children": [
@@ -1078,7 +1088,8 @@
             "settings": {
               "variant": "split",
               "anchorId": "contact-form"
-            }
+            },
+            "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
           },
           {
             "type": "twoColumns",

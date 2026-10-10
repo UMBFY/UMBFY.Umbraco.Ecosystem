@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.16.0
+
+SK-09 **Marketing integrations**: newsletter and CRM tools, consent-gated marketing pixels, and campaign
+attribution. See `docs/packages/StarterKit/MARKETING.md`.
+
+- **Connections in configuration** (`UMBFY:StarterKit:Marketing:Connections`):
+  - Supported tools: Mailchimp, Brevo, HubSpot (Forms API), Klaviyo, Kit (ConvertKit), ActiveCampaign, MailerLite, and an HMAC-signed **webhook** for Zapier, Make, n8n or your own CRM.
+  - API keys never appear in content, the browser or the logs.
+  - Configuration changes apply without a restart.
+- **Website Settings › Marketing › Newsletter:**
+  - Pick a connection and choose from its lists, read live from the tool.
+  - Double opt-in where the tool supports it, plus tags.
+  - Inherited from Global Defaults.
+- **Newsletter Signup block** (stacked, inline, card or banner):
+  - Optional name fields, consent checkbox, and per-block list override.
+  - Hidden from visitors until a list is configured.
+  - No antiforgery token, so pages stay output-cacheable. Protection comes from the honeypot, a signed timing token, a rate limit and double opt-in.
+- **Contact forms:** optional "Also send me the newsletter" checkbox. The enquiry never depends on it.
+- **Consent records and retries:**
+  - Every signup is stored with the consent text, time, page and campaign tags.
+  - Failed deliveries are retried every 10 minutes, for up to 3 days.
+  - Permanent refusals are rejected and not retried; Mailchimp re-confirms people who unsubscribed earlier.
+- **Marketing pixels:**
+  - Meta, Google Ads, LinkedIn Insight and TikTok load after marketing consent; Microsoft Clarity and Hotjar after analytics consent. None load in preview or on staging domains.
+  - Invalid IDs are switched off and explained in preview.
+- **Conversions:** successful forms dispatch `umbfy:conversion`, sent on as Google `generate_lead`, Meta `Lead`, TikTok `SubmitForm` and Plausible `Lead`.
+- **UTM attribution:** utm_* and click ids go with every form and signup. They are remembered across pages only after analytics or marketing consent.
+- **Starter sites:** blog and news pages get a newsletter signup, and contact forms get the newsletter checkbox.
+- **Upgrade (automatic):**
+  - Schema moves to site-builder v7, with a new `umbfyStarterKitNewsletterSignup` table.
+  - Verified on seven sites upgraded from 0.13: HTML, sitemaps and robots.txt are identical.
+
 ## 0.15.0
 
 SK-08.3 **Theme Designer and themes per page**. A website's look is a **Theme** under its Website Settings.

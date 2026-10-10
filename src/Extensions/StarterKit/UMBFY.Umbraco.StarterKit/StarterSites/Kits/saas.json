@@ -1000,6 +1000,16 @@
             "maxItems": 12
           },
           {
+            "type": "newsletter",
+            "heading": "Get product updates",
+            "description": "New features and practical guides, about twice a month. Unsubscribe any time.",
+            "consentText": "Yes, send me the newsletter. I can unsubscribe at any time.",
+            "buttonLabel": "Subscribe",
+            "settings": {
+              "variant": "card"
+            }
+          },
+          {
             "type": "cta",
             "heading": "Get the best posts in your inbox",
             "description": "One email a month. No spam.",
@@ -1090,7 +1100,8 @@
               },
               "variant": "card",
               "anchorId": "contact-form"
-            }
+            },
+            "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
           },
           {
             "type": "threeColumns",

@@ -83,6 +83,7 @@ public static class BlockGridLayout
         new(ComponentSchemaAliases.CtaBannerContentKey, ComponentSchemaAliases.CtaBannerSettingsKey, "Call to Action: {=heading}", SiteBuilderAliases.GroupConversionKey),
         new(ComponentSchemaAliases.PricingContentKey, ComponentSchemaAliases.PricingSettingsKey, "Pricing: {=heading}", SiteBuilderAliases.GroupConversionKey),
         new(SiteBuilderAliases.ContactFormBlockKey, SiteBuilderAliases.ContactFormSettingsKey, "Contact Form: {=heading}", SiteBuilderAliases.GroupConversionKey),
+        new(SiteBuilderAliases.NewsletterBlockKey, SiteBuilderAliases.NewsletterSettingsKey, "Newsletter: {=heading}", SiteBuilderAliases.GroupConversionKey),
 
         // Media
         new(ComponentSchemaAliases.ImageGalleryContentKey, ComponentSchemaAliases.ImageGallerySettingsKey, "Gallery: {=heading}", SiteBuilderAliases.GroupMediaKey),

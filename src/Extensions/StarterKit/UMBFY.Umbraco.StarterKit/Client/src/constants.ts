@@ -42,5 +42,6 @@ export const ALL_PROPERTY_EDITOR_ALIASES = [
 export const PE_VARIANT_PICKER = "Umbfy.StarterKit.PropertyEditorUi.VariantPicker";
 export const PE_ICON_PICKER = "Umbfy.StarterKit.PropertyEditorUi.IconPicker";
 export const PE_THEME_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
+export const PE_NEWSLETTER_TARGET = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
 
-export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER] as const;
+export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_NEWSLETTER_TARGET] as const;

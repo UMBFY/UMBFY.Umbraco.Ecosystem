@@ -1046,6 +1046,16 @@
             "heading": "Recent insights",
             "content": "$page:insights",
             "maxItems": 12
+          },
+          {
+            "type": "newsletter",
+            "heading": "Insights, once a month",
+            "description": "Short, practical thinking on strategy and change, straight to your inbox.",
+            "consentText": "Yes, send me the newsletter. I can unsubscribe at any time.",
+            "buttonLabel": "Subscribe",
+            "settings": {
+              "variant": "card"
+            }
           }
         ],
         "children": [
@@ -1114,7 +1124,8 @@
             "settings": {
               "variant": "split",
               "anchorId": "contact-form"
-            }
+            },
+            "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
           },
           {
             "type": "threeColumns",

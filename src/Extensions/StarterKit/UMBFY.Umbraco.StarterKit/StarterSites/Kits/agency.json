@@ -1383,6 +1383,16 @@
             "heading": "Latest articles",
             "content": "$page:insights",
             "maxItems": 12
+          },
+          {
+            "type": "newsletter",
+            "heading": "Insights in your inbox",
+            "description": "One email a month with our best articles on websites, speed and accessibility. No spam.",
+            "consentText": "Yes, send me the newsletter. I can unsubscribe at any time.",
+            "buttonLabel": "Subscribe",
+            "settings": {
+              "variant": "card"
+            }
           }
         ],
         "children": [
@@ -1451,7 +1461,8 @@
             "settings": {
               "variant": "split",
               "anchorId": "contact-form"
-            }
+            },
+            "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
           },
           {
             "type": "threeColumns",

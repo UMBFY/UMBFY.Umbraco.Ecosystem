@@ -168,7 +168,8 @@
             "settings": {
               "variant": "stacked",
               "anchorId": "contact-form"
-            }
+            },
+            "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
           }
         ]
       },
