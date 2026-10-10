@@ -9,6 +9,7 @@ It is theme-agnostic (every colour, font and space is a design token) and multi-
 
 - Editors: see [EDITOR-GUIDE.md](./EDITOR-GUIDE.md).
 - One-click complete websites, contact forms, sitemap/robots/404 (0.11.0): see [STARTER-SITES.md](./STARTER-SITES.md).
+- Cookie consent, analytics and output caching (0.12.0): see [STARTER-SITES.md § 6–7](./STARTER-SITES.md#6-cookie-consent-and-analytics-0120).
 - This page: architecture, extension points and operations for developers.
 
 ---

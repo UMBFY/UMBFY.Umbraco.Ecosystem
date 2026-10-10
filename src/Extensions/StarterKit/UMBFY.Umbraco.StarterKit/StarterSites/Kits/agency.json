@@ -211,7 +211,11 @@
           "url": "https://x.com/"
         }
       ],
-      "copyright": "© {year} {{siteName}}. All rights reserved."
+      "copyright": "© {year} {{siteName}}. All rights reserved.",
+      "cookiePolicyLink": {
+        "label": "Cookie policy",
+        "page": "privacy"
+      }
     },
     "blocks": [
       {

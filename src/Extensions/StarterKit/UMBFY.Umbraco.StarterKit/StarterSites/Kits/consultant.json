@@ -180,7 +180,11 @@
           "url": "https://www.linkedin.com/"
         }
       ],
-      "copyright": "© {year} {{siteName}}. Registered in England & Wales."
+      "copyright": "© {year} {{siteName}}. Registered in England & Wales.",
+      "cookiePolicyLink": {
+        "label": "Cookie policy",
+        "page": "privacy"
+      }
     },
     "blocks": [
       {

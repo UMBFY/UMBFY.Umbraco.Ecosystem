@@ -97,7 +97,8 @@ public sealed class StarterSitesTests
         [
             SiteBuilderAliases.MetaTitle, SiteBuilderAliases.MetaDescription, SiteBuilderAliases.SocialImage, SiteBuilderAliases.NoIndex,
             SiteBuilderAliases.SiteName, SiteBuilderAliases.Logo, SiteBuilderAliases.LogoAlt, SiteBuilderAliases.ShowBreadcrumbs,
-            SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail, SiteBuilderAliases.HeaderVariant, SiteBuilderAliases.StickyHeader,
+            SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail, SiteBuilderAliases.CookieBanner, SiteBuilderAliases.CookieBannerText, SiteBuilderAliases.CookiePolicyLink,
+            SiteBuilderAliases.AnalyticsProvider, SiteBuilderAliases.AnalyticsId, SiteBuilderAliases.AnalyticsHost, SiteBuilderAliases.HeaderVariant, SiteBuilderAliases.StickyHeader,
             SiteBuilderAliases.MainNavigation, SiteBuilderAliases.HeaderButtons, SiteBuilderAliases.FooterVariant, SiteBuilderAliases.FooterColumns,
             SiteBuilderAliases.SocialLinks, SiteBuilderAliases.Copyright,
         ];

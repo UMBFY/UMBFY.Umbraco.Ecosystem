@@ -169,7 +169,11 @@
           "url": "https://www.instagram.com/"
         }
       ],
-      "copyright": "© {year} {{siteName}} · Registered physiotherapists"
+      "copyright": "© {year} {{siteName}} · Registered physiotherapists",
+      "cookiePolicyLink": {
+        "label": "Cookie policy",
+        "page": "privacy"
+      }
     },
     "blocks": [
       {

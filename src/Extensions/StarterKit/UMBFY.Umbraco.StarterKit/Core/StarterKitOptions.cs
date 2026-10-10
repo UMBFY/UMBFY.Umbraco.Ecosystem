@@ -47,6 +47,28 @@ public sealed class StarterKitOptions
 
     /// <summary>When true (default), /sitemap.xml, /robots.txt and the per-site 404 page are enabled.</summary>
     public bool EnableSiteEssentials { get; set; } = true;
+
+    /// <summary>Output caching of UMBFY pages (<c>UMBFY:StarterKit:OutputCache</c>).</summary>
+    public StarterKitOutputCacheOptions OutputCache { get; set; } = new();
+}
+
+/// <summary>Output caching of pages rendered by the UMBFY page controllers.</summary>
+public sealed class StarterKitOutputCacheOptions
+{
+    /// <summary>Cache anonymous page views in memory. Evicted automatically on publish, on every server.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Maximum age of a cached page; publishing evicts sooner.</summary>
+    public int DurationSeconds { get; set; } = 600;
+
+    /// <summary>
+    /// Adds <c>UseOutputCache()</c> to the Umbraco pipeline. Set to false when the site already
+    /// calls <c>app.UseOutputCache()</c> itself.
+    /// </summary>
+    public bool UseMiddleware { get; set; } = true;
+
+    /// <summary>Requests carrying a cookie that starts with one of these names are never cached (e.g. a cart cookie).</summary>
+    public IList<string> BypassCookies { get; set; } = [];
 }
 
 /// <summary>Contact form configuration (<c>UMBFY:StarterKit:Forms</c>).</summary>

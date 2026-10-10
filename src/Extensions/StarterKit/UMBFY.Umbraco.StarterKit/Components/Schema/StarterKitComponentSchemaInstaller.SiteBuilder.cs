@@ -330,6 +330,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [Prop(SiteBuilderAliases.BlocksProperty, "Page Content", blockGrid, "content", "Content", 0, "Build the page from sections and blocks. Start with a Hero, then add sections.")],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
+        IDataType analyticsProvider = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.AnalyticsProviderDataTypeKey, "UMBFY - Analytics Provider", SchemaFolderCatalog.DtContentKey,
+                SiteBuilder.Privacy.AnalyticsProviders.Options, null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
         IDataType date = await _siteDataTypes.EnsureDateAsync(
                 SiteBuilderAliases.DateDataTypeKey, "UMBFY - Date", SchemaFolderCatalog.DtContentKey, created, skipped, cancellationToken)
             .ConfigureAwait(false);
@@ -359,6 +363,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", dts.TrueFalse, "site", "Website", 4, "Show the \"Home › Section › Page\" trail on sub pages."),
                     Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 5, "Page shown when a visitor opens a link that does not exist (404)."),
                     Prop(SiteBuilderAliases.ContactEmail, "Notification Email", dts.TextBox, "site", "Website", 6, "Receives contact form submissions unless a form sets its own address. Never shown on the website."),
+                    Prop(SiteBuilderAliases.AnalyticsProvider, "Analytics", analyticsProvider, "privacy", "Privacy & Analytics", 0, "Which analytics tool to load. Google Analytics, Tag Manager and Matomo only load after a visitor accepts cookies; Plausible is cookieless and loads straight away."),
+                    Prop(SiteBuilderAliases.AnalyticsId, "Analytics ID", dts.TextBox, "privacy", "Privacy & Analytics", 1, "Google Analytics: G-XXXXXXX · Tag Manager: GTM-XXXXXXX · Plausible: your site's domain · Matomo: the site ID number."),
+                    Prop(SiteBuilderAliases.AnalyticsHost, "Analytics Server", dts.TextBox, "privacy", "Privacy & Analytics", 2, "Matomo only: your Matomo address, e.g. https://analytics.example.com/. Self-hosted Plausible: its address. Leave empty otherwise."),
+                    Prop(SiteBuilderAliases.CookieBanner, "Always Show Cookie Banner", dts.TrueFalse, "privacy", "Privacy & Analytics", 3, "The banner appears automatically when the analytics tool needs consent. Switch this on if you add other cookies yourself (e.g. a chat widget)."),
+                    Prop(SiteBuilderAliases.CookieBannerText, "Cookie Banner Text", dts.Description, "privacy", "Privacy & Analytics", 4, "Leave empty for a clear default text."),
+                    Prop(SiteBuilderAliases.CookiePolicyLink, "Cookie Policy Link", dts.SingleLink, "privacy", "Privacy & Analytics", 5, "Usually your privacy policy page."),
                     Prop(SiteBuilderAliases.HeaderVariant, "Header Style", headerVariant, "header", "Header & Menu", 0, "Layout of the logo, menu and buttons."),
                     Prop(SiteBuilderAliases.StickyHeader, "Sticky Header", dts.TrueFalse, "header", "Header & Menu", 1, "Keep the header visible while scrolling."),
                     Prop(SiteBuilderAliases.MainNavigation, "Main Menu", dts.NavigationLinks, "header", "Header & Menu", 2, "Leave empty to build the menu automatically from the pages below Home. Add links to control it yourself."),

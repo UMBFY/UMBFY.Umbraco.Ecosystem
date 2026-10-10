@@ -147,6 +147,16 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();
         builder.Services.AddUnique<IContentLastChanceFinder, UmbfyNotFoundContentFinder>();
 
+        // Output caching of UMBFY pages, evicted on every server when content changes.
+        builder.Services.AddUmbfyOutputCache();
+        builder.AddNotificationAsyncHandler<ContentCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<MediaCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<DomainCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<ContentTypeCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<DataTypeCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<DictionaryCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<ThemeAssetCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+
         // Starter sites: one-click complete websites.
         builder.Services.AddSingleton<IStarterSiteCatalog, EmbeddedStarterSiteCatalog>();
         builder.Services.AddScoped<IStarterSiteImporter, StarterSiteImporter>();
@@ -157,6 +167,7 @@ public sealed class StarterKitComposer : IComposer
         {
             options.AddFilter(new UmbracoPipelineFilter(nameof(ThemeAssetEndpointExtensions))
             {
+                PostRouting = app => app.UseUmbfyOutputCache(),
                 Endpoints = app => app.UseEndpoints(endpoints =>
                 {
                     endpoints.MapUmbfyThemeAssets();

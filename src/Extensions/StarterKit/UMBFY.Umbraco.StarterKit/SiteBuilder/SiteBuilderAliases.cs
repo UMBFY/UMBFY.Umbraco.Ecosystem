@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v2";
+    public const string SchemaVersion = "starter-kit-site-builder-v3";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -71,6 +71,14 @@ public static class SiteBuilderAliases
     public const string NotFoundPage = "notFoundPage";
     public const string ContactEmail = "contactEmail";
 
+    // Privacy & analytics (Home)
+    public const string CookieBanner = "cookieBanner";
+    public const string CookieBannerText = "cookieBannerText";
+    public const string CookiePolicyLink = "cookiePolicyLink";
+    public const string AnalyticsProvider = "analyticsProvider";
+    public const string AnalyticsId = "analyticsId";
+    public const string AnalyticsHost = "analyticsHost";
+
     // Universal block settings (added to every component settings element)
     public const string AnchorId = "anchorId";
     public const string HideBlock = "hideBlock";
@@ -122,6 +130,7 @@ public static class SiteBuilderAliases
     public static readonly Guid MetaDescriptionDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000008");
     public static readonly Guid DateDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000009");
     public static readonly Guid ContactFormStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000a");
+    public static readonly Guid AnalyticsProviderDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000b");
 
     /// <summary>
     /// Per-component variant picker data types are keyed deterministically from the component id
