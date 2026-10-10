@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v3";
+    public const string SchemaVersion = "starter-kit-site-builder-v4";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -15,6 +15,12 @@ public static class SiteBuilderAliases
     public const string SeoComposition = "umbfySeoComposition";
     public const string NavigationComposition = "umbfyNavigationComposition";
     public const string ArticleDocumentType = "umbfyArticle";
+
+    // Website configuration (SK-08): a settings tree next to the sites, never routed.
+    public const string SettingsRootDocumentType = "umbfyWebsiteSettings";
+    public const string SiteSettingsDocumentType = "umbfySiteConfig";
+    public const string GlobalSettingsDocumentType = "umbfyGlobalSettings";
+    public const string SiteConfigurationComposition = "umbfySiteConfiguration";
 
     // Layout + utility blocks
     public const string SectionBlock = "umbfySection";
@@ -54,7 +60,10 @@ public static class SiteBuilderAliases
     public const string ArticleExcerpt = "excerpt";
     public const string ArticleImage = "image";
 
-    // Site root (Home) properties
+    // Home → its Site Settings node
+    public const string SiteSettings = "siteSettings";
+
+    // Site configuration (Site Settings / Global Defaults; on Home before 0.13)
     public const string SiteName = "siteName";
     public const string Logo = "logo";
     public const string LogoAlt = "logoAlt";
@@ -70,6 +79,17 @@ public static class SiteBuilderAliases
     public const string ShowBreadcrumbs = "showBreadcrumbs";
     public const string NotFoundPage = "notFoundPage";
     public const string ContactEmail = "contactEmail";
+
+    // Contact details (Site Settings)
+    public const string PublicEmail = "publicEmail";
+    public const string Phone = "phone";
+    public const string Address = "address";
+    public const string OpeningHours = "openingHours";
+
+    // Domains (Site Settings)
+    public const string PrimaryDomain = "primaryDomain";
+    public const string RedirectToPrimaryDomain = "redirectToPrimaryDomain";
+    public const string StagingDomains = "stagingDomains";
 
     // Privacy & analytics (Home)
     public const string CookieBanner = "cookieBanner";
@@ -101,6 +121,14 @@ public static class SiteBuilderAliases
     public static readonly Guid FooterColumnItemKey = Guid.Parse("a1000001-0008-4000-8000-000000000019");
     public static readonly Guid ContactFormBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000020");
     public static readonly Guid ContactFormSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000021");
+    public static readonly Guid SettingsRootDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000030");
+    public static readonly Guid SiteSettingsDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000031");
+    public static readonly Guid GlobalSettingsDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000032");
+    public static readonly Guid SiteConfigurationCompositionKey = Guid.Parse("a1000001-0008-4000-8000-000000000033");
+
+    // Content created by the package (stable so every environment has the same nodes)
+    public static readonly Guid SettingsRootContentKey = Guid.Parse("a1000001-0c0c-4000-8000-000000000001");
+    public static readonly Guid GlobalDefaultsContentKey = Guid.Parse("a1000001-0c0c-4000-8000-000000000002");
 
     // Block Grid area keys (stable so existing content keeps its area assignment)
     public static readonly Guid SectionAreaKey = Guid.Parse("a1000001-0008-4000-8000-0000000000a1");
@@ -131,6 +159,31 @@ public static class SiteBuilderAliases
     public static readonly Guid DateDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000009");
     public static readonly Guid ContactFormStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000a");
     public static readonly Guid AnalyticsProviderDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000b");
+    public static readonly Guid SiteSettingsPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000c");
+    public static readonly Guid ToggleOnDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000d");
+
+    /// <summary>
+    /// Properties that belong to a site's configuration. They live on Site Settings / Global Defaults
+    /// (through <see cref="SiteConfigurationComposition"/>) and were on Home before 0.13.
+    /// </summary>
+    public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
+    [
+        SiteName, Logo, LogoAlt, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
+        PublicEmail, Phone, Address, OpeningHours,
+        PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
+        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons,
+        FooterVariant, FooterColumns, SocialLinks, Copyright,
+        AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
+    ];
+
+    /// <summary>The configuration properties that existed on Home before 0.13 (moved by the upgrade).</summary>
+    public static IReadOnlyList<string> LegacyHomeProperties { get; } =
+    [
+        SiteName, Logo, LogoAlt, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
+        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons,
+        FooterVariant, FooterColumns, SocialLinks, Copyright,
+        AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
+    ];
 
     /// <summary>
     /// Per-component variant picker data types are keyed deterministically from the component id

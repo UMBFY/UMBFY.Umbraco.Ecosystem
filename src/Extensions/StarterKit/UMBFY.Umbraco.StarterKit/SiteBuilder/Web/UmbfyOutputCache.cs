@@ -8,8 +8,13 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Services.Changes;
+using Umbraco.Cms.Core.Services.Navigation;
+using Umbraco.Cms.Core.Sync;
 using Umbraco.Cms.Core.Web;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
@@ -17,11 +22,15 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
 /// <summary>
 /// Output caching for pages rendered by the UMBFY page controllers. Anonymous GET/HEAD requests only;
 /// never preview, signed-in visitors, responses that set cookies, or pages with a contact form.
-/// Cached pages are evicted on every server when content, media, domains or themes change.
+/// Cached pages are evicted on every server when content, media, domains or themes change — only the
+/// changed website's pages when the change belongs to one site.
 /// </summary>
 public sealed class UmbfyOutputCachePolicy : IOutputCachePolicy
 {
     public const string Tag = "umbfy-pages";
+
+    /// <summary>Tag of one website's cached pages.</summary>
+    public static string SiteTag(Guid homeKey) => "umbfy-site:" + homeKey.ToString("N");
 
     private readonly IOptionsMonitor<StarterKitOptions> _options;
 
@@ -45,6 +54,11 @@ public sealed class UmbfyOutputCachePolicy : IOutputCachePolicy
         context.AllowLocking = true;
         context.ResponseExpirationTimeSpan = TimeSpan.FromSeconds(Math.Clamp(options.DurationSeconds, 1, 86_400));
         context.Tags.Add(Tag);
+        if (SiteOf(context.HttpContext) is { } home)
+        {
+            context.Tags.Add(SiteTag(home));
+        }
+
         context.CacheVaryByRules.VaryByHost = true;
         context.CacheVaryByRules.QueryKeys = "*";
         return ValueTask.CompletedTask;
@@ -127,6 +141,22 @@ public sealed class UmbfyOutputCachePolicy : IOutputCachePolicy
         http.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>() is { } action &&
         typeof(UmbfyPageControllerBase).IsAssignableFrom(action.ControllerTypeInfo);
 
+    private static Guid? SiteOf(HttpContext http)
+    {
+        try
+        {
+            return http.RequestServices.GetService<IUmbracoContextAccessor>() is { } accessor &&
+                   accessor.TryGetUmbracoContext(out IUmbracoContext? umbraco) &&
+                   umbraco.PublishedRequest?.PublishedContent is { } page
+                ? UmbfySiteSettingsService.HomeOf(page).Key
+                : null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
     private static bool InPreview(HttpContext http) =>
         http.RequestServices.GetService<IUmbracoContextAccessor>() is { } accessor &&
         accessor.TryGetUmbracoContext(out IUmbracoContext? umbraco) &&
@@ -152,7 +182,23 @@ public sealed class UmbfyOutputCacheEvictionHandler :
         _logger = logger;
     }
 
-    public Task HandleAsync(ContentCacheRefresherNotification notification, CancellationToken cancellationToken) => EvictAsync(cancellationToken);
+    public async Task HandleAsync(ContentCacheRefresherNotification notification, CancellationToken cancellationToken)
+    {
+        IReadOnlyCollection<Guid>? sites = notification.MessageType == MessageType.RefreshByPayload &&
+                                           notification.MessageObject is ContentCacheRefresher.JsonPayload[] payloads
+            ? SitesAffected(payloads)
+            : null;
+        if (sites is null)
+        {
+            await EvictAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        foreach (Guid home in sites)
+        {
+            await EvictAsync(cancellationToken, UmbfyOutputCachePolicy.SiteTag(home)).ConfigureAwait(false);
+        }
+    }
 
     public Task HandleAsync(MediaCacheRefresherNotification notification, CancellationToken cancellationToken) => EvictAsync(cancellationToken);
 
@@ -166,9 +212,66 @@ public sealed class UmbfyOutputCacheEvictionHandler :
 
     public Task HandleAsync(ThemeAssetCacheRefresherNotification notification, CancellationToken cancellationToken) => EvictAsync(cancellationToken);
 
-    private async Task EvictAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// The websites a content change belongs to, or null when every site must be evicted: structural
+    /// changes (moves, deletes, branch publishes), Website Settings and Global Defaults, or anything
+    /// outside a UMBFY site. Within a site pages link to each other (menus, listings, footer), so the
+    /// whole site is evicted.
+    /// </summary>
+    /// <remarks>
+    /// Runs inside Umbraco's cache refresh, so it only reads the in-memory navigation structure:
+    /// loading content here could wait on a database lock held by the operation being refreshed.
+    /// </remarks>
+    internal IReadOnlyCollection<Guid>? SitesAffected(IEnumerable<ContentCacheRefresher.JsonPayload> payloads)
     {
-        // Pages link to each other (navigation, listings, footer), so any change evicts every UMBFY page.
+        if (_services.GetService<IDocumentNavigationQueryService>() is not { } navigation ||
+            !navigation.TryGetRootKeysOfType(SiteBuilderAliases.HomeDocumentType, out IEnumerable<Guid> homeKeys))
+        {
+            return null;
+        }
+
+        HashSet<Guid> homes = [.. homeKeys];
+        HashSet<Guid> sites = [];
+        try
+        {
+            foreach (ContentCacheRefresher.JsonPayload payload in payloads)
+            {
+                if (payload.ChangeTypes.HasFlag(TreeChangeTypes.RefreshAll) ||
+                    payload.ChangeTypes.HasFlag(TreeChangeTypes.RefreshBranch) ||
+                    payload.ChangeTypes.HasFlag(TreeChangeTypes.Remove) ||
+                    payload.Key is not { } key)
+                {
+                    return null;
+                }
+
+                if (homes.Contains(key))
+                {
+                    sites.Add(key);
+                    continue;
+                }
+
+                Guid home = navigation.TryGetAncestorsKeysOfType(key, SiteBuilderAliases.HomeDocumentType, out IEnumerable<Guid> ancestors)
+                    ? ancestors.FirstOrDefault()
+                    : Guid.Empty;
+                if (home == Guid.Empty)
+                {
+                    return null; // Website Settings, Global Defaults, or content outside any UMBFY site.
+                }
+
+                sites.Add(home);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogDebug(ex, "Could not work out which site changed; evicting every UMBFY page");
+            return null;
+        }
+
+        return sites;
+    }
+
+    private async Task EvictAsync(CancellationToken cancellationToken, string tag = UmbfyOutputCachePolicy.Tag)
+    {
         if (_services.GetService<IOutputCacheStore>() is not { } store)
         {
             return;
@@ -176,7 +279,7 @@ public sealed class UmbfyOutputCacheEvictionHandler :
 
         try
         {
-            await store.EvictByTagAsync(UmbfyOutputCachePolicy.Tag, cancellationToken).ConfigureAwait(false);
+            await store.EvictByTagAsync(tag, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

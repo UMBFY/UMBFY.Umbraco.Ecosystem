@@ -350,39 +350,63 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
-        IContentType home = await EnsureElementAsync(
-                SiteBuilderAliases.HomeDocumentTypeKey, SiteBuilderAliases.HomeDocumentType, "Home (Website)",
-                "The start of a website. Holds the site name, logo, menu, header and footer for every page below it.",
-                "icon-home", SchemaFolderCatalog.DocPagesKey,
+        // Website configuration (SK-08): shared by Site Settings and Global Defaults.
+        IDataType toggleOn = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ToggleOnDataTypeKey, "UMBFY - Toggle (on by default)", Constants.PropertyEditors.Aliases.Boolean,
+                StarterKitDataTypeCatalog.ToggleUiAlias, SchemaFolderCatalog.DtContentKey, ValueStorageType.Integer,
+                new Dictionary<string, object> { ["default"] = true },
+                created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IContentType siteConfiguration = await EnsureElementAsync(
+                SiteBuilderAliases.SiteConfigurationCompositionKey, SiteBuilderAliases.SiteConfigurationComposition, "Site Configuration",
+                "Logo, contact details, domains, header, footer and analytics of a website (composition).", "icon-settings",
+                SchemaFolderCatalog.DocCompositionsKey,
                 [
-                    Prop(SiteBuilderAliases.BlocksProperty, "Page Content", blockGrid, "content", "Content", 0, "Build the home page from sections and blocks."),
                     Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "site", "Website", 0, "Shown in the header when there is no logo, and in browser tabs."),
                     Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "site", "Website", 1, "SVG or PNG. Shown in the header and footer."),
                     Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "site", "Website", 2, "Read aloud by screen readers. Defaults to the site name."),
                     Prop(SiteBuilderAliases.Theme, "Theme", dts.ThemeSelector, "site", "Website", 3, "Colours, fonts and spacing for this website. \"Inherit\" uses the active theme."),
-                    Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", dts.TrueFalse, "site", "Website", 4, "Show the \"Home › Section › Page\" trail on sub pages."),
+                    Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", toggleOn, "site", "Website", 4, "Show the \"Home › Section › Page\" trail on sub pages."),
                     Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 5, "Page shown when a visitor opens a link that does not exist (404)."),
                     Prop(SiteBuilderAliases.ContactEmail, "Notification Email", dts.TextBox, "site", "Website", 6, "Receives contact form submissions unless a form sets its own address. Never shown on the website."),
-                    Prop(SiteBuilderAliases.AnalyticsProvider, "Analytics", analyticsProvider, "privacy", "Privacy & Analytics", 0, "Which analytics tool to load. Google Analytics, Tag Manager and Matomo only load after a visitor accepts cookies; Plausible is cookieless and loads straight away."),
-                    Prop(SiteBuilderAliases.AnalyticsId, "Analytics ID", dts.TextBox, "privacy", "Privacy & Analytics", 1, "Google Analytics: G-XXXXXXX · Tag Manager: GTM-XXXXXXX · Plausible: your site's domain · Matomo: the site ID number."),
-                    Prop(SiteBuilderAliases.AnalyticsHost, "Analytics Server", dts.TextBox, "privacy", "Privacy & Analytics", 2, "Matomo only: your Matomo address, e.g. https://analytics.example.com/. Self-hosted Plausible: its address. Leave empty otherwise."),
-                    Prop(SiteBuilderAliases.CookieBanner, "Always Show Cookie Banner", dts.TrueFalse, "privacy", "Privacy & Analytics", 3, "The banner appears automatically when the analytics tool needs consent. Switch this on if you add other cookies yourself (e.g. a chat widget)."),
-                    Prop(SiteBuilderAliases.CookieBannerText, "Cookie Banner Text", dts.Description, "privacy", "Privacy & Analytics", 4, "Leave empty for a clear default text."),
-                    Prop(SiteBuilderAliases.CookiePolicyLink, "Cookie Policy Link", dts.SingleLink, "privacy", "Privacy & Analytics", 5, "Usually your privacy policy page."),
+                    Prop(SiteBuilderAliases.PublicEmail, "Email", dts.TextBox, "contact", "Contact", 0, "Public email address, shown on the website and in search results (structured data)."),
+                    Prop(SiteBuilderAliases.Phone, "Phone", dts.TextBox, "contact", "Contact", 1, "Public phone number, e.g. +44 20 7946 0000."),
+                    Prop(SiteBuilderAliases.Address, "Address", dts.TextArea, "contact", "Contact", 2, "Street, postcode and city — one per line."),
+                    Prop(SiteBuilderAliases.OpeningHours, "Opening Hours", dts.TextArea, "contact", "Contact", 3, "One line per day or range, e.g. \"Mon–Fri 9:00–17:30\"."),
+                    Prop(SiteBuilderAliases.PrimaryDomain, "Primary Domain", dts.TextBox, "domains", "Domains", 0, "The address visitors and search engines should use, e.g. https://www.example.com. Add every domain of the site under the Home page › Culture and Hostnames."),
+                    Prop(SiteBuilderAliases.RedirectToPrimaryDomain, "Redirect Other Domains", toggleOn, "domains", "Domains", 1, "Send visitors on any other domain of this site (e.g. example.com without www) to the primary domain."),
+                    Prop(SiteBuilderAliases.StagingDomains, "Test & Staging Domains", dts.TextArea, "domains", "Domains", 2, "One per line, e.g. staging.example.com or *.azurewebsites.net. These domains are hidden from search engines, never redirected and never tracked."),
                     Prop(SiteBuilderAliases.HeaderVariant, "Header Style", headerVariant, "header", "Header & Menu", 0, "Layout of the logo, menu and buttons."),
-                    Prop(SiteBuilderAliases.StickyHeader, "Sticky Header", dts.TrueFalse, "header", "Header & Menu", 1, "Keep the header visible while scrolling."),
+                    Prop(SiteBuilderAliases.StickyHeader, "Sticky Header", toggleOn, "header", "Header & Menu", 1, "Keep the header visible while scrolling."),
                     Prop(SiteBuilderAliases.MainNavigation, "Main Menu", dts.NavigationLinks, "header", "Header & Menu", 2, "Leave empty to build the menu automatically from the pages below Home. Add links to control it yourself."),
                     Prop(SiteBuilderAliases.HeaderButtons, "Header Buttons", buttonGroup, "header", "Header & Menu", 3, "Optional call-to-action buttons, e.g. \"Contact us\"."),
                     Prop(SiteBuilderAliases.FooterVariant, "Footer Style", footerVariant, "footer", "Footer", 0, "Layout of the footer."),
                     Prop(SiteBuilderAliases.FooterColumns, "Footer Link Columns", footerColumns, "footer", "Footer", 1, "Groups of links, e.g. Company, Services, Legal."),
                     Prop(SiteBuilderAliases.SocialLinks, "Social Links", socialLinks, "footer", "Footer", 2, "Links to your social profiles."),
                     Prop(SiteBuilderAliases.Copyright, "Copyright Text", dts.TextBox, "footer", "Footer", 3, "Use {year} for the current year, e.g. \"© {year} Acme Ltd.\""),
+                    Prop(SiteBuilderAliases.AnalyticsProvider, "Analytics", analyticsProvider, "privacy", "Privacy & Analytics", 0, "Which analytics tool to load. Google Analytics, Tag Manager and Matomo only load after a visitor accepts cookies; Plausible is cookieless and loads straight away."),
+                    Prop(SiteBuilderAliases.AnalyticsId, "Analytics ID", dts.TextBox, "privacy", "Privacy & Analytics", 1, "Google Analytics: G-XXXXXXX · Tag Manager: GTM-XXXXXXX · Plausible: your site's domain · Matomo: the site ID number."),
+                    Prop(SiteBuilderAliases.AnalyticsHost, "Analytics Server", dts.TextBox, "privacy", "Privacy & Analytics", 2, "Matomo only: your Matomo address, e.g. https://analytics.example.com/. Self-hosted Plausible: its address. Leave empty otherwise."),
+                    Prop(SiteBuilderAliases.CookieBanner, "Always Show Cookie Banner", dts.TrueFalse, "privacy", "Privacy & Analytics", 3, "The banner appears automatically when the analytics tool needs consent. Switch this on if you add other cookies yourself (e.g. a chat widget)."),
+                    Prop(SiteBuilderAliases.CookieBannerText, "Cookie Banner Text", dts.Description, "privacy", "Privacy & Analytics", 4, "Leave empty for a clear default text."),
+                    Prop(SiteBuilderAliases.CookiePolicyLink, "Cookie Policy Link", dts.SingleLink, "privacy", "Privacy & Analytics", 5, "Usually your privacy policy page."),
+                ],
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
+        IContentType home = await EnsureElementAsync(
+                SiteBuilderAliases.HomeDocumentTypeKey, SiteBuilderAliases.HomeDocumentType, "Home (Website)",
+                "The start of a website. Its logo, menu, footer, theme and domains are set on its Website Settings.",
+                "icon-home", SchemaFolderCatalog.DocPagesKey,
+                [
+                    Prop(SiteBuilderAliases.BlocksProperty, "Page Content", blockGrid, "content", "Content", 0, "Build the home page from sections and blocks."),
+                    Prop(SiteBuilderAliases.SiteSettings, "Website Settings", await EnsureSiteSettingsPickerAsync(created, skipped, cancellationToken).ConfigureAwait(false), "site", "Website", 0, "Logo, menu, footer, theme, domains and analytics of this website. Created automatically with the site — open it from Content › Website Settings."),
                 ],
                 created, skipped, cancellationToken, isElement: false, allowedAsRoot: true).ConfigureAwait(false);
 
         await EnsureDocumentStructureAsync(page, [seo, navigation], [page, article], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(article, [seo, navigation], [], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(home, [seo], [page, article], created, cancellationToken).ConfigureAwait(false);
+        await EnsureWebsiteSettingsTypesAsync(siteConfiguration, created, skipped, cancellationToken).ConfigureAwait(false);
 
         diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);
     }

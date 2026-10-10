@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.13.0
+
+SK-08.1 **Website Settings and multi-domain**: the foundation for running many websites, each with several
+domains, from one installation. See `docs/packages/StarterKit/WEBSITE-SETTINGS.md`.
+
+- **Website Settings tree:** site configuration now lives in **Content › Website Settings**, next to the sites, with one **Site Settings** node per website and one **Global Defaults** node.
+  - Values resolve Site Settings → Home (sites not yet upgraded) → Global Defaults.
+  - Switches are taken from the site's own settings.
+  - Developers get the typed `IUmbfySiteSettingsService` / `UmbfySiteSettings`.
+- **Automatic for editors:**
+  - A new Home gets its own Site Settings.
+  - The Starter Sites importer writes kit configuration to the site's settings.
+  - Website Settings stays after the sites in the tree, so `/` never resolves to it.
+  - Settings that sites use, Global Defaults and the root cannot be deleted or unpublished. Errors name the site.
+- **Domains:**
+  - A **Primary Domain** drives canonical, Open Graph, sitemap and robots URLs, and other domains of the site get a **301** to it. GET/HEAD only. Never on preview, test hosts, or domains assigned below Home (campaigns).
+  - **Test & Staging Domains** (per site, plus `UMBFY:StarterKit:Hosting:NonProductionHosts`, with defaults for localhost, `*.azurewebsites.net` and `*.umbraco.io`) get noindex (meta and `X-Robots-Tag`), `Disallow: /` in robots.txt, and no analytics.
+- **Contact details** (email, phone, address, opening hours): shown as a footer column and as `Organization` / `LocalBusiness` JSON-LD on the home page.
+- **Output cache per site:** a page publish evicts only its own site. Settings, structural, media and theme changes evict everything. Eviction uses only in-memory navigation, so it cannot wait on database locks during a refresh.
+- **Fixes:**
+  - `og:image` and `Html.UmbfyAbsoluteUrl` were relative on Linux (`/media/…` parsed as `file://`).
+  - The Page Not Found picker used the multi-picker UI and threw in the backoffice (`e?.map is not a function`). It now uses the document picker.
+  - New document types get their tabs in definition order.
+  - The binary-compatibility test now checks parameter types, so it catches `GetById(Guid)`-style overloads that exist only in 17.
+- **Upgrade (automatic):**
+  - Schema moves to site-builder v4.
+  - Each existing site gets Site Settings copied from Home's **published** values, so the live site is unchanged. Unpublished Home edits are kept as a settings draft.
+  - Moved properties are removed from Home once every site is linked. A site with unpublished Home edits finishes on a later start after it is published.
+  - Verified page-by-page on seven 0.12 sites.
+
 ## 0.12.0
 
 SK-07.7 **Privacy, analytics and performance**. See `docs/packages/StarterKit/STARTER-SITES.md` § 6–7.

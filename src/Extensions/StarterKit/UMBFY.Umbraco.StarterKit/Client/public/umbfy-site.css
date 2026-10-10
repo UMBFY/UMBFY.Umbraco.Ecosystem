@@ -242,6 +242,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-footer__groups { display: grid; gap: var(--umbfy-space-8, 2rem); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
 .umbfy-footer__group-title { font-size: .85rem !important; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
 .umbfy-footer__group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--umbfy-space-2, .5rem); }
+.umbfy-footer__contact address { font-style: normal; display: grid; gap: var(--umbfy-space-2, .5rem); }
+.umbfy-footer__contact p { margin: 0; }
+.umbfy-footer__hours { margin-top: var(--umbfy-space-3, .75rem) !important; font-size: .9rem; opacity: .85; }
 .umbfy-footer__copyright { font-size: .875rem; opacity: .7; border-top: 1px solid rgba(255,255,255,.15); padding-top: var(--umbfy-space-6, 1.5rem); }
 @media (min-width: 64rem) {
   .umbfy-component--footer.umbfy-component--variant-multi-column .umbfy-footer__inner { grid-template-columns: minmax(12rem, 1fr) 3fr; }

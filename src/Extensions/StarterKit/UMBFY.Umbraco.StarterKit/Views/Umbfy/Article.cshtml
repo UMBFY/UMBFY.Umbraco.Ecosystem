@@ -5,7 +5,7 @@
     var site = await Html.UmbfySiteAsync();
     var article = Html.UmbfyArticle(Model);
     var blocks = await Html.UmbfyBlocksAsync(Model);
-    var absoluteImage = article.Image is null ? null : Html.UmbfyAbsoluteUrl(article.Image.Url);
+    var absoluteImage = article.Image is null ? null : await Html.UmbfyAbsoluteUrlAsync(article.Image.Url);
 }
 <article class="umbfy-article">
     <header class="umbfy-article__header">

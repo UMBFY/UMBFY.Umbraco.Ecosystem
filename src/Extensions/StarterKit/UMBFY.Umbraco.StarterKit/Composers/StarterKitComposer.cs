@@ -27,6 +27,7 @@ using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
 using UMBFY.Umbraco.StarterKit.StarterSites;
@@ -145,6 +146,15 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
         builder.Services.AddScoped<ContactFormSubmissionHandler>();
         builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();
+
+        // Website configuration: Site Settings → Home (pre-0.13) → Global Defaults.
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSingleton<IUmbfySiteSettingsService, UmbfySiteSettingsService>();
+        builder.Services.AddSingleton<IWebsiteSettingsProvisioner, WebsiteSettingsProvisioner>();
+        builder.AddNotificationHandler<ContentSavingNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentSavedNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentUnpublishingNotification, WebsiteSettingsNotificationHandler>();
         builder.Services.AddUnique<IContentLastChanceFinder, UmbfyNotFoundContentFinder>();
 
         // Output caching of UMBFY pages, evicted on every server when content changes.

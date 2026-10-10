@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Mail;
@@ -49,6 +50,7 @@ public sealed class ContactFormSubmissionHandler
     private readonly IEmailSender _email;
     private readonly IOptions<StarterKitOptions> _options;
     private readonly IOptions<GlobalSettings> _global;
+    private readonly IUmbfySiteSettingsService _siteSettings;
     private readonly ILogger<ContactFormSubmissionHandler> _logger;
     private readonly TimeProvider _time;
 
@@ -62,6 +64,7 @@ public sealed class ContactFormSubmissionHandler
         IEmailSender email,
         IOptions<StarterKitOptions> options,
         IOptions<GlobalSettings> global,
+        IUmbfySiteSettingsService siteSettings,
         ILogger<ContactFormSubmissionHandler> logger,
         TimeProvider? time = null)
     {
@@ -74,6 +77,7 @@ public sealed class ContactFormSubmissionHandler
         _email = email;
         _options = options;
         _global = global;
+        _siteSettings = siteSettings;
         _logger = logger;
         _time = time ?? TimeProvider.System;
     }
@@ -149,8 +153,8 @@ public sealed class ContactFormSubmissionHandler
                 : Results.Redirect(returnUrl.Replace("umbfy-form=sent", "umbfy-form=error", StringComparison.Ordinal), permanent: false);
         }
 
-        IPublishedContent root = SiteRoot(page);
-        string siteName = PublishedValues.Text(root, SiteBuilderAliases.SiteName) ?? PublishedContentCompat.DisplayName(root);
+        UmbfySiteSettings site = await _siteSettings.ForPageAsync(page).ConfigureAwait(false);
+        IPublishedContent root = site.Home;
         FormSubmission submission = new(
             Guid.NewGuid(),
             _time.GetUtcNow().UtcDateTime,
@@ -179,7 +183,7 @@ public sealed class ContactFormSubmissionHandler
             }
         }
 
-        string status = await DeliverAsync(submission, block, root, siteName, options).ConfigureAwait(false);
+        string status = await DeliverAsync(submission, block, site, options).ConfigureAwait(false);
         if (options.StoreSubmissions)
         {
             try
@@ -201,12 +205,13 @@ public sealed class ContactFormSubmissionHandler
         return Success(wantsJson, returnUrl, block);
     }
 
-    private async Task<string> DeliverAsync(FormSubmission s, IPublishedElement block, IPublishedContent root, string siteName, StarterKitFormOptions options)
+    private async Task<string> DeliverAsync(FormSubmission s, IPublishedElement block, UmbfySiteSettings site, StarterKitFormOptions options)
     {
+        string siteName = site.SiteName;
         string[] to = ContactFormValidator.Recipients(PublishedValues.Text(block, "recipientEmail"));
         if (to.Length == 0)
         {
-            to = ContactFormValidator.Recipients(PublishedValues.Text(root, SiteBuilderAliases.ContactEmail));
+            to = ContactFormValidator.Recipients(site.NotificationEmail);
         }
 
         if (to.Length == 0)
@@ -319,18 +324,6 @@ public sealed class ContactFormSubmissionHandler
         }
 
         return null;
-    }
-
-    private static IPublishedContent SiteRoot(IPublishedContent page)
-    {
-        try
-        {
-            return page.AncestorsOrSelf().FirstOrDefault(p => p.ContentType.Alias == SiteBuilderAliases.HomeDocumentType) ?? page;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return page;
-        }
     }
 
     private static string FormName(IPublishedContent page, IPublishedElement block)

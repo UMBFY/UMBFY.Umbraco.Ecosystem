@@ -5,11 +5,12 @@ editors build pages from blocks in the backoffice and the package renders them �
 blocks, footer, SEO and theme — with no templates, controllers or CSS to write.
 
 It is theme-agnostic (every colour, font and space is a design token) and multi-site aware
-(each "Home (Website)" node is its own site with its own theme, menu and footer).
+(each "Home (Website)" node is its own site with its own Website Settings: theme, menu, footer, domains).
 
 - Editors: see [EDITOR-GUIDE.md](./EDITOR-GUIDE.md).
 - One-click complete websites, contact forms, sitemap/robots/404 (0.11.0): see [STARTER-SITES.md](./STARTER-SITES.md).
 - Cookie consent, analytics and output caching (0.12.0): see [STARTER-SITES.md § 6–7](./STARTER-SITES.md#6-cookie-consent-and-analytics-0120).
+- Website Settings, Global Defaults, primary domains and staging hosts (0.13.0): see [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md).
 - This page: architecture, extension points and operations for developers.
 
 ---
@@ -22,14 +23,15 @@ idempotent and non-destructive.
 | Kind | Items |
 | --- | --- |
 | Document types | **Home (Website)** `umbfyHome` (allowed at root) · **Page** `umbfyPage` · **Article** `umbfyArticle` (0.11.0) |
-| Compositions | **SEO** `umbfySeoComposition` · **Navigation** `umbfyNavigationComposition` |
+| Settings (0.13.0) | **Website Settings** `umbfyWebsiteSettings` (root) · **Site Settings** `umbfySiteConfig` · **Global Defaults** `umbfyGlobalSettings` |
+| Compositions | **SEO** `umbfySeoComposition` · **Navigation** `umbfyNavigationComposition` · **Site Configuration** `umbfySiteConfiguration` |
 | Layout blocks | **Section** (1 area) · **Two Columns** (ratio 50-50 / 33-67 / 67-33 / 25-75 / 75-25) · **Three Columns** · **Spacer** |
 | Content blocks | Hero, Text, Text + Image, Image, FAQ, Tabs, Features, Icon List, Cards, Page Listing, Testimonials, Statistics, Logos, Call to Action, Pricing, Contact Form (0.11.0), Gallery, Video |
 | Pickers | Per-component **Style** pickers (visual cards), **Icon Picker** (43 icons), **Visibility** editor, Background editor with the media library |
 
-Page structure: `Home (Website)` → `Page` → `Page` … Home holds the site settings
-(name, logo, theme, header style, main menu, header buttons, footer columns, social links,
-copyright). Every Page has SEO and menu fields.
+Page structure: `Home (Website)` → `Page` → `Page` … Home points at its **Site Settings** (name,
+logo, contact details, domains, theme, header style, main menu, header buttons, footer columns, social
+links, copyright, analytics), which fall back to **Global Defaults**. Every Page has SEO and menu fields.
 
 The package Block Grid ("UMBFY Starter Kit Block Grid") is configured for editors:
 
@@ -149,7 +151,7 @@ Add the element type to the package Block Grid (blocks a site adds are preserved
 
 ## 6. Themes and multi-site
 
-- Each Home node can pick a theme (Website → Theme). "Inherit" uses the active site theme.
+- Each site picks a theme in its Website Settings (Website → Theme). "Inherit" uses the active site theme.
 - Theme CSS is served from the published, immutable asset when available; otherwise it is compiled
   from validated tokens and inlined (cached 60 s) — a new install looks right with zero setup.
 - Tokens are scoped by `data-umbfy-theme`, so several sites/themes can share one installation.

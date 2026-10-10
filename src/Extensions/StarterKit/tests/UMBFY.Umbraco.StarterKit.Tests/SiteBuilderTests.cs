@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -507,13 +506,14 @@ public sealed class SiteBuilderTests
                 continue;
             }
 
-            int parameterCount = member.DecodeMethodSignature(new ParameterCounter(), null).RequiredParameterCount;
+            // Parameter types matter: GetById(Guid) must not be satisfied by GetById(int).
+            MethodSignature<string> signature = member.DecodeMethodSignature(new SignatureTypeNames(), null);
             bool found = AllMethods(type)
                 .Where(m => name == ".ctor" ? m is ConstructorInfo : m.Name == name)
-                .Any(m => m.GetParameters().Length == parameterCount);
+                .Any(m => ParametersMatch(m.GetParameters(), signature.ParameterTypes));
             if (!found)
             {
-                missing.Add("method " + typeName + "::" + name + "/" + parameterCount.ToString(CultureInfo.InvariantCulture));
+                missing.Add("method " + typeName + "::" + name + "(" + string.Join(", ", signature.ParameterTypes) + ")");
             }
         }
 
@@ -547,22 +547,83 @@ public sealed class SiteBuilderTests
         return (ns.Length > 0 ? ns + "." : string.Empty) + md.GetString(typeRef.Name);
     }
 
-    private sealed class ParameterCounter : ISignatureTypeProvider<int, object?>
+    private static bool ParametersMatch(ParameterInfo[] actual, System.Collections.Immutable.ImmutableArray<string> expected) =>
+        actual.Length == expected.Length &&
+        actual.Zip(expected).All(pair => pair.Second == "*" || pair.Second == RuntimeTypeName(pair.First.ParameterType));
+
+    private static string RuntimeTypeName(Type type)
     {
-        public int GetArrayType(int elementType, ArrayShape shape) => 0;
-        public int GetByReferenceType(int elementType) => 0;
-        public int GetFunctionPointerType(MethodSignature<int> signature) => 0;
-        public int GetGenericInstantiation(int genericType, System.Collections.Immutable.ImmutableArray<int> typeArguments) => 0;
-        public int GetGenericMethodParameter(object? genericContext, int index) => 0;
-        public int GetGenericTypeParameter(object? genericContext, int index) => 0;
-        public int GetModifiedType(int modifier, int unmodifiedType, bool isRequired) => 0;
-        public int GetPinnedType(int elementType) => 0;
-        public int GetPointerType(int elementType) => 0;
-        public int GetPrimitiveType(PrimitiveTypeCode typeCode) => 0;
-        public int GetSZArrayType(int elementType) => 0;
-        public int GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind) => 0;
-        public int GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte rawTypeKind) => 0;
-        public int GetTypeFromSpecification(MetadataReader reader, object? genericContext, TypeSpecificationHandle handle, byte rawTypeKind) => 0;
+        if (type.IsGenericParameter || type.ContainsGenericParameters && !type.IsGenericType)
+        {
+            return "*";
+        }
+
+        if (type.IsByRef)
+        {
+            return RuntimeTypeName(type.GetElementType()!) + "&";
+        }
+
+        if (type.IsArray)
+        {
+            return RuntimeTypeName(type.GetElementType()!) + "[]";
+        }
+
+        Type definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+        return (definition.Namespace is { Length: > 0 } ns ? ns + "." : string.Empty) +
+               (definition.IsNested ? NestedName(definition) : definition.Name);
+    }
+
+    private static string NestedName(Type type) =>
+        type.DeclaringType is { } parent ? NestedName(parent) + "+" + type.Name : type.Name;
+
+    /// <summary>Decodes a member reference signature to comparable type names ("*" for generic parameters).</summary>
+    private sealed class SignatureTypeNames : ISignatureTypeProvider<string, object?>
+    {
+        public string GetArrayType(string elementType, ArrayShape shape) => elementType + "[]";
+        public string GetByReferenceType(string elementType) => elementType + "&";
+        public string GetFunctionPointerType(MethodSignature<string> signature) => "*";
+        public string GetGenericInstantiation(string genericType, System.Collections.Immutable.ImmutableArray<string> typeArguments) => genericType;
+        public string GetGenericMethodParameter(object? genericContext, int index) => "*";
+        public string GetGenericTypeParameter(object? genericContext, int index) => "*";
+        public string GetModifiedType(string modifier, string unmodifiedType, bool isRequired) => unmodifiedType;
+        public string GetPinnedType(string elementType) => elementType;
+        public string GetPointerType(string elementType) => "*";
+        public string GetSZArrayType(string elementType) => elementType == "*" ? "*" : elementType + "[]";
+
+        public string GetPrimitiveType(PrimitiveTypeCode typeCode) => typeCode switch
+        {
+            PrimitiveTypeCode.Boolean => "System.Boolean",
+            PrimitiveTypeCode.Byte => "System.Byte",
+            PrimitiveTypeCode.SByte => "System.SByte",
+            PrimitiveTypeCode.Char => "System.Char",
+            PrimitiveTypeCode.Int16 => "System.Int16",
+            PrimitiveTypeCode.UInt16 => "System.UInt16",
+            PrimitiveTypeCode.Int32 => "System.Int32",
+            PrimitiveTypeCode.UInt32 => "System.UInt32",
+            PrimitiveTypeCode.Int64 => "System.Int64",
+            PrimitiveTypeCode.UInt64 => "System.UInt64",
+            PrimitiveTypeCode.Single => "System.Single",
+            PrimitiveTypeCode.Double => "System.Double",
+            PrimitiveTypeCode.String => "System.String",
+            PrimitiveTypeCode.Object => "System.Object",
+            PrimitiveTypeCode.IntPtr => "System.IntPtr",
+            PrimitiveTypeCode.UIntPtr => "System.UIntPtr",
+            PrimitiveTypeCode.Void => "System.Void",
+            _ => "*",
+        };
+
+        public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind)
+        {
+            TypeDefinition definition = reader.GetTypeDefinition(handle);
+            string ns = reader.GetString(definition.Namespace);
+            return (ns.Length > 0 ? ns + "." : string.Empty) + reader.GetString(definition.Name);
+        }
+
+        public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte rawTypeKind) =>
+            TypeName(reader, reader.GetTypeReference(handle));
+
+        public string GetTypeFromSpecification(MetadataReader reader, object? genericContext, TypeSpecificationHandle handle, byte rawTypeKind) =>
+            reader.GetTypeSpecification(handle).DecodeSignature(this, genericContext);
     }
 
     // ------------------------------------------------------------------ helpers

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
@@ -111,6 +112,7 @@ public sealed class UmbfyNotFoundContentFinder : IContentLastChanceFinder
 {
     private readonly IServiceProvider _services;
     private readonly IUmbfySiteRootResolver _sites;
+    private readonly IUmbfySiteSettingsService _settings;
     private readonly IOptions<StarterKitOptions> _options;
     private readonly ILogger<UmbfyNotFoundContentFinder> _logger;
     private IContentFinder? _fallback;
@@ -118,11 +120,13 @@ public sealed class UmbfyNotFoundContentFinder : IContentLastChanceFinder
     public UmbfyNotFoundContentFinder(
         IServiceProvider services,
         IUmbfySiteRootResolver sites,
+        IUmbfySiteSettingsService settings,
         IOptions<StarterKitOptions> options,
         ILogger<UmbfyNotFoundContentFinder> logger)
     {
         _services = services;
         _sites = sites;
+        _settings = settings;
         _options = options;
         _logger = logger;
     }
@@ -134,7 +138,7 @@ public sealed class UmbfyNotFoundContentFinder : IContentLastChanceFinder
             try
             {
                 IPublishedContent? root = await _sites.ResolveAsync(request.Domain).ConfigureAwait(false);
-                if (PublishedValues.Content(root, SiteBuilderAliases.NotFoundPage) is { } notFound)
+                if (root is not null && (await _settings.ForHomeAsync(root).ConfigureAwait(false)).NotFoundPage is { } notFound)
                 {
                     request.SetPublishedContent(notFound);
                     request.SetResponseStatus(StatusCodes.Status404NotFound);
@@ -180,8 +184,14 @@ public static class SiteEssentialsEndpoints
             return Results.NotFound();
         }
 
+        UmbfySiteSettings settings = await http.RequestServices.GetRequiredService<IUmbfySiteSettingsService>().ForHomeAsync(root).ConfigureAwait(false);
+        if (Redirect(http, settings) is { } redirect)
+        {
+            return redirect;
+        }
+
         List<(string Url, DateTime? Modified)> urls = [];
-        Collect(root, urls, http.Request);
+        Collect(root, urls, http.Request, settings.Domains);
         string xml = BuildSitemap(urls);
         http.Response.Headers.CacheControl = "public, max-age=3600";
         return Results.Text(xml, "application/xml", Encoding.UTF8);
@@ -204,16 +214,38 @@ public static class SiteEssentialsEndpoints
             return Results.NotFound();
         }
 
-        string origin = http.Request.Scheme + "://" + http.Request.Host.Value;
+        IUmbfySiteSettingsService service = http.RequestServices.GetRequiredService<IUmbfySiteSettingsService>();
+        UmbfySiteSettings settings = await service.ForHomeAsync(root).ConfigureAwait(false);
+        if (Redirect(http, settings) is { } redirect)
+        {
+            return redirect;
+        }
+
+        string origin = settings.Domains.PrimaryOrigin ?? http.Request.Scheme + "://" + http.Request.Host.Value;
         http.Response.Headers.CacheControl = "public, max-age=3600";
-        return Results.Text(BuildRobots(origin), "text/plain", Encoding.UTF8);
+        return Results.Text(BuildRobots(origin, service.IsStagingHost(settings, http.Request.Host.Host)), "text/plain", Encoding.UTF8);
     }
 
-    internal static string BuildRobots(string origin) =>
-        "User-agent: *\n" +
-        "Disallow: /umbraco/\n" +
-        "Allow: /\n\n" +
-        "Sitemap: " + origin.TrimEnd('/') + "/sitemap.xml\n";
+    internal static string BuildRobots(string origin, bool staging = false) =>
+        staging
+            // Test and staging hosts must never be indexed (and must not advertise a sitemap).
+            ? "User-agent: *\nDisallow: /\n"
+            : "User-agent: *\n" +
+              "Disallow: /umbraco/\n" +
+              "Allow: /\n\n" +
+              "Sitemap: " + origin.TrimEnd('/') + "/sitemap.xml\n";
+
+    private static IResult? Redirect(HttpContext http, UmbfySiteSettings settings)
+    {
+        IUmbfySiteSettingsService service = http.RequestServices.GetRequiredService<IUmbfySiteSettingsService>();
+        string host = http.Request.Host.Host;
+        string? target = settings.Domains.RedirectTarget(
+            http.Request,
+            onSiteDomain: settings.Domains.SiteHosts.Contains(host, StringComparer.OrdinalIgnoreCase),
+            isStaging: service.IsStagingHost(settings, host),
+            isPreview: false);
+        return target is null ? null : Results.Redirect(target, permanent: true);
+    }
 
     internal static string BuildSitemap(IEnumerable<(string Url, DateTime? Modified)> urls)
     {
@@ -242,7 +274,7 @@ public static class SiteEssentialsEndpoints
         return sb.ToString().Replace("encoding=\"utf-16\"", "encoding=\"utf-8\"", StringComparison.Ordinal);
     }
 
-    private static void Collect(IPublishedContent node, List<(string Url, DateTime? Modified)> urls, HttpRequest request)
+    private static void Collect(IPublishedContent node, List<(string Url, DateTime? Modified)> urls, HttpRequest request, UmbfySiteDomains domains)
     {
         if (urls.Count >= MaxUrls)
         {
@@ -251,7 +283,7 @@ public static class SiteEssentialsEndpoints
 
         if (!PublishedValues.Bool(node, SiteBuilderAliases.NoIndex))
         {
-            string? url = AbsoluteUrl(node, request);
+            string? url = AbsoluteUrl(node, request, domains);
             if (url is not null)
             {
                 urls.Add((url, PublishedContentCompat.UpdateDate(node)));
@@ -270,11 +302,11 @@ public static class SiteEssentialsEndpoints
 
         foreach (IPublishedContent child in children)
         {
-            Collect(child, urls, request);
+            Collect(child, urls, request, domains);
         }
     }
 
-    private static string? AbsoluteUrl(IPublishedContent content, HttpRequest request)
+    private static string? AbsoluteUrl(IPublishedContent content, HttpRequest request, UmbfySiteDomains domains)
     {
         try
         {
@@ -284,7 +316,7 @@ public static class SiteEssentialsEndpoints
                 return null;
             }
 
-            return url.StartsWith('/') ? request.Scheme + "://" + request.Host.Value + url : url;
+            return domains.Absolute(url, request.Scheme + "://" + request.Host.Value);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
