@@ -235,7 +235,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
             `,
           )}
         </div>
-        ${theme ? html`<p class="muted">${theme.description} You can switch themes at any time on the Home page (Website › Theme).</p>` : nothing}
+        ${theme ? html`<p class="muted">${theme.description} You can switch themes at any time in Content › Website Settings › your site (Website › Theme).</p>` : nothing}
       </uui-box>
 
       <uui-box headline="3. Name your website">
@@ -295,7 +295,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
         <div class="actions">
           <uui-button look="primary" label="Open in Content" @click=${() => this.#open(r.homeKey!)}>Open in Content</uui-button>
         </div>
-        <p class="muted">Next steps: replace the logo and images, update the texts, and set the Notification Email on the Home page so contact form messages reach you.</p>
+        <p class="muted">Next steps: replace the images and texts, then open Content › Website Settings › your site to set the logo, contact details and the Notification Email (so contact form messages reach you).</p>
         ${r.warnings.length
           ? html`<details><summary>${r.warnings.length} note(s)</summary><ul>${r.warnings.map((w) => html`<li>${w}</li>`)}</ul></details>`
           : nothing}

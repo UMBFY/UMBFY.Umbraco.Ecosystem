@@ -80,12 +80,31 @@ export async function starterKitFetch<T>(
   if (!response.ok) {
     const error = new Error(
       `UMBFY Starter Kit request failed (${response.status})`,
-    ) as Error & { status?: number };
+    ) as Error & { status?: number; body?: unknown };
     error.status = response.status;
+    // Keep the server's explanation (e.g. { error: "..." }) so the UI can show the real reason.
+    try {
+      error.body = await response.json();
+    } catch {
+      error.body = undefined;
+    }
     throw error;
   }
 
   return (await response.json()) as T;
+}
+
+/** The server's own error message from a failed request, if it sent one. */
+export function serverErrorMessage(error: unknown): string | undefined {
+  const body = (error as { body?: unknown })?.body;
+  if (body && typeof body === "object") {
+    const record = body as Record<string, unknown>;
+    for (const key of ["error", "Error", "detail", "title"]) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+  }
+  return undefined;
 }
 
 /** Authenticated request returning the raw response (text, SVG, CSV downloads). */
