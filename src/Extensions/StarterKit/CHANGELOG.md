@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.12.0
+
+SK-07.7 **Privacy, analytics and performance**. See `docs/packages/StarterKit/STARTER-SITES.md` § 6–7.
+
+- **Cookie consent:** an accessible banner with **Accept all** and **Reject all** given equal weight, plus a **Customise** panel (Analytics, Marketing). A **Cookie settings** link is added to the footer automatically, and links to `#cookie-settings` reopen the banner. The choice is kept for about six months in the first-party cookie `umbfy_consent`. Developers can gate their own scripts with `<script type="text/plain" data-umbfy-consent="…">`, the `umbfy:consent` event or `window.umbfyConsent`.
+- **Analytics without code:** a new **Home › Privacy & Analytics** tab supports Google Analytics 4, Google Tag Manager, Plausible and Matomo.
+  - Google uses Consent Mode v2 in basic mode: nothing is requested before consent.
+  - Plausible is cookieless and loads without a banner.
+  - IDs and server addresses are validated on the server. An invalid value switches analytics off, and preview explains why.
+  - Preview never tracks editors.
+  - Starter sites link the banner to their Privacy page.
+- **Output caching:** anonymous GET/HEAD views of UMBFY pages are output-cached and vary by host and query.
+  - Never cached: preview, signed-in members, `Authorization` requests, responses that set cookies, 404s, and pages containing a contact form.
+  - Evicted on every server when content, media, domains, document types, data types, dictionary items or theme assets change.
+  - Configured under `UMBFY:StarterKit:OutputCache` (`Enabled`, `DurationSeconds`, `UseMiddleware`, `BypassCookies`).
+- **Upgrade:** the schema moves to site-builder v3, which adds the Privacy & Analytics properties and the "UMBFY - Analytics Provider" data type. Existing content is unchanged, and analytics stays off until it is configured. If your `Program.cs` already calls `app.UseOutputCache()`, set `OutputCache:UseMiddleware` to `false`.
+
 ## 0.11.0
 
 SK-07.6 **Starter Sites** — a complete, ready-to-edit website in one click. See `docs/packages/StarterKit/STARTER-SITES.md`.

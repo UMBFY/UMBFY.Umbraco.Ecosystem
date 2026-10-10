@@ -201,7 +201,11 @@
           "url": "https://github.com/"
         }
       ],
-      "copyright": "© {year} {{siteName}} B.V. All rights reserved."
+      "copyright": "© {year} {{siteName}} B.V. All rights reserved.",
+      "cookiePolicyLink": {
+        "label": "Cookie policy",
+        "page": "privacy"
+      }
     },
     "blocks": [
       {

@@ -108,12 +108,30 @@ Each block has two parts: **Content** (what it says) and **Settings** (how it lo
 - The **Sharing Image** (SEO tab) is used on social media and in page listings; articles use their header
   image when no sharing image is set.
 
-## 9. Preview before publishing
+## 9. Cookies and analytics
+
+Open **Home › Privacy & Analytics**:
+
+1. Pick your **Analytics** tool and paste its **Analytics ID** (the help text shows the format).
+   Matomo also needs its **Analytics Server** address.
+2. Publish. For Google Analytics, Tag Manager and Matomo a cookie banner now appears for visitors, and
+   nothing is tracked until they click **Accept**. Plausible needs no banner.
+3. Optional: change the **Cookie Banner Text** and **Cookie Policy Link**, or switch on **Always Show
+   Cookie Banner** if you have added other cookies (a chat widget, embedded videos…).
+
+Visitors can change their mind with the **Cookie settings** link in the footer. If the ID is wrong,
+analytics stays off and **Save and preview** shows a yellow note explaining why. You are never tracked
+while previewing.
+
+Published changes appear immediately — the site caches pages for speed and clears that cache on every
+publish.
+
+## 10. Preview before publishing
 
 Use **Save and preview**. In preview the site shows yellow notes for anything that will not appear on
 the live site (for example an empty block, or a block you hid) — these notes are never shown to visitors.
 
-## 10. Good practice
+## 11. Good practice
 
 - Always fill in **Alternative Text** for images that carry meaning.
 - Keep page titles under ~60 characters and descriptions under ~155 characters.

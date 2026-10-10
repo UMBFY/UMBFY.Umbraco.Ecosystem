@@ -60,6 +60,8 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
             variant = "stacked";
         }
 
+        // Antiforgery tokens are per visitor: a page with a form must never be served from the output cache.
+        Web.UmbfyOutputCachePolicy.DoNotStore(http);
         AntiforgeryTokenSet antiforgery = _antiforgery.GetAndStoreTokens(http);
         UmbfyLinkInput? privacy = PublishedValues.Link(c, "privacyLink");
         string? privacyUrl = BlockAppearanceMapper.SafeUrl(privacy?.Url);

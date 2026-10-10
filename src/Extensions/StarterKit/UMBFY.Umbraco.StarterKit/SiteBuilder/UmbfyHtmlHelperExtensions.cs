@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.DependencyInjection;
+using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
@@ -188,6 +190,18 @@ public static class UmbfyHtmlHelperExtensions
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
         IFoundationMarkupRenderer markup = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IFoundationMarkupRenderer>();
         return new HtmlString(markup.RenderFooter(site.Footer));
+    }
+
+    /// <summary>
+    /// Cookie banner and analytics (Home › Privacy &amp; Analytics). Renders nothing when the site uses
+    /// neither. Place before &lt;/body&gt;.
+    /// </summary>
+    public static async Task<IHtmlContent> UmbfyConsentAsync(this IHtmlHelper html)
+    {
+        UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        IUmbfyLinkResolver links = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyLinkResolver>();
+        UmbfyConsentSettings settings = UmbfyConsentSettingsFactory.Create(site.Root, links);
+        return new HtmlString(UmbfyConsentMarkup.Render(settings, site.Render.IsPreview));
     }
 
     /// <summary>Progressive-enhancement scripts (mobile navigation, tabs). Place before &lt;/body&gt;.</summary>

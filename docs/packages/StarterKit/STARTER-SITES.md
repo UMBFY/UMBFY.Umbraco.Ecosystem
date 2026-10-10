@@ -1,4 +1,4 @@
-# Starter Sites (0.11.0)
+# Starter Sites (0.11.0, updated 0.12.0)
 
 Starter sites turn an empty Umbraco install into a **complete, ready-to-edit website in one click**.
 Each one creates every page, block, image, the header, footer, legal pages, a 404 page and a working
@@ -203,3 +203,80 @@ unless `Forms:FromAddress` is set). Without SMTP, submissions are still stored a
 - Values inside blocks are written in the **stored** format (what the backoffice saves after
   `FromEditor`), so imported content round-trips through the backoffice unchanged (verified: open,
   save and publish an imported page → identical HTML).
+
+## 6. Cookie consent and analytics (0.12.0)
+
+Editors set it up on **Home › Privacy & Analytics** — no code, no tag manager needed.
+
+| Property | Notes |
+| --- | --- |
+| **Analytics** | None, Google Analytics 4, Google Tag Manager, Plausible (cookieless) or Matomo. |
+| **Analytics ID** | `G-…`, `GTM-…`, the Plausible domain(s), or the Matomo site ID. Validated on the server: an invalid value switches analytics **off** and preview shows why. |
+| **Analytics Server** | Matomo URL, or a self-hosted Plausible. `https://` only (`http://` only for localhost). |
+| **Always Show Cookie Banner** | The banner appears automatically for GA4, GTM and Matomo. Switch this on for cookies you add yourself. |
+| **Cookie Banner Text** / **Cookie Policy Link** | Defaults are provided; starter sites link to their Privacy page. |
+
+How it behaves:
+
+- **Nothing that sets cookies loads before consent.** Google uses Consent Mode v2 in *basic* mode:
+  `gtag.js`/`gtm.js` are only requested after the visitor accepts, with consent defaults set to
+  `denied` first and then updated (analytics → `analytics_storage`; marketing → `ad_storage`,
+  `ad_user_data`, `ad_personalization`).
+- **Accept all** and **Reject all** are equally prominent; **Customise** offers Analytics and Marketing.
+  The decision is stored for ~6 months in the first-party cookie `umbfy_consent`.
+- A **Cookie settings** link is added to the footer automatically; any link to `#cookie-settings`
+  also reopens the banner. Withdrawing consent reloads the page so Google stops; Matomo opts out live.
+- **Plausible** is cookieless, so it loads straight away and needs no banner.
+- **Preview never tracks** editors.
+- The server HTML is identical for every visitor (the choice is applied in the browser by
+  `umbfy-consent.js`), so pages stay cacheable.
+
+Developers can gate their own scripts on the same consent:
+
+```html
+<script type="text/plain" data-umbfy-consent="marketing" src="https://widget.example.com/chat.js"></script>
+<script>
+  window.addEventListener("umbfy:consent", (e) => { if (e.detail.analytics) { /* … */ } });
+  // window.umbfyConsent.get() → { analytics, marketing }; window.umbfyConsent.open()
+</script>
+```
+
+Custom layouts: add `@await Html.UmbfyConsentAsync()` before `</body>` (the packaged layout already does).
+
+## 7. Output caching (0.12.0)
+
+Pages rendered by the UMBFY page controllers (Home, Page, Article) are cached with ASP.NET Core output
+caching. A cache hit skips content lookup, block mapping and Razor entirely.
+
+- **Only** anonymous `GET`/`HEAD` requests with a `200` response that sets no cookies. Never cached:
+  preview, signed-in members (`.AspNetCore.Identity.*` cookie or an authenticated user), requests with
+  an `Authorization` header, 404 pages, and **pages containing a contact form** (antiforgery tokens are
+  per visitor).
+- Varies by host name and every query-string key (multi-site safe).
+- **Evicted on every server** whenever content, media, domains, document types, data types,
+  dictionary items or theme assets change (Umbraco cache-refresher notifications), so publishing is
+  visible immediately. `DurationSeconds` is only the upper bound.
+- Other endpoints in the site (your controllers, the Management API, the backoffice) are untouched.
+
+```json
+{
+  "UMBFY": {
+    "StarterKit": {
+      "OutputCache": {
+        "Enabled": true,
+        "DurationSeconds": 600,
+        "UseMiddleware": true,
+        "BypassCookies": [ "cart_" ]
+      }
+    }
+  }
+}
+```
+
+- `UseMiddleware: false` if your `Program.cs` already calls `app.UseOutputCache()` — the UMBFY policy is
+  registered as a base policy either way.
+- `BypassCookies`: cookie-name prefixes that make a request personal (e.g. a basket).
+- Custom templates for UMBFY document types are cached too. If yours personalises per visitor, call
+  `UmbfyOutputCachePolicy.DoNotStore(Context)` in the view, or add the cookie to `BypassCookies`.
+- The cache is in memory per server. To share it, register a distributed `IOutputCacheStore`
+  (e.g. `AddStackExchangeRedisOutputCache`); eviction by tag works the same.

@@ -64,7 +64,11 @@
           ]
         }
       ],
-      "copyright": "© {year} {{siteName}}"
+      "copyright": "© {year} {{siteName}}",
+      "cookiePolicyLink": {
+        "label": "Cookie policy",
+        "page": "privacy"
+      }
     },
     "blocks": [
       {
