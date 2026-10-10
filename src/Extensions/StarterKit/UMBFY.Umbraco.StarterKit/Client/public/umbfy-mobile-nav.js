@@ -201,7 +201,8 @@
     const hides = header.matches(".umbfy-header--hide-on-scroll.umbfy-header--sticky");
     let lastY = window.scrollY;
     let ticking = false;
-    const busy = () => drawerOpen() || header.matches(":focus-within") || !!header.querySelector(".umbfy-nav__item--open");
+    // Keyboard focus in the header, an open dropdown or the phone menu keep it on screen.
+    const busy = () => drawerOpen() || !!header.querySelector(":focus-visible, .umbfy-header__inner > .umbfy-nav .umbfy-nav__item--open");
     const update = () => {
       ticking = false;
       const y = window.scrollY;

@@ -56,7 +56,7 @@ of them, and a component-specific rule can still win where a component needs its
 | Recipe schema 2 with v1 → v2 migration | 08.4.1 | ✅ 0.17.0 |
 | Theme Designer 2.0: Text, Spacing, Borders & shapes, Layout, Motion panels; Default/reset; motion intensity | 08.4.2 | ✅ 0.18.0 |
 | Body text weight, default section width, section heading alignment | 08.4.2 | ✅ 0.18.0 |
-| Header layouts, sticky and transparent behaviour, header styling | 08.4.3 | Planned |
+| Header styles (Classic, Floating, Centered, Split, Minimal, Overlay, Landing) and Header Design options, hide-on-scroll, phone menu layouts | 08.4.3 | ✅ 0.19.0 |
 | Mega menu layouts and styling | 08.4.4 | Planned |
 | Footer layouts and styling | 08.4.5 | Planned |
 | Component style variants and reveal animations (`motion.reveal` is already reserved) | 08.4.6 | Planned |

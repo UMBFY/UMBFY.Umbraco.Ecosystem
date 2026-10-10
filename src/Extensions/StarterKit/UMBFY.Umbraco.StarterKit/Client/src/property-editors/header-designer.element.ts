@@ -40,7 +40,7 @@ const GROUPS: Group[] = [
   {
     title: "Look",
     options: [
-      ["background", "Background", "Transparent applies over an opening Hero; elsewhere the header stays solid."],
+      ["background", "Background", "Transparent applies over an opening Hero; elsewhere the header stays solid. Brand colour and Dark suit a light (white) logo."],
       ["borderPosition", "Border"],
       ["borderWidth", "Border width"],
       ["radius", "Corners", "Most visible on the Floating style."],

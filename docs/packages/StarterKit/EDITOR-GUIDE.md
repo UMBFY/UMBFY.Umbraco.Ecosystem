@@ -98,7 +98,7 @@ Everything that configures a website lives in **Content › Website Settings**, 
 | Website | Site Name, Logo, Logo Description, Theme, Show Breadcrumbs, Page Not Found, Notification Email |
 | Contact | Email, Phone, Address, Opening Hours: shown in the footer and to search engines |
 | Domains | Primary Domain, Redirect Other Domains, Test & Staging Domains (see below) |
-| Header & Menu | Header Style, Sticky Header, Transparent Header, Menu, Simple Menu Links, Header Buttons (e.g. "Contact us"), Utility Bar and Utility Menu |
+| Header & Menu | Header Style, Sticky Header, Transparent Over Hero, Menu, Simple Menu Links, Header Buttons (e.g. "Contact us"), Show Top Bar and Top Bar Menu, Header Design |
 | Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Social Links, Copyright (`{year}` = current year) |
 | Privacy & Analytics | Analytics tool, cookie banner (§ 9) |
 
@@ -111,6 +111,22 @@ Everything that configures a website lives in **Content › Website Settings**, 
 3. List test addresses under **Test & Staging Domains**: they stay hidden from Google and are never tracked.
 
 Website Settings that a site uses cannot be deleted by accident; the message tells you which site uses them.
+
+### The look of the header
+
+Pick a **Header Style**: *Standard* (classic), *Floating* (a rounded bar with a shadow), *Centered*,
+*Split*, *Minimal*, *Overlay* (see-through over the opening Hero), or *Landing* (no menu).
+
+Then fine-tune it under **Header Design**. Every choice starts on *Default*, which keeps the style as
+designed:
+
+- **Layout:** logo in the middle, menu position, where the buttons go, width.
+- **Size & spacing:** height, padding, space between menu items.
+- **Look:** background (solid, frosted, brand colour, dark), border, corners, shadow.
+- **Scrolling:** hide while scrolling down, solid or shadow after scrolling.
+- **Phones:** side drawer, full screen, or a panel under the header.
+
+**Reset all to default** undoes your choices.
 
 ### Menus with dropdowns and mega menus
 

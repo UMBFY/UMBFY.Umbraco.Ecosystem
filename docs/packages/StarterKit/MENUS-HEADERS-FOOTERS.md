@@ -54,6 +54,9 @@ Menu:    the header's Menu  →  the site's Menu  →  "Simple Menu Links"  → 
 
 ## 3. Header options
 
+Header styles (Classic, Floating, Centered, Split, Minimal, Overlay, Landing) and the **Header Design**
+options (0.19.0) are described in [HEADER-STYLES.md](./HEADER-STYLES.md).
+
 | Option | Effect |
 | --- | --- |
 | Header Style **Landing** | Logo and buttons only, no menu or mobile drawer. On phones only the last button is shown. For campaign and landing pages. |
@@ -77,8 +80,8 @@ aria-controls>`. A link with a dropdown keeps its link and gets a separate toggl
 | Mouse (hover devices) | Hover opens, leaving closes after 200 ms; a click on a hover-opened button keeps it open |
 | Keyboard | Enter/Space toggles; Tab moves into the dropdown; **Escape** closes it and returns focus to its button; focus leaving the entry closes it |
 | Touch | Tap toggles; tapping outside closes |
-| Mobile drawer | Dropdowns become an accordion; the branch of the current page starts open; focus stays inside the open drawer; Escape closes the drawer |
-| No JavaScript | Dropdowns open on hover and keyboard focus (`:focus-within`); the drawer lists everything expanded |
+| Mobile drawer | Dropdowns become an accordion; the branch of the current page starts open; focus stays inside the open drawer; Escape closes the drawer; the toggle reads "Close menu" while open (0.19) |
+| No JavaScript | Dropdowns open on hover and keyboard focus (`:focus-within`). The phone menu needs JavaScript. |
 
 `prefers-reduced-motion` turns transitions off. The current page gets `aria-current="page"`.
 

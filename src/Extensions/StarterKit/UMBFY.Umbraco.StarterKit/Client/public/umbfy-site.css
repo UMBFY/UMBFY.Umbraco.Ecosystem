@@ -342,6 +342,8 @@ html.umbfy-nav-open { overflow: hidden; }
 :is(.umbfy-header--bg-brand, .umbfy-header--bg-dark) .umbfy-header__inner > .umbfy-nav > .umbfy-nav__list > .umbfy-nav__item > :is(.umbfy-nav__link, .umbfy-nav__toggle):hover,
 :is(.umbfy-header--bg-brand, .umbfy-header--bg-dark) .umbfy-header__inner > .umbfy-nav > .umbfy-nav__list > :is(.umbfy-nav__item--active, .umbfy-nav__item--ancestor) > .umbfy-nav__link { color: inherit !important; opacity: .85; }
 :is(.umbfy-header--bg-brand, .umbfy-header--bg-dark) .umbfy-header__menu-toggle { border-color: currentColor; }
+/* On the brand colour the primary button would disappear: it turns light with brand-coloured text. */
+.umbfy-header--bg-brand .umbfy-header__cta .umbfy-btn--primary { background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb) !important; border-color: transparent; }
 
 /* Border, radius, shadow */
 .umbfy-header--bw-thin { --umbfy-header-border-width: 1px; }
@@ -376,6 +378,7 @@ html.umbfy-nav-open { overflow: hidden; }
   border: var(--umbfy-header-border-width, 1px) solid var(--umbfy-color-border-subtle, #e2e8f0);
   border-radius: var(--umbfy-header-radius, 1.25rem);
   box-shadow: var(--umbfy-header-shadow, 0 4px 14px rgba(15,23,42,.08));
+  padding-inline: var(--umbfy-header-padding-x, 1.25rem);
   isolation: isolate;
 }
 .umbfy-component--variant-floating.umbfy-header--border-none .umbfy-header__inner { border: 0; }
