@@ -13,7 +13,15 @@ internal static class Fake
     public static IPublishedElement Element(string alias, params (string Alias, object? Value)[] values) =>
         Element(alias, Guid.NewGuid(), values);
 
-    public static IPublishedElement Element(string alias, Guid key, params (string Alias, object? Value)[] values)
+    /// <summary>A published document (Home, Site Settings, …) with the given property values.</summary>
+    public static IPublishedContent Content(string alias, Guid key, params (string Alias, object? Value)[] values) =>
+        Build<IPublishedContent>(alias, key, values);
+
+    public static IPublishedElement Element(string alias, Guid key, params (string Alias, object? Value)[] values) =>
+        Build<IPublishedElement>(alias, key, values);
+
+    private static T Build<T>(string alias, Guid key, (string Alias, object? Value)[] values)
+        where T : class, IPublishedElement
     {
         Dictionary<string, object?> map = values.ToDictionary(v => v.Alias, v => v.Value, StringComparer.OrdinalIgnoreCase);
         IPublishedContentType contentType = Proxy<IPublishedContentType>((method, _) => method.Name switch
@@ -23,7 +31,7 @@ internal static class Fake
             _ => Default(method.ReturnType),
         });
 
-        return Proxy<IPublishedElement>((method, args) => method.Name switch
+        return Proxy<T>((method, args) => method.Name switch
         {
             "get_ContentType" => contentType,
             "get_Key" => key,
@@ -84,4 +92,29 @@ internal sealed class FakeMediaResolver : IUmbfyMediaResolver
         };
 
     public string? UrlForKey(Guid mediaKey) => ByKey.TryGetValue(mediaKey, out string? url) ? url : null;
+}
+
+/// <summary>In-memory navigation fake: root Home keys and "ancestors of type Home" per node.</summary>
+internal static class FakeNavigation
+{
+    public static global::Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService Create(Guid[] homes, Dictionary<Guid, Guid[]> ancestors)
+    {
+        var proxy = DispatchProxy.Create<global::Umbraco.Cms.Core.Services.Navigation.IDocumentNavigationQueryService, FakeProxyHandler>();
+        ((FakeProxyHandler)(object)proxy).Callback = (method, args) =>
+        {
+            switch (method.Name)
+            {
+                case "TryGetRootKeysOfType":
+                    args![1] = homes.AsEnumerable();
+                    return true;
+                case "TryGetAncestorsKeysOfType":
+                    bool known = ancestors.TryGetValue((Guid)args![0]!, out Guid[]? keys);
+                    args[2] = (keys ?? []).AsEnumerable();
+                    return known;
+                default:
+                    return method.ReturnType == typeof(bool) ? false : null;
+            }
+        };
+        return proxy;
+    }
 }

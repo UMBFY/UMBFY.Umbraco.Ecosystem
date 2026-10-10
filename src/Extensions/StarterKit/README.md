@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** SK-00 → SK-07.7 Privacy, Analytics & Performance (package `0.12.0`; not yet published to NuGet.org)
+**Status:** SK-00 → SK-08.1 Website Settings & multi-domain (package `0.13.0`; not yet published to NuGet.org)
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -24,14 +24,15 @@ Consumers do not need Node.js. The package ships compiled App_Plugins assets.
 ## Quick start — a working website in minutes
 
 1. Install the package and start the site. The schema (document types, blocks, pickers) installs automatically.
-2. In the backoffice create a **Home (Website)** node at the root, set the site name and logo, publish.
+2. In the backoffice create a **Home (Website)** node at the root and publish it. Its **Website Settings** are created
+   automatically (Content › Website Settings): set the site name and logo there, publish.
 3. Add **Page** nodes below it and build them from blocks (*Add section or block*).
 
 The package renders everything — header, menu, blocks, footer, SEO and theme. No templates, controllers or CSS to write.
 Then open **Content › Starter Sites**, pick a kit and a theme and click **Create website** — a complete,
 published site in seconds.
 
-Editors: [EDITOR-GUIDE.md](../../docs/packages/StarterKit/EDITOR-GUIDE.md) · Developers: [SITE-BUILDER.md](../../docs/packages/StarterKit/SITE-BUILDER.md) · Starter sites: [STARTER-SITES.md](../../docs/packages/StarterKit/STARTER-SITES.md).
+Editors: [EDITOR-GUIDE.md](../../docs/packages/StarterKit/EDITOR-GUIDE.md) · Developers: [SITE-BUILDER.md](../../docs/packages/StarterKit/SITE-BUILDER.md) · Starter sites: [STARTER-SITES.md](../../docs/packages/StarterKit/STARTER-SITES.md) · Multi-site & domains: [WEBSITE-SETTINGS.md](../../docs/packages/StarterKit/WEBSITE-SETTINGS.md).
 
 Already have templates? Use the components anywhere:
 

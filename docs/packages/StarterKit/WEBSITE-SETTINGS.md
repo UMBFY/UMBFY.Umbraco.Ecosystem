@@ -1,0 +1,163 @@
+# Website Settings and multi-domain (0.13.0)
+
+SK-08.1 separates **configuration** from **content**. Pages live under each site's **Home**; everything
+that configures a site (logo, contact details, domains, header, footer, theme, analytics) lives in a
+**Website Settings** tree next to the sites. One Umbraco installation can run many websites, each with
+several domains.
+
+- Editors: [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) § 1, 6 and 8.
+- Next SK-08 phases build on this tree: 08.2 menu, header and footer nodes (per page and section) ·
+  08.3 theme nodes with a visual designer, theme per page · 08.4 campaigns and landing pages ·
+  08.5 site provisioning (create or clone a site with settings, domains and an editor group).
+
+---
+
+## 1. Content structure
+
+```
+Content
+├─ 🏠 Acme                    Home (umbfyHome)          acme.com, www.acme.com, staging.acme.com
+│   ├─ About, Services, …     Page / Article
+├─ 🏠 Northwind               Home                      northwind.com
+└─ ⚙ Website Settings         umbfyWebsiteSettings      not a page: no URL, not in menus or sitemaps
+    ├─ 🌍 Global Defaults     umbfyGlobalSettings       fallbacks for every site (exactly one)
+    ├─ ⚙ Acme                 umbfySiteConfig           "Site Settings" of Acme
+    └─ ⚙ Northwind            umbfySiteConfig
+```
+
+| Type | Alias | Notes |
+| --- | --- | --- |
+| Website Settings | `umbfyWebsiteSettings` | Allowed at the root; holds Site Settings and Global Defaults. Created with a fixed key (`a1000001-0c0c-…-0001`). Always sorted after the websites so `/` never resolves to it. |
+| Site Settings | `umbfySiteConfig` | One per website. Created automatically for every new Home and by the Starter Sites importer. |
+| Global Defaults | `umbfyGlobalSettings` | Exactly one (fixed key `a1000001-0c0c-…-0002`). |
+| Site Configuration | `umbfySiteConfiguration` | Composition shared by Site Settings and Global Defaults. |
+| Home | `umbfyHome` | Now holds only its page content, SEO and the **Website Settings** picker (`siteSettings`). |
+
+Site Settings tabs: **Website** (site name, logo, theme, breadcrumbs, 404 page, notification email) ·
+**Contact** (email, phone, address, opening hours) · **Domains** (primary domain, redirect, test &
+staging domains) · **Header & Menu** · **Footer** · **Privacy & Analytics**.
+
+## 2. Where a value comes from
+
+```
+Site Settings  →  Home (sites not yet upgraded)  →  Global Defaults
+```
+
+- An **empty** value falls through to the next source (text, links, media, lists).
+- **Switches** are not inherited value by value: the switch the editor sees on the site's own settings is
+  what applies. Global Defaults only decide switches for a site that has no settings of its own.
+- **Domains** are never inherited: a primary domain belongs to exactly one site.
+
+```csharp
+public class MyController(IUmbfySiteSettingsService settings) : Controller
+{
+    public async Task<IActionResult> Index()
+    {
+        UmbfySiteSettings site = await settings.ForPageAsync(CurrentPage);
+        string name = site.SiteName;
+        string? phone = site.Contact.Phone;
+        string canonical = site.Domains.Absolute("/about/", "https://fallback");
+        string? copyright = site.Values.Text(SiteBuilderAliases.Copyright);   // any property, with fallback
+        ...
+    }
+}
+```
+
+In views, `(await Html.UmbfySiteAsync()).Settings` gives the same object; it is resolved once per request.
+
+## 3. Domains
+
+Assign every hostname of a site to its Home (**Culture and Hostnames**), then configure **Site Settings ›
+Domains**:
+
+| Setting | Effect |
+| --- | --- |
+| **Primary Domain** (`https://www.acme.com`) | Canonical URLs, Open Graph URLs, the sitemap and robots.txt always use it. Validated on save (a domain only, no path). |
+| **Redirect Other Domains** (on by default) | Visitors on any *other* domain assigned to the Home (`acme.com`) get a **301** to the same path and query on the primary domain. |
+| **Test & Staging Domains** | One per line, `*.example.com` allowed. On these hosts: `<meta name="robots" content="noindex">`, `X-Robots-Tag: noindex`, robots.txt `Disallow: /`, analytics off, never redirected. |
+
+A redirect only happens when **all** of these hold: GET/HEAD request, not preview, not a test/staging host,
+the host is one of the Home's own domains, and it is not already the primary domain. Domains assigned to
+a node *below* Home (for example a campaign on `spring.acme.com`) are never redirected and their URLs
+are left alone.
+
+Installation-wide test hosts (`appsettings.json`):
+
+```json
+{
+  "UMBFY": {
+    "StarterKit": {
+      "Hosting": {
+        "NonProductionHosts": [ "*.acme-staging.net" ],
+        "IncludeDefaultNonProductionHosts": true
+      }
+    }
+  }
+}
+```
+
+The defaults are `localhost`, `127.0.0.1`, `*.azurewebsites.net` and `*.umbraco.io`. Set
+`IncludeDefaultNonProductionHosts` to `false` to remove them, for example if a live site is served from
+`*.azurewebsites.net`.
+
+## 4. Contact details
+
+**Site Settings › Contact** feeds:
+
+- a **Contact** column in the footer (address, `tel:` and `mailto:` links, opening hours);
+- schema.org JSON-LD on the home page: `Organization`, or `LocalBusiness` when an address or opening hours
+  are set, with `name`, `url` (primary domain), `logo`, `email`, `telephone`, `address` and `sameAs`
+  (social links). Opening hours are free text for editors, so they are shown on the page but not emitted
+  as structured data.
+
+## 5. Output cache per site
+
+Cached pages are tagged with their site (`umbfy-site:{homeKey}`):
+
+| Change | Evicted |
+| --- | --- |
+| A page (or Home) of one site is published or unpublished | That site's pages |
+| Website Settings, Site Settings or Global Defaults | Every UMBFY page |
+| Publish with descendants, move, delete | Every UMBFY page |
+| Media, domains, document or data types, dictionary, theme assets | Every UMBFY page |
+
+Eviction runs inside Umbraco's cache refresh on every server. It only reads Umbraco's in-memory navigation
+structure: loading content there could wait on a database lock held by the operation being refreshed.
+
+## 6. Safety
+
+- A new Home gets its own Site Settings (named after the site) and a message tells the editor where.
+- **Website Settings** and **Global Defaults** cannot be deleted or unpublished, and only one of each can exist.
+- Site Settings that a website uses cannot be deleted or unpublished. The message names the site.
+- An invalid primary domain is rejected with a clear message.
+- **Copying** a Home also copies its link, so both sites share one settings node (useful for language
+  versions of one brand). To give the copy its own settings, duplicate the settings node and pick it on
+  the copy's Website tab. SK-08.5 adds "clone site", which does this for you.
+
+## 7. Upgrading from 0.12
+
+Automatic, on the first start of 0.13 on the scheduling server:
+
+1. The schema moves to **site-builder v4**, which adds the new types, the composition and the Home picker.
+2. For each site, a Site Settings node is created and the 21 settings that used to be on Home are copied
+   from Home's **published** version. The settings are published, and Home is republished with only the
+   link added, so **the live site does not change**.
+3. If a Home has **unpublished edits**, they become an unpublished draft of the new settings, and Home's
+   link is saved as a draft. The site stays live on its published values. The upgrade finishes on a later
+   start, after that Home has been published (the log says which site).
+4. Once every site is linked, the moved properties are removed from Home and the upgrade is marked
+   complete (`UMBFY.StarterKit.WebsiteSettings` key/value).
+
+Verified on Umbraco 18 with seven sites built on 0.12: the HTML of every page, 404, sitemap and robots.txt
+was identical before and after the upgrade, apart from the new JSON-LD block, the `og:image` fix below,
+and `lastmod` of each republished home page.
+
+Also fixed in 0.13: `og:image` and `Html.UmbfyAbsoluteUrl` produced a relative URL on Linux, because
+`/media/x.svg` parses as an absolute `file://` URI there.
+
+## 8. Umbraco 17 / 18 notes
+
+- `IContentService.GetById(Guid)` and `IContent.Published` / `Edited` moved to base interfaces in 18. The
+  package maps keys through `IIdKeyMap` and reads the flags by name (`PublishedContentCompat`).
+- The binary-compatibility test now compares parameter **types** as well as counts, so an overload that
+  exists only in 17 (such as `GetById(Guid)` vs `GetById(int)`) is caught.

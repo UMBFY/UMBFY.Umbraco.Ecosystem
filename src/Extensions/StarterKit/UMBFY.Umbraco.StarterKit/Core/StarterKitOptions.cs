@@ -50,6 +50,30 @@ public sealed class StarterKitOptions
 
     /// <summary>Output caching of UMBFY pages (<c>UMBFY:StarterKit:OutputCache</c>).</summary>
     public StarterKitOutputCacheOptions OutputCache { get; set; } = new();
+
+    /// <summary>Domain behaviour for every website (<c>UMBFY:StarterKit:Hosting</c>).</summary>
+    public StarterKitHostingOptions Hosting { get; set; } = new();
+}
+
+/// <summary>Domain behaviour shared by every website in the installation.</summary>
+public sealed class StarterKitHostingOptions
+{
+    /// <summary>Hosts treated as test/staging unless <see cref="IncludeDefaultNonProductionHosts"/> is false.</summary>
+    public static IReadOnlyList<string> DefaultNonProductionHosts { get; } = ["localhost", "127.0.0.1", "*.azurewebsites.net", "*.umbraco.io"];
+
+    /// <summary>
+    /// Extra test and staging hosts for the whole installation ("*.example.com" matches sub-domains). On
+    /// these hosts pages are hidden from search engines, never redirected to the primary domain and never
+    /// tracked. Sites can add their own under Site Settings › Domains.
+    /// </summary>
+    public IList<string> NonProductionHosts { get; set; } = [];
+
+    /// <summary>Also treat <see cref="DefaultNonProductionHosts"/> as test/staging hosts (default true).</summary>
+    public bool IncludeDefaultNonProductionHosts { get; set; } = true;
+
+    /// <summary>The effective list of installation-wide test/staging host patterns.</summary>
+    public IEnumerable<string> EffectiveNonProductionHosts =>
+        IncludeDefaultNonProductionHosts ? DefaultNonProductionHosts.Concat(NonProductionHosts) : NonProductionHosts;
 }
 
 /// <summary>Output caching of pages rendered by the UMBFY page controllers.</summary>

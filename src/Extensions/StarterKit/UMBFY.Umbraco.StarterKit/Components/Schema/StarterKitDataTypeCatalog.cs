@@ -17,7 +17,11 @@ public static class StarterKitDataTypeCatalog
     public const string TextAreaUiAlias = "Umb.PropertyEditorUi.TextArea";
     public const string IntegerUiAlias = "Umb.PropertyEditorUi.Integer";
     public const string DecimalUiAlias = "Umb.PropertyEditorUi.Decimal";
+    /// <summary>UI for <c>Umbraco.MultiNodeTreePicker</c> (value is a list).</summary>
     public const string ContentPickerUiAlias = "Umb.PropertyEditorUi.ContentPicker";
+
+    /// <summary>UI for <c>Umbraco.ContentPicker</c> (single document).</summary>
+    public const string DocumentPickerUiAlias = "Umb.PropertyEditorUi.DocumentPicker";
     public const string RichTextUiAlias = "Umb.PropertyEditorUi.Tiptap";
 
     public const string HeadingLevelName = "UMBFY - Heading Level";

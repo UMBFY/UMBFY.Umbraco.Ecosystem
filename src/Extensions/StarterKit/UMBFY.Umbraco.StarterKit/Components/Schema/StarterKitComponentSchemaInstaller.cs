@@ -1380,6 +1380,17 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             element.AddPropertyType(property, definition.GroupAlias, definition.GroupName);
             EnsureGroupIsTab(element, definition.GroupAlias);
         }
+
+        // Tabs appear in the order the definitions list them.
+        string[] order = properties.Where(p => !p.IsLegacy).Select(p => p.GroupAlias).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        foreach (PropertyGroup group in element.PropertyGroups)
+        {
+            int index = Array.FindIndex(order, a => string.Equals(a, group.Alias, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+            {
+                group.SortOrder = index;
+            }
+        }
     }
 
     private static void EnsureGroupIsTab(IContentType contentType, string groupAlias)

@@ -45,6 +45,22 @@ public interface IStarterKitSiteBuilderDataTypes
         IDictionary<string, object> configuration,
         List<string> created,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ensures a data type for a core property editor with package-owned configuration values
+    /// (the listed keys are reconciled; any other configuration an admin added is kept).
+    /// </summary>
+    Task<IDataType> EnsureConfiguredEditorAsync(
+        Guid key,
+        string name,
+        string editorAlias,
+        string editorUiAlias,
+        Guid folderKey,
+        ValueStorageType storageType,
+        IReadOnlyDictionary<string, object> configuration,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilderDataTypes
@@ -162,6 +178,42 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
             ["format"] = "YYYY-MM-DD",
         };
         return await ReplaceConfigurationAsync(dataType, configuration, created, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IDataType> EnsureConfiguredEditorAsync(
+        Guid key,
+        string name,
+        string editorAlias,
+        string editorUiAlias,
+        Guid folderKey,
+        ValueStorageType storageType,
+        IReadOnlyDictionary<string, object> configuration,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default)
+    {
+        IDataType dataType = await EnsureConfiguredAsync(
+                key, name, editorAlias, editorUiAlias, folderKey, configuration: null, storageType, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        Dictionary<string, object> merged = new(dataType.ConfigurationData, StringComparer.Ordinal);
+        bool changed = false;
+        foreach ((string configKey, object value) in configuration)
+        {
+            string wanted = System.Text.Json.JsonSerializer.Serialize(value);
+            string? current = merged.TryGetValue(configKey, out object? existing) && existing is not null
+                ? System.Text.Json.JsonSerializer.Serialize(existing)
+                : null;
+            if (!string.Equals(current, wanted, StringComparison.Ordinal))
+            {
+                merged[configKey] = value;
+                changed = true;
+            }
+        }
+
+        return changed
+            ? await ReplaceConfigurationAsync(dataType, merged, created, cancellationToken).ConfigureAwait(false)
+            : dataType;
     }
 
     public async Task<IDataType> ReplaceConfigurationAsync(

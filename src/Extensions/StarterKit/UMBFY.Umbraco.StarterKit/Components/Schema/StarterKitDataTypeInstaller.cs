@@ -305,7 +305,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.RelatedContentPickerKey,
                 StarterKitDataTypeCatalog.RelatedContentPickerName,
                 Constants.PropertyEditors.Aliases.ContentPicker,
-                StarterKitDataTypeCatalog.ContentPickerUiAlias,
+                StarterKitDataTypeCatalog.DocumentPickerUiAlias,
                 SchemaFolderCatalog.DtContentKey,
                 configuration: null,
                 ValueStorageType.Nvarchar,

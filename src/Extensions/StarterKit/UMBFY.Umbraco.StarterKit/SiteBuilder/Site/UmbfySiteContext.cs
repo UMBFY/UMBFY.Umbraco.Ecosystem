@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
@@ -11,6 +12,7 @@ using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
@@ -44,7 +46,13 @@ public sealed record UmbfySiteContext(
     FooterRenderModel Footer,
     BreadcrumbTrail Breadcrumbs,
     UmbfyPageSeo Seo,
-    UmbfyThemeStylesheet ThemeStylesheet);
+    UmbfyThemeStylesheet ThemeStylesheet,
+    UmbfySiteSettings Settings,
+    bool IsStagingHost = false)
+{
+    /// <summary>Search engines and analytics are off (preview or a test/staging host).</summary>
+    public bool IsNonPublic => Render.IsPreview || IsStagingHost;
+}
 
 public interface IUmbfySiteContextFactory
 {
@@ -65,6 +73,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     private readonly IBreadcrumbBuilder _breadcrumbs;
     private readonly IComponentVariantResolver _variants;
     private readonly BlockMappingServices _blocks;
+    private readonly IUmbfySiteSettingsService _settings;
+    private readonly IHttpContextAccessor _http;
     private readonly ILogger<UmbfySiteContextFactory> _logger;
 
     public UmbfySiteContextFactory(
@@ -78,6 +88,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         IBreadcrumbBuilder breadcrumbs,
         IComponentVariantResolver variants,
         BlockMappingServices blocks,
+        IUmbfySiteSettingsService settings,
+        IHttpContextAccessor http,
         ILogger<UmbfySiteContextFactory> logger)
     {
         _themes = themes;
@@ -90,6 +102,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         _breadcrumbs = breadcrumbs;
         _variants = variants;
         _blocks = blocks;
+        _settings = settings;
+        _http = http;
         _logger = logger;
     }
 
@@ -98,18 +112,22 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         ArgumentNullException.ThrowIfNull(page);
 
         IPublishedContent root = FindRoot(page);
-        string siteName = PublishedValues.Text(root, SiteBuilderAliases.SiteName) ?? NullIfEmpty(PublishedContentCompat.DisplayName(root)) ?? "Website";
+        UmbfySiteSettings settings = await _settings.ForHomeAsync(root).ConfigureAwait(false);
+        UmbfySettingsChain values = settings.Values;
+        string siteName = settings.SiteName;
         string currentUrl = SafeUrl(page) ?? "/";
+        HttpRequest? request = _http.HttpContext?.Request;
+        bool staging = request is not null && _settings.IsStagingHost(settings, request.Host.Host);
 
-        (EffectiveTheme theme, UmbfyThemeStylesheet stylesheet) = await ResolveThemeAsync(root, cancellationToken).ConfigureAwait(false);
+        (EffectiveTheme theme, UmbfyThemeStylesheet stylesheet) = await ResolveThemeAsync(values, cancellationToken).ConfigureAwait(false);
         string language = CultureInfo.CurrentUICulture.Name;
         bool rtl = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
         UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl);
 
-        BrandIdentity brand = BuildBrand(root, siteName);
-        HeaderRenderModel header = BuildHeader(root, brand, theme, currentUrl, rtl);
-        FooterRenderModel footer = BuildFooter(root, brand, siteName, theme);
-        BreadcrumbTrail breadcrumbs = PublishedValues.Bool(root, SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) && !PublishedContentCompat.SameAs(page, root)
+        BrandIdentity brand = BuildBrand(values, root, siteName);
+        HeaderRenderModel header = BuildHeader(values, root, brand, theme, currentUrl, rtl);
+        FooterRenderModel footer = BuildFooter(values, brand, siteName, theme, settings.Contact);
+        BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) && !PublishedContentCompat.SameAs(page, root)
             ? BuildBreadcrumbs(page, root)
             : BreadcrumbTrail.Empty;
 
@@ -121,31 +139,20 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             header,
             footer,
             breadcrumbs,
-            BuildSeo(page, root, siteName, language),
-            stylesheet);
+            BuildSeo(page, root, siteName, language, settings, request),
+            stylesheet,
+            settings,
+            staging);
     }
 
     /// <summary>The nearest UMBFY Home ancestor; falls back to the content root so any document type works.</summary>
-    internal static IPublishedContent FindRoot(IPublishedContent page)
-    {
-        try
-        {
-            return page.AncestorsOrSelf().FirstOrDefault(p =>
-                       string.Equals(p.ContentType.Alias, SiteBuilderAliases.HomeDocumentType, StringComparison.OrdinalIgnoreCase))
-                   ?? page.Root()
-                   ?? page;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return page;
-        }
-    }
+    internal static IPublishedContent FindRoot(IPublishedContent page) => UmbfySiteSettingsService.HomeOf(page);
 
     private async Task<(EffectiveTheme Theme, UmbfyThemeStylesheet Stylesheet)> ResolveThemeAsync(
-        IPublishedContent root,
+        UmbfySettingsChain values,
         CancellationToken cancellationToken)
     {
-        ThemeSelectorValue? selected = PublishedValues.Json<ThemeSelectorValue>(root, SiteBuilderAliases.Theme);
+        ThemeSelectorValue? selected = values.Json<ThemeSelectorValue>(SiteBuilderAliases.Theme);
         EffectiveTheme? theme = null;
         if (selected is { Mode: StyleValueMode.Preset, ThemeId: { Length: > 0 } themeId })
         {
@@ -184,21 +191,23 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         return (theme, new UmbfyThemeStylesheet(null, css));
     }
 
-    private BrandIdentity BuildBrand(IPublishedContent root, string siteName)
+    private BrandIdentity BuildBrand(UmbfySettingsChain values, IPublishedContent root, string siteName)
     {
-        string? logoAlt = PublishedValues.Text(root, SiteBuilderAliases.LogoAlt);
-        UmbfyImage? logo = _blocks.Media.Image(root, SiteBuilderAliases.Logo, logoAlt ?? siteName);
+        string? logoAlt = values.Text(SiteBuilderAliases.LogoAlt);
+        UmbfyImage? logo = _blocks.Media.Image(values.Source(SiteBuilderAliases.Logo), SiteBuilderAliases.Logo, logoAlt ?? siteName);
         return new BrandIdentity(logo?.Url, null, siteName, logo?.Alt ?? siteName, SafeUrl(root) ?? "/");
     }
 
-    private HeaderRenderModel BuildHeader(IPublishedContent root, BrandIdentity brand, EffectiveTheme theme, string currentUrl, bool rtl)
+    private HeaderRenderModel BuildHeader(UmbfySettingsChain values, IPublishedContent root, BrandIdentity brand, EffectiveTheme theme, string currentUrl, bool rtl)
     {
         IComponentDescriptor header = HeaderComponent.Instance;
-        string variant = _variants.Resolve(header, PublishedValues.Text(root, SiteBuilderAliases.HeaderVariant)).Id;
-        UmbfyButtonGroup? cta = _blocks.ButtonGroup(root, SiteBuilderAliases.HeaderButtons, legacyAlias: "-", ButtonGroupAppearance.HeroDefaults);
-        bool sticky = PublishedValues.Bool(root, SiteBuilderAliases.StickyHeader, defaultValue: true);
+        string variant = _variants.Resolve(header, values.Text(SiteBuilderAliases.HeaderVariant)).Id;
+        UmbfyButtonGroup? cta = values.Source(SiteBuilderAliases.HeaderButtons) is { } buttons
+            ? _blocks.ButtonGroup(buttons, SiteBuilderAliases.HeaderButtons, legacyAlias: "-", ButtonGroupAppearance.HeroDefaults)
+            : null;
+        bool sticky = values.Bool(SiteBuilderAliases.StickyHeader, defaultValue: true);
 
-        ResolvedNavigation navigation = _navigation.Resolve(BuildNavigation(root), currentUrl, "horizontal", maxDepth: 2);
+        ResolvedNavigation navigation = _navigation.Resolve(BuildNavigation(values, root), currentUrl, "horizontal", maxDepth: 2);
         HeaderConfiguration configuration = new(variant, sticky, Transparent: false, ShowCta: cta is not null, null, null);
         return new HeaderRenderModel(
             brand,
@@ -215,9 +224,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     /// Manual navigation (Main Navigation links) wins; otherwise the menu is generated from the
     /// visible children of the site root, two levels deep.
     /// </summary>
-    private static IReadOnlyList<NavigationItem> BuildNavigation(IPublishedContent root)
+    private static IReadOnlyList<NavigationItem> BuildNavigation(UmbfySettingsChain values, IPublishedContent root)
     {
-        IReadOnlyList<UmbfyLinkInput> manual = PublishedValues.Links(root, SiteBuilderAliases.MainNavigation);
+        IReadOnlyList<UmbfyLinkInput> manual = values.Links(SiteBuilderAliases.MainNavigation);
         if (manual.Count > 0)
         {
             return manual.Select((l, i) => new NavigationItem(l.Label ?? string.Empty, l, SortOrder: i)).ToArray();
@@ -252,12 +261,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         return items;
     }
 
-    private FooterRenderModel BuildFooter(IPublishedContent root, BrandIdentity brand, string siteName, EffectiveTheme theme)
+    private FooterRenderModel BuildFooter(UmbfySettingsChain values, BrandIdentity brand, string siteName, EffectiveTheme theme, UmbfyContactDetails contact)
     {
-        string variant = _variants.Resolve(FooterComponent.Instance, PublishedValues.Text(root, SiteBuilderAliases.FooterVariant)).Id;
+        string variant = _variants.Resolve(FooterComponent.Instance, values.Text(SiteBuilderAliases.FooterVariant)).Id;
 
         List<(string Title, IReadOnlyList<UmbfyLink> Links)> groups = [];
-        foreach (IPublishedElement column in PublishedValues.Elements(root, SiteBuilderAliases.FooterColumns))
+        foreach (IPublishedElement column in values.Elements(SiteBuilderAliases.FooterColumns))
         {
             string title = PublishedValues.Text(column, "title") ?? string.Empty;
             IReadOnlyList<UmbfyLink> links = _links.ResolveMany(PublishedValues.Links(column, "links")).Where(l => l.CanRender).ToArray();
@@ -269,7 +278,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
 
         List<SocialLinkItem> social = [];
         int order = 0;
-        foreach (IPublishedElement item in PublishedValues.Elements(root, SiteBuilderAliases.SocialLinks))
+        foreach (IPublishedElement item in values.Elements(SiteBuilderAliases.SocialLinks))
         {
             UmbfyLinkInput? link = PublishedValues.Link(item, "link")
                 ?? (PublishedValues.Text(item, "url") is { } legacyUrl ? new UmbfyLinkInput(PublishedValues.Text(item, "label") ?? legacyUrl, Url: legacyUrl) : null);
@@ -283,7 +292,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             social.Add(new SocialLinkItem(platform, link with { Label = label, Target = link.Target ?? "_blank" }, label, SortOrder: order++));
         }
 
-        string copyright = (PublishedValues.Text(root, SiteBuilderAliases.Copyright) ?? "© {year} " + siteName)
+        string copyright = (values.Text(SiteBuilderAliases.Copyright) ?? "© {year} " + siteName)
             .Replace("{year}", DateTime.UtcNow.Year.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
             .Replace("{siteName}", siteName, StringComparison.OrdinalIgnoreCase);
 
@@ -295,7 +304,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             copyright,
             variant,
             theme.ThemeId,
-            "umbfy-component umbfy-component--footer umbfy-component--variant-" + variant);
+            "umbfy-component umbfy-component--footer umbfy-component--variant-" + variant,
+            contact.IsEmpty ? null : new FooterContact(contact.Email, contact.Phone, contact.Address, contact.OpeningHours));
     }
 
     private BreadcrumbTrail BuildBreadcrumbs(IPublishedContent page, IPublishedContent root)
@@ -322,8 +332,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         return trail.Count < 2 ? BreadcrumbTrail.Empty : _breadcrumbs.Build(trail, includeStructuredData: true);
     }
 
-    private UmbfyPageSeo BuildSeo(IPublishedContent page, IPublishedContent root, string siteName, string language)
+    private UmbfyPageSeo BuildSeo(IPublishedContent page, IPublishedContent root, string siteName, string language, UmbfySiteSettings settings, HttpRequest? request)
     {
+        string requestOrigin = request is null ? string.Empty : request.Scheme + "://" + request.Host.Value;
+        string? canonical = SafeUrl(page, UrlMode.Absolute) is { } absolute ? settings.Domains.Absolute(absolute, requestOrigin) : null;
         string? metaTitle = PublishedValues.Text(page, SiteBuilderAliases.MetaTitle);
         string title = metaTitle ?? (PublishedContentCompat.SameAs(page, root) ? siteName : NavigationLabel(page) + " | " + siteName);
         string? image = _blocks.Media.Image(page, SiteBuilderAliases.SocialImage)?.Url
@@ -333,7 +345,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         return new UmbfyPageSeo(
             title,
             PublishedValues.FirstText(page, SiteBuilderAliases.MetaDescription, SiteBuilderAliases.ArticleExcerpt),
-            SafeUrl(page, UrlMode.Absolute),
+            canonical,
             image,
             PublishedValues.Bool(page, SiteBuilderAliases.NoIndex),
             siteName,

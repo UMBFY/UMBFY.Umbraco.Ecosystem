@@ -61,7 +61,8 @@ What happens (one database transaction):
 2. A media folder named after the site is created with the themed SVGs.
 3. The page tree is created, then every value and block is converted to the target property editor's
    stored format, then pages are published parent-first.
-4. The Home node gets the chosen theme; the optional host name is assigned (with the default language).
+4. The site's **Website Settings** get the chosen theme and every configuration value of the kit (logo,
+   menu, footer, 404 page …); the optional host name is assigned to Home (with the default language).
 
 Each import creates a **new, independent site** — nothing existing is changed, so it is safe to run on a
 live installation and ideal for multi-site setups (one Home node per domain).
@@ -153,7 +154,7 @@ or a SaaS catalogue). The importer only depends on the interface.
 | --- | --- |
 | **Article** document type (`umbfyArticle`) | Publish date, author, summary, header image, rich text body and optional blocks. Rendered by `~/Views/Umbfy/Article.cshtml` with reading time, Open Graph `article` tags and schema.org `Article` JSON-LD. Page Listing shows articles newest first with their date. |
 | **Contact Form** block (`umbfyContactForm`) | Stacked / split / card styles; optional phone, company, subject and consent fields. Submissions are validated server-side, **stored** (Starter Sites › Form submissions, CSV export) and **emailed** to the form's address, else the Home page *Notification Email*, else `UMBFY:StarterKit:Forms:DefaultRecipient`. |
-| **Per-site 404** | Home › Website › *Page Not Found*. Returned with HTTP 404. Falls back to Umbraco's own configured 404. |
+| **Per-site 404** | Website Settings › *Page Not Found*. Returned with HTTP 404. Falls back to Umbraco's own configured 404. |
 | **`/sitemap.xml`** | Per site (resolved from the request host), all published pages except *Hide From Search Engines*, with `lastmod`. |
 | **`/robots.txt`** | Per UMBFY site, points at the sitemap and disallows `/umbraco/`. A physical `wwwroot/robots.txt` still wins. |
 | **Responsive images** | Raster media gets `srcset`/`sizes` via Umbraco's ImageSharp (`?width=`); SVG and external images are left alone. |
@@ -206,7 +207,7 @@ unless `Forms:FromAddress` is set). Without SMTP, submissions are still stored a
 
 ## 6. Cookie consent and analytics (0.12.0)
 
-Editors set it up on **Home › Privacy & Analytics** — no code, no tag manager needed.
+Editors set it up on **Website Settings › Privacy & Analytics** (per site, or on Global Defaults for every site) — no code, no tag manager needed.
 
 | Property | Notes |
 | --- | --- |

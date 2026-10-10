@@ -21,6 +21,27 @@ public static class PublishedContentCompat
     public static bool SameAs(IPublishedContent a, IPublishedContent b) => a.Key == b.Key;
 
     private static readonly ConcurrentDictionary<Type, PropertyInfo?> UpdateDateProperties = new();
+    private static readonly ConcurrentDictionary<(Type, string), PropertyInfo?> Properties = new();
+
+    /// <summary>Integer id (on <c>IPublishedContent</c> in 17, <c>IPublishedElement</c> in 18).</summary>
+    public static int Id(IPublishedContent content) => Read<int>(content, "Id");
+
+    /// <summary><c>IContent.Published</c> (moved to a base interface in 18).</summary>
+    public static bool IsPublished(global::Umbraco.Cms.Core.Models.IContent content) => Read<bool>(content, "Published");
+
+    /// <summary><c>IContent.Edited</c>: the draft differs from the published version (moved in 18).</summary>
+    public static bool HasDraftChanges(global::Umbraco.Cms.Core.Models.IContent content) => Read<bool>(content, "Edited");
+
+    private static T Read<T>(object instance, string name)
+        where T : struct
+    {
+        PropertyInfo? property = Properties.GetOrAdd(
+            (instance.GetType(), name),
+            static key => key.Item1.GetProperty(key.Item2, BindingFlags.Public | BindingFlags.Instance));
+        return property?.GetValue(instance) is T value
+            ? value
+            : throw new InvalidOperationException($"{instance.GetType().Name}.{name} is not available.");
+    }
 
     /// <summary>
     /// Last update date, read from the runtime type (the member lives on a different interface in

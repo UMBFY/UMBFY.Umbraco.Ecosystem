@@ -3,8 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using UMBFY.Umbraco.StarterKit.Components.Links;
-using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
-using Umbraco.Cms.Core.Models.PublishedContent;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
 
@@ -86,28 +85,28 @@ public static partial class UmbfyConsentSettingsFactory
 {
     private const string PlausibleCloud = "https://plausible.io/";
 
-    public static UmbfyConsentSettings Create(IPublishedElement? root, IUmbfyLinkResolver links)
+    public static UmbfyConsentSettings Create(UmbfySettingsChain? values, IUmbfyLinkResolver links)
     {
-        if (root is null)
+        if (values is null)
         {
             return UmbfyConsentSettings.Disabled;
         }
 
-        AnalyticsProvider provider = AnalyticsProviders.Parse(PublishedValues.Text(root, SiteBuilderAliases.AnalyticsProvider));
+        AnalyticsProvider provider = AnalyticsProviders.Parse(values.Text(SiteBuilderAliases.AnalyticsProvider));
         (provider, string? id, string? host, string? problem) = Validate(
             provider,
-            PublishedValues.Text(root, SiteBuilderAliases.AnalyticsId),
-            PublishedValues.Text(root, SiteBuilderAliases.AnalyticsHost));
+            values.Text(SiteBuilderAliases.AnalyticsId),
+            values.Text(SiteBuilderAliases.AnalyticsHost));
 
         UmbfyLink? policy = null;
-        if (PublishedValues.Link(root, SiteBuilderAliases.CookiePolicyLink) is { } input)
+        if (values.Link(SiteBuilderAliases.CookiePolicyLink) is { } input)
         {
             UmbfyLink resolved = links.Resolve(input);
             policy = resolved.CanRender ? resolved : null;
         }
 
-        string? text = PublishedValues.Text(root, SiteBuilderAliases.CookieBannerText);
-        bool banner = PublishedValues.Bool(root, SiteBuilderAliases.CookieBanner) || AnalyticsProviders.RequiresConsent(provider);
+        string? text = values.Text(SiteBuilderAliases.CookieBannerText);
+        bool banner = values.Bool(SiteBuilderAliases.CookieBanner) || AnalyticsProviders.RequiresConsent(provider);
         return new UmbfyConsentSettings(
             provider,
             id,

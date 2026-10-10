@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.IO;
@@ -62,6 +63,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
     private readonly IDomainService _domains;
     private readonly ILanguageService _languages;
     private readonly ICoreScopeProvider _scopes;
+    private readonly IWebsiteSettingsProvisioner _websiteSettings;
     private readonly ILogger<StarterSiteImporter> _logger;
     private readonly TimeProvider _time;
 
@@ -80,6 +82,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         IDomainService domains,
         ILanguageService languages,
         ICoreScopeProvider scopes,
+        IWebsiteSettingsProvisioner websiteSettings,
         ILogger<StarterSiteImporter> logger,
         TimeProvider? time = null)
     {
@@ -97,6 +100,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         _domains = domains;
         _languages = languages;
         _scopes = scopes;
+        _websiteSettings = websiteSettings;
         _logger = logger;
         _time = time ?? TimeProvider.System;
     }
@@ -175,26 +179,33 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             List<(BlueprintPage Page, IContent Content)> created = [];
             CreatePage(kit.Home, Constants.System.Root, siteName, userId, refs, created);
 
-            // 3. Values and blocks.
+            // 3. Website Settings: the new Home got its own settings node when it was saved.
+            IContent home = created[0].Content;
+            IContent settings = _websiteSettings.LinkedSettings(home) ?? LinkNewSettings(home, siteName, userId);
+            settings.SetValue(SiteBuilderAliases.SiteName, siteName);
+            settings.SetValue(SiteBuilderAliases.Theme, JsonSerializer.Serialize(
+                new JsonObject
+                {
+                    ["schemaVersion"] = StarterKitSchemaVersions.PropertyEditorValue,
+                    ["mode"] = "preset",
+                    ["themeId"] = theme.Metadata.Id,
+                }));
+
+            // 4. Values and blocks (configuration values of the Home blueprint go to its settings).
             foreach ((BlueprintPage page, IContent content) in created)
             {
-                ApplyValues(page, content, schema, converter, refs);
-                if (page.Type == BlueprintPage.HomeType)
-                {
-                    content.SetValue(SiteBuilderAliases.SiteName, siteName);
-                    content.SetValue(SiteBuilderAliases.Theme, JsonSerializer.Serialize(
-                        new JsonObject
-                        {
-                            ["schemaVersion"] = StarterKitSchemaVersions.PropertyEditorValue,
-                            ["mode"] = "preset",
-                            ["themeId"] = theme.Metadata.Id,
-                        }));
-                }
-
+                ApplyValues(page, content, schema, converter, refs, page.Type == BlueprintPage.HomeType ? settings : null);
                 _content.Save(content, userId);
             }
 
-            // 4. Publish parents before children.
+            _content.Save(settings, userId);
+            PublishResult settingsPublished = _content.Publish(settings, ["*"], userId);
+            if (!settingsPublished.Success)
+            {
+                refs.Warnings.Add($"The Website Settings were created but not published ({settingsPublished.Result}).");
+            }
+
+            // 5. Publish parents before children.
             foreach ((BlueprintPage page, IContent content) in created)
             {
                 PublishResult result = _content.Publish(content, ["*"], userId);
@@ -204,7 +215,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 }
             }
 
-            // 5. Optional host name.
+            // 6. Optional host name.
             Guid homeKey = created[0].Content.Key;
             if (hostname is not null)
             {
@@ -256,7 +267,14 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         }
     }
 
-    private static void ApplyValues(BlueprintPage page, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs)
+    private IContent LinkNewSettings(IContent home, string siteName, int userId)
+    {
+        IContent settings = _websiteSettings.CreateSiteSettings(siteName, userId, publish: false);
+        home.SetValue(SiteBuilderAliases.SiteSettings, WebsiteSettingsProvisioner.Udi(settings.Key));
+        return settings;
+    }
+
+    private static void ApplyValues(BlueprintPage page, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs, IContent? settings = null)
     {
         BlueprintContentType? type = schema.Get(content.ContentType.Alias);
         if (type is null)
@@ -265,15 +283,21 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             return;
         }
 
+        BlueprintContentType? settingsType = settings is null ? null : schema.Get(settings.ContentType.Alias);
         foreach ((string alias, JsonNode? value) in page.Values)
         {
-            if (!type.Properties.TryGetValue(alias, out BlueprintProperty? property))
+            if (type.Properties.TryGetValue(alias, out BlueprintProperty? property))
+            {
+                content.SetValue(alias, converter.DocumentValue(property, value));
+            }
+            else if (settings is not null && settingsType is not null && settingsType.Properties.TryGetValue(alias, out BlueprintProperty? setting))
+            {
+                settings.SetValue(alias, converter.DocumentValue(setting, value));
+            }
+            else
             {
                 refs.Warnings.Add($"'{type.Alias}' has no property '{alias}' (value skipped).");
-                continue;
             }
-
-            content.SetValue(alias, converter.DocumentValue(property, value));
         }
 
         if (page.Blocks.Count > 0 && type.Properties.TryGetValue(SiteBuilderAliases.BlocksProperty, out BlueprintProperty? blocks))

@@ -2,9 +2,9 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 → SK-07.7 Privacy, Analytics & Performance (`0.12.0`)
+**Phase:** SK-00 → SK-08.1 Website Settings & multi-domain (`0.13.0`)
 
-**Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
+**Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
 ## Product purpose
 

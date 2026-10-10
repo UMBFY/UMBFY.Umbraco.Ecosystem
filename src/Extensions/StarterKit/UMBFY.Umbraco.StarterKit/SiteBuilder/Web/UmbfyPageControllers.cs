@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Web.Common.Controllers;
 
@@ -34,6 +37,38 @@ public abstract class UmbfyPageControllerBase : RenderController
 
     /// <summary>Packaged view used when the site has not assigned its own template.</summary>
     protected virtual string PackagedView => UmbfyViews.Page;
+
+    /// <summary>
+    /// Runs before the page renders: sends visitors to the site's primary domain (Site Settings ›
+    /// Domains) and keeps test/staging hosts out of search engines.
+    /// </summary>
+    public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        if (CurrentPage is { } page)
+        {
+            IUmbfySiteSettingsService settingsService = HttpContext.RequestServices.GetRequiredService<IUmbfySiteSettingsService>();
+            UmbfySiteSettings settings = await settingsService.ForPageAsync(page).ConfigureAwait(false);
+            string host = Request.Host.Host;
+            bool staging = settingsService.IsStagingHost(settings, host);
+            string? redirect = settings.Domains.RedirectTarget(
+                Request,
+                onSiteDomain: settings.Domains.SiteHosts.Contains(host, StringComparer.OrdinalIgnoreCase),
+                isStaging: staging,
+                isPreview: UmbracoContext.InPreviewMode);
+            if (redirect is not null)
+            {
+                context.Result = RedirectPermanent(redirect);
+                return;
+            }
+
+            if (staging)
+            {
+                Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            }
+        }
+
+        await base.OnActionExecutionAsync(context, next).ConfigureAwait(false);
+    }
 
     public override IActionResult Index()
     {

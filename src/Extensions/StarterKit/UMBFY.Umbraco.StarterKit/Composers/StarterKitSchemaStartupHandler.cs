@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
@@ -22,12 +23,15 @@ namespace UMBFY.Umbraco.StarterKit.Composers;
 public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<UmbracoApplicationStartedNotification>
 {
     public const string SchemaStampKey = "UMBFY.StarterKit.SchemaStamp";
+    public const string WebsiteSettingsStampKey = "UMBFY.StarterKit.WebsiteSettings";
+    public const string WebsiteSettingsComplete = "v1-complete";
 
     private readonly IOptions<StarterKitOptions> _options;
     private readonly IRuntimeState _runtime;
     private readonly IServerRoleAccessor _serverRole;
     private readonly IKeyValueService _keyValues;
     private readonly IStarterKitComponentSchemaInstaller _installer;
+    private readonly IWebsiteSettingsProvisioner _websiteSettings;
     private readonly ILogger<StarterKitSchemaStartupHandler> _logger;
 
     public StarterKitSchemaStartupHandler(
@@ -36,6 +40,7 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
         IServerRoleAccessor serverRole,
         IKeyValueService keyValues,
         IStarterKitComponentSchemaInstaller installer,
+        IWebsiteSettingsProvisioner websiteSettings,
         ILogger<StarterKitSchemaStartupHandler> logger)
     {
         _options = options;
@@ -43,6 +48,7 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
         _serverRole = serverRole;
         _keyValues = keyValues;
         _installer = installer;
+        _websiteSettings = websiteSettings;
         _logger = logger;
     }
 
@@ -70,6 +76,7 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
         {
             if (string.Equals(_keyValues.GetValue(SchemaStampKey), stamp, StringComparison.Ordinal))
             {
+                await UpgradeWebsiteSettingsAsync().ConfigureAwait(false);
                 return;
             }
 
@@ -84,6 +91,7 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
             if (result.Success)
             {
                 _keyValues.SetValue(SchemaStampKey, stamp);
+                await UpgradeWebsiteSettingsAsync().ConfigureAwait(false);
             }
             else
             {
@@ -94,6 +102,33 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
         {
             // Never block site startup on schema provisioning; it retries on the next start.
             _logger.LogError(ex, "UMBFY Starter Kit schema provisioning failed");
+        }
+    }
+
+    /// <summary>
+    /// Moves sites created before 0.13 to Website Settings. Runs until every site is done (a site with
+    /// unpublished changes on its Home is finished on a later start, after it has been published).
+    /// </summary>
+    private async Task UpgradeWebsiteSettingsAsync()
+    {
+        if (string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        WebsiteSettingsUpgradeResult result = await _websiteSettings.UpgradeExistingSitesAsync().ConfigureAwait(false);
+        foreach (string message in result.Messages)
+        {
+            _logger.LogInformation("UMBFY Website Settings: {Message}", message);
+        }
+
+        if (result.IsComplete)
+        {
+            _keyValues.SetValue(WebsiteSettingsStampKey, WebsiteSettingsComplete);
+        }
+        else if (result.SitesPending > 0)
+        {
+            _logger.LogWarning("UMBFY Website Settings: {Count} site(s) finish upgrading after their Home page is published", result.SitesPending);
         }
     }
 }

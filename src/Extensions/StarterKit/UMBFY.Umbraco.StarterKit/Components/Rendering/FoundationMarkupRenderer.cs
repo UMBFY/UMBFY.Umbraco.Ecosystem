@@ -41,7 +41,19 @@ public sealed record FooterRenderModel(
     string? Copyright,
     string VariantId,
     string ThemeScopeAttribute,
-    string CssClasses);
+    string CssClasses,
+    FooterContact? Contact = null);
+
+/// <summary>Public contact details shown as a footer column (Site Settings › Contact).</summary>
+public sealed record FooterContact(
+    string? Email,
+    string? Phone,
+    IReadOnlyList<string> Address,
+    IReadOnlyList<string> OpeningHours,
+    string Title = "Contact")
+{
+    public bool IsEmpty => Email is null && Phone is null && Address.Count == 0 && OpeningHours.Count == 0;
+}
 
 public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 {
@@ -94,7 +106,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             .Append("\">");
         sb.Append("<div class=\"umbfy-footer__inner umbfy-container\">");
         sb.Append(RenderBranding(model.Brand));
-        if (model.LinkGroups.Count > 0)
+        bool hasContact = model.Contact is { IsEmpty: false };
+        if (model.LinkGroups.Count > 0 || hasContact)
         {
             sb.Append("<div class=\"umbfy-footer__groups\">");
             foreach ((string title, var links) in model.LinkGroups)
@@ -111,6 +124,11 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 sb.Append("</ul></nav>");
             }
 
+            if (hasContact)
+            {
+                sb.Append(RenderFooterContact(model.Contact!));
+            }
+
             sb.Append("</div>");
         }
 
@@ -125,6 +143,37 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append("</div></footer>");
+        return sb.ToString();
+    }
+
+    private static string RenderFooterContact(FooterContact contact)
+    {
+        StringBuilder sb = new();
+        sb.Append("<div class=\"umbfy-footer__group umbfy-footer__contact\">");
+        sb.Append("<h2 class=\"umbfy-footer__group-title\">").Append(E(contact.Title)).Append("</h2><address>");
+        if (contact.Address.Count > 0)
+        {
+            sb.Append("<p>").Append(string.Join("<br />", contact.Address.Select(E))).Append("</p>");
+        }
+
+        if (contact.Phone is { } phone)
+        {
+            string tel = new(phone.Where(c => char.IsDigit(c) || c == '+').ToArray());
+            sb.Append("<p><a href=\"tel:").Append(E(tel)).Append("\">").Append(E(phone)).Append("</a></p>");
+        }
+
+        if (contact.Email is { } email && email.Contains('@', StringComparison.Ordinal) && !email.Any(char.IsWhiteSpace))
+        {
+            sb.Append("<p><a href=\"mailto:").Append(E(email)).Append("\">").Append(E(email)).Append("</a></p>");
+        }
+
+        sb.Append("</address>");
+        if (contact.OpeningHours.Count > 0)
+        {
+            sb.Append("<p class=\"umbfy-footer__hours\">").Append(string.Join("<br />", contact.OpeningHours.Select(E))).Append("</p>");
+        }
+
+        sb.Append("</div>");
         return sb.ToString();
     }
 

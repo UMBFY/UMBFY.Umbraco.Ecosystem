@@ -9,6 +9,7 @@ using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -110,7 +111,7 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<meta name=\"description\" content=\"").Append(E(seo.Description)).Append("\" />\n");
         }
 
-        if (seo.NoIndex || site.Render.IsPreview)
+        if (seo.NoIndex || site.IsNonPublic)
         {
             sb.Append("<meta name=\"robots\" content=\"noindex, nofollow\" />\n");
         }
@@ -136,7 +137,7 @@ public static class UmbfyHtmlHelperExtensions
 
         if (!string.IsNullOrWhiteSpace(seo.ImageUrl))
         {
-            sb.Append("<meta property=\"og:image\" content=\"").Append(E(AbsoluteUrl(html, seo.ImageUrl))).Append("\" />\n");
+            sb.Append("<meta property=\"og:image\" content=\"").Append(E(await html.UmbfyAbsoluteUrlAsync(seo.ImageUrl).ConfigureAwait(false))).Append("\" />\n");
             sb.Append("<meta name=\"twitter:card\" content=\"summary_large_image\" />\n");
         }
 
@@ -148,6 +149,18 @@ public static class UmbfyHtmlHelperExtensions
         {
             // Compiled from validated design tokens only; "</" is neutralised defensively.
             sb.Append("<style data-umbfy-theme-css>").Append(site.ThemeStylesheet.InlineCss.Replace("</", "<\\/", StringComparison.Ordinal)).Append("</style>\n");
+        }
+
+        if (site.IsSiteRoot && !string.IsNullOrWhiteSpace(seo.CanonicalUrl))
+        {
+            string? logo = site.Header.Brand.LogoUrl is { } logoUrl ? await html.UmbfyAbsoluteUrlAsync(logoUrl).ConfigureAwait(false) : null;
+            string jsonLd = UmbfyStructuredData.Organization(
+                seo.SiteName,
+                seo.CanonicalUrl,
+                logo,
+                site.Settings.Contact,
+                site.Footer.SocialLinks.Where(l => l.CanRender).Select(l => l.Link.Href!));
+            sb.Append("<script type=\"application/ld+json\">").Append(jsonLd).Append("</script>\n");
         }
 
         sb.Append("<link rel=\"icon\" href=\"").Append(E(Favicon(seo.SiteName, site.Render.Theme.Tokens.Colors.ResolvedBrand.Primary))).Append("\" />\n");
@@ -162,6 +175,14 @@ public static class UmbfyHtmlHelperExtensions
 
     /// <summary>Makes a site-relative URL absolute for the current request.</summary>
     public static string UmbfyAbsoluteUrl(this IHtmlHelper html, string url) => AbsoluteUrl(html, url);
+
+    /// <summary>Makes a URL absolute on the site's primary domain (Site Settings › Domains).</summary>
+    public static async Task<string> UmbfyAbsoluteUrlAsync(this IHtmlHelper html, string url)
+    {
+        UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        HttpRequest request = html.ViewContext.HttpContext.Request;
+        return site.Settings.Domains.Absolute(url, request.Scheme + "://" + request.Host);
+    }
 
     /// <summary>Site header (brand, navigation, mobile drawer, header buttons).</summary>
     public static async Task<IHtmlContent> UmbfyHeaderAsync(this IHtmlHelper html)
@@ -200,8 +221,8 @@ public static class UmbfyHtmlHelperExtensions
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
         IUmbfyLinkResolver links = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyLinkResolver>();
-        UmbfyConsentSettings settings = UmbfyConsentSettingsFactory.Create(site.Root, links);
-        return new HtmlString(UmbfyConsentMarkup.Render(settings, site.Render.IsPreview));
+        UmbfyConsentSettings settings = UmbfyConsentSettingsFactory.Create(site.Settings.Values, links);
+        return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
     }
 
     /// <summary>Progressive-enhancement scripts (mobile navigation, tabs). Place before &lt;/body&gt;.</summary>
@@ -242,7 +263,8 @@ public static class UmbfyHtmlHelperExtensions
 
     private static string AbsoluteUrl(IHtmlHelper html, string url)
     {
-        if (Uri.TryCreate(url, UriKind.Absolute, out _))
+        // "/media/x.svg" parses as an absolute file:// URI on Linux, so check the scheme explicitly.
+        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? absolute) && absolute.Scheme is "http" or "https")
         {
             return url;
         }

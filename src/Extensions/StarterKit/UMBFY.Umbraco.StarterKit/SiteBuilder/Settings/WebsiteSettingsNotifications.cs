@@ -1,0 +1,151 @@
+using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Notifications;
+
+namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+
+/// <summary>
+/// Keeps the Website Settings tree consistent while editors work:
+/// <list type="bullet">
+/// <item>a new website (Home) gets its own Site Settings automatically;</item>
+/// <item>"Website Settings" stays after the websites in the tree;</item>
+/// <item>there is only one Website Settings root and one Global Defaults;</item>
+/// <item>settings that websites use cannot be deleted or unpublished by accident;</item>
+/// <item>the primary domain is checked before it is saved.</item>
+/// </list>
+/// </summary>
+public sealed class WebsiteSettingsNotificationHandler :
+    INotificationHandler<ContentSavingNotification>,
+    INotificationHandler<ContentSavedNotification>,
+    INotificationHandler<ContentMovingToRecycleBinNotification>,
+    INotificationHandler<ContentUnpublishingNotification>
+{
+    private const string Category = "Website Settings";
+
+    private readonly IWebsiteSettingsProvisioner _provisioner;
+    private readonly ILogger<WebsiteSettingsNotificationHandler> _logger;
+
+    public WebsiteSettingsNotificationHandler(IWebsiteSettingsProvisioner provisioner, ILogger<WebsiteSettingsNotificationHandler> logger)
+    {
+        _provisioner = provisioner;
+        _logger = logger;
+    }
+
+    public void Handle(ContentSavingNotification notification)
+    {
+        foreach (IContent content in notification.SavedEntities)
+        {
+            string alias = content.ContentType.Alias;
+            if (alias is SiteBuilderAliases.SiteSettingsDocumentType or SiteBuilderAliases.GlobalSettingsDocumentType &&
+                content.GetValue<string>(SiteBuilderAliases.PrimaryDomain) is { Length: > 0 } primary &&
+                !string.IsNullOrWhiteSpace(primary) && UmbfySiteDomains.NormalizeOrigin(primary) is null)
+            {
+                notification.CancelOperation(Error($"\"{primary}\" is not a valid primary domain. Use a domain such as https://www.example.com (no path)."));
+                return;
+            }
+
+            if (!content.HasIdentity && alias == SiteBuilderAliases.GlobalSettingsDocumentType && OtherExists(content, alias))
+            {
+                notification.CancelOperation(Error("There is already a Global Defaults node. Edit that one instead."));
+                return;
+            }
+
+            if (!content.HasIdentity && alias == SiteBuilderAliases.SettingsRootDocumentType && OtherExists(content, alias))
+            {
+                notification.CancelOperation(Error("There is already a Website Settings node."));
+                return;
+            }
+
+            if (!content.HasIdentity && alias == SiteBuilderAliases.HomeDocumentType &&
+                content.Properties.Contains(SiteBuilderAliases.SiteSettings) &&
+                string.IsNullOrWhiteSpace(content.GetValue<string>(SiteBuilderAliases.SiteSettings)))
+            {
+                try
+                {
+                    IContent settings = _provisioner.CreateSiteSettings(content.Name ?? "Website");
+                    content.SetValue(SiteBuilderAliases.SiteSettings, WebsiteSettingsProvisioner.Udi(settings.Key));
+                    notification.Messages.Add(new EventMessage(
+                        Category,
+                        $"Website Settings \"{settings.Name}\" were created for this site (Content › Website Settings).",
+                        EventMessageType.Info));
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // Never block creating a page: the site works with Global Defaults until settings exist.
+                    _logger.LogError(ex, "Website Settings could not be created for new site {Name}", content.Name);
+                }
+            }
+        }
+    }
+
+    public void Handle(ContentSavedNotification notification)
+    {
+        if (notification.SavedEntities.Any(c => c.Level == 1 && c.ContentType.Alias == SiteBuilderAliases.HomeDocumentType))
+        {
+            try
+            {
+                _provisioner.EnsureSettingsRootLast();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "Could not move Website Settings after the websites");
+            }
+        }
+    }
+
+    public void Handle(ContentMovingToRecycleBinNotification notification)
+    {
+        foreach (MoveToRecycleBinEventInfo<IContent> move in notification.MoveInfoCollection)
+        {
+            if (Protection(move.Entity, "deleted") is { } message)
+            {
+                notification.CancelOperation(Error(message));
+                return;
+            }
+        }
+    }
+
+    public void Handle(ContentUnpublishingNotification notification)
+    {
+        foreach (IContent content in notification.UnpublishedEntities)
+        {
+            if (Protection(content, "unpublished") is { } message)
+            {
+                notification.CancelOperation(Error(message));
+                return;
+            }
+        }
+    }
+
+    private string? Protection(IContent content, string action)
+    {
+        switch (content.ContentType.Alias)
+        {
+            case SiteBuilderAliases.SettingsRootDocumentType:
+                return $"Website Settings holds the settings of every website and cannot be {action}.";
+            case SiteBuilderAliases.GlobalSettingsDocumentType:
+                return $"Global Defaults is used by every website and cannot be {action}. Clear the values you do not need instead.";
+            case SiteBuilderAliases.SiteSettingsDocumentType:
+                IReadOnlyList<IContent> sites = _provisioner.SitesUsing(content);
+                return sites.Count == 0
+                    ? null
+                    : $"These settings are used by {string.Join(", ", sites.Select(s => "\"" + s.Name + "\""))} and cannot be {action}. " +
+                      "Choose other Website Settings on that site first.";
+            default:
+                return null;
+        }
+    }
+
+    private bool OtherExists(IContent content, string alias)
+    {
+        if (alias == SiteBuilderAliases.SettingsRootDocumentType)
+        {
+            return _provisioner.FindSettingsRoot() is not null;
+        }
+
+        return _provisioner.FindSettingsRoot() is { } root && _provisioner.FindGlobalDefaults(root) is not null;
+    }
+
+    private static EventMessage Error(string message) => new(Category, message, EventMessageType.Error);
+}
