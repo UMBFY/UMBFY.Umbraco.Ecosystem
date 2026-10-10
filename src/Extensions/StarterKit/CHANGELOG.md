@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.15.0
+
+SK-08.3 **Theme Designer and themes per page**. A website's look is a **Theme** under its Website Settings.
+Editors design it visually while their own pages update next to it. See `docs/packages/StarterKit/THEME-DESIGNER.md`.
+
+- **Theme nodes** (`umbfyTheme`) under Site Settings or Global Defaults:
+  - Pick one in **Website › Theme**. The former theme selector becomes **Built-in Theme**, used when no Theme is picked.
+  - Pages and articles get **Layout › Theme** to use another Theme on a page and the pages below it, for example a campaign.
+- **Theme Designer** (the Theme's **Design** property):
+  - **Start** from seven looks, or take the brand colours from the site's logo.
+  - Plain-language choices with visual tiles: **Colours**, **Fonts** (pairings, ~35 Google fonts, system fonts), **Text**, **Shapes & buttons**, **Layout**, and **Dark mode** that follows the visitor's device.
+  - **Live preview of the site's own pages**: desktop, tablet and phone, page picker, **Compare with saved**. Changes apply instantly, without reloading the page.
+  - **Simple / Advanced** modes. Advanced adds an uploaded font (`.woff2` from the Media library), exact design-token overrides, and **Copy theme / Import** to reuse a design on another website.
+- **Readability built in (WCAG AA):**
+  - Derived colours always pass, and every pair of text and background is checked.
+  - **Fix** applies a readable colour with some headroom.
+  - Publishing is blocked when body text, or text on dark sections, is hard to read. The message names the colour to use.
+- **Locks:**
+  - Administrators can lock parts of a Theme, for example colours and fonts.
+  - Other users see them read-only, and the server refuses changes to locked parts, even from a modified client.
+  - A Theme in use cannot be deleted.
+- **Fonts:**
+  - **Load from Google**, with preconnect hints.
+  - Or **Host on this website**: fonts are copied once and served from `/assets/umbfy/fonts/` with immutable caching, so visitors' browsers never contact Google.
+- **Delivery:**
+  - Each Theme compiles once into a hashed, immutable CSS file, scoped to `[data-umbfy-theme]`, so page Themes don't affect the rest of the site.
+  - The file is rebuilt on any server that lacks it, and publishing a change produces a new file, so no cache purge is needed.
+  - Theme previews are never output-cached, never indexed, and run without the cookie banner or analytics.
+- **Component CSS:** buttons and headings read three new optional tokens: `--umbfy-button-radius`, `--umbfy-button-text-transform` and `--umbfy-heading-text-transform`. Without them they look as before.
+- **Starter sites:** every new site gets "{Site} theme", built from the kit's look and picked as the site's Theme, so it can be designed straight away.
+- **Upgrade (automatic):**
+  - Schema moves to site-builder v6. Nothing is moved: existing sites keep their built-in theme until a Theme is picked.
+  - Verified on seven sites upgraded from 0.13: HTML, sitemaps and robots.txt are identical.
+
 ## 0.14.0
 
 SK-08.2 **Menus, headers and footers**. Websites can keep several menus, headers and footers, and any page

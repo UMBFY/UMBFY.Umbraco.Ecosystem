@@ -104,6 +104,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType footerVariant,
         IDataType footerColumns,
         NavigationDataTypes nav,
+        IDataType themePicker,
         IContentType siteSettings,
         IContentType globalDefaults,
         IReadOnlyList<IContentType> pages,
@@ -134,11 +135,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         IContentType layout = await EnsureElementAsync(
                 SiteBuilderAliases.LayoutCompositionKey, SiteBuilderAliases.LayoutComposition, "Layout",
-                "Header and footer overrides for a page and the pages below it (composition).", "icon-layout",
+                "Header, footer and theme overrides for a page and the pages below it (composition).", "icon-layout",
                 SchemaFolderCatalog.DocCompositionsKey,
                 [
                     Prop(SiteBuilderAliases.PageHeader, "Header", nav.HeaderPicker, "layout", "Layout", 0, "Use another Header on this page and the pages below it (e.g. a landing header). Leave empty for the site's header."),
                     Prop(SiteBuilderAliases.PageFooter, "Footer", nav.FooterPicker, "layout", "Layout", 1, "Use another Footer on this page and the pages below it. Leave empty for the site's footer."),
+                    PageThemeDefinition(themePicker),
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 

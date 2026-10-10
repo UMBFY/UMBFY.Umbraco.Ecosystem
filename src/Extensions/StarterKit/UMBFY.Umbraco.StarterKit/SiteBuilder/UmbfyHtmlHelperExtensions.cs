@@ -111,7 +111,8 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<meta name=\"description\" content=\"").Append(E(seo.Description)).Append("\" />\n");
         }
 
-        if (seo.NoIndex || site.IsNonPublic)
+        bool themePreview = html.ViewContext.HttpContext.Items.ContainsKey(Themes.ThemePreviewStore.QueryKey);
+        if (seo.NoIndex || site.IsNonPublic || themePreview)
         {
             sb.Append("<meta name=\"robots\" content=\"noindex, nofollow\" />\n");
         }
@@ -139,6 +140,25 @@ public static class UmbfyHtmlHelperExtensions
         {
             sb.Append("<meta property=\"og:image\" content=\"").Append(E(await html.UmbfyAbsoluteUrlAsync(seo.ImageUrl).ConfigureAwait(false))).Append("\" />\n");
             sb.Append("<meta name=\"twitter:card\" content=\"summary_large_image\" />\n");
+        }
+
+        if (themePreview)
+        {
+            // Theme Designer: the designer posts each change; swap the theme CSS and fonts in place.
+            sb.Append("<script>addEventListener(\"message\",function(e){if(e.source!==parent||!e.data||e.data.type!==\"umbfy-theme-preview\")return;")
+              .Append("var s=document.querySelector(\"style[data-umbfy-theme-css]\");if(s&&typeof e.data.css===\"string\")s.textContent=e.data.css;")
+              .Append("var f=document.getElementById(\"umbfy-preview-fonts\");if(e.data.fontsHref){if(!f){f=document.createElement(\"link\");f.rel=\"stylesheet\";f.id=\"umbfy-preview-fonts\";document.head.appendChild(f);}if(f.href!==e.data.fontsHref)f.href=e.data.fontsHref;}else if(f){f.remove();}")
+              .Append("});</script>\n");
+            if (site.ThemeStylesheet.FontsHref is { } previewFonts)
+            {
+                sb.Append("<link rel=\"stylesheet\" id=\"umbfy-preview-fonts\" href=\"").Append(E(previewFonts)).Append("\" />\n");
+            }
+        }
+        else if (site.ThemeStylesheet.FontsHref is { } fonts)
+        {
+            sb.Append("<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n");
+            sb.Append("<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n");
+            sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(fonts)).Append("\" />\n");
         }
 
         if (site.ThemeStylesheet.Href is { } href)
@@ -221,6 +241,12 @@ public static class UmbfyHtmlHelperExtensions
     public static async Task<IHtmlContent> UmbfyConsentAsync(this IHtmlHelper html)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        // The Theme Designer preview never loads analytics, and the banner would cover the page being designed.
+        if (html.ViewContext.HttpContext.Items.ContainsKey(Themes.ThemePreviewStore.QueryKey))
+        {
+            return HtmlString.Empty;
+        }
+
         IUmbfyLinkResolver links = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyLinkResolver>();
         UmbfyConsentSettings settings = UmbfyConsentSettingsFactory.Create(site.Settings.Values, links);
         return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));

@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v5";
+    public const string SchemaVersion = "starter-kit-site-builder-v6";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -26,6 +26,7 @@ public static class SiteBuilderAliases
     public const string MenuDocumentType = "umbfyMenu";
     public const string HeaderDocumentType = "umbfyHeader";
     public const string FooterDocumentType = "umbfyFooter";
+    public const string ThemeDocumentType = "umbfyTheme";
     public const string MenuItemElement = "umbfyMenuItem";
     public const string MenuSubItemElement = "umbfyMenuSubItem";
     public const string LayoutComposition = "umbfyLayoutComposition";
@@ -115,6 +116,11 @@ public static class SiteBuilderAliases
     public const string PageHeader = "pageHeader";
     public const string PageFooter = "pageFooter";
 
+    // Themes (SK-08.3): Theme nodes, the site's theme and per-page overrides
+    public const string ThemeDesign = "design";
+    public const string SiteTheme = "siteTheme";
+    public const string PageTheme = "pageTheme";
+
     // Contact details (Site Settings)
     public const string PublicEmail = "publicEmail";
     public const string Phone = "phone";
@@ -166,6 +172,7 @@ public static class SiteBuilderAliases
     public static readonly Guid MenuItemElementKey = Guid.Parse("a1000001-0008-4000-8000-000000000037");
     public static readonly Guid MenuSubItemElementKey = Guid.Parse("a1000001-0008-4000-8000-000000000038");
     public static readonly Guid LayoutCompositionKey = Guid.Parse("a1000001-0008-4000-8000-000000000039");
+    public static readonly Guid ThemeDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000040");
 
     // Content created by the package (stable so every environment has the same nodes)
     public static readonly Guid SettingsRootContentKey = Guid.Parse("a1000001-0c0c-4000-8000-000000000001");
@@ -207,6 +214,8 @@ public static class SiteBuilderAliases
     public static readonly Guid FooterPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000010");
     public static readonly Guid MenuItemsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000011");
     public static readonly Guid MenuSubItemsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000012");
+    public static readonly Guid ThemePickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000013");
+    public static readonly Guid ThemeDesignerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000014");
 
     /// <summary>
     /// Properties that belong to a site's configuration. They live on Site Settings / Global Defaults
@@ -214,7 +223,7 @@ public static class SiteBuilderAliases
     /// </summary>
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
-        SiteName, Logo, LogoAlt, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
+        SiteName, Logo, LogoAlt, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader,

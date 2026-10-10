@@ -200,6 +200,9 @@ public static class PublishedValues
     /// Deserializes a JSON style value (UMBFY appearance editors store JSON). Returns null for
     /// missing, malformed, or unsafe values instead of throwing.
     /// </summary>
+    /// <summary>A JSON property value as its raw JSON text (Plain.Json editors).</summary>
+    public static string? JsonText(IPublishedElement? element, string alias) => AsJson(Raw(element, alias));
+
     public static T? Json<T>(IPublishedElement? element, string alias)
         where T : class
     {

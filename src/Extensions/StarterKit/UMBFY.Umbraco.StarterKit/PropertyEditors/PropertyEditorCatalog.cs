@@ -25,6 +25,7 @@ public static class PropertyEditorCatalog
     public const string ResponsiveEditor = "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
     public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
     public const string ButtonStylePicker = "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
+    public const string ThemeDesigner = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
     public const string TrackingSettings = "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
 
     public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =

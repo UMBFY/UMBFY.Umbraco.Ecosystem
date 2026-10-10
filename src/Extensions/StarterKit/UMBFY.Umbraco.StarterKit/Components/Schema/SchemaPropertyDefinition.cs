@@ -14,4 +14,5 @@ public sealed record SchemaPropertyDefinition(
     int SortOrder,
     string? Description = null,
     bool Mandatory = false,
-    bool IsLegacy = false);
+    bool IsLegacy = false,
+    bool LabelOnTop = false);

@@ -84,7 +84,7 @@ Each block has two parts: **Content** (what it says) and **Settings** (how it lo
 - **Icons:** click *Choose icon*, search ("phone", "fast", "secure") and pick one.
 - **Links** that open another website should be set to open in a new tab.
 
-## 6. Website Settings: logo, contact details, domains, header and footer
+## 6. Website Settings: logo, contact details, domains, header, footer and look
 
 Everything that configures a website lives in **Content › Website Settings**, next to your websites:
 
@@ -140,6 +140,36 @@ You can only pick headers, footers and menus of the same website, or shared ones
 of the page. **Utility Bar** adds a thin bar above the header with your phone number, email and a few extra
 links. The footer's **Call to Action** adds a band with a heading and buttons. **Legal Links** appear next to
 the copyright.
+
+### Change the look: colours, fonts and buttons
+
+Every new starter site has a **Theme** under its Website Settings (for example "Acme theme"). Open it to
+design your website's look while you see your own pages change next to it.
+
+1. **Start:** pick a look (Clean, Studio, Launch, Harbor, Advisor, Bold or Minimal), or let the designer
+   take your brand colours from your logo.
+2. **Colours:** your main colour, an optional accent, and the page background. Leave *Auto* where you
+   can: the designer picks matching shades that are easy to read.
+3. **Fonts:** choose a pairing, or pick fonts for headings and text. *Host on this website* keeps your
+   visitors' browsers from contacting Google (privacy-friendly).
+4. **Text**, **Shapes & buttons**, **Layout:** click the option that looks right: heading sizes, corners,
+   pill or square buttons, shadows, content width and whitespace.
+5. Check the preview on **Desktop**, **Tablet** and **Phone**, and on other pages (the list at the top).
+   **Compare with saved** shows the version that is live now.
+6. **Save and publish.** The website changes right away.
+
+**"Some text is hard to read"** means visitors may struggle to read some text with these colours. Click
+**Fix** next to it. You can't publish a theme in which body text or text on dark sections is hard to read.
+
+**A different look on some pages** (a campaign or event): create another Theme, then open the page, go to
+its **Layout** tab and pick it under **Theme**. Sub-pages use it too. Shared Themes can live in **Global
+Defaults**.
+
+**🔒 Locked:** an administrator can lock parts of a theme (for example the brand colours and fonts) so they
+stay as agreed. Other parts can still be changed.
+
+**Advanced** (top of the designer) adds your own uploaded font, exact design values for developers, and
+**Copy theme** / **Import** to reuse a design on another website.
 
 ## 7. Contact forms and messages
 

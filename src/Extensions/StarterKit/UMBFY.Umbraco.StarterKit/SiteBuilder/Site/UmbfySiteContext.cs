@@ -31,8 +31,11 @@ public sealed record UmbfyPageSeo(
     string OgType = "website",
     DateTime? PublishedDate = null);
 
-/// <summary>Theme stylesheet delivery: a published immutable file, or compiled inline CSS as a fallback.</summary>
-public sealed record UmbfyThemeStylesheet(string? Href, string? InlineCss);
+/// <summary>
+/// Theme stylesheet delivery: a published immutable file, or compiled inline CSS as a fallback; plus the
+/// Google Fonts stylesheet of a designed theme (null otherwise).
+/// </summary>
+public sealed record UmbfyThemeStylesheet(string? Href, string? InlineCss, string? FontsHref = null);
 
 /// <summary>
 /// Everything the page layout needs, resolved once per request from the site root (Home) node.
@@ -76,6 +79,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     private readonly IUmbfySiteSettingsService _settings;
     private readonly IHttpContextAccessor _http;
     private readonly ILogger<UmbfySiteContextFactory> _logger;
+    private readonly Themes.IUmbfyThemeAssets? _designedThemes;
+    private readonly Themes.ThemePreviewStore? _previews;
 
     public UmbfySiteContextFactory(
         IThemeManagementService themes,
@@ -90,8 +95,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         BlockMappingServices blocks,
         IUmbfySiteSettingsService settings,
         IHttpContextAccessor http,
-        ILogger<UmbfySiteContextFactory> logger)
+        ILogger<UmbfySiteContextFactory> logger,
+        Themes.IUmbfyThemeAssets? designedThemes = null,
+        Themes.ThemePreviewStore? previews = null)
     {
+        _designedThemes = designedThemes;
+        _previews = previews;
         _themes = themes;
         _themeAssets = themeAssets;
         _compiler = compiler;
@@ -119,7 +128,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         HttpRequest? request = _http.HttpContext?.Request;
         bool staging = request is not null && _settings.IsStagingHost(settings, request.Host.Host);
 
-        (EffectiveTheme theme, UmbfyThemeStylesheet stylesheet) = await ResolveThemeAsync(values, cancellationToken).ConfigureAwait(false);
+        (EffectiveTheme theme, UmbfyThemeStylesheet stylesheet) = await ResolveThemeAsync(values, page, root, cancellationToken).ConfigureAwait(false);
         string language = CultureInfo.CurrentUICulture.Name;
         bool rtl = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
         UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl);
@@ -150,10 +159,62 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     /// <summary>The nearest UMBFY Home ancestor; falls back to the content root so any document type works.</summary>
     internal static IPublishedContent FindRoot(IPublishedContent page) => UmbfySiteSettingsService.HomeOf(page);
 
+    /// <summary>
+    /// The Theme node for a page: chosen on the page or its nearest ancestor (Layout tab), else the site's
+    /// Theme (Website Settings). Null when none is chosen (the built-in theme selector applies).
+    /// </summary>
+    internal static IPublishedContent? ThemeNodeFor(IPublishedContent page, IPublishedContent root, UmbfySettingsChain values)
+    {
+        static bool IsTheme(IPublishedContent? node) =>
+            node is not null && string.Equals(node.ContentType.Alias, SiteBuilderAliases.ThemeDocumentType, StringComparison.Ordinal);
+
+        foreach (IPublishedContent node in page.AncestorsOrSelf())
+        {
+            if (PublishedValues.Content(node, SiteBuilderAliases.PageTheme) is { } chosen && IsTheme(chosen))
+            {
+                return chosen;
+            }
+
+            if (PublishedContentCompat.SameAs(node, root))
+            {
+                break;
+            }
+        }
+
+        IPublishedContent? site = values.Content(SiteBuilderAliases.SiteTheme);
+        return IsTheme(site) ? site : null;
+    }
+
     private async Task<(EffectiveTheme Theme, UmbfyThemeStylesheet Stylesheet)> ResolveThemeAsync(
         UmbfySettingsChain values,
+        IPublishedContent page,
+        IPublishedContent root,
         CancellationToken cancellationToken)
     {
+        // Theme Designer live preview: an unsaved design for this response only.
+        if (_previews?.Find(_http.HttpContext?.Request.Query[Themes.ThemePreviewStore.QueryKey].ToString()) is { } preview)
+        {
+            _http.HttpContext!.Items[Themes.ThemePreviewStore.QueryKey] = true;
+            return (preview.Theme, new UmbfyThemeStylesheet(null, preview.Css, preview.FontsHref));
+        }
+
+        if (_designedThemes is not null)
+        {
+            try
+            {
+                if (ThemeNodeFor(page, root, values) is { } themeNode &&
+                    await _designedThemes.ForThemeNodeAsync(themeNode, cancellationToken).ConfigureAwait(false) is { } designed)
+                {
+                    return (designed.Theme, new UmbfyThemeStylesheet(designed.StylesheetHref, null, designed.FontsHref));
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+            {
+                // Never break a page over a theme: fall back to the built-in theme.
+                _logger.LogError(ex, "Designed theme for {Page} could not be compiled; using the built-in theme", PublishedContentCompat.DisplayName(page));
+            }
+        }
+
         ThemeSelectorValue? selected = values.Json<ThemeSelectorValue>(SiteBuilderAliases.Theme);
         EffectiveTheme? theme = null;
         if (selected is { Mode: StyleValueMode.Preset, ThemeId: { Length: > 0 } themeId })

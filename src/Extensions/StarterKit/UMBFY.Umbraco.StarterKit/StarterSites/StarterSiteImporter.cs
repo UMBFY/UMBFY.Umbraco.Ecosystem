@@ -8,6 +8,7 @@ using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
@@ -146,6 +147,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             _contentTypes.Get(SiteBuilderAliases.ArticleDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.ContactFormBlock) is null ||
             _contentTypes.Get(SiteBuilderAliases.MenuDocumentType) is null ||
+            _contentTypes.Get(SiteBuilderAliases.ThemeDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.SiteSettingsDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.SettingsRootDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.HomeDocumentType)?.PropertyTypeExists(SiteBuilderAliases.SiteSettings) != true)
@@ -195,6 +197,18 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                     ["themeId"] = theme.Metadata.Id,
                 }));
 
+            // 3a. The site's own Theme node, so the look can be changed in the Theme Designer straight away.
+            //     Built-in looks start from the matching preset; other (Theme Engine) themes keep the
+            //     built-in selector only.
+            IContent? themeNode = null;
+            if (ThemeRecipePresets.Find(theme.Metadata.Id) is { } preset)
+            {
+                themeNode = _content.Create($"{siteName} theme", settings.Id, SiteBuilderAliases.ThemeDocumentType, userId);
+                themeNode.SetValue(SiteBuilderAliases.ThemeDesign, preset.Recipe.Normalize().ToJson());
+                _content.Save(themeNode, userId);
+                settings.SetValue(SiteBuilderAliases.SiteTheme, WebsiteSettingsProvisioner.Udi(themeNode.Key));
+            }
+
             // 3b. The kit's menus, headers and footers, under the site's settings. Created empty first so
             //     they can refer to each other (a header picks a menu), then filled in.
             List<(BlueprintSettingsNode Node, IContent Content)> settingsNodes = [];
@@ -228,6 +242,11 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             if (!settingsPublished.Success)
             {
                 refs.Warnings.Add($"The Website Settings were created but not published ({settingsPublished.Result}).");
+            }
+
+            if (themeNode is not null && !_content.Publish(themeNode, ["*"], userId).Success)
+            {
+                refs.Warnings.Add($"'{themeNode.Name}' was created under the Website Settings but not published.");
             }
 
             foreach ((BlueprintSettingsNode node, IContent child) in settingsNodes)
