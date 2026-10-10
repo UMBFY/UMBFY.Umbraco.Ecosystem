@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { applyPreset, DEFAULT_RECIPE, extractPalette, FONT_PAIRINGS, isLocked, normalizeHex, previewUrl, toRecipe } from "./theme-designer.js";
+import {
+  applyPreset,
+  CORNER_PREVIEW,
+  DEFAULT_RECIPE,
+  extractPalette,
+  FONT_PAIRINGS,
+  hasOverrides,
+  isLocked,
+  MOTION_INTENSITIES,
+  motionIntensity,
+  motionPreview,
+  normalizeHex,
+  previewUrl,
+  resetSection,
+  setMotion,
+  setOptional,
+  setSpacing,
+  SHADOW_PREVIEW,
+  toRecipe,
+} from "./theme-designer.js";
 
 describe("theme designer helpers", () => {
   it("merges stored values over the defaults, section by section", () => {
@@ -60,5 +79,74 @@ describe("theme designer helpers", () => {
 
   it("ships unique font pairings", () => {
     expect(new Set(FONT_PAIRINGS.map((p) => p.name)).size).toBe(FONT_PAIRINGS.length);
+  });
+});
+
+describe("theme designer 2.0 editing (schema 2)", () => {
+  it("sets and resets inheritable choices without touching the original ones", () => {
+    const base = toRecipe({ shape: { corners: "rounded" } });
+    const leaf = setOptional(base, "shape", "cards", "leaf");
+    expect(leaf.shape).toEqual({ ...base.shape, cards: "leaf" });
+    expect(base.shape.cards).toBeUndefined(); // immutable
+
+    const reset = setOptional(leaf, "shape", "cards", null);
+    expect("cards" in reset.shape).toBe(false);
+    expect(reset.shape.corners).toBe("rounded");
+    expect(JSON.parse(JSON.stringify(reset))).toEqual(JSON.parse(JSON.stringify(base)));
+  });
+
+  it("removes empty spacing and motion sections so the theme inherits everything", () => {
+    let r = setSpacing(toRecipe(null), "section", "spacious");
+    expect(r.spacing).toEqual({ section: "spacious" });
+    r = setSpacing(r, "gutter", "roomy");
+    expect(r.spacing).toEqual({ section: "spacious", gutter: "roomy" });
+    r = setSpacing(setSpacing(r, "section", null), "gutter", null);
+    expect(r.spacing).toBeNull();
+
+    expect(setMotion(toRecipe(null), "speed", null).motion).toBeNull();
+  });
+
+  it("applies and recognises motion intensities", () => {
+    const lively = MOTION_INTENSITIES.find((p) => p.id === "lively")!;
+    const r = toRecipe({ motion: lively.motion });
+    expect(motionIntensity(r)).toBe("lively");
+    expect(motionIntensity(setMotion(r, "easing", "gentle"))).toBeNull(); // customised
+    expect(motionIntensity(toRecipe(null))).toBeNull();
+    expect(motionPreview(r)).toEqual({ duration: "180ms", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", lift: "-4px" });
+    expect(motionPreview(toRecipe(null))).toEqual({ duration: "250ms", easing: "ease", lift: "-2px" });
+  });
+
+  it("resets a whole section to its inherited values and reports when there is something to reset", () => {
+    const r = toRecipe({
+      type: { baseSize: 18, bodyWeight: "light", headingTracking: "tight" },
+      shape: { corners: "pill", inputs: "pill", cardShadow: "floating" },
+      layout: { width: "wide", sectionWidth: "full", headingAlign: "center" },
+      spacing: { section: "extra" },
+      motion: { speed: "slow" },
+    });
+    for (const section of ["type", "shape", "layout", "spacing", "motion"] as const) {
+      expect(hasOverrides(r, section)).toBe(true);
+      expect(hasOverrides(resetSection(r, section), section)).toBe(false);
+    }
+
+    const type = resetSection(r, "type").type;
+    expect(type.baseSize).toBe(18);
+    expect(type.bodyWeight).toBeUndefined();
+    expect(resetSection(r, "shape").shape.corners).toBe("pill");
+    expect(resetSection(r, "layout").layout).toEqual({ width: "wide", density: "balanced" });
+    expect(hasOverrides(toRecipe(null), "spacing")).toBe(false);
+  });
+
+  it("starts new themes on schema 2 and keeps schema 1 values as they are", () => {
+    expect(DEFAULT_RECIPE.schemaVersion).toBe(2);
+    const old = toRecipe({ schemaVersion: 1, shape: { corners: "soft", buttons: "pill", buttonCase: "normal", shadows: "none" } });
+    expect(old.spacing).toBeUndefined();
+    expect(old.motion).toBeUndefined();
+    expect(old.shape.cards).toBeUndefined();
+  });
+
+  it("has a tile preview for every corner and shadow choice", () => {
+    for (const c of ["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]) expect(CORNER_PREVIEW[c]).toBeDefined();
+    for (const s of ["none", "subtle", "soft", "elevated", "floating", "strong"]) expect(SHADOW_PREVIEW[s]).toBeDefined();
   });
 });

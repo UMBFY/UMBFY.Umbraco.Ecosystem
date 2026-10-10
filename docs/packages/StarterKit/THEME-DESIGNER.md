@@ -1,4 +1,4 @@
-# Theme Designer (0.15.0)
+# Theme Designer (0.15.0, 2.0 in 0.18.0)
 
 SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
 buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
@@ -66,7 +66,8 @@ The `design` value is a small JSON document of *choices*, not CSS. Every value i
 | `fonts` | Font ids: `system:sans`, `system:serif`, `system:humanist`, `system:geometric`, `system:transitional`, `system:old-style`, `system:mono`, about 35 `google:*` fonts, or `custom` with uploaded `.woff2` files (`/media/…`). `hosting`: `google` or `self` |
 | `type` | `baseSize` 15–20 px; `scale` `compact` (1.2), `balanced` (1.25), `dramatic` (1.333); `headingWeight` 400–800; `lineHeight` `tight`, `normal`, `relaxed` |
 | `shape` | `corners` `sharp`, `soft`, `rounded`, `extra`; `buttons` `square`, `rounded`, `pill`; `buttonCase`; `shadows` `none`, `subtle`, `strong` |
-| `layout` | `width` `narrow`, `standard`, `wide`; `density` `compact`, `balanced`, `airy` |
+| `layout` | `width` `narrow`, `standard`, `wide`, `fluid`; `density` `compact`, `balanced`, `airy`; schema 2: `sectionWidth`, `headingAlign` |
+| `spacing`, `motion`, more `type`/`shape` fields | Schema 2 (0.17–0.18), optional. See [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md) |
 | `darkMode` | `off` or `auto` (follows `prefers-color-scheme`) |
 | `overrides` | Token id → value. Wins over everything above. Only known token ids with valid values are kept. |
 | `locks` | Panels only administrators may change: `colors`, `fonts`, `type`, `shape`, `layout`, `advanced` |
@@ -118,9 +119,27 @@ The **Design** property of a Theme node shows the designer full width:
 | **Start**: presets (Clean, Studio, Launch, Harbor, Advisor, Bold, Minimal), colours from the site logo | The site's own pages (home and up to six top-level pages per site, grouped by site) |
 | **Colours** with readability checks and **Fix** | Desktop, tablet and phone widths |
 | **Fonts**: pairings, all fonts, Google or self-hosted | **Compare with saved** |
-| **Text**, **Shapes & buttons**, **Layout**: visual tiles | **Open ↗** in a new tab |
+| **Text**, **Spacing**, **Borders & shapes**, **Layout**, **Motion**: visual tiles (2.0, below) | **Open ↗** in a new tab |
 | **Advanced** (Advanced mode): uploaded font, token overrides, copy and import a theme | |
 | **Locks** (administrators only) | |
+
+### Theme Designer 2.0 (0.18.0, SK-08.4.2)
+
+The designer exposes the [semantic tokens](./GLOBAL-STYLE-TOKENS.md). Every recipe choice has a panel:
+
+| Panel | Simple mode | Advanced mode adds | Lock |
+| --- | --- | --- | --- |
+| **Text** | Text size, heading sizes, heading weight, heading line and letter spacing, capitals; body line spacing, **text weight**, letter spacing, paragraph rhythm | | `type` |
+| **Spacing** | Overall whitespace, section padding, on phones, card padding, grid gap, page gutters | Stacked blocks, small spacing | `layout` |
+| **Borders & shapes** | Corners, buttons, button text, cards, images, form fields, shadows, card shadow | Border width, menus, menu shadow, header shadow | `shape` |
+| **Layout** | Content width (incl. full width), **section width**, **section headings** alignment | | `layout` |
+| **Motion** | Intensity (None / Calm / Balanced / Lively), transition speed, feel, hover, a "Try it" card | | `motion` |
+
+- **Inheritance in the UI.** Schema 2 choices are optional: the first tile, **Default**, clears the value so the theme inherits, and names what it inherits (for example "Same as corners"). **Reset to defaults** clears every optional choice of a section; the original 0.15 choices stay.
+- **Motion intensity** is a shortcut that sets speed, feel and hover together; changing one of them afterwards shows the intensity as customised.
+- **Locks** are unchanged: Spacing is protected by the *Layout & spacing* lock, Motion by its own lock. The server refuses changes to locked panels on save, including the new fields, from any client.
+- **Accessibility.** Tiles are buttons in labelled groups with `aria-pressed`, visuals are hidden from assistive technology, focus is always visible, and the motion demo respects `prefers-reduced-motion`.
+- **Reveal animations** are configured per component in SK-08.4.6 (they need the motion runtime); the global `motion.reveal` duration is already reserved.
 
 How the preview works:
 

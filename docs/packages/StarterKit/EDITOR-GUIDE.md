@@ -152,8 +152,17 @@ design your website's look while you see your own pages change next to it.
    can: the designer picks matching shades that are easy to read.
 3. **Fonts:** choose a pairing, or pick fonts for headings and text. *Host on this website* keeps your
    visitors' browsers from contacting Google (privacy-friendly).
-4. **Text**, **Shapes & buttons**, **Layout:** click the option that looks right: heading sizes, corners,
-   pill or square buttons, shadows, content width and whitespace.
+4. **Text**, **Spacing**, **Borders & shapes**, **Layout**, **Motion:** click the option that looks right:
+   - **Text:** heading sizes, weight, line and letter spacing, body text weight, paragraph rhythm.
+   - **Spacing:** whitespace, section padding (and on phones), card padding, grid gaps, page edges.
+   - **Borders & shapes:** corners, buttons, separate shapes for cards, images and form fields, shadows.
+   - **Layout:** content width, how wide sections are, and whether section headings are centred.
+   - **Motion:** pick *None*, *Calm*, *Balanced* or *Lively*, or set speed, feel and hover yourself.
+     Visitors who prefer reduced motion never see animations.
+
+   **Default** (the first tile, ↺) means "follow the theme's overall choice"; it is what an unchanged
+   theme uses. **Reset to defaults** next to a section title sets a whole section back. *Advanced* shows
+   a few more choices (menus, border width, header shadow, small spacing).
 5. Check the preview on **Desktop**, **Tablet** and **Phone**, and on other pages (the list at the top).
    **Compare with saved** shows the version that is live now.
 6. **Save and publish.** The website changes right away.

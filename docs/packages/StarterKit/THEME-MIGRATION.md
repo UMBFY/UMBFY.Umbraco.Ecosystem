@@ -15,6 +15,9 @@ Schema 2 is **additive**:
 
 `null` or missing means **inherit**: the 0.16 value is used.
 
+0.18.0 adds three more optional fields to schema 2 (`type.bodyWeight`, `layout.sectionWidth`,
+`layout.headingAlign`). The schema version stays 2: older 0.17 recipes simply don't have them.
+
 ## How the migration runs
 
 There is no database migration. `ThemeRecipe.Normalize()` is the migration:

@@ -21,6 +21,7 @@ body.umbfy-site {
   font-size: var(--umbfy-type-body-size, 1rem);
   line-height: var(--umbfy-type-body-line-height, 1.6);
   letter-spacing: var(--umbfy-body-letter-spacing, normal);
+  font-weight: var(--umbfy-body-weight, 400);
   color: var(--umbfy-color-text-primary, #0f172a);
   background: var(--umbfy-color-surface-page, #fff);
 }
@@ -67,7 +68,7 @@ body.umbfy-site {
 /* ---------------------------------------------------------------- containers & blocks */
 .umbfy-container {
   width: 100%;
-  max-width: var(--umbfy-block-width, var(--umbfy-container-wide, 80rem));
+  max-width: var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem)));
   margin-inline: auto;
   padding-inline: var(--umbfy-container-gutter, 1rem);
 }
@@ -125,6 +126,11 @@ body.umbfy-site {
 
 /* ---------------------------------------------------------------- shared section header */
 .umbfy-section-header { max-width: 48rem; margin-bottom: var(--umbfy-space-10, 2.5rem); }
+/* Theme default for heading alignment. No fallback on purpose: unset, both declarations fall back to
+   inherited/initial values, exactly as before the setting existed. Sections with their own alignment win. */
+.umbfy-section-header { text-align: var(--umbfy-section-header-align); margin-inline: var(--umbfy-section-header-margin); }
+:is(.umbfy-text-start, .umbfy-text-center, .umbfy-text-end, .umbfy-component--cta-banner) .umbfy-section-header { text-align: inherit; }
+.umbfy-text-start .umbfy-section-header, .umbfy-text-end .umbfy-section-header { margin-inline: 0; }
 .umbfy-text-center .umbfy-section-header, .umbfy-component--cta-banner .umbfy-section-header { margin-inline: auto; }
 .umbfy-eyebrow {
   margin: 0 0 var(--umbfy-space-2, .5rem) !important;

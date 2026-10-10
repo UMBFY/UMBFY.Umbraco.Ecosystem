@@ -52,6 +52,7 @@ public static class ThemeRecipeBuilder
         BorderRadiusScale radii = Radii(r.Shape.Corners);
         SpacingScale spacing = Spacing(r.Layout.Density, r.Spacing?.Unit);
         ShadowScale shadows = Shadows(r.Shape.Shadows, palette.Text);
+        ContainerSettings containers = Containers(r.Layout.Width, r.Spacing?.Gutter);
         Dictionary<string, string> extensions = new(StringComparer.Ordinal)
         {
             [ButtonRadiusToken] = r.Shape.Buttons switch
@@ -66,7 +67,7 @@ public static class ThemeRecipeBuilder
 
         // Semantic tokens (SK-08.4.1) are only emitted for choices the editor made, so a schema 1 recipe
         // compiles to exactly the same CSS as before.
-        foreach ((string id, string value) in SemanticValues(r, spacing, shadows, palette.Text))
+        foreach ((string id, string value) in SemanticValues(r, spacing, shadows, palette.Text, containers))
         {
             extensions[id] = value;
         }
@@ -77,7 +78,7 @@ public static class ThemeRecipeBuilder
             DarkColors = dark,
             Typography = Typography(r.Type, heading, body),
             Spacing = spacing,
-            Containers = Containers(r.Layout.Width, r.Spacing?.Gutter),
+            Containers = containers,
             Radii = radii,
             Shadows = shadows,
             Motion = Motion(r.Motion),
@@ -114,7 +115,7 @@ public static class ThemeRecipeBuilder
 
         List<ThemeFont> google = new[] { heading, body }.Where(f => f.Source == ThemeFont.SourceGoogle).DistinctBy(f => f.Id).ToList();
         bool selfHost = r.Fonts.Hosting == "self";
-        string? googleUrl = selfHost ? null : ThemeFontCatalog.GoogleStylesheetUrl(google.Select(f => (f, r.Type.HeadingWeight)));
+        string? googleUrl = selfHost ? null : ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(r, google));
 
         return new ThemeBuildResult(
             effective,
@@ -128,11 +129,26 @@ public static class ThemeRecipeBuilder
     public static string? GoogleStylesheetUrl(ThemeRecipe recipe)
     {
         ThemeRecipe r = recipe.Normalize();
-        return ThemeFontCatalog.GoogleStylesheetUrl(new[] { r.Fonts.Heading.Resolve(), r.Fonts.Body.Resolve() }
+        return ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(r, new[] { r.Fonts.Heading.Resolve(), r.Fonts.Body.Resolve() }
             .Where(f => f.Source == ThemeFont.SourceGoogle)
-            .DistinctBy(f => f.Id)
-            .Select(f => (f, r.Type.HeadingWeight)));
+            .DistinctBy(f => f.Id)));
     }
+
+    /// <summary>The weights to load per font: the heading weight, plus a light body weight when chosen.</summary>
+    private static IEnumerable<(ThemeFont Font, int Weight)> FontWeights(ThemeRecipe r, IEnumerable<ThemeFont> fonts)
+    {
+        ThemeFont body = r.Fonts.Body.Resolve();
+        foreach (ThemeFont font in fonts)
+        {
+            yield return (font, r.Type.HeadingWeight);
+            if (r.Type.BodyWeight is { } bodyWeight && font.Id == body.Id)
+            {
+                yield return (font, BodyWeightValue(bodyWeight));
+            }
+        }
+    }
+
+    private static int BodyWeightValue(string bodyWeight) => bodyWeight switch { "light" => 300, "medium" => 500, _ => 400 };
 
     // ------------------------------------------------------------------ colours
 
@@ -484,7 +500,7 @@ public static class ThemeRecipeBuilder
     /// The semantic token values for the choices a recipe makes (none for a schema 1 recipe). Every value
     /// is checked against <see cref="SemanticTokens"/>, so an invalid mapping fails tests, not websites.
     /// </summary>
-    internal static IEnumerable<(string Id, string Value)> SemanticValues(ThemeRecipe r, SpacingScale space, ShadowScale shadows, string text)
+    internal static IEnumerable<(string Id, string Value)> SemanticValues(ThemeRecipe r, SpacingScale space, ShadowScale shadows, string text, ContainerSettings? containers = null)
     {
         List<(string, string)> values = [];
         void Add(string id, string value)
@@ -527,6 +543,24 @@ public static class ThemeRecipeBuilder
             {
                 Add(SemanticTokens.StackGap, space.ResolveStep(rhythm switch { "tight" => 6, "relaxed" => 12, _ => 8 }));
             }
+        }
+
+        containers ??= ContainerSettings.NeutralDefaults;
+        if (r.Layout.SectionWidth is { } sectionWidth)
+        {
+            Add(SemanticTokens.SectionWidth, sectionWidth switch
+            {
+                "standard" => containers.ResolvedStandard,
+                "extra-wide" => containers.ResolvedExtraWide,
+                "full" => "100%",
+                _ => containers.Wide,
+            });
+        }
+
+        if (r.Layout.HeadingAlign is { } headingAlign)
+        {
+            Add(SemanticTokens.SectionHeaderAlign, headingAlign);
+            Add(SemanticTokens.SectionHeaderMargin, headingAlign == "center" ? "auto" : "0");
         }
 
         RecipeShape shape = r.Shape;
@@ -585,6 +619,11 @@ public static class ThemeRecipeBuilder
         if (type.BodyTracking is { } bodyTracking)
         {
             Add(SemanticTokens.BodyLetterSpacing, bodyTracking == "wide" ? "0.01em" : "normal");
+        }
+
+        if (type.BodyWeight is { } bodyWeight)
+        {
+            Add(SemanticTokens.BodyWeight, BodyWeightValue(bodyWeight).ToString(CultureInfo.InvariantCulture));
         }
 
         if (type.ParagraphSpacing is { } paragraphs)

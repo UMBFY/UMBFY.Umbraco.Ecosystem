@@ -54,12 +54,13 @@ of them, and a component-specific rule can still win where a component needs its
 | Motion tokens (speed, easing, hover lift), reduced-motion safe | 08.4.1 | ✅ 0.17.0 |
 | Fluid container width, responsive gutters | 08.4.1 | ✅ 0.17.0 |
 | Recipe schema 2 with v1 → v2 migration | 08.4.1 | ✅ 0.17.0 |
-| Theme Designer UI for the new choices (spacing and motion panels, element shapes) | 08.4.2 | Planned |
+| Theme Designer 2.0: Text, Spacing, Borders & shapes, Layout, Motion panels; Default/reset; motion intensity | 08.4.2 | ✅ 0.18.0 |
+| Body text weight, default section width, section heading alignment | 08.4.2 | ✅ 0.18.0 |
 | Header layouts, sticky and transparent behaviour, header styling | 08.4.3 | Planned |
 | Mega menu layouts and styling | 08.4.4 | Planned |
 | Footer layouts and styling | 08.4.5 | Planned |
 | Component style variants and reveal animations (`motion.reveal` is already reserved) | 08.4.6 | Planned |
 | Production validation (performance budgets, accessibility, visual regression) | 08.4.7 | Planned |
 
-Until 08.4.2 ships, schema 2 choices can be set by importing a recipe (**Advanced › Import**) or with
+Every schema 2 choice can be made in the Theme Designer (0.18.0). Exact values remain available through
 **Advanced › Token overrides** using the semantic ids.

@@ -38,6 +38,7 @@ export interface ThemeRecipe {
     headingTracking?: "tight" | "normal" | "wide" | null;
     bodyTracking?: "normal" | "wide" | null;
     paragraphSpacing?: "compact" | "normal" | "relaxed" | null;
+    bodyWeight?: "light" | "regular" | "medium" | null;
   };
   shape: {
     corners: "sharp" | "subtle" | "soft" | "rounded" | "extra" | "pill";
@@ -54,7 +55,13 @@ export interface ThemeRecipe {
     dropdownShadow?: ShadowPreset | null;
     headerShadow?: ShadowPreset | null;
   };
-  layout: { width: "narrow" | "standard" | "wide" | "fluid"; density: "compact" | "balanced" | "airy" };
+  layout: {
+    width: "narrow" | "standard" | "wide" | "fluid";
+    density: "compact" | "balanced" | "airy";
+    /** Schema 2 (SK-08.4.2): defaults for sections; null/undefined inherits. */
+    sectionWidth?: "standard" | "wide" | "extra-wide" | "full" | null;
+    headingAlign?: "start" | "center" | null;
+  };
   /** Schema 2 (SK-08.4.1): spacing beyond density; null/undefined inherits. */
   spacing?: {
     unit?: "compact" | "standard" | "roomy" | null;
@@ -80,6 +87,9 @@ export type ElementCorners = "sharp" | "subtle" | "soft" | "rounded" | "extra" |
 export type ShadowPreset = "none" | "subtle" | "soft" | "elevated" | "floating" | "strong";
 
 export type Panel = "colors" | "fonts" | "type" | "shape" | "layout" | "motion" | "advanced";
+
+export type Spacing = NonNullable<ThemeRecipe["spacing"]>;
+export type Motion = NonNullable<ThemeRecipe["motion"]>;
 
 export const DEFAULT_RECIPE: ThemeRecipe = {
   schemaVersion: 2,
@@ -187,3 +197,110 @@ export const FONT_PAIRINGS: ReadonlyArray<{ name: string; heading: string; body:
   { name: "Classic", heading: "google:lora", body: "google:lato" },
   { name: "Fast (no download)", heading: "system:sans", body: "system:sans" },
 ];
+
+// ------------------------------------------------------------------ schema 2 editing (SK-08.4.2)
+
+type OptionalKey<T> = { [K in keyof T]-?: undefined extends T[K] ? K : null extends T[K] ? K : never }[keyof T];
+
+/** Sets an optional (inheritable) choice; null resets it to the inherited value. */
+export function setOptional<S extends "type" | "shape" | "layout", K extends OptionalKey<ThemeRecipe[S]>>(
+  recipe: ThemeRecipe,
+  section: S,
+  key: K,
+  value: ThemeRecipe[S][K] | null,
+): ThemeRecipe {
+  const next = { ...recipe[section] } as Record<string, unknown>;
+  if (value == null) delete next[key as string];
+  else next[key as string] = value;
+  return { ...recipe, [section]: next };
+}
+
+/** Sets a spacing choice; an empty spacing section is removed (inherits everything). */
+export function setSpacing<K extends keyof Spacing>(recipe: ThemeRecipe, key: K, value: Spacing[K] | null): ThemeRecipe {
+  return { ...recipe, spacing: compact({ ...(recipe.spacing ?? {}), [key]: value }) };
+}
+
+/** Sets a motion choice; an empty motion section is removed (inherits everything). */
+export function setMotion<K extends keyof Motion>(recipe: ThemeRecipe, key: K, value: Motion[K] | null): ThemeRecipe {
+  return { ...recipe, motion: compact({ ...(recipe.motion ?? {}), [key]: value }) };
+}
+
+function compact<T extends object>(value: T): T | null {
+  const entries = Object.entries(value).filter(([, v]) => v != null);
+  return entries.length ? (Object.fromEntries(entries) as T) : null;
+}
+
+/** Motion intensity presets: one click sets speed, feel and hover together. */
+export const MOTION_INTENSITIES: ReadonlyArray<{ id: string; name: string; help: string; motion: Required<{ [K in keyof Motion]: NonNullable<Motion[K]> }> }> = [
+  { id: "none", name: "None", help: "Changes happen instantly.", motion: { speed: "instant", easing: "standard", hoverLift: "none" } },
+  { id: "calm", name: "Calm", help: "Slow, gentle transitions.", motion: { speed: "slow", easing: "gentle", hoverLift: "subtle" } },
+  { id: "balanced", name: "Balanced", help: "Smooth and unobtrusive.", motion: { speed: "normal", easing: "smooth", hoverLift: "normal" } },
+  { id: "lively", name: "Lively", help: "Quick and snappy.", motion: { speed: "fast", easing: "snappy", hoverLift: "strong" } },
+];
+
+/** The intensity preset the motion choices match, if any. */
+export function motionIntensity(recipe: ThemeRecipe): string | null {
+  const m = recipe.motion ?? {};
+  return MOTION_INTENSITIES.find((p) => p.motion.speed === m.speed && p.motion.easing === m.easing && p.motion.hoverLift === m.hoverLift)?.id ?? null;
+}
+
+/** Panels whose inheritable choices can be reset in one go. */
+export type ResettableSection = "type" | "spacing" | "shape" | "layout" | "motion";
+
+const OPTIONAL_FIELDS: Record<"type" | "shape" | "layout", string[]> = {
+  type: ["headingLineHeight", "headingTracking", "bodyTracking", "paragraphSpacing", "bodyWeight"],
+  shape: ["cards", "images", "inputs", "dropdowns", "borderWidth", "cardShadow", "dropdownShadow", "headerShadow"],
+  layout: ["sectionWidth", "headingAlign"],
+};
+
+/** Resets every inheritable choice of a section (the original choices stay). */
+export function resetSection(recipe: ThemeRecipe, section: ResettableSection): ThemeRecipe {
+  if (section === "spacing") return { ...recipe, spacing: null };
+  if (section === "motion") return { ...recipe, motion: null };
+  const next = { ...recipe[section] } as Record<string, unknown>;
+  for (const key of OPTIONAL_FIELDS[section]) delete next[key];
+  return { ...recipe, [section]: next };
+}
+
+/** True when a section has inheritable choices set (shows "Reset to defaults"). */
+export function hasOverrides(recipe: ThemeRecipe, section: ResettableSection): boolean {
+  if (section === "spacing") return Object.values(recipe.spacing ?? {}).some((v) => v != null);
+  if (section === "motion") return Object.values(recipe.motion ?? {}).some((v) => v != null);
+  const values = recipe[section] as Record<string, unknown>;
+  return OPTIONAL_FIELDS[section].some((key) => values[key] != null);
+}
+
+/** CSS radius used by the tiles (visual only, mirrors the server's element radii). */
+export const CORNER_PREVIEW: Record<string, string> = {
+  sharp: "0",
+  subtle: "3px",
+  soft: "6px",
+  rounded: "12px",
+  extra: "18px",
+  pill: "999px",
+  leaf: "14px 0",
+};
+
+/** CSS shadow used by the tiles (visual only). */
+export const SHADOW_PREVIEW: Record<string, string> = {
+  none: "none",
+  subtle: "0 1px 3px rgba(0,0,0,.12)",
+  soft: "0 4px 10px rgba(0,0,0,.12)",
+  elevated: "0 8px 18px rgba(0,0,0,.16)",
+  floating: "0 14px 28px rgba(0,0,0,.2)",
+  strong: "0 16px 32px rgba(0,0,0,.32)",
+};
+
+/** Transition settings used by the motion demo (mirrors the server's motion tokens). */
+export function motionPreview(recipe: ThemeRecipe): { duration: string; easing: string; lift: string } {
+  const m = recipe.motion ?? {};
+  const duration = { instant: "0ms", fast: "180ms", normal: "250ms", slow: "380ms" }[m.speed ?? "normal"] ?? "250ms";
+  const easing = {
+    standard: "ease",
+    smooth: "cubic-bezier(0.4, 0, 0.2, 1)",
+    snappy: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    gentle: "cubic-bezier(0.25, 0.1, 0.25, 1)",
+  }[m.easing ?? "standard"] ?? "ease";
+  const lift = { none: "0", subtle: "-1px", normal: "-2px", strong: "-4px" }[m.hoverLift ?? "normal"] ?? "-2px";
+  return { duration, easing, lift };
+}

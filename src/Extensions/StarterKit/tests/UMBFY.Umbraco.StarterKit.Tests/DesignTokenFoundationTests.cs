@@ -131,6 +131,7 @@ public sealed class DesignTokenFoundationTests
                         HeadingTracking = new[] { "tight", "normal", "wide" }[i % 3],
                         BodyTracking = new[] { "normal", "wide" }[i % 2],
                         ParagraphSpacing = new[] { "compact", "normal", "relaxed" }[i % 3],
+                        BodyWeight = new[] { "light", "regular", "medium" }[i % 3],
                     },
                     Motion = new RecipeMotion
                     {
@@ -138,7 +139,12 @@ public sealed class DesignTokenFoundationTests
                         Easing = new[] { "standard", "smooth", "snappy", "gentle" }[i % 4],
                         HoverLift = new[] { "none", "subtle", "normal", "strong" }[i % 4],
                     },
-                    Layout = new RecipeLayout { Width = new[] { "narrow", "standard", "wide", "fluid" }[i % 4] },
+                    Layout = new RecipeLayout
+                    {
+                        Width = new[] { "narrow", "standard", "wide", "fluid" }[i % 4],
+                        SectionWidth = new[] { "standard", "wide", "extra-wide", "full" }[i % 4],
+                        HeadingAlign = new[] { "start", "center" }[i % 2],
+                    },
                 };
 
                 ThemeBuildResult build = ThemeRecipeBuilder.Build(r, "umbfy.design.test", "Test");
@@ -229,9 +235,16 @@ public sealed class DesignTokenFoundationTests
     public void Stylesheet_ReadsEverySemanticToken_WithItsPreviousValueAsFallback()
     {
         string css = SiteStylesheet();
-        foreach (SemanticToken token in SemanticTokens.All.Where(t => t.Id != SemanticTokens.MotionReveal)) // reveal: used by SK-08.4.6
+        // reveal: used by SK-08.4.6. Section heading alignment deliberately has no fallback (see below).
+        string[] noFallback = [SemanticTokens.SectionHeaderAlign, SemanticTokens.SectionHeaderMargin];
+        foreach (SemanticToken token in SemanticTokens.All.Where(t => t.Id != SemanticTokens.MotionReveal && !noFallback.Contains(t.Id)))
         {
             Assert.Contains($"var({token.CssName}, ", css, StringComparison.Ordinal);
+        }
+
+        foreach (string id in noFallback)
+        {
+            Assert.Contains($"var({SemanticTokens.Find(id)!.CssName});", css, StringComparison.Ordinal);
         }
 
         // Cards: padding, radius, border, shadow, hover and lift are all theme-controlled.
