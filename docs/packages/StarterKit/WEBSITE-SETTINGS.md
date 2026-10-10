@@ -8,6 +8,7 @@ several domains.
 - Editors: [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) § 1, 6 and 8.
 - Menus, headers and footers (08.2, 0.14.0): [MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md).
 - Theme Designer and themes per page (08.3, 0.15.0): [THEME-DESIGNER.md](./THEME-DESIGNER.md).
+- Newsletter, CRM tools and marketing pixels (SK-09, 0.16.0): [MARKETING.md](./MARKETING.md).
 - Next SK-08 phases build on this tree: 08.4 campaigns and landing pages ·
   08.5 site provisioning (create or clone a site with settings, domains and an editor group).
 

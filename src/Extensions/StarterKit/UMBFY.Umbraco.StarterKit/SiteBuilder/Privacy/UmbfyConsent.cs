@@ -245,7 +245,7 @@ public static class UmbfyConsentMarkup
             sb.Append(PreviewNote(note));
         }
 
-        string config = JsonSerializer.Serialize(
+        System.Text.Json.Nodes.JsonObject configNode = JsonSerializer.SerializeToNode(
             new
             {
                 v = 1,
@@ -255,19 +255,26 @@ public static class UmbfyConsentMarkup
                 provider = isPreview ? "none" : ProviderId(settings.Provider),
                 id = isPreview ? null : settings.AnalyticsId,
                 host = isPreview ? null : settings.AnalyticsHost,
-                pixels = isPreview || !settings.Pixels.Any
-                    ? null
-                    : new
-                    {
-                        meta = settings.Pixels.Meta,
-                        googleAds = settings.Pixels.GoogleAds,
-                        linkedIn = settings.Pixels.LinkedIn,
-                        tikTok = settings.Pixels.TikTok,
-                        clarity = settings.Pixels.Clarity,
-                        hotjar = settings.Pixels.Hotjar,
-                    },
             },
-            Json);
+            Json)!.AsObject();
+
+        // Only present when the site uses marketing pixels, so sites without them render exactly as before.
+        if (!isPreview && settings.Pixels.Any)
+        {
+            configNode["pixels"] = JsonSerializer.SerializeToNode(
+                new
+                {
+                    meta = settings.Pixels.Meta,
+                    googleAds = settings.Pixels.GoogleAds,
+                    linkedIn = settings.Pixels.LinkedIn,
+                    tikTok = settings.Pixels.TikTok,
+                    clarity = settings.Pixels.Clarity,
+                    hotjar = settings.Pixels.Hotjar,
+                },
+                Json);
+        }
+
+        string config = configNode.ToJsonString(Json);
 
         // JSON in a non-executable script element; "<" is escaped so "</script>" can never close it.
         sb.Append("<script type=\"application/json\" id=\"umbfy-consent-config\">")
