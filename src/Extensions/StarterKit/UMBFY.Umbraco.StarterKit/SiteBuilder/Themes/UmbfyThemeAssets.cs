@@ -38,6 +38,7 @@ public sealed partial class UmbfyThemeAssets : IUmbfyThemeAssets
     private const string GoogleCssHost = "fonts.googleapis.com";
     private const string GoogleFontHost = "fonts.gstatic.com";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromHours(12);
+    private static readonly TimeSpan FontRetryDelay = TimeSpan.FromMinutes(5);
 
     private readonly IThemeCssCompiler _compiler;
     private readonly IAssetStorageProvider _storage;
@@ -82,12 +83,14 @@ public sealed partial class UmbfyThemeAssets : IUmbfyThemeAssets
         ThemeBuildResult build = ThemeRecipeBuilder.Build(recipe, themeId, PublishedContentCompat.DisplayName(themeNode));
         string? fontsHref = build.GoogleFontsUrl;
         string fontCss = string.Empty;
+        bool fontsCopyFailed = false;
         if (build.SelfHostedGoogleFonts.Count > 0 && ThemeRecipeBuilder.GoogleStylesheetUrl(recipe) is { } googleUrl)
         {
             string? local = await SelfHostAsync(googleUrl, cancellationToken).ConfigureAwait(false);
             if (local is null)
             {
                 fontsHref = googleUrl; // could not copy the fonts: load them from Google rather than show fallbacks
+                fontsCopyFailed = true;
             }
             else
             {
@@ -106,7 +109,8 @@ public sealed partial class UmbfyThemeAssets : IUmbfyThemeAssets
         }
 
         UmbfyThemeAssetSet result = new(build.Effective, _options.ResolvePublicUrl(relativePath), fontsHref);
-        _cache.Set(cacheKey, result, CacheLifetime);
+        // After a failed font copy, try again soon rather than linking Google for the whole cache lifetime.
+        _cache.Set(cacheKey, result, fontsCopyFailed ? FontRetryDelay : CacheLifetime);
         return result;
     }
 

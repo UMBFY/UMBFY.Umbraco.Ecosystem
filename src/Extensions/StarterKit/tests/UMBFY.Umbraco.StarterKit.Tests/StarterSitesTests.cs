@@ -9,6 +9,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
 using UMBFY.Umbraco.StarterKit.StarterSites;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -39,6 +40,18 @@ public sealed class StarterSitesTests
         Assert.NotNull(kit.Preview);
         Assert.NotNull(Catalog.Template(kit.Preview!));
         Assert.Contains(BrandThemeIds.All.Append(StarterKitConstants.DefaultThemeId), t => t == kit.DefaultTheme);
+    }
+
+    [Fact]
+    public void EveryBuiltInLook_HasADesignerPreset_SoImportedSitesGetAnEditableTheme()
+    {
+        foreach (string themeId in BrandThemeIds.All.Append(StarterKitConstants.DefaultThemeId))
+        {
+            ThemeRecipePreset? preset = ThemeRecipePresets.Find(themeId);
+            Assert.NotNull(preset);
+            ThemeBuildResult build = ThemeRecipeBuilder.Build(preset!.Recipe.Normalize(), "umbfy.design.test", preset.Name);
+            Assert.DoesNotContain(build.Contrast, c => c.Blocking);
+        }
     }
 
     [Theory]

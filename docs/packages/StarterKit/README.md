@@ -96,6 +96,7 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 - Register via `IThemeRegistry` (built-in) / `UpsertManaged` + `IThemeStore` (persisted)
 - Resolve via `IThemeResolver` / `IThemeInheritanceResolver` / `IThemeManagementService`
 - Neutral theme id: `umbfy.theme.neutral`
+- Visual Theme Designer, Theme nodes and themes per page (SK-08.3): [THEME-DESIGNER.md](./THEME-DESIGNER.md)
 - Docs: [THEME-ENGINE.md](./THEME-ENGINE.md), [THEME-INHERITANCE.md](./THEME-INHERITANCE.md), [THEME-PERSISTENCE.md](./THEME-PERSISTENCE.md), [THEME-ACTIVATION.md](./THEME-ACTIVATION.md), [THEME-VERSIONING.md](./THEME-VERSIONING.md), [THEME-IMPORT-EXPORT.md](./THEME-IMPORT-EXPORT.md), [BUTTON-STYLE-PRESETS.md](./BUTTON-STYLE-PRESETS.md), [THEME-CACHING.md](./THEME-CACHING.md)
 
 ## Component contract
