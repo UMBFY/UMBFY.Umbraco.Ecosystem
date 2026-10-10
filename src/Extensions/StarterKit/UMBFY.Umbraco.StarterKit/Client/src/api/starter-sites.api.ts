@@ -1,5 +1,6 @@
 import {
   starterKitFetch,
+  serverErrorMessage,
   starterKitFetchRaw,
   type StarterKitAuthConfigProvider,
 } from "./starter-kit.api.js";
@@ -100,9 +101,10 @@ export async function createStarterSite(
       error:
         status === 403
           ? "Only administrators can create websites."
-          : status === 400
-            ? "The website could not be created. Check the site name and host name and try again."
-            : "Something went wrong while creating the website. Please try again.",
+          : (serverErrorMessage(error) ??
+            (status === 400
+              ? "The website could not be created. Check the site name and host name and try again."
+              : "Something went wrong while creating the website. Please try again.")),
     };
   }
 }
