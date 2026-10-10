@@ -33,23 +33,56 @@ export interface ThemeRecipe {
     headingWeight: number;
     uppercaseHeadings: boolean;
     lineHeight: "tight" | "normal" | "relaxed";
+    /** Schema 2 (SK-08.4.1): null/undefined inherits. */
+    headingLineHeight?: "tight" | "normal" | "relaxed" | null;
+    headingTracking?: "tight" | "normal" | "wide" | null;
+    bodyTracking?: "normal" | "wide" | null;
+    paragraphSpacing?: "compact" | "normal" | "relaxed" | null;
   };
   shape: {
-    corners: "sharp" | "soft" | "rounded" | "extra";
+    corners: "sharp" | "subtle" | "soft" | "rounded" | "extra" | "pill";
     buttons: "square" | "rounded" | "pill";
     buttonCase: "normal" | "uppercase";
     shadows: "none" | "subtle" | "strong";
+    /** Schema 2 (SK-08.4.1): per-element shapes and depth; null/undefined inherits. */
+    cards?: ElementCorners | null;
+    images?: ElementCorners | null;
+    inputs?: "sharp" | "subtle" | "soft" | "rounded" | "pill" | null;
+    dropdowns?: "sharp" | "subtle" | "soft" | "rounded" | "extra" | null;
+    borderWidth?: "none" | "thin" | "medium" | "thick" | null;
+    cardShadow?: ShadowPreset | null;
+    dropdownShadow?: ShadowPreset | null;
+    headerShadow?: ShadowPreset | null;
   };
-  layout: { width: "narrow" | "standard" | "wide"; density: "compact" | "balanced" | "airy" };
+  layout: { width: "narrow" | "standard" | "wide" | "fluid"; density: "compact" | "balanced" | "airy" };
+  /** Schema 2 (SK-08.4.1): spacing beyond density; null/undefined inherits. */
+  spacing?: {
+    unit?: "compact" | "standard" | "roomy" | null;
+    section?: "compact" | "comfortable" | "spacious" | "extra" | null;
+    mobile?: "same" | "reduced" | "compact" | null;
+    gutter?: "tight" | "standard" | "roomy" | null;
+    cardPadding?: "compact" | "comfortable" | "spacious" | null;
+    gap?: "tight" | "standard" | "loose" | null;
+    rhythm?: "tight" | "normal" | "relaxed" | null;
+  } | null;
+  /** Schema 2 (SK-08.4.1): transition speed and feel; null/undefined inherits. */
+  motion?: {
+    speed?: "instant" | "fast" | "normal" | "slow" | null;
+    easing?: "standard" | "smooth" | "snappy" | "gentle" | null;
+    hoverLift?: "none" | "subtle" | "normal" | "strong" | null;
+  } | null;
   darkMode: "off" | "auto";
   overrides?: Record<string, string> | null;
   locks?: string[] | null;
 }
 
-export type Panel = "colors" | "fonts" | "type" | "shape" | "layout" | "advanced";
+export type ElementCorners = "sharp" | "subtle" | "soft" | "rounded" | "extra" | "pill" | "leaf";
+export type ShadowPreset = "none" | "subtle" | "soft" | "elevated" | "floating" | "strong";
+
+export type Panel = "colors" | "fonts" | "type" | "shape" | "layout" | "motion" | "advanced";
 
 export const DEFAULT_RECIPE: ThemeRecipe = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   colors: { primary: "#2563EB", background: "white" },
   fonts: { heading: { id: "system:sans" }, body: { id: "system:sans" }, hosting: "google" },
   type: { baseSize: 16, scale: "balanced", headingWeight: 700, uppercaseHeadings: false, lineHeight: "normal" },

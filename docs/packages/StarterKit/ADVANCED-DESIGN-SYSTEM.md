@@ -1,0 +1,65 @@
+# Advanced Design & Layout Engine (SK-08.4)
+
+SK-08.4 makes the Starter Kit a website builder: global design choices reach every component, and
+headers, menus, footers and components can be styled without code. It **extends** the existing systems
+rather than adding new engines:
+
+- [THEME-ENGINE.md](./THEME-ENGINE.md): tokens, the compiler, and hashed CSS.
+- [THEME-DESIGNER.md](./THEME-DESIGNER.md): recipes, the visual designer, and locks.
+- [NAVIGATION.md](./NAVIGATION.md) and [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md): headers, menus and footers.
+
+Phase docs:
+
+- [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md): the semantic token reference.
+- [THEME-MIGRATION.md](./THEME-MIGRATION.md): schema 1 → 2 and the compatibility guarantees.
+
+## Rules every phase follows
+
+1. **One pipeline.** Recipe → `ThemeRecipeBuilder` → `DesignTokens` → `CssVariableGenerator` → one hashed CSS file per Theme. No second stylesheet, runtime styling or inline `style` attributes from settings.
+2. **Old sites render the same.**
+   - New settings are nullable; `null` means "inherit".
+   - The stylesheet reads new tokens as `var(--umbfy-<token>, <previous value>)`.
+   - A site that sets nothing compiles to byte-identical theme CSS and the same computed styles.
+3. **Deterministic CSS.** The same recipe always produces the same bytes, so the same hash and cache entry.
+4. **Validated on every write.**
+   - Choices are enums, and token values are type-checked and range-checked.
+   - Anything that could escape a declaration (`;`, `{`, `}`, `<`, `url(`, `expression(`, `@import`, comments) is refused.
+5. **Locks are enforced on the server.** The designer UI only reflects them.
+6. **No brand content in the package.** Brands live in recipes and starter-site kits, never in package code.
+
+## Layers
+
+```
+Editor choice (recipe, schema 2)      "cards: rounded", "section spacing: spacious"
+        │  ThemeRecipeBuilder (validated, deterministic)
+Semantic tokens                        --umbfy-card-radius: 1rem; --umbfy-section-space: 5rem
+        │  fall back to
+Scale tokens                           --umbfy-radius-large, --umbfy-space-16, --umbfy-shadow-small …
+        │  read by
+umbfy-site.css components              .umbfy-card { border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)) }
+```
+
+Semantic (role) tokens are the link between a design choice and every component that plays that role.
+A card grid, testimonial, pricing plan and form card all read `card.*`. Changing the token restyles all
+of them, and a component-specific rule can still win where a component needs its own value.
+
+## Capability matrix
+
+| Capability | Phase | Status |
+| --- | --- | --- |
+| Semantic tokens: spacing, section rhythm, gutters, card padding and gaps | 08.4.1 | ✅ 0.17.0 |
+| Per-element corners (cards, images, inputs, dropdowns), border width, pill and leaf shapes | 08.4.1 | ✅ 0.17.0 |
+| Semantic shadows (card, card hover, dropdown, header) | 08.4.1 | ✅ 0.17.0 |
+| Typography rhythm: heading line height, tracking, paragraph spacing | 08.4.1 | ✅ 0.17.0 |
+| Motion tokens (speed, easing, hover lift), reduced-motion safe | 08.4.1 | ✅ 0.17.0 |
+| Fluid container width, responsive gutters | 08.4.1 | ✅ 0.17.0 |
+| Recipe schema 2 with v1 → v2 migration | 08.4.1 | ✅ 0.17.0 |
+| Theme Designer UI for the new choices (spacing and motion panels, element shapes) | 08.4.2 | Planned |
+| Header layouts, sticky and transparent behaviour, header styling | 08.4.3 | Planned |
+| Mega menu layouts and styling | 08.4.4 | Planned |
+| Footer layouts and styling | 08.4.5 | Planned |
+| Component style variants and reveal animations (`motion.reveal` is already reserved) | 08.4.6 | Planned |
+| Production validation (performance budgets, accessibility, visual regression) | 08.4.7 | Planned |
+
+Until 08.4.2 ships, schema 2 choices can be set by importing a recipe (**Advanced › Import**) or with
+**Advanced › Token overrides** using the semantic ids.

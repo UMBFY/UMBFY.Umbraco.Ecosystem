@@ -43,7 +43,8 @@ const PANEL_TITLES: Record<Section, string> = {
   fonts: "Fonts",
   type: "Text",
   shape: "Shapes & buttons",
-  layout: "Layout",
+  layout: "Layout & spacing",
+  motion: "Motion",
   advanced: "Advanced",
   locks: "Locks",
 };
