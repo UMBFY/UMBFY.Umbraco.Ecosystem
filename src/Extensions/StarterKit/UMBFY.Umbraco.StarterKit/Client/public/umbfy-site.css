@@ -40,10 +40,11 @@ body.umbfy-site {
   font-family: var(--umbfy-font-family-heading, inherit);
   text-transform: var(--umbfy-heading-text-transform, none);
   line-height: var(--umbfy-heading-line-height, 1.2);
-  letter-spacing: var(--umbfy-heading-letter-spacing, normal);
   margin: 0 0 var(--umbfy-heading-space, var(--umbfy-space-4, 1rem));
   text-wrap: balance;
 }
+/* Zero specificity: component headings with their own tracking (eyebrows, footer titles) keep it. */
+:where(.umbfy-site) :where(h1, h2, h3, h4, h5, h6) { letter-spacing: var(--umbfy-heading-letter-spacing, normal); }
 .umbfy-site h1 { font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3.25rem)); font-weight: var(--umbfy-type-h1-weight, 700); }
 .umbfy-site h2 { font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); font-weight: var(--umbfy-type-h2-weight, 700); }
 .umbfy-site h3 { font-size: var(--umbfy-type-h3-size, 1.35rem); font-weight: var(--umbfy-type-h3-weight, 600); }

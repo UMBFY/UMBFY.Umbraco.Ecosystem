@@ -239,6 +239,11 @@ public sealed class DesignTokenFoundationTests
         Assert.Contains("translateY(var(--umbfy-hover-lift, -2px))", css, StringComparison.Ordinal);
         Assert.DoesNotContain("translateY(-2px)", css, StringComparison.Ordinal);
         Assert.Contains("* var(--umbfy-section-mobile-factor, .7)", css, StringComparison.Ordinal);
+
+        // New properties on shared elements must not outrank component rules (found by the equivalence check:
+        // footer titles lost their own tracking when heading letter-spacing had normal specificity).
+        int tracking = css.IndexOf("letter-spacing: var(--umbfy-heading-letter-spacing", StringComparison.Ordinal);
+        Assert.StartsWith(":where(.umbfy-site) :where(h1, h2, h3, h4, h5, h6)", css[css.LastIndexOf('\n', tracking)..].TrimStart());
     }
 
     [Fact]
