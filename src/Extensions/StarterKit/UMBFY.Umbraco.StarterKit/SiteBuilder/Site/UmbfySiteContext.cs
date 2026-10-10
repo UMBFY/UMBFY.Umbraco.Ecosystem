@@ -125,8 +125,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl);
 
         BrandIdentity brand = BuildBrand(values, root, siteName);
-        HeaderRenderModel header = BuildHeader(values, root, brand, theme, currentUrl, rtl);
-        FooterRenderModel footer = BuildFooter(values, brand, siteName, theme, settings.Contact);
+        UmbfySettingsChain headerSource = LayoutSource(page, root, SiteBuilderAliases.PageHeader, SiteBuilderAliases.HeaderDocumentType) ?? values;
+        UmbfySettingsChain footerSource = LayoutSource(page, root, SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType) ?? values;
+        HeaderRenderModel header = BuildHeader(headerSource, values, settings, page, root, brand, theme, currentUrl, rtl);
+        FooterRenderModel footer = BuildFooter(footerSource, values, brand, siteName, theme, settings.Contact);
         BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) && !PublishedContentCompat.SameAs(page, root)
             ? BuildBreadcrumbs(page, root)
             : BreadcrumbTrail.Empty;
@@ -198,17 +200,73 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         return new BrandIdentity(logo?.Url, null, siteName, logo?.Alt ?? siteName, SafeUrl(root) ?? "/");
     }
 
-    private HeaderRenderModel BuildHeader(UmbfySettingsChain values, IPublishedContent root, BrandIdentity brand, EffectiveTheme theme, string currentUrl, bool rtl)
+    /// <summary>
+    /// The Header or Footer chosen on the page or its nearest ancestor (Layout tab), or null for the
+    /// site's own header/footer. Only nodes of the expected type count.
+    /// </summary>
+    internal static UmbfySettingsChain? LayoutSource(IPublishedContent page, IPublishedContent root, string alias, string documentType)
+    {
+        try
+        {
+            foreach (IPublishedContent node in page.AncestorsOrSelf())
+            {
+                if (PublishedValues.Content(node, alias) is { } chosen &&
+                    string.Equals(chosen.ContentType.Alias, documentType, StringComparison.Ordinal))
+                {
+                    return UmbfySettingsChain.Single(root, chosen);
+                }
+
+                if (PublishedContentCompat.SameAs(node, root))
+                {
+                    break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+
+        return null;
+    }
+
+    private HeaderRenderModel BuildHeader(
+        UmbfySettingsChain source,
+        UmbfySettingsChain site,
+        UmbfySiteSettings settings,
+        IPublishedContent page,
+        IPublishedContent root,
+        BrandIdentity brand,
+        EffectiveTheme theme,
+        string currentUrl,
+        bool rtl)
     {
         IComponentDescriptor header = HeaderComponent.Instance;
-        string variant = _variants.Resolve(header, values.Text(SiteBuilderAliases.HeaderVariant)).Id;
-        UmbfyButtonGroup? cta = values.Source(SiteBuilderAliases.HeaderButtons) is { } buttons
+        string variant = _variants.Resolve(header, source.Text(SiteBuilderAliases.HeaderVariant)).Id;
+        UmbfyButtonGroup? cta = source.Source(SiteBuilderAliases.HeaderButtons) is { } buttons
             ? _blocks.ButtonGroup(buttons, SiteBuilderAliases.HeaderButtons, legacyAlias: "-", ButtonGroupAppearance.HeroDefaults)
             : null;
-        bool sticky = values.Bool(SiteBuilderAliases.StickyHeader, defaultValue: true);
+        bool sticky = source.Bool(SiteBuilderAliases.StickyHeader, defaultValue: true);
+        bool showNavigation = variant != "landing";
 
-        ResolvedNavigation navigation = _navigation.Resolve(BuildNavigation(values, root), currentUrl, "horizontal", maxDepth: 2);
-        HeaderConfiguration configuration = new(variant, sticky, Transparent: false, ShowCta: cta is not null, null, null);
+        // Transparent only makes sense over a Hero; anywhere else the header would cover the text.
+        bool transparent = source.Bool(SiteBuilderAliases.TransparentHeader) && page.UmbfyStartsWithHero();
+
+        ResolvedNavigation navigation = showNavigation
+            ? _navigation.Resolve(BuildNavigation(source, site, root), currentUrl, "horizontal", maxDepth: 2)
+            : ResolvedNavigation.Empty;
+
+        UtilityBarModel? utility = null;
+        if (source.Bool(SiteBuilderAliases.UtilityBar))
+        {
+            IReadOnlyList<NavigationItem> links = MenuItems(source.Content(SiteBuilderAliases.UtilityMenu));
+            utility = new UtilityBarModel(
+                settings.Contact.Phone,
+                settings.Contact.Email,
+                _navigation.Resolve(links, currentUrl, "horizontal", maxDepth: 1).Items);
+        }
+
+        HeaderConfiguration configuration = new(variant, sticky, transparent, ShowCta: cta is not null, null, null);
         return new HeaderRenderModel(
             brand,
             navigation,
@@ -217,15 +275,27 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             variant,
             theme.ThemeId,
             "umbfy-component umbfy-component--header umbfy-component--variant-" + variant,
-            rtl);
+            rtl,
+            utility,
+            showNavigation);
     }
 
     /// <summary>
-    /// Manual navigation (Main Navigation links) wins; otherwise the menu is generated from the
-    /// visible children of the site root, two levels deep.
+    /// The header's Menu wins, then the site's Menu (a Header node without a menu keeps the site's);
+    /// then the simple menu links (site settings); otherwise the menu is generated from the visible
+    /// children of the site root, two levels deep.
     /// </summary>
-    private static IReadOnlyList<NavigationItem> BuildNavigation(UmbfySettingsChain values, IPublishedContent root)
+    private static IReadOnlyList<NavigationItem> BuildNavigation(UmbfySettingsChain header, UmbfySettingsChain values, IPublishedContent root)
     {
+        foreach (UmbfySettingsChain source in new[] { header, values })
+        {
+            if (source.Content(SiteBuilderAliases.Menu) is { } menu &&
+                string.Equals(menu.ContentType.Alias, SiteBuilderAliases.MenuDocumentType, StringComparison.Ordinal))
+            {
+                return MenuItems(menu);
+            }
+        }
+
         IReadOnlyList<UmbfyLinkInput> manual = values.Links(SiteBuilderAliases.MainNavigation);
         if (manual.Count > 0)
         {
@@ -261,12 +331,68 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         return items;
     }
 
-    private FooterRenderModel BuildFooter(UmbfySettingsChain values, BrandIdentity brand, string siteName, EffectiveTheme theme, UmbfyContactDetails contact)
+    /// <summary>Entries of a Menu node (two levels: entries and their dropdown links).</summary>
+    internal static IReadOnlyList<NavigationItem> MenuItems(IPublishedContent? menu)
     {
-        string variant = _variants.Resolve(FooterComponent.Instance, values.Text(SiteBuilderAliases.FooterVariant)).Id;
+        if (menu is null || !string.Equals(menu.ContentType.Alias, SiteBuilderAliases.MenuDocumentType, StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        List<NavigationItem> items = [];
+        int order = 0;
+        foreach (IPublishedElement entry in PublishedValues.Elements(menu, SiteBuilderAliases.MenuItems))
+        {
+            List<NavigationItem> children = [];
+            int childOrder = 0;
+            foreach (IPublishedElement child in PublishedValues.Elements(entry, SiteBuilderAliases.MenuItemChildren))
+            {
+                if (MenuEntry(child, childOrder++, null) is { } item)
+                {
+                    children.Add(item);
+                }
+            }
+
+            if (MenuEntry(entry, order++, children) is { } top)
+            {
+                items.Add(top);
+            }
+        }
+
+        return items;
+    }
+
+    private static NavigationItem? MenuEntry(IPublishedElement element, int order, List<NavigationItem>? children)
+    {
+        UmbfyLinkInput? link = PublishedValues.Link(element, SiteBuilderAliases.MenuItemLink);
+        string? label = PublishedValues.Text(element, SiteBuilderAliases.MenuItemLabel) ?? link?.Label;
+        if (string.IsNullOrWhiteSpace(label) || (link is null && children is not { Count: > 0 }))
+        {
+            return null;
+        }
+
+        return new NavigationItem(
+            label,
+            link ?? new UmbfyLinkInput(label),
+            children is { Count: > 0 } ? children : null,
+            PublishedValues.Text(element, SiteBuilderAliases.MenuItemIcon),
+            SortOrder: order,
+            Description: PublishedValues.Text(element, SiteBuilderAliases.MenuItemDescription),
+            Mega: PublishedValues.Bool(element, SiteBuilderAliases.MenuItemMega));
+    }
+
+    private FooterRenderModel BuildFooter(
+        UmbfySettingsChain source,
+        UmbfySettingsChain site,
+        BrandIdentity brand,
+        string siteName,
+        EffectiveTheme theme,
+        UmbfyContactDetails contact)
+    {
+        string variant = _variants.Resolve(FooterComponent.Instance, source.Text(SiteBuilderAliases.FooterVariant)).Id;
 
         List<(string Title, IReadOnlyList<UmbfyLink> Links)> groups = [];
-        foreach (IPublishedElement column in values.Elements(SiteBuilderAliases.FooterColumns))
+        foreach (IPublishedElement column in source.Elements(SiteBuilderAliases.FooterColumns))
         {
             string title = PublishedValues.Text(column, "title") ?? string.Empty;
             IReadOnlyList<UmbfyLink> links = _links.ResolveMany(PublishedValues.Links(column, "links")).Where(l => l.CanRender).ToArray();
@@ -276,25 +402,37 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             }
         }
 
+        // Social profiles belong to the site; a footer only decides whether to show them.
         List<SocialLinkItem> social = [];
-        int order = 0;
-        foreach (IPublishedElement item in values.Elements(SiteBuilderAliases.SocialLinks))
+        if (source.Bool(SiteBuilderAliases.ShowSocialLinks, defaultValue: true))
         {
-            UmbfyLinkInput? link = PublishedValues.Link(item, "link")
-                ?? (PublishedValues.Text(item, "url") is { } legacyUrl ? new UmbfyLinkInput(PublishedValues.Text(item, "label") ?? legacyUrl, Url: legacyUrl) : null);
-            if (link is null)
+            int order = 0;
+            foreach (IPublishedElement item in site.Elements(SiteBuilderAliases.SocialLinks))
             {
-                continue;
-            }
+                UmbfyLinkInput? link = PublishedValues.Link(item, "link")
+                    ?? (PublishedValues.Text(item, "url") is { } legacyUrl ? new UmbfyLinkInput(PublishedValues.Text(item, "label") ?? legacyUrl, Url: legacyUrl) : null);
+                if (link is null)
+                {
+                    continue;
+                }
 
-            string platform = PublishedValues.Text(item, "platformId")?.ToLowerInvariant() ?? "custom";
-            string label = PublishedValues.Text(item, "label") ?? link.Label ?? platform;
-            social.Add(new SocialLinkItem(platform, link with { Label = label, Target = link.Target ?? "_blank" }, label, SortOrder: order++));
+                string platform = PublishedValues.Text(item, "platformId")?.ToLowerInvariant() ?? "custom";
+                string label = PublishedValues.Text(item, "label") ?? link.Label ?? platform;
+                social.Add(new SocialLinkItem(platform, link with { Label = label, Target = link.Target ?? "_blank" }, label, SortOrder: order++));
+            }
         }
 
-        string copyright = (values.Text(SiteBuilderAliases.Copyright) ?? "© {year} " + siteName)
+        string copyright = (source.Text(SiteBuilderAliases.Copyright) ?? site.Text(SiteBuilderAliases.Copyright) ?? "© {year} " + siteName)
             .Replace("{year}", DateTime.UtcNow.Year.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
             .Replace("{siteName}", siteName, StringComparison.OrdinalIgnoreCase);
+
+        FooterCta cta = new(
+            source.Text(SiteBuilderAliases.FooterCtaHeading),
+            source.Text(SiteBuilderAliases.FooterCtaText),
+            source.Source(SiteBuilderAliases.FooterCtaButtons) is { } ctaButtons
+                ? _blocks.ButtonGroup(ctaButtons, SiteBuilderAliases.FooterCtaButtons, legacyAlias: "-", ButtonGroupAppearance.HeroDefaults)
+                : null);
+        bool showContact = source.Bool(SiteBuilderAliases.ShowContact, defaultValue: true) && !contact.IsEmpty;
 
         return new FooterRenderModel(
             brand,
@@ -305,7 +443,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             variant,
             theme.ThemeId,
             "umbfy-component umbfy-component--footer umbfy-component--variant-" + variant,
-            contact.IsEmpty ? null : new FooterContact(contact.Email, contact.Phone, contact.Address, contact.OpeningHours));
+            showContact ? new FooterContact(contact.Email, contact.Phone, contact.Address, contact.OpeningHours) : null,
+            cta.IsEmpty ? null : cta,
+            _links.ResolveMany(source.Links(SiteBuilderAliases.LegalLinks)).Where(l => l.CanRender).ToArray());
     }
 
     private BreadcrumbTrail BuildBreadcrumbs(IPublishedContent page, IPublishedContent root)

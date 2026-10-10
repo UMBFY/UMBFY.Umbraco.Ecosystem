@@ -98,8 +98,8 @@ Everything that configures a website lives in **Content › Website Settings**, 
 | Website | Site Name, Logo, Logo Description, Theme, Show Breadcrumbs, Page Not Found, Notification Email |
 | Contact | Email, Phone, Address, Opening Hours: shown in the footer and to search engines |
 | Domains | Primary Domain, Redirect Other Domains, Test & Staging Domains (see below) |
-| Header & Menu | Header Style, Sticky Header, Main Menu, Header Buttons (e.g. "Contact us") |
-| Footer | Footer Style, Footer Link Columns, Social Links, Copyright (`{year}` = current year) |
+| Header & Menu | Header Style, Sticky Header, Transparent Header, Menu, Simple Menu Links, Header Buttons (e.g. "Contact us"), Utility Bar and Utility Menu |
+| Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Social Links, Copyright (`{year}` = current year) |
 | Privacy & Analytics | Analytics tool, cookie banner (§ 9) |
 
 **Domains**, when a site goes live:
@@ -111,6 +111,35 @@ Everything that configures a website lives in **Content › Website Settings**, 
 3. List test addresses under **Test & Staging Domains**: they stay hidden from Google and are never tracked.
 
 Website Settings that a site uses cannot be deleted by accident; the message tells you which site uses them.
+
+### Menus with dropdowns and mega menus
+
+By default the menu shows your pages automatically (the pages below Home, two levels deep; untick
+**Hide from Navigation** on a page's Navigation tab to hide it). For full control:
+
+1. Right-click your site's Website Settings › **Create** › **Menu**, name it "Main menu".
+2. Add an entry per menu item: a **Label** and a **Link**. Add **Dropdown Links** to give it a dropdown.
+   Leave **Link** empty for an entry that only opens its dropdown (e.g. "Services").
+3. Switch on **Show as Mega Menu** for a wide panel; give its dropdown links a **Description** and an **Icon**.
+4. In Website Settings › **Header & Menu**, pick the menu under **Menu** and publish.
+
+A menu you build yourself does not add new pages automatically: add them to the menu when you create them.
+
+### A different header or footer on some pages
+
+Landing pages and campaigns often need a header without the menu, or a smaller footer. Every new
+starter site already has a **Landing page header** and a **Minimal footer** under its Website Settings.
+
+1. Create (or edit) a **Header** or **Footer** under your site's Website Settings. For example, Header Style **Landing**
+   shows only your logo and buttons.
+2. Open the page, go to its **Layout** tab and pick it under **Header** or **Footer**. Sub-pages use it too.
+
+You can only pick headers, footers and menus of the same website, or shared ones from **Global Defaults**.
+
+**Other header and footer options:** **Transparent Header** lets the header float over the Hero at the top
+of the page. **Utility Bar** adds a thin bar above the header with your phone number, email and a few extra
+links. The footer's **Call to Action** adds a band with a heading and buttons. **Legal Links** appear next to
+the copyright.
 
 ## 7. Contact forms and messages
 

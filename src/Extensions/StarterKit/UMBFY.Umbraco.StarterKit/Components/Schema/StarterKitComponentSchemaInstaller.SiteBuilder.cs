@@ -357,6 +357,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 new Dictionary<string, object> { ["default"] = true },
                 created, skipped, cancellationToken)
             .ConfigureAwait(false);
+        NavigationDataTypes nav = await EnsureNavigationDataTypesAsync(dts, buttonGroup, iconPicker, toggleOn, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
         IContentType siteConfiguration = await EnsureElementAsync(
                 SiteBuilderAliases.SiteConfigurationCompositionKey, SiteBuilderAliases.SiteConfigurationComposition, "Site Configuration",
                 "Logo, contact details, domains, header, footer and analytics of a website (composition).", "icon-settings",
@@ -376,14 +378,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.PrimaryDomain, "Primary Domain", dts.TextBox, "domains", "Domains", 0, "The address visitors and search engines should use, e.g. https://www.example.com. Add every domain of the site under the Home page › Culture and Hostnames."),
                     Prop(SiteBuilderAliases.RedirectToPrimaryDomain, "Redirect Other Domains", toggleOn, "domains", "Domains", 1, "Send visitors on any other domain of this site (e.g. example.com without www) to the primary domain."),
                     Prop(SiteBuilderAliases.StagingDomains, "Test & Staging Domains", dts.TextArea, "domains", "Domains", 2, "One per line, e.g. staging.example.com or *.azurewebsites.net. These domains are hidden from search engines, never redirected and never tracked."),
-                    Prop(SiteBuilderAliases.HeaderVariant, "Header Style", headerVariant, "header", "Header & Menu", 0, "Layout of the logo, menu and buttons."),
-                    Prop(SiteBuilderAliases.StickyHeader, "Sticky Header", toggleOn, "header", "Header & Menu", 1, "Keep the header visible while scrolling."),
-                    Prop(SiteBuilderAliases.MainNavigation, "Main Menu", dts.NavigationLinks, "header", "Header & Menu", 2, "Leave empty to build the menu automatically from the pages below Home. Add links to control it yourself."),
-                    Prop(SiteBuilderAliases.HeaderButtons, "Header Buttons", buttonGroup, "header", "Header & Menu", 3, "Optional call-to-action buttons, e.g. \"Contact us\"."),
-                    Prop(SiteBuilderAliases.FooterVariant, "Footer Style", footerVariant, "footer", "Footer", 0, "Layout of the footer."),
-                    Prop(SiteBuilderAliases.FooterColumns, "Footer Link Columns", footerColumns, "footer", "Footer", 1, "Groups of links, e.g. Company, Services, Legal."),
-                    Prop(SiteBuilderAliases.SocialLinks, "Social Links", socialLinks, "footer", "Footer", 2, "Links to your social profiles."),
-                    Prop(SiteBuilderAliases.Copyright, "Copyright Text", dts.TextBox, "footer", "Footer", 3, "Use {year} for the current year, e.g. \"© {year} Acme Ltd.\""),
+                    .. HeaderDefinitions(dts, headerVariant, nav, "header", "Header & Menu", 0),
+                    Prop(SiteBuilderAliases.MainNavigation, "Simple Menu Links", dts.NavigationLinks, "header", "Header & Menu", 3, "Only used when no Menu is chosen: a menu without dropdowns. Leave both empty for an automatic menu from your pages."),
+                    .. FooterDefinitions(dts, footerVariant, footerColumns, nav, "footer", "Footer", 0),
+                    Prop(SiteBuilderAliases.SocialLinks, "Social Links", socialLinks, "footer", "Footer", 2, "Links to your social profiles (used by every footer of the site)."),
                     Prop(SiteBuilderAliases.AnalyticsProvider, "Analytics", analyticsProvider, "privacy", "Privacy & Analytics", 0, "Which analytics tool to load. Google Analytics, Tag Manager and Matomo only load after a visitor accepts cookies; Plausible is cookieless and loads straight away."),
                     Prop(SiteBuilderAliases.AnalyticsId, "Analytics ID", dts.TextBox, "privacy", "Privacy & Analytics", 1, "Google Analytics: G-XXXXXXX · Tag Manager: GTM-XXXXXXX · Plausible: your site's domain · Matomo: the site ID number."),
                     Prop(SiteBuilderAliases.AnalyticsHost, "Analytics Server", dts.TextBox, "privacy", "Privacy & Analytics", 2, "Matomo only: your Matomo address, e.g. https://analytics.example.com/. Self-hosted Plausible: its address. Leave empty otherwise."),
@@ -406,7 +404,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureDocumentStructureAsync(page, [seo, navigation], [page, article], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(article, [seo, navigation], [], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(home, [seo], [page, article], created, cancellationToken).ConfigureAwait(false);
-        await EnsureWebsiteSettingsTypesAsync(siteConfiguration, created, skipped, cancellationToken).ConfigureAwait(false);
+        (IContentType siteSettings, IContentType globalDefaults) =
+            await EnsureWebsiteSettingsTypesAsync(siteConfiguration, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureNavigationNodeTypesAsync(
+                dts, headerVariant, footerVariant, footerColumns, nav, siteSettings, globalDefaults, [page, article], created, skipped, cancellationToken)
+            .ConfigureAwait(false);
 
         diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);
     }

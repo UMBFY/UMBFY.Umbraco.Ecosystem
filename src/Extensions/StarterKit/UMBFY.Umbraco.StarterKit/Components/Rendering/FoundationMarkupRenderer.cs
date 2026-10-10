@@ -31,7 +31,21 @@ public sealed record HeaderRenderModel(
     string VariantId,
     string ThemeScopeAttribute,
     string CssClasses,
-    bool Rtl = false);
+    bool Rtl = false,
+    UtilityBarModel? Utility = null,
+    bool ShowNavigation = true);
+
+/// <summary>Slim bar above the header: contact details and small links.</summary>
+public sealed record UtilityBarModel(string? Phone, string? Email, IReadOnlyList<ResolvedNavigationItem> Links)
+{
+    public bool IsEmpty => Phone is null && Email is null && Links.Count == 0;
+}
+
+/// <summary>Call-to-action band shown above the footer.</summary>
+public sealed record FooterCta(string? Heading, string? Text, UmbfyButtonGroup? Buttons)
+{
+    public bool IsEmpty => string.IsNullOrWhiteSpace(Heading) && string.IsNullOrWhiteSpace(Text) && Buttons is not { Buttons.Count: > 0 };
+}
 
 public sealed record FooterRenderModel(
     BrandIdentity Brand,
@@ -42,7 +56,9 @@ public sealed record FooterRenderModel(
     string VariantId,
     string ThemeScopeAttribute,
     string CssClasses,
-    FooterContact? Contact = null);
+    FooterContact? Contact = null,
+    FooterCta? Cta = null,
+    IReadOnlyList<Links.UmbfyLink>? LegalLinks = null);
 
 /// <summary>Public contact details shown as a footer column (Site Settings › Contact).</summary>
 public sealed record FooterContact(
@@ -63,20 +79,30 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         StringBuilder sb = new();
         string sticky = model.Configuration.Sticky ? " umbfy-header--sticky" : string.Empty;
         string transparent = model.Configuration.Transparent ? " umbfy-header--transparent" : string.Empty;
+        string landing = model.ShowNavigation ? string.Empty : " umbfy-header--no-nav";
         string dir = model.Rtl ? " rtl" : string.Empty;
         sb.Append("<header class=\"")
-            .Append(E(model.CssClasses)).Append(sticky).Append(transparent).Append(dir)
+            .Append(E(model.CssClasses)).Append(sticky).Append(transparent).Append(landing).Append(dir)
             .Append("\" data-umbfy-component=\"header\" data-umbfy-variant=\"")
             .Append(E(model.VariantId))
             .Append("\" data-umbfy-theme=\"")
             .Append(E(model.ThemeScopeAttribute))
             .Append("\">");
+        if (model.Utility is { IsEmpty: false } utility)
+        {
+            sb.Append(RenderUtilityBar(utility));
+        }
+
         sb.Append("<div class=\"umbfy-header__inner umbfy-container\">");
         sb.Append(RenderBranding(model.Brand));
-        sb.Append("<button type=\"button\" class=\"umbfy-header__menu-toggle\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>");
-        sb.Append("<span class=\"umbfy-visually-hidden\">Open menu</span>");
-        sb.Append("<span aria-hidden=\"true\">☰</span></button>");
-        sb.Append(RenderNavigation(model.Navigation, "umbfy-primary-nav"));
+        if (model.ShowNavigation)
+        {
+            sb.Append("<button type=\"button\" class=\"umbfy-header__menu-toggle\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>");
+            sb.Append("<span class=\"umbfy-visually-hidden\">Open menu</span>");
+            sb.Append("<span aria-hidden=\"true\">☰</span></button>");
+            sb.Append(RenderNavigation(model.Navigation, "umbfy-primary-nav"));
+        }
+
         if (model.Configuration.ShowCta && model.Cta is { Buttons.Count: > 0 })
         {
             sb.Append(RenderButtonGroup(new UmbfyButtonGroupRenderModel(
@@ -84,12 +110,60 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append("</div>");
-        sb.Append("<div id=\"umbfy-mobile-nav\" class=\"umbfy-mobile-nav\" hidden data-umbfy-mobile-nav>");
-        sb.Append("<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Mobile navigation\">");
-        sb.Append(RenderNavigation(model.Navigation with { DisplayVariant = "mobile" }, "umbfy-mobile-nav-list"));
-        sb.Append("<button type=\"button\" class=\"umbfy-mobile-nav__close\" data-umbfy-nav-close>Close</button>");
-        sb.Append("</div></div>");
+        if (model.ShowNavigation)
+        {
+            sb.Append("<div id=\"umbfy-mobile-nav\" class=\"umbfy-mobile-nav\" hidden data-umbfy-mobile-nav>");
+            sb.Append("<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Mobile navigation\">");
+            sb.Append(RenderNavigation(model.Navigation with { DisplayVariant = "mobile" }, "umbfy-mobile-nav-list"));
+            if (model.Utility is { Links.Count: > 0 } mobileUtility)
+            {
+                sb.Append(RenderNavigation(new ResolvedNavigation(mobileUtility.Links, "mobile", 1, []), "umbfy-mobile-utility", "Secondary"));
+            }
+
+            sb.Append("<button type=\"button\" class=\"umbfy-mobile-nav__close\" data-umbfy-nav-close>Close</button>");
+            sb.Append("</div></div>");
+        }
+
         sb.Append("</header>");
+        return sb.ToString();
+    }
+
+    private string RenderUtilityBar(UtilityBarModel utility)
+    {
+        StringBuilder sb = new();
+        sb.Append("<div class=\"umbfy-utility\"><div class=\"umbfy-utility__inner umbfy-container\">");
+        if (utility.Phone is not null || utility.Email is not null)
+        {
+            sb.Append("<ul class=\"umbfy-utility__contact\">");
+            if (utility.Phone is { } phone)
+            {
+                sb.Append("<li><a href=\"tel:").Append(E(TelephoneHref(phone))).Append("\"><span data-icon=\"phone\" aria-hidden=\"true\"></span>")
+                    .Append(E(phone)).Append("</a></li>");
+            }
+
+            if (utility.Email is { } email && IsEmail(email))
+            {
+                sb.Append("<li><a href=\"mailto:").Append(E(email)).Append("\"><span data-icon=\"mail\" aria-hidden=\"true\"></span>")
+                    .Append(E(email)).Append("</a></li>");
+            }
+
+            sb.Append("</ul>");
+        }
+
+        if (utility.Links.Count > 0)
+        {
+            sb.Append("<nav class=\"umbfy-utility__nav\" aria-label=\"Secondary\"><ul>");
+            foreach (ResolvedNavigationItem item in utility.Links.Where(i => i.HasLink))
+            {
+                sb.Append("<li><a href=\"").Append(E(item.Link.Href)).Append('"');
+                AppendTargetRel(sb, item.Link);
+                sb.Append('>').Append(E(item.Label)).Append("</a></li>");
+            }
+
+            sb.Append("</ul></nav>");
+        }
+
+        sb.Append("</div></div>");
         return sb.ToString();
     }
 
@@ -104,6 +178,28 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             .Append("\" data-umbfy-theme=\"")
             .Append(E(model.ThemeScopeAttribute))
             .Append("\">");
+        if (model.Cta is { IsEmpty: false } cta)
+        {
+            sb.Append("<section class=\"umbfy-footer__cta\"><div class=\"umbfy-container umbfy-footer__cta-inner\"><div>");
+            if (!string.IsNullOrWhiteSpace(cta.Heading))
+            {
+                sb.Append("<h2 class=\"umbfy-footer__cta-heading\">").Append(E(cta.Heading)).Append("</h2>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(cta.Text))
+            {
+                sb.Append("<p class=\"umbfy-footer__cta-text\">").Append(E(cta.Text)).Append("</p>");
+            }
+
+            sb.Append("</div>");
+            if (cta.Buttons is { Buttons.Count: > 0 } buttons)
+            {
+                sb.Append(RenderButtonGroup(new UmbfyButtonGroupRenderModel(buttons, ButtonGroupAppearance.HeroDefaults, "umbfy-footer__cta-actions")));
+            }
+
+            sb.Append("</div></section>");
+        }
+
         sb.Append("<div class=\"umbfy-footer__inner umbfy-container\">");
         sb.Append(RenderBranding(model.Brand));
         bool hasContact = model.Contact is { IsEmpty: false };
@@ -137,9 +233,29 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append(RenderSocialLinks(model.SocialLinks));
         }
 
-        if (!string.IsNullOrWhiteSpace(model.Copyright))
+        IReadOnlyList<Links.UmbfyLink> legal = model.LegalLinks?.Where(l => l.CanRender).ToArray() ?? [];
+        if (!string.IsNullOrWhiteSpace(model.Copyright) || legal.Count > 0)
         {
-            sb.Append("<p class=\"umbfy-footer__copyright\">").Append(E(model.Copyright)).Append("</p>");
+            sb.Append("<div class=\"umbfy-footer__bottom\">");
+            if (!string.IsNullOrWhiteSpace(model.Copyright))
+            {
+                sb.Append("<p class=\"umbfy-footer__copyright\">").Append(E(model.Copyright)).Append("</p>");
+            }
+
+            if (legal.Count > 0)
+            {
+                sb.Append("<nav class=\"umbfy-footer__legal\" aria-label=\"Legal\"><ul>");
+                foreach (Links.UmbfyLink link in legal)
+                {
+                    sb.Append("<li><a href=\"").Append(E(link.Href)).Append('"');
+                    AppendTargetRel(sb, link);
+                    sb.Append('>').Append(E(link.Label)).Append("</a></li>");
+                }
+
+                sb.Append("</ul></nav>");
+            }
+
+            sb.Append("</div>");
         }
 
         sb.Append("</div></footer>");
@@ -158,11 +274,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
         if (contact.Phone is { } phone)
         {
-            string tel = new(phone.Where(c => char.IsDigit(c) || c == '+').ToArray());
-            sb.Append("<p><a href=\"tel:").Append(E(tel)).Append("\">").Append(E(phone)).Append("</a></p>");
+            sb.Append("<p><a href=\"tel:").Append(E(TelephoneHref(phone))).Append("\">").Append(E(phone)).Append("</a></p>");
         }
 
-        if (contact.Email is { } email && email.Contains('@', StringComparison.Ordinal) && !email.Any(char.IsWhiteSpace))
+        if (contact.Email is { } email && IsEmail(email))
         {
             sb.Append("<p><a href=\"mailto:").Append(E(email)).Append("\">").Append(E(email)).Append("</a></p>");
         }
@@ -176,6 +291,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         sb.Append("</div>");
         return sb.ToString();
     }
+
+    private static string TelephoneHref(string phone) => new(phone.Where(c => char.IsDigit(c) || c == '+').ToArray());
+
+    private static bool IsEmail(string email) => email.Contains('@', StringComparison.Ordinal) && !email.Any(char.IsWhiteSpace);
 
     public string RenderHero(HeroRenderModel model)
     {
@@ -257,7 +376,9 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         return sb.ToString();
     }
 
-    public string RenderNavigation(ResolvedNavigation nav, string? id = null)
+    public string RenderNavigation(ResolvedNavigation nav, string? id = null) => RenderNavigation(nav, id, "Primary");
+
+    private static string RenderNavigation(ResolvedNavigation nav, string? id, string label)
     {
         ArgumentNullException.ThrowIfNull(nav);
         StringBuilder sb = new();
@@ -268,11 +389,12 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append(" class=\"umbfy-nav umbfy-nav--").Append(E(nav.DisplayVariant))
-            .Append("\" aria-label=\"Primary\">");
+            .Append("\" aria-label=\"").Append(E(label)).Append("\">");
         sb.Append("<ul class=\"umbfy-nav__list\">");
+        int counter = 0;
         foreach (ResolvedNavigationItem item in nav.Items.Where(i => i.CanRender))
         {
-            AppendNavItem(sb, item);
+            AppendNavItem(sb, item, id ?? "umbfy-nav", ref counter, topLevel: true);
         }
 
         sb.Append("</ul></nav>");
@@ -457,31 +579,80 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     public string RenderMobileNavScriptTag() =>
         "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-mobile-nav.js\"></script>";
 
-    private static void AppendNavItem(StringBuilder sb, ResolvedNavigationItem item)
+    /// <summary>
+    /// A menu entry. Entries with a dropdown get a disclosure button (aria-expanded) so the dropdown works
+    /// with keyboards and touch screens, not only on hover; an entry without its own link is the button.
+    /// </summary>
+    private static void AppendNavItem(StringBuilder sb, ResolvedNavigationItem item, string idPrefix, ref int counter, bool topLevel)
     {
+        ResolvedNavigationItem[] children = item.Children.Where(c => c.CanRender).ToArray();
         string active = item.IsActive ? " umbfy-nav__item--active" : string.Empty;
         string ancestor = item.IsAncestorActive ? " umbfy-nav__item--ancestor" : string.Empty;
-        sb.Append("<li class=\"umbfy-nav__item").Append(active).Append(ancestor).Append("\">");
-        sb.Append("<a class=\"umbfy-nav__link\" href=\"").Append(E(item.Link.Href)).Append('"');
-        AppendTargetRel(sb, item.Link);
-        if (item.IsActive)
+        string parent = children.Length > 0 ? " umbfy-nav__item--has-children" : string.Empty;
+        string mega = item.Mega && topLevel && children.Length > 0 ? " umbfy-nav__item--mega" : string.Empty;
+        sb.Append("<li class=\"umbfy-nav__item").Append(active).Append(ancestor).Append(parent).Append(mega).Append("\">");
+
+        string? submenuId = children.Length > 0 ? idPrefix + "-sub-" + (++counter).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+        if (item.HasLink)
         {
-            sb.Append(" aria-current=\"page\"");
+            sb.Append("<a class=\"umbfy-nav__link\" href=\"").Append(E(item.Link.Href)).Append('"');
+            AppendTargetRel(sb, item.Link);
+            if (item.IsActive)
+            {
+                sb.Append(" aria-current=\"page\"");
+            }
+
+            sb.Append('>');
+            AppendNavLabel(sb, item, withDetails: !topLevel);
+            sb.Append("</a>");
+            if (submenuId is not null)
+            {
+                sb.Append("<button type=\"button\" class=\"umbfy-nav__toggle\" aria-expanded=\"false\" aria-controls=\"").Append(submenuId)
+                    .Append("\" data-umbfy-submenu-toggle><span class=\"umbfy-visually-hidden\">").Append(E(item.Label))
+                    .Append(" submenu</span><span class=\"umbfy-nav__chevron\" aria-hidden=\"true\"></span></button>");
+            }
+        }
+        else if (submenuId is not null)
+        {
+            sb.Append("<button type=\"button\" class=\"umbfy-nav__link umbfy-nav__toggle umbfy-nav__toggle--label\" aria-expanded=\"false\" aria-controls=\"")
+                .Append(submenuId).Append("\" data-umbfy-submenu-toggle>").Append(E(item.Label))
+                .Append("<span class=\"umbfy-nav__chevron\" aria-hidden=\"true\"></span></button>");
         }
 
-        sb.Append('>').Append(E(item.Label)).Append("</a>");
-        if (item.Children.Count > 0)
+        if (submenuId is not null)
         {
-            sb.Append("<ul class=\"umbfy-nav__children\">");
-            foreach (ResolvedNavigationItem child in item.Children.Where(c => c.CanRender))
+            sb.Append("<ul id=\"").Append(submenuId).Append("\" class=\"umbfy-nav__children\">");
+            foreach (ResolvedNavigationItem child in children)
             {
-                AppendNavItem(sb, child);
+                AppendNavItem(sb, child, idPrefix, ref counter, topLevel: false);
             }
 
             sb.Append("</ul>");
         }
 
         sb.Append("</li>");
+    }
+
+    private static void AppendNavLabel(StringBuilder sb, ResolvedNavigationItem item, bool withDetails)
+    {
+        if (!withDetails || (item.Icon is null && item.Description is null))
+        {
+            sb.Append(E(item.Label));
+            return;
+        }
+
+        if (item.Icon is { } icon)
+        {
+            sb.Append("<span class=\"umbfy-nav__icon\" data-icon=\"").Append(E(icon)).Append("\" aria-hidden=\"true\"></span>");
+        }
+
+        sb.Append("<span class=\"umbfy-nav__text\"><span class=\"umbfy-nav__title\">").Append(E(item.Label)).Append("</span>");
+        if (item.Description is { } description)
+        {
+            sb.Append("<span class=\"umbfy-nav__description\">").Append(E(description)).Append("</span>");
+        }
+
+        sb.Append("</span>");
     }
 
     private static void AppendTargetRel(StringBuilder sb, Links.UmbfyLink link)

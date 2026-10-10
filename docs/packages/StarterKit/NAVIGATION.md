@@ -21,8 +21,8 @@ Internal, external, and nested items via existing `UmbfyLink` contracts. Prefer 
 | Variant | Status |
 | --- | --- |
 | Horizontal | Implemented |
-| Dropdown / nested | Implemented (nested lists) |
-| Mega-menu-ready | Contract ready; full composition deferred |
+| Dropdown / nested | Implemented: disclosure buttons (`aria-expanded`), keyboard, touch and hover |
+| Mega menu | Implemented (Menu nodes, 0.14.0, see [MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md)) |
 | Vertical | Implemented (footer / mobile) |
 | Mobile drawer | Implemented (see [MOBILE-NAVIGATION.md](./MOBILE-NAVIGATION.md)) |
 
@@ -39,4 +39,4 @@ Culture-aware published URLs and names via Umbraco published content APIs when w
 
 ## Accessibility
 
-Semantic lists, current-page indication, keyboard navigation. Mega-menu visual composition remains deferred.
+Semantic lists, current-page indication (`aria-current`), disclosure buttons for dropdowns, Escape to close, focus return. See [MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md) § 5.

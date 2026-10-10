@@ -12,6 +12,7 @@ Vanilla JavaScript drawer for Header primary navigation. No SPA framework.
 - Open / close toggle
 - Nested navigation retained in drawer
 - Escape key closes
+- Dropdowns become an accordion (the branch of the current page starts open); focus stays inside the open drawer
 - Focus returns to toggle on close
 - Scroll-lock while open (where appropriate)
 - ARIA expanded / controls on toggle

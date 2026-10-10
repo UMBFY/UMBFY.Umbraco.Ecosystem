@@ -196,7 +196,8 @@ public static class UmbfyHtmlHelperExtensions
     public static async Task<IHtmlContent> UmbfyBreadcrumbsAsync(this IHtmlHelper html)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
-        if (site.Breadcrumbs.Items.Count == 0)
+        // A transparent header overlays the opening Hero; a breadcrumb bar would sit underneath it.
+        if (site.Breadcrumbs.Items.Count == 0 || site.Header.Configuration.Transparent)
         {
             return HtmlString.Empty;
         }

@@ -12,7 +12,8 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 /// <item>"Website Settings" stays after the websites in the tree;</item>
 /// <item>there is only one Website Settings root and one Global Defaults;</item>
 /// <item>settings that websites use cannot be deleted or unpublished by accident;</item>
-/// <item>the primary domain is checked before it is saved.</item>
+/// <item>the primary domain is checked before it is saved;</item>
+/// <item>menus, headers and footers are picked from the same website's settings or Global Defaults.</item>
 /// </list>
 /// </summary>
 public sealed class WebsiteSettingsNotificationHandler :
@@ -42,6 +43,12 @@ public sealed class WebsiteSettingsNotificationHandler :
                 !string.IsNullOrWhiteSpace(primary) && UmbfySiteDomains.NormalizeOrigin(primary) is null)
             {
                 notification.CancelOperation(Error($"\"{primary}\" is not a valid primary domain. Use a domain such as https://www.example.com (no path)."));
+                return;
+            }
+
+            if (_provisioner.PickScopeProblem(content) is { } scope)
+            {
+                notification.CancelOperation(Error(scope));
                 return;
             }
 
