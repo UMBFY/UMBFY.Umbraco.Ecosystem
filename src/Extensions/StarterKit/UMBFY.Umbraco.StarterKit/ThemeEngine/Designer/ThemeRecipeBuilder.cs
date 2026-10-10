@@ -50,27 +50,40 @@ public static class ThemeRecipeBuilder
         ThemeFont body = r.Fonts.Body.Resolve();
 
         BorderRadiusScale radii = Radii(r.Shape.Corners);
+        SpacingScale spacing = Spacing(r.Layout.Density, r.Spacing?.Unit);
+        ShadowScale shadows = Shadows(r.Shape.Shadows, palette.Text);
+        Dictionary<string, string> extensions = new(StringComparer.Ordinal)
+        {
+            [ButtonRadiusToken] = r.Shape.Buttons switch
+            {
+                "square" => "0",
+                "pill" => "9999px",
+                _ => r.Shape.Corners == "sharp" ? "0.375rem" : radii.Medium,
+            },
+            [ButtonTextTransformToken] = r.Shape.ButtonCase == "uppercase" ? "uppercase" : "none",
+            [HeadingTextTransformToken] = r.Type.UppercaseHeadings ? "uppercase" : "none",
+        };
+
+        // Semantic tokens (SK-08.4.1) are only emitted for choices the editor made, so a schema 1 recipe
+        // compiles to exactly the same CSS as before.
+        foreach ((string id, string value) in SemanticValues(r, spacing, shadows, palette.Text))
+        {
+            extensions[id] = value;
+        }
+
         DesignTokens tokens = DesignTokens.CreateNeutralDefaults() with
         {
             Colors = light,
             DarkColors = dark,
             Typography = Typography(r.Type, heading, body),
-            Spacing = Spacing(r.Layout.Density),
-            Containers = Containers(r.Layout.Width),
+            Spacing = spacing,
+            Containers = Containers(r.Layout.Width, r.Spacing?.Gutter),
             Radii = radii,
-            Shadows = Shadows(r.Shape.Shadows, palette.Text),
+            Shadows = shadows,
+            Motion = Motion(r.Motion),
             FocusRingColor = palette.Link,
-            Extensions = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [ButtonRadiusToken] = r.Shape.Buttons switch
-                {
-                    "square" => "0",
-                    "pill" => "9999px",
-                    _ => r.Shape.Corners == "sharp" ? "0.375rem" : radii.Medium,
-                },
-                [ButtonTextTransformToken] = r.Shape.ButtonCase == "uppercase" ? "uppercase" : "none",
-                [HeadingTextTransformToken] = r.Type.UppercaseHeadings ? "uppercase" : "none",
-            },
+            Extensions = extensions,
+            ResponsiveOverrides = ResponsiveOverrides(r.Spacing?.Gutter),
         };
 
         ThemeConfiguration neutral = ThemeConfiguration.CreateNeutral();
@@ -308,6 +321,8 @@ public static class ThemeRecipeBuilder
     internal static BorderRadiusScale Radii(string corners) => corners switch
     {
         "sharp" => new("0", "0", "0", "2px", "4px", "9999px"),
+        "subtle" => new("0", "0.125rem", "0.25rem", "0.375rem", "0.5rem", "9999px"),
+        "pill" => new("0", "0.75rem", "1.25rem", "2rem", "2.5rem", "9999px"),
         "rounded" => new("0", "0.5rem", "0.75rem", "1rem", "1.5rem", "9999px"),
         "extra" => new("0", "0.75rem", "1.25rem", "1.75rem", "2.5rem", "9999px"),
         _ => new("0", "0.25rem", "0.5rem", "0.75rem", "1rem", "9999px"),
@@ -330,19 +345,278 @@ public static class ThemeRecipeBuilder
             "0px 20px 44px " + ColorMath.WithAlpha(text, 0.18)),
     };
 
-    private static SpacingScale Spacing(string density)
+    /// <summary>
+    /// Density scales the large steps (8 and up: sections); the spacing unit scales the small ones
+    /// (inside components). Both at their defaults give the canonical scale.
+    /// </summary>
+    internal static SpacingScale Spacing(string density, string? unit = null)
     {
         double f = density switch { "compact" => 0.8, "airy" => 1.25, _ => 1 };
-        string S(int step) => step < 8 ? SpacingScale.CanonicalRemMap[step] : Num(step * 0.25 * f) + "rem";
+        double u = unit switch { "compact" => 0.875, "roomy" => 1.125, _ => 1 };
+        string S(int step) => step switch
+        {
+            0 => "0",
+            < 8 => u == 1 ? SpacingScale.CanonicalRemMap[step] : Num(step * 0.25 * u) + "rem",
+            _ => Num(step * 0.25 * f) + "rem",
+        };
         return new SpacingScale(S(1), S(2), S(3), S(4), S(6), S(8), S(0), S(10), S(12), S(16), S(20), S(24), S(32));
     }
 
-    private static ContainerSettings Containers(string width) => width switch
+    /// <summary>Page gutters by breakpoint: (phones, desktop, wide desktop).</summary>
+    private static (string Base, string Desktop, string Wide) Gutters(string? gutter) => gutter switch
     {
-        "narrow" => new("36rem", "56rem", "68rem", "56rem", "76rem", "100%", "1rem"),
-        "wide" => new("44rem", "72rem", "90rem", "72rem", "100rem", "100%", "1.25rem"),
-        _ => ContainerSettings.NeutralDefaults,
+        "tight" => ("0.75rem", "1rem", "1.25rem"),
+        "roomy" => ("1.5rem", "2.5rem", "3.5rem"),
+        _ => ("1rem", "1.5rem", "2rem"),
     };
+
+    private static ContainerSettings Containers(string width, string? gutter)
+    {
+        ContainerSettings containers = width switch
+        {
+            "narrow" => new("36rem", "56rem", "68rem", "56rem", "76rem", "100%", "1rem"),
+            "wide" => new("44rem", "72rem", "90rem", "72rem", "100rem", "100%", "1.25rem"),
+            // Fluid: content spans the window, kept off the edges by the page gutter.
+            "fluid" => new("48rem", "100%", "100%", "100%", "100%", "100%", "1rem"),
+            _ => ContainerSettings.NeutralDefaults,
+        };
+
+        return gutter is null ? containers : containers with { HorizontalPadding = Gutters(gutter).Base };
+    }
+
+    /// <summary>The default responsive overrides, with the gutter scaled when the recipe chooses one.</summary>
+    private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ResponsiveOverrides(string? gutter)
+    {
+        if (gutter is null)
+        {
+            return null; // DesignTokens supplies its defaults.
+        }
+
+        (_, string desktop, string wide) = Gutters(gutter);
+        return new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
+        {
+            [DesignTokenIds.BreakpointDesktop] = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [DesignTokenIds.ContainerGutter] = desktop,
+                [DesignTokenIds.LayoutGridGap] = "2rem",
+            },
+            [DesignTokenIds.BreakpointWideDesktop] = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [DesignTokenIds.ContainerGutter] = wide,
+            },
+        };
+    }
+
+    // ------------------------------------------------------------------ motion
+
+    private static readonly IReadOnlyDictionary<string, string> Easings = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["standard"] = "ease",
+        ["smooth"] = "cubic-bezier(0.4, 0, 0.2, 1)",
+        ["snappy"] = "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        ["gentle"] = "cubic-bezier(0.25, 0.1, 0.25, 1)",
+    };
+
+    private static (string Fast, string Normal, string Slow) Durations(string speed) => speed switch
+    {
+        "instant" => ("0ms", "0ms", "0ms"),
+        "fast" => ("100ms", "180ms", "280ms"),
+        "slow" => ("220ms", "380ms", "600ms"),
+        _ => ("150ms", "250ms", "400ms"),
+    };
+
+    private static MotionSettings? Motion(RecipeMotion? motion)
+    {
+        if (motion?.Speed is null && motion?.Easing is null)
+        {
+            return null; // DesignTokens supplies its defaults.
+        }
+
+        MotionSettings motionSettings = MotionSettings.NeutralDefaults;
+        if (motion.Speed is { } speed)
+        {
+            (string fast, string normal, string slow) = Durations(speed);
+            motionSettings = motionSettings with { DurationFast = fast, DurationNormal = normal, DurationSlow = slow };
+        }
+
+        if (motion.Easing is { } easing)
+        {
+            motionSettings = motionSettings with { EasingStandard = Easings[easing] };
+        }
+
+        return motionSettings;
+    }
+
+    // ------------------------------------------------------------------ semantic tokens
+
+    private static string ElementRadius(string choice, bool fullPill = false) => choice switch
+    {
+        "sharp" => "0",
+        "subtle" => "0.25rem",
+        "soft" => "0.5rem",
+        "rounded" => "1rem",
+        "extra" => "1.75rem",
+        "pill" => fullPill ? "9999px" : "2rem",
+        "leaf" => "1.5rem 0",
+        _ => "0.5rem",
+    };
+
+    private static string ShadowPreset(string preset, ShadowScale scale, string text) => preset switch
+    {
+        "none" => "none",
+        "subtle" => scale.Small,
+        "soft" => scale.Medium,
+        "elevated" => scale.Large,
+        "floating" => scale.Elevated,
+        _ => "0px 24px 48px " + ColorMath.WithAlpha(text, 0.3), // strong
+    };
+
+    private static string NextShadow(string preset) => preset switch
+    {
+        "none" => "none",
+        "subtle" => "soft",
+        "soft" => "elevated",
+        "elevated" => "floating",
+        _ => "strong",
+    };
+
+    /// <summary>
+    /// The semantic token values for the choices a recipe makes (none for a schema 1 recipe). Every value
+    /// is checked against <see cref="SemanticTokens"/>, so an invalid mapping fails tests, not websites.
+    /// </summary>
+    internal static IEnumerable<(string Id, string Value)> SemanticValues(ThemeRecipe r, SpacingScale space, ShadowScale shadows, string text)
+    {
+        List<(string, string)> values = [];
+        void Add(string id, string value)
+        {
+            if (!SemanticTokens.IsValid(id, value))
+            {
+                throw new InvalidOperationException($"Theme Designer produced an invalid value '{value}' for {id}.");
+            }
+
+            values.Add((id, value));
+        }
+
+        if (r.Spacing is { } sp)
+        {
+            if (sp.Section is { } section)
+            {
+                Add(SemanticTokens.SectionSpace, space.ResolveStep(section switch { "compact" => 12, "spacious" => 20, "extra" => 24, _ => 16 }));
+            }
+
+            if (sp.Mobile is { } mobile)
+            {
+                Add(SemanticTokens.SectionMobileFactor, mobile switch { "same" => "1", "compact" => "0.55", _ => "0.7" });
+            }
+
+            if (sp.CardPadding is { } padding)
+            {
+                (int normal, int large) = padding switch { "compact" => (4, 6), "spacious" => (8, 10), _ => (6, 8) };
+                Add(SemanticTokens.CardPadding, space.ResolveStep(normal));
+                Add(SemanticTokens.CardPaddingLarge, space.ResolveStep(large));
+            }
+
+            if (sp.Gap is { } gap)
+            {
+                (int cardGap, int columns) = gap switch { "tight" => (4, 6), "loose" => (8, 12), _ => (6, 8) };
+                Add(SemanticTokens.CardGap, space.ResolveStep(cardGap));
+                Add(SemanticTokens.ColumnsGap, space.ResolveStep(columns));
+            }
+
+            if (sp.Rhythm is { } rhythm)
+            {
+                Add(SemanticTokens.StackGap, space.ResolveStep(rhythm switch { "tight" => 6, "relaxed" => 12, _ => 8 }));
+            }
+        }
+
+        RecipeShape shape = r.Shape;
+        if (shape.Cards is { } cards)
+        {
+            Add(SemanticTokens.CardRadius, ElementRadius(cards));
+        }
+
+        if (shape.Images is { } images)
+        {
+            Add(SemanticTokens.ImageRadius, ElementRadius(images));
+        }
+
+        if (shape.Inputs is { } inputs)
+        {
+            Add(SemanticTokens.InputRadius, ElementRadius(inputs, fullPill: true));
+        }
+
+        if (shape.Dropdowns is { } dropdowns)
+        {
+            Add(SemanticTokens.DropdownRadius, ElementRadius(dropdowns));
+        }
+
+        if (shape.BorderWidth is { } border)
+        {
+            Add(SemanticTokens.BorderWidth, border switch { "none" => "0", "medium" => "2px", "thick" => "3px", _ => "1px" });
+        }
+
+        if (shape.CardShadow is { } cardShadow)
+        {
+            Add(SemanticTokens.CardShadow, ShadowPreset(cardShadow, shadows, text));
+            Add(SemanticTokens.CardShadowHover, ShadowPreset(NextShadow(cardShadow), shadows, text));
+        }
+
+        if (shape.DropdownShadow is { } dropdownShadow)
+        {
+            Add(SemanticTokens.DropdownShadow, ShadowPreset(dropdownShadow, shadows, text));
+        }
+
+        if (shape.HeaderShadow is { } headerShadow)
+        {
+            Add(SemanticTokens.HeaderShadow, ShadowPreset(headerShadow, shadows, text));
+        }
+
+        RecipeType type = r.Type;
+        if (type.HeadingLineHeight is { } headingLineHeight)
+        {
+            Add(SemanticTokens.HeadingLineHeight, headingLineHeight switch { "tight" => "1.1", "relaxed" => "1.35", _ => "1.2" });
+        }
+
+        if (type.HeadingTracking is { } headingTracking)
+        {
+            Add(SemanticTokens.HeadingLetterSpacing, headingTracking switch { "tight" => "-0.02em", "wide" => "0.02em", _ => "normal" });
+        }
+
+        if (type.BodyTracking is { } bodyTracking)
+        {
+            Add(SemanticTokens.BodyLetterSpacing, bodyTracking == "wide" ? "0.01em" : "normal");
+        }
+
+        if (type.ParagraphSpacing is { } paragraphs)
+        {
+            int step = paragraphs switch { "compact" => 3, "relaxed" => 6, _ => 4 };
+            Add(SemanticTokens.ParagraphSpace, space.ResolveStep(step));
+            Add(SemanticTokens.HeadingSpace, space.ResolveStep(step));
+        }
+
+        if (r.Motion is { } motion)
+        {
+            if (motion.Speed is { } speed)
+            {
+                (string fast, string normal, string slow) = Durations(speed);
+                Add(SemanticTokens.MotionHover, normal);
+                Add(SemanticTokens.MotionMenu, fast);
+                Add(SemanticTokens.MotionReveal, slow);
+            }
+
+            if (motion.Easing is { } easing)
+            {
+                Add(SemanticTokens.MotionEasing, Easings[easing]);
+            }
+
+            if (motion.HoverLift is { } lift)
+            {
+                Add(SemanticTokens.HoverLift, lift switch { "none" => "0", "subtle" => "-1px", "strong" => "-4px", _ => "-2px" });
+            }
+        }
+
+        return values;
+    }
 
     // ------------------------------------------------------------------ extra CSS
 
@@ -385,6 +659,11 @@ public static class ThemeRecipeBuilder
     /// <summary>Advanced overrides: the value must match the kind of token (colour, length, shadow or font).</summary>
     public static bool IsValidOverride(string tokenId, string value)
     {
+        if (SemanticTokens.IsSemantic(tokenId))
+        {
+            return SemanticTokens.IsValid(tokenId, value);
+        }
+
         if (!DesignTokenIds.All.Contains(tokenId, StringComparer.Ordinal) || CssValueValidation.ContainsUnsafeCss(value))
         {
             return false;

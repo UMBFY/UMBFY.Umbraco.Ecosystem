@@ -157,13 +157,15 @@ public sealed class ThemeNotificationHandler :
     private static bool SameSet(List<string>? a, List<string>? b) =>
         new HashSet<string>(a ?? [], StringComparer.Ordinal).SetEquals(b ?? []);
 
-    private static string Panel(ThemeRecipe recipe, string panel) => panel switch
+    internal static string Panel(ThemeRecipe recipe, string panel) => panel switch
     {
         "colors" => JsonSerializer.Serialize(new { recipe.Colors, recipe.DarkMode }, ThemeRecipe.Json),
         "fonts" => JsonSerializer.Serialize(recipe.Fonts, ThemeRecipe.Json),
         "type" => JsonSerializer.Serialize(recipe.Type, ThemeRecipe.Json),
         "shape" => JsonSerializer.Serialize(recipe.Shape, ThemeRecipe.Json),
-        "layout" => JsonSerializer.Serialize(recipe.Layout, ThemeRecipe.Json),
+        // Spacing refines layout: a "layout" lock (possibly set before spacing existed) covers both.
+        "layout" => JsonSerializer.Serialize(new { recipe.Layout, recipe.Spacing }, ThemeRecipe.Json),
+        "motion" => JsonSerializer.Serialize(recipe.Motion, ThemeRecipe.Json),
         "advanced" => JsonSerializer.Serialize(recipe.Overrides, ThemeRecipe.Json),
         _ => string.Empty,
     };
@@ -174,7 +176,8 @@ public sealed class ThemeNotificationHandler :
         "fonts" => "Fonts",
         "type" => "Text sizes",
         "shape" => "Shapes & buttons",
-        "layout" => "Layout",
+        "layout" => "Layout & spacing",
+        "motion" => "Motion",
         _ => "Advanced",
     };
 }

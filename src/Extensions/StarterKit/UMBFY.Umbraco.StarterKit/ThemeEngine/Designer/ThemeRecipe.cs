@@ -12,7 +12,11 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 /// </summary>
 public sealed class ThemeRecipe
 {
-    public const int CurrentSchemaVersion = 1;
+    /// <summary>
+    /// 2 (SK-08.4.1) adds spacing, motion and per-element shape/type choices. Every new value is optional:
+    /// <c>null</c> means "inherit", so a version 1 recipe builds exactly the same theme.
+    /// </summary>
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
 
@@ -29,13 +33,23 @@ public sealed class ThemeRecipe
 
     public RecipeLayout Layout { get; init; } = new();
 
+    /// <summary>Spacing beyond the overall density (schema 2). Null values inherit.</summary>
+    public RecipeSpacing? Spacing { get; init; }
+
+    /// <summary>Transition speed and feel (schema 2). Null values inherit.</summary>
+    public RecipeMotion? Motion { get; init; }
+
     /// <summary><c>off</c> (always light) or <c>auto</c> (follow the visitor's device).</summary>
     public string DarkMode { get; init; } = "off";
 
     /// <summary>Advanced: individual token values (token id → value), validated like any theme token.</summary>
     public Dictionary<string, string>? Overrides { get; init; }
 
-    /// <summary>Panels only administrators may change: <c>colors</c>, <c>fonts</c>, <c>type</c>, <c>shape</c>, <c>layout</c>, <c>advanced</c>.</summary>
+    /// <summary>
+    /// Panels only administrators may change: <c>colors</c>, <c>fonts</c>, <c>type</c>, <c>shape</c>,
+    /// <c>layout</c> (which also covers <see cref="Spacing"/>, so a lock set before schema 2 still holds),
+    /// <c>motion</c> and <c>advanced</c>.
+    /// </summary>
     public List<string>? Locks { get; init; }
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -43,7 +57,7 @@ public sealed class ThemeRecipe
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public static IReadOnlyList<string> LockablePanels { get; } = ["colors", "fonts", "type", "shape", "layout", "advanced"];
+    public static IReadOnlyList<string> LockablePanels { get; } = ["colors", "fonts", "type", "shape", "layout", "motion", "advanced"];
 
     /// <summary>Parses stored JSON; returns null for empty or unreadable values (the site then uses its fallback theme).</summary>
     public static ThemeRecipe? Parse(string? json)
@@ -75,10 +89,12 @@ public sealed class ThemeRecipe
         Type = (Type ?? new RecipeType()).Normalize(),
         Shape = (Shape ?? new RecipeShape()).Normalize(),
         Layout = (Layout ?? new RecipeLayout()).Normalize(),
+        Spacing = Spacing?.Normalize() is { IsEmpty: false } spacing ? spacing : null,
+        Motion = Motion?.Normalize() is { IsEmpty: false } motion ? motion : null,
         DarkMode = DarkMode == "auto" ? "auto" : "off",
         Overrides = Overrides?
-            .Where(o => DesignTokenIds.All.Contains(o.Key, StringComparer.Ordinal) && !string.IsNullOrWhiteSpace(o.Value)
-                        && !CssValueValidation.ContainsUnsafeCss(o.Value))
+            .Where(o => (DesignTokenIds.All.Contains(o.Key, StringComparer.Ordinal) || SemanticTokens.IsSemantic(o.Key))
+                        && !string.IsNullOrWhiteSpace(o.Value) && !CssValueValidation.ContainsUnsafeCss(o.Value))
             .Take(100)
             .ToDictionary(o => o.Key, o => o.Value.Trim(), StringComparer.Ordinal) is { Count: > 0 } overrides
             ? overrides
@@ -90,6 +106,10 @@ public sealed class ThemeRecipe
 
     internal static string OneOf(string? value, string fallback, params string[] allowed) =>
         value is not null && allowed.Contains(value, StringComparer.Ordinal) ? value : fallback;
+
+    /// <summary>An optional choice: one of <paramref name="allowed"/>, otherwise null (inherit).</summary>
+    internal static string? Optional(string? value, params string[] allowed) =>
+        value is not null && allowed.Contains(value, StringComparer.Ordinal) ? value : null;
 }
 
 public sealed class RecipeColors
@@ -213,6 +233,18 @@ public sealed class RecipeType
     /// <summary>Line spacing of body text: <c>tight</c>, <c>normal</c> or <c>relaxed</c>.</summary>
     public string LineHeight { get; init; } = "normal";
 
+    /// <summary>Line spacing of headings: <c>tight</c>, <c>normal</c> or <c>relaxed</c> (null inherits).</summary>
+    public string? HeadingLineHeight { get; init; }
+
+    /// <summary>Letter spacing of headings: <c>tight</c>, <c>normal</c> or <c>wide</c> (null inherits).</summary>
+    public string? HeadingTracking { get; init; }
+
+    /// <summary>Letter spacing of body text: <c>normal</c> or <c>wide</c> (null inherits).</summary>
+    public string? BodyTracking { get; init; }
+
+    /// <summary>Space between paragraphs and below headings: <c>compact</c>, <c>normal</c> or <c>relaxed</c> (null inherits).</summary>
+    public string? ParagraphSpacing { get; init; }
+
     public RecipeType Normalize() => new()
     {
         BaseSize = Math.Clamp(BaseSize, 15, 20),
@@ -220,12 +252,19 @@ public sealed class RecipeType
         HeadingWeight = Math.Clamp(HeadingWeight / 100 * 100, 400, 900),
         UppercaseHeadings = UppercaseHeadings,
         LineHeight = ThemeRecipe.OneOf(LineHeight, "normal", "tight", "normal", "relaxed"),
+        HeadingLineHeight = ThemeRecipe.Optional(HeadingLineHeight, "tight", "normal", "relaxed"),
+        HeadingTracking = ThemeRecipe.Optional(HeadingTracking, "tight", "normal", "wide"),
+        BodyTracking = ThemeRecipe.Optional(BodyTracking, "normal", "wide"),
+        ParagraphSpacing = ThemeRecipe.Optional(ParagraphSpacing, "compact", "normal", "relaxed"),
     };
 }
 
 public sealed class RecipeShape
 {
-    /// <summary>Cards, images and panels: <c>sharp</c>, <c>soft</c>, <c>rounded</c> or <c>extra</c>.</summary>
+    /// <summary>
+    /// Overall corner style (cards, images, panels, fields): <c>sharp</c>, <c>subtle</c>, <c>soft</c>,
+    /// <c>rounded</c>, <c>extra</c> or <c>pill</c>.
+    /// </summary>
     public string Corners { get; init; } = "soft";
 
     /// <summary>Buttons: <c>square</c>, <c>rounded</c> or <c>pill</c>.</summary>
@@ -237,26 +276,126 @@ public sealed class RecipeShape
     /// <summary>Depth: <c>none</c>, <c>subtle</c> or <c>strong</c>.</summary>
     public string Shadows { get; init; } = "subtle";
 
+    /// <summary>Card corners, overriding <see cref="Corners"/> (null inherits). Adds <c>leaf</c>: two opposite rounded corners.</summary>
+    public string? Cards { get; init; }
+
+    /// <summary>Image and video corners (null inherits), same choices as <see cref="Cards"/>.</summary>
+    public string? Images { get; init; }
+
+    /// <summary>Form field corners: <c>sharp</c>, <c>subtle</c>, <c>soft</c>, <c>rounded</c> or <c>pill</c> (null inherits).</summary>
+    public string? Inputs { get; init; }
+
+    /// <summary>Dropdown and mega menu corners: <c>sharp</c>, <c>subtle</c>, <c>soft</c>, <c>rounded</c> or <c>extra</c> (null inherits).</summary>
+    public string? Dropdowns { get; init; }
+
+    /// <summary>Line weight of borders: <c>none</c>, <c>thin</c>, <c>medium</c> or <c>thick</c> (null inherits: thin).</summary>
+    public string? BorderWidth { get; init; }
+
+    /// <summary>Card depth: <c>none</c>, <c>subtle</c>, <c>soft</c>, <c>elevated</c>, <c>floating</c> or <c>strong</c> (null inherits).</summary>
+    public string? CardShadow { get; init; }
+
+    /// <summary>Dropdown depth, same choices as <see cref="CardShadow"/> (null inherits).</summary>
+    public string? DropdownShadow { get; init; }
+
+    /// <summary>Header depth, same choices as <see cref="CardShadow"/> (null inherits: none).</summary>
+    public string? HeaderShadow { get; init; }
+
+    internal static readonly string[] ElementCorners = ["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"];
+    internal static readonly string[] ShadowPresets = ["none", "subtle", "soft", "elevated", "floating", "strong"];
+
     public RecipeShape Normalize() => new()
     {
-        Corners = ThemeRecipe.OneOf(Corners, "soft", "sharp", "soft", "rounded", "extra"),
+        Corners = ThemeRecipe.OneOf(Corners, "soft", "sharp", "subtle", "soft", "rounded", "extra", "pill"),
         Buttons = ThemeRecipe.OneOf(Buttons, "rounded", "square", "rounded", "pill"),
         ButtonCase = ThemeRecipe.OneOf(ButtonCase, "normal", "normal", "uppercase"),
         Shadows = ThemeRecipe.OneOf(Shadows, "subtle", "none", "subtle", "strong"),
+        Cards = ThemeRecipe.Optional(Cards, ElementCorners),
+        Images = ThemeRecipe.Optional(Images, ElementCorners),
+        Inputs = ThemeRecipe.Optional(Inputs, "sharp", "subtle", "soft", "rounded", "pill"),
+        Dropdowns = ThemeRecipe.Optional(Dropdowns, "sharp", "subtle", "soft", "rounded", "extra"),
+        BorderWidth = ThemeRecipe.Optional(BorderWidth, "none", "thin", "medium", "thick"),
+        CardShadow = ThemeRecipe.Optional(CardShadow, ShadowPresets),
+        DropdownShadow = ThemeRecipe.Optional(DropdownShadow, ShadowPresets),
+        HeaderShadow = ThemeRecipe.Optional(HeaderShadow, ShadowPresets),
     };
 }
 
 public sealed class RecipeLayout
 {
-    /// <summary>Content width: <c>narrow</c>, <c>standard</c> or <c>wide</c>.</summary>
+    /// <summary>Content width: <c>narrow</c>, <c>standard</c>, <c>wide</c> or <c>fluid</c> (full width with page gutters).</summary>
     public string Width { get; init; } = "standard";
 
-    /// <summary>Whitespace: <c>compact</c>, <c>balanced</c> or <c>airy</c>.</summary>
+    /// <summary>Whitespace between sections: <c>compact</c>, <c>balanced</c> or <c>airy</c>.</summary>
     public string Density { get; init; } = "balanced";
 
     public RecipeLayout Normalize() => new()
     {
-        Width = ThemeRecipe.OneOf(Width, "standard", "narrow", "standard", "wide"),
+        Width = ThemeRecipe.OneOf(Width, "standard", "narrow", "standard", "wide", "fluid"),
         Density = ThemeRecipe.OneOf(Density, "balanced", "compact", "balanced", "airy"),
+    };
+}
+
+/// <summary>
+/// Spacing choices (schema 2). <see cref="RecipeLayout.Density"/> scales the large steps (sections);
+/// <see cref="Unit"/> scales the small ones (inside components). Null values inherit.
+/// </summary>
+public sealed class RecipeSpacing
+{
+    /// <summary>Spacing inside components: <c>compact</c> (×0.875), <c>standard</c> or <c>roomy</c> (×1.125).</summary>
+    public string? Unit { get; init; }
+
+    /// <summary>Default section padding: <c>compact</c>, <c>comfortable</c>, <c>spacious</c> or <c>extra</c>.</summary>
+    public string? Section { get; init; }
+
+    /// <summary>Section padding on phones: <c>same</c> as desktop, <c>reduced</c> (70 %) or <c>compact</c> (55 %).</summary>
+    public string? Mobile { get; init; }
+
+    /// <summary>Space at the page edges: <c>tight</c>, <c>standard</c> or <c>roomy</c>.</summary>
+    public string? Gutter { get; init; }
+
+    /// <summary>Inner padding of cards: <c>compact</c>, <c>comfortable</c> or <c>spacious</c>.</summary>
+    public string? CardPadding { get; init; }
+
+    /// <summary>Gap between cards and columns: <c>tight</c>, <c>standard</c> or <c>loose</c>.</summary>
+    public string? Gap { get; init; }
+
+    /// <summary>Space between stacked blocks: <c>tight</c>, <c>normal</c> or <c>relaxed</c>.</summary>
+    public string? Rhythm { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => Unit is null && Section is null && Mobile is null && Gutter is null && CardPadding is null && Gap is null && Rhythm is null;
+
+    public RecipeSpacing Normalize() => new()
+    {
+        Unit = ThemeRecipe.Optional(Unit, "compact", "standard", "roomy"),
+        Section = ThemeRecipe.Optional(Section, "compact", "comfortable", "spacious", "extra"),
+        Mobile = ThemeRecipe.Optional(Mobile, "same", "reduced", "compact"),
+        Gutter = ThemeRecipe.Optional(Gutter, "tight", "standard", "roomy"),
+        CardPadding = ThemeRecipe.Optional(CardPadding, "compact", "comfortable", "spacious"),
+        Gap = ThemeRecipe.Optional(Gap, "tight", "standard", "loose"),
+        Rhythm = ThemeRecipe.Optional(Rhythm, "tight", "normal", "relaxed"),
+    };
+}
+
+/// <summary>Motion choices (schema 2). Visitors who prefer reduced motion always get none. Null values inherit.</summary>
+public sealed class RecipeMotion
+{
+    /// <summary>Transition speed: <c>instant</c>, <c>fast</c>, <c>normal</c> or <c>slow</c>.</summary>
+    public string? Speed { get; init; }
+
+    /// <summary>Feel: <c>standard</c>, <c>smooth</c>, <c>snappy</c> or <c>gentle</c>.</summary>
+    public string? Easing { get; init; }
+
+    /// <summary>How far linked cards rise on hover: <c>none</c>, <c>subtle</c>, <c>normal</c> or <c>strong</c>.</summary>
+    public string? HoverLift { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => Speed is null && Easing is null && HoverLift is null;
+
+    public RecipeMotion Normalize() => new()
+    {
+        Speed = ThemeRecipe.Optional(Speed, "instant", "fast", "normal", "slow"),
+        Easing = ThemeRecipe.Optional(Easing, "standard", "smooth", "snappy", "gentle"),
+        HoverLift = ThemeRecipe.Optional(HoverLift, "none", "subtle", "normal", "strong"),
     };
 }
