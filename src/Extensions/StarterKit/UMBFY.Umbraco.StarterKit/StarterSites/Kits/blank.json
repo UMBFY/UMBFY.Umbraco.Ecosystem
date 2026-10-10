@@ -1,0 +1,185 @@
+{
+  "id": "blank",
+  "name": "Blank Website",
+  "tagline": "A clean starting point for bespoke builds.",
+  "description": "Home, About, Contact and legal pages with the header, footer and SEO already wired up. Add your own sections from the block library.",
+  "category": "Start from scratch",
+  "defaultTheme": "umbfy.theme.neutral",
+  "siteName": "My Website",
+  "preview": "preview-blank.svg",
+  "features": [
+    "Home, About & Contact",
+    "Header & footer ready",
+    "Privacy, terms & 404",
+    "Contact form"
+  ],
+  "media": [
+    {
+      "ref": "logo",
+      "template": "logo.svg",
+      "name": "Logo"
+    }
+  ],
+  "home": {
+    "ref": "home",
+    "name": "Home",
+    "values": {
+      "logo": "$media:logo",
+      "showBreadcrumbs": true,
+      "stickyHeader": true,
+      "notFoundPage": "$page:not-found",
+      "metaDescription": "Welcome to {{siteName}}.",
+      "headerButtons": [
+        {
+          "label": "Contact us",
+          "style": "primary",
+          "page": "contact"
+        }
+      ],
+      "footerColumns": [
+        {
+          "title": "Pages",
+          "links": [
+            {
+              "label": "About",
+              "page": "about"
+            },
+            {
+              "label": "Contact",
+              "page": "contact"
+            }
+          ]
+        },
+        {
+          "title": "Legal",
+          "links": [
+            {
+              "label": "Privacy policy",
+              "page": "privacy"
+            },
+            {
+              "label": "Terms of use",
+              "page": "terms"
+            }
+          ]
+        }
+      ],
+      "copyright": "© {year} {{siteName}}"
+    },
+    "blocks": [
+      {
+        "type": "hero",
+        "heading": "Welcome to {{siteName}}",
+        "description": "Replace this text with a short sentence about what you do and who you help.",
+        "buttons": [
+          {
+            "label": "Get in touch",
+            "style": "primary",
+            "page": "contact"
+          },
+          {
+            "label": "About us",
+            "style": "outline",
+            "page": "about"
+          }
+        ],
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "narrow"
+          },
+          "variant": "centered"
+        }
+      },
+      {
+        "type": "text",
+        "heading": "Start building your website",
+        "body": "<p>Open this page in the backoffice and click <strong>Add section or block</strong> to add features, testimonials, pricing, galleries and more. Every block has a <em>Settings</em> tab for styles, backgrounds and spacing.</p>",
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "narrow"
+          }
+        }
+      },
+      {
+        "type": "cta",
+        "heading": "Ready when you are",
+        "description": "Change this call to action to the one thing you want visitors to do.",
+        "buttons": [
+          {
+            "label": "Contact us",
+            "style": "secondary",
+            "page": "contact"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.primary"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          }
+        }
+      }
+    ],
+    "children": [
+      {
+        "ref": "about",
+        "name": "About",
+        "values": {
+          "metaDescription": "About {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "text",
+            "heading": "About us",
+            "body": "<p>Tell visitors who you are, what you do and why it matters. Keep it short and personal.</p>",
+            "settings": {
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "narrow"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ref": "contact",
+        "name": "Contact",
+        "values": {
+          "metaDescription": "Get in touch with {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "contactForm",
+            "heading": "Get in touch",
+            "description": "Send us a message and we'll reply as soon as we can.",
+            "showPhone": false,
+            "showCompany": false,
+            "showSubject": false,
+            "consentText": "I agree that my details are used to answer my enquiry.",
+            "privacyLink": {
+              "label": "Privacy policy",
+              "page": "privacy"
+            },
+            "settings": {
+              "variant": "stacked",
+              "anchorId": "contact-form"
+            }
+          }
+        ]
+      },
+      {
+        "use": "privacy"
+      },
+      {
+        "use": "terms"
+      },
+      {
+        "use": "not-found"
+      }
+    ]
+  }
+}

@@ -221,6 +221,39 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
+        // Contact form: stored + emailed enquiries. The recipient never leaves the server.
+        IDataType contactFormStyle = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.ContactFormStyleDataTypeKey, "UMBFY - Contact Form Style", SchemaFolderCatalog.DtThemeAppearanceKey,
+                ["stacked", "split", "card"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureElementAsync(
+                SiteBuilderAliases.ContactFormBlockKey, SiteBuilderAliases.ContactFormBlock, "Contact Form",
+                "A ready-to-use enquiry form. Submissions are emailed and saved in the backoffice.", "icon-message",
+                SchemaFolderCatalog.DocComponentsKey,
+                [
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("description", "Intro Text", dts.Description, "content", "Content", 1, "Short text above the form, e.g. how quickly you reply."),
+                    Prop("showPhone", "Ask for Phone Number", dts.TrueFalse, "fields", "Fields", 0),
+                    Prop("showCompany", "Ask for Company", dts.TrueFalse, "fields", "Fields", 1),
+                    Prop("showSubject", "Ask for Subject", dts.TrueFalse, "fields", "Fields", 2),
+                    Prop("consentText", "Consent Checkbox Text", dts.TextBox, "fields", "Fields", 3, "Optional. When filled in, visitors must tick this box, e.g. \"I agree to the privacy policy\"."),
+                    Prop("privacyLink", "Privacy Policy Link", dts.SingleLink, "fields", "Fields", 4, "Optional link shown next to the consent checkbox."),
+                    Prop("submitLabel", "Button Text", dts.TextBox, "fields", "Fields", 5, "Defaults to \"Send message\"."),
+                    Prop("successMessage", "Thank-you Message", dts.Description, "fields", "Fields", 6, "Shown after sending. Defaults to \"Thanks — we'll be in touch soon.\""),
+                    Prop("recipientEmail", "Send Submissions To", dts.TextBox, "delivery", "Delivery", 0, "Email address that receives submissions. Leave empty to use the Notification Email on the Home page. Never shown on the website."),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureElementAsync(
+                SiteBuilderAliases.ContactFormSettingsKey, SiteBuilderAliases.ContactFormSettings, "Contact Form Settings",
+                "Contact form appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("variant", "Style", contactFormStyle, "layout", "Layout", 0, "Stacked: intro above the form. Split: intro left, form right. Card: form in a raised card."),
+                    .. layoutAppearance,
+                    Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to the form, e.g. \"contact\" → yoursite.com/page#contact."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the form without deleting it."),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
         // 3. Universal settings + variant pickers + icon pickers on existing components ---------
         foreach ((_, Guid settingsKey) in ComponentSettings)
         {
@@ -234,6 +267,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     settings,
                     [
                         Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 2, "Leave on \"inherit\" — text switches to a readable colour automatically on dark backgrounds."),
+                        Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
                         Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing."),
                         Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the block on the website without deleting it."),
                     ],
@@ -296,6 +330,22 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [Prop(SiteBuilderAliases.BlocksProperty, "Page Content", blockGrid, "content", "Content", 0, "Build the page from sections and blocks. Start with a Hero, then add sections.")],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
+        IDataType date = await _siteDataTypes.EnsureDateAsync(
+                SiteBuilderAliases.DateDataTypeKey, "UMBFY - Date", SchemaFolderCatalog.DtContentKey, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IContentType article = await EnsureElementAsync(
+                SiteBuilderAliases.ArticleDocumentTypeKey, SiteBuilderAliases.ArticleDocumentType, "Article",
+                "A blog post or news article: date, author, summary, image and text.", "icon-newspaper", SchemaFolderCatalog.DocPagesKey,
+                [
+                    Prop(SiteBuilderAliases.ArticleDate, "Publish Date", date, "content", "Content", 0, "Shown on the article and used to sort listings (newest first)."),
+                    Prop(SiteBuilderAliases.ArticleAuthor, "Author", dts.TextBox, "content", "Content", 1),
+                    Prop(SiteBuilderAliases.ArticleExcerpt, "Summary", dts.Description, "content", "Content", 2, "One or two sentences shown in listings and under the title."),
+                    Prop(SiteBuilderAliases.ArticleImage, "Header Image", dts.SingleImage, "content", "Content", 3, "Shown at the top of the article and on listing cards."),
+                    Prop(SiteBuilderAliases.ArticleBody, "Article Text", dts.RichText, "content", "Content", 4, "The main text. Use headings, lists, links and quotes."),
+                    Prop(SiteBuilderAliases.BlocksProperty, "Extra Blocks", blockGrid, "content", "Content", 5, "Optional blocks shown after the text, e.g. a call to action or gallery."),
+                ],
+                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+
         IContentType home = await EnsureElementAsync(
                 SiteBuilderAliases.HomeDocumentTypeKey, SiteBuilderAliases.HomeDocumentType, "Home (Website)",
                 "The start of a website. Holds the site name, logo, menu, header and footer for every page below it.",
@@ -307,6 +357,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "site", "Website", 2, "Read aloud by screen readers. Defaults to the site name."),
                     Prop(SiteBuilderAliases.Theme, "Theme", dts.ThemeSelector, "site", "Website", 3, "Colours, fonts and spacing for this website. \"Inherit\" uses the active theme."),
                     Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", dts.TrueFalse, "site", "Website", 4, "Show the \"Home › Section › Page\" trail on sub pages."),
+                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 5, "Page shown when a visitor opens a link that does not exist (404)."),
+                    Prop(SiteBuilderAliases.ContactEmail, "Notification Email", dts.TextBox, "site", "Website", 6, "Receives contact form submissions unless a form sets its own address. Never shown on the website."),
                     Prop(SiteBuilderAliases.HeaderVariant, "Header Style", headerVariant, "header", "Header & Menu", 0, "Layout of the logo, menu and buttons."),
                     Prop(SiteBuilderAliases.StickyHeader, "Sticky Header", dts.TrueFalse, "header", "Header & Menu", 1, "Keep the header visible while scrolling."),
                     Prop(SiteBuilderAliases.MainNavigation, "Main Menu", dts.NavigationLinks, "header", "Header & Menu", 2, "Leave empty to build the menu automatically from the pages below Home. Add links to control it yourself."),
@@ -318,8 +370,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 ],
                 created, skipped, cancellationToken, isElement: false, allowedAsRoot: true).ConfigureAwait(false);
 
-        await EnsureDocumentStructureAsync(page, [seo, navigation], [page], created, cancellationToken).ConfigureAwait(false);
-        await EnsureDocumentStructureAsync(home, [seo], [page], created, cancellationToken).ConfigureAwait(false);
+        await EnsureDocumentStructureAsync(page, [seo, navigation], [page, article], created, cancellationToken).ConfigureAwait(false);
+        await EnsureDocumentStructureAsync(article, [seo, navigation], [], created, cancellationToken).ConfigureAwait(false);
+        await EnsureDocumentStructureAsync(home, [seo], [page, article], created, cancellationToken).ConfigureAwait(false);
 
         diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);
     }
@@ -348,6 +401,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (SiteBuilderAliases.ThreeColumnsBlockKey, "Three Columns", "Three equal columns. Stacks on phones.", "icon-columns-3"),
         (SiteBuilderAliases.SpacerBlockKey, "Spacer", "Adds vertical space, optionally with a divider line.", "icon-navigation-vertical"),
         (SiteBuilderAliases.ImageBlockKey, "Image", "A single image with optional caption and link.", "icon-picture"),
+        (SiteBuilderAliases.ContactFormBlockKey, "Contact Form", "A ready-to-use enquiry form. Submissions are emailed and saved in the backoffice.", "icon-message"),
         (ComponentSchemaAliases.TabItemKey, "Tab", "One tab: label and content.", "icon-layout-list"),
     ];
 

@@ -193,8 +193,9 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append("<div class=\"umbfy-hero__media umbfy-hero__media--")
                 .Append(E(model.Settings.MediaPosition)).Append("\">");
             sb.Append("<img src=\"").Append(E(model.Content.MediaUrl)).Append("\" alt=\"")
-                .Append(E(model.Content.MediaAlt ?? string.Empty))
-                .Append("\" loading=\"").Append(loading).Append('"').Append(fetch).Append(" width=\"960\" height=\"640\" />");
+                .Append(E(model.Content.MediaAlt ?? string.Empty)).Append('"')
+                .Append(ResponsiveImages.Attributes(model.Content.MediaUrl, ResponsiveImages.Half))
+                .Append(" loading=\"").Append(loading).Append('"').Append(fetch).Append(" width=\"960\" height=\"640\" />");
             sb.Append("</div>");
         }
 

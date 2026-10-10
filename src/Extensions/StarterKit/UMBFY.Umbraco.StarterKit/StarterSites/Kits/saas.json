@@ -1,0 +1,1147 @@
+{
+  "id": "saas",
+  "name": "SaaS & Product",
+  "tagline": "For software products, apps and start-ups.",
+  "description": "A conversion-focused product site with features, pricing, customer stories, a blog and a sales contact form.",
+  "category": "Software & start-ups",
+  "defaultTheme": "umbfy.theme.launch",
+  "siteName": "Launchpad",
+  "preview": "preview-saas.svg",
+  "features": [
+    "Pricing plans",
+    "Feature tabs",
+    "Customer stories",
+    "Blog",
+    "Sales contact form"
+  ],
+  "media": [
+    {
+      "ref": "logo",
+      "template": "logo.svg",
+      "name": "Logo"
+    },
+    {
+      "ref": "hero",
+      "template": "hero-product.svg",
+      "name": "Product dashboard"
+    },
+    {
+      "ref": "screen",
+      "template": "screen-feature.svg",
+      "name": "Product screen — workflows"
+    },
+    {
+      "ref": "workspace",
+      "template": "workspace.svg",
+      "name": "Team at work"
+    },
+    {
+      "ref": "cover-1",
+      "template": "cover-grid.svg",
+      "name": "Article cover — grid"
+    },
+    {
+      "ref": "cover-2",
+      "template": "cover-steps.svg",
+      "name": "Article cover — steps"
+    },
+    {
+      "ref": "cover-3",
+      "template": "cover-waves.svg",
+      "name": "Article cover — waves"
+    },
+    {
+      "ref": "client-1",
+      "template": "wordmark.svg",
+      "name": "Customer logo — Acme",
+      "vars": {
+        "label": "Acme"
+      }
+    },
+    {
+      "ref": "client-2",
+      "template": "wordmark-alt.svg",
+      "name": "Customer logo — Globex",
+      "vars": {
+        "label": "Globex"
+      }
+    },
+    {
+      "ref": "client-3",
+      "template": "wordmark.svg",
+      "name": "Customer logo — Initech",
+      "vars": {
+        "label": "Initech"
+      }
+    },
+    {
+      "ref": "client-4",
+      "template": "wordmark-alt.svg",
+      "name": "Customer logo — Umbrella",
+      "vars": {
+        "label": "Umbrella"
+      }
+    },
+    {
+      "ref": "client-5",
+      "template": "wordmark.svg",
+      "name": "Customer logo — Hooli",
+      "vars": {
+        "label": "Hooli"
+      }
+    },
+    {
+      "ref": "avatar-1",
+      "template": "avatar-1.svg",
+      "name": "Avatar — Maya Chen",
+      "vars": {
+        "initials": "MC"
+      }
+    },
+    {
+      "ref": "avatar-2",
+      "template": "avatar-2.svg",
+      "name": "Avatar — Lucas Berg",
+      "vars": {
+        "initials": "LB"
+      }
+    },
+    {
+      "ref": "avatar-3",
+      "template": "avatar-4.svg",
+      "name": "Avatar — Amara Diallo",
+      "vars": {
+        "initials": "AD"
+      }
+    }
+  ],
+  "home": {
+    "ref": "home",
+    "name": "Home",
+    "values": {
+      "logo": "$media:logo",
+      "showBreadcrumbs": false,
+      "stickyHeader": true,
+      "notFoundPage": "$page:not-found",
+      "contactEmail": "sales@example.com",
+      "metaDescription": "{{siteName}} helps teams automate busywork, collaborate in one place and ship faster.",
+      "socialImage": "$media:hero",
+      "headerButtons": [
+        {
+          "label": "Book a demo",
+          "style": "outline",
+          "page": "contact"
+        },
+        {
+          "label": "Start free trial",
+          "style": "primary",
+          "page": "pricing"
+        }
+      ],
+      "footerColumns": [
+        {
+          "title": "Product",
+          "links": [
+            {
+              "label": "Features",
+              "page": "features"
+            },
+            {
+              "label": "Pricing",
+              "page": "pricing"
+            },
+            {
+              "label": "Customers",
+              "page": "customers"
+            }
+          ]
+        },
+        {
+          "title": "Resources",
+          "links": [
+            {
+              "label": "Blog",
+              "page": "blog"
+            },
+            {
+              "label": "Contact sales",
+              "page": "contact"
+            }
+          ]
+        },
+        {
+          "title": "Legal",
+          "links": [
+            {
+              "label": "Privacy policy",
+              "page": "privacy"
+            },
+            {
+              "label": "Terms of use",
+              "page": "terms"
+            }
+          ]
+        }
+      ],
+      "socialLinks": [
+        {
+          "platform": "x",
+          "url": "https://x.com/"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/"
+        },
+        {
+          "platform": "youtube",
+          "url": "https://www.youtube.com/"
+        },
+        {
+          "platform": "github",
+          "url": "https://github.com/"
+        }
+      ],
+      "copyright": "© {year} {{siteName}} B.V. All rights reserved."
+    },
+    "blocks": [
+      {
+        "type": "hero",
+        "heading": "Ship work faster, together",
+        "eyebrow": "New: AI-powered workflows",
+        "description": "{{siteName}} brings tasks, docs and automations into one calm workspace — so your team spends less time on busywork and more time on what matters.",
+        "buttons": [
+          {
+            "label": "Start free trial",
+            "style": "primary",
+            "page": "pricing",
+            "size": "large"
+          },
+          {
+            "label": "Book a demo",
+            "style": "outline",
+            "page": "contact",
+            "size": "large"
+          }
+        ],
+        "media": "$media:hero",
+        "mediaAlt": "The {{siteName}} dashboard showing growth charts",
+        "settings": {
+          "variant": "split-right"
+        }
+      },
+      {
+        "type": "logos",
+        "heading": "Loved by 4,000+ teams worldwide",
+        "items": [
+          {
+            "brandName": "Acme",
+            "logo": "$media:client-1",
+            "altText": "Acme"
+          },
+          {
+            "brandName": "Globex",
+            "logo": "$media:client-2",
+            "altText": "Globex"
+          },
+          {
+            "brandName": "Initech",
+            "logo": "$media:client-3",
+            "altText": "Initech"
+          },
+          {
+            "brandName": "Umbrella",
+            "logo": "$media:client-4",
+            "altText": "Umbrella"
+          },
+          {
+            "brandName": "Hooli",
+            "logo": "$media:client-5",
+            "altText": "Hooli"
+          }
+        ],
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "spacing": {
+            "preset": "compact"
+          },
+          "variant": "muted"
+        }
+      },
+      {
+        "type": "features",
+        "heading": "Everything your team needs in one place",
+        "columns": 3,
+        "items": [
+          {
+            "title": "Automations",
+            "description": "Turn repetitive steps into one-click workflows.",
+            "iconKey": "zap"
+          },
+          {
+            "title": "Real-time collaboration",
+            "description": "Comment, assign and edit together — no more version chaos.",
+            "iconKey": "users"
+          },
+          {
+            "title": "Dashboards",
+            "description": "See progress at a glance with live, shareable dashboards.",
+            "iconKey": "bar-chart"
+          },
+          {
+            "title": "Integrations",
+            "description": "Connect the 100+ tools your team already uses.",
+            "iconKey": "layers"
+          },
+          {
+            "title": "Enterprise security",
+            "description": "SSO, audit logs and encryption everywhere.",
+            "iconKey": "shield"
+          },
+          {
+            "title": "Works everywhere",
+            "description": "Fast apps for web, desktop and mobile.",
+            "iconKey": "smartphone"
+          }
+        ],
+        "eyebrow": "Features",
+        "description": "Replace five tools with one — and keep everyone on the same page.",
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "variant": "icon-top"
+        }
+      },
+      {
+        "type": "textImage",
+        "heading": "Automate the busywork",
+        "body": "<p>Build workflows in minutes with a visual editor. Route requests, update records and notify the right people — automatically.</p><ul><li>200+ ready-made templates</li><li>Triggers from any integrated app</li><li>Full history and one-click undo</li></ul>",
+        "media": "$media:screen",
+        "mediaAlt": "Workflow builder in {{siteName}}",
+        "eyebrow": "Automations",
+        "buttons": [
+          {
+            "label": "Explore features",
+            "style": "secondary",
+            "page": "features"
+          }
+        ],
+        "settings": {
+          "variant": "image-right"
+        }
+      },
+      {
+        "type": "textImage",
+        "heading": "Decisions backed by real data",
+        "body": "<p>Live dashboards turn your team's work into insight. Share them with stakeholders in a click — no exports, no stale spreadsheets.</p>",
+        "media": "$media:hero",
+        "mediaAlt": "Live dashboards",
+        "eyebrow": "Reporting",
+        "settings": {
+          "variant": "image-left"
+        }
+      },
+      {
+        "type": "stats",
+        "heading": "Teams move faster with {{siteName}}",
+        "items": [
+          {
+            "value": 37,
+            "label": "Fewer status meetings",
+            "suffix": "%"
+          },
+          {
+            "value": 6,
+            "label": "Hours saved per person, per week"
+          },
+          {
+            "displayText": "4,000+",
+            "label": "Teams onboard"
+          },
+          {
+            "value": 99.95,
+            "label": "Uptime",
+            "suffix": "%"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.inverse"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          },
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "variant": "grid"
+        }
+      },
+      {
+        "type": "testimonials",
+        "heading": "Don't take our word for it",
+        "items": [
+          {
+            "quote": "We replaced three tools with {{siteName}} and our weekly status meeting disappeared.",
+            "authorName": "Maya Chen",
+            "role": "VP Operations",
+            "organization": "Globex",
+            "rating": 5,
+            "avatar": "$media:avatar-1"
+          },
+          {
+            "quote": "Onboarding took an afternoon. The automations paid for the licence in the first month.",
+            "authorName": "Lucas Berg",
+            "role": "Head of Engineering",
+            "organization": "Initech",
+            "rating": 5,
+            "avatar": "$media:avatar-2"
+          },
+          {
+            "quote": "Finally, one place where marketing, sales and product actually see the same plan.",
+            "authorName": "Amara Diallo",
+            "role": "CMO",
+            "organization": "Hooli",
+            "rating": 5,
+            "avatar": "$media:avatar-3"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
+          },
+          "variant": "featured-card"
+        }
+      },
+      {
+        "type": "pricing",
+        "heading": "Simple pricing that scales with you",
+        "plans": [
+          {
+            "name": "Starter",
+            "features": "Up to 3 users\n5 projects\nCore automations\nCommunity support\n- Advanced reporting\n- SSO",
+            "description": "For individuals and small teams getting started.",
+            "price": 0,
+            "currencyCode": "EUR",
+            "displayPriceText": "Free",
+            "buttons": [
+              {
+                "label": "Start for free",
+                "style": "outline",
+                "page": "contact"
+              }
+            ]
+          },
+          {
+            "name": "Growth",
+            "features": "Unlimited users\nUnlimited projects\nAdvanced automations\nReporting dashboards\nPriority email support\n- SSO",
+            "description": "For growing teams that need more power.",
+            "price": 29,
+            "currencyCode": "EUR",
+            "billingPeriod": "user / month",
+            "badge": "Most popular",
+            "highlighted": true,
+            "buttons": [
+              {
+                "label": "Start 14-day trial",
+                "style": "primary",
+                "page": "contact"
+              }
+            ]
+          },
+          {
+            "name": "Enterprise",
+            "features": "Everything in Growth\nSSO & SCIM\nAudit log\n99.95% uptime SLA\nDedicated success manager",
+            "description": "For organisations with advanced security needs.",
+            "displayPriceText": "Custom",
+            "buttons": [
+              {
+                "label": "Talk to sales",
+                "style": "outline",
+                "page": "contact"
+              }
+            ]
+          }
+        ],
+        "description": "Start free. Upgrade when you're ready. Cancel any time.",
+        "settings": {
+          "variant": "three-plans"
+        }
+      },
+      {
+        "type": "faq",
+        "heading": "Frequently asked questions",
+        "items": [
+          {
+            "question": "Is there a free trial?",
+            "answer": "<p>Yes — every paid plan starts with a <strong>14-day free trial</strong>. No credit card required.</p>",
+            "initiallyOpen": true
+          },
+          {
+            "question": "Can I change plans later?",
+            "answer": "<p>Upgrade or downgrade any time. Changes are prorated automatically.</p>"
+          },
+          {
+            "question": "Do you offer discounts?",
+            "answer": "<p>Annual billing saves 20%. Non-profits and education get 50% off — just ask.</p>"
+          },
+          {
+            "question": "Where is my data stored?",
+            "answer": "<p>In ISO 27001-certified data centres in the EU, encrypted at rest and in transit.</p>"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
+          },
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "narrow"
+          }
+        }
+      },
+      {
+        "type": "cta",
+        "heading": "Start your free 14-day trial",
+        "description": "No credit card required. Set up in minutes.",
+        "buttons": [
+          {
+            "label": "Start free trial",
+            "style": "secondary",
+            "page": "pricing",
+            "size": "large"
+          },
+          {
+            "label": "Talk to sales",
+            "style": "outline",
+            "page": "contact",
+            "size": "large"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.primary"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          },
+          "variant": "centered"
+        }
+      }
+    ],
+    "children": [
+      {
+        "ref": "features",
+        "name": "Features",
+        "values": {
+          "metaDescription": "Explore the features that make {{siteName}} the calmest way to work."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "One workspace. Every workflow.",
+            "eyebrow": "Features",
+            "description": "Tasks, docs, automations and reporting — designed to work together from day one.",
+            "buttons": [
+              {
+                "label": "Start free trial",
+                "style": "primary",
+                "page": "pricing"
+              },
+              {
+                "label": "Book a demo",
+                "style": "outline",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "narrow"
+              },
+              "variant": "centered"
+            }
+          },
+          {
+            "type": "tabs",
+            "heading": "Built for every team",
+            "items": [
+              {
+                "label": "Marketing",
+                "content": "<p>Plan campaigns, approve content and track results in one shared calendar.</p><ul><li>Content calendar</li><li>Approval workflows</li><li>Campaign dashboards</li></ul>"
+              },
+              {
+                "label": "Engineering",
+                "content": "<p>Sprints, bugs and releases — connected to your Git provider.</p><ul><li>Git integration</li><li>Release notes</li><li>Incident playbooks</li></ul>"
+              },
+              {
+                "label": "Operations",
+                "content": "<p>Standardise requests and automate hand-offs between teams.</p><ul><li>Request forms</li><li>SLA tracking</li><li>Automated routing</li></ul>"
+              },
+              {
+                "label": "Leadership",
+                "content": "<p>Live portfolio views and goals that roll up automatically.</p><ul><li>OKRs</li><li>Portfolio dashboards</li><li>Weekly digests</li></ul>"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              }
+            }
+          },
+          {
+            "type": "features",
+            "heading": "Under the hood",
+            "columns": 3,
+            "items": [
+              {
+                "title": "SSO & SCIM",
+                "description": "Okta, Entra ID and Google Workspace.",
+                "iconKey": "lock"
+              },
+              {
+                "title": "Audit log",
+                "description": "Every change, recorded and exportable.",
+                "iconKey": "file"
+              },
+              {
+                "title": "Open API",
+                "description": "Build anything with our REST and webhook API.",
+                "iconKey": "code"
+              },
+              {
+                "title": "EU data residency",
+                "description": "Your data stays in the EU.",
+                "iconKey": "globe"
+              },
+              {
+                "title": "Granular permissions",
+                "description": "Control exactly who sees what.",
+                "iconKey": "sliders"
+              },
+              {
+                "title": "Offline mode",
+                "description": "Keep working on the plane; sync when you land.",
+                "iconKey": "cloud"
+              }
+            ],
+            "settings": {
+              "variant": "bordered"
+            }
+          },
+          {
+            "type": "textImage",
+            "heading": "Integrates with your stack",
+            "body": "<p>Connect Slack, Teams, GitHub, Jira, HubSpot, Salesforce and 100+ more in a couple of clicks.</p>",
+            "media": "$media:screen",
+            "mediaAlt": "Integrations overview",
+            "settings": {
+              "variant": "image-left"
+            }
+          },
+          {
+            "type": "cta",
+            "heading": "See {{siteName}} in action",
+            "description": "Get a personal 20-minute demo from our team.",
+            "buttons": [
+              {
+                "label": "Book a demo",
+                "style": "secondary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ref": "pricing",
+        "name": "Pricing",
+        "values": {
+          "metaDescription": "Simple, transparent pricing for teams of every size."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Pricing",
+            "eyebrow": "Plans",
+            "description": "Start free. Upgrade when you're ready. No hidden fees.",
+            "settings": {
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "narrow"
+              },
+              "variant": "centered"
+            }
+          },
+          {
+            "type": "pricing",
+            "heading": "Choose your plan",
+            "plans": [
+              {
+                "name": "Starter",
+                "features": "Up to 3 users\n5 projects\nCore automations\nCommunity support\n- Advanced reporting\n- SSO",
+                "description": "For individuals and small teams getting started.",
+                "price": 0,
+                "currencyCode": "EUR",
+                "displayPriceText": "Free",
+                "buttons": [
+                  {
+                    "label": "Start for free",
+                    "style": "outline",
+                    "page": "contact"
+                  }
+                ]
+              },
+              {
+                "name": "Growth",
+                "features": "Unlimited users\nUnlimited projects\nAdvanced automations\nReporting dashboards\nPriority email support\n- SSO",
+                "description": "For growing teams that need more power.",
+                "price": 29,
+                "currencyCode": "EUR",
+                "billingPeriod": "user / month",
+                "badge": "Most popular",
+                "highlighted": true,
+                "buttons": [
+                  {
+                    "label": "Start 14-day trial",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ]
+              },
+              {
+                "name": "Enterprise",
+                "features": "Everything in Growth\nSSO & SCIM\nAudit log\n99.95% uptime SLA\nDedicated success manager",
+                "description": "For organisations with advanced security needs.",
+                "displayPriceText": "Custom",
+                "buttons": [
+                  {
+                    "label": "Talk to sales",
+                    "style": "outline",
+                    "page": "contact"
+                  }
+                ]
+              }
+            ],
+            "settings": {
+              "variant": "three-plans"
+            }
+          },
+          {
+            "type": "iconList",
+            "heading": "Every plan includes",
+            "items": [
+              {
+                "title": "Unlimited guests",
+                "iconKey": "users"
+              },
+              {
+                "title": "Mobile & desktop apps",
+                "iconKey": "smartphone"
+              },
+              {
+                "title": "256-bit encryption",
+                "iconKey": "lock"
+              },
+              {
+                "title": "GDPR-ready",
+                "iconKey": "shield"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "wide"
+              },
+              "variant": "inline"
+            }
+          },
+          {
+            "type": "faq",
+            "heading": "Billing questions",
+            "items": [
+              {
+                "question": "Is there a free trial?",
+                "answer": "<p>Yes — every paid plan starts with a <strong>14-day free trial</strong>. No credit card required.</p>",
+                "initiallyOpen": true
+              },
+              {
+                "question": "Can I change plans later?",
+                "answer": "<p>Upgrade or downgrade any time. Changes are prorated automatically.</p>"
+              },
+              {
+                "question": "Do you offer discounts?",
+                "answer": "<p>Annual billing saves 20%. Non-profits and education get 50% off — just ask.</p>"
+              },
+              {
+                "question": "Where is my data stored?",
+                "answer": "<p>In ISO 27001-certified data centres in the EU, encrypted at rest and in transit.</p>"
+              }
+            ],
+            "settings": {
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "narrow"
+              }
+            }
+          },
+          {
+            "type": "cta",
+            "heading": "Need something custom?",
+            "description": "Volume pricing, invoicing and procurement support for larger teams.",
+            "buttons": [
+              {
+                "label": "Talk to sales",
+                "style": "secondary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ref": "customers",
+        "name": "Customers",
+        "values": {
+          "metaDescription": "How teams around the world use {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Teams that ship faster",
+            "eyebrow": "Customers",
+            "description": "From five-person start-ups to global enterprises — see how teams use {{siteName}}.",
+            "settings": {
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "narrow"
+              },
+              "variant": "centered"
+            }
+          },
+          {
+            "type": "logos",
+            "heading": "Trusted by",
+            "items": [
+              {
+                "brandName": "Acme",
+                "logo": "$media:client-1",
+                "altText": "Acme"
+              },
+              {
+                "brandName": "Globex",
+                "logo": "$media:client-2",
+                "altText": "Globex"
+              },
+              {
+                "brandName": "Initech",
+                "logo": "$media:client-3",
+                "altText": "Initech"
+              },
+              {
+                "brandName": "Umbrella",
+                "logo": "$media:client-4",
+                "altText": "Umbrella"
+              },
+              {
+                "brandName": "Hooli",
+                "logo": "$media:client-5",
+                "altText": "Hooli"
+              }
+            ],
+            "settings": {
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "wide"
+              },
+              "variant": "static-grid"
+            }
+          },
+          {
+            "type": "stats",
+            "heading": "By the numbers",
+            "items": [
+              {
+                "displayText": "4,000+",
+                "label": "Teams"
+              },
+              {
+                "value": 68,
+                "label": "Countries"
+              },
+              {
+                "value": 12,
+                "label": "Million tasks automated",
+                "suffix": "M"
+              },
+              {
+                "value": 4.8,
+                "label": "Average review",
+                "suffix": "/5"
+              }
+            ],
+            "settings": {
+              "variant": "cards"
+            }
+          },
+          {
+            "type": "testimonials",
+            "heading": "Customer stories",
+            "items": [
+              {
+                "quote": "Our onboarding time went from two weeks to two days.",
+                "authorName": "Maya Chen",
+                "role": "VP Operations",
+                "organization": "Globex",
+                "rating": 5,
+                "avatar": "$media:avatar-1"
+              },
+              {
+                "quote": "The API let us build exactly the workflow our auditors needed.",
+                "authorName": "Lucas Berg",
+                "role": "Head of Engineering",
+                "organization": "Initech",
+                "rating": 5,
+                "avatar": "$media:avatar-2"
+              },
+              {
+                "quote": "It's the first tool the whole company actually adopted.",
+                "authorName": "Amara Diallo",
+                "role": "CMO",
+                "organization": "Hooli",
+                "rating": 5,
+                "avatar": "$media:avatar-3"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "variant": "grid"
+            }
+          },
+          {
+            "type": "cta",
+            "heading": "Join 4,000+ teams",
+            "buttons": [
+              {
+                "label": "Start free trial",
+                "style": "secondary",
+                "page": "pricing"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ref": "blog",
+        "name": "Blog",
+        "values": {
+          "metaDescription": "Product news, guides and ideas for better teamwork."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Blog",
+            "eyebrow": "Resources",
+            "description": "Product news, practical guides and ideas for better teamwork.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "listing",
+            "heading": "Latest posts",
+            "content": "$page:blog",
+            "maxItems": 12
+          },
+          {
+            "type": "cta",
+            "heading": "Get the best posts in your inbox",
+            "description": "One email a month. No spam.",
+            "buttons": [
+              {
+                "label": "Subscribe",
+                "style": "secondary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "variant": "horizontal"
+            }
+          }
+        ],
+        "children": [
+          {
+            "ref": "introducing-ai-workflows",
+            "name": "Introducing AI-powered workflows",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-4",
+              "author": "Lucas Berg",
+              "excerpt": "Describe what you want in plain language and {{siteName}} builds the workflow for you.",
+              "image": "$media:cover-1",
+              "bodyText": "<p>Today we're launching AI-powered workflows. Describe a process in plain language — \"when a new request arrives, assign it to the on-call person and notify the channel\" — and {{siteName}} builds it for you.</p><h2>How it works</h2><p>Every suggestion is shown as a normal workflow you can review, edit and test before turning it on. Nothing runs without your approval.</p><h2>Available today</h2><p>AI workflows are available on Growth and Enterprise plans at no extra cost.</p>",
+              "metaDescription": "Describe what you want in plain language and {{siteName}} builds the workflow for you."
+            }
+          },
+          {
+            "ref": "remote-meetings",
+            "name": "Five habits of teams with fewer meetings",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-16",
+              "author": "Maya Chen",
+              "excerpt": "The fastest teams we know meet less. Here's what they do instead.",
+              "image": "$media:cover-2",
+              "bodyText": "<p>We studied 300 of our most productive customers. The common thread? They meet less — and write more.</p><ol><li>Status lives in a shared dashboard, not a meeting.</li><li>Decisions are written down with the reasoning.</li><li>Meetings have an owner, an agenda and an end time.</li><li>Async updates happen at a fixed time each week.</li><li>Everyone can see the plan.</li></ol>",
+              "metaDescription": "The fastest teams we know meet less. Here's what they do instead."
+            }
+          },
+          {
+            "ref": "security-at-scale",
+            "name": "How we keep your data safe",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-37",
+              "author": "Amara Diallo",
+              "excerpt": "A look at the security practices behind {{siteName}}: encryption, audits and access controls.",
+              "image": "$media:cover-3",
+              "bodyText": "<p>Your work is your most valuable asset. Here's how we protect it.</p><h2>Encryption everywhere</h2><p>All data is encrypted in transit (TLS 1.3) and at rest (AES-256).</p><h2>Independent audits</h2><p>We are audited annually against ISO 27001 and SOC 2 Type II.</p><h2>You stay in control</h2><p>SSO, granular permissions and a complete audit log on Enterprise plans.</p>",
+              "metaDescription": "A look at the security practices behind {{siteName}}: encryption, audits and access controls."
+            }
+          }
+        ]
+      },
+      {
+        "ref": "contact",
+        "name": "Contact sales",
+        "values": {
+          "metaDescription": "Talk to the {{siteName}} team about plans, demos and security.",
+          "navigationTitle": "Contact"
+        },
+        "blocks": [
+          {
+            "type": "contactForm",
+            "heading": "Talk to our team",
+            "description": "Get a personal demo, ask about security or request volume pricing. We usually reply within a few hours.",
+            "showPhone": true,
+            "showCompany": true,
+            "showSubject": false,
+            "consentText": "I agree that my details are used to answer my enquiry.",
+            "privacyLink": {
+              "label": "Privacy policy",
+              "page": "privacy"
+            },
+            "submitLabel": "Request a demo",
+            "successMessage": "Thanks! Someone from our team will be in touch within one working day.",
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "variant": "card",
+              "anchorId": "contact-form"
+            }
+          },
+          {
+            "type": "threeColumns",
+            "areas": {
+              "first": [
+                {
+                  "type": "iconList",
+                  "heading": "Sales",
+                  "items": [
+                    {
+                      "title": "sales@example.com",
+                      "iconKey": "mail"
+                    }
+                  ]
+                }
+              ],
+              "second": [
+                {
+                  "type": "iconList",
+                  "heading": "Support",
+                  "items": [
+                    {
+                      "title": "Help centre & live chat",
+                      "iconKey": "headphones"
+                    }
+                  ]
+                }
+              ],
+              "third": [
+                {
+                  "type": "iconList",
+                  "heading": "Office",
+                  "items": [
+                    {
+                      "title": "Amsterdam · Berlin · Remote",
+                      "iconKey": "globe"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "use": "privacy"
+      },
+      {
+        "use": "terms"
+      },
+      {
+        "use": "not-found"
+      }
+    ]
+  }
+}

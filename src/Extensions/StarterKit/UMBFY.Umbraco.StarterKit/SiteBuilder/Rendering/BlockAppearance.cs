@@ -115,11 +115,16 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         StringBuilder style = new();
 
         string? backgroundToken = ApplyBackground(settings, classes, style);
-        if (!ApplyTextColor(settings, style) && IsDarkSurface(backgroundToken))
+        bool explicitText = ApplyTextColor(settings, style);
+        if (IsDarkSurface(backgroundToken))
         {
-            // Editor picked a dark/brand background and left text on "inherit": keep it readable.
-            AppendStyle(style, "color", "var(--umbfy-color-text-inverse)");
+            // Dark/brand background: accents (numbers, eyebrows, links) follow the text colour, and
+            // text left on "inherit" switches to the theme's inverse colour so it stays readable.
             classes.Add("umbfy-on-dark");
+            if (!explicitText)
+            {
+                AppendStyle(style, "color", "var(--umbfy-color-text-inverse)");
+            }
         }
         ApplySpacing(settings, "spacing", "umbfy-pad-", classes, style);
         ApplySpacing(settings, "gap", "umbfy-gap-", classes, style: null);

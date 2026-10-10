@@ -119,7 +119,12 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<meta property=\"og:url\" content=\"").Append(E(seo.CanonicalUrl)).Append("\" />\n");
         }
 
-        sb.Append("<meta property=\"og:type\" content=\"website\" />\n");
+        sb.Append("<meta property=\"og:type\" content=\"").Append(E(seo.OgType)).Append("\" />\n");
+        if (seo.PublishedDate is { } published)
+        {
+            sb.Append("<meta property=\"article:published_time\" content=\"").Append(published.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)).Append("\" />\n");
+        }
+
         sb.Append("<meta property=\"og:title\" content=\"").Append(E(seo.Title)).Append("\" />\n");
         sb.Append("<meta property=\"og:site_name\" content=\"").Append(E(seo.SiteName)).Append("\" />\n");
         if (!string.IsNullOrWhiteSpace(seo.Description))
@@ -143,10 +148,18 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<style data-umbfy-theme-css>").Append(site.ThemeStylesheet.InlineCss.Replace("</", "<\\/", StringComparison.Ordinal)).Append("</style>\n");
         }
 
+        sb.Append("<link rel=\"icon\" href=\"").Append(E(Favicon(seo.SiteName, site.Render.Theme.Tokens.Colors.ResolvedBrand.Primary))).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(ComponentsStylesheet).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(IconsStylesheet).Append("\" />\n");
         return new HtmlString(sb.ToString());
     }
+
+    /// <summary>Article model (date, author, summary, image, sanitised text) for <c>umbfyArticle</c> pages.</summary>
+    public static UmbfyArticle UmbfyArticle(this IHtmlHelper html, IPublishedContent page) =>
+        UmbfyArticleFactory.Create(page, html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyMediaResolver>());
+
+    /// <summary>Makes a site-relative URL absolute for the current request.</summary>
+    public static string UmbfyAbsoluteUrl(this IHtmlHelper html, string url) => AbsoluteUrl(html, url);
 
     /// <summary>Site header (brand, navigation, mobile drawer, header buttons).</summary>
     public static async Task<IHtmlContent> UmbfyHeaderAsync(this IHtmlHelper html)
@@ -181,7 +194,8 @@ public static class UmbfyHtmlHelperExtensions
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-tabs.js\"></script>\n");
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-tabs.js\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-forms.js\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add
@@ -194,6 +208,20 @@ public static class UmbfyHtmlHelperExtensions
             BlockListModel list => list.FirstOrDefault()?.Content?.ContentType.Alias == Components.Schema.ComponentSchemaAliases.HeroContent,
             _ => false,
         };
+
+    /// <summary>
+    /// Default favicon: the site's initials on the theme's primary colour (an inline SVG, so there is
+    /// nothing to upload). Sites can override it by adding their own &lt;link rel="icon"&gt; after the head.
+    /// </summary>
+    internal static string Favicon(string siteName, string primaryColor)
+    {
+        string initials = StarterSites.SvgTemplates.Initials(siteName);
+        string color = DesignSystem.CssValueValidation.IsColor(primaryColor) ? primaryColor : "#2563EB";
+        string svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='" + color +
+                     "'/><text x='32' y='42' text-anchor='middle' font-family='system-ui,sans-serif' font-size='28' font-weight='700' fill='#fff'>" +
+                     System.Security.SecurityElement.Escape(initials) + "</text></svg>";
+        return "data:image/svg+xml," + Uri.EscapeDataString(svg);
+    }
 
     private static IUmbfyBlockRenderer Renderer(IHtmlHelper html) =>
         html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyBlockRenderer>();

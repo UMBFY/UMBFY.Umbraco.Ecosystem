@@ -120,6 +120,19 @@ public static class PublishedValues
         };
     }
 
+    /// <summary>Date picker value (empty / min dates are treated as "not set").</summary>
+    public static DateTime? Date(IPublishedElement? element, string alias)
+    {
+        DateTime? value = Raw(element, alias) switch
+        {
+            DateTime dt => dt,
+            DateTimeOffset dto => dto.DateTime,
+            string s when DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed) => parsed,
+            _ => null,
+        };
+        return value is { Year: > 1 } ? value : null;
+    }
+
     /// <summary>Links from a Multi URL Picker (single or multiple), mapped to the UMBFY link contract.</summary>
     public static IReadOnlyList<UmbfyLinkInput> Links(IPublishedElement? element, string alias)
     {

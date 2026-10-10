@@ -32,6 +32,14 @@ public interface IStarterKitSiteBuilderDataTypes
         List<string> skipped,
         CancellationToken cancellationToken = default);
 
+    Task<IDataType> EnsureDateAsync(
+        Guid key,
+        string name,
+        Guid folderKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default);
+
     Task<IDataType> ReplaceConfigurationAsync(
         IDataType dataType,
         IDictionary<string, object> configuration,
@@ -121,6 +129,40 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
                 skipped,
                 cancellationToken)
             .ConfigureAwait(false);
+
+    public async Task<IDataType> EnsureDateAsync(
+        Guid key,
+        string name,
+        Guid folderKey,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default)
+    {
+        // Classic Umbraco.DateTime (available on 17 and 18) configured as a date-only picker.
+        IDataType dataType = await EnsureConfiguredAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.DateTime,
+                "Umb.PropertyEditorUi.DatePicker",
+                folderKey,
+                configuration: null,
+                ValueStorageType.Date,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (dataType.ConfigurationData.ContainsKey("format"))
+        {
+            return dataType;
+        }
+
+        Dictionary<string, object> configuration = new(dataType.ConfigurationData, StringComparer.Ordinal)
+        {
+            ["format"] = "YYYY-MM-DD",
+        };
+        return await ReplaceConfigurationAsync(dataType, configuration, created, cancellationToken).ConfigureAwait(false);
+    }
 
     public async Task<IDataType> ReplaceConfigurationAsync(
         IDataType dataType,

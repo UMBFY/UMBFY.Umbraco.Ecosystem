@@ -7,13 +7,14 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v1";
+    public const string SchemaVersion = "starter-kit-site-builder-v2";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
     public const string PageDocumentType = "umbfyPage";
     public const string SeoComposition = "umbfySeoComposition";
     public const string NavigationComposition = "umbfyNavigationComposition";
+    public const string ArticleDocumentType = "umbfyArticle";
 
     // Layout + utility blocks
     public const string SectionBlock = "umbfySection";
@@ -26,6 +27,8 @@ public static class SiteBuilderAliases
     public const string ImageBlockSettings = "umbfyImageSettings";
     public const string SpacerBlock = "umbfySpacer";
     public const string FooterColumnItem = "umbfyFooterColumn";
+    public const string ContactFormBlock = "umbfyContactForm";
+    public const string ContactFormSettings = "umbfyContactFormSettings";
 
     // Block Grid area aliases
     public const string AreaContent = "content";
@@ -44,6 +47,13 @@ public static class SiteBuilderAliases
     public const string HideFromNavigation = "umbracoNaviHide";
     public const string NavigationTitle = "navigationTitle";
 
+    // Article properties
+    public const string ArticleBody = "bodyText";
+    public const string ArticleDate = "publishDate";
+    public const string ArticleAuthor = "author";
+    public const string ArticleExcerpt = "excerpt";
+    public const string ArticleImage = "image";
+
     // Site root (Home) properties
     public const string SiteName = "siteName";
     public const string Logo = "logo";
@@ -58,6 +68,8 @@ public static class SiteBuilderAliases
     public const string SocialLinks = "socialLinks";
     public const string Copyright = "copyright";
     public const string ShowBreadcrumbs = "showBreadcrumbs";
+    public const string NotFoundPage = "notFoundPage";
+    public const string ContactEmail = "contactEmail";
 
     // Universal block settings (added to every component settings element)
     public const string AnchorId = "anchorId";
@@ -68,6 +80,7 @@ public static class SiteBuilderAliases
     public static readonly Guid PageDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000002");
     public static readonly Guid SeoCompositionKey = Guid.Parse("a1000001-0008-4000-8000-000000000003");
     public static readonly Guid NavigationCompositionKey = Guid.Parse("a1000001-0008-4000-8000-000000000004");
+    public static readonly Guid ArticleDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000005");
     public static readonly Guid SectionBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000010");
     public static readonly Guid SectionBlockSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000011");
     public static readonly Guid TwoColumnsBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000012");
@@ -78,6 +91,8 @@ public static class SiteBuilderAliases
     public static readonly Guid ImageBlockSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000017");
     public static readonly Guid SpacerBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000018");
     public static readonly Guid FooterColumnItemKey = Guid.Parse("a1000001-0008-4000-8000-000000000019");
+    public static readonly Guid ContactFormBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000020");
+    public static readonly Guid ContactFormSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000021");
 
     // Block Grid area keys (stable so existing content keeps its area assignment)
     public static readonly Guid SectionAreaKey = Guid.Parse("a1000001-0008-4000-8000-0000000000a1");
@@ -105,6 +120,8 @@ public static class SiteBuilderAliases
     public static readonly Guid IconPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000006");
     public static readonly Guid VisibilityDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000007");
     public static readonly Guid MetaDescriptionDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000008");
+    public static readonly Guid DateDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000009");
+    public static readonly Guid ContactFormStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000a");
 
     /// <summary>
     /// Per-component variant picker data types are keyed deterministically from the component id

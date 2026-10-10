@@ -82,7 +82,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             if (!string.IsNullOrWhiteSpace(item.ImageUrl))
             {
                 sb.Append("<img class=\"umbfy-card__media\" src=\"").Append(E(item.ImageUrl))
-                    .Append("\" alt=\"").Append(E(item.ImageAlt ?? string.Empty)).Append("\" loading=\"lazy\" decoding=\"async\" />");
+                    .Append("\" alt=\"").Append(E(item.ImageAlt ?? string.Empty)).Append('"').Append(Rendering.ResponsiveImages.Attributes(item.ImageUrl, Rendering.ResponsiveImages.Card))
+                    .Append(" loading=\"lazy\" decoding=\"async\" />");
             }
 
             if (!string.IsNullOrWhiteSpace(item.Eyebrow))
@@ -132,8 +133,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         if (!string.IsNullOrWhiteSpace(c.MediaUrl))
         {
             sb.Append("<div class=\"umbfy-content-media__media\"><img src=\"").Append(E(c.MediaUrl))
-                .Append("\" alt=\"").Append(E(c.MediaAlt ?? string.Empty))
-                .Append("\" loading=\"lazy\" decoding=\"async\" width=\"800\" height=\"600\" /></div>");
+                .Append("\" alt=\"").Append(E(c.MediaAlt ?? string.Empty)).Append('"')
+                .Append(Rendering.ResponsiveImages.Attributes(c.MediaUrl, Rendering.ResponsiveImages.Half))
+                .Append(" loading=\"lazy\" decoding=\"async\" width=\"800\" height=\"600\" /></div>");
         }
 
         sb.Append("</div>");
@@ -316,8 +318,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         foreach (GalleryItem item in c.Items)
         {
             sb.Append("<li><figure><img src=\"").Append(E(item.ThumbnailUrl ?? item.ImageUrl))
-                .Append("\" alt=\"").Append(E(item.AltText ?? string.Empty))
-                .Append("\" loading=\"lazy\" decoding=\"async\" width=\"400\" height=\"300\" />");
+                .Append("\" alt=\"").Append(E(item.AltText ?? string.Empty)).Append('"')
+                .Append(Rendering.ResponsiveImages.Attributes(item.ThumbnailUrl ?? item.ImageUrl, Rendering.ResponsiveImages.Thumbnail))
+                .Append(" loading=\"lazy\" decoding=\"async\" width=\"400\" height=\"300\" />");
             if (!string.IsNullOrWhiteSpace(item.Caption))
             {
                 sb.Append("<figcaption>").Append(E(item.Caption)).Append("</figcaption>");
@@ -362,7 +365,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         RenderCardGrid(new MarketingRenderModel<CardGridContent>(
             new CardGridContent(model.Content.Heading, model.Content.Items.Take(model.Content.MaxItems).ToArray(),
                 Description: model.Content.Description, HeadingLevel: model.Content.HeadingLevel),
-            model.VariantId, model.ThemeScopeAttribute, model.CssClasses + " umbfy-related", model.StylesheetUrl, model.Rtl));
+            model.VariantId, model.ThemeScopeAttribute, model.CssClasses + " umbfy-related", model.StylesheetUrl, model.Rtl,
+            model.InlineStyle, model.AnchorId, model.InstanceId));
 
     public string RenderVideo(MarketingRenderModel<VideoEmbedContent> model)
     {
