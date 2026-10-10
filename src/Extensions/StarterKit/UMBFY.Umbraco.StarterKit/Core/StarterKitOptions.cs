@@ -53,6 +53,9 @@ public sealed class StarterKitOptions
 
     /// <summary>Domain behaviour for every website (<c>UMBFY:StarterKit:Hosting</c>).</summary>
     public StarterKitHostingOptions Hosting { get; set; } = new();
+
+    /// <summary>Newsletter and CRM connections (<c>UMBFY:StarterKit:Marketing</c>).</summary>
+    public SiteBuilder.Marketing.StarterKitMarketingOptions Marketing { get; set; } = new();
 }
 
 /// <summary>Domain behaviour shared by every website in the installation.</summary>
