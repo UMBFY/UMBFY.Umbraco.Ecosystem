@@ -100,6 +100,7 @@ public sealed class BlueprintValueConverter
         ["image"] = "umbfyImage",
         ["spacer"] = "umbfySpacer",
         ["contactForm"] = "umbfyContactForm",
+        ["newsletter"] = "umbfyNewsletterSignup",
     };
 
     private static readonly HashSet<string> BlockNodeKeys = new(StringComparer.Ordinal) { "type", "settings", "areas" };

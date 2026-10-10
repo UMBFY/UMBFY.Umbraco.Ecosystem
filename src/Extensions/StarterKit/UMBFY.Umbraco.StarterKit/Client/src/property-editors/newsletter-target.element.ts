@@ -110,7 +110,7 @@ export class UmbfySkNewsletterTargetElement extends UmbLitElement {
           <select @change=${(e: Event) => this.#chooseConnection((e.target as HTMLSelectElement).value)}>
             <option value="" ?selected=${!this._value.connection}>None</option>
             ${this._connections.map(
-              (c) => html`<option value=${c.name} ?selected=${c === current}>${c.displayName} (${c.providerName})${c.usable ? "" : " ⚠"}</option>`,
+              (c) => html`<option value=${c.name} ?selected=${c === current}>${c.displayName === c.providerName ? c.displayName : `${c.displayName} — ${c.providerName}`}${c.usable ? "" : " ⚠"}</option>`,
             )}
           </select>
         </label>
@@ -129,7 +129,7 @@ export class UmbfySkNewsletterTargetElement extends UmbLitElement {
     return html`<div class="row">
       ${this._manual
         ? html`<label>
-            <span>${label} id</span>
+            <span>${label.toLowerCase().endsWith("name") ? label : `${label} id`}</span>
             <input type="text" .value=${this._value.listId ?? ""}
               @change=${(e: Event) => this.#set({ listId: (e.target as HTMLInputElement).value.trim() || null, listName: null })} />
           </label>`

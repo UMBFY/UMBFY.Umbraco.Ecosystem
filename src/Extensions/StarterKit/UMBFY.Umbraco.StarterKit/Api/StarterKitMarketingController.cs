@@ -67,7 +67,12 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
         try
         {
             IReadOnlyList<NewsletterList> lists = await found.Provider!.GetListsAsync(found.Options, cancellationToken).ConfigureAwait(false);
-            return Ok(new MarketingListsResult(lists, lists.Count == 0 ? $"No {found.Provider.ListLabel.ToLowerInvariant()}s found: enter the id yourself." : null));
+            string? message = lists.Count > 0
+                ? null
+                : found.Provider.Id == "webhook"
+                    ? "Type any list name; it is sent with each signup so your automation can route it."
+                    : $"No {found.Provider.ListLabel.ToLowerInvariant()}s found: enter the id yourself.";
+            return Ok(new MarketingListsResult(lists, message));
         }
         catch (MarketingApiException ex)
         {
