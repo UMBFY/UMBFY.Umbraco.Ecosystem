@@ -23,18 +23,32 @@ import {
 } from "../api/theme-designer.api.js";
 import {
   applyPreset,
+  CORNER_PREVIEW,
   extractPalette,
   FONT_PAIRINGS,
+  hasOverrides,
   isLocked,
+  MOTION_INTENSITIES,
+  motionIntensity,
+  motionPreview,
   normalizeHex,
   previewUrl,
+  resetSection,
+  setMotion,
+  setOptional,
+  setSpacing,
+  SHADOW_PREVIEW,
   toRecipe,
+  type Motion,
   type Panel,
+  type ResettableSection,
+  type Spacing,
   type ThemeRecipe,
 } from "../shared/theme-designer.js";
 
-type Section = "start" | Panel | "locks";
+type Section = "start" | Panel | "spacing" | "locks";
 type Device = "desktop" | "tablet" | "mobile";
+type Option = readonly [string, string, TemplateResult | typeof nothing];
 
 const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobile: 390 };
 const PANEL_TITLES: Record<Section, string> = {
@@ -42,12 +56,29 @@ const PANEL_TITLES: Record<Section, string> = {
   colors: "Colours",
   fonts: "Fonts",
   type: "Text",
-  shape: "Shapes & buttons",
-  layout: "Layout & spacing",
+  spacing: "Spacing",
+  shape: "Borders & shapes",
+  layout: "Layout",
   motion: "Motion",
   advanced: "Advanced",
   locks: "Locks",
 };
+
+/** Lock names: spacing is part of the layout lock (it refines layout). */
+const LOCK_TITLES: Record<Panel, string> = {
+  colors: "Colours",
+  fonts: "Fonts",
+  type: "Text",
+  shape: "Borders & shapes",
+  layout: "Layout & spacing",
+  motion: "Motion",
+  advanced: "Advanced",
+};
+
+/** The lock that protects a designer section. */
+const lockOf = (section: Exclude<Section, "start" | "locks">): Panel => (section === "spacing" ? "layout" : section);
+
+const title = (v: string) => v[0].toUpperCase() + v.slice(1).replace("-", " ");
 
 /**
  * Theme Designer: edits a Theme node's design with plain-language, visual choices and shows the
@@ -263,7 +294,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           <nav class="td-nav" aria-label="Design sections">
             ${this.#sections().map(
               (s) => html`<button type="button" aria-current=${this._section === s ? "true" : "false"} @click=${() => (this._section = s)}>
-                ${PANEL_TITLES[s]}${s !== "start" && s !== "locks" && isLocked(this._recipe, s, this._options?.canManageLocks ?? false)
+                ${PANEL_TITLES[s]}${s !== "start" && s !== "locks" && isLocked(this._recipe, lockOf(s), this._options?.canManageLocks ?? false)
                   ? html`<span class="td-lock" title="Locked by an administrator">🔒</span>`
                   : nothing}
               </button>`,
@@ -294,7 +325,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   }
 
   #sections(): Section[] {
-    const sections: Section[] = ["start", "colors", "fonts", "type", "shape", "layout"];
+    const sections: Section[] = ["start", "colors", "fonts", "type", "spacing", "shape", "layout", "motion"];
     if (this._advanced) sections.push("advanced");
     if (this._options?.canManageLocks) sections.push("locks");
     return sections;
@@ -350,13 +381,16 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       case "locks":
         return this.#locksSection();
       default: {
-        const panel = this._section;
+        const section = this._section;
+        const panel = lockOf(section);
         const body =
-          panel === "colors" ? this.#colorsSection()
-          : panel === "fonts" ? this.#fontsSection()
-          : panel === "type" ? this.#typeSection()
-          : panel === "shape" ? this.#shapeSection()
-          : panel === "layout" ? this.#layoutSection()
+          section === "colors" ? this.#colorsSection()
+          : section === "fonts" ? this.#fontsSection()
+          : section === "type" ? this.#typeSection()
+          : section === "spacing" ? this.#spacingSection()
+          : section === "shape" ? this.#shapeSection()
+          : section === "layout" ? this.#layoutSection()
+          : section === "motion" ? this.#motionSection()
           : this.#advancedSection();
         return html`${locked(panel) ? lockedNote : nothing}<fieldset ?disabled=${locked(panel)}>${body}</fieldset>`;
       }
@@ -544,11 +578,13 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #typeSection(): TemplateResult {
     const t = this._recipe.type;
+    const setType = <K extends keyof ThemeRecipe["type"]>(key: K, v: ThemeRecipe["type"][K] | null) =>
+      this.#update((r) => setOptional(r, "type", key as never, v as never));
     return html`
-      <h3>Text</h3>
+      ${this.#sectionHead("Text", "type")}
       <label class="td-field">
         <span class="td-label">Text size: ${t.baseSize}px</span>
-        <input type="range" min="15" max="20" step="1" .value=${String(t.baseSize)}
+        <input type="range" min="15" max="20" step="1" .value=${String(t.baseSize)} aria-valuetext=${`${t.baseSize} pixels`}
           @input=${(e: Event) => this.#update((r) => ({ ...r, type: { ...r.type, baseSize: Number((e.target as HTMLInputElement).value) } }))} />
       </label>
       ${this.#choice("Heading sizes", t.scale, [
@@ -556,63 +592,198 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         ["balanced", "Balanced", html`<span class="td-aa" style="font-size:24px">Aa</span>`],
         ["dramatic", "Dramatic", html`<span class="td-aa" style="font-size:32px">Aa</span>`],
       ], (v) => this.#update((r) => ({ ...r, type: { ...r.type, scale: v as ThemeRecipe["type"]["scale"] } })))}
+
+      <h4>Headings</h4>
       ${this.#choice("Heading weight", String(t.headingWeight), [
         ["400", "Light", html`<span class="td-aa" style="font-weight:400">Aa</span>`],
         ["600", "Medium", html`<span class="td-aa" style="font-weight:600">Aa</span>`],
         ["700", "Bold", html`<span class="td-aa" style="font-weight:700">Aa</span>`],
         ["800", "Heavy", html`<span class="td-aa" style="font-weight:800">Aa</span>`],
       ], (v) => this.#update((r) => ({ ...r, type: { ...r.type, headingWeight: Number(v) } })))}
-      ${this.#choice("Line spacing", t.lineHeight, [
-        ["tight", "Tight", nothing],
-        ["normal", "Normal", nothing],
-        ["relaxed", "Relaxed", nothing],
-      ], (v) => this.#update((r) => ({ ...r, type: { ...r.type, lineHeight: v as ThemeRecipe["type"]["lineHeight"] } })))}
+      ${this.#optional("Heading line spacing", "Space between lines of a multi-line heading.", t.headingLineHeight, "Normal", [
+        ["tight", "Tight", html`<span class="td-lines" style="gap:1px"><span></span><span></span></span>`],
+        ["normal", "Normal", html`<span class="td-lines" style="gap:3px"><span></span><span></span></span>`],
+        ["relaxed", "Relaxed", html`<span class="td-lines" style="gap:6px"><span></span><span></span></span>`],
+      ], (v) => setType("headingLineHeight", v as ThemeRecipe["type"]["headingLineHeight"]))}
+      ${this.#optional("Heading letter spacing", "Tight suits large, bold headings; wide suits capitals.", t.headingTracking, "Normal", [
+        ["tight", "Tight", html`<span class="td-aa" style="letter-spacing:-0.06em">Aa</span>`],
+        ["normal", "Normal", html`<span class="td-aa">Aa</span>`],
+        ["wide", "Wide", html`<span class="td-aa" style="letter-spacing:0.12em">Aa</span>`],
+      ], (v) => setType("headingTracking", v as ThemeRecipe["type"]["headingTracking"]))}
       <label class="td-check">
         <input type="checkbox" .checked=${t.uppercaseHeadings}
           @change=${(e: Event) => this.#update((r) => ({ ...r, type: { ...r.type, uppercaseHeadings: (e.target as HTMLInputElement).checked } }))} />
         HEADINGS IN CAPITALS
       </label>
+
+      <h4>Body text</h4>
+      ${this.#choice("Line spacing", t.lineHeight, [
+        ["tight", "Tight", html`<span class="td-lines" style="gap:2px"><span></span><span></span><span></span></span>`],
+        ["normal", "Normal", html`<span class="td-lines" style="gap:4px"><span></span><span></span><span></span></span>`],
+        ["relaxed", "Relaxed", html`<span class="td-lines" style="gap:6px"><span></span><span></span><span></span></span>`],
+      ], (v) => this.#update((r) => ({ ...r, type: { ...r.type, lineHeight: v as ThemeRecipe["type"]["lineHeight"] } })))}
+      ${this.#optional("Text weight", "Light body text needs a font that has a light weight.", t.bodyWeight, "Regular", [
+        ["light", "Light", html`<span class="td-aa td-body" style="font-weight:300">Aa</span>`],
+        ["regular", "Regular", html`<span class="td-aa td-body" style="font-weight:400">Aa</span>`],
+        ["medium", "Medium", html`<span class="td-aa td-body" style="font-weight:500">Aa</span>`],
+      ], (v) => setType("bodyWeight", v as ThemeRecipe["type"]["bodyWeight"]))}
+      ${this.#optional("Letter spacing", "Slightly wider spacing can help small or light text.", t.bodyTracking, "Normal", [
+        ["normal", "Normal", html`<span class="td-aa td-body">abc</span>`],
+        ["wide", "Wide", html`<span class="td-aa td-body" style="letter-spacing:0.08em">abc</span>`],
+      ], (v) => setType("bodyTracking", v as ThemeRecipe["type"]["bodyTracking"]))}
+      ${this.#optional("Paragraph rhythm", "Space between paragraphs and below headings.", t.paragraphSpacing, "Normal", [
+        ["compact", "Compact", html`<span class="td-lines" style="gap:3px"><span></span><span></span><span></span></span>`],
+        ["normal", "Normal", html`<span class="td-lines" style="gap:6px"><span></span><span></span><span></span></span>`],
+        ["relaxed", "Relaxed", html`<span class="td-lines" style="gap:9px"><span></span><span></span><span></span></span>`],
+      ], (v) => setType("paragraphSpacing", v as ThemeRecipe["type"]["paragraphSpacing"]))}
+    `;
+  }
+
+  #spacingSection(): TemplateResult {
+    const l = this._recipe.layout;
+    const sp: Spacing = this._recipe.spacing ?? {};
+    const set = <K extends keyof Spacing>(key: K) => (v: string | null) => this.#update((r) => setSpacing(r, key, v as Spacing[K]));
+    const bars = (gap: number, count = 3) =>
+      html`<span class="td-density" style="gap:${gap}px">${Array.from({ length: count }, () => html`<span></span>`)}</span>`;
+    const pad = (px: number) => html`<span class="td-pad" style="padding:${px}px"><span></span></span>`;
+    const cols = (gap: number) => html`<span class="td-cols" style="gap:${gap}px"><span></span><span></span><span></span></span>`;
+    return html`
+      ${this.#sectionHead("Spacing", "spacing")}
+      ${this.#choice("Overall whitespace", l.density, (["compact", "balanced", "airy"] as const).map((v) => [
+        v, title(v), bars(v === "compact" ? 2 : v === "balanced" ? 5 : 9),
+      ]), (v) => this.#update((r) => ({ ...r, layout: { ...r.layout, density: v as ThemeRecipe["layout"]["density"] } })))}
+      ${this.#optional("Section padding", "Space above and below each section.", sp.section, "Comfortable", [
+        ["compact", "Compact", pad(3)], ["comfortable", "Comfortable", pad(6)], ["spacious", "Spacious", pad(9)], ["extra", "Extra", pad(12)],
+      ], set("section"))}
+      ${this.#optional("On phones", "Section padding on small screens, compared with desktop.", sp.mobile, "Reduced", [
+        ["same", "Same", html`<span class="td-phone" style="padding:8px 3px"><span></span></span>`],
+        ["reduced", "Reduced", html`<span class="td-phone" style="padding:5px 3px"><span></span></span>`],
+        ["compact", "Compact", html`<span class="td-phone" style="padding:3px 3px"><span></span></span>`],
+      ], set("mobile"))}
+      ${this.#optional("Card padding", "Inside cards, testimonials, pricing plans and form panels.", sp.cardPadding, "Comfortable", [
+        ["compact", "Compact", pad(3)], ["comfortable", "Comfortable", pad(6)], ["spacious", "Spacious", pad(9)],
+      ], set("cardPadding"))}
+      ${this.#optional("Grid gap", "Between cards in grids and between columns.", sp.gap, "Standard", [
+        ["tight", "Tight", cols(2)], ["standard", "Standard", cols(5)], ["loose", "Loose", cols(9)],
+      ], set("gap"))}
+      ${this.#optional("Page gutters", "Space at the left and right edge of the page; grows on larger screens.", sp.gutter, "Standard", [
+        ["tight", "Tight", html`<span class="td-gutter" style="padding:0 2px"><span></span></span>`],
+        ["standard", "Standard", html`<span class="td-gutter" style="padding:0 6px"><span></span></span>`],
+        ["roomy", "Roomy", html`<span class="td-gutter" style="padding:0 11px"><span></span></span>`],
+      ], set("gutter"))}
+      ${this._advanced
+        ? html`
+            ${this.#optional("Stacked blocks", "Space between blocks stacked inside a section or column.", sp.rhythm, "Normal", [
+              ["tight", "Tight", bars(2, 2)], ["normal", "Normal", bars(5, 2)], ["relaxed", "Relaxed", bars(9, 2)],
+            ], set("rhythm"))}
+            ${this.#optional("Small spacing", "Spacing inside components (labels, lists, buttons).", sp.unit, "Standard", [
+              ["compact", "Compact", bars(2, 4)], ["standard", "Standard", bars(3, 4)], ["roomy", "Roomy", bars(5, 4)],
+            ], set("unit"))}`
+        : nothing}
     `;
   }
 
   #shapeSection(): TemplateResult {
     const s = this._recipe.shape;
     const primary = this._recipe.colors.primary;
-    const radius: Record<string, string> = { sharp: "0", soft: "6px", rounded: "12px", extra: "20px" };
     const buttonRadius: Record<string, string> = { square: "0", rounded: "8px", pill: "999px" };
+    const setShape = <K extends keyof ThemeRecipe["shape"]>(key: K) => (v: string | null) =>
+      this.#update((r) => setOptional(r, "shape", key as never, v as never));
+    const shape = (radius: string) => html`<span class="td-shape" style="border-radius:${radius}"></span>`;
+    const corners = (values: readonly string[]): Option[] =>
+      values.map((v) => [v, v === "extra" ? "Extra round" : title(v), shape(CORNER_PREVIEW[v])] as const);
+    const shadows = (values: readonly string[]): Option[] =>
+      values.map((v) => [v, title(v), html`<span class="td-shape td-lifted" style="box-shadow:${SHADOW_PREVIEW[v]}"></span>`] as const);
+    const elementShadows = ["none", "subtle", "soft", "elevated", "floating", "strong"] as const;
     return html`
-      <h3>Shapes & buttons</h3>
-      ${this.#choice("Corners", s.corners, (["sharp", "soft", "rounded", "extra"] as const).map((v) => [
-        v, v === "extra" ? "Extra round" : v[0].toUpperCase() + v.slice(1),
-        html`<span class="td-shape" style="border-radius:${radius[v]}"></span>`,
-      ]), (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, corners: v as ThemeRecipe["shape"]["corners"] } })))}
+      ${this.#sectionHead("Borders & shapes", "shape")}
+      ${this.#choice("Corners", s.corners, corners(["sharp", "subtle", "soft", "rounded", "extra", "pill"]),
+        (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, corners: v as ThemeRecipe["shape"]["corners"] } })))}
       ${this.#choice("Buttons", s.buttons, (["square", "rounded", "pill"] as const).map((v) => [
-        v, v[0].toUpperCase() + v.slice(1),
-        html`<span class="td-button" style="border-radius:${buttonRadius[v]};background:${primary}"></span>`,
+        v, title(v), html`<span class="td-button" style="border-radius:${buttonRadius[v]};background:${primary}"></span>`,
       ]), (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, buttons: v as ThemeRecipe["shape"]["buttons"] } })))}
       ${this.#choice("Button text", s.buttonCase, [
         ["normal", "Normal", nothing],
         ["uppercase", "CAPITALS", nothing],
       ], (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, buttonCase: v as ThemeRecipe["shape"]["buttonCase"] } })))}
-      ${this.#choice("Shadows", s.shadows, (["none", "subtle", "strong"] as const).map((v) => [
-        v, v[0].toUpperCase() + v.slice(1),
-        html`<span class="td-shape" style="box-shadow:${v === "none" ? "none" : v === "subtle" ? "0 4px 10px rgba(0,0,0,.12)" : "0 10px 24px rgba(0,0,0,.25)"}"></span>`,
-      ]), (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, shadows: v as ThemeRecipe["shape"]["shadows"] } })))}
+      ${this.#optional("Cards", "Cards, testimonials, pricing plans and framed panels. Leaf rounds two opposite corners.", s.cards,
+        "Same as corners", corners(["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]), setShape("cards"))}
+      ${this.#optional("Images", "Photos, videos and galleries.", s.images, "Same as corners",
+        corners(["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]), setShape("images"))}
+      ${this.#optional("Form fields", "Text boxes and drop-down lists in forms.", s.inputs, "Same as corners",
+        corners(["sharp", "subtle", "soft", "rounded", "pill"]), setShape("inputs"))}
+      ${this.#choice("Shadows", s.shadows, shadows(["none", "subtle", "strong"]),
+        (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, shadows: v as ThemeRecipe["shape"]["shadows"] } })))}
+      ${this.#optional("Card shadow", "Linked cards get the next level up when hovered.", s.cardShadow, "From shadows",
+        shadows(elementShadows), setShape("cardShadow"))}
+      ${this._advanced
+        ? html`
+            ${this.#optional("Border width", "Lines around fields, menus and the header.", s.borderWidth, "Thin", (["none", "thin", "medium", "thick"] as const).map((v) => [
+              v, title(v), html`<span class="td-shape" style="border-width:${{ none: 0, thin: 1, medium: 2, thick: 3 }[v]}px;border-color:var(--uui-color-text)"></span>`,
+            ]), setShape("borderWidth"))}
+            ${this.#optional("Menus", "Drop-down and mega menu panels.", s.dropdowns, "Same as corners",
+              corners(["sharp", "subtle", "soft", "rounded", "extra"]), setShape("dropdowns"))}
+            ${this.#optional("Menu shadow", "Depth of drop-down and mega menu panels.", s.dropdownShadow, "From shadows",
+              shadows(elementShadows), setShape("dropdownShadow"))}
+            ${this.#optional("Header shadow", "A shadow under the header separates it from the page.", s.headerShadow, "None",
+              shadows(elementShadows), setShape("headerShadow"))}`
+        : nothing}
     `;
   }
 
   #layoutSection(): TemplateResult {
     const l = this._recipe.layout;
+    const width = (pct: number) => html`<span class="td-width"><span style="width:${pct}%"></span></span>`;
     return html`
-      <h3>Layout</h3>
-      ${this.#choice("Content width", l.width, (["narrow", "standard", "wide"] as const).map((v) => [
-        v, v[0].toUpperCase() + v.slice(1),
-        html`<span class="td-width"><span style="width:${v === "narrow" ? 50 : v === "standard" ? 70 : 90}%"></span></span>`,
+      ${this.#sectionHead("Layout", "layout")}
+      ${this.#choice("Content width", l.width, (["narrow", "standard", "wide", "fluid"] as const).map((v) => [
+        v, v === "fluid" ? "Full width" : title(v), width(v === "narrow" ? 50 : v === "standard" ? 70 : v === "wide" ? 85 : 100),
       ]), (v) => this.#update((r) => ({ ...r, layout: { ...r.layout, width: v as ThemeRecipe["layout"]["width"] } })))}
-      ${this.#choice("Whitespace", l.density, (["compact", "balanced", "airy"] as const).map((v) => [
-        v, v[0].toUpperCase() + v.slice(1),
-        html`<span class="td-density" style="gap:${v === "compact" ? 2 : v === "balanced" ? 5 : 9}px"><span></span><span></span><span></span></span>`,
-      ]), (v) => this.#update((r) => ({ ...r, layout: { ...r.layout, density: v as ThemeRecipe["layout"]["density"] } })))}
+      ${this.#optional("Section width", "How wide sections are unless a section chooses its own width.", l.sectionWidth, "Wide",
+        (["standard", "wide", "extra-wide", "full"] as const).map((v) => [
+          v, title(v), width(v === "standard" ? 65 : v === "wide" ? 80 : v === "extra-wide" ? 90 : 100),
+        ]), (v) => this.#update((r) => setOptional(r, "layout", "sectionWidth", v as ThemeRecipe["layout"]["sectionWidth"])))}
+      ${this.#optional("Section headings", "Alignment of section titles and intros, unless a section sets its own.", l.headingAlign, "Left", [
+        ["start", "Left", html`<span class="td-align" style="align-items:flex-start"><span></span><span></span></span>`],
+        ["center", "Centred", html`<span class="td-align" style="align-items:center"><span></span><span></span></span>`],
+      ], (v) => this.#update((r) => setOptional(r, "layout", "headingAlign", v as ThemeRecipe["layout"]["headingAlign"])))}
+      <p class="td-help">Page gutters, grid gaps and section padding are under <button type="button" class="td-link" @click=${() => (this._section = "spacing")}>Spacing</button>.</p>
+    `;
+  }
+
+  #motionSection(): TemplateResult {
+    const m: Motion = this._recipe.motion ?? {};
+    const intensity = motionIntensity(this._recipe);
+    const set = <K extends keyof Motion>(key: K) => (v: string | null) => this.#update((r) => setMotion(r, key, v as Motion[K]));
+    const demo = motionPreview(this._recipe);
+    return html`
+      ${this.#sectionHead("Motion", "motion")}
+      <p class="td-help">Visitors who ask their device for reduced motion always get none.</p>
+      <div class="td-field">
+        <span class="td-label">Motion intensity</span>
+        <div class="td-presets td-presets--grid" role="group" aria-label="Motion intensity">
+          ${MOTION_INTENSITIES.map((p) => html`<button type="button" class="td-preset" aria-pressed=${intensity === p.id}
+              @click=${() => this.#update((r) => ({ ...r, motion: { ...p.motion } }))}>
+            <strong>${p.name}</strong><span class="td-help">${p.help}</span>
+          </button>`)}
+        </div>
+      </div>
+      ${this.#optional("Transition speed", "Menus open and cards react at this speed.", m.speed, "Normal", (["instant", "fast", "normal", "slow"] as const).map((v) => [
+        v, title(v), nothing,
+      ]), set("speed"))}
+      ${this.#optional("Feel", "How a movement starts and stops.", m.easing, "Standard", [
+        ["standard", "Standard", nothing], ["smooth", "Smooth", nothing], ["snappy", "Snappy", nothing], ["gentle", "Gentle", nothing],
+      ], set("easing"))}
+      ${this.#optional("Hover", "How far linked cards rise when hovered.", m.hoverLift, "Normal", (["none", "subtle", "normal", "strong"] as const).map((v) => [
+        v, v === "none" ? "Stay still" : title(v), nothing,
+      ]), set("hoverLift"))}
+      <div class="td-field">
+        <span class="td-label">Try it</span>
+        <span class="td-help">Hover or focus the card to feel the motion.</span>
+        <button type="button" class="td-motion-demo" style="--td-duration:${demo.duration};--td-easing:${demo.easing};--td-lift:${demo.lift}">
+          Linked card
+        </button>
+      </div>
     `;
   }
 
@@ -688,7 +859,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             return { ...r, locks: next.size ? [...next] : null };
           });
         }} />
-        ${PANEL_TITLES[panel]}
+        ${LOCK_TITLES[panel] ?? panel}
       </label>`)}
     `;
   }
@@ -696,16 +867,54 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #choice(
     label: string,
     value: string,
-    options: Array<readonly [string, string, TemplateResult | typeof nothing]>,
+    options: ReadonlyArray<Option>,
     set: (value: string) => void,
   ): TemplateResult {
     return html`<div class="td-field">
       <span class="td-label">${label}</span>
       <div class="td-tiles" role="group" aria-label=${label}>
         ${options.map(([v, name, visual]) => html`<button type="button" class="td-tile" aria-pressed=${value === v} @click=${() => set(v)}>
-          ${visual}<span>${name}</span>
+          ${visual === nothing ? nothing : html`<span class="td-visual" aria-hidden="true">${visual}</span>`}<span>${name}</span>
         </button>`)}
       </div>
+    </div>`;
+  }
+
+  /**
+   * An inheritable choice: the first tile ("Default") clears it so the theme inherits, and says what
+   * that inherited value is.
+   */
+  #optional(
+    label: string,
+    help: string,
+    value: string | null | undefined,
+    inherited: string,
+    options: ReadonlyArray<Option>,
+    set: (value: string | null) => void,
+  ): TemplateResult {
+    const isDefault = value == null;
+    return html`<div class="td-field">
+      <span class="td-label">${label}</span>
+      <span class="td-help">${help}</span>
+      <div class="td-tiles" role="group" aria-label=${label}>
+        <button type="button" class="td-tile td-tile--default" aria-pressed=${isDefault} aria-label=${`Default: ${inherited}`}
+          @click=${() => set(null)}>
+          <span class="td-default-mark" aria-hidden="true">↺</span><span>Default</span><span class="td-help">${inherited}</span>
+        </button>
+        ${options.map(([v, name, visual]) => html`<button type="button" class="td-tile" aria-pressed=${value === v} @click=${() => set(v)}>
+          ${visual === nothing ? nothing : html`<span class="td-visual" aria-hidden="true">${visual}</span>`}<span>${name}</span>
+        </button>`)}
+      </div>
+    </div>`;
+  }
+
+  /** Section title with "Reset to defaults" when it has inheritable choices set. */
+  #sectionHead(heading: string, section: ResettableSection): TemplateResult {
+    return html`<div class="td-section-head">
+      <h3>${heading}</h3>
+      ${hasOverrides(this._recipe, section)
+        ? html`<button type="button" class="td-link" @click=${() => this.#update((r) => resetSection(r, section))}>Reset to defaults</button>`
+        : nothing}
     </div>`;
   }
 
@@ -753,6 +962,37 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-density { display: flex; flex-direction: column; width: 40px; }
     .td-density span { display: block; height: 5px; background: var(--uui-color-border-emphasis); border-radius: 2px; }
     .td-presets { display: grid; gap: 8px; }
+    .td-presets--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    h4 { margin: var(--uui-size-space-5) 0 var(--uui-size-space-2); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--uui-color-text-alt); }
+    .td-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .td-tile:focus-visible, .td-preset:focus-visible, .td-nav button:focus-visible, .td-link:focus-visible, .td-motion-demo:focus-visible {
+      outline: 2px solid var(--uui-color-focus); outline-offset: 2px;
+    }
+    .td-visual { display: contents; }
+    .td-tile--default { color: var(--uui-color-text-alt); }
+    .td-tile--default .td-help { font-size: 10px; line-height: 1.2; }
+    .td-default-mark { font-size: 18px; line-height: 26px; }
+    .td-lifted { background: var(--uui-color-surface); }
+    .td-body { font-family: var(--uui-font-family), sans-serif; font-size: 18px; }
+    .td-lines { display: flex; flex-direction: column; width: 40px; }
+    .td-lines span { display: block; height: 4px; background: var(--uui-color-border-emphasis); border-radius: 2px; }
+    .td-pad, .td-phone, .td-gutter { display: block; border: 1px solid var(--uui-color-border); border-radius: 4px; box-sizing: border-box; }
+    .td-pad { width: 42px; }
+    .td-phone { width: 20px; height: 32px; }
+    .td-gutter { width: 52px; height: 26px; display: flex; }
+    .td-pad span, .td-phone span, .td-gutter span { display: block; height: 100%; min-height: 6px; background: var(--uui-color-border-emphasis); border-radius: 2px; flex: 1; }
+    .td-cols { display: flex; width: 46px; }
+    .td-cols span { flex: 1; height: 18px; background: var(--uui-color-border-emphasis); border-radius: 2px; }
+    .td-align { display: flex; flex-direction: column; gap: 3px; width: 46px; }
+    .td-align span { display: block; height: 5px; width: 60%; background: var(--uui-color-border-emphasis); border-radius: 2px; }
+    .td-align span + span { width: 85%; height: 3px; }
+    .td-motion-demo {
+      font: inherit; padding: 16px; border: 1px solid var(--uui-color-border); border-radius: 10px; background: var(--uui-color-surface);
+      box-shadow: 0 1px 3px rgba(0,0,0,.08); cursor: pointer; text-align: left;
+      transition: transform var(--td-duration) var(--td-easing), box-shadow var(--td-duration) var(--td-easing);
+    }
+    .td-motion-demo:hover, .td-motion-demo:focus-visible { transform: translateY(var(--td-lift)); box-shadow: 0 10px 24px rgba(0,0,0,.14); }
+    @media (prefers-reduced-motion: reduce) { .td-motion-demo { transition: none; } }
     .td-preset { display: grid; gap: 4px; text-align: left; padding: 10px 12px; border: 1px solid var(--uui-color-border); border-radius: 10px; background: var(--uui-color-surface); cursor: pointer; }
     .td-preset[aria-pressed="true"] { border: 2px solid var(--uui-color-selected); padding: 9px 11px; }
     .td-swatches { display: flex; gap: 4px; }

@@ -29,6 +29,12 @@ public enum SemanticTokenKind
 
     /// <summary>A unitless line height, 0.9–2.4.</summary>
     LineHeight,
+
+    /// <summary>A font weight, 100–900 in steps of 100.</summary>
+    Weight,
+
+    /// <summary>One of the token's <see cref="SemanticToken.AllowedValues"/>.</summary>
+    Keyword,
 }
 
 /// <summary>
@@ -37,7 +43,7 @@ public enum SemanticTokenKind
 /// it used before. A theme that does not set the token therefore renders exactly as before, and setting
 /// it changes every component that plays that role.
 /// </summary>
-public sealed record SemanticToken(string Id, SemanticTokenKind Kind, string Fallback, string Description)
+public sealed record SemanticToken(string Id, SemanticTokenKind Kind, string Fallback, string Description, IReadOnlyList<string>? AllowedValues = null)
 {
     /// <summary>The CSS custom property name, e.g. <c>--umbfy-card-radius</c>.</summary>
     public string CssName => "--umbfy-" + Id.Replace('.', '-');
@@ -61,6 +67,9 @@ public static partial class SemanticTokens
     public const string CardPaddingLarge = "card.padding-large";
     public const string CardGap = "card.gap";
     public const string ColumnsGap = "columns.gap";
+    public const string SectionWidth = "section.width";
+    public const string SectionHeaderAlign = "section-header.align";
+    public const string SectionHeaderMargin = "section-header.margin";
 
     // Borders and shapes
     public const string BorderWidth = "border.width";
@@ -83,6 +92,7 @@ public static partial class SemanticTokens
     public const string HeadingSpace = "heading.space";
     public const string BodyLetterSpacing = "body.letter-spacing";
     public const string ParagraphSpace = "paragraph.space";
+    public const string BodyWeight = "body.weight";
 
     // Motion
     public const string MotionHover = "motion.hover";
@@ -100,6 +110,9 @@ public static partial class SemanticTokens
         new(CardPaddingLarge, SemanticTokenKind.Length, "var(--umbfy-space-8, 2rem)", "Inner padding of large cards (pricing plans, form cards)."),
         new(CardGap, SemanticTokenKind.Length, "var(--umbfy-space-6, 1.5rem)", "Gap between cards in grids and lists."),
         new(ColumnsGap, SemanticTokenKind.Length, "var(--umbfy-space-8, 2rem)", "Default gap between layout columns."),
+        new(SectionWidth, SemanticTokenKind.Length, "var(--umbfy-container-wide, 80rem)", "Width of sections that don't choose their own."),
+        new(SectionHeaderAlign, SemanticTokenKind.Keyword, "inherit", "Alignment of section headings (eyebrow, title, intro).", ["start", "center"]),
+        new(SectionHeaderMargin, SemanticTokenKind.Keyword, "0", "Inline margin of section headings (auto centres them).", ["0", "auto"]),
 
         new(BorderWidth, SemanticTokenKind.Length, "1px", "Width of borders on inputs, dropdowns and the header."),
         new(CardRadius, SemanticTokenKind.Corners, "var(--umbfy-radius-large, 1rem)", "Corner radius of cards and framed panels."),
@@ -119,6 +132,7 @@ public static partial class SemanticTokens
         new(HeadingSpace, SemanticTokenKind.Length, "var(--umbfy-space-4, 1rem)", "Space below headings."),
         new(BodyLetterSpacing, SemanticTokenKind.LetterSpacing, "normal", "Letter spacing of body text."),
         new(ParagraphSpace, SemanticTokenKind.Length, "var(--umbfy-space-4, 1rem)", "Space between paragraphs."),
+        new(BodyWeight, SemanticTokenKind.Weight, "400", "Weight of body text."),
 
         new(MotionHover, SemanticTokenKind.Duration, "var(--umbfy-motion-duration-normal, 200ms)", "Duration of hover effects (cards, logos)."),
         new(MotionMenu, SemanticTokenKind.Duration, "var(--umbfy-motion-duration-fast, 150ms)", "Duration of opening and closing menus."),
@@ -157,6 +171,8 @@ public static partial class SemanticTokens
             SemanticTokenKind.Factor => Number(v) is >= 0 and <= 2,
             SemanticTokenKind.LetterSpacing => v == "normal" || (EmPattern().Match(v) is { Success: true } em && Number(em.Groups[1].Value) is >= -0.1 and <= 0.3),
             SemanticTokenKind.LineHeight => Number(v) is >= 0.9 and <= 2.4,
+            SemanticTokenKind.Weight => v.Length == 3 && Number(v) is >= 100 and <= 900 and var w && w % 100 == 0,
+            SemanticTokenKind.Keyword => token.AllowedValues?.Contains(v, StringComparer.Ordinal) == true,
             _ => false,
         };
     }

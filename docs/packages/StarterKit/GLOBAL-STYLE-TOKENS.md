@@ -1,4 +1,4 @@
-# Global style tokens (0.17.0)
+# Global style tokens (0.17.0, extended in 0.18.0)
 
 Semantic, role-based tokens added by SK-08.4.1. They are generated as CSS custom properties
 (`--umbfy-` + id, with dots replaced by dashes), in the Theme's hashed CSS file.
@@ -21,6 +21,9 @@ Registry: `UMBFY.Umbraco.StarterKit.DesignSystem.SemanticTokens`.
 | `card.padding-large` | length | `var(--umbfy-space-8, 2rem)` | Pricing plans, form and newsletter cards |
 | `card.gap` | length | `var(--umbfy-space-6, 1.5rem)` | Gaps in card, feature, testimonial and pricing grids |
 | `columns.gap` | length | `var(--umbfy-space-8, 2rem)` | Layout columns |
+| `section.width` (0.18) | length | `var(--umbfy-container-wide, 80rem)` | Width of sections without their own width (also header/footer containers) |
+| `section-header.align` (0.18) | `start` or `center` | none (inherits) | Section headings (eyebrow, title, intro); sections with their own alignment and CTA banners win |
+| `section-header.margin` (0.18) | `0` or `auto` | none (initial) | Centres the heading block together with `section-header.align` |
 
 ### Borders and shapes
 
@@ -52,6 +55,7 @@ Registry: `UMBFY.Umbraco.StarterKit.DesignSystem.SemanticTokens`.
 | `heading.space` | length | `var(--umbfy-space-4, 1rem)` | Space below headings |
 | `body.letter-spacing` | `normal` or em | `normal` | Body text |
 | `paragraph.space` | length | `var(--umbfy-space-4, 1rem)` | Space between paragraphs |
+| `body.weight` (0.18) | weight 100–900 | `400` | Body text |
 
 ### Motion
 
@@ -91,6 +95,9 @@ reduced-motion duration, like the scale durations.
 | `motion.easing` | `standard`, `smooth`, `snappy`, `gentle` | Scale easing + `motion.easing` |
 | `motion.hoverLift` | `none`, `subtle`, `normal`, `strong` | `hover.lift` |
 | `layout.width` | adds `fluid` | Containers at 100% |
+| `layout.sectionWidth` (0.18) | `standard`, `wide`, `extra-wide`, `full` | `section.width` (from the content width scale) |
+| `layout.headingAlign` (0.18) | `start`, `center` | `section-header.align`, `section-header.margin` |
+| `type.bodyWeight` (0.18) | `light`, `regular`, `medium` | `body.weight` (300 / 400 / 500); *light* also loads weight 300 from Google |
 | `shape.corners` | adds `subtle`, `pill` | Radius scale |
 
 ## Overriding tokens directly
@@ -100,6 +107,9 @@ kind. For example, `"card.radius": "2rem 0"` is accepted. `"card.radius": "red"`
 `"motion.hover": "5s"` are refused.
 
 ## Using tokens in custom CSS
+
+The two `section-header.*` tokens are read **without** a fallback on purpose: when a theme does not set
+them, the declarations fall back to the inherited/initial value, which is exactly the pre-0.18 rendering.
 
 Read semantic tokens with the scale token as fallback, so your CSS works with every Theme:
 

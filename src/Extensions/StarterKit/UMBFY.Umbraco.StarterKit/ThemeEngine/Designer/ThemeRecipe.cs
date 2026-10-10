@@ -245,6 +245,9 @@ public sealed class RecipeType
     /// <summary>Space between paragraphs and below headings: <c>compact</c>, <c>normal</c> or <c>relaxed</c> (null inherits).</summary>
     public string? ParagraphSpacing { get; init; }
 
+    /// <summary>Weight of body text: <c>light</c> (300), <c>regular</c> (400) or <c>medium</c> (500) (null inherits).</summary>
+    public string? BodyWeight { get; init; }
+
     public RecipeType Normalize() => new()
     {
         BaseSize = Math.Clamp(BaseSize, 15, 20),
@@ -256,6 +259,7 @@ public sealed class RecipeType
         HeadingTracking = ThemeRecipe.Optional(HeadingTracking, "tight", "normal", "wide"),
         BodyTracking = ThemeRecipe.Optional(BodyTracking, "normal", "wide"),
         ParagraphSpacing = ThemeRecipe.Optional(ParagraphSpacing, "compact", "normal", "relaxed"),
+        BodyWeight = ThemeRecipe.Optional(BodyWeight, "light", "regular", "medium"),
     };
 }
 
@@ -328,10 +332,21 @@ public sealed class RecipeLayout
     /// <summary>Whitespace between sections: <c>compact</c>, <c>balanced</c> or <c>airy</c>.</summary>
     public string Density { get; init; } = "balanced";
 
+    /// <summary>
+    /// Width of sections that don't set their own: <c>standard</c>, <c>wide</c>, <c>extra-wide</c> or
+    /// <c>full</c> (null inherits: wide).
+    /// </summary>
+    public string? SectionWidth { get; init; }
+
+    /// <summary>Alignment of section headings (eyebrow, title, intro): <c>start</c> or <c>center</c> (null inherits: start).</summary>
+    public string? HeadingAlign { get; init; }
+
     public RecipeLayout Normalize() => new()
     {
         Width = ThemeRecipe.OneOf(Width, "standard", "narrow", "standard", "wide", "fluid"),
         Density = ThemeRecipe.OneOf(Density, "balanced", "compact", "balanced", "airy"),
+        SectionWidth = ThemeRecipe.Optional(SectionWidth, "standard", "wide", "extra-wide", "full"),
+        HeadingAlign = ThemeRecipe.Optional(HeadingAlign, "start", "center"),
     };
 }
 

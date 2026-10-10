@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.18.0
+
+SK-08.4.2 **Theme Designer 2.0**: every design token from 0.17 can now be set visually, with a live
+preview of the site's own pages. See `docs/packages/StarterKit/THEME-DESIGNER.md` § 6.
+
+- **New panels:**
+  - **Spacing:** overall whitespace, section padding, on phones, card padding, grid gap, page gutters; Advanced adds stacked blocks and small spacing.
+  - **Motion:** intensity presets (None, Calm, Balanced, Lively), transition speed, feel, hover, and a "Try it" card.
+- **Expanded panels:**
+  - **Text:** heading line spacing and letter spacing; body text weight, letter spacing and paragraph rhythm, grouped into Headings and Body text.
+  - **Borders & shapes** (was "Shapes & buttons"): subtle and pill corners; separate shapes for cards (including leaf), images and form fields; card shadow. Advanced adds border width, menu shape and shadow, and header shadow.
+  - **Layout:** full-width content, default section width, section heading alignment.
+- **Inheritance in the UI:**
+  - Every optional choice has a **Default** tile that says what it inherits.
+  - **Reset to defaults** clears a whole section.
+  - Choices are stored only when made, so untouched themes keep compiling to the same CSS.
+- **New design tokens** (schema 2, additive): `body.weight`, `section.width`, and `section-header.align`/`.margin`.
+  - `umbfy-site.css` reads them with the previous values as fallback.
+  - Sections and CTA banners with their own alignment keep it.
+  - A light body weight also loads weight 300 from Google Fonts.
+- **Locks:** Spacing is covered by the *Layout & spacing* lock, and Motion by its own lock. The server refuses tampered changes to any of the new fields.
+- **Accessibility:** labelled tile groups with `aria-pressed`, visuals hidden from screen readers, visible focus, and a motion demo that respects reduced motion.
+- **Compatibility:**
+  - Golden CSS hashes are unchanged.
+  - Computed styles on 7 starter sites are identical to 0.17.0: 6,476 elements × 34 properties, 0 differences.
+
 ## 0.17.0
 
 SK-08.4.1 **Design tokens**, the first phase of the Advanced Design & Layout Engine. Global design choices
