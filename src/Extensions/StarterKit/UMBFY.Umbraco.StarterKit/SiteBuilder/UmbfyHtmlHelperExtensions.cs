@@ -141,6 +141,13 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<meta name=\"twitter:card\" content=\"summary_large_image\" />\n");
         }
 
+        if (site.ThemeStylesheet.FontsHref is { } fonts)
+        {
+            sb.Append("<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n");
+            sb.Append("<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n");
+            sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(fonts)).Append("\" />\n");
+        }
+
         if (site.ThemeStylesheet.Href is { } href)
         {
             sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(href)).Append("\" />\n");

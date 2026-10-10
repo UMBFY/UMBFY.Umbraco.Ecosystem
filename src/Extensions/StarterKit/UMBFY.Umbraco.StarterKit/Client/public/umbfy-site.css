@@ -37,6 +37,7 @@ body.umbfy-site {
 }
 .umbfy-site h1, .umbfy-site h2, .umbfy-site h3, .umbfy-site h4, .umbfy-site h5, .umbfy-site h6 {
   font-family: var(--umbfy-font-family-heading, inherit);
+  text-transform: var(--umbfy-heading-text-transform, none);
   line-height: 1.2;
   margin: 0 0 var(--umbfy-space-4, 1rem);
   text-wrap: balance;
@@ -143,7 +144,8 @@ body.umbfy-site {
 .umbfy-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--umbfy-space-2, .5rem);
   padding: .7em 1.4em; font: inherit; font-weight: var(--umbfy-type-button-weight, 600); line-height: 1.2;
-  text-decoration: none; border: 1px solid transparent; border-radius: var(--umbfy-radius-medium, .5rem); cursor: pointer;
+  text-decoration: none; border: 1px solid transparent; border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem)); cursor: pointer;
+  text-transform: var(--umbfy-button-text-transform, none);
 }
 .umbfy-btn--small { padding: .45em 1em; font-size: .875rem; }
 .umbfy-btn--large { padding: .9em 1.8em; font-size: 1.1rem; }

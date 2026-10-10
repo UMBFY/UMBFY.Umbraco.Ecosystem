@@ -250,18 +250,19 @@ public static class ThemeRecipeBuilder
         string lineHeight = t.LineHeight switch { "tight" => "1.45", "relaxed" => "1.75", _ => "1.6" };
         int bold = Math.Max(t.HeadingWeight, 600);
 
-        TypographyRole Heading(int step, double lh, string letterSpacing, double minFactor) =>
-            new(Fluid(basePx * Math.Pow(ratio, step), minFactor), t.HeadingWeight, Num(lh), letterSpacing, null, "none");
+        // Each level is one step of the modular scale, capped so the "dramatic" scale stays elegant on desktops.
+        TypographyRole Heading(int step, double maxRem, double lh, string letterSpacing, double minFactor) =>
+            new(Fluid(Math.Min(basePx * Math.Pow(ratio, step), maxRem * 16), minFactor), t.HeadingWeight, Num(lh), letterSpacing, null, "none");
 
         Dictionary<string, TypographyRole> roles = new(TypographyScale.NeutralDefaults.ResolvedRoles, StringComparer.Ordinal)
         {
-            [DesignTokenIds.TypeDisplayXl] = Heading(7, 1.08, "-0.02em", 0.55),
-            [DesignTokenIds.TypeDisplayL] = Heading(6, 1.12, "-0.015em", 0.6),
-            [DesignTokenIds.TypeH1] = Heading(5, 1.18, "-0.01em", 0.65),
-            [DesignTokenIds.TypeH2] = Heading(4, 1.22, "-0.01em", 0.72),
-            [DesignTokenIds.TypeH3] = Heading(3, 1.3, "0", 0.82),
-            [DesignTokenIds.TypeH4] = Heading(2, 1.35, "0", 0.9),
-            [DesignTokenIds.TypeH5] = Heading(1, 1.4, "0", 1),
+            [DesignTokenIds.TypeDisplayXl] = Heading(6, 5.5, 1.08, "-0.02em", 0.55),
+            [DesignTokenIds.TypeDisplayL] = Heading(5, 4, 1.12, "-0.015em", 0.62),
+            [DesignTokenIds.TypeH1] = Heading(4, 3.25, 1.18, "-0.01em", 0.68),
+            [DesignTokenIds.TypeH2] = Heading(3, 2.5, 1.22, "-0.01em", 0.76),
+            [DesignTokenIds.TypeH3] = Heading(2, 1.875, 1.3, "0", 0.86),
+            [DesignTokenIds.TypeH4] = Heading(1, 1.5, 1.35, "0", 0.94),
+            [DesignTokenIds.TypeH5] = new(Rem(basePx * 1.125), t.HeadingWeight, "1.4", "0", null, "none"),
             [DesignTokenIds.TypeH6] = new(Rem(basePx), t.HeadingWeight, "1.4", "0.04em", "uppercase", "none"),
             [DesignTokenIds.TypeBodyLarge] = new(Rem(basePx * 1.125), 400, lineHeight, "0", null, "none"),
             [DesignTokenIds.TypeBody] = new(Rem(basePx), 400, lineHeight, "0", null, "none"),
