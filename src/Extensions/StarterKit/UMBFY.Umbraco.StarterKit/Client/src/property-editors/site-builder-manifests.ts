@@ -1,8 +1,9 @@
-import { PE_ICON_PICKER, PE_VARIANT_PICKER } from "../constants.js";
+import { PE_ICON_PICKER, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
- * schemas so the stored values stay compatible with Umbraco's own editors.
+ * schemas so the stored values stay compatible with Umbraco's own editors. The Theme Designer
+ * stores a ThemeRecipe as JSON.
  */
 export const siteBuilderManifests: Array<UmbExtensionManifest> = [
   {
@@ -29,6 +30,19 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
       icon: "icon-favorite",
       group: "Pickers",
       propertyEditorSchemaAlias: "Umbraco.Plain.String",
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_THEME_DESIGNER,
+    name: "UMBFY Theme Designer",
+    elementName: "umbfy-sk-theme-designer",
+    element: () => import("./theme-designer.element.js"),
+    meta: {
+      label: "Theme Designer",
+      icon: "icon-brush",
+      group: "Common",
+      propertyEditorSchemaAlias: "Umbraco.Plain.Json",
     },
   },
 ];

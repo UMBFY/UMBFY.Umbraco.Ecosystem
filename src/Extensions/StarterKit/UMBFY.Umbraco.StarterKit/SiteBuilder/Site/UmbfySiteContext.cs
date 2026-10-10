@@ -80,6 +80,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     private readonly IHttpContextAccessor _http;
     private readonly ILogger<UmbfySiteContextFactory> _logger;
     private readonly Themes.IUmbfyThemeAssets? _designedThemes;
+    private readonly Themes.ThemePreviewStore? _previews;
 
     public UmbfySiteContextFactory(
         IThemeManagementService themes,
@@ -95,9 +96,11 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         IUmbfySiteSettingsService settings,
         IHttpContextAccessor http,
         ILogger<UmbfySiteContextFactory> logger,
-        Themes.IUmbfyThemeAssets? designedThemes = null)
+        Themes.IUmbfyThemeAssets? designedThemes = null,
+        Themes.ThemePreviewStore? previews = null)
     {
         _designedThemes = designedThemes;
+        _previews = previews;
         _themes = themes;
         _themeAssets = themeAssets;
         _compiler = compiler;
@@ -188,6 +191,13 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         IPublishedContent root,
         CancellationToken cancellationToken)
     {
+        // Theme Designer live preview: an unsaved design for this response only.
+        if (_previews?.Find(_http.HttpContext?.Request.Query[Themes.ThemePreviewStore.QueryKey].ToString()) is { } preview)
+        {
+            _http.HttpContext!.Items[Themes.ThemePreviewStore.QueryKey] = true;
+            return (preview.Theme, new UmbfyThemeStylesheet(null, preview.Css, preview.FontsHref));
+        }
+
         if (_designedThemes is not null)
         {
             try

@@ -57,15 +57,19 @@ public static class ThemeContrastChecker
         return checks;
     }
 
+    private const double SuggestionHeadroom = 1.2;
+
     private static ContrastCheck Pair(string id, string label, string fg, string bg, double required, string? field, bool blocking)
     {
         double ratio = ColorMath.Contrast(fg, bg);
         bool passes = ratio >= required;
+        // Fixes aim a little above the minimum so the result reads comfortably, not just barely.
+        double target = Math.Min(required * SuggestionHeadroom, 21);
         string? suggestion = passes || field is null
             ? null
             : field is "colors.background" or "colors.dark"
-                ? ColorMath.EnsureContrast(bg, fg, required)
-                : ColorMath.EnsureContrast(fg, bg, required);
+                ? ColorMath.EnsureContrast(bg, fg, target)
+                : ColorMath.EnsureContrast(fg, bg, target);
         return new ContrastCheck(id, label, fg, bg, Math.Round(ratio, 2), required, passes ? null : field, suggestion, blocking && !passes);
     }
 }

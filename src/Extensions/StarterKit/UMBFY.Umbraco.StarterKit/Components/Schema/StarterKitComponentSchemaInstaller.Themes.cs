@@ -43,9 +43,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.ThemeDocumentTypeKey, SiteBuilderAliases.ThemeDocumentType, "Theme",
                 "Colours, fonts, buttons and spacing of a website, designed visually. Choose it in Website Settings, or on a page's Layout tab for that page and the pages below it.",
                 "icon-brush", SchemaFolderCatalog.DocSiteSettingsKey,
-                [Prop(SiteBuilderAliases.ThemeDesign, "Design", designer, "design", "Design", 0)],
+                [Prop(SiteBuilderAliases.ThemeDesign, "Design", designer, "design", "Design", 0) with { LabelOnTop = true }],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
+        await EnsureDesignerFullWidthAsync(theme, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(siteSettings, [], [theme], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(globalDefaults, [], [theme], created, cancellationToken).ConfigureAwait(false);
 
@@ -58,6 +59,25 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>The designer needs the full width (label above, not beside it).</summary>
+    private async Task EnsureDesignerFullWidthAsync(IContentType theme, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IContentType current = _contentTypes.Get(theme.Key) ?? theme;
+        if (current.PropertyTypes.FirstOrDefault(p => p.Alias == SiteBuilderAliases.ThemeDesign) is not { LabelOnTop: false } design)
+        {
+            return;
+        }
+
+        design.LabelOnTop = true;
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(current, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!update.Success)
+        {
+            _logger.LogWarning("Could not show the Theme Designer full width: {Status}", update.Result);
+        }
     }
 
     private static SchemaPropertyDefinition SiteThemeDefinition(IDataType themePicker) =>

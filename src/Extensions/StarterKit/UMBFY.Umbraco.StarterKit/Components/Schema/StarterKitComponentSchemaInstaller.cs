@@ -1318,6 +1318,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 Description = definition.Description,
                 Mandatory = definition.Mandatory,
                 SortOrder = definition.SortOrder,
+                LabelOnTop = definition.LabelOnTop,
             };
             existing.AddPropertyType(property, definition.GroupAlias, definition.GroupName);
             EnsureGroupIsTab(existing, definition.GroupAlias);
@@ -1376,6 +1377,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 Description = definition.Description,
                 Mandatory = definition.Mandatory,
                 SortOrder = definition.SortOrder,
+                LabelOnTop = definition.LabelOnTop,
             };
             element.AddPropertyType(property, definition.GroupAlias, definition.GroupName);
             EnsureGroupIsTab(element, definition.GroupAlias);

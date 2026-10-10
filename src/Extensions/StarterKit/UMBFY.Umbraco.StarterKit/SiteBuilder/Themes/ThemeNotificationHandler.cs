@@ -119,10 +119,13 @@ public sealed class ThemeNotificationHandler :
         return names;
     }
 
-    /// <summary>A message when a non-administrator changes a locked panel (or the locks), else null.</summary>
+    /// <summary>
+    /// A message when a non-administrator changes a locked panel (or the locks), else null. Changes
+    /// made by code (imports, migrations) have no backoffice user and are not restricted.
+    /// </summary>
     private string? LockViolation(IContent content)
     {
-        if (!content.HasIdentity || _authorization.CanPublish(_authorization.CurrentUser))
+        if (!content.HasIdentity || _authorization.CurrentUser is not { } user || _authorization.CanPublish(user))
         {
             return null;
         }
