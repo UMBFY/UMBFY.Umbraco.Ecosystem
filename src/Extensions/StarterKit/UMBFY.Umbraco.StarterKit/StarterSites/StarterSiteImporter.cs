@@ -30,7 +30,8 @@ public sealed record StarterSiteImportResult(
     int PagesCreated,
     int MediaCreated,
     IReadOnlyList<string> Warnings,
-    string? Error = null)
+    string? Error = null,
+    Guid? MediaFolderKey = null)
 {
     public static StarterSiteImportResult Failed(string error) => new(false, null, 0, 0, [], error);
 }
@@ -301,7 +302,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 created.Count,
                 kit.Media.Count,
                 theme.Metadata.Id);
-            return new StarterSiteImportResult(true, homeKey, created.Count, kit.Media.Count, refs.Warnings.Distinct().ToArray());
+            return new StarterSiteImportResult(true, homeKey, created.Count, kit.Media.Count, refs.Warnings.Distinct().ToArray(), MediaFolderKey: folder.Key);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

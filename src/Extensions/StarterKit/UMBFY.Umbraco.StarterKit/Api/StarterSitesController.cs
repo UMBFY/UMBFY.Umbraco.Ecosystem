@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Provisioning;
 using UMBFY.Umbraco.StarterKit.StarterSites;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Api.Management.Controllers;
@@ -28,14 +29,17 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     private readonly IThemeManagementService _themes;
     private readonly IFormSubmissionStore _submissions;
     private readonly IBackOfficeSecurityAccessor _security;
+    private readonly ISiteProvisioningService _provisioning;
 
     public StarterSitesController(
         IStarterSiteCatalog catalog,
         IStarterSiteImporter importer,
         IThemeManagementService themes,
         IFormSubmissionStore submissions,
-        IBackOfficeSecurityAccessor security)
+        IBackOfficeSecurityAccessor security,
+        ISiteProvisioningService provisioning)
     {
+        _provisioning = provisioning;
         _catalog = catalog;
         _importer = importer;
         _themes = themes;
@@ -116,17 +120,74 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         StarterSiteImportResult result = await _importer
             .ImportAsync(new StarterSiteImportRequest(model.KitId, model.ThemeId, model.SiteName, model.Hostname), userId, cancellationToken)
             .ConfigureAwait(false);
+        string? editorGroup = null;
+        List<string> warnings = [.. result.Warnings];
+        if (result.Success && model.CreateEditorGroup && result.HomeKey is { } homeKey)
+        {
+            EditorGroupResult group = await _provisioning
+                .CreateEditorGroupAsync(homeKey, CurrentUserKey(_security), result.MediaFolderKey, cancellationToken)
+                .ConfigureAwait(false);
+            editorGroup = group.Name;
+            if (!group.Success)
+            {
+                warnings.Add(group.Error ?? "The editor group could not be created.");
+            }
+        }
+
         StarterSiteImportResponse response = new()
         {
             Success = result.Success,
             HomeKey = result.HomeKey,
             PagesCreated = result.PagesCreated,
             MediaCreated = result.MediaCreated,
+            EditorGroup = editorGroup,
+            Warnings = warnings.ToArray(),
+            Error = result.Error,
+        };
+        return result.Success ? Ok(response) : BadRequest(response);
+    }
+
+    /// <summary>The websites that can be cloned (SK-08.5).</summary>
+    [HttpGet("sites")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
+    [ProducesResponseType(typeof(ProvisionableSite[]), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Sites() =>
+        Ok((await _provisioning.ListSitesAsync().ConfigureAwait(false)).ToArray());
+
+    /// <summary>
+    /// Clones a website: its pages and its own settings (with Navigation and Designs) become a new,
+    /// independent website; optional domains and an editor group limited to it.
+    /// </summary>
+    [HttpPost("sites/clone")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
+    [ProducesResponseType(typeof(SiteCloneResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SiteCloneResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Clone([FromBody] SiteCloneRequestModel model, CancellationToken cancellationToken)
+    {
+        int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1;
+        SiteProvisioningResult result = await _provisioning.CloneAsync(
+                new SiteCloneRequest(model.SourceHomeKey, model.SiteName, model.Hostnames, model.PrimaryDomain, model.StagingDomains, model.CreateEditorGroup),
+                userId,
+                CurrentUserKey(_security),
+                cancellationToken)
+            .ConfigureAwait(false);
+        SiteCloneResponse response = new()
+        {
+            Success = result.Success,
+            HomeKey = result.HomeKey,
+            SettingsKey = result.SettingsKey,
+            PagesCopied = result.PagesCopied,
+            SettingsNodesCopied = result.SettingsNodesCopied,
+            EditorGroup = result.EditorGroup,
             Warnings = result.Warnings.ToArray(),
             Error = result.Error,
         };
         return result.Success ? Ok(response) : BadRequest(response);
     }
+
+
 
     [HttpGet("submissions")]
     [MapToApiVersion("1.0")]
@@ -227,6 +288,43 @@ public sealed class StarterSiteImportRequestModel
     public string? SiteName { get; init; }
 
     public string? Hostname { get; init; }
+
+    /// <summary>Also create "{Site} Editors", limited to the new website and its images.</summary>
+    public bool CreateEditorGroup { get; init; }
+}
+
+public sealed class SiteCloneRequestModel
+{
+    public Guid SourceHomeKey { get; init; }
+
+    public string SiteName { get; init; } = string.Empty;
+
+    public string[] Hostnames { get; init; } = [];
+
+    public string? PrimaryDomain { get; init; }
+
+    public string[] StagingDomains { get; init; } = [];
+
+    public bool CreateEditorGroup { get; init; }
+}
+
+public sealed class SiteCloneResponse
+{
+    public bool Success { get; init; }
+
+    public Guid? HomeKey { get; init; }
+
+    public Guid? SettingsKey { get; init; }
+
+    public int PagesCopied { get; init; }
+
+    public int SettingsNodesCopied { get; init; }
+
+    public string? EditorGroup { get; init; }
+
+    public string[] Warnings { get; init; } = [];
+
+    public string? Error { get; init; }
 }
 
 public sealed class StarterSiteImportResponse
@@ -238,6 +336,8 @@ public sealed class StarterSiteImportResponse
     public int PagesCreated { get; init; }
 
     public int MediaCreated { get; init; }
+
+    public string? EditorGroup { get; init; }
 
     public string[] Warnings { get; init; } = [];
 
