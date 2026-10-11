@@ -66,7 +66,11 @@ UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
 | Button Style, Icon, Tracking | A button or feature item inside a block |
 | Fallback Style (theme selector), Newsletter List | Site Settings › Design / Marketing |
 
-**Result on 0.26.0 (Umbraco 18):** all 17 families render, with no browser errors, on the SaaS and Agency kits.
+**Result on 0.26.0 (Umbraco 18):**
+
+- A SaaS kit imported on 0.25: all 17 families render, with no browser errors.
+- An Agency site imported back in 0.12: 16/17, no browser errors. It predates Theme nodes, so there is no Theme
+  Designer to open. Run the gallery on a site imported with the current package.
 
 ## Accessibility sweep (browser)
 
