@@ -10,6 +10,7 @@ import {
   MOTION_INTENSITIES,
   motionIntensity,
   motionPreview,
+  sectionSummary,
   normalizeHex,
   previewUrl,
   resetSection,
@@ -148,5 +149,30 @@ describe("theme designer 2.0 editing (schema 2)", () => {
   it("has a tile preview for every corner and shadow choice", () => {
     for (const c of ["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]) expect(CORNER_PREVIEW[c]).toBeDefined();
     for (const s of ["none", "subtle", "soft", "elevated", "floating", "strong"]) expect(SHADOW_PREVIEW[s]).toBeDefined();
+  });
+});
+
+describe("sectionSummary", () => {
+  const recipe = toRecipe({ colors: { primary: "#c2410c", background: "warm" }, fonts: { heading: { id: "google:fraunces" }, body: { id: "google:dm-sans" } } });
+
+  it("summarises each section in words", () => {
+    expect(sectionSummary(recipe, "colors")).toBe("#C2410C · Warm background");
+    expect(sectionSummary(recipe, "fonts", (id) => ({ "google:fraunces": "Fraunces", "google:dm-sans": "DM Sans" })[id] ?? id)).toBe("Fraunces / DM Sans");
+    expect(sectionSummary(recipe, "type")).toBe("16px · Balanced headings");
+    expect(sectionSummary(recipe, "shape")).toBe("Soft corners · Rounded buttons · Subtle shadows");
+    expect(sectionSummary(recipe, "layout")).toBe("Standard width");
+    expect(sectionSummary(recipe, "start", undefined, "Studio")).toBe("Based on Studio");
+    expect(sectionSummary(recipe, "locks")).toBe("Nothing locked");
+  });
+
+  it("names a motion intensity, or Custom for hand-picked values", () => {
+    expect(sectionSummary(recipe, "motion")).toBe("Default");
+    expect(sectionSummary({ ...recipe, motion: { speed: "fast", easing: "snappy", hoverLift: "strong" } }, "motion")).toBe("Lively");
+    expect(sectionSummary({ ...recipe, motion: { speed: "slow" } }, "motion")).toBe("Custom");
+  });
+
+  it("shows one font once and counts tokens", () => {
+    expect(sectionSummary(toRecipe(null), "fonts", () => "System")).toBe("System");
+    expect(sectionSummary({ ...recipe, overrides: { a: "1", b: "2" } }, "advanced")).toBe("2 tokens");
   });
 });

@@ -304,3 +304,54 @@ export function motionPreview(recipe: ThemeRecipe): { duration: string; easing: 
   const lift = { none: "0", subtle: "-1px", normal: "-2px", strong: "-4px" }[m.hoverLift ?? "normal"] ?? "-2px";
   return { duration, easing, lift };
 }
+
+/** Designer sections, in display order (SK-08.4.5 accordion). */
+export type DesignerSection = "start" | Panel | "spacing" | "locks";
+
+const cap = (v: string) => v[0].toUpperCase() + v.slice(1).replace("-", " ");
+const BACKGROUNDS: Record<string, string> = { white: "White", warm: "Warm", cool: "Cool", tinted: "Tinted" };
+
+/**
+ * One-line summary of a section's current values, shown on its collapsed accordion row so editors
+ * can scan the whole theme without opening every section.
+ */
+export function sectionSummary(
+  recipe: ThemeRecipe,
+  section: DesignerSection,
+  fontName: (id: string) => string = (id) => id,
+  presetName?: string,
+): string {
+  switch (section) {
+    case "start":
+      return presetName ? `Based on ${presetName}` : "Pick a starting look";
+    case "colors":
+      return `${recipe.colors.primary.toUpperCase()} · ${BACKGROUNDS[recipe.colors.background] ?? "Custom"} background${recipe.darkMode === "auto" ? " · dark mode" : ""}`;
+    case "fonts": {
+      const heading = recipe.fonts.heading.id === "custom" ? recipe.fonts.heading.name ?? "Custom" : fontName(recipe.fonts.heading.id);
+      const body = recipe.fonts.body.id === "custom" ? recipe.fonts.body.name ?? "Custom" : fontName(recipe.fonts.body.id);
+      return heading === body ? heading : `${heading} / ${body}`;
+    }
+    case "type":
+      return `${recipe.type.baseSize}px · ${cap(recipe.type.scale)} headings${recipe.type.uppercaseHeadings ? " · capitals" : ""}`;
+    case "spacing":
+      return `${cap(recipe.layout.density)} whitespace${recipe.spacing?.section ? ` · ${cap(recipe.spacing.section)} sections` : ""}`;
+    case "shape":
+      return `${cap(recipe.shape.corners)} corners · ${cap(recipe.shape.buttons)} buttons · ${cap(recipe.shape.shadows)} shadows`;
+    case "layout":
+      return `${recipe.layout.width === "fluid" ? "Full" : cap(recipe.layout.width)} width${recipe.layout.headingAlign === "center" ? " · centred headings" : ""}`;
+    case "motion": {
+      const id = motionIntensity(recipe);
+      if (id) return MOTION_INTENSITIES.find((p) => p.id === id)!.name;
+      return Object.values(recipe.motion ?? {}).some((v) => v != null) ? "Custom" : "Default";
+    }
+    case "advanced": {
+      const n = Object.keys(recipe.overrides ?? {}).length;
+      const font = recipe.fonts.heading.id === "custom" ? "Own font" : null;
+      return [font, n ? `${n} token${n > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ") || "Own font, tokens, copy & import";
+    }
+    case "locks": {
+      const n = recipe.locks?.length ?? 0;
+      return n ? `${n} locked` : "Nothing locked";
+    }
+  }
+}
