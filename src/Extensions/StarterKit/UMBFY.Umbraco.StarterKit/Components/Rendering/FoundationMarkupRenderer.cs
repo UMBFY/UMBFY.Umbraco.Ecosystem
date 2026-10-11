@@ -34,7 +34,8 @@ public sealed record HeaderRenderModel(
     bool Rtl = false,
     UtilityBarModel? Utility = null,
     bool ShowNavigation = true,
-    SiteBuilder.Header.HeaderDesign? Design = null);
+    SiteBuilder.Header.HeaderDesign? Design = null,
+    SiteBuilder.Menus.MenuDesign? Menu = null);
 
 /// <summary>Slim bar above the header: contact details and small links.</summary>
 public sealed record UtilityBarModel(string? Phone, string? Email, IReadOnlyList<ResolvedNavigationItem> Links)
@@ -103,7 +104,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append("<button type=\"button\" class=\"umbfy-header__menu-toggle\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>");
             sb.Append("<span class=\"umbfy-visually-hidden\">Open menu</span>");
             sb.Append("<span aria-hidden=\"true\">☰</span></button>");
-            sb.Append(RenderNavigation(SplitForCenteredLogo(model, design), "umbfy-primary-nav"));
+            string menuClasses = model.Menu is { } menu ? string.Concat(menu.CssClasses().Select(c => " " + c)) : string.Empty;
+            sb.Append(RenderNavigation(SplitForCenteredLogo(model, design), "umbfy-primary-nav", "Primary", menuClasses));
         }
 
         if (model.Configuration.ShowCta && model.Cta is { Buttons.Count: > 0 })
@@ -424,7 +426,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
     public string RenderNavigation(ResolvedNavigation nav, string? id = null) => RenderNavigation(nav, id, "Primary");
 
-    private static string RenderNavigation(ResolvedNavigation nav, string? id, string label)
+    private static string RenderNavigation(ResolvedNavigation nav, string? id, string label, string extraClasses = "")
     {
         ArgumentNullException.ThrowIfNull(nav);
         StringBuilder sb = new();
@@ -434,7 +436,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append(" id=\"").Append(E(id)).Append('"');
         }
 
-        sb.Append(" class=\"umbfy-nav umbfy-nav--").Append(E(nav.DisplayVariant))
+        sb.Append(" class=\"umbfy-nav umbfy-nav--").Append(E(nav.DisplayVariant)).Append(E(extraClasses))
             .Append("\" aria-label=\"").Append(E(label)).Append("\">");
         sb.Append("<ul class=\"umbfy-nav__list\">");
         int counter = 0;
@@ -637,7 +639,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         string parent = children.Length > 0 ? " umbfy-nav__item--has-children" : string.Empty;
         string mega = item.Mega && topLevel && children.Length > 0 ? " umbfy-nav__item--mega" : string.Empty;
         string split = item.SplitStart && topLevel ? " umbfy-nav__item--split" : string.Empty;
-        sb.Append("<li class=\"umbfy-nav__item").Append(active).Append(ancestor).Append(parent).Append(mega).Append(split).Append("\">");
+        string panel = mega.Length > 0 ? MegaClasses(item.MegaPanel, children) : string.Empty;
+        sb.Append("<li class=\"umbfy-nav__item").Append(active).Append(ancestor).Append(parent).Append(mega).Append(panel).Append(split).Append("\">");
 
         string? submenuId = children.Length > 0 ? idPrefix + "-sub-" + (++counter).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         if (item.HasLink)
@@ -669,12 +672,145 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         if (submenuId is not null)
         {
             sb.Append("<ul id=\"").Append(submenuId).Append("\" class=\"umbfy-nav__children\">");
-            foreach (ResolvedNavigationItem child in children)
+            if (children.Any(c => c.Heading))
             {
-                AppendNavItem(sb, child, idPrefix, ref counter, topLevel: false);
+                AppendGroups(sb, children, submenuId, idPrefix, ref counter);
+            }
+            else
+            {
+                foreach (ResolvedNavigationItem child in children)
+                {
+                    AppendNavItem(sb, child, idPrefix, ref counter, topLevel: false);
+                }
+            }
+
+            if (mega.Length > 0 && item.MegaPanel?.Featured is { } featured)
+            {
+                AppendFeatured(sb, featured);
             }
 
             sb.Append("</ul>");
+        }
+
+        sb.Append("</li>");
+    }
+
+    /// <summary>Mega menu layout classes (SK-08.4.4); none for an entry without options (unchanged markup).</summary>
+    private static string MegaClasses(ResolvedMegaPanel? panel, ResolvedNavigationItem[] children)
+    {
+        if (panel is null)
+        {
+            return string.Empty;
+        }
+
+        StringBuilder classes = new();
+        if (panel.Columns is { } columns)
+        {
+            classes.Append(" umbfy-mega--cols-").Append(columns.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (panel.FullWidth)
+        {
+            classes.Append(" umbfy-mega--full");
+        }
+
+        if (panel.Featured is not null)
+        {
+            // The featured column spans every row of links (groups when headed, otherwise single links).
+            int cells = children.Any(c => c.Heading) ? children.Count(c => c.Heading) + (children[0].Heading ? 0 : 1) : children.Length;
+            int rows = Math.Clamp((int)Math.Ceiling(cells / (double)(panel.Columns ?? 3)), 1, 4);
+            classes.Append(" umbfy-mega--featured");
+            if (rows > 1)
+            {
+                classes.Append(" umbfy-mega--rows-").Append(rows.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+
+        return classes.ToString();
+    }
+
+    /// <summary>
+    /// Category headings split a dropdown into labelled groups: each heading starts a group (a column
+    /// in mega menus) whose links are a list named by the heading.
+    /// </summary>
+    private static void AppendGroups(StringBuilder sb, ResolvedNavigationItem[] children, string submenuId, string idPrefix, ref int counter)
+    {
+        List<(ResolvedNavigationItem? Heading, List<ResolvedNavigationItem> Links)> groups = [];
+        foreach (ResolvedNavigationItem child in children)
+        {
+            if (child.Heading || groups.Count == 0)
+            {
+                groups.Add((child.Heading ? child : null, []));
+            }
+
+            if (!child.Heading)
+            {
+                groups[^1].Links.Add(child);
+            }
+        }
+
+        int index = 0;
+        foreach ((ResolvedNavigationItem? heading, List<ResolvedNavigationItem> links) in groups.Where(g => g.Links.Count > 0))
+        {
+            string headingId = submenuId + "-g" + (++index).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            sb.Append("<li class=\"umbfy-mega__group\">");
+            if (heading is not null)
+            {
+                sb.Append("<span class=\"umbfy-mega__heading\" id=\"").Append(headingId).Append("\">").Append(E(heading.Label)).Append("</span>");
+                sb.Append("<ul class=\"umbfy-mega__links\" aria-labelledby=\"").Append(headingId).Append("\">");
+            }
+            else
+            {
+                sb.Append("<ul class=\"umbfy-mega__links\">");
+            }
+
+            foreach (ResolvedNavigationItem link in links)
+            {
+                AppendNavItem(sb, link, idPrefix, ref counter, topLevel: false);
+            }
+
+            sb.Append("</ul></li>");
+        }
+    }
+
+    /// <summary>
+    /// The featured panel of a mega menu. Its image is only requested when the menu first opens
+    /// (<c>data-umbfy-src</c>, swapped in by the navigation script); <c>noscript</c> keeps it without JavaScript.
+    /// </summary>
+    private static void AppendFeatured(StringBuilder sb, ResolvedMegaFeature featured)
+    {
+        sb.Append("<li class=\"umbfy-mega__featured\">");
+        if (featured.Image is { } image)
+        {
+            string size = image.Width is int w && image.Height is int h
+                ? " width=\"" + w.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\" height=\"" + h.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\""
+                : string.Empty;
+            string? srcset = ResponsiveImages.SrcSet(image.Url, 1024);
+            sb.Append("<img class=\"umbfy-mega__image\" alt=\"").Append(E(image.Alt)).Append('"').Append(size)
+                .Append(" decoding=\"async\" data-umbfy-src=\"").Append(E(image.Url)).Append('"');
+            if (srcset is not null)
+            {
+                sb.Append(" data-umbfy-srcset=\"").Append(E(srcset)).Append("\" sizes=\"(min-width: 64rem) 22rem, 100vw\"");
+            }
+
+            sb.Append("><noscript><img class=\"umbfy-mega__image\" src=\"").Append(E(image.Url)).Append("\" alt=\"").Append(E(image.Alt)).Append('"').Append(size).Append("></noscript>");
+        }
+
+        if (featured.Title is { } title)
+        {
+            sb.Append("<span class=\"umbfy-mega__title\">").Append(E(title)).Append("</span>");
+        }
+
+        if (featured.Text is { } text)
+        {
+            sb.Append("<span class=\"umbfy-mega__text\">").Append(E(text)).Append("</span>");
+        }
+
+        if (featured.Link is { } link)
+        {
+            sb.Append("<a class=\"umbfy-btn umbfy-btn--primary umbfy-btn--small umbfy-mega__cta\" href=\"").Append(E(link.Href)).Append('"');
+            AppendTargetRel(sb, link);
+            sb.Append('>').Append(E(string.IsNullOrWhiteSpace(link.Label) ? "Learn more" : link.Label)).Append("</a>");
         }
 
         sb.Append("</li>");

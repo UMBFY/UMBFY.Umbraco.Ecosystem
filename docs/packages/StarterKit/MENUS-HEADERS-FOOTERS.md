@@ -55,14 +55,15 @@ Menu:    the header's Menu  →  the site's Menu  →  "Simple Menu Links"  → 
 ## 3. Header options
 
 Header styles (Classic, Floating, Centered, Split, Minimal, Overlay, Landing) and the **Header Design**
-options (0.19.0) are described in [HEADER-STYLES.md](./HEADER-STYLES.md).
+options (0.19.0) are described in [HEADER-STYLES.md](./HEADER-STYLES.md); dropdown and mega menu styling
+(**Menu Design**) and mega menu layouts (0.20.0) in [MENU-STYLES.md](./MENU-STYLES.md).
 
 | Option | Effect |
 | --- | --- |
 | Header Style **Landing** | Logo and buttons only, no menu or mobile drawer. On phones only the last button is shown. For campaign and landing pages. |
 | **Transparent Header** | Overlays the opening Hero and turns solid once the page scrolls. Ignored on pages that do not start with a Hero. Over a **Background image** Hero the text turns light. The breadcrumb bar is hidden on those pages. |
 | **Utility Bar** | A thin bar above the header with the site's phone and email (from **Contact**) and the links of the **Utility Menu** (one level; hidden on phones, but included in the mobile drawer). |
-| **Mega Menu** (per menu entry) | A full-width panel with the entry's links in columns, with their icons and descriptions. |
+| **Mega Menu** (per menu entry) | A wide panel with the entry's links in columns, with their icons and descriptions. Its **Mega Menu** tab sets 2–4 columns, full width and a featured panel; **Category Heading** links group the links below them. |
 
 ## 4. Footer options
 

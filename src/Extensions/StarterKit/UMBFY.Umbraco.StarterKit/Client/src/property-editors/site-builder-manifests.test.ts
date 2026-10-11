@@ -5,12 +5,12 @@ import { describeVariant, layoutFor } from "../shared/variants.js";
 import { UMBFY_ICONS } from "../shared/icons.generated.js";
 
 describe("site builder editors", () => {
-  it("registers the variant, icon, theme designer, newsletter and header designer editors on built-in schemas", () => {
+  it("registers the variant, icon, theme designer, newsletter, header and menu designer editors on built-in schemas", () => {
     expect(siteBuilderManifests.map((m) => m.alias)).toEqual([...SITE_BUILDER_EDITOR_ALIASES]);
     const schemas = siteBuilderManifests.map(
       (m) => (m as { meta?: { propertyEditorSchemaAlias?: string } }).meta?.propertyEditorSchemaAlias,
     );
-    expect(schemas).toEqual(["Umbraco.DropDown.Flexible", "Umbraco.Plain.String", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json"]);
+    expect(schemas).toEqual(["Umbraco.DropDown.Flexible", "Umbraco.Plain.String", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json"]);
   });
 
   it("describes known variants and humanises unknown ones", () => {

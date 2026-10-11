@@ -11,6 +11,7 @@ using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Menus;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
@@ -324,8 +325,15 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         }
 
         ResolvedNavigation navigation = showNavigation
-            ? _navigation.Resolve(BuildNavigation(source, site, root), currentUrl, "horizontal", maxDepth: 2)
+            ? _navigation.Resolve(BuildNavigation(source, site, root, _blocks.Media), currentUrl, "horizontal", maxDepth: 2)
             : ResolvedNavigation.Empty;
+
+        // SK-08.4.4: the Menu node's design wins, then the website's default (also for automatic menus).
+        MenuDesign menuDesign = MenuDesign.Parse(PublishedValues.JsonText(MenuNode(source, site), SiteBuilderAliases.MenuDesign));
+        if (menuDesign.IsEmpty)
+        {
+            menuDesign = MenuDesign.Parse(PublishedValues.JsonText(site.Source(SiteBuilderAliases.MenuDesign), SiteBuilderAliases.MenuDesign));
+        }
 
         UtilityBarModel? utility = null;
         if (source.Bool(SiteBuilderAliases.UtilityBar))
@@ -349,7 +357,23 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             rtl,
             utility,
             showNavigation,
-            design);
+            design,
+            menuDesign.IsEmpty ? null : menuDesign);
+    }
+
+    /// <summary>The Menu node the header uses: the header's, then the site's (null for automatic menus).</summary>
+    private static IPublishedContent? MenuNode(UmbfySettingsChain header, UmbfySettingsChain values)
+    {
+        foreach (UmbfySettingsChain source in new[] { header, values })
+        {
+            if (source.Content(SiteBuilderAliases.Menu) is { } menu &&
+                string.Equals(menu.ContentType.Alias, SiteBuilderAliases.MenuDocumentType, StringComparison.Ordinal))
+            {
+                return menu;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -357,15 +381,11 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     /// then the simple menu links (site settings); otherwise the menu is generated from the visible
     /// children of the site root, two levels deep.
     /// </summary>
-    private static IReadOnlyList<NavigationItem> BuildNavigation(UmbfySettingsChain header, UmbfySettingsChain values, IPublishedContent root)
+    private static IReadOnlyList<NavigationItem> BuildNavigation(UmbfySettingsChain header, UmbfySettingsChain values, IPublishedContent root, IUmbfyMediaResolver? media)
     {
-        foreach (UmbfySettingsChain source in new[] { header, values })
+        if (MenuNode(header, values) is { } menu)
         {
-            if (source.Content(SiteBuilderAliases.Menu) is { } menu &&
-                string.Equals(menu.ContentType.Alias, SiteBuilderAliases.MenuDocumentType, StringComparison.Ordinal))
-            {
-                return MenuItems(menu);
-            }
+            return MenuItems(menu, media);
         }
 
         IReadOnlyList<UmbfyLinkInput> manual = values.Links(SiteBuilderAliases.MainNavigation);
@@ -404,7 +424,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     }
 
     /// <summary>Entries of a Menu node (two levels: entries and their dropdown links).</summary>
-    internal static IReadOnlyList<NavigationItem> MenuItems(IPublishedContent? menu)
+    internal static IReadOnlyList<NavigationItem> MenuItems(IPublishedContent? menu, IUmbfyMediaResolver? media = null)
     {
         if (menu is null || !string.Equals(menu.ContentType.Alias, SiteBuilderAliases.MenuDocumentType, StringComparison.Ordinal))
         {
@@ -419,13 +439,13 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             int childOrder = 0;
             foreach (IPublishedElement child in PublishedValues.Elements(entry, SiteBuilderAliases.MenuItemChildren))
             {
-                if (MenuEntry(child, childOrder++, null) is { } item)
+                if (MenuEntry(child, childOrder++, null, media) is { } item)
                 {
                     children.Add(item);
                 }
             }
 
-            if (MenuEntry(entry, order++, children) is { } top)
+            if (MenuEntry(entry, order++, children, media) is { } top)
             {
                 items.Add(top);
             }
@@ -434,13 +454,19 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         return items;
     }
 
-    private static NavigationItem? MenuEntry(IPublishedElement element, int order, List<NavigationItem>? children)
+    private static NavigationItem? MenuEntry(IPublishedElement element, int order, List<NavigationItem>? children, IUmbfyMediaResolver? media)
     {
         UmbfyLinkInput? link = PublishedValues.Link(element, SiteBuilderAliases.MenuItemLink);
         string? label = PublishedValues.Text(element, SiteBuilderAliases.MenuItemLabel) ?? link?.Label;
-        if (string.IsNullOrWhiteSpace(label) || (link is null && children is not { Count: > 0 }))
+        bool heading = children is null && PublishedValues.Bool(element, SiteBuilderAliases.MenuItemHeading);
+        if (string.IsNullOrWhiteSpace(label) || (link is null && children is not { Count: > 0 } && !heading))
         {
             return null;
+        }
+
+        if (heading)
+        {
+            return new NavigationItem(label, new UmbfyLinkInput(label), SortOrder: order, Heading: true);
         }
 
         return new NavigationItem(
@@ -450,7 +476,30 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             PublishedValues.Text(element, SiteBuilderAliases.MenuItemIcon),
             SortOrder: order,
             Description: PublishedValues.Text(element, SiteBuilderAliases.MenuItemDescription),
-            Mega: PublishedValues.Bool(element, SiteBuilderAliases.MenuItemMega));
+            Mega: PublishedValues.Bool(element, SiteBuilderAliases.MenuItemMega),
+            MegaPanel: children is { Count: > 0 } ? MegaPanel(element, media) : null);
+    }
+
+    /// <summary>Mega menu options of an entry; null when none are set (the panel renders as before).</summary>
+    private static MegaPanelInput? MegaPanel(IPublishedElement element, IUmbfyMediaResolver? media)
+    {
+        int? columns = PublishedValues.Text(element, SiteBuilderAliases.MegaColumns) switch
+        {
+            "2 columns" => 2,
+            "3 columns" => 3,
+            "4 columns" => 4,
+            _ => null,
+        };
+        bool full = PublishedValues.Text(element, SiteBuilderAliases.MegaWidth) == "Full width";
+        string? title = PublishedValues.Text(element, SiteBuilderAliases.FeaturedTitle);
+        string? text = PublishedValues.Text(element, SiteBuilderAliases.FeaturedText);
+        UmbfyLinkInput? link = PublishedValues.Link(element, SiteBuilderAliases.FeaturedLink);
+        UmbfyMenuImage? image = media?.Image(element, SiteBuilderAliases.FeaturedImage) is { } img
+            ? new UmbfyMenuImage(img.Url, img.Alt, img.Width, img.Height)
+            : null;
+        return columns is null && !full && title is null && text is null && link is null && image is null
+            ? null
+            : new MegaPanelInput(columns, full, title, text, image, link);
     }
 
     private FooterRenderModel BuildFooter(

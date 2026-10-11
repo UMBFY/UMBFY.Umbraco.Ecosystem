@@ -14,13 +14,23 @@ public sealed record ResolvedNavigationItem(
     bool IsAncestorActive,
     string? Description = null,
     bool Mega = false,
-    bool SplitStart = false)
+    bool SplitStart = false,
+    bool Heading = false,
+    ResolvedMegaPanel? MegaPanel = null)
 {
-    /// <summary>A link, or a label that only opens a dropdown.</summary>
-    public bool CanRender => !string.IsNullOrWhiteSpace(Label) && (Link.CanRender || Children.Any(c => c.CanRender));
+    /// <summary>A link, a label that only opens a dropdown, or a category heading inside one.</summary>
+    public bool CanRender => !string.IsNullOrWhiteSpace(Label) && (Heading || Link.CanRender || Children.Any(c => c.CanRender));
 
     public bool HasLink => Link.CanRender;
 }
+
+/// <summary>Validated mega menu options; <see cref="Featured"/> is null without a title or link.</summary>
+public sealed record ResolvedMegaPanel(int? Columns, bool FullWidth, ResolvedMegaFeature? Featured)
+{
+    public bool IsDefault => Columns is null && !FullWidth && Featured is null;
+}
+
+public sealed record ResolvedMegaFeature(string? Title, string? Text, Site.UmbfyMenuImage? Image, UmbfyLink? Link);
 
 public sealed record ResolvedNavigation(
     IReadOnlyList<ResolvedNavigationItem> Items,
@@ -110,6 +120,12 @@ public sealed class NavigationResolver : INavigationResolver
 
         UmbfyLink link = _links.Resolve(item.Link with { Label = item.Label });
         bool hasChildren = item.Children is { Count: > 0 };
+        if (item.Heading && depth > 0)
+        {
+            // A category heading inside a dropdown or mega menu: a label, never a link.
+            return new ResolvedNavigationItem(item.Label.Trim(), new UmbfyLink(UmbfyLinkKind.Anchor, item.Label.Trim(), null, IsResolved: false), [], null, false, false, Heading: true);
+        }
+
         if (!link.CanRender && !hasChildren)
         {
             diagnostics.Add("nav-unresolved:" + item.Label);
@@ -153,7 +169,31 @@ public sealed class NavigationResolver : INavigationResolver
             isActive,
             ancestor,
             string.IsNullOrWhiteSpace(item.Description) ? null : item.Description.Trim(),
-            item.Mega && children.Count > 0);
+            item.Mega && children.Count > 0,
+            MegaPanel: item.Mega && children.Count > 0 && depth == 0 ? ResolveMegaPanel(item.MegaPanel) : null);
+    }
+
+    private ResolvedMegaPanel? ResolveMegaPanel(Site.MegaPanelInput? input)
+    {
+        if (input is null)
+        {
+            return null;
+        }
+
+        int? columns = input.Columns is >= 2 and <= 4 ? input.Columns : null;
+        UmbfyLink? link = input.FeaturedLink is { } l ? _links.Resolve(l) : null;
+        if (link is { CanRender: false })
+        {
+            link = null;
+        }
+
+        string? title = string.IsNullOrWhiteSpace(input.FeaturedTitle) ? null : input.FeaturedTitle.Trim();
+        string? text = string.IsNullOrWhiteSpace(input.FeaturedText) ? null : input.FeaturedText.Trim();
+        ResolvedMegaFeature? featured = title is null && link is null
+            ? null
+            : new ResolvedMegaFeature(title, text, input.FeaturedImage, link);
+        ResolvedMegaPanel panel = new(columns, input.FullWidth, featured);
+        return panel.IsDefault ? null : panel;
     }
 
     private static bool IsActive(string? href, string? currentPath)

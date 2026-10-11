@@ -137,6 +137,9 @@
       "logo": "$media:logo",
       "showBreadcrumbs": true,
       "stickyHeader": true,
+      "menuDesign": {
+        "preset": "minimal"
+      },
       "notFoundPage": "$page:not-found",
       "contactEmail": "hello@example.com",
       "metaDescription": "{{siteName}} is an independent studio that designs, builds and grows websites for ambitious brands.",

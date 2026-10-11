@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.20.0
+
+SK-08.4.4 **Mega menu and dropdown styles**: configurable menu presentation on the same menu
+infrastructure. A structured product mega menu (SaaS kit) and a minimalist service dropdown (Agency kit)
+now render from the same menus. See `docs/packages/StarterKit/MENU-STYLES.md`.
+
+- **Menu Design** (new property on Website Settings › Header & Menu and on Menu nodes), edited with the new **Menu Designer**:
+  - **Styles:** Compact, Spacious, Rounded, Bordered, Floating, Minimal.
+  - **Options:** width, padding, space between entries, background (light, soft grey, brand colour, dark), border, corners, shadow, icon spacing, hover, current page, opening animation.
+  - Inherits from the theme; a Menu node's design replaces the website's. Values are validated and can't carry CSS.
+- **Structured mega menus:**
+  - Per entry: 2, 3 or 4 columns; aligned to the page or full width.
+  - Featured panel with title, text, optional image and a button.
+  - Dropdown links can be **Category Headings** that group the links after them.
+- **Performance:** the featured image loads on first open, never in the phone menu; `<noscript>` fallback.
+- **Rendering:**
+  - Choices become `umbfy-menu--*` / `umbfy-mega--*` classes that set `--umbfy-menu-*` variables.
+  - Menus without choices render byte-identically.
+- **Editor:** the Header Designer and Menu Designer share one choice-designer base.
+- **Kits:**
+  - SaaS: the *Product* mega menu gains headings, two columns and a "Book a demo" featured panel, with the Floating style.
+  - Agency: Minimal style.
+- **Upgrade:**
+  - Automatic, schema site-builder v9.
+  - Computed styles of 7 starter sites are unchanged against 0.19.0: 6,476 elements, plus 77 elements in opened dropdowns, 0 differences.
+
 ## 0.19.0
 
 SK-08.4.3 **Dynamic header and navigation**: very different headers from the same menu and page data.

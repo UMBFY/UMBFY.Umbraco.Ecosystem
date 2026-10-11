@@ -7,6 +7,7 @@
  *   Desktop dropdowns also open on hover. In the drawer they behave as an accordion, and the branch
  *   holding the current page starts open.
  * - Transparent header: gets a solid background once the page is scrolled.
+ * - Mega menus (SK-08.4.4): featured images load on first open.
  * - Header Design (SK-08.4.3): scroll state for any header that reacts to scrolling, hide-on-scroll
  *   (sticky headers hide while scrolling down and return when scrolling up), and the phone menu as a
  *   modal drawer / full screen, or a non-modal panel under the header ("dropdown").
@@ -26,10 +27,22 @@
   // (otherwise the click would immediately close what the visitor is reaching for).
   const hoverOpened = new WeakSet();
 
+  // Featured mega menu images are only requested the first time their menu opens (SK-08.4.4).
+  const loadImages = (scope) => {
+    scope?.querySelectorAll("img[data-umbfy-src]").forEach((img) => {
+      if (img.offsetParent === null) return; // hidden here (e.g. in the phone menu)
+      if (img.dataset.umbfySrcset) img.srcset = img.dataset.umbfySrcset;
+      img.src = img.dataset.umbfySrc;
+      img.removeAttribute("data-umbfy-src");
+      img.removeAttribute("data-umbfy-srcset");
+    });
+  };
+
   const setOpen = (button, open) => {
     if (!open) hoverOpened.delete(button);
     button.setAttribute("aria-expanded", open ? "true" : "false");
     itemOf(button)?.classList.toggle("umbfy-nav__item--open", open);
+    if (open) loadImages(itemOf(button));
   };
 
   const closeWithin = (scope, except) => {

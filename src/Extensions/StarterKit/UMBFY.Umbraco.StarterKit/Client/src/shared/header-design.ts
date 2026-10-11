@@ -1,5 +1,7 @@
 /** Header Design model (mirrors SiteBuilder/Header/HeaderDesign.cs) and pure helpers. */
 
+import { parseChoices, setChoice, type ChoiceValue } from "./choices.js";
+
 export interface HeaderDesign {
   width?: "standard" | "wide" | "full" | null;
   height?: "compact" | "standard" | "tall" | null;
@@ -44,32 +46,12 @@ export const HEADER_CHOICES: Record<HeaderOption, ReadonlyArray<readonly [string
 
 /** Parses a stored value; unknown options and values are dropped (they inherit the Header Style). */
 export function toHeaderDesign(raw: unknown): HeaderDesign {
-  let value: unknown = raw;
-  if (typeof raw === "string") {
-    try {
-      value = raw.trim() ? JSON.parse(raw) : null;
-    } catch {
-      value = null;
-    }
-  }
-
-  const source = (value && typeof value === "object" && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
-  const design: HeaderDesign = {};
-  for (const [option, choices] of Object.entries(HEADER_CHOICES) as Array<[HeaderOption, ReadonlyArray<readonly [string, string]>]>) {
-    const v = source[option];
-    if (typeof v === "string" && choices.some(([id]) => id === v)) (design as Record<string, unknown>)[option] = v;
-  }
-
-  if (typeof source.hideOnScroll === "boolean") design.hideOnScroll = source.hideOnScroll;
-  return design;
+  return parseChoices(raw, HEADER_CHOICES) as HeaderDesign;
 }
 
 /** Sets or clears (null = Default) one option. */
 export function setHeaderOption<K extends keyof HeaderDesign>(design: HeaderDesign, key: K, value: HeaderDesign[K] | null): HeaderDesign {
-  const next = { ...design };
-  if (value == null) delete next[key];
-  else next[key] = value;
-  return next;
+  return setChoice(design as ChoiceValue, key, value as string | boolean | null) as HeaderDesign;
 }
 
 /** True when nothing is chosen (the Header Style applies as designed). */
