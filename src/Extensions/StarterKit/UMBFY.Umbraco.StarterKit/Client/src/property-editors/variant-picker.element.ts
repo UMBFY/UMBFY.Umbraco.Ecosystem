@@ -195,6 +195,17 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
       .thumb[data-layout="compact"] i:not(:first-child) {
         display: none;
       }
+      /* A large statement above the columns (Agency footer). */
+      .thumb[data-layout="statement"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 14px 1fr;
+      }
+      .thumb[data-layout="statement"] i:first-child {
+        grid-column: 1 / -1;
+        width: 75%;
+        background: var(--uui-color-selected);
+        opacity: 0.5;
+      }
     `,
   ];
 }

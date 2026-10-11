@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Components;
@@ -10,12 +11,15 @@ using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Menus;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -139,7 +143,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         UmbfySettingsChain headerSource = LayoutSource(page, root, SiteBuilderAliases.PageHeader, SiteBuilderAliases.HeaderDocumentType) ?? values;
         UmbfySettingsChain footerSource = LayoutSource(page, root, SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType) ?? values;
         HeaderRenderModel header = BuildHeader(headerSource, values, settings, page, root, brand, theme, currentUrl, rtl);
-        FooterRenderModel footer = BuildFooter(footerSource, values, brand, siteName, theme, settings.Contact);
+        FooterRenderModel footer = BuildFooter(footerSource, values, brand, siteName, theme, settings.Contact, render);
         BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) && !PublishedContentCompat.SameAs(page, root)
             ? BuildBreadcrumbs(page, root)
             : BreadcrumbTrail.Empty;
@@ -508,7 +512,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         BrandIdentity brand,
         string siteName,
         EffectiveTheme theme,
-        UmbfyContactDetails contact)
+        UmbfyContactDetails contact,
+        UmbfyRenderContext render)
     {
         string variant = _variants.Resolve(FooterComponent.Instance, source.Text(SiteBuilderAliases.FooterVariant)).Id;
 
@@ -554,6 +559,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
                 ? _blocks.ButtonGroup(ctaButtons, SiteBuilderAliases.FooterCtaButtons, legacyAlias: "-", ButtonGroupAppearance.HeroDefaults)
                 : null);
         bool showContact = source.Bool(SiteBuilderAliases.ShowContact, defaultValue: true) && !contact.IsEmpty;
+        FooterDesign design = FooterDesign.Parse(PublishedValues.JsonText(source.Source(SiteBuilderAliases.FooterDesign), SiteBuilderAliases.FooterDesign));
+        string? newsletter = FooterLayouts.ShowsNewsletter(variant) ? FooterNewsletter(source, render) : null;
 
         return new FooterRenderModel(
             brand,
@@ -566,7 +573,34 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             "umbfy-component umbfy-component--footer umbfy-component--variant-" + variant,
             showContact ? new FooterContact(contact.Email, contact.Phone, contact.Address, contact.OpeningHours) : null,
             cta.IsEmpty ? null : cta,
-            _links.ResolveMany(source.Links(SiteBuilderAliases.LegalLinks)).Where(l => l.CanRender).ToArray());
+            _links.ResolveMany(source.Links(SiteBuilderAliases.LegalLinks)).Where(l => l.CanRender).ToArray(),
+            design.IsEmpty ? null : design,
+            newsletter);
+    }
+
+    /// <summary>
+    /// The footer's Newsletter Signup (SK-08.4.5), rendered by the same mapper as the block. It is left
+    /// out unless the website's (or the block's) newsletter list actually works: never a fake form.
+    /// </summary>
+    private string? FooterNewsletter(UmbfySettingsChain source, UmbfyRenderContext render)
+    {
+        try
+        {
+            if (source.Source(SiteBuilderAliases.FooterNewsletter) is not IPublishedContent holder ||
+                PublishedValues.Raw(holder, SiteBuilderAliases.FooterNewsletter) is not BlockListModel { Count: > 0 } list ||
+                _http.HttpContext?.RequestServices.GetServices<IUmbfyBlockMapper>().OfType<NewsletterBlockMapper>().FirstOrDefault() is not { } mapper)
+            {
+                return null;
+            }
+
+            BlockListItem item = list[0];
+            return mapper.RenderInFooter(item.Content, item.Settings, holder.Key, render);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogWarning(ex, "Footer newsletter could not be rendered");
+            return null;
+        }
     }
 
     private BreadcrumbTrail BuildBreadcrumbs(IPublishedContent page, IPublishedContent root)

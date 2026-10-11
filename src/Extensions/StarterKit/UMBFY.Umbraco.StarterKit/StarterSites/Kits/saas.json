@@ -190,6 +190,11 @@
         }
       ],
       "copyright": "© {year} {{siteName}} B.V. All rights reserved.",
+      "footerVariant": "product",
+      "footerDesign": {
+        "headings": "plain",
+        "border": "accent"
+      },
       "cookiePolicyLink": {
         "label": "Cookie policy",
         "page": "privacy"
@@ -1262,7 +1267,7 @@
       "type": "footer",
       "name": "Minimal footer",
       "values": {
-        "footerVariant": "compact",
+        "footerVariant": "minimal",
         "showContact": false,
         "showSocialLinks": false,
         "legalLinks": [

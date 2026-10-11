@@ -78,12 +78,17 @@ public sealed class NewsletterSubmissionHandler
         using UmbracoContextReference umbraco = _umbracoContextFactory.EnsureUmbracoContext();
         IPublishedContent? page = await _contentCache.GetByIdAsync(pageKey).ConfigureAwait(false);
         IPublishedElement? block = page is null ? null : ContactFormSubmissionHandler.FindBlock(page, blockKey);
-        if (page is null || block is null || !string.Equals(block.ContentType.Alias, SiteBuilderAliases.NewsletterBlock, StringComparison.Ordinal))
+        UmbfySiteSettings? site = page is null ? null : await _sites.ForPageAsync(page).ConfigureAwait(false);
+        if (block is null && site is not null && Guid.TryParseExact(form[NewsletterBlockFields.Source], "N", out Guid sourceKey))
+        {
+            block = await FooterBlockAsync(site, sourceKey, blockKey).ConfigureAwait(false);
+        }
+
+        if (page is null || site is null || block is null || !string.Equals(block.ContentType.Alias, SiteBuilderAliases.NewsletterBlock, StringComparison.Ordinal))
         {
             return Fail(json, null, StatusCodes.Status404NotFound, "This form is no longer available.");
         }
 
-        UmbfySiteSettings site = await _sites.ForPageAsync(page).ConfigureAwait(false);
         NewsletterTargetValue? target = NewsletterTargetValue.Resolve(block, site.Values);
         string returnUrl = ReturnUrl(page, blockKey);
         string success = target?.DoubleOptIn == true
@@ -184,6 +189,33 @@ public sealed class NewsletterSubmissionHandler
             _cache.Set(key, count + 1, TimeSpan.FromMinutes(Math.Max(1, options.RateLimitWindowMinutes)));
             return true;
         }
+    }
+
+    /// <summary>
+    /// A footer signup (SK-08.4.5) lives on a Footer node or the Website Settings of the page's own site
+    /// (or its Global Defaults). Anything else is refused, so a post can't borrow another site's list.
+    /// </summary>
+    private async Task<IPublishedElement?> FooterBlockAsync(UmbfySiteSettings site, Guid sourceKey, Guid blockKey)
+    {
+        IPublishedContent? source = await _contentCache.GetByIdAsync(sourceKey).ConfigureAwait(false);
+        if (source is null)
+        {
+            return null;
+        }
+
+        IPublishedContent?[] owners = [site.Values.SiteSettings, site.Values.GlobalDefaults];
+        bool isFooter = string.Equals(source.ContentType.Alias, SiteBuilderAliases.FooterDocumentType, StringComparison.Ordinal);
+        bool belongs = owners.OfType<IPublishedContent>().Any(owner =>
+            PublishedContentCompat.SameAs(source, owner) ||
+            (isFooter && source.AncestorsOrSelf().Any(a => PublishedContentCompat.SameAs(a, owner))));
+        if (!belongs)
+        {
+            return null;
+        }
+
+        return PublishedValues.Raw(source, SiteBuilderAliases.FooterNewsletter) is global::Umbraco.Cms.Core.Models.Blocks.BlockListModel list
+            ? list.FirstOrDefault(i => i.Content.Key == blockKey)?.Content
+            : null;
     }
 
     private static string? AbsoluteUrl(IPublishedContent page)

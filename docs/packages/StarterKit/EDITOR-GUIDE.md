@@ -99,7 +99,7 @@ Everything that configures a website lives in **Content › Website Settings**, 
 | Contact | Email, Phone, Address, Opening Hours: shown in the footer and to search engines |
 | Domains | Primary Domain, Redirect Other Domains, Test & Staging Domains (see below) |
 | Header & Menu | Header Style, Sticky Header, Transparent Over Hero, Menu, Simple Menu Links, Header Buttons (e.g. "Contact us"), Show Top Bar and Top Bar Menu, Header Design, Menu Design |
-| Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Social Links, Copyright (`{year}` = current year) |
+| Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Social Links, Copyright (`{year}` = current year), Newsletter Signup, Footer Design |
 | Privacy & Analytics | Analytics tool, cookie banner (§ 9) |
 
 **Domains**, when a site goes live:
@@ -151,6 +151,24 @@ Under Website Settings › **Header & Menu** › **Menu Design**, pick a **Style
 *Rounded*, *Bordered*, *Floating* or *Minimal*. Then fine-tune the width, padding, background, border,
 corners, shadow, hover and opening animation. Every choice starts on *Default*, which follows your theme.
 A **Menu** can have its own Menu Design (its **Design** tab), which replaces the website's.
+
+### The look of the footer
+
+Pick a **Footer Style**:
+- **Corporate:** logo, links, contact details and a legal bar.
+- **Agency:** a big call-to-action statement with your email and phone.
+- **Minimal:** copyright and a few links.
+- **Product:** link columns with an optional newsletter signup.
+- **Campaign:** a strong call to action and compact legal links, for landing pages.
+
+The same footer content is used by every style, so you can switch freely.
+
+Then fine-tune it under **Footer Design**: columns, spacing, width, background (dark, light, soft grey,
+brand colour), lines, shape (e.g. a floating card), column titles, call to action, social links, and how
+columns stack on phones. Every choice starts on *Default*.
+
+To add a newsletter signup, open **Newsletter Signup** on the Footer tab and add one. It only appears on
+the website once a newsletter list is chosen under Website Settings › **Marketing**.
 
 ### A different header or footer on some pages
 

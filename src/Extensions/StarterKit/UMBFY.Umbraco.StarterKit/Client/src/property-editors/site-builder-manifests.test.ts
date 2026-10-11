@@ -10,7 +10,7 @@ describe("site builder editors", () => {
     const schemas = siteBuilderManifests.map(
       (m) => (m as { meta?: { propertyEditorSchemaAlias?: string } }).meta?.propertyEditorSchemaAlias,
     );
-    expect(schemas).toEqual(["Umbraco.DropDown.Flexible", "Umbraco.Plain.String", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json"]);
+    expect(schemas).toEqual(["Umbraco.DropDown.Flexible", "Umbraco.Plain.String", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json"]);
   });
 
   it("describes known variants and humanises unknown ones", () => {
@@ -18,6 +18,8 @@ describe("site builder editors", () => {
     expect(describeVariant("my-custom-look").name).toBe("My custom look");
     expect(layoutFor("split-right")).toBe("split-right");
     expect(layoutFor("background")).toBe("background");
+    // SK-08.4.5 footer layouts get their own schematics.
+    expect(["corporate", "agency", "minimal", "product", "campaign"].map(layoutFor)).toEqual(["grid", "statement", "compact", "grid", "background"]);
     expect(layoutFor("centered")).toBe("center");
   });
 

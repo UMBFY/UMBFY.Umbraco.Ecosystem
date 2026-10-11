@@ -278,6 +278,11 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
         Hidden(sb, Forms.ContactFormFields.Timing, m.TimingToken);
         Hidden(sb, Forms.ContactFormFields.Page, m.PageKey.ToString("N"));
         Hidden(sb, Forms.ContactFormFields.Block, m.BlockKey.ToString("N"));
+        if (m.SourceKey is { } source)
+        {
+            Hidden(sb, Marketing.NewsletterBlockFields.Source, source.ToString("N"));
+        }
+
         sb.Append("<div class=\"umbfy-hp\" aria-hidden=\"true\"><label>Leave this empty<input type=\"text\" name=\"")
             .Append(Forms.ContactFormFields.Honeypot).Append("\" tabindex=\"-1\" autocomplete=\"off\" /></label></div>");
 

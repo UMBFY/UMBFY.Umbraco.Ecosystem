@@ -94,6 +94,11 @@ public sealed class FooterComponent : IComponentDescriptor
         new("multi-column", "Multi-column", "Link groups in columns."),
         new("centered", "Centered", "Centered brand and links."),
         new("compact", "Compact", "Minimal legal row."),
+        new("corporate", "Corporate", "Logo, link columns, contact details, social links and a legal bar."),
+        new("agency", "Agency", "A large call-to-action statement, a prominent email and phone, service links and social links."),
+        new("minimal", "Minimal", "A small footer: copyright and essential links."),
+        new("product", "Product", "Link columns for products, documentation and support, with an optional newsletter signup."),
+        new("campaign", "Campaign", "Conversion-focused: a strong call to action and compact legal information."),
     ];
     public string DefaultVariantId => "multi-column";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v9";
+    public const string SchemaVersion = "starter-kit-site-builder-v10";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -105,6 +105,8 @@ public static class SiteBuilderAliases
     public const string LegalLinks = "legalLinks";
     public const string ShowContact = "showContact";
     public const string ShowSocialLinks = "showSocialLinks";
+    public const string FooterDesign = "footerDesign";
+    public const string FooterNewsletter = "footerNewsletter";
 
     // Menu nodes and items
     public const string MenuItems = "menuItems";
@@ -248,6 +250,8 @@ public static class SiteBuilderAliases
     public static readonly Guid MenuDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000019");
     public static readonly Guid MegaColumnsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001a");
     public static readonly Guid MegaWidthDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001b");
+    public static readonly Guid FooterDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001c");
+    public static readonly Guid FooterNewsletterDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001d");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 
@@ -262,7 +266,7 @@ public static class SiteBuilderAliases
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign,
         FooterVariant, FooterColumns, SocialLinks, Copyright,
-        FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks,
+        FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks, FooterDesign, FooterNewsletter,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
         NewsletterTarget, MetaPixelId, LinkedInPartnerId, TikTokPixelId, GoogleAdsId, ClarityProjectId, HotjarSiteId,
     ];
@@ -276,7 +280,7 @@ public static class SiteBuilderAliases
 
     /// <summary>Properties of a Footer node (the same aliases as the site's default footer).</summary>
     public static IReadOnlyList<string> FooterProperties { get; } =
-        [FooterVariant, FooterCtaHeading, FooterCtaText, FooterCtaButtons, FooterColumns, LegalLinks, ShowContact, ShowSocialLinks, Copyright];
+        [FooterVariant, FooterCtaHeading, FooterCtaText, FooterCtaButtons, FooterColumns, LegalLinks, ShowContact, ShowSocialLinks, Copyright, FooterDesign, FooterNewsletter];
 
     /// <summary>The configuration properties that existed on Home before 0.13 (moved by the upgrade).</summary>
     public static IReadOnlyList<string> LegacyHomeProperties { get; } =

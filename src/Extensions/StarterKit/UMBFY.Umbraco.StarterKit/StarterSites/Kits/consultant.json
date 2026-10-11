@@ -168,6 +168,7 @@
         }
       ],
       "copyright": "© {year} {{siteName}}. Registered in England & Wales.",
+      "footerVariant": "corporate",
       "cookiePolicyLink": {
         "label": "Cookie policy",
         "page": "privacy"
@@ -1209,7 +1210,7 @@
       "type": "footer",
       "name": "Minimal footer",
       "values": {
-        "footerVariant": "compact",
+        "footerVariant": "minimal",
         "showContact": false,
         "showSocialLinks": false,
         "legalLinks": [
