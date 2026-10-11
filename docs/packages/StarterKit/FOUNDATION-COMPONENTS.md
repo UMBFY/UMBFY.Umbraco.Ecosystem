@@ -13,13 +13,13 @@ Production-ready global and section components built on the SK-05 Component Fram
 
 | Component | Id | Content alias | Settings alias | Scope |
 | --- | --- | --- | --- | --- |
-| Header | `umbfy.component.header` | `umbfyHeaderSettings` | `umbfyHeaderSettings` | Site (global) |
+| Header | `umbfy.component.header` | `umbfyHeader` (document type) | `umbfyHeader` | Site (global) |
 | Navigation | `umbfy.component.navigation` | `umbfyNavigationSettings` | `umbfyNavigationSettings` | Site |
-| Footer | `umbfy.component.footer` | `umbfyFooterSettings` | `umbfyFooterSettings` | Site |
+| Footer | `umbfy.component.footer` | `umbfyFooter` (document type) | `umbfyFooter` | Site |
 | Branding | `umbfy.component.branding` | `umbfyBranding` | `umbfyBranding` | Site |
 | Hero | `umbfy.component.hero` | `umbfyHero` | `umbfyHeroSettings` | Block Grid |
 | Section Container | `umbfy.component.section-container` | `umbfySectionSettings` | `umbfySectionSettings` | Layout |
-| Columns | `umbfy.component.columns` | `umbfyColumnsSettings` | `umbfyColumnsSettings` | Layout |
+| Columns | `umbfy.component.columns` | `umbfyTwoColumns` | `umbfyTwoColumnsSettings` | Layout |
 | Button Group | `umbfy.component.button-group` | `umbfyButtonGroup` | `umbfySectionSettings` | Block / nested |
 | Social Links | `umbfy.component.social-links` | `umbfySocialLink` | `umbfySocialLink` | Site / nested |
 | Breadcrumbs | `umbfy.component.breadcrumbs` | `umbfyBreadcrumbs` | `umbfyBreadcrumbs` | Page |

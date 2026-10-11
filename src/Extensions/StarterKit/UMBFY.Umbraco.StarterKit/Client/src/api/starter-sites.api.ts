@@ -185,3 +185,63 @@ export const splitList = (value: string): string[] =>
     .split(/[\s,;]+/)
     .map((v) => v.trim())
     .filter(Boolean);
+
+/** SK-10: whether this installation's schema and Global Configuration match the installed package. */
+export interface SchemaUpgradeRun {
+  at: string;
+  success: boolean;
+  stamp: string;
+  changes: number;
+  notes: string[];
+}
+
+export interface SchemaUpgradeStatus {
+  packageVersion: string;
+  expectedStamp: string;
+  storedStamp?: string | null;
+  upToDate: boolean;
+  websiteSettingsComplete: boolean;
+  configurationFoldersComplete: boolean;
+  autoInstall: boolean;
+  serverRole: string;
+  canRunHere: boolean;
+  lastRun?: SchemaUpgradeRun | null;
+}
+
+export const fetchSchemaStatus = (getConfig: StarterKitAuthConfigProvider, signal?: AbortSignal) =>
+  starterKitFetch<SchemaUpgradeStatus>(getConfig, "starter-sites/schema-status", { signal });
+
+export async function runSchemaUpgrade(getConfig: StarterKitAuthConfigProvider): Promise<SchemaUpgradeRun> {
+  try {
+    return await starterKitFetch<SchemaUpgradeRun>(getConfig, "starter-sites/schema-status/upgrade", { method: "POST" });
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    const body = (error as { body?: unknown }).body as Partial<SchemaUpgradeRun> | undefined;
+    if (body && Array.isArray(body.notes)) return { at: "", stamp: "", changes: 0, ...body, success: false } as SchemaUpgradeRun;
+    return {
+      at: new Date().toISOString(),
+      success: false,
+      stamp: "",
+      changes: 0,
+      notes: [status === 403 ? "Only administrators can run the upgrade." : (serverErrorMessage(error) ?? "The upgrade could not be started. Please try again.")],
+    };
+  }
+}
+
+export type SchemaHealth = { tone: "positive" | "warning" | "danger"; headline: string; advice: string[] };
+
+/** Turns the status into one plain-language verdict and what to do about it. */
+export function describeSchemaStatus(s: SchemaUpgradeStatus): SchemaHealth {
+  const advice: string[] = [];
+  if (!s.autoInstall) advice.push("Automatic upgrades are switched off (UMBFY:StarterKit:AutoInstallComponentSchema = false). Run the upgrade below after each package update.");
+  if (!s.canRunHere) advice.push(`This server is a load-balanced front-end (${s.serverRole}). Upgrades run on the scheduling server only; open the backoffice there.`);
+  if (s.lastRun && !s.lastRun.success) advice.push("The last upgrade did not finish. Its notes are below; run it again after fixing the cause.");
+  const complete = s.upToDate && s.websiteSettingsComplete && s.configurationFoldersComplete;
+  if (complete && (!s.lastRun || s.lastRun.success)) {
+    return { tone: "positive", headline: `Up to date: the content structure matches package ${s.packageVersion}.`, advice };
+  }
+  if (!s.upToDate) advice.unshift(`The content structure is from an earlier version (${s.storedStamp ?? "not installed"}); this package expects ${s.expectedStamp}.`);
+  if (s.upToDate && !s.configurationFoldersComplete) advice.unshift("Menus, headers, footers or themes have not all been moved into their Navigation and Designs folders yet.");
+  if (s.upToDate && !s.websiteSettingsComplete) advice.unshift("Some websites have not been moved to Global Configuration yet (their Home page has unpublished changes).");
+  return { tone: s.lastRun && !s.lastRun.success ? "danger" : "warning", headline: "The content structure needs an upgrade.", advice };
+}

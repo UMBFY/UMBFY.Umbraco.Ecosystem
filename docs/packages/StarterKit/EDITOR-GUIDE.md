@@ -33,6 +33,10 @@ To start a new website from an existing one, use **Content › Starter Sites ›
 optionally, a "{Site} Editors" group whose users can only edit that website. See
 [SITE-PROVISIONING.md](./SITE-PROVISIONING.md).
 
+Administrators can check that the content structure matches the installed package under
+**Content › Starter Sites › Installation**. If it doesn't, the tab says why and offers **Run upgrade now**.
+See [SCHEMA-AUDIT.md](./SCHEMA-AUDIT.md).
+
 ## 2. Add pages
 
 Click **+** next to Home (or any page) and choose **Page** — or **Article** for blog posts and news

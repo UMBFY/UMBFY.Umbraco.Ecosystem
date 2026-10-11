@@ -142,11 +142,6 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             classes.Add("umbfy-media-width-" + containerWidth.ToLowerInvariant());
         }
 
-        if (PublishedValues.Bool(settings, "equalHeight"))
-        {
-            classes.Add("umbfy-equal-height");
-        }
-
         string? anchor = SanitizeAnchor(PublishedValues.Text(settings, SiteBuilderAliases.AnchorId));
         bool hidden = PublishedValues.Bool(settings, SiteBuilderAliases.HideBlock);
 

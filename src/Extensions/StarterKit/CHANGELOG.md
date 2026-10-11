@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.25.0
+
+SK-10 **Schema audit**: every field the package installs now has an effect, unused fields and element types
+are removed, and administrators can see and run the upgrade. See `docs/packages/StarterKit/SCHEMA-AUDIT.md`.
+
+- **Removed** (only when they hold no content; keys never reused):
+  - the unreachable SK-06 element types `umbfyHeaderSettings`, `umbfyFooterSettings`, `umbfyColumnsSettings`
+    and `umbfySiteSettings`;
+  - Card Grid › Data Source, Button › Color Token, Card Grid Settings › Equal Height, and Description/Icon on
+    top-level Menu Items.
+- **Now rendered:** testimonial rating and avatar, pricing plan description, card and icon-list badges, Call to
+  Action media, gallery full-size links ("Open Images Full Size"), and the video poster (click to load the player).
+- **Now styled:** 32 variants that had no CSS (FAQ, Testimonials, Statistics, Logo Cloud, Pricing, Gallery, Icon
+  List, Tabs, CTA, Card/Feature Grid, Video, Related), every Text Style role, every Gap option, and Media Width "Full".
+- **Installation tab** (Content › Starter Sites, administrators):
+  - shows whether the content structure matches the package, and why it may not (automatic upgrades off,
+    load-balanced front-end, failed run);
+  - **Run upgrade now** reruns it. `GET/POST starter-sites/schema-status[/upgrade]`, admin-only;
+  - `IStarterKitSchemaUpgrader` for code.
+- Schema `starter-kit-site-builder-v13`. Header, Footer and Columns component descriptors now point at the types that render them.
+- **Validation (real Umbraco 18 host, 17 sites, 243 pages):**
+  - 189 pages byte-identical; 54 differ only by the newly shown ratings, avatars and pricing descriptions;
+  - 42/42 choices change the computed layout;
+  - 678 page loads without overflow;
+  - 0.24 → 0.25 upgrade (automatic and from the tab) removes exactly the unused items;
+  - editors get 403.
+
 ## 0.24.0
 
 SK-08.5 **Site provisioning**: launch client websites from an existing one, with their own domains and

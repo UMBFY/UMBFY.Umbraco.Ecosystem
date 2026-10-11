@@ -36,6 +36,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     private readonly IStarterKitSchemaValidator _validator;
     private readonly IStarterKitSiteBuilderDataTypes _siteDataTypes;
     private readonly IComponentRegistry _registry;
+    private readonly IStarterKitSchemaRetirement _retirement;
     private readonly IOptions<StarterKitOptions> _options;
     private readonly ILogger<StarterKitComponentSchemaInstaller> _logger;
 
@@ -47,6 +48,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         IStarterKitSchemaValidator validator,
         IStarterKitSiteBuilderDataTypes siteDataTypes,
         IComponentRegistry registry,
+        IStarterKitSchemaRetirement retirement,
         IOptions<StarterKitOptions> options,
         ILogger<StarterKitComponentSchemaInstaller> logger)
     {
@@ -57,6 +59,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         _validator = validator;
         _siteDataTypes = siteDataTypes;
         _registry = registry;
+        _retirement = retirement;
         _options = options;
         _logger = logger;
     }
@@ -223,7 +226,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
 
             await EnsureTextSectionAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
             await EnsureHeroAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
-            await EnsureFoundationSettingsAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
             await EnsureMarketingComponentsAsync(
                     dts,
                     buttonGroup,
@@ -309,6 +311,9 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 diagnostics.Add("demo-document-types:skipped");
             }
 
+            // SK-10: remove what earlier versions installed but nothing renders (only when unused).
+            await _retirement.RetireAsync(created, diagnostics, cancellationToken).ConfigureAwait(false);
+
             IReadOnlyList<string> validation = await _validator.ValidateAsync(cancellationToken).ConfigureAwait(false);
             diagnostics.AddRange(validation.Select(v => "validate:" + v));
             diagnostics.Add("schema-version:" + ComponentSchemaAliases.SchemaInstallerVersion);
@@ -357,7 +362,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("label", "Label (legacy)", dts.TextBox, "advanced", "Advanced", 90, "Legacy text label. Prefer Link name.", isLegacy: true),
                     Prop("url", "URL (legacy)", dts.TextBox, "advanced", "Advanced", 91, "Legacy URL field. Prefer Link.", isLegacy: true),
                     Prop("styleVariant", "Style", dts.ButtonStyle, "appearance", "Appearance", 0),
-                    Prop("colorToken", "Color Token", dts.ColorToken, "appearance", "Appearance", 1),
                     Prop("size", "Size", dts.ButtonSize, "appearance", "Appearance", 2),
                     Prop("shape", "Shape", dts.ButtonShape, "appearance", "Appearance", 3),
                     Prop("iconKey", "Icon", dts.TextBox, "appearance", "Appearance", 4),
@@ -620,69 +624,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 created, skipped, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task EnsureFoundationSettingsAsync(
-        StarterKitDataTypeSet dts,
-        List<string> created,
-        List<string> skipped,
-        CancellationToken cancellationToken)
-    {
-        await EnsureElementAsync(
-                ComponentSchemaAliases.HeaderSettingsKey,
-                ComponentSchemaAliases.HeaderSettings,
-                "UMBFY Header Settings",
-                "Site header settings element.",
-                "icon-navigation",
-                SchemaFolderCatalog.DocComponentSettingsKey,
-                [
-                    Prop("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
-                    Prop("sticky", "Sticky", dts.TrueFalse, "content", "Content", 0),
-                    Prop("showCta", "Show CTA", dts.TrueFalse, "content", "Content", 1),
-                ],
-                created, skipped, cancellationToken).ConfigureAwait(false);
-
-        await EnsureElementAsync(
-                ComponentSchemaAliases.FooterSettingsKey,
-                ComponentSchemaAliases.FooterSettings,
-                "UMBFY Footer Settings",
-                "Site footer settings element.",
-                "icon-footer",
-                SchemaFolderCatalog.DocComponentSettingsKey,
-                [
-                    Prop("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
-                    Prop("copyright", "Copyright", dts.TextBox, "content", "Content", 0),
-                ],
-                created, skipped, cancellationToken).ConfigureAwait(false);
-
-        await EnsureElementAsync(
-                ComponentSchemaAliases.ColumnsSettingsKey,
-                ComponentSchemaAliases.ColumnsSettings,
-                "UMBFY Columns Settings",
-                "Column layout settings.",
-                "icon-thumbnail-list",
-                SchemaFolderCatalog.DocComponentSettingsKey,
-                [
-                    Prop("layout", "Layout", dts.Layout, "appearance", "Appearance", 0),
-                    Prop("gap", "Gap", dts.Spacing, "appearance", "Appearance", 1),
-                    Prop("mobileStackOrder", "Mobile Stack Order", dts.TextBox, "responsive", "Responsive", 0),
-                ],
-                created, skipped, cancellationToken).ConfigureAwait(false);
-
-        await EnsureElementAsync(
-                ComponentSchemaAliases.SiteSettingsKey,
-                ComponentSchemaAliases.SiteSettings,
-                "UMBFY Site Settings",
-                "Minimal site-scoped settings for Header/Footer (SK-06).",
-                "icon-settings-alt",
-                SchemaFolderCatalog.DocSiteSettingsKey,
-                [
-                    Prop("siteName", "Site Name", dts.TextBox, "content", "Content", 0),
-                    Prop("brandText", "Brand Text", dts.TextBox, "content", "Content", 1),
-                    Prop("copyright", "Copyright", dts.TextBox, "content", "Content", 2),
-                    Prop("themeId", "Theme", dts.ThemeSelector, "appearance", "Appearance", 0),
-                ],
-                created, skipped, cancellationToken).ConfigureAwait(false);
-    }
-
     private async Task EnsureMarketingComponentsAsync(
         StarterKitDataTypeSet dts,
         IDataType buttonGroup,
@@ -739,7 +680,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 2),
-                    Prop("dataSource", "Data Source", dts.TextBox, "advanced", "Advanced", 0),
                     Prop("items", "Items", cardItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
@@ -748,7 +688,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("background", "Background", dts.Background, "appearance", "Appearance", 1),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("gap", "Gap", dts.Spacing, "appearance", "Appearance", 2),
-                    Prop("equalHeight", "Equal Height", dts.TrueFalse, "appearance", "Appearance", 3),
                     Prop("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0),
                 ],
                 dts,
@@ -935,7 +874,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 [
                     Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
-                    Prop("enableLightbox", "Enable Lightbox", dts.TrueFalse, "content", "Content", 2),
+                    Prop("enableLightbox", GalleryZoomName, dts.TrueFalse, "content", "Content", 2, GalleryZoomDescription),
                     Prop("items", "Items", galleryItems, "items", "Items", 0),
                     Prop("images", "Images", dts.MultipleImages, "items", "Items", 1),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),

@@ -12,9 +12,11 @@
 | Content | `link` | UMBFY - Single Link |
 | Content | `accessibleLabel` | Textstring |
 | Appearance | `styleVariant` | UMBFY - Button Style Picker |
-| Appearance | `colorToken` | UMBFY - Color Token Picker |
 | Appearance | `size` / `shape` / `iconPosition` | Dropdowns |
 | Tracking | `tracking` | UMBFY - Tracking Settings |
 | Advanced | `label`, `url` (legacy) | Textstring |
 
 New authoring uses Block List storage. Legacy `buttonsJson` remains on parent sections for rollback.
+
+> 0.25.0 (SK-10): the button's **Color Token** field was removed. It was never rendered, and the button's
+> **Style** (primary, secondary, outline, …) already sets its colours. See [SCHEMA-AUDIT.md](./SCHEMA-AUDIT.md).

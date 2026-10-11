@@ -8,7 +8,7 @@ Site-scoped UI shared across pages: Header, primary Navigation, Footer, Brand Id
 | --- | --- |
 | Runtime contract | `SiteConfiguration` |
 | Persistence (SK-06) | `ISiteConfigurationStore` (CleanHost: in-memory demo) |
-| Persistence (SK-08) | Umbraco Document Types under `umbfySiteSettings` |
+| Persistence (SK-08) | Umbraco Document Types under Global Configuration (`umbfyWebsiteSettings`) |
 | Theme | Active theme for site scope |
 | Permissions | Umbraco content/settings authorization (no unrestricted view paths) |
 
@@ -41,7 +41,7 @@ Site Scope Id
 
 ## Migration
 
-Schema installer v2 provisions Element Type aliases and a minimal `umbfySiteSettings` / `umbfySk06DemoPage` structure. Installation is idempotent, collision-aware, and does not overwrite customer-customized Document Types with matching aliases when ownership is tracked.
+Schema installer v2 provisions Element Type aliases and a minimal `umbfySk06DemoPage` structure (the SK-06 `umbfySiteSettings` element is removed in 0.25.0). Installation is idempotent, collision-aware, and does not overwrite customer-customized Document Types with matching aliases when ownership is tracked.
 
 ## Out of scope (SK-08)
 

@@ -138,7 +138,6 @@ public sealed class BlockMappingServices
             style = ButtonStyleValue.Primary() with { Variant = plainVariant };
         }
 
-        TokenStyleValue? color = PublishedValues.Json<TokenStyleValue>(button, "colorToken");
         string? iconPosition = PublishedValues.Text(button, "iconPosition");
         string? icon = PublishedValues.Text(button, "iconKey");
         TrackingSettingsValue? tracking = PublishedValues.Json<TrackingSettingsValue>(button, "tracking");
@@ -151,7 +150,7 @@ public sealed class BlockMappingServices
         return new UmbfyButtonInput(
             link,
             style,
-            color?.Mode == StyleValueMode.Preset ? color.TokenId : null,
+            null,
             NormalizeSize(PublishedValues.Text(button, "size")),
             PublishedValues.Text(button, "shape"),
             string.Equals(iconPosition, "none", StringComparison.OrdinalIgnoreCase) ? null : icon,
