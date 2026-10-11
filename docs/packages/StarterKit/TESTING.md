@@ -34,7 +34,46 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 
 Provisions isolated SQLite databases under `artifacts/starter-kit/runs/`, boots real Umbraco hosts (vanilla + Starter Kit installed) for channels 17 and 18, verifies `RuntimeLevel.Run`, backoffice auth, absence of third-party Clean schema, theme/component registration, asset pipeline, **SK-05 Element Type provisioning + Text Section render smoke**, static assets, and restart persistence. Full design: [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
 
-Authenticated backoffice Block Grid document workspace browser automation remains a pending release gate when browser automation is unavailable.
+The property-editor harness (`/__umbfy/validation/property-editors/harness`) only proves the App_Plugins
+bundle is served. The editors import Umbraco's backoffice modules and need its contexts, so they can't be
+mounted on a plain page. The real gallery is the backoffice itself; see below.
+
+## Backoffice editor gallery (browser)
+
+Opens every UMBFY editor in the real backoffice on an imported Starter Site, and fails if one doesn't render or
+the browser logs an error.
+
+```bash
+UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
+  node scripts/sk-backoffice-gallery.mjs --base https://localhost:44317 --site "Northwind Studio" --out artifacts/sk-gallery
+```
+
+- Finds the site's Home, Site Settings, Theme, Header, Footer and Menu through the Management API.
+- Opens each workspace and clicks every tab.
+- Opens the Home page's blocks: Content, Settings, Responsive and Design & Motion. It also opens one nested item
+  per block (feature, button, menu link), then other pages until every editor family has been seen.
+- Writes one screenshot per editor (`artifacts/sk-gallery/umbfy-sk-*.png`) and `report.json` (where each one was
+  found, and any browser errors). Exit code 1 if an editor is missing.
+
+| Editor family | Found on |
+| --- | --- |
+| Theme Designer | Theme node |
+| Header / Menu / Footer Designer | Site Settings › Header & Menu / Footer, and Header/Menu/Footer nodes |
+| Component Designer | Block › Design & Motion |
+| Variant, Background, Spacing, Layout, Text Color | Block › Settings |
+| Responsive | Block › Responsive |
+| Text Style (Typography) | Text Section block › Settings |
+| Button Style, Icon, Tracking | A button or feature item inside a block |
+| Fallback Style (theme selector), Newsletter List | Site Settings › Design / Marketing |
+
+**Result on 0.26.0 (Umbraco 18):** all 17 families render, with no browser errors, on the SaaS and Agency kits.
+
+## Accessibility sweep (browser)
+
+The 0.26 close-out ran axe-core (WCAG 2.2 A/AA) on every kit's home and contact page at 1440 and 390 px.
+It also checked the skip link, the closed mobile menu (`hidden`, not exposed twice), Escape-to-close and focus
+return. The run found 0 violations on 16 sites. Repeat it with axe-core in Playwright after visual or theme
+changes; contrast on brand-coloured sections is the usual regression.
 
 ## Ecosystem regression
 

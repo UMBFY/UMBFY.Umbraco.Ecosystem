@@ -266,7 +266,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
           </uui-form-layout-item>
           <uui-form-layout-item>
             <uui-label slot="label" for="host-name">Domain (optional)</uui-label>
-            <span slot="description">e.g. www.example.com. Leave empty while you build the site — you can add it later under Culture and Hostnames.</span>
+            <span slot="description">e.g. www.example.com. Leave empty while you build the site and add it later under Culture and Hostnames. Until then, browsing an address no website claims (such as localhost) shows the first website in the content tree.</span>
             <uui-input
               id="host-name"
               .value=${this._hostname}
