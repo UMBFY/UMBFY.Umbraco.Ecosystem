@@ -20,8 +20,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     private async Task EnsureThemeTypesAsync(
         IContentType siteConfiguration,
-        IContentType siteSettings,
-        IContentType globalDefaults,
+        IContentType designsFolder,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -41,21 +40,20 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         IContentType theme = await EnsureElementAsync(
                 SiteBuilderAliases.ThemeDocumentTypeKey, SiteBuilderAliases.ThemeDocumentType, "Theme",
-                "Colours, fonts, buttons and spacing of a website, designed visually. Choose it in Website Settings, or on a page's Layout tab for that page and the pages below it.",
+                "Colours, fonts, buttons and spacing of a website, designed visually. Choose it on Settings › Design, or on a page's Layout tab for that page and the pages below it.",
                 "icon-brush", SchemaFolderCatalog.DocSiteSettingsKey,
                 [Prop(SiteBuilderAliases.ThemeDesign, "Design", designer, "design", "Design", 0) with { LabelOnTop = true }],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
         await EnsureDesignerFullWidthAsync(theme, cancellationToken).ConfigureAwait(false);
-        await EnsureDocumentStructureAsync(siteSettings, [], [theme], created, cancellationToken).ConfigureAwait(false);
-        await EnsureDocumentStructureAsync(globalDefaults, [], [theme], created, cancellationToken).ConfigureAwait(false);
+        await EnsureDocumentStructureAsync(designsFolder, [], [theme], created, cancellationToken).ConfigureAwait(false);
 
         // Before 0.15 the built-in theme selector was the only "Theme" field; it is now the fallback.
         await RelabelPropertyAsync(
                 siteConfiguration,
                 SiteBuilderAliases.Theme,
-                "Built-in Theme",
-                "Used when no Theme is chosen above. \"Inherit\" uses the active theme.",
+                BuiltInThemeName,
+                BuiltInThemeDescription,
                 created,
                 cancellationToken)
             .ConfigureAwait(false);
@@ -81,11 +79,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
     }
 
     private static SchemaPropertyDefinition SiteThemeDefinition(IDataType themePicker) =>
-        Prop(SiteBuilderAliases.SiteTheme, "Theme", themePicker, "site", "Website", 3,
-            "Colours, fonts and style of this website. Create one under this site's Website Settings (Create › Theme), or choose a shared one from Global Defaults.");
+        Prop(SiteBuilderAliases.SiteTheme, "Theme", themePicker, "design", "Design", 0, SiteThemeDescription);
 
     private static SchemaPropertyDefinition PageThemeDefinition(IDataType themePicker) =>
-        Prop(SiteBuilderAliases.PageTheme, "Theme", themePicker, "layout", "Layout", 2,
+        Prop(SiteBuilderAliases.PageTheme, "Theme", themePicker, "layout", "Layout", 3,
             "Use another Theme on this page and the pages below it (e.g. for a campaign). Leave empty for the site's theme.");
 
     private async Task RelabelPropertyAsync(
@@ -106,7 +103,6 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         property.Name = name;
         property.Description = description;
-        property.SortOrder = 4;
         Attempt<ContentTypeOperationStatus> update =
             await _contentTypes.UpdateAsync(current, Constants.Security.SuperUserKey).ConfigureAwait(false);
         if (update.Success)

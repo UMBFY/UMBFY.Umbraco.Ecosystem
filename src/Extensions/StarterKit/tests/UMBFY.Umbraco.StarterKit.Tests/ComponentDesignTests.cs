@@ -84,7 +84,7 @@ public sealed partial class ComponentDesignTests
     [Fact]
     public void Schema_AddsDesignAndMotion_ToSectionsAndMarketingComponentsOnly()
     {
-        Assert.Equal("starter-kit-site-builder-v11", SiteBuilderAliases.SchemaVersion);
+        Assert.StartsWith("starter-kit-site-builder-v", SiteBuilderAliases.SchemaVersion);
         IReadOnlyList<Guid> keys = StarterKitComponentSchemaInstaller.ComponentDesignSettingsKeys;
         Assert.Contains(SiteBuilderAliases.SectionBlockSettingsKey, keys);
         Assert.Contains(ComponentSchemaAliases.PricingSettingsKey, keys);

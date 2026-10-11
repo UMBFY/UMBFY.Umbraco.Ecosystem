@@ -53,7 +53,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("buttonLabel", "Button Text", dts.TextBox, "fields", "Fields", 3, "Defaults to \"Subscribe\"."),
                     Prop("successMessage", "Thank-you Message", dts.Description, "fields", "Fields", 4, "Shown after signing up when no confirmation email is needed."),
                     Prop("confirmMessage", "Check-your-inbox Message", dts.Description, "fields", "Fields", 5, "Shown when the subscriber must confirm by email (double opt-in)."),
-                    Prop(SiteBuilderAliases.NewsletterTarget, "Use a Different List", target, "delivery", "Delivery", 0, "Optional. Leave empty to use the website's newsletter (Website Settings › Marketing), e.g. choose another list for a campaign page."),
+                    Prop(SiteBuilderAliases.NewsletterTarget, "Use a Different List", target, "delivery", "Delivery", 0, "Optional. Leave empty to use the website's newsletter (Settings › Marketing), e.g. choose another list for a campaign page."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(

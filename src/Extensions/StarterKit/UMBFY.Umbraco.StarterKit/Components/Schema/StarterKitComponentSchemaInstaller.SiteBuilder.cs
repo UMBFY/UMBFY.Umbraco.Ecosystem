@@ -253,7 +253,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("submitLabel", "Button Text", dts.TextBox, "fields", "Fields", 5, "Defaults to \"Send message\"."),
                     Prop("successMessage", "Thank-you Message", dts.Description, "fields", "Fields", 6, "Shown after sending. Defaults to \"Thanks — we'll be in touch soon.\""),
                     Prop("recipientEmail", "Send Submissions To", dts.TextBox, "delivery", "Delivery", 0, "Email address that receives submissions. Leave empty to use the Notification Email on the Home page. Never shown on the website."),
-                    Prop(SiteBuilderAliases.ContactNewsletterOptIn, "Newsletter Checkbox Text", dts.TextBox, "fields", "Fields", 7, "Optional. Adds an unticked checkbox, e.g. \"Also send me the newsletter\". Ticked = the visitor is added to the website's newsletter (Website Settings › Marketing)."),
+                    Prop(SiteBuilderAliases.ContactNewsletterOptIn, "Newsletter Checkbox Text", dts.TextBox, "fields", "Fields", 7, "Optional. Adds an unticked checkbox, e.g. \"Also send me the newsletter\". Ticked = the visitor is added to the website's newsletter (Settings › Marketing)."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
@@ -408,46 +408,53 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType themePicker = await EnsureThemePickerAsync(created, skipped, cancellationToken).ConfigureAwait(false);
         IContentType siteConfiguration = await EnsureElementAsync(
                 SiteBuilderAliases.SiteConfigurationCompositionKey, SiteBuilderAliases.SiteConfigurationComposition, "Site Configuration",
-                "Logo, contact details, domains, header, footer and analytics of a website (composition).", "icon-settings",
+                "Company details, default header and footer, design, domains, marketing and analytics of a website (composition).", "icon-settings",
                 SchemaFolderCatalog.DocCompositionsKey,
                 [
-                    Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "site", "Website", 0, "Shown in the header when there is no logo, and in browser tabs."),
-                    Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "site", "Website", 1, "SVG or PNG. Shown in the header and footer."),
-                    Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "site", "Website", 2, "Read aloud by screen readers. Defaults to the site name."),
+                    // SK-08.4.7: tabs ordered as editors think about a website (Company first). Existing
+                    // installs are regrouped the same way by ReconcileSiteConfigurationTabsAsync.
+                    Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "company", "Company", 0, "Your company or website name. Shown in the header when there is no logo, and in browser tabs."),
+                    Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "company", "Company", 1, "SVG or PNG. Shown in the header and footer."),
+                    Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "company", "Company", 2, "Read aloud by screen readers. Defaults to the site name."),
+                    Prop(SiteBuilderAliases.PublicEmail, "Email", dts.TextBox, "company", "Company", 3, "Public email address, shown on the website and in search results (structured data)."),
+                    Prop(SiteBuilderAliases.Phone, "Phone", dts.TextBox, "company", "Company", 4, "Public phone number, e.g. +44 20 7946 0000."),
+                    Prop(SiteBuilderAliases.Address, "Address", dts.TextArea, "company", "Company", 5, "Street, postcode and city — one per line."),
+                    Prop(SiteBuilderAliases.OpeningHours, "Opening Hours", dts.TextArea, "company", "Company", 6, "One line per day or range, e.g. \"Mon–Fri 9:00–17:30\"."),
+                    Prop(SiteBuilderAliases.SocialLinks, "Social Profiles", socialLinks, "company", "Company", 7, SocialLinksDescription),
+                    Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", toggleOn, "site", "Website", 0, "Show the \"Home › Section › Page\" trail on sub pages."),
+                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 1, "Page shown when a visitor opens a link that does not exist (404)."),
+                    Prop(SiteBuilderAliases.ContactEmail, "Form Notification Email", dts.TextBox, "site", "Website", 2, ContactEmailDescription),
                     SiteThemeDefinition(themePicker),
-                    Prop(SiteBuilderAliases.Theme, "Built-in Theme", dts.ThemeSelector, "site", "Website", 4, "Used when no Theme is chosen above. \"Inherit\" uses the active theme."),
-                    Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", toggleOn, "site", "Website", 5, "Show the \"Home › Section › Page\" trail on sub pages."),
-                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 6, "Page shown when a visitor opens a link that does not exist (404)."),
-                    Prop(SiteBuilderAliases.ContactEmail, "Notification Email", dts.TextBox, "site", "Website", 7, "Receives contact form submissions unless a form sets its own address. Never shown on the website."),
-                    Prop(SiteBuilderAliases.PublicEmail, "Email", dts.TextBox, "contact", "Contact", 0, "Public email address, shown on the website and in search results (structured data)."),
-                    Prop(SiteBuilderAliases.Phone, "Phone", dts.TextBox, "contact", "Contact", 1, "Public phone number, e.g. +44 20 7946 0000."),
-                    Prop(SiteBuilderAliases.Address, "Address", dts.TextArea, "contact", "Contact", 2, "Street, postcode and city — one per line."),
-                    Prop(SiteBuilderAliases.OpeningHours, "Opening Hours", dts.TextArea, "contact", "Contact", 3, "One line per day or range, e.g. \"Mon–Fri 9:00–17:30\"."),
-                    Prop(SiteBuilderAliases.PrimaryDomain, "Primary Domain", dts.TextBox, "domains", "Domains", 0, "The address visitors and search engines should use, e.g. https://www.example.com. Add every domain of the site under the Home page › Culture and Hostnames."),
-                    Prop(SiteBuilderAliases.RedirectToPrimaryDomain, "Redirect Other Domains", toggleOn, "domains", "Domains", 1, "Send visitors on any other domain of this site (e.g. example.com without www) to the primary domain."),
-                    Prop(SiteBuilderAliases.StagingDomains, "Test & Staging Domains", dts.TextArea, "domains", "Domains", 2, "One per line, e.g. staging.example.com or *.azurewebsites.net. These domains are hidden from search engines, never redirected and never tracked."),
+                    Prop(SiteBuilderAliases.Theme, BuiltInThemeName, dts.ThemeSelector, "design", "Design", 1, BuiltInThemeDescription),
                     .. HeaderDefinitions(dts, headerVariant, nav, "header", "Header & Menu", 0),
                     Prop(SiteBuilderAliases.MainNavigation, "Simple Menu Links", dts.NavigationLinks, "header", "Header & Menu", 3, "Only used when no Menu is chosen: a menu without dropdowns. Leave both empty for an automatic menu from your pages."),
                     Prop(SiteBuilderAliases.MenuDesign, "Menu Design", nav.MenuDesign, "header", "Header & Menu", 9, "The look of dropdowns and mega menus on this website, including automatic menus. A Menu can choose its own."),
                     .. FooterDefinitions(dts, footerVariant, footerColumns, nav, "footer", "Footer", 0),
-                    Prop(SiteBuilderAliases.SocialLinks, "Social Links", socialLinks, "footer", "Footer", 2, "Links to your social profiles (used by every footer of the site)."),
+                    Prop(SiteBuilderAliases.PrimaryDomain, "Primary Domain", dts.TextBox, "domains", "Domains", 0, "The address visitors and search engines should use, e.g. https://www.example.com. Add every domain of the site under the Home page › Culture and Hostnames."),
+                    Prop(SiteBuilderAliases.RedirectToPrimaryDomain, "Redirect Other Domains", toggleOn, "domains", "Domains", 1, "Send visitors on any other domain of this site (e.g. example.com without www) to the primary domain."),
+                    Prop(SiteBuilderAliases.StagingDomains, "Test & Staging Domains", dts.TextArea, "domains", "Domains", 2, "One per line, e.g. staging.example.com or *.azurewebsites.net. These domains are hidden from search engines, never redirected and never tracked."),
+                    .. MarketingDefinitions(dts, newsletterTarget),
                     Prop(SiteBuilderAliases.AnalyticsProvider, "Analytics", analyticsProvider, "privacy", "Privacy & Analytics", 0, "Which analytics tool to load. Google Analytics, Tag Manager and Matomo only load after a visitor accepts cookies; Plausible is cookieless and loads straight away."),
                     Prop(SiteBuilderAliases.AnalyticsId, "Analytics ID", dts.TextBox, "privacy", "Privacy & Analytics", 1, "Google Analytics: G-XXXXXXX · Tag Manager: GTM-XXXXXXX · Plausible: your site's domain · Matomo: the site ID number."),
                     Prop(SiteBuilderAliases.AnalyticsHost, "Analytics Server", dts.TextBox, "privacy", "Privacy & Analytics", 2, "Matomo only: your Matomo address, e.g. https://analytics.example.com/. Self-hosted Plausible: its address. Leave empty otherwise."),
                     Prop(SiteBuilderAliases.CookieBanner, "Always Show Cookie Banner", dts.TrueFalse, "privacy", "Privacy & Analytics", 3, "The banner appears automatically when the analytics tool needs consent. Switch this on if you add other cookies yourself (e.g. a chat widget)."),
                     Prop(SiteBuilderAliases.CookieBannerText, "Cookie Banner Text", dts.Description, "privacy", "Privacy & Analytics", 4, "Leave empty for a clear default text."),
                     Prop(SiteBuilderAliases.CookiePolicyLink, "Cookie Policy Link", dts.SingleLink, "privacy", "Privacy & Analytics", 5, "Usually your privacy policy page."),
-                    .. MarketingDefinitions(dts, newsletterTarget),
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
+        IDataType pageLayout = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.PageLayoutDataTypeKey, "UMBFY - Page Layout", SchemaFolderCatalog.DtLayoutResponsiveKey,
+                SiteBuilder.Site.PageLayout.Labels, null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
         IContentType home = await EnsureElementAsync(
                 SiteBuilderAliases.HomeDocumentTypeKey, SiteBuilderAliases.HomeDocumentType, "Home (Website)",
-                "The start of a website. Its logo, menu, footer, theme and domains are set on its Website Settings.",
+                HomeDescription,
                 "icon-home", SchemaFolderCatalog.DocPagesKey,
                 [
                     Prop(SiteBuilderAliases.BlocksProperty, "Page Content", blockGrid, "content", "Content", 0, "Build the home page from sections and blocks."),
-                    Prop(SiteBuilderAliases.SiteSettings, "Website Settings", await EnsureSiteSettingsPickerAsync(created, skipped, cancellationToken).ConfigureAwait(false), "site", "Website", 0, "Logo, menu, footer, theme, domains and analytics of this website. Created automatically with the site — open it from Content › Website Settings."),
+                    Prop(SiteBuilderAliases.SiteSettings, SiteSettingsPickerName, await EnsureSiteSettingsPickerAsync(created, skipped, cancellationToken).ConfigureAwait(false), "site", "Configuration", 0, SiteSettingsPickerDescription),
+                    PageLayoutDefinition(pageLayout),
                 ],
                 created, skipped, cancellationToken, isElement: false, allowedAsRoot: true).ConfigureAwait(false);
 
@@ -456,10 +463,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureDocumentStructureAsync(home, [seo], [page, article], created, cancellationToken).ConfigureAwait(false);
         (IContentType siteSettings, IContentType globalDefaults) =
             await EnsureWebsiteSettingsTypesAsync(siteConfiguration, created, skipped, cancellationToken).ConfigureAwait(false);
+        (IContentType navigationFolder, IContentType designsFolder) =
+            await EnsureConfigurationFolderTypesAsync(siteSettings, globalDefaults, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureNavigationNodeTypesAsync(
-                dts, headerVariant, footerVariant, footerColumns, nav, themePicker, siteSettings, globalDefaults, [page, article], created, skipped, cancellationToken)
+                dts, headerVariant, footerVariant, footerColumns, nav, themePicker, pageLayout, navigationFolder, [page, article], created, skipped, cancellationToken)
             .ConfigureAwait(false);
-        await EnsureThemeTypesAsync(siteConfiguration, siteSettings, globalDefaults, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureThemeTypesAsync(siteConfiguration, designsFolder, created, skipped, cancellationToken).ConfigureAwait(false);
+        await ReconcileConfigurationLayoutAsync(siteSettings, globalDefaults, created, cancellationToken).ConfigureAwait(false);
 
         diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);
     }

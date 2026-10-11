@@ -56,8 +56,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
         IContentType root = await EnsureElementAsync(
-                SiteBuilderAliases.SettingsRootDocumentTypeKey, SiteBuilderAliases.SettingsRootDocumentType, "Website Settings",
-                "Holds the settings of every website and the global defaults. Not a page: it has no address.",
+                SiteBuilderAliases.SettingsRootDocumentTypeKey, SiteBuilderAliases.SettingsRootDocumentType, GlobalConfigurationName,
+                "Settings, navigation and designs of every website, plus the global defaults. Not a page: it has no address.",
                 "icon-settings", SchemaFolderCatalog.DocSiteSettingsKey,
                 [],
                 created, skipped, cancellationToken, isElement: false, allowedAsRoot: true).ConfigureAwait(false);

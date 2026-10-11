@@ -1,5 +1,9 @@
 # Menus, headers and footers (0.14.0)
 
+> **0.23.0:** menus, headers and footers live in each site's **Navigation** folder
+> (Global Configuration › site › Navigation; Global Defaults › Navigation for shared ones). Ownership rules
+> are unchanged. See [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
+
 SK-08.2 builds on [Website Settings](./WEBSITE-SETTINGS.md). Each website can keep **Menus**, **Headers**
 and **Footers** under its settings. Any page can switch to another header or footer, and that choice
 also applies to the pages below it.

@@ -883,6 +883,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-statistics__list { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); text-align: center; }
 .umbfy-stat__value { font-size: var(--umbfy-type-display-l-size, clamp(2.25rem, 4vw + 1rem, 3.25rem)); font-weight: 800; line-height: 1.1; color: var(--umbfy-color-primary, #2563eb); margin: 0 !important; }
 .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
+/* SK-08.4.7: a long value ("99.95%") shrinks to fit its column instead of pushing the page sideways on tablets. */
+.umbfy-stat { container-type: inline-size; }
+.umbfy-stat > .umbfy-stat__value { font-size: min(var(--umbfy-type-display-l-size, clamp(2.25rem, 4vw + 1rem, 3.25rem)), 23cqi); }
 .umbfy-stat__label { font-weight: 600; margin: var(--umbfy-space-2, .5rem) 0 0 !important; }
 .umbfy-stat__desc { font-size: .9rem; color: var(--umbfy-color-text-muted, #64748b); }
 
@@ -1205,3 +1208,11 @@ html.umbfy-motion-on .umbfy-cd--anim-stagger:not(.umbfy-in) :is(.umbfy-feature-g
 @media print {
   html.umbfy-motion-on [class*="umbfy-cd--anim-"], html.umbfy-motion-on [class*="umbfy-cd--anim-"] * { opacity: 1 !important; transform: none !important; transition: none !important; }
 }
+
+/* ---------- page layout (SK-08.4.7) ----------
+   A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the
+   site's width, and a section or block that chooses its own width (--umbfy-block-width) keeps it. */
+.umbfy-main.umbfy-layout--narrow { --umbfy-section-width: var(--umbfy-container-default, 64rem); }
+.umbfy-main.umbfy-layout--wide { --umbfy-section-width: var(--umbfy-container-extra-wide, 90rem); }
+.umbfy-main.umbfy-layout--full,
+.umbfy-main.umbfy-layout--landing { --umbfy-section-width: 100%; }

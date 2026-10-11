@@ -57,7 +57,7 @@ public sealed class BrevoProvider : NewsletterProviderBase
     {
         if (!int.TryParse(s.ListId, NumberStyles.None, CultureInfo.InvariantCulture, out int listId))
         {
-            return NewsletterResult.Failed("Brevo list ids are numbers; check the list chosen in Website Settings › Marketing.");
+            return NewsletterResult.Failed("Brevo list ids are numbers; check the list chosen in Settings › Marketing.");
         }
 
         JsonObject attributes = [];

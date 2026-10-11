@@ -178,6 +178,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IWebsiteSettingsProvisioner, WebsiteSettingsProvisioner>();
         builder.AddNotificationHandler<ContentSavingNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentSavedNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentPublishedNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentUnpublishingNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentSavingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
@@ -201,8 +202,13 @@ public sealed class StarterKitComposer : IComposer
 
         builder.CacheRefreshers().Add<ThemeAssetCacheRefresher>();
 
+        builder.Services.AddSingleton<StarterKitProvisioningGate>();
         builder.Services.Configure<UmbracoPipelineOptions>(options =>
         {
+            options.AddFilter(new UmbracoPipelineFilter(nameof(StarterKitProvisioningGate))
+            {
+                PrePipeline = app => app.UseMiddleware<StarterKitProvisioningGateMiddleware>(),
+            });
             options.AddFilter(new UmbracoPipelineFilter(nameof(ThemeAssetEndpointExtensions))
             {
                 PostRouting = app => app.UseUmbfyOutputCache(),
@@ -218,5 +224,6 @@ public sealed class StarterKitComposer : IComposer
 
         builder.Services.AddHostedService<StarterKitBootstrapHostedService>();
         builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, StarterKitSchemaStartupHandler>();
+        builder.AddNotificationHandler<UmbracoApplicationStartingNotification, StarterKitSchemaStartupHandler>();
     }
 }

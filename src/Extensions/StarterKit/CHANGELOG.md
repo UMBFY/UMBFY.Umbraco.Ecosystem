@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.23.0
+
+SK-08.4.7 **Production validation**, plus a clearer **Global Configuration** for editors and a per-page
+**Page Layout**. See `docs/packages/StarterKit/GLOBAL-CONFIGURATION.md` and `PRODUCTION-VALIDATION.md`.
+
+- **Global Configuration** (was "Website Settings"):
+  - Each website's settings, and Global Defaults, have a **Navigation** folder (menus, headers, footers)
+    and a **Designs** folder (themes). **Create** in each folder only offers what belongs there.
+  - Folders are created automatically and can't be deleted or duplicated.
+  - Ownership checks still allow picks from the same site or Global Defaults only.
+- **Settings tabs reorganised:** Company (name, logo, contact details, social profiles), Website, Design
+  (Theme + Fallback Style), Header & Menu, Footer, Domains, Marketing, Privacy & Analytics.
+  - Home's settings picker sits on its **Configuration** tab.
+  - Page tabs read Content, Layout, Navigation, SEO.
+  - The pre-0.15 theme selector is relabelled **Fallback Style**, so there is only one "Theme" field.
+- **Page Layout** (Layout tab on pages, articles and Home): Default, Narrow, Wide, Full width, Landing page
+  (full width, no breadcrumbs).
+  - Only the section width token changes; header, footer and sections with their own width are untouched.
+  - Default adds no class.
+- **Upgrade safety:**
+  - While a start changes the schema, requests get 503 + `Retry-After` ("Updating" page; static files still served).
+  - This prevents an Umbraco deadlock between a document type save and a page request building the
+    content type cache. It hung SQLite sites that received traffic during an upgrade.
+- **Fix:** long Statistics values ("99.95%") shrink to fit their column instead of overflowing on tablets.
+- **Upgrade:**
+  - Automatic, schema site-builder v12.
+  - Existing menus, headers, footers and themes are moved into the folders, keeping their keys and
+    published state.
+  - All 216 pages of 15 sites upgraded from 0.22.0 render byte-identical HTML.
+  - A 0.15.0 database upgrades cleanly.
+- **Validated:**
+  - 30/30 browser acceptance steps on a real backoffice.
+  - 15/15 server-side security checks.
+  - Performance and layout sweep: 285 page loads, one theme stylesheet each, no horizontal overflow, CLS ≤ 0.092.
+  - Clean installs on Umbraco 17 and 18.
+
 ## 0.22.0
 
 SK-08.4.6 **Component Design & Motion**: per-component styling, entrance animations and hover effects

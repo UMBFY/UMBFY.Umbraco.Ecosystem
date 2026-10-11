@@ -148,10 +148,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
     [
         Prop(SiteBuilderAliases.HeaderVariant, "Header Style", headerVariant, group, groupName, offset, "Layout of the logo, menu and buttons. \"Landing\" shows only the logo and buttons."),
         Prop(SiteBuilderAliases.StickyHeader, "Sticky Header", nav.ToggleOn, group, groupName, offset + 1, "Keep the header visible while scrolling."),
-        Prop(SiteBuilderAliases.Menu, "Menu", nav.MenuPicker, group, groupName, offset + 2, "A Menu from Website Settings (with dropdowns and mega menus). Leave empty for an automatic menu from your pages."),
+        Prop(SiteBuilderAliases.Menu, "Menu", nav.MenuPicker, group, groupName, offset + 2, MenuPickerDescription),
         Prop(SiteBuilderAliases.HeaderButtons, "Header Buttons", nav.ButtonGroup, group, groupName, offset + 4, "Optional call-to-action buttons, e.g. \"Contact us\"."),
         Prop(SiteBuilderAliases.TransparentHeader, "Transparent Over Hero", dts.TrueFalse, group, groupName, offset + 5, "Lay the header over the first Hero (white text). Use with a dark hero image or background."),
-        Prop(SiteBuilderAliases.UtilityBar, "Show Top Bar", dts.TrueFalse, group, groupName, offset + 6, "A slim bar above the header with the phone number, email (Contact tab) and the Top Bar Menu."),
+        Prop(SiteBuilderAliases.UtilityBar, "Show Top Bar", dts.TrueFalse, group, groupName, offset + 6, UtilityBarDescription),
         Prop(SiteBuilderAliases.UtilityMenu, "Top Bar Menu", nav.MenuPicker, group, groupName, offset + 7, "Small links in the top bar, e.g. Support, Careers, Log in."),
         Prop(SiteBuilderAliases.HeaderDesign, "Header Design", nav.HeaderDesign, group, groupName, offset + 8, "Fine-tune the chosen Header Style: width, height, logo and menu position, background, border, shadow, scrolling and the phone menu. Leave on Default to keep the style as designed."),
     ];
@@ -166,9 +166,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         Prop(SiteBuilderAliases.FooterCtaText, "Call to Action Text", dts.Description, group, groupName, offset + 5),
         Prop(SiteBuilderAliases.FooterCtaButtons, "Call to Action Buttons", nav.ButtonGroup, group, groupName, offset + 6),
         Prop(SiteBuilderAliases.LegalLinks, "Legal Links", dts.NavigationLinks, group, groupName, offset + 7, "Small links next to the copyright, e.g. Privacy, Terms, Cookie settings (link to #cookie-settings)."),
-        Prop(SiteBuilderAliases.ShowContact, "Show Contact Details", nav.ToggleOn, group, groupName, offset + 8, "Show the address, phone and email from the Contact tab."),
+        Prop(SiteBuilderAliases.ShowContact, "Show Contact Details", nav.ToggleOn, group, groupName, offset + 8, ShowContactDescription),
         Prop(SiteBuilderAliases.ShowSocialLinks, "Show Social Links", nav.ToggleOn, group, groupName, offset + 9),
-        Prop(SiteBuilderAliases.FooterNewsletter, "Newsletter Signup", nav.FooterNewsletter, group, groupName, offset + 10, "Optional signup in the footer (every style except Minimal, Campaign and Compact). It only appears when a newsletter list is set up in Website Settings › Marketing; otherwise it is left out."),
+        Prop(SiteBuilderAliases.FooterNewsletter, "Newsletter Signup", nav.FooterNewsletter, group, groupName, offset + 10, FooterNewsletterDescription),
         Prop(SiteBuilderAliases.FooterDesign, "Footer Design", nav.FooterDesign, group, groupName, offset + 11, "Fine-tune the chosen Footer Style: columns, spacing, width, background, dividers, shape, headings, call to action, social links and phone layout. Leave on Default to keep the style as designed.") with { LabelOnTop = true },
     ];
 
@@ -179,8 +179,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType footerColumns,
         NavigationDataTypes nav,
         IDataType themePicker,
-        IContentType siteSettings,
-        IContentType globalDefaults,
+        IDataType pageLayout,
+        IContentType navigationFolder,
         IReadOnlyList<IContentType> pages,
         List<string> created,
         List<string> skipped,
@@ -192,7 +192,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "icon-navigation", SchemaFolderCatalog.DocSiteSettingsKey,
                 [
                     Prop(SiteBuilderAliases.MenuItems, "Menu Items", nav.MenuItems, "menu", "Menu", 0, "Entries from left to right. Add Dropdown Links to an entry for a dropdown."),
-                    Prop(SiteBuilderAliases.MenuDesign, "Menu Design", nav.MenuDesign, "design", "Design", 0, "The look of this menu's dropdowns and mega menus. Leave on Default to follow the website (its theme and the Menu Design on Website Settings › Header & Menu).") with { LabelOnTop = true },
+                    Prop(SiteBuilderAliases.MenuDesign, "Menu Design", nav.MenuDesign, "design", "Design", 0, "The look of this menu's dropdowns and mega menus. Leave on Default to follow the website (its theme and the Menu Design on Settings › Header & Menu).") with { LabelOnTop = true },
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
@@ -212,17 +212,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         IContentType layout = await EnsureElementAsync(
                 SiteBuilderAliases.LayoutCompositionKey, SiteBuilderAliases.LayoutComposition, "Layout",
-                "Header, footer and theme overrides for a page and the pages below it (composition).", "icon-layout",
+                "Page layout, plus header, footer and theme overrides for a page and the pages below it (composition).", "icon-layout",
                 SchemaFolderCatalog.DocCompositionsKey,
                 [
-                    Prop(SiteBuilderAliases.PageHeader, "Header", nav.HeaderPicker, "layout", "Layout", 0, "Use another Header on this page and the pages below it (e.g. a landing header). Leave empty for the site's header."),
-                    Prop(SiteBuilderAliases.PageFooter, "Footer", nav.FooterPicker, "layout", "Layout", 1, "Use another Footer on this page and the pages below it. Leave empty for the site's footer."),
+                    PageLayoutDefinition(pageLayout),
+                    Prop(SiteBuilderAliases.PageHeader, "Header", nav.HeaderPicker, "layout", "Layout", 1, PageHeaderDescription),
+                    Prop(SiteBuilderAliases.PageFooter, "Footer", nav.FooterPicker, "layout", "Layout", 2, PageFooterDescription),
                     PageThemeDefinition(themePicker),
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
-        await EnsureDocumentStructureAsync(siteSettings, [], [menu, header, footer], created, cancellationToken).ConfigureAwait(false);
-        await EnsureDocumentStructureAsync(globalDefaults, [], [menu, header, footer], created, cancellationToken).ConfigureAwait(false);
+        await EnsureDocumentStructureAsync(navigationFolder, [], [menu, header, footer], created, cancellationToken).ConfigureAwait(false);
         foreach (IContentType page in pages)
         {
             await EnsureDocumentStructureAsync(page, [layout], [], created, cancellationToken).ConfigureAwait(false);

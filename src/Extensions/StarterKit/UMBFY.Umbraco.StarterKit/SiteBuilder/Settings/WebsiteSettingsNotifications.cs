@@ -19,10 +19,11 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 public sealed class WebsiteSettingsNotificationHandler :
     INotificationHandler<ContentSavingNotification>,
     INotificationHandler<ContentSavedNotification>,
+    INotificationHandler<ContentPublishedNotification>,
     INotificationHandler<ContentMovingToRecycleBinNotification>,
     INotificationHandler<ContentUnpublishingNotification>
 {
-    private const string Category = "Website Settings";
+    private const string Category = "Global Configuration";
 
     private readonly IWebsiteSettingsProvisioner _provisioner;
     private readonly ILogger<WebsiteSettingsNotificationHandler> _logger;
@@ -60,7 +61,14 @@ public sealed class WebsiteSettingsNotificationHandler :
 
             if (!content.HasIdentity && alias == SiteBuilderAliases.SettingsRootDocumentType && OtherExists(content, alias))
             {
-                notification.CancelOperation(Error("There is already a Website Settings node."));
+                notification.CancelOperation(Error("There is already a Global Configuration node."));
+                return;
+            }
+
+            if (!content.HasIdentity && alias is SiteBuilderAliases.NavigationFolderDocumentType or SiteBuilderAliases.DesignsFolderDocumentType &&
+                _provisioner.SiblingFolderExists(content))
+            {
+                notification.CancelOperation(Error($"This website already has a {content.ContentType.Name} folder. Create the item inside that folder instead."));
                 return;
             }
 
@@ -74,7 +82,7 @@ public sealed class WebsiteSettingsNotificationHandler :
                     content.SetValue(SiteBuilderAliases.SiteSettings, WebsiteSettingsProvisioner.Udi(settings.Key));
                     notification.Messages.Add(new EventMessage(
                         Category,
-                        $"Website Settings \"{settings.Name}\" were created for this site (Content › Website Settings).",
+                        $"Settings \"{settings.Name}\" were created for this site, with Navigation and Designs folders (Content › Global Configuration).",
                         EventMessageType.Info));
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -86,8 +94,30 @@ public sealed class WebsiteSettingsNotificationHandler :
         }
     }
 
+    public void Handle(ContentPublishedNotification notification) => EnsureFolders(notification.PublishedEntities);
+
+    /// <summary>
+    /// Settings nodes always have their Navigation and Designs folders, also when an editor creates a Site
+    /// Settings node by hand; the folders go live with the settings node.
+    /// </summary>
+    private void EnsureFolders(IEnumerable<IContent> entities)
+    {
+        foreach (IContent content in entities.Where(c => c.ContentType.Alias is SiteBuilderAliases.SiteSettingsDocumentType or SiteBuilderAliases.GlobalSettingsDocumentType))
+        {
+            try
+            {
+                _provisioner.EnsureFolders(content);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "Navigation and Designs folders could not be created for {Name}", content.Name);
+            }
+        }
+    }
+
     public void Handle(ContentSavedNotification notification)
     {
+        EnsureFolders(notification.SavedEntities);
         if (notification.SavedEntities.Any(c => c.Level == 1 && c.ContentType.Alias == SiteBuilderAliases.HomeDocumentType))
         {
             try
@@ -130,7 +160,10 @@ public sealed class WebsiteSettingsNotificationHandler :
         switch (content.ContentType.Alias)
         {
             case SiteBuilderAliases.SettingsRootDocumentType:
-                return $"Website Settings holds the settings of every website and cannot be {action}.";
+                return $"Global Configuration holds the settings of every website and cannot be {action}.";
+            case SiteBuilderAliases.NavigationFolderDocumentType:
+            case SiteBuilderAliases.DesignsFolderDocumentType:
+                return $"The {content.Name} folder belongs to its website's settings and cannot be {action}. Delete the items inside it instead.";
             case SiteBuilderAliases.GlobalSettingsDocumentType:
                 return $"Global Defaults is used by every website and cannot be {action}. Clear the values you do not need instead.";
             case SiteBuilderAliases.SiteSettingsDocumentType:
@@ -138,7 +171,7 @@ public sealed class WebsiteSettingsNotificationHandler :
                 return sites.Count == 0
                     ? null
                     : $"These settings are used by {string.Join(", ", sites.Select(s => "\"" + s.Name + "\""))} and cannot be {action}. " +
-                      "Choose other Website Settings on that site first.";
+                      "Choose other settings on that site (Home › Configuration) first.";
             default:
                 return null;
         }

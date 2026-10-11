@@ -1,5 +1,10 @@
 # Website Settings and multi-domain (0.13.0)
 
+> **0.23.0:** the tree is now called **Global Configuration**. Each site's settings hold **Navigation**
+> (menus, headers, footers) and **Designs** (themes) folders, and the tabs read Company, Website, Design,
+> Header & Menu, Footer, Domains, Marketing, Privacy & Analytics. Aliases and keys below are unchanged.
+> See [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
+
 SK-08.1 separates **configuration** from **content**. Pages live under each site's **Home**; everything
 that configures a site (logo, contact details, domains, header, footer, theme, analytics) lives in a
 **Website Settings** tree next to the sites. One Umbraco installation can run many websites, each with

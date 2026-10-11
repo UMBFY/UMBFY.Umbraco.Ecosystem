@@ -66,7 +66,7 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
     [ProducesResponseType(typeof(ThemeDesignerOptions), StatusCodes.Status200OK)]
     public async Task<IActionResult> Options([FromQuery] Guid? themeKey)
     {
-        Guid? ownerSettings = themeKey is { } key && _navigation.TryGetParentKey(key, out Guid? parent) ? parent : null;
+        Guid? ownerSettings = themeKey is { } key ? SettingsOwnerKey(key) : null;
         List<ThemeDesignerSite> sites = [];
         if (_navigation.TryGetRootKeysOfType(SiteBuilderAliases.HomeDocumentType, out IEnumerable<Guid> homeKeys))
         {
@@ -99,6 +99,29 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
             ThemeRecipe.LockablePanels.ToArray(),
             _authorization.CanPublish(_authorization.CurrentUser),
             sites.OrderByDescending(s => s.OwnsTheme).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToArray()));
+    }
+
+    /// <summary>
+    /// The Site Settings (or Global Defaults) a Theme belongs to: its parent, or the parent of its Designs
+    /// folder (0.23+). Settings nodes sit at level 2, directly under Global Configuration.
+    /// </summary>
+    private Guid? SettingsOwnerKey(Guid themeKey)
+    {
+        Guid current = themeKey;
+        Guid? owner = null;
+        // Theme → (Designs folder →) settings → root: at most three steps up.
+        for (int step = 0; step < 3 && _navigation.TryGetParentKey(current, out Guid? parent) && parent is { } p; step++)
+        {
+            if (!_navigation.TryGetParentKey(p, out Guid? grandParent) || grandParent is null)
+            {
+                break; // p is the root: the previous node was the settings node.
+            }
+
+            owner = p;
+            current = p;
+        }
+
+        return owner;
     }
 
     /// <summary>
