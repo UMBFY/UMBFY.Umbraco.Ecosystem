@@ -86,6 +86,11 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                     .Append(" loading=\"lazy\" decoding=\"async\" />");
             }
 
+            if (!string.IsNullOrWhiteSpace(item.Badge))
+            {
+                sb.Append("<span class=\"umbfy-badge\">").Append(E(item.Badge)).Append("</span>");
+            }
+
             if (!string.IsNullOrWhiteSpace(item.Eyebrow))
             {
                 sb.Append("<p class=\"umbfy-eyebrow\">").Append(E(item.Eyebrow)).Append("</p>");
@@ -147,6 +152,14 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         CtaBannerContent c = model.Content;
         StringBuilder sb = OpenSection(model, "cta-banner", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
         AppendButtons(sb, c.Buttons);
+        if (!string.IsNullOrWhiteSpace(c.MediaUrl))
+        {
+            sb.Append("<div class=\"umbfy-cta-banner__media\"><img src=\"").Append(E(c.MediaUrl))
+                .Append("\" alt=\"").Append(E(c.MediaAlt ?? string.Empty)).Append('"')
+                .Append(Rendering.ResponsiveImages.Attributes(c.MediaUrl, Rendering.ResponsiveImages.Half))
+                .Append(" loading=\"lazy\" decoding=\"async\" width=\"800\" height=\"600\" /></div>");
+        }
+
         return Close(sb);
     }
 
@@ -186,11 +199,27 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         TestimonialsContent c = model.Content;
         StringBuilder sb = OpenSection(model, "testimonials", c.HeadingLevel, c.Heading, null, c.Description);
-        sb.Append("<ul class=\"umbfy-testimonials__list\">");
+        sb.Append("<ul class=\"umbfy-testimonials__list\"").Append(CarouselAttributes(model, "Testimonials")).Append('>');
         foreach (TestimonialItem item in c.Items)
         {
-            sb.Append("<li class=\"umbfy-testimonial\"><blockquote><p>").Append(E(item.Quote)).Append("</p>");
-            sb.Append("<footer><cite>").Append(E(item.AuthorName));
+            sb.Append("<li class=\"umbfy-testimonial\"><blockquote>");
+            if (item.Rating is int rating && rating > 0)
+            {
+                rating = Math.Min(rating, 5);
+                sb.Append("<p class=\"umbfy-testimonial__rating\" role=\"img\" aria-label=\"Rated ").Append(rating).Append(" out of 5\">")
+                    .Append(new string('★', rating)).Append("<span aria-hidden=\"true\" class=\"umbfy-testimonial__rating-empty\">")
+                    .Append(new string('★', 5 - rating)).Append("</span></p>");
+            }
+
+            sb.Append("<p>").Append(E(item.Quote)).Append("</p>");
+            sb.Append("<footer>");
+            if (!string.IsNullOrWhiteSpace(item.AvatarUrl))
+            {
+                sb.Append("<img class=\"umbfy-testimonial__avatar\" src=\"").Append(E(item.AvatarUrl))
+                    .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"48\" height=\"48\" />");
+            }
+
+            sb.Append("<cite>").Append(E(item.AuthorName));
             if (!string.IsNullOrWhiteSpace(item.Role) || !string.IsNullOrWhiteSpace(item.Organization))
             {
                 sb.Append(" — ").Append(E(string.Join(", ", new[] { item.Role, item.Organization }.Where(s => !string.IsNullOrWhiteSpace(s))!)));
@@ -290,6 +319,11 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append("<p class=\"umbfy-pricing__period\">").Append(E(plan.BillingPeriod)).Append("</p>");
             }
 
+            if (!string.IsNullOrWhiteSpace(plan.Description))
+            {
+                sb.Append("<p class=\"umbfy-pricing__desc\">").Append(E(plan.Description)).Append("</p>");
+            }
+
             if (plan.Features is { Count: > 0 })
             {
                 sb.Append("<ul class=\"umbfy-pricing__features\">");
@@ -314,13 +348,26 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         ImageGalleryContent c = model.Content;
         StringBuilder sb = OpenSection(model, "image-gallery", c.HeadingLevel, c.Heading, null, c.Description);
-        sb.Append("<ul class=\"umbfy-gallery__list\">");
+        sb.Append("<ul class=\"umbfy-gallery__list\"").Append(CarouselAttributes(model, "Images")).Append('>');
         foreach (GalleryItem item in c.Items)
         {
-            sb.Append("<li><figure><img src=\"").Append(E(item.ThumbnailUrl ?? item.ImageUrl))
+            bool zoom = c.EnableLightbox && !string.IsNullOrWhiteSpace(item.ImageUrl);
+            sb.Append("<li><figure>");
+            if (zoom)
+            {
+                // "Open images full size": a plain link to the original, so it also works without JavaScript.
+                sb.Append("<a class=\"umbfy-gallery__zoom\" href=\"").Append(E(item.ImageUrl)).Append("\" target=\"_blank\" rel=\"noopener\">");
+            }
+
+            sb.Append("<img src=\"").Append(E(item.ThumbnailUrl ?? item.ImageUrl))
                 .Append("\" alt=\"").Append(E(item.AltText ?? string.Empty)).Append('"')
                 .Append(Rendering.ResponsiveImages.Attributes(item.ThumbnailUrl ?? item.ImageUrl, Rendering.ResponsiveImages.Thumbnail))
                 .Append(" loading=\"lazy\" decoding=\"async\" width=\"400\" height=\"300\" />");
+            if (zoom)
+            {
+                sb.Append("<span class=\"umbfy-visually-hidden\"> (opens the full-size image in a new tab)</span></a>");
+            }
+
             if (!string.IsNullOrWhiteSpace(item.Caption))
             {
                 sb.Append("<figcaption>").Append(E(item.Caption)).Append("</figcaption>");
@@ -349,6 +396,11 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append("<div><strong>");
             AppendOptionalLink(sb, item.Title, item.Link);
             sb.Append("</strong>");
+            if (!string.IsNullOrWhiteSpace(item.Badge))
+            {
+                sb.Append(" <span class=\"umbfy-badge\">").Append(E(item.Badge)).Append("</span>");
+            }
+
             if (!string.IsNullOrWhiteSpace(item.Description))
             {
                 sb.Append("<p>").Append(E(item.Description)).Append("</p>");
@@ -379,8 +431,14 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("<div class=\"umbfy-video\" style=\"aspect-ratio:").Append(SafeAspectRatio(c.AspectRatio)).Append("\">");
-        sb.Append("<iframe src=\"").Append(E(c.EmbedUrl))
-            .Append("\" title=\"").Append(E(c.Heading))
+        sb.Append("<iframe src=\"").Append(E(c.EmbedUrl)).Append('"');
+        if (!string.IsNullOrWhiteSpace(c.PosterUrl))
+        {
+            // Poster: the player loads only when the visitor presses play (also without JavaScript).
+            sb.Append(" srcdoc=\"").Append(E(PosterDocument(c))).Append('"');
+        }
+
+        sb.Append(" title=\"").Append(E(c.Heading))
             .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe>");
         sb.Append("</div>");
         if (!string.IsNullOrWhiteSpace(c.Caption))
@@ -391,6 +449,24 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         return Close(sb);
     }
 
+    /// <summary>A carousel scrolls sideways, so keyboard users must be able to focus it (WCAG 2.1.1).</summary>
+    private static string CarouselAttributes<T>(MarketingRenderModel<T> model, string label) =>
+        string.Equals(model.VariantId, "carousel", StringComparison.OrdinalIgnoreCase)
+            ? " tabindex=\"0\" aria-label=\"" + label + " (scroll sideways)\""
+            : string.Empty;
+
+    private static string PosterDocument(VideoEmbedContent c)
+    {
+        string separator = c.EmbedUrl!.Contains('?', StringComparison.Ordinal) ? "&" : "?";
+        return "<style>*{margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#000}"
+            + "a,img{position:absolute;inset:0;width:100%;height:100%}img{object-fit:cover}"
+            + "a{display:flex;align-items:center;justify-content:center}"
+            + "span{width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:32px/72px sans-serif;text-align:center}"
+            + "a:focus-visible span,a:hover span{background:#000}</style>"
+            + "<a href=\"" + E(c.EmbedUrl + separator + "autoplay=1") + "\" aria-label=\"Play video: " + E(c.Heading) + "\">"
+            + "<img src=\"" + E(c.PosterUrl!) + "\" alt=\"\"><span aria-hidden=\"true\">&#9654;</span></a>";
+    }
+
     public string RenderTabs(MarketingRenderModel<TabsContent> model)
     {
         TabsContent c = model.Content;
@@ -398,7 +474,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         int active = Math.Clamp(c.DefaultActiveIndex, 0, Math.Max(0, c.Items.Count - 1));
         string prefix = "umbfy-" + InstanceToken(model);
         sb.Append("<div class=\"umbfy-tabs\" data-umbfy-tabs>");
-        sb.Append("<div role=\"tablist\" class=\"umbfy-tabs__list\">");
+        sb.Append("<div role=\"tablist\" class=\"umbfy-tabs__list\"")
+            .Append(string.Equals(model.VariantId, "vertical", StringComparison.OrdinalIgnoreCase) ? " aria-orientation=\"vertical\"" : string.Empty)
+            .Append('>');
         for (int i = 0; i < c.Items.Count; i++)
         {
             TabItem tab = c.Items[i];

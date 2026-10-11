@@ -17,7 +17,7 @@ Root folder: **UMBFY Starter Kit** (`a1000001-1111-4000-8000-000000000001`)
 | → Interactive Content | `umbfyFaq`, `umbfyTabs` |
 | 04 Component Settings | `*Settings` Element Types |
 | 05 Shared Items | Button, Feature/Card/FAQ/Testimonial/Statistic/Logo/Gallery/Tab items, Pricing Plan, Social Link |
-| 06 Site Settings | `umbfySiteSettings` |
+| 06 Site Settings | `umbfySiteConfig`, `umbfyWebsiteSettings`, Header, Footer, Menu, Theme (the SK-06 `umbfySiteSettings` element was removed in 0.25.0) |
 | 07 Internal | SK-05/06/07 demo Document Types |
 
 Element Types share Document Type containers in Umbraco 17/18.

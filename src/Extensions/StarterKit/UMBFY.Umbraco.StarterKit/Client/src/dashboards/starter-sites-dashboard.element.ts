@@ -15,8 +15,9 @@ import {
   type StarterSiteSummary,
 } from "../api/starter-sites.api.js";
 import "./clone-site.element.js";
+import "./schema-status.element.js";
 
-type Tab = "create" | "clone" | "submissions";
+type Tab = "create" | "clone" | "submissions" | "installation";
 
 const DELIVERY_LABELS: Record<string, { label: string; color: "positive" | "warning" | "danger" | "default" }> = {
   sent: { label: "Emailed", color: "positive" },
@@ -168,13 +169,18 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
           <uui-tab label="Create a website" ?active=${this._tab === "create"} @click=${() => this.#switchTab("create")}>Create a website</uui-tab>
           <uui-tab label="Clone a website" ?active=${this._tab === "clone"} @click=${() => this.#switchTab("clone")}>Clone a website</uui-tab>
           <uui-tab label="Form submissions" ?active=${this._tab === "submissions"} @click=${() => this.#switchTab("submissions")}>Form submissions</uui-tab>
+          ${this._catalog?.canCreate
+            ? html`<uui-tab label="Installation" ?active=${this._tab === "installation"} @click=${() => this.#switchTab("installation")}>Installation</uui-tab>`
+            : nothing}
         </uui-tab-group>
       </uui-box>
       ${this._tab === "create"
         ? this.#renderCreate()
         : this._tab === "clone"
           ? html`<umbfy-sk-clone-site .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-clone-site>`
-          : this.#renderSubmissions()}
+          : this._tab === "installation"
+            ? html`<umbfy-sk-schema-status .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-schema-status>`
+            : this.#renderSubmissions()}
     `;
   }
 

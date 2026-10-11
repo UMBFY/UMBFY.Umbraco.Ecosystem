@@ -67,8 +67,6 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.MenuItemLink, "Link", dts.SingleLink, "content", "Content", 1, "Where the entry goes. Can be left empty when it only opens a dropdown."),
                     Prop(SiteBuilderAliases.MenuItemChildren, "Dropdown Links", subItems, "content", "Content", 2, "Links shown in a dropdown under this entry."),
                     Prop(SiteBuilderAliases.MenuItemMega, "Show as Mega Menu", dts.TrueFalse, "content", "Content", 3, "A wide panel with descriptions and icons instead of a simple dropdown."),
-                    Prop(SiteBuilderAliases.MenuItemDescription, "Description", dts.TextBox, "content", "Content", 4, "Optional short line shown in mega menus."),
-                    Prop(SiteBuilderAliases.MenuItemIcon, "Icon", iconPicker, "content", "Content", 5, "Optional icon."),
                     Prop(SiteBuilderAliases.MegaColumns, "Mega Menu Columns", megaColumns, "mega", "Mega Menu", 0, "How many columns the links use. Category Headings start a new column."),
                     Prop(SiteBuilderAliases.MegaWidth, "Mega Menu Width", megaWidth, "mega", "Mega Menu", 1, "Aligned to the page content, or the full width of the window."),
                     Prop(SiteBuilderAliases.FeaturedTitle, "Featured Title", dts.TextBox, "mega", "Mega Menu", 2, "Optional highlight panel next to the links, e.g. \"New: Summer collection\"."),

@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v12";
+    public const string SchemaVersion = "starter-kit-site-builder-v13";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";

@@ -102,6 +102,8 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IStarterKitDataTypeInstaller>(sp => sp.GetRequiredService<StarterKitDataTypeInstaller>());
         builder.Services.AddSingleton<IStarterKitSiteBuilderDataTypes>(sp => sp.GetRequiredService<StarterKitDataTypeInstaller>());
         builder.Services.AddSingleton<IStarterKitSchemaValidator, StarterKitSchemaValidator>();
+        builder.Services.AddSingleton<IStarterKitSchemaUsageProbe, StarterKitSchemaUsageProbe>();
+        builder.Services.AddSingleton<IStarterKitSchemaRetirement, StarterKitSchemaRetirement>();
         builder.Services.AddSingleton<IStarterKitComponentSchemaInstaller, StarterKitComponentSchemaInstaller>();
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
         builder.Services.AddSingleton<BackofficeRegistrationStrategy>();
@@ -204,6 +206,7 @@ public sealed class StarterKitComposer : IComposer
         builder.CacheRefreshers().Add<ThemeAssetCacheRefresher>();
 
         builder.Services.AddSingleton<StarterKitProvisioningGate>();
+        builder.Services.AddSingleton<IStarterKitSchemaUpgrader, StarterKitSchemaUpgrader>();
         builder.Services.Configure<UmbracoPipelineOptions>(options =>
         {
             options.AddFilter(new UmbracoPipelineFilter(nameof(StarterKitProvisioningGate))

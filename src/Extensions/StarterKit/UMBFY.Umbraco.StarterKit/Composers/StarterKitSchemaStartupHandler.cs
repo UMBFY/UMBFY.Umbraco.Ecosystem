@@ -1,15 +1,9 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
-using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
-using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
-using Umbraco.Cms.Core.Services;
-using Umbraco.Cms.Core.Sync;
-using Umbraco.Cms.Core.Web;
 
 namespace UMBFY.Umbraco.StarterKit.Composers;
 
@@ -31,35 +25,17 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string ConfigurationFoldersStampKey = "UMBFY.StarterKit.ConfigurationFolders";
     public const string ConfigurationFoldersComplete = "v1-complete";
 
-    private readonly IOptions<StarterKitOptions> _options;
-    private readonly IRuntimeState _runtime;
-    private readonly IServerRoleAccessor _serverRole;
-    private readonly IKeyValueService _keyValues;
-    private readonly IStarterKitComponentSchemaInstaller _installer;
-    private readonly IWebsiteSettingsProvisioner _websiteSettings;
-    private readonly IUmbracoContextFactory _umbracoContexts;
+    private readonly IStarterKitSchemaUpgrader _upgrader;
     private readonly StarterKitProvisioningGate _gate;
     private readonly ILogger<StarterKitSchemaStartupHandler> _logger;
 
     public StarterKitSchemaStartupHandler(
-        IOptions<StarterKitOptions> options,
-        IRuntimeState runtime,
-        IServerRoleAccessor serverRole,
-        IKeyValueService keyValues,
-        IStarterKitComponentSchemaInstaller installer,
-        IWebsiteSettingsProvisioner websiteSettings,
-        IUmbracoContextFactory umbracoContexts,
+        IStarterKitSchemaUpgrader upgrader,
         StarterKitProvisioningGate gate,
         ILogger<StarterKitSchemaStartupHandler> logger)
     {
-        _umbracoContexts = umbracoContexts;
+        _upgrader = upgrader;
         _gate = gate;
-        _options = options;
-        _runtime = runtime;
-        _serverRole = serverRole;
-        _keyValues = keyValues;
-        _installer = installer;
-        _websiteSettings = websiteSettings;
         _logger = logger;
     }
 
@@ -76,7 +52,7 @@ public sealed class StarterKitSchemaStartupHandler :
     {
         try
         {
-            if (WillProvision())
+            if (_upgrader.IsPending())
             {
                 _gate.Close();
                 _logger.LogInformation("UMBFY Starter Kit: upgrading; requests get 503 (Retry-After) until it is done");
@@ -88,32 +64,17 @@ public sealed class StarterKitSchemaStartupHandler :
         }
     }
 
-    /// <summary>True when the Started handler will change the schema or content on this server.</summary>
-    private bool WillProvision()
-    {
-        StarterKitOptions options = _options.Value;
-        if (!options.AutoInstallComponentSchema || _runtime.Level != RuntimeLevel.Run || _serverRole.CurrentServerRole is ServerRole.Subscriber)
-        {
-            return false;
-        }
-
-        return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options), StringComparison.Ordinal) ||
-               !string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal) ||
-               !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal);
-    }
-
     public async Task HandleAsync(UmbracoApplicationStartedNotification notification, CancellationToken cancellationToken)
     {
         bool closed = false;
         try
         {
-            if (WillProvision())
+            if (_upgrader.IsPending())
             {
                 _gate.Close(); // usually closed already (Starting); covers hosts that skip that notification
                 closed = true;
+                await _upgrader.RunAsync(force: false, cancellationToken).ConfigureAwait(false);
             }
-
-            await ProvisionAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -122,109 +83,6 @@ public sealed class StarterKitSchemaStartupHandler :
             {
                 _logger.LogInformation("UMBFY Starter Kit: upgrade finished; the site is answering requests again");
             }
-        }
-    }
-
-    private async Task ProvisionAsync(CancellationToken cancellationToken)
-    {
-        StarterKitOptions options = _options.Value;
-        if (!options.AutoInstallComponentSchema || _runtime.Level != RuntimeLevel.Run)
-        {
-            return;
-        }
-
-        if (_serverRole.CurrentServerRole is ServerRole.Subscriber)
-        {
-            _logger.LogDebug("UMBFY Starter Kit schema provisioning skipped on subscriber server");
-            return;
-        }
-
-        string stamp = CurrentStamp(options);
-        try
-        {
-            if (string.Equals(_keyValues.GetValue(SchemaStampKey), stamp, StringComparison.Ordinal))
-            {
-                await UpgradeWebsiteSettingsAsync().ConfigureAwait(false);
-                OrganizeConfiguration();
-                return;
-            }
-
-            ComponentSchemaInstallationResult result = await _installer.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
-            _logger.LogInformation(
-                "UMBFY Starter Kit schema {Version}: success={Success} created={Created} skipped={Skipped}",
-                stamp,
-                result.Success,
-                result.Created.Count,
-                result.Skipped.Count);
-
-            if (result.Success)
-            {
-                _keyValues.SetValue(SchemaStampKey, stamp);
-                await UpgradeWebsiteSettingsAsync().ConfigureAwait(false);
-                OrganizeConfiguration();
-            }
-            else
-            {
-                _logger.LogWarning("UMBFY Starter Kit schema provisioning reported issues: {Diagnostics}", string.Join("; ", result.Diagnostics));
-            }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // Never block site startup on schema provisioning; it retries on the next start.
-            _logger.LogError(ex, "UMBFY Starter Kit schema provisioning failed");
-        }
-    }
-
-    /// <summary>
-    /// Moves sites created before 0.13 to Website Settings. Runs until every site is done (a site with
-    /// unpublished changes on its Home is finished on a later start, after it has been published).
-    /// </summary>
-    private async Task UpgradeWebsiteSettingsAsync()
-    {
-        if (string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        WebsiteSettingsUpgradeResult result = await _websiteSettings.UpgradeExistingSitesAsync().ConfigureAwait(false);
-        foreach (string message in result.Messages)
-        {
-            _logger.LogInformation("UMBFY Website Settings: {Message}", message);
-        }
-
-        if (result.IsComplete)
-        {
-            _keyValues.SetValue(WebsiteSettingsStampKey, WebsiteSettingsComplete);
-        }
-        else if (result.SitesPending > 0)
-        {
-            _logger.LogWarning("UMBFY Website Settings: {Count} site(s) finish upgrading after their Home page is published", result.SitesPending);
-        }
-    }
-
-    /// <summary>
-    /// SK-08.4.7: moves menus, headers, footers and themes into each site's Navigation and Designs folders
-    /// (once; later starts skip it). Sites created afterwards get their folders when they are created.
-    /// </summary>
-    private void OrganizeConfiguration()
-    {
-        if (string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        // Moving content asks Umbraco's redirect tracking for the old URLs, which needs an Umbraco context
-        // (settings nodes have no URL, so no redirects are created).
-        using UmbracoContextReference context = _umbracoContexts.EnsureUmbracoContext();
-        ConfigurationOrganizeResult result = _websiteSettings.OrganizeConfiguration();
-        foreach (string message in result.Messages)
-        {
-            _logger.LogInformation("UMBFY Global Configuration: {Message}", message);
-        }
-
-        if (!result.Messages.Any(m => m.Contains("could not", StringComparison.Ordinal)))
-        {
-            _keyValues.SetValue(ConfigurationFoldersStampKey, ConfigurationFoldersComplete);
         }
     }
 }

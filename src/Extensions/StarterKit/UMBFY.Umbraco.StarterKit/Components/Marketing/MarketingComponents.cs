@@ -187,7 +187,7 @@ public sealed class TestimonialsComponent : IComponentDescriptor
         new("grid", "Grid", "Multiple quotes."),
         new("highlighted", "Highlighted Quote", "Emphasis layout."),
         new("featured-card", "Featured Card", "Card presentation."),
-        new("carousel", "Carousel", "Accessible rotating quotes."),
+        new("carousel", "Carousel", "Quotes in a row that scrolls sideways (swipe, trackpad or keyboard)."),
     ];
     public string DefaultVariantId => "grid";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -303,7 +303,7 @@ public sealed class ImageGalleryComponent : IComponentDescriptor
         new("grid", "Grid", "Equal grid."),
         new("masonry", "Masonry-like", "Varied heights."),
         new("featured", "Featured Image", "Lead image."),
-        new("carousel", "Carousel", "Accessible carousel."),
+        new("carousel", "Carousel", "Images in a row that scrolls sideways (swipe, trackpad or keyboard)."),
     ];
     public string DefaultVariantId => "grid";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

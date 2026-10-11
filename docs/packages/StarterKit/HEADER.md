@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Component id | `umbfy.component.header` |
-| Settings alias | `umbfyHeaderSettings` |
+| Configured on | Header nodes (Global Configuration › Navigation) and Site Settings › Header & Menu. The SK-06 `umbfyHeaderSettings` element was never used and is removed in 0.25.0 |
 | Category | Navigation and global |
 | Purpose | Site chrome: brand, primary nav, CTA, mobile toggle |
 | Scope | Site-scoped (not Block Grid) |

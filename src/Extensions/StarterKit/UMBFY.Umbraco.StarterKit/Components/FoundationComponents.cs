@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 
@@ -15,8 +16,9 @@ public sealed class HeaderComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["header", "nav", "logo", "global"];
     public string ContentSchemaReference => "umbfy.content.header/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.HeaderSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.HeaderSettings;
+    // Configured on Header nodes (Navigation folder) and Site Settings › Header & Menu, not as a block.
+    public string ContentElementAlias => SiteBuilderAliases.HeaderDocumentType;
+    public string SettingsElementAlias => SiteBuilderAliases.HeaderDocumentType;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("standard", "Classic", "Logo left, menu right, buttons at the end."),
@@ -86,8 +88,9 @@ public sealed class FooterComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["footer", "legal", "social"];
     public string ContentSchemaReference => "umbfy.content.footer/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.FooterSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.FooterSettings;
+    // Configured on Footer nodes (Navigation folder) and Site Settings › Footer, not as a block.
+    public string ContentElementAlias => SiteBuilderAliases.FooterDocumentType;
+    public string SettingsElementAlias => SiteBuilderAliases.FooterDocumentType;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("simple", "Simple", "Single-row footer."),
@@ -221,8 +224,8 @@ public sealed class ColumnsComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["columns", "grid", "layout"];
     public string ContentSchemaReference => "umbfy.content.columns/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.ColumnsSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.ColumnsSettings;
+    public string ContentElementAlias => SiteBuilderAliases.TwoColumnsBlock;
+    public string SettingsElementAlias => SiteBuilderAliases.TwoColumnsSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("one", "One column", "Single column."),

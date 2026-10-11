@@ -20,6 +20,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "The start of a website. Its company details, navigation and design come from its configuration in Global Configuration.";
 
     private const string SiteSettingsPickerName = "Website Configuration";
+    private const string GalleryZoomName = "Open Images Full Size";
+    private const string GalleryZoomDescription = "Each image links to its full-size version (opens in a new tab).";
 
     private const string SiteSettingsPickerDescription =
         "The settings this website uses: company details, header and footer, design, domains and marketing. " +
@@ -212,6 +214,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     [SiteBuilderAliases.PageHeader] = ("Header", PageHeaderDescription),
                     [SiteBuilderAliases.PageFooter] = ("Footer", PageFooterDescription),
                 },
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await EnsurePropertyLabelsAsync(
+                ComponentSchemaAliases.ImageGalleryContentKey,
+                new Dictionary<string, (string, string)> { ["enableLightbox"] = (GalleryZoomName, GalleryZoomDescription) },
                 created,
                 cancellationToken)
             .ConfigureAwait(false);

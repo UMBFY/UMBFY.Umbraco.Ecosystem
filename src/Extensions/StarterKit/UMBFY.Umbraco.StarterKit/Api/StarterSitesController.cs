@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Provisioning;
@@ -30,6 +31,8 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     private readonly IFormSubmissionStore _submissions;
     private readonly IBackOfficeSecurityAccessor _security;
     private readonly ISiteProvisioningService _provisioning;
+    private readonly IStarterKitSchemaUpgrader _upgrader;
+    private readonly StarterKitProvisioningGate _gate;
 
     public StarterSitesController(
         IStarterSiteCatalog catalog,
@@ -37,8 +40,12 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         IThemeManagementService themes,
         IFormSubmissionStore submissions,
         IBackOfficeSecurityAccessor security,
-        ISiteProvisioningService provisioning)
+        ISiteProvisioningService provisioning,
+        IStarterKitSchemaUpgrader upgrader,
+        StarterKitProvisioningGate gate)
     {
+        _upgrader = upgrader;
+        _gate = gate;
         _provisioning = provisioning;
         _catalog = catalog;
         _importer = importer;
@@ -187,7 +194,35 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         return result.Success ? Ok(response) : BadRequest(response);
     }
 
+    /// <summary>Whether this installation's schema and Global Configuration match the package (SK-10).</summary>
+    [HttpGet("schema-status")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
+    [ProducesResponseType(typeof(SchemaUpgradeStatus), StatusCodes.Status200OK)]
+    public IActionResult SchemaStatus() => Ok(_upgrader.GetStatus());
 
+    /// <summary>
+    /// Runs the upgrade again (e.g. after a failed start). Other requests get 503 + Retry-After for the
+    /// seconds it takes, like an upgrade at startup.
+    /// </summary>
+    [HttpPost("schema-status/upgrade")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
+    [ProducesResponseType(typeof(SchemaUpgradeRun), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SchemaUpgradeRun), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> RunSchemaUpgrade(CancellationToken cancellationToken)
+    {
+        _gate.Close();
+        try
+        {
+            SchemaUpgradeRun run = await _upgrader.RunAsync(force: true, cancellationToken).ConfigureAwait(false);
+            return run.Success ? Ok(run) : BadRequest(run);
+        }
+        finally
+        {
+            _gate.Open();
+        }
+    }
 
     [HttpGet("submissions")]
     [MapToApiVersion("1.0")]
