@@ -139,7 +139,7 @@ public sealed class StarterSitesTests
             {
                 BlueprintSettingsNode.HeaderType => SiteBuilderAliases.HeaderProperties,
                 BlueprintSettingsNode.FooterType => SiteBuilderAliases.FooterProperties,
-                _ => [SiteBuilderAliases.MenuItems],
+                _ => SiteBuilderAliases.MenuProperties,
             };
             foreach (string alias in node.Values.Select(v => v.Key))
             {

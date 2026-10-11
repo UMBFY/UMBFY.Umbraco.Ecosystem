@@ -1169,6 +1169,10 @@
             "megaMenu": true,
             "children": [
               {
+                "label": "Platform",
+                "isHeading": true
+              },
+              {
                 "label": "Features",
                 "page": "features",
                 "description": "Automations, dashboards and real-time collaboration.",
@@ -1181,12 +1185,30 @@
                 "icon": "dollar"
               },
               {
+                "label": "Proof",
+                "isHeading": true
+              },
+              {
                 "label": "Customers",
                 "page": "customers",
                 "description": "How 4,000+ teams work faster with {{siteName}}.",
                 "icon": "users"
+              },
+              {
+                "label": "Blog",
+                "page": "blog",
+                "description": "Product news, guides and ideas.",
+                "icon": "file"
               }
-            ]
+            ],
+            "megaColumns": "2 columns",
+            "featuredTitle": "See {{siteName}} in action",
+            "featuredText": "A 20-minute walkthrough with our team, tailored to your workflow.",
+            "featuredImage": "$media:screen",
+            "featuredLink": {
+              "label": "Book a demo",
+              "page": "contact"
+            }
           },
           {
             "label": "Customers",
@@ -1213,7 +1235,10 @@
               }
             ]
           }
-        ]
+        ],
+        "menuDesign": {
+          "preset": "floating"
+        }
       }
     },
     {

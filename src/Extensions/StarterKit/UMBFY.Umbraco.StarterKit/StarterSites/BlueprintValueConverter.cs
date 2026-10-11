@@ -349,11 +349,13 @@ public sealed class BlueprintValueConverter
             }
 
             // { "label": "Services", "page": "services", "children": [ ... ] }; no page or url = a heading
-            // that only opens its submenu.
+            // that only opens its submenu. Dropdown links with "isHeading": true are category headings.
             case MenuItemElement or MenuSubItemElement when node["link"] is null:
             {
                 JsonObject expanded = new();
-                CopyIfPresent(node, expanded, "label", "description", "icon", "megaMenu", "children");
+                CopyIfPresent(
+                    node, expanded, "label", "description", "icon", "megaMenu", "children", "isHeading",
+                    "megaColumns", "megaWidth", "featuredTitle", "featuredText", "featuredImage", "featuredLink");
                 if (node["page"] is not null || node["url"] is not null)
                 {
                     JsonObject link = new() { ["label"] = node["label"]?.DeepClone() };

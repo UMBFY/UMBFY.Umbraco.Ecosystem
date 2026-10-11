@@ -194,11 +194,11 @@ body.umbfy-site {
 .umbfy-header__inner { position: relative; }
 .umbfy-header__inner > .umbfy-nav .umbfy-nav__item { display: flex; align-items: center; }
 .umbfy-header__inner > .umbfy-nav .umbfy-nav__children {
-  position: absolute; top: 100%; left: -1rem; z-index: 60; min-width: 14rem; list-style: none; margin: 0; padding: var(--umbfy-space-2, .5rem) 0;
-  background: var(--umbfy-color-surface-elevated, #fff); color: var(--umbfy-color-text-primary, #0f172a);
-  border: var(--umbfy-border-width, 1px) solid var(--umbfy-color-border-subtle, #e2e8f0);
-  border-radius: var(--umbfy-dropdown-radius, var(--umbfy-radius-medium, .5rem)); box-shadow: var(--umbfy-dropdown-shadow, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1)));
-  opacity: 0; visibility: hidden; transform: translateY(.25rem);
+  position: absolute; top: 100%; left: -1rem; z-index: 60; min-width: var(--umbfy-menu-width, 14rem); list-style: none; margin: 0; padding: var(--umbfy-menu-padding, var(--umbfy-space-2, .5rem) 0);
+  background: var(--umbfy-menu-bg, var(--umbfy-color-surface-elevated, #fff)); color: var(--umbfy-menu-fg, var(--umbfy-color-text-primary, #0f172a));
+  border: var(--umbfy-menu-border, var(--umbfy-border-width, 1px) solid var(--umbfy-color-border-subtle, #e2e8f0));
+  border-radius: var(--umbfy-menu-radius, var(--umbfy-dropdown-radius, var(--umbfy-radius-medium, .5rem))); box-shadow: var(--umbfy-menu-shadow, var(--umbfy-dropdown-shadow, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1))));
+  opacity: 0; visibility: hidden; transform: var(--umbfy-menu-from, translateY(.25rem));
   transition: opacity var(--umbfy-motion-menu, var(--umbfy-motion-duration-fast, 150ms)) var(--umbfy-motion-easing, ease), transform var(--umbfy-motion-menu, var(--umbfy-motion-duration-fast, 150ms)) var(--umbfy-motion-easing, ease), visibility 0s linear var(--umbfy-motion-menu, var(--umbfy-motion-duration-fast, 150ms));
 }
 .umbfy-header__inner > .umbfy-nav .umbfy-nav__children .umbfy-nav__item { display: block; }
@@ -218,17 +218,17 @@ html:not(.umbfy-js) .umbfy-header__inner > .umbfy-nav .umbfy-nav__item:focus-wit
 .umbfy-nav__title { font-weight: 600; }
 .umbfy-nav__description { font-size: .85rem; font-weight: 400; color: var(--umbfy-color-text-muted, #64748b); }
 .umbfy-nav__icon { --umbfy-icon-size: 1.25rem; flex: none; color: var(--umbfy-color-primary, #2563eb); }
-.umbfy-nav__children .umbfy-nav__link:has(.umbfy-nav__icon) { display: flex; gap: var(--umbfy-space-3, .75rem); align-items: flex-start; }
+.umbfy-nav__children .umbfy-nav__link:has(.umbfy-nav__icon) { display: flex; gap: var(--umbfy-menu-icon-gap, var(--umbfy-space-3, .75rem)); align-items: flex-start; }
 /* Mega menu: a full-width panel under the header with the entries in columns. */
 .umbfy-header__inner > .umbfy-nav .umbfy-nav__item--mega { position: static; }
 .umbfy-header__inner > .umbfy-nav .umbfy-nav__item--mega > .umbfy-nav__children {
   left: var(--umbfy-container-gutter, 1rem); right: var(--umbfy-container-gutter, 1rem); min-width: 0;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--umbfy-space-2, .5rem);
-  padding: var(--umbfy-space-6, 1.5rem);
+  padding: var(--umbfy-menu-mega-padding, var(--umbfy-space-6, 1.5rem));
 }
 .umbfy-header__inner > .umbfy-nav .umbfy-nav__item--mega > .umbfy-nav__children .umbfy-nav__link { border-radius: var(--umbfy-radius-medium, .5rem); padding: var(--umbfy-space-3, .75rem); }
 .umbfy-header__inner > .umbfy-nav .umbfy-nav__item--mega > .umbfy-nav__children .umbfy-nav__link:hover { background: var(--umbfy-color-surface-secondary, #f1f5f9); }
-.umbfy-nav__children .umbfy-nav__link { padding: var(--umbfy-space-2, .5rem) var(--umbfy-space-4, 1rem); }
+.umbfy-nav__children .umbfy-nav__link { padding: var(--umbfy-menu-item-py, var(--umbfy-space-2, .5rem)) var(--umbfy-menu-item-px, var(--umbfy-space-4, 1rem)); }
 .umbfy-header__cta { margin: 0 0 0 var(--umbfy-space-4, 1rem); display: none; flex-wrap: nowrap; }
 .umbfy-header__menu-toggle {
   margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center;
@@ -304,6 +304,123 @@ html.umbfy-nav-open { overflow: hidden; }
   padding-top: calc(var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)) + var(--umbfy-header-height, 4.5rem));
 }
 .umbfy-header--transparent:has(.umbfy-utility) ~ .umbfy-main > .umbfy-component--hero:first-child { --umbfy-header-height: 6.75rem; }
+
+/* ---------------------------------------------------------------- menu design (SK-08.4.4)
+   Menu Design classes on the desktop menu (umbfy-menu--{option}-{value}) set --umbfy-menu-* variables
+   read by the dropdown and mega menu rules above. Presets come first, so explicit choices win. Without
+   classes the dropdowns follow the theme exactly as before. A chosen shadow is drawn even when the theme
+   is flat (its shadow tokens are none): the theme sets the default, an explicit choice wins. */
+.umbfy-nav.umbfy-menu--preset-compact { --umbfy-menu-padding: .25rem 0; --umbfy-menu-item-py: .35rem; --umbfy-menu-item-px: .75rem; --umbfy-menu-width: 12rem; --umbfy-menu-mega-padding: 1rem; }
+.umbfy-nav.umbfy-menu--preset-spacious { --umbfy-menu-padding: .75rem 0; --umbfy-menu-item-py: .65rem; --umbfy-menu-item-px: 1.25rem; --umbfy-menu-width: 16rem; --umbfy-menu-mega-padding: 2rem; }
+.umbfy-nav.umbfy-menu--preset-rounded { --umbfy-menu-radius: 1rem; --umbfy-menu-padding: .5rem; --umbfy-menu-item-radius: .6rem; }
+.umbfy-nav.umbfy-menu--preset-bordered { --umbfy-menu-shadow: none; --umbfy-menu-border: 1px solid var(--umbfy-color-border-default, #cbd5e1); --umbfy-menu-radius: .25rem; }
+.umbfy-nav.umbfy-menu--preset-floating { --umbfy-menu-shadow: 0 20px 40px rgba(15,23,42,.16); --umbfy-menu-border: 1px solid transparent; --umbfy-menu-radius: .75rem; --umbfy-menu-from: translateY(.6rem); --umbfy-menu-offset: .5rem; }
+.umbfy-nav.umbfy-menu--preset-minimal { --umbfy-menu-shadow: none; --umbfy-menu-border: 0; --umbfy-menu-bg: var(--umbfy-color-surface-primary, #fff); --umbfy-menu-padding: .25rem 0; --umbfy-menu-item-px: .75rem; }
+
+.umbfy-nav.umbfy-menu--width-narrow { --umbfy-menu-width: 11rem; }
+.umbfy-nav.umbfy-menu--width-standard { --umbfy-menu-width: 14rem; }
+.umbfy-nav.umbfy-menu--width-wide { --umbfy-menu-width: 20rem; }
+.umbfy-nav.umbfy-menu--pad-tight { --umbfy-menu-padding: .25rem 0; --umbfy-menu-mega-padding: 1rem; }
+.umbfy-nav.umbfy-menu--pad-standard { --umbfy-menu-padding: .5rem 0; --umbfy-menu-mega-padding: 1.5rem; }
+.umbfy-nav.umbfy-menu--pad-roomy { --umbfy-menu-padding: 1rem 0; --umbfy-menu-mega-padding: 2.25rem; }
+.umbfy-nav.umbfy-menu--gap-tight { --umbfy-menu-item-py: .3rem; }
+.umbfy-nav.umbfy-menu--gap-standard { --umbfy-menu-item-py: .5rem; }
+.umbfy-nav.umbfy-menu--gap-loose { --umbfy-menu-item-py: .8rem; }
+.umbfy-nav.umbfy-menu--bg-surface { --umbfy-menu-bg: var(--umbfy-color-surface-elevated, #fff); --umbfy-menu-fg: var(--umbfy-color-text-primary, #0f172a); }
+.umbfy-nav.umbfy-menu--bg-subtle { --umbfy-menu-bg: var(--umbfy-color-surface-secondary, #f1f5f9); --umbfy-menu-fg: var(--umbfy-color-text-primary, #0f172a); }
+.umbfy-nav.umbfy-menu--bg-brand { --umbfy-menu-bg: var(--umbfy-color-primary, #2563eb); --umbfy-menu-fg: var(--umbfy-color-button-primary-fg, #fff); --umbfy-menu-border: 1px solid transparent; }
+.umbfy-nav.umbfy-menu--bg-dark { --umbfy-menu-bg: var(--umbfy-color-surface-inverse, #0f172a); --umbfy-menu-fg: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-menu-border: 1px solid transparent; }
+.umbfy-nav:is(.umbfy-menu--bg-brand, .umbfy-menu--bg-dark) .umbfy-nav__children :is(.umbfy-nav__link, .umbfy-nav__icon, .umbfy-nav__description, .umbfy-mega__heading) { color: inherit !important; }
+.umbfy-nav:is(.umbfy-menu--bg-brand, .umbfy-menu--bg-dark) .umbfy-nav__children .umbfy-nav__description { opacity: .8; }
+.umbfy-nav.umbfy-menu--border-none { --umbfy-menu-border: 0; }
+.umbfy-nav.umbfy-menu--border-thin { --umbfy-menu-border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); }
+.umbfy-nav.umbfy-menu--border-accent { --umbfy-menu-border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--border-accent .umbfy-nav__children { border-top: 3px solid var(--umbfy-color-primary, #2563eb); }
+.umbfy-nav.umbfy-menu--radius-none { --umbfy-menu-radius: 0; --umbfy-menu-item-radius: 0; }
+.umbfy-nav.umbfy-menu--radius-small { --umbfy-menu-radius: .375rem; }
+.umbfy-nav.umbfy-menu--radius-medium { --umbfy-menu-radius: .75rem; }
+.umbfy-nav.umbfy-menu--radius-large { --umbfy-menu-radius: 1.25rem; }
+.umbfy-nav.umbfy-menu--shadow-none { --umbfy-menu-shadow: none; }
+.umbfy-nav.umbfy-menu--shadow-subtle { --umbfy-menu-shadow: 0 1px 3px rgba(15,23,42,.1); }
+.umbfy-nav.umbfy-menu--shadow-soft { --umbfy-menu-shadow: 0 6px 18px rgba(15,23,42,.08); }
+.umbfy-nav.umbfy-menu--shadow-elevated { --umbfy-menu-shadow: 0 10px 25px rgba(15,23,42,.12); }
+.umbfy-nav.umbfy-menu--shadow-floating { --umbfy-menu-shadow: 0 20px 40px rgba(15,23,42,.16); }
+.umbfy-nav.umbfy-menu--icon-tight { --umbfy-menu-icon-gap: .5rem; }
+.umbfy-nav.umbfy-menu--icon-standard { --umbfy-menu-icon-gap: .75rem; }
+.umbfy-nav.umbfy-menu--icon-loose { --umbfy-menu-icon-gap: 1.25rem; }
+.umbfy-nav.umbfy-menu--anim-none { --umbfy-menu-from: none; }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--anim-none .umbfy-nav__children { transition: none; }
+.umbfy-nav.umbfy-menu--anim-fade { --umbfy-menu-from: none; }
+.umbfy-nav.umbfy-menu--anim-slide { --umbfy-menu-from: translateY(.6rem); }
+.umbfy-nav.umbfy-menu--anim-scale { --umbfy-menu-from: scale(.96); }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--anim-scale .umbfy-nav__children { transform-origin: top center; }
+/* A small gap under the menu bar (floating panels) keeps a hover bridge so the pointer can cross it. */
+.umbfy-header__inner > .umbfy-nav[class*="umbfy-menu--"] .umbfy-nav__children { margin-top: var(--umbfy-menu-offset, 0); }
+.umbfy-header__inner > .umbfy-nav[class*="umbfy-menu--"] .umbfy-nav__children::before { content: ""; position: absolute; inset: calc(-1 * var(--umbfy-menu-offset, 0px)) 0 100% 0; }
+/* Rounded entries inside rounded panels. */
+.umbfy-header__inner > .umbfy-nav[class*="umbfy-menu--"] .umbfy-nav__children .umbfy-nav__link { border-radius: var(--umbfy-menu-item-radius, 0); }
+
+/* Hover and current-page states */
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--hover-tint .umbfy-nav__children .umbfy-nav__link:hover,
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--preset-rounded:not([class*="umbfy-menu--hover-"]) .umbfy-nav__children .umbfy-nav__link:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--hover-underline .umbfy-nav__children .umbfy-nav__link:hover,
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--preset-minimal:not([class*="umbfy-menu--hover-"]) .umbfy-nav__children .umbfy-nav__link:hover { text-decoration: underline; text-underline-offset: .3em; }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--hover-accent .umbfy-nav__children .umbfy-nav__link:hover { box-shadow: inset 3px 0 0 var(--umbfy-color-primary, #2563eb); }
+/* Colour only: the theme's hover colour, without the preset's background or underline. */
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--hover-text .umbfy-nav__children .umbfy-nav__link:hover { background: none; text-decoration: none; box-shadow: none; }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--active-bold .umbfy-nav__children .umbfy-nav__item--active > .umbfy-nav__link { font-weight: 700; text-decoration: none; }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--active-underline .umbfy-nav__children .umbfy-nav__item--active > .umbfy-nav__link { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .35em; }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--active-tint .umbfy-nav__children .umbfy-nav__item--active > .umbfy-nav__link { background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 12%, transparent); text-decoration: none; }
+.umbfy-header__inner > .umbfy-nav.umbfy-menu--active-accent .umbfy-nav__children .umbfy-nav__item--active > .umbfy-nav__link { box-shadow: inset 3px 0 0 var(--umbfy-color-primary, #2563eb); text-decoration: none; }
+
+/* Mega menu layouts: fixed column counts, a featured column, full width. */
+.umbfy-header__inner > .umbfy-nav .umbfy-mega--cols-2 > .umbfy-nav__children { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.umbfy-header__inner > .umbfy-nav .umbfy-mega--cols-3 > .umbfy-nav__children { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.umbfy-header__inner > .umbfy-nav .umbfy-mega--cols-4 > .umbfy-nav__children { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.umbfy-header__inner > .umbfy-nav .umbfy-mega--featured > .umbfy-nav__children { grid-template-columns: repeat(var(--umbfy-mega-cols, 3), minmax(0, 1fr)) minmax(14rem, 20rem); }
+.umbfy-mega--featured.umbfy-mega--cols-2 { --umbfy-mega-cols: 2; }
+.umbfy-mega--featured.umbfy-mega--cols-4 { --umbfy-mega-cols: 4; }
+.umbfy-header__inner > .umbfy-nav .umbfy-mega--featured > .umbfy-nav__children > .umbfy-mega__featured { grid-column: -2 / -1; grid-row: 1 / span var(--umbfy-mega-rows, 1); }
+.umbfy-mega--rows-2 { --umbfy-mega-rows: 2; }
+.umbfy-mega--rows-3 { --umbfy-mega-rows: 3; }
+.umbfy-mega--rows-4 { --umbfy-mega-rows: 4; }
+/* Full width: the panel spans the header, not the content container. */
+.umbfy-header__inner:has(> .umbfy-nav .umbfy-mega--full) { position: static; }
+.umbfy-header__inner > .umbfy-nav .umbfy-mega--full > .umbfy-nav__children {
+  left: 0; right: 0; border-radius: 0; border-inline: 0;
+  padding-inline: max(var(--umbfy-container-gutter, 1rem), calc((100% - var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem)))) / 2 + var(--umbfy-container-gutter, 1rem)));
+}
+.umbfy-header__inner:has(> .umbfy-nav .umbfy-mega--full) > .umbfy-nav .umbfy-nav__item--mega:not(.umbfy-mega--full) > .umbfy-nav__children {
+  left: max(var(--umbfy-container-gutter, 1rem), calc((100% - var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem)))) / 2 + var(--umbfy-container-gutter, 1rem)));
+  right: max(var(--umbfy-container-gutter, 1rem), calc((100% - var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem)))) / 2 + var(--umbfy-container-gutter, 1rem)));
+}
+
+/* Category groups (also in simple dropdowns and the phone menu) */
+.umbfy-mega__group { display: grid; align-content: start; gap: .25rem; }
+.umbfy-mega__heading {
+  display: block; padding: var(--umbfy-menu-item-py, .5rem) var(--umbfy-menu-item-px, 1rem) .25rem;
+  font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--umbfy-color-text-muted, #64748b);
+}
+.umbfy-mega__links { list-style: none; margin: 0; padding: 0; }
+.umbfy-header__inner > .umbfy-nav .umbfy-nav__item--mega > .umbfy-nav__children .umbfy-mega__heading { padding-inline: var(--umbfy-space-3, .75rem); }
+.umbfy-header__inner > .umbfy-nav .umbfy-nav__item:not(.umbfy-nav__item--mega) .umbfy-mega__group + .umbfy-mega__group { border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); margin-top: .25rem; padding-top: .25rem; }
+
+/* Featured panel */
+.umbfy-mega__featured {
+  display: grid; align-content: start; gap: .5rem; padding: var(--umbfy-space-4, 1rem);
+  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+  background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 7%, var(--umbfy-menu-bg, var(--umbfy-color-surface-elevated, #fff)));
+}
+.umbfy-mega__image { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-medium, .5rem)); background: color-mix(in srgb, currentColor 6%, transparent); }
+.umbfy-mega__title { font-weight: 700; font-size: 1.05rem; }
+.umbfy-mega__text { font-size: .9rem; color: var(--umbfy-color-text-secondary, #475569); }
+.umbfy-nav:is(.umbfy-menu--bg-brand, .umbfy-menu--bg-dark) .umbfy-mega__text { color: inherit; opacity: .85; }
+.umbfy-mega__cta { justify-self: start; margin-top: .25rem; }
+/* Phone menu: groups stack, the featured panel keeps its text and button but skips the image. */
+.umbfy-mobile-nav .umbfy-mega__heading { padding: var(--umbfy-space-3, .75rem) 0 .25rem; }
+.umbfy-mobile-nav .umbfy-mega__image { display: none; }
+.umbfy-mobile-nav .umbfy-mega__featured { margin-top: var(--umbfy-space-3, .75rem); }
+.umbfy-mobile-nav .umbfy-mega__featured .umbfy-nav__link { border: 0; }
 
 /* ---------------------------------------------------------------- header design (SK-08.4.3)
    The Header Style picks a preset; Header Design choices add umbfy-header--{option}-{value} classes that

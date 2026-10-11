@@ -385,6 +385,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.StagingDomains, "Test & Staging Domains", dts.TextArea, "domains", "Domains", 2, "One per line, e.g. staging.example.com or *.azurewebsites.net. These domains are hidden from search engines, never redirected and never tracked."),
                     .. HeaderDefinitions(dts, headerVariant, nav, "header", "Header & Menu", 0),
                     Prop(SiteBuilderAliases.MainNavigation, "Simple Menu Links", dts.NavigationLinks, "header", "Header & Menu", 3, "Only used when no Menu is chosen: a menu without dropdowns. Leave both empty for an automatic menu from your pages."),
+                    Prop(SiteBuilderAliases.MenuDesign, "Menu Design", nav.MenuDesign, "header", "Header & Menu", 9, "The look of dropdowns and mega menus on this website, including automatic menus. A Menu can choose its own."),
                     .. FooterDefinitions(dts, footerVariant, footerColumns, nav, "footer", "Footer", 0),
                     Prop(SiteBuilderAliases.SocialLinks, "Social Links", socialLinks, "footer", "Footer", 2, "Links to your social profiles (used by every footer of the site)."),
                     Prop(SiteBuilderAliases.AnalyticsProvider, "Analytics", analyticsProvider, "privacy", "Privacy & Analytics", 0, "Which analytics tool to load. Google Analytics, Tag Manager and Matomo only load after a visitor accepts cookies; Plausible is cookieless and loads straight away."),

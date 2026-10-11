@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v8";
+    public const string SchemaVersion = "starter-kit-site-builder-v9";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -113,6 +113,16 @@ public static class SiteBuilderAliases
     public const string MenuItemDescription = "description";
     public const string MenuItemIcon = "icon";
     public const string MenuItemMega = "megaMenu";
+
+    // SK-08.4.4: menu design and mega menu options.
+    public const string MenuDesign = "menuDesign";
+    public const string MenuItemHeading = "isHeading";
+    public const string MegaColumns = "megaColumns";
+    public const string MegaWidth = "megaWidth";
+    public const string FeaturedTitle = "featuredTitle";
+    public const string FeaturedText = "featuredText";
+    public const string FeaturedImage = "featuredImage";
+    public const string FeaturedLink = "featuredLink";
     public const string MenuItemChildren = "children";
 
     // Page layout overrides (Page / Article; inherited by sub pages)
@@ -235,6 +245,9 @@ public static class SiteBuilderAliases
     public static readonly Guid ThemeDesignerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000014");
     public static readonly Guid NewsletterTargetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000015");
     public static readonly Guid HeaderDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000018");
+    public static readonly Guid MenuDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000019");
+    public static readonly Guid MegaColumnsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001a");
+    public static readonly Guid MegaWidthDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001b");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 
@@ -247,7 +260,7 @@ public static class SiteBuilderAliases
         SiteName, Logo, LogoAlt, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
-        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign,
+        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign,
         FooterVariant, FooterColumns, SocialLinks, Copyright,
         FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
@@ -257,6 +270,9 @@ public static class SiteBuilderAliases
     /// <summary>Properties of a Header node (the same aliases as the site's default header).</summary>
     public static IReadOnlyList<string> HeaderProperties { get; } =
         [HeaderVariant, StickyHeader, TransparentHeader, Menu, HeaderButtons, UtilityBar, UtilityMenu, HeaderDesign];
+
+    /// <summary>Properties of a Menu node.</summary>
+    public static IReadOnlyList<string> MenuProperties { get; } = [MenuItems, MenuDesign];
 
     /// <summary>Properties of a Footer node (the same aliases as the site's default footer).</summary>
     public static IReadOnlyList<string> FooterProperties { get; } =

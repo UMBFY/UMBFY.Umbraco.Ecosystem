@@ -13,7 +13,8 @@ internal sealed record NavigationDataTypes(
     IDataType MenuItems,
     IDataType ButtonGroup,
     IDataType ToggleOn,
-    IDataType HeaderDesign);
+    IDataType HeaderDesign,
+    IDataType MenuDesign);
 
 /// <summary>
 /// Navigation, headers and footers (SK-08.2): reusable Menu, Header and Footer nodes that live under a
@@ -30,6 +31,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
         List<string> skipped,
         CancellationToken cancellationToken)
     {
+        // SK-08.4.4: mega menu layout options.
+        IDataType megaColumns = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.MegaColumnsDataTypeKey, "UMBFY - Mega Menu Columns", SchemaFolderCatalog.DtThemeAppearanceKey,
+                ["Automatic", "2 columns", "3 columns", "4 columns"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType megaWidth = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.MegaWidthDataTypeKey, "UMBFY - Mega Menu Width", SchemaFolderCatalog.DtThemeAppearanceKey,
+                ["Aligned to the page", "Full width"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
         await EnsureElementAsync(
                 SiteBuilderAliases.MenuSubItemElementKey, SiteBuilderAliases.MenuSubItemElement, "UMBFY Menu Link",
                 "A link inside a dropdown or mega menu.", "icon-link", SchemaFolderCatalog.DocSharedItemsKey,
@@ -38,6 +49,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.MenuItemLink, "Link", dts.SingleLink, "content", "Content", 1, "A page, a file or another website."),
                     Prop(SiteBuilderAliases.MenuItemDescription, "Description", dts.TextBox, "content", "Content", 2, "Optional short line under the label (mega menus)."),
                     Prop(SiteBuilderAliases.MenuItemIcon, "Icon", iconPicker, "content", "Content", 3, "Optional icon (mega menus)."),
+                    Prop(SiteBuilderAliases.MenuItemHeading, "Category Heading", dts.TrueFalse, "content", "Content", 4, "Show the label as a heading that starts a group (a column in mega menus), e.g. \"Products\". Headings have no link."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType subItems = await _dataTypes.EnsureBlockListAsync(
@@ -55,6 +67,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.MenuItemMega, "Show as Mega Menu", dts.TrueFalse, "content", "Content", 3, "A wide panel with descriptions and icons instead of a simple dropdown."),
                     Prop(SiteBuilderAliases.MenuItemDescription, "Description", dts.TextBox, "content", "Content", 4, "Optional short line shown in mega menus."),
                     Prop(SiteBuilderAliases.MenuItemIcon, "Icon", iconPicker, "content", "Content", 5, "Optional icon."),
+                    Prop(SiteBuilderAliases.MegaColumns, "Mega Menu Columns", megaColumns, "mega", "Mega Menu", 0, "How many columns the links use. Category Headings start a new column."),
+                    Prop(SiteBuilderAliases.MegaWidth, "Mega Menu Width", megaWidth, "mega", "Mega Menu", 1, "Aligned to the page content, or the full width of the window."),
+                    Prop(SiteBuilderAliases.FeaturedTitle, "Featured Title", dts.TextBox, "mega", "Mega Menu", 2, "Optional highlight panel next to the links, e.g. \"New: Summer collection\"."),
+                    Prop(SiteBuilderAliases.FeaturedText, "Featured Text", dts.Description, "mega", "Mega Menu", 3),
+                    Prop(SiteBuilderAliases.FeaturedImage, "Featured Image", dts.SingleImage, "mega", "Mega Menu", 4, "Optional. Loaded only when the menu is opened."),
+                    Prop(SiteBuilderAliases.FeaturedLink, "Featured Button", dts.SingleLink, "mega", "Mega Menu", 5, "Optional call to action, e.g. \"Shop now\"."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType menuItems = await _dataTypes.EnsureBlockListAsync(
@@ -76,6 +94,19 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        IDataType menuDesign = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.MenuDesignDataTypeKey,
+                "UMBFY - Menu Design",
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.MenuDesigner,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         return new NavigationDataTypes(
             await SettingsNodePickerAsync(SiteBuilderAliases.MenuPickerDataTypeKey, "UMBFY - Menu Picker", SiteBuilderAliases.MenuDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
             await SettingsNodePickerAsync(SiteBuilderAliases.HeaderPickerDataTypeKey, "UMBFY - Header Picker", SiteBuilderAliases.HeaderDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
@@ -83,7 +114,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
             menuItems,
             buttonGroup,
             toggleOn,
-            headerDesign);
+            headerDesign,
+            menuDesign);
     }
 
     /// <summary>Header properties shared by Site Settings (default header) and Header nodes.</summary>
@@ -134,7 +166,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.MenuDocumentTypeKey, SiteBuilderAliases.MenuDocumentType, "Menu",
                 "A reusable menu with dropdowns and mega menus. Choose it on a Header (or the site's Header & Menu tab).",
                 "icon-navigation", SchemaFolderCatalog.DocSiteSettingsKey,
-                [Prop(SiteBuilderAliases.MenuItems, "Menu Items", nav.MenuItems, "menu", "Menu", 0, "Entries from left to right. Add Dropdown Links to an entry for a dropdown.")],
+                [
+                    Prop(SiteBuilderAliases.MenuItems, "Menu Items", nav.MenuItems, "menu", "Menu", 0, "Entries from left to right. Add Dropdown Links to an entry for a dropdown."),
+                    Prop(SiteBuilderAliases.MenuDesign, "Menu Design", nav.MenuDesign, "design", "Design", 0, "The look of this menu's dropdowns and mega menus. Leave on Default to follow the website (its theme and the Menu Design on Website Settings › Header & Menu).") with { LabelOnTop = true },
+                ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
         IContentType header = await EnsureElementAsync(
