@@ -15,7 +15,13 @@ public sealed record WebsiteSettingsUpgradeResult(int SitesLinked, int SitesPend
     public bool IsComplete => SitesPending == 0 && LegacyPropertiesRemoved;
 }
 
-/// <summary>Creates and maintains the Website Settings tree.</summary>
+/// <summary>The Navigation and Designs folders of a Site Settings (or Global Defaults) node.</summary>
+public sealed record SettingsFolders(IContent Navigation, IContent Designs);
+
+/// <summary>Outcome of organising the settings tree into Navigation and Designs folders.</summary>
+public sealed record ConfigurationOrganizeResult(int FoldersCreated, int NodesMoved, IReadOnlyList<string> Messages);
+
+/// <summary>Creates and maintains the Website Settings tree ("Global Configuration" in the backoffice).</summary>
 public interface IWebsiteSettingsProvisioner
 {
     /// <summary>Ensures the published "Website Settings" root and "Global Defaults" exist; returns the root.</summary>
@@ -29,6 +35,22 @@ public interface IWebsiteSettingsProvisioner
 
     /// <summary>Creates (and publishes) a Site Settings node for a website.</summary>
     IContent CreateSiteSettings(string siteName, int userId = WebsiteSettingsProvisioner.SystemUserId, bool publish = true);
+
+    /// <summary>
+    /// Ensures the Navigation and Designs folders under a Site Settings or Global Defaults node. New folders
+    /// are published when <paramref name="publish"/> is set and the settings node itself is published.
+    /// </summary>
+    SettingsFolders EnsureFolders(IContent settings, int userId = WebsiteSettingsProvisioner.SystemUserId, bool publish = true);
+
+    /// <summary>
+    /// Gives every Site Settings and Global Defaults node its Navigation and Designs folders and moves
+    /// existing menus, headers and footers (Navigation) and themes (Designs) into them. Keys never change,
+    /// so every picker keeps working. Idempotent and safe to run on every start.
+    /// </summary>
+    ConfigurationOrganizeResult OrganizeConfiguration(int userId = WebsiteSettingsProvisioner.SystemUserId);
+
+    /// <summary>True when the parent of a new folder already has a folder of the same type.</summary>
+    bool SiblingFolderExists(IContent folder);
 
     /// <summary>The Site Settings node a Home points at (draft value), if any.</summary>
     IContent? LinkedSettings(IContent home);
@@ -60,6 +82,15 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
     public const int SystemUserId = -1;
 
     private const int PageSize = 200;
+
+    /// <summary>Name of the settings root for new installs (the backoffice calls the tree "Global Configuration").</summary>
+    public const string RootName = "Global Configuration";
+
+    /// <summary>The settings root's name before 0.23; renamed by <see cref="OrganizeConfiguration"/>.</summary>
+    internal const string LegacyRootName = "Website Settings";
+
+    public const string NavigationFolderName = "Navigation";
+    public const string DesignsFolderName = "Designs";
     private static readonly string[] Toggles = [SiteBuilderAliases.ShowBreadcrumbs, SiteBuilderAliases.StickyHeader, SiteBuilderAliases.RedirectToPrimaryDomain];
 
     private readonly IContentService _content;
@@ -97,7 +128,7 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
 
         if (root is null)
         {
-            root = _content.Create("Website Settings", Constants.System.Root, SiteBuilderAliases.SettingsRootDocumentType, userId);
+            root = _content.Create(RootName, Constants.System.Root, SiteBuilderAliases.SettingsRootDocumentType, userId);
             root.Key = SiteBuilderAliases.SettingsRootContentKey;
             _content.Save(root, userId);
             _logger.LogInformation("Created the Website Settings root");
@@ -116,6 +147,11 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
         }
 
         PublishIfNeeded(global, userId);
+        if (FoldersInstalled())
+        {
+            EnsureFolders(global, userId);
+        }
+
         EnsureSettingsRootLast(userId);
         return root;
     }
@@ -133,8 +169,122 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
             PublishIfNeeded(settings, userId);
         }
 
+        if (FoldersInstalled())
+        {
+            EnsureFolders(settings, userId, publish);
+        }
+
         return settings;
     }
+
+    public SettingsFolders EnsureFolders(IContent settings, int userId = WebsiteSettingsProvisioner.SystemUserId, bool publish = true)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        List<IContent> children = Children(settings).Where(c => !c.Trashed).ToList();
+        IContent navigation = EnsureFolder(settings, children, SiteBuilderAliases.NavigationFolderDocumentType, NavigationFolderName, 0, userId, publish);
+        IContent designs = EnsureFolder(settings, children, SiteBuilderAliases.DesignsFolderDocumentType, DesignsFolderName, 1, userId, publish);
+        return new SettingsFolders(navigation, designs);
+    }
+
+    public ConfigurationOrganizeResult OrganizeConfiguration(int userId = WebsiteSettingsProvisioner.SystemUserId)
+    {
+        List<string> messages = [];
+        if (!FoldersInstalled() || FindSettingsRoot() is not { } root)
+        {
+            return new ConfigurationOrganizeResult(0, 0, messages);
+        }
+
+        if (string.Equals(root.Name, LegacyRootName, StringComparison.Ordinal))
+        {
+            bool live = PublishedContentCompat.IsPublished(root) && !PublishedContentCompat.HasDraftChanges(root);
+            root.Name = RootName;
+            _content.Save(root, userId);
+            if (live)
+            {
+                PublishIfNeeded(root, userId);
+            }
+
+            messages.Add($"\"{LegacyRootName}\" is now called \"{RootName}\".");
+        }
+
+        int folders = 0;
+        int moved = 0;
+        foreach (IContent settings in Children(root).Where(c => !c.Trashed && IsSettingsNode(c)).ToList())
+        {
+            int before = Children(settings).Count(c => IsFolder(c));
+            SettingsFolders target = EnsureFolders(settings, userId);
+            folders += Math.Max(0, Children(settings).Count(c => IsFolder(c)) - before);
+
+            foreach (IContent child in Children(settings).Where(c => !c.Trashed).ToList())
+            {
+                IContent? destination = child.ContentType.Alias switch
+                {
+                    SiteBuilderAliases.MenuDocumentType or SiteBuilderAliases.HeaderDocumentType or SiteBuilderAliases.FooterDocumentType => target.Navigation,
+                    SiteBuilderAliases.ThemeDocumentType => target.Designs,
+                    _ => null,
+                };
+                if (destination is null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    // A move keeps the key and the published state, so pickers and live pages are unaffected.
+                    _content.Move(child, destination.Id, userId);
+                    moved++;
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    _logger.LogWarning(ex, "{Name} could not be moved into {Folder}", child.Name, destination.Name);
+                    messages.Add($"\"{child.Name}\" could not be moved into {settings.Name} › {destination.Name}: {ex.Message}");
+                }
+            }
+        }
+
+        if (folders > 0 || moved > 0)
+        {
+            messages.Add($"Global Configuration organised: {folders} folder(s) created, {moved} menu/header/footer/theme node(s) moved into Navigation and Designs.");
+        }
+
+        return new ConfigurationOrganizeResult(folders, moved, messages);
+    }
+
+    private IContent EnsureFolder(IContent settings, IReadOnlyList<IContent> children, string alias, string name, int sortOrder, int userId, bool publish)
+    {
+        IContent? folder = children.FirstOrDefault(c => IsType(c, alias));
+        if (folder is null)
+        {
+            folder = _content.Create(name, settings.Id, alias, userId);
+            folder.SortOrder = sortOrder;
+            _content.Save(folder, userId);
+        }
+
+        // A folder must be live before the menus and themes inside it can be.
+        if (publish && PublishedContentCompat.IsPublished(_content.GetById(settings.Id) ?? settings))
+        {
+            PublishIfNeeded(folder, userId);
+        }
+
+        return folder;
+    }
+
+    public bool SiblingFolderExists(IContent folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        return folder.ParentId > 0 && _content.GetById(folder.ParentId) is { } parent &&
+               Children(parent).Any(c => c.Id != folder.Id && !c.Trashed && IsType(c, folder.ContentType.Alias));
+    }
+
+    private bool FoldersInstalled() =>
+        _contentTypes.Get(SiteBuilderAliases.NavigationFolderDocumentType) is not null &&
+        _contentTypes.Get(SiteBuilderAliases.DesignsFolderDocumentType) is not null;
+
+    private static bool IsSettingsNode(IContent content) =>
+        IsType(content, SiteBuilderAliases.SiteSettingsDocumentType) || IsType(content, SiteBuilderAliases.GlobalSettingsDocumentType);
+
+    internal static bool IsFolder(IContent content) =>
+        IsType(content, SiteBuilderAliases.NavigationFolderDocumentType) || IsType(content, SiteBuilderAliases.DesignsFolderDocumentType);
 
     public IContent? LinkedSettings(IContent home)
     {
@@ -415,7 +565,7 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
 
             if (!IsType(picked, documentType))
             {
-                return $"\"{picked.Name}\" is not a {noun}. Choose a {noun} from Website Settings.";
+                return $"\"{picked.Name}\" is not a {noun}. Choose a {noun} from Global Configuration.";
             }
 
             int? pickedOwner = SettingsLevelId(picked.Path);
@@ -448,7 +598,8 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
         IContent? parent = content.ParentId > 0 ? _content.GetById(content.ParentId) : null;
         if (alias is SiteBuilderAliases.MenuDocumentType or SiteBuilderAliases.HeaderDocumentType or SiteBuilderAliases.FooterDocumentType)
         {
-            return parent;
+            // Directly under the settings node (before 0.23) or inside its Navigation folder.
+            return parent is null ? null : SettingsLevelNode(parent);
         }
 
         // A page: the website is the top-level ancestor; its Website Settings picker names the settings.
@@ -457,6 +608,10 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
             : PathIds(parent.Path).Skip(1).FirstOrDefault() is int homeId and > 0 ? _content.GetById(homeId) : null;
         return home is not null && IsType(home, SiteBuilderAliases.HomeDocumentType) ? LinkedSettings(home) : null;
     }
+
+    /// <summary>The level-2 node (a Site Settings or Global Defaults node) at or above <paramref name="node"/>.</summary>
+    private IContent? SettingsLevelNode(IContent node) =>
+        node.Level <= 2 ? node : SettingsLevelId(node.Path) is int id and > 0 ? _content.GetById(id) : null;
 
     /// <summary>The id of the level-2 ancestor (a Site Settings or Global Defaults node) in a path.</summary>
     private static int? SettingsLevelId(string? path) => PathIds(path).Skip(2).Select(i => (int?)i).FirstOrDefault();

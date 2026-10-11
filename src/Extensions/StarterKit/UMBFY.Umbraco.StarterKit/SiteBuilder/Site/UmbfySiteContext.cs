@@ -61,6 +61,12 @@ public sealed record UmbfySiteContext(
 {
     /// <summary>Search engines and analytics are off (preview or a test/staging host).</summary>
     public bool IsNonPublic => Render.IsPreview || IsStagingHost;
+
+    /// <summary>The page's own layout (Layout tab): width of its sections and whether breadcrumbs show.</summary>
+    public PageLayout Layout { get; init; } = PageLayout.Default;
+
+    /// <summary>Classes for <c>&lt;main&gt;</c>: <c>umbfy-main</c> plus the page layout's class, if any.</summary>
+    public string MainClass => Layout.CssClass is { } layout ? "umbfy-main " + layout : "umbfy-main";
 }
 
 public interface IUmbfySiteContextFactory
@@ -144,7 +150,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         UmbfySettingsChain footerSource = LayoutSource(page, root, SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType) ?? values;
         HeaderRenderModel header = BuildHeader(headerSource, values, settings, page, root, brand, theme, currentUrl, rtl);
         FooterRenderModel footer = BuildFooter(footerSource, values, brand, siteName, theme, settings.Contact, render);
-        BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) && !PublishedContentCompat.SameAs(page, root)
+        PageLayout layout = PageLayout.For(page);
+        BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) &&
+                                      !layout.HidesBreadcrumbs && !PublishedContentCompat.SameAs(page, root)
             ? BuildBreadcrumbs(page, root)
             : BreadcrumbTrail.Empty;
 
@@ -159,7 +167,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             BuildSeo(page, root, siteName, language, settings, request),
             stylesheet,
             settings,
-            staging);
+            staging)
+        {
+            Layout = layout,
+        };
     }
 
     /// <summary>The nearest UMBFY Home ancestor; falls back to the content root so any document type works.</summary>

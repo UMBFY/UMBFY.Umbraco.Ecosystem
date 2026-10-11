@@ -1,5 +1,9 @@
 # Theme Designer (0.15.0, 2.0 in 0.18.0)
 
+> **0.23.0:** themes live in each site's **Designs** folder (Global Configuration › site › Designs), and the
+> site's Theme is chosen on its **Design** tab. The pre-0.15 selector is labelled **Fallback Style**.
+> See [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
+
 SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
 buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
 their own pages update as they go. Pages can use another Theme, for example for a campaign.

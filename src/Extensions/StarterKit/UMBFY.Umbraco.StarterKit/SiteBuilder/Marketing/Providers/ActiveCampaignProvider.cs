@@ -45,7 +45,7 @@ public sealed class ActiveCampaignProvider : NewsletterProviderBase
     {
         if (!long.TryParse(s.ListId, out _))
         {
-            return NewsletterResult.Failed("ActiveCampaign list ids are numbers; check the list chosen in Website Settings › Marketing.");
+            return NewsletterResult.Failed("ActiveCampaign list ids are numbers; check the list chosen in Settings › Marketing.");
         }
 
         string api = ApiBase(connection)!;

@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v11";
+    public const string SchemaVersion = "starter-kit-site-builder-v12";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -30,6 +30,10 @@ public static class SiteBuilderAliases
     public const string MenuItemElement = "umbfyMenuItem";
     public const string MenuSubItemElement = "umbfyMenuSubItem";
     public const string LayoutComposition = "umbfyLayoutComposition";
+
+    // Global Configuration folders (SK-08.4.7): keep a site's navigation and designs apart from its settings.
+    public const string NavigationFolderDocumentType = "umbfyNavigationFolder";
+    public const string DesignsFolderDocumentType = "umbfyDesignsFolder";
 
     // Layout + utility blocks
     public const string SectionBlock = "umbfySection";
@@ -134,6 +138,9 @@ public static class SiteBuilderAliases
     public const string PageHeader = "pageHeader";
     public const string PageFooter = "pageFooter";
 
+    /// <summary>Width and chrome of one page (Layout tab; Home has it too). Not inherited.</summary>
+    public const string PageLayout = "pageLayout";
+
     // Themes (SK-08.3): Theme nodes, the site's theme and per-page overrides
     public const string ThemeDesign = "design";
     public const string SiteTheme = "siteTheme";
@@ -205,6 +212,8 @@ public static class SiteBuilderAliases
     public static readonly Guid MenuSubItemElementKey = Guid.Parse("a1000001-0008-4000-8000-000000000038");
     public static readonly Guid LayoutCompositionKey = Guid.Parse("a1000001-0008-4000-8000-000000000039");
     public static readonly Guid ThemeDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000040");
+    public static readonly Guid NavigationFolderDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000041");
+    public static readonly Guid DesignsFolderDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000042");
 
     // Content created by the package (stable so every environment has the same nodes)
     public static readonly Guid SettingsRootContentKey = Guid.Parse("a1000001-0c0c-4000-8000-000000000001");
@@ -256,6 +265,7 @@ public static class SiteBuilderAliases
     public static readonly Guid FooterDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001c");
     public static readonly Guid FooterNewsletterDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001d");
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
+    public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 

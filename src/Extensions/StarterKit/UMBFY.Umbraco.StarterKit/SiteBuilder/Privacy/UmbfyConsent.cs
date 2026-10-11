@@ -337,7 +337,7 @@ public static class UmbfyConsentMarkup
 
     private static string PreviewNote(string problem) =>
         "<div class=\"umbfy-preview-note\" role=\"note\">Tracking settings need attention: " + E(problem) +
-        " (Website Settings › Privacy &amp; Analytics and Marketing — only visible in preview)</div>\n";
+        " (Global Configuration › Settings › Privacy &amp; Analytics and Marketing — only visible in preview)</div>\n";
 
     private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
 }

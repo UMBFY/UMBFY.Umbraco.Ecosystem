@@ -88,7 +88,7 @@ public sealed class ThemeNotificationHandler :
                 notification.CancelOperation(new EventMessage(
                     Category,
                     $"This theme is used by {string.Join(", ", users.Select(u => "\"" + u + "\""))} and cannot be deleted. " +
-                    "Choose another Theme in those Website Settings first.",
+                    "Choose another Theme on their Settings › Design tab first.",
                     EventMessageType.Error));
                 return;
             }

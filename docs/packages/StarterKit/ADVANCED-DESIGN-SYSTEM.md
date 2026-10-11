@@ -60,7 +60,7 @@ of them, and a component-specific rule can still win where a component needs its
 | Menu Design (Compact, Spacious, Rounded, Bordered, Floating, Minimal + options) and structured mega menus (columns, full width, category headings, featured panel with lazy image) | 08.4.4 | ✅ 0.20.0 |
 | Footer layouts (Corporate, Agency, Minimal, Product, Campaign) and Footer Design options; newsletter signup only when a provider works | 08.4.5 | ✅ 0.21.0 |
 | Component Design & Motion: panel presets, border, corners, shadow, margin, density, column gap; entrance animations (fade, slides, grow, stagger) with speed, delay, feel and trigger; hover effects; a 2.6 KB runtime loaded only on animated pages | 08.4.6 | ✅ 0.22.0 |
-| Production validation (performance budgets, accessibility, visual regression) | 08.4.7 | Planned |
+| Production validation: 30-step browser acceptance, upgrade from 0.15.0, security, performance and regression checks; Global Configuration (Navigation and Designs folders, reorganised settings tabs) and Page Layout | 08.4.7 | ✅ 0.23.0 |
 
 Every schema 2 choice can be made in the Theme Designer (0.18.0). Exact values remain available through
 **Advanced › Token overrides** using the semantic ids.

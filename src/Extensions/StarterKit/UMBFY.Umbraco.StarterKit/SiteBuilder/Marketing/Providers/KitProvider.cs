@@ -45,7 +45,7 @@ public sealed class KitProvider : NewsletterProviderBase
     {
         if (!long.TryParse(s.ListId, out _))
         {
-            return NewsletterResult.Failed("Kit form ids are numbers; check the form chosen in Website Settings › Marketing.");
+            return NewsletterResult.Failed("Kit form ids are numbers; check the form chosen in Settings › Marketing.");
         }
 
         JsonObject subscriber = new() { ["email_address"] = s.Email };

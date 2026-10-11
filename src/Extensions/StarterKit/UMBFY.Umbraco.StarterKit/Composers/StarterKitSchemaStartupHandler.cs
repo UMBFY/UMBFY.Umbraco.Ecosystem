@@ -9,6 +9,7 @@ using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Sync;
+using Umbraco.Cms.Core.Web;
 
 namespace UMBFY.Umbraco.StarterKit.Composers;
 
@@ -20,11 +21,15 @@ namespace UMBFY.Umbraco.StarterKit.Composers;
 /// <item>Skips entirely when the stored schema stamp matches this package version, so normal restarts do no schema work.</item>
 /// </list>
 /// </summary>
-public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<UmbracoApplicationStartedNotification>
+public sealed class StarterKitSchemaStartupHandler :
+    INotificationAsyncHandler<UmbracoApplicationStartedNotification>,
+    INotificationHandler<UmbracoApplicationStartingNotification>
 {
     public const string SchemaStampKey = "UMBFY.StarterKit.SchemaStamp";
     public const string WebsiteSettingsStampKey = "UMBFY.StarterKit.WebsiteSettings";
     public const string WebsiteSettingsComplete = "v1-complete";
+    public const string ConfigurationFoldersStampKey = "UMBFY.StarterKit.ConfigurationFolders";
+    public const string ConfigurationFoldersComplete = "v1-complete";
 
     private readonly IOptions<StarterKitOptions> _options;
     private readonly IRuntimeState _runtime;
@@ -32,6 +37,8 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
     private readonly IKeyValueService _keyValues;
     private readonly IStarterKitComponentSchemaInstaller _installer;
     private readonly IWebsiteSettingsProvisioner _websiteSettings;
+    private readonly IUmbracoContextFactory _umbracoContexts;
+    private readonly StarterKitProvisioningGate _gate;
     private readonly ILogger<StarterKitSchemaStartupHandler> _logger;
 
     public StarterKitSchemaStartupHandler(
@@ -41,8 +48,12 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
         IKeyValueService keyValues,
         IStarterKitComponentSchemaInstaller installer,
         IWebsiteSettingsProvisioner websiteSettings,
+        IUmbracoContextFactory umbracoContexts,
+        StarterKitProvisioningGate gate,
         ILogger<StarterKitSchemaStartupHandler> logger)
     {
+        _umbracoContexts = umbracoContexts;
+        _gate = gate;
         _options = options;
         _runtime = runtime;
         _serverRole = serverRole;
@@ -57,7 +68,64 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
         ComponentSchemaAliases.SchemaInstallerVersion + "|" + SiteBuilderAliases.SchemaVersion +
         (options.InstallDemoDocumentTypes ? "|demo" : string.Empty);
 
+    /// <summary>
+    /// Before the site takes requests: when this start will change the schema or content, close the
+    /// <see cref="StarterKitProvisioningGate"/> so no request can race the upgrade.
+    /// </summary>
+    public void Handle(UmbracoApplicationStartingNotification notification)
+    {
+        try
+        {
+            if (WillProvision())
+            {
+                _gate.Close();
+                _logger.LogInformation("UMBFY Starter Kit: upgrading; requests get 503 (Retry-After) until it is done");
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogDebug(ex, "UMBFY Starter Kit: could not check for pending upgrades before start");
+        }
+    }
+
+    /// <summary>True when the Started handler will change the schema or content on this server.</summary>
+    private bool WillProvision()
+    {
+        StarterKitOptions options = _options.Value;
+        if (!options.AutoInstallComponentSchema || _runtime.Level != RuntimeLevel.Run || _serverRole.CurrentServerRole is ServerRole.Subscriber)
+        {
+            return false;
+        }
+
+        return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options), StringComparison.Ordinal) ||
+               !string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal) ||
+               !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal);
+    }
+
     public async Task HandleAsync(UmbracoApplicationStartedNotification notification, CancellationToken cancellationToken)
+    {
+        bool closed = false;
+        try
+        {
+            if (WillProvision())
+            {
+                _gate.Close(); // usually closed already (Starting); covers hosts that skip that notification
+                closed = true;
+            }
+
+            await ProvisionAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Open();
+            if (closed)
+            {
+                _logger.LogInformation("UMBFY Starter Kit: upgrade finished; the site is answering requests again");
+            }
+        }
+    }
+
+    private async Task ProvisionAsync(CancellationToken cancellationToken)
     {
         StarterKitOptions options = _options.Value;
         if (!options.AutoInstallComponentSchema || _runtime.Level != RuntimeLevel.Run)
@@ -77,6 +145,7 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
             if (string.Equals(_keyValues.GetValue(SchemaStampKey), stamp, StringComparison.Ordinal))
             {
                 await UpgradeWebsiteSettingsAsync().ConfigureAwait(false);
+                OrganizeConfiguration();
                 return;
             }
 
@@ -92,6 +161,7 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
             {
                 _keyValues.SetValue(SchemaStampKey, stamp);
                 await UpgradeWebsiteSettingsAsync().ConfigureAwait(false);
+                OrganizeConfiguration();
             }
             else
             {
@@ -129,6 +199,32 @@ public sealed class StarterKitSchemaStartupHandler : INotificationAsyncHandler<U
         else if (result.SitesPending > 0)
         {
             _logger.LogWarning("UMBFY Website Settings: {Count} site(s) finish upgrading after their Home page is published", result.SitesPending);
+        }
+    }
+
+    /// <summary>
+    /// SK-08.4.7: moves menus, headers, footers and themes into each site's Navigation and Designs folders
+    /// (once; later starts skip it). Sites created afterwards get their folders when they are created.
+    /// </summary>
+    private void OrganizeConfiguration()
+    {
+        if (string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        // Moving content asks Umbraco's redirect tracking for the old URLs, which needs an Umbraco context
+        // (settings nodes have no URL, so no redirects are created).
+        using UmbracoContextReference context = _umbracoContexts.EnsureUmbracoContext();
+        ConfigurationOrganizeResult result = _websiteSettings.OrganizeConfiguration();
+        foreach (string message in result.Messages)
+        {
+            _logger.LogInformation("UMBFY Global Configuration: {Message}", message);
+        }
+
+        if (!result.Messages.Any(m => m.Contains("could not", StringComparison.Ordinal)))
+        {
+            _keyValues.SetValue(ConfigurationFoldersStampKey, ConfigurationFoldersComplete);
         }
     }
 }

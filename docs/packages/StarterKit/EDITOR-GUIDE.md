@@ -13,15 +13,15 @@ area) and:
 3. Type your site name. Leave *Domain* empty while you build the site.
 4. Click **Create website**, then **Open in Content**.
 
-Then replace the logo (**Website Settings › your site › Website › Logo**), the images and the texts —
-everything is a normal page you can edit. Set **Website Settings › your site › Website › Notification
+Then replace the logo (**Global Configuration › your site › Company › Logo**), the images and the texts —
+everything is a normal page you can edit. Set **Global Configuration › your site › Website › Form Notification
 Email** so contact form messages reach you.
 
 **Or build it yourself:**
 
 1. In **Content**, click **+** next to "Content" and choose **Home (Website)**. Give it the site's name.
-2. Click **Save and publish**. The site's own **Website Settings** are created automatically (you see a
-   message), under **Content › Website Settings**.
+2. Click **Save and publish**. The site's own settings, with their **Navigation** and **Designs** folders, are created automatically
+   (you see a message), under **Content › Global Configuration**.
 3. Open those settings: enter the **Site Name**, pick a **Logo** (SVG or PNG) and optionally a **Theme**,
    then **Save and publish**.
 
@@ -38,7 +38,7 @@ in the order they appear in the tree (drag to reorder).
 | --- | --- |
 | Hide a page from the menu but keep it online | Page → **Navigation** tab → **Hide From Menu** |
 | Use a shorter name in the menu | Page → **Navigation** → **Menu Title** |
-| Control the menu yourself | Website Settings → your site → **Header & Menu** → **Main Menu** (leave empty for automatic) |
+| Control the menu yourself | Global Configuration → your site → **Header & Menu** → **Menu** (leave empty for automatic) |
 | Improve how the page looks in Google / social media | Page → **SEO** tab (title, description, sharing image) |
 
 ## 3. Build a page from blocks
@@ -84,33 +84,46 @@ Each block has two parts: **Content** (what it says) and **Settings** (how it lo
 - **Icons:** click *Choose icon*, search ("phone", "fast", "secure") and pick one.
 - **Links** that open another website should be set to open in a new tab.
 
-## 6. Website Settings: logo, contact details, domains, header, footer and look
+## 6. Global Configuration: company details, navigation and design
 
-Everything that configures a website lives in **Content › Website Settings**, next to your websites:
+Everything that configures a website lives in **Content › Global Configuration**, next to your websites
+(0.23: [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md)):
 
-- **one settings node per website** (named after the site). The website's Home page points to it
-  (Home › **Website** tab);
-- **Global Defaults**: values every website uses when its own settings leave them empty, for example
-  your agency's analytics or a default footer text.
+```
+Global Configuration
+├─ Global Defaults          values every website uses when its own settings leave them empty
+└─ your site                the website's settings (tabs below)
+    ├─ Navigation           menus (main menu, top bar menu), headers and footers
+    └─ Designs              themes (colours, fonts, buttons, spacing)
+```
+
+- The website's Home page points to its settings (Home › **Configuration** › Website Configuration).
+- **Global Defaults** has its own Navigation and Designs for things every site may share.
 
 | Tab | Fields |
 | --- | --- |
-| Website | Site Name, Logo, Logo Description, Theme, Show Breadcrumbs, Page Not Found, Notification Email |
-| Contact | Email, Phone, Address, Opening Hours: shown in the footer and to search engines |
-| Domains | Primary Domain, Redirect Other Domains, Test & Staging Domains (see below) |
+| Company | Site Name, Logo, Logo Description, Email, Phone, Address, Opening Hours, Social Profiles: shown in the header and footer and to search engines |
+| Website | Show Breadcrumbs, Page Not Found, Form Notification Email |
+| Design | Theme (from Designs); Fallback Style, only used while no Theme is chosen |
 | Header & Menu | Header Style, Sticky Header, Transparent Over Hero, Menu, Simple Menu Links, Header Buttons (e.g. "Contact us"), Show Top Bar and Top Bar Menu, Header Design, Menu Design |
-| Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Social Links, Copyright (`{year}` = current year), Newsletter Signup, Footer Design |
+| Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Copyright (`{year}` = current year), Newsletter Signup, Footer Design |
+| Domains | Primary Domain, Redirect Other Domains, Test & Staging Domains (see below) |
+| Marketing | Newsletter list and marketing pixels (§ 9) |
 | Privacy & Analytics | Analytics tool, cookie banner (§ 9) |
+
+**On a page**, the **Layout** tab sets **Page Layout** (Default, Narrow, Wide, Full width or Landing page)
+for that page, and can switch **Header**, **Footer** and **Theme** for the page and the pages below it.
 
 **Domains**, when a site goes live:
 
 1. On the Home page, open **Culture and Hostnames** and add every address of the site, e.g. `acme.com`
    and `www.acme.com` (and your test address, e.g. `staging.acme.com`).
-2. In its Website Settings › **Domains**, set **Primary Domain** to the address visitors should see, e.g.
+2. In its settings › **Domains**, set **Primary Domain** to the address visitors should see, e.g.
    `https://www.acme.com`. Visitors who use another address are sent there automatically.
 3. List test addresses under **Test & Staging Domains**: they stay hidden from Google and are never tracked.
 
-Website Settings that a site uses cannot be deleted by accident; the message tells you which site uses them.
+Settings that a site uses cannot be deleted by accident; the message tells you which site uses them. The
+Navigation and Designs folders cannot be deleted either: delete the items inside them instead.
 
 ### The look of the header
 
@@ -133,7 +146,7 @@ designed:
 By default the menu shows your pages automatically (the pages below Home, two levels deep; untick
 **Hide from Navigation** on a page's Navigation tab to hide it). For full control:
 
-1. Right-click your site's Website Settings › **Create** › **Menu**, name it "Main menu".
+1. In **Global Configuration › your site › Navigation**, choose **Create** › **Menu** and name it "Main menu".
 2. Add an entry per menu item: a **Label** and a **Link**. Add **Dropdown Links** to give it a dropdown.
    Leave **Link** empty for an entry that only opens its dropdown (e.g. "Services").
 3. Switch on **Show as Mega Menu** for a wide panel; give its dropdown links a **Description** and an **Icon**.
@@ -141,13 +154,13 @@ By default the menu shows your pages automatically (the pages below Home, two le
      The links after it, up to the next heading, appear under it.
    - On the entry's **Mega Menu** tab, choose the number of **Columns**, **Full width**, and a featured panel
      (**Featured Title**, **Text**, **Image** and a **Link** for its button). The image only loads when the menu opens.
-4. In Website Settings › **Header & Menu**, pick the menu under **Menu** and publish.
+4. In your site's settings › **Header & Menu**, pick the menu under **Menu** and publish.
 
 A menu you build yourself does not add new pages automatically: add them to the menu when you create them.
 
 ### The look of dropdowns and mega menus
 
-Under Website Settings › **Header & Menu** › **Menu Design**, pick a **Style**: *Compact*, *Spacious*,
+Under your site's settings › **Header & Menu** › **Menu Design**, pick a **Style**: *Compact*, *Spacious*,
 *Rounded*, *Bordered*, *Floating* or *Minimal*. Then fine-tune the width, padding, background, border,
 corners, shadow, hover and opening animation. Every choice starts on *Default*, which follows your theme.
 A **Menu** can have its own Menu Design (its **Design** tab), which replaces the website's.
@@ -184,14 +197,14 @@ brand colour), lines, shape (e.g. a floating card), column titles, call to actio
 columns stack on phones. Every choice starts on *Default*.
 
 To add a newsletter signup, open **Newsletter Signup** on the Footer tab and add one. It only appears on
-the website once a newsletter list is chosen under Website Settings › **Marketing**.
+the website once a newsletter list is chosen under your site's settings › **Marketing**.
 
 ### A different header or footer on some pages
 
 Landing pages and campaigns often need a header without the menu, or a smaller footer. Every new
-starter site already has a **Landing page header** and a **Minimal footer** under its Website Settings.
+starter site already has a **Landing page header** and a **Minimal footer** in its **Navigation** folder.
 
-1. Create (or edit) a **Header** or **Footer** under your site's Website Settings. For example, Header Style **Landing**
+1. Create (or edit) a **Header** or **Footer** in your site's **Navigation** folder. For example, Header Style **Landing**
    shows only your logo and buttons.
 2. Open the page, go to its **Layout** tab and pick it under **Header** or **Footer**. Sub-pages use it too.
 
@@ -204,7 +217,7 @@ the copyright.
 
 ### Change the look: colours, fonts and buttons
 
-Every new starter site has a **Theme** under its Website Settings (for example "Acme theme"). Open it to
+Every new starter site has a **Theme** in its **Designs** folder (for example "Acme theme"). Open it to
 design your website's look while you see your own pages change next to it.
 
 1. **Start:** pick a look (Clean, Studio, Launch, Harbor, Advisor, Bold or Minimal), or let the designer
@@ -246,14 +259,14 @@ stay as agreed. Other parts can still be changed.
 - Add a **Contact Form** block to any page. Choose which fields to ask for (phone, company, subject) and
   an optional consent checkbox with a link to your privacy policy.
 - Messages are emailed to the form's **Send Submissions To** address, or else to the site's
-  **Notification Email** (Website Settings › Website).
+  **Form Notification Email** (your site's settings › Website).
 - Every message is also saved: **Content › Starter Sites › Form submissions** (with CSV export) — even
   if email is not set up yet.
 - Spam protection is built in; there is nothing to configure.
 
 ## 8. Page not found, search engines and sharing
 
-- **Website Settings › your site › Website › Page Not Found** picks the page visitors see for broken links.
+- **Global Configuration › your site › Website › Page Not Found** picks the page visitors see for broken links.
 - A sitemap (`/sitemap.xml`) and `robots.txt` are created automatically. Pages with **Hide From Search
   Engines** are left out.
 - The **Sharing Image** (SEO tab) is used on social media and in page listings; articles use their header
@@ -261,7 +274,7 @@ stay as agreed. Other parts can still be changed.
 
 ## 9. Cookies and analytics
 
-Open **Website Settings › your site › Privacy & Analytics** (or Global Defaults, for every site):
+Open **Global Configuration › your site › Privacy & Analytics** (or Global Defaults, for every site):
 
 1. Pick your **Analytics** tool and paste its **Analytics ID** (the help text shows the format).
    Matomo also needs its **Analytics Server** address.
@@ -283,7 +296,7 @@ publish.
 HubSpot, Klaviyo, Kit, ActiveCampaign, MailerLite, or Zapier and other automation tools through a webhook.
 Then:
 
-1. Open **Website Settings › your site › Marketing › Newsletter**. Choose the **Tool**, then pick your
+1. Open **Global Configuration › your site › Marketing › Newsletter**. Choose the **Tool**, then pick your
    list (it's read straight from the tool). Leave **Send a confirmation email first** on: it's
    recommended in the EU, and it stops anyone signing up someone else.
 2. Add a **Newsletter Signup** block to any page (in **Conversion**). Choose a style: stacked, inline

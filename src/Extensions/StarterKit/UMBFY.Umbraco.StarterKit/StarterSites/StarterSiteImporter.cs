@@ -148,6 +148,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             _contentTypes.Get(SiteBuilderAliases.ContactFormBlock) is null ||
             _contentTypes.Get(SiteBuilderAliases.MenuDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.ThemeDocumentType) is null ||
+            _contentTypes.Get(SiteBuilderAliases.NavigationFolderDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.SiteSettingsDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.SettingsRootDocumentType) is null ||
             _contentTypes.Get(SiteBuilderAliases.HomeDocumentType)?.PropertyTypeExists(SiteBuilderAliases.SiteSettings) != true)
@@ -188,6 +189,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             // 3. Website Settings: the new Home got its own settings node when it was saved.
             IContent home = created[0].Content;
             IContent settings = _websiteSettings.LinkedSettings(home) ?? LinkNewSettings(home, siteName, userId);
+            SettingsFolders folders = _websiteSettings.EnsureFolders(settings, userId, publish: false);
             settings.SetValue(SiteBuilderAliases.SiteName, siteName);
             settings.SetValue(SiteBuilderAliases.Theme, JsonSerializer.Serialize(
                 new JsonObject
@@ -203,20 +205,20 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             IContent? themeNode = null;
             if (ThemeRecipePresets.Find(theme.Metadata.Id) is { } preset)
             {
-                themeNode = _content.Create($"{siteName} theme", settings.Id, SiteBuilderAliases.ThemeDocumentType, userId);
+                themeNode = _content.Create($"{siteName} theme", folders.Designs.Id, SiteBuilderAliases.ThemeDocumentType, userId);
                 themeNode.SetValue(SiteBuilderAliases.ThemeDesign, preset.Recipe.Normalize().ToJson());
                 _content.Save(themeNode, userId);
                 settings.SetValue(SiteBuilderAliases.SiteTheme, WebsiteSettingsProvisioner.Udi(themeNode.Key));
             }
 
-            // 3b. The kit's menus, headers and footers, under the site's settings. Created empty first so
+            // 3b. The kit's menus, headers and footers, in the site's Navigation folder. Created empty first so
             //     they can refer to each other (a header picks a menu), then filled in.
             List<(BlueprintSettingsNode Node, IContent Content)> settingsNodes = [];
             foreach (BlueprintSettingsNode node in kit.SettingsNodes)
             {
                 IContent child = _content.Create(
                     node.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal),
-                    settings.Id,
+                    folders.Navigation.Id,
                     SettingsNodeAlias(node.Type),
                     userId);
                 _content.Save(child, userId);
@@ -241,12 +243,20 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             PublishResult settingsPublished = _content.Publish(settings, ["*"], userId);
             if (!settingsPublished.Success)
             {
-                refs.Warnings.Add($"The Website Settings were created but not published ({settingsPublished.Result}).");
+                refs.Warnings.Add($"The site's settings were created but not published ({settingsPublished.Result}).");
+            }
+
+            foreach (IContent settingsFolder in new[] { folders.Navigation, folders.Designs })
+            {
+                if (!_content.Publish(settingsFolder, ["*"], userId).Success)
+                {
+                    refs.Warnings.Add($"The {settingsFolder.Name} folder was created but not published.");
+                }
             }
 
             if (themeNode is not null && !_content.Publish(themeNode, ["*"], userId).Success)
             {
-                refs.Warnings.Add($"'{themeNode.Name}' was created under the Website Settings but not published.");
+                refs.Warnings.Add($"'{themeNode.Name}' was created in Global Configuration but not published.");
             }
 
             foreach ((BlueprintSettingsNode node, IContent child) in settingsNodes)
@@ -254,7 +264,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 PublishResult result = _content.Publish(child, ["*"], userId);
                 if (!result.Success)
                 {
-                    refs.Warnings.Add($"'{child.Name}' was created under the Website Settings but not published ({result.Result}).");
+                    refs.Warnings.Add($"'{child.Name}' was created in Global Configuration but not published ({result.Result}).");
                 }
             }
 

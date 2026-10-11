@@ -253,7 +253,7 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
     {
         if (target is null)
         {
-            return "Choose a newsletter list in Website Settings › Marketing (or on this block) before this form appears on the website.";
+            return "Choose a newsletter list in Settings › Marketing (or on this block) before this form appears on the website.";
         }
 
         MarketingConnection? connection = _connections.Find(target.Connection);

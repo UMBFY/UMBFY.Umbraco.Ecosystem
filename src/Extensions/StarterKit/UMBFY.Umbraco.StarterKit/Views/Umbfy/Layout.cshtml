@@ -14,7 +14,7 @@
 <body class="umbfy-site" data-umbfy-theme="@site.Render.ThemeScope">
     <a class="umbfy-skip-link" href="#umbfy-main">Skip to content</a>
     @await Html.UmbfyHeaderAsync()
-    <main id="umbfy-main" class="umbfy-main" tabindex="-1">
+    <main id="umbfy-main" class="@site.MainClass" tabindex="-1">
         @await Html.UmbfyBreadcrumbsAsync()
         @RenderBody()
     </main>
