@@ -152,6 +152,22 @@ Under Website Settings › **Header & Menu** › **Menu Design**, pick a **Style
 corners, shadow, hover and opening animation. Every choice starts on *Default*, which follows your theme.
 A **Menu** can have its own Menu Design (its **Design** tab), which replaces the website's.
 
+### Make a section stand out, or animate it
+
+Open a block's **Settings** (the gear icon) and go to **Design & Motion**:
+
+- **Style:** turn the content into a card, an outlined box, a tinted or dark panel, and pick its border,
+  corners and shadow.
+- **Spacing:** space above and below, inside the cards, and between columns.
+- **Animation:** how the block appears.
+  - Choose Fade in, Slide up/left/right, Grow, or *Items one by one* (cards, plans or logos appear in turn).
+  - Set its speed, delay and feel, and whether it starts when scrolled into view or as the page opens.
+- **Hover:** what cards and items do under the mouse (lift, grow, highlight, shadow, tint).
+
+Animations only play once, are skipped for visitors who prefer reduced motion, and never hide content
+from search engines, keyboard users or visitors without JavaScript. Use them sparingly: one or two
+animated sections per page usually look best.
+
 ### The look of the footer
 
 Pick a **Footer Style**:

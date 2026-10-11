@@ -1,0 +1,96 @@
+# Component Design & Motion (0.22.0, SK-08.4.6)
+
+Sections and marketing components get a **Design & Motion** tab on their settings. It is edited with the
+**Component Designer** and stored as `componentDesign`.
+
+- It adds what the Appearance tab didn't have: a panel look, borders, corners, shadow, spacing, an
+  entrance animation and hover effects.
+- Background, text colour, padding, width and alignment, and visibility per device stay on the
+  Appearance and Responsive tabs.
+- Everything starts on **Default**, which inherits the theme. A component without choices renders
+  exactly as before.
+
+## 1. Where it applies
+
+| Gets Design & Motion | Doesn't |
+| --- | --- |
+| Section, Two Columns, Three Columns | Spacer and single Image blocks: a panel or entrance means nothing there |
+| Hero, Text Section, Feature Grid, Card Grid, Content + Media, CTA Banner | Items inside components (cards, plans, logos): hover effects style them from their component |
+| FAQ, Testimonials, Statistics, Logo Cloud, Pricing Table, Image Gallery | Header and footer: they have their own designers |
+| Icon List, Related Content, Video Embed, Tabs, Contact Form, Newsletter Signup | |
+
+## 2. Options
+
+| Group | Option | Choices |
+| --- | --- | --- |
+| Style | `preset` (Panel) | Card, Outlined, Elevated, Tinted, Dark panel |
+| | `border` | None, Thin, Strong, Brand-coloured top |
+| | `radius` (Corners) | Square, Small, Medium, Large |
+| | `shadow` | None, Subtle, Soft, Elevated |
+| Spacing | `margin` | None, Small, Medium, Large (space above and below) |
+| | `density` | Compact, Comfortable, Spacious (padding inside cards and items) |
+| | `columnGap` | Tight, Standard, Loose (space between columns and cards) |
+| Animation | `animation` (Entrance) | None, Fade in, Slide up, Slide left, Slide right, Grow, Items one by one |
+| | `duration` (Speed) | Fast 350 ms, Normal 600 ms, Slow 900 ms |
+| | `delay` | None, Short 150 ms, Medium 300 ms, Long 600 ms |
+| | `easing` (Feel) | Standard, Smooth, Snappy, Gentle (Default: the theme's motion easing) |
+| | `trigger` (Starts) | When scrolled into view (default), As the page opens |
+| Hover | `hover` | Lift, Grow slightly, Highlight border, Deeper shadow, Tint |
+
+**Rules for stored values:**
+- Unknown options and values are dropped (`ComponentDesign.Parse`).
+- Speed, delay, feel and trigger are dropped when there is no entrance animation.
+
+**How the style options render:**
+- The panel styles the component's content (its `.umbfy-container`), not the full-width band. A card
+  therefore sits inside the page width while the Background still spans the window.
+- Corners and colours come from the theme's tokens, so a square-cornered theme keeps square cards.
+
+## 3. How it renders
+
+**Classes**
+- `BlockAppearanceMapper` adds `umbfy-cd--{option}-{value}` classes, plus `umbfy-cd--panel` when the
+  content is styled as a panel.
+- The classes set `--umbfy-cd-*` variables, `--umbfy-card-padding` (density) and `--umbfy-card-gap`
+  (column gap).
+
+**Motion runtime**
+- `umbfy-motion.js` is about 2.6 KB with no dependencies.
+- An animated block flags the request while rendering. Razor renders the page body before the layout,
+  so `UmbfyHeadAsync` then adds the script. Pages without animations never load it.
+- It is a small classic script in `<head>`:
+  1. It adds `umbfy-motion-on` to `<html>` before first paint, so animated components start in their
+     "before" state without flashing.
+  2. It reveals each component (`umbfy-in`) when it scrolls into view (IntersectionObserver), or right
+     away for "As the page opens".
+  3. "Items one by one" numbers the items (`--umbfy-i`); each waits 90 ms longer, up to 12 steps.
+
+**Performance**
+- Only `opacity` and `transform` animate.
+- The reveal never changes layout: heights are identical before and after, and layout shift measured
+  0.001 on a fully animated kit home page.
+- During motion the main area clips horizontal overflow (`overflow-x: clip`), so slide-ins never cause
+  sideways scrolling on phones.
+
+## 4. Never hidden, always accessible
+
+- **Without JavaScript** the marker class is never set, so nothing is hidden.
+- **Reduced motion** (`prefers-reduced-motion: reduce`):
+  - the runtime does nothing;
+  - CSS forces content visible with no transitions;
+  - lift and grow hover effects become static.
+- **Keyboard:**
+  - focusing a link inside a component that hasn't appeared yet reveals it immediately;
+  - hover effects also show on `:focus-within`.
+- **Printing** (and `beforeprint`) shows everything.
+- **No IntersectionObserver** (very old browsers): the runtime backs off and content simply shows.
+- Nothing autoplays or loops. Entrances run once.
+
+## 5. Kits
+
+- **SaaS:** the hero fades in as the page opens; the features and pricing plans appear one by one with
+  lift and border hovers; testimonials slide up; the call to action grows in.
+- **Agency:** staggered services with a lift hover, a slide-in story section, testimonials in a card
+  panel, and a slide-up call to action.
+
+Sites imported before 0.22.0 are unchanged until an editor makes a choice.

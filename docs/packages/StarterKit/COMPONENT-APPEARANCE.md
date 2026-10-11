@@ -2,6 +2,9 @@
 
 Reuses SK-01 `AppearanceResolver` and SK-02 theme presets. No second token engine.
 
+Panel styling, spacing, entrance animations and hover effects per component (0.22.0) are on the
+**Design & Motion** tab: see [COMPONENT-MOTION.md](./COMPONENT-MOTION.md).
+
 ## Precedence
 
 1. Design System defaults  

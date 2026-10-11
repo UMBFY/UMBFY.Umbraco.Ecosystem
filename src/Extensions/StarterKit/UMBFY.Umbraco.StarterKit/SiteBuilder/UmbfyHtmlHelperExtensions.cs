@@ -186,6 +186,12 @@ public static class UmbfyHtmlHelperExtensions
         sb.Append("<link rel=\"icon\" href=\"").Append(E(Favicon(seo.SiteName, site.Render.Theme.Tokens.Colors.ResolvedBrand.Primary))).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(ComponentsStylesheet).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(IconsStylesheet).Append("\" />\n");
+        // SK-08.4.6: only pages with an animated block load the motion runtime (the body renders first).
+        if (Design.UmbfyMotion.IsRequired(html.ViewContext.HttpContext))
+        {
+            sb.Append(Design.UmbfyMotion.ScriptTag()).Append('\n');
+        }
+
         return new HtmlString(sb.ToString());
     }
 
