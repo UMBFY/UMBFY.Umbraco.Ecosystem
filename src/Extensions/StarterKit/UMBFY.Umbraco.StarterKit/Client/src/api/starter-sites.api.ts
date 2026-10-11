@@ -41,6 +41,36 @@ export interface StarterSiteImportResponse {
   homeKey?: string | null;
   pagesCreated: number;
   mediaCreated: number;
+  editorGroup?: string | null;
+  warnings: string[];
+  error?: string | null;
+}
+
+/** A website that can be cloned (SK-08.5). */
+export interface ProvisionableSite {
+  homeKey: string;
+  name: string;
+  domains: string[];
+  settingsName?: string | null;
+  pages: number;
+}
+
+export interface SiteCloneRequest {
+  sourceHomeKey: string;
+  siteName: string;
+  hostnames: string[];
+  primaryDomain?: string;
+  stagingDomains: string[];
+  createEditorGroup: boolean;
+}
+
+export interface SiteCloneResponse {
+  success: boolean;
+  homeKey?: string | null;
+  settingsKey?: string | null;
+  pagesCopied: number;
+  settingsNodesCopied: number;
+  editorGroup?: string | null;
   warnings: string[];
   error?: string | null;
 }
@@ -84,7 +114,7 @@ export async function fetchStarterSitePreview(
 
 export async function createStarterSite(
   getConfig: StarterKitAuthConfigProvider,
-  request: { kitId: string; themeId: string; siteName: string; hostname?: string },
+  request: { kitId: string; themeId: string; siteName: string; hostname?: string; createEditorGroup?: boolean },
 ): Promise<StarterSiteImportResponse> {
   try {
     return await starterKitFetch<StarterSiteImportResponse>(getConfig, "starter-sites", {
@@ -124,3 +154,34 @@ export async function downloadSubmissionsCsv(getConfig: StarterKitAuthConfigProv
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export const fetchProvisionableSites = (getConfig: StarterKitAuthConfigProvider, signal?: AbortSignal) =>
+  starterKitFetch<ProvisionableSite[]>(getConfig, "starter-sites/sites", { signal });
+
+export async function cloneSite(getConfig: StarterKitAuthConfigProvider, request: SiteCloneRequest): Promise<SiteCloneResponse> {
+  try {
+    return await starterKitFetch<SiteCloneResponse>(getConfig, "starter-sites/sites/clone", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    return {
+      success: false,
+      pagesCopied: 0,
+      settingsNodesCopied: 0,
+      warnings: [],
+      error:
+        status === 403
+          ? "Only administrators can copy websites."
+          : (serverErrorMessage(error) ?? "The website could not be copied. Please try again."),
+    };
+  }
+}
+
+/** One value per line or comma: "a.com, b.com" → ["a.com", "b.com"]. */
+export const splitList = (value: string): string[] =>
+  value
+    .split(/[\s,;]+/)
+    .map((v) => v.trim())
+    .filter(Boolean);

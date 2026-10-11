@@ -16,7 +16,7 @@ several domains.
 - Newsletter, CRM tools and marketing pixels (SK-09, 0.16.0): [MARKETING.md](./MARKETING.md).
 - Semantic design tokens and Theme recipe schema 2 (SK-08.4.1, 0.17.0): [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md).
 - Next SK-08 phases build on this tree: 08.4 Advanced Design & Layout Engine ([ADVANCED-DESIGN-SYSTEM.md](./ADVANCED-DESIGN-SYSTEM.md)) ·
-  08.5 site provisioning (create or clone a site with settings, domains and an editor group).
+  08.5 site provisioning: clone a site with its settings, domains and an editor group ([SITE-PROVISIONING.md](./SITE-PROVISIONING.md), 0.24.0).
 
 ---
 
@@ -140,7 +140,8 @@ structure: loading content there could wait on a database lock held by the opera
 - An invalid primary domain is rejected with a clear message.
 - **Copying** a Home also copies its link, so both sites share one settings node (useful for language
   versions of one brand). To give the copy its own settings, duplicate the settings node and pick it on
-  the copy's Website tab. SK-08.5 adds "clone site", which does this for you.
+  the copy's Configuration tab. Or use **Starter Sites › Clone a website** (0.24.0), which copies the settings,
+  Navigation and Designs too and re-points every reference ([SITE-PROVISIONING.md](./SITE-PROVISIONING.md)).
 
 ## 7. Upgrading from 0.12
 

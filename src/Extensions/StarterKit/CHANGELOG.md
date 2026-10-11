@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.24.0
+
+SK-08.5 **Site provisioning**: launch client websites from an existing one, with their own domains and
+editors. See `docs/packages/StarterKit/SITE-PROVISIONING.md`.
+
+- **Clone a website** (Starter Sites dashboard, administrators):
+  - Copies a site's pages and its own settings, including Navigation (menus, headers, footers) and Designs (themes).
+  - Every reference in the copy is re-pointed to the copies: settings link, pickers, page links, links in blocks.
+  - Publishes what was published.
+  - Assigns domains, primary domain and staging domains.
+  - Images and Global Defaults stay shared; the original is not changed.
+- **Editor groups:** "{Site} Editors" can be created when creating or cloning a site.
+  - Content and Media only, starting at the site's Home (and its media folder for kits), with Umbraco's Editors permissions.
+  - Site configuration stays with administrators.
+- **API:** `GET sites` and `POST sites/clone`, both admin-only, plus `createEditorGroup` on create;
+  `ISiteProvisioningService` for code.
+- **Validation (real Umbraco 18 host):**
+  - Cloned CampCo: 19 nodes, 0 references back to the original, 86 re-pointed, 11/11 pages 200 on the new domain.
+  - A real user in the new editor group sees and publishes only that site; another site's page returns 403.
+  - Provisioning endpoints return 403 to editors; invalid or used domains are refused before anything is created.
+  - Existing sites are unchanged: 216/216 pages byte-identical.
+
 ## 0.23.0
 
 SK-08.4.7 **Production validation**, plus a clearer **Global Configuration** for editors and a per-page

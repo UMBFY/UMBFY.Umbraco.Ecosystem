@@ -14,8 +14,9 @@ import {
   type StarterSiteImportResponse,
   type StarterSiteSummary,
 } from "../api/starter-sites.api.js";
+import "./clone-site.element.js";
 
-type Tab = "create" | "submissions";
+type Tab = "create" | "clone" | "submissions";
 
 const DELIVERY_LABELS: Record<string, { label: string; color: "positive" | "warning" | "danger" | "default" }> = {
   sent: { label: "Emailed", color: "positive" },
@@ -38,6 +39,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
   @state() private _themeId = "";
   @state() private _siteName = "";
   @state() private _hostname = "";
+  @state() private _createEditorGroup = false;
   @state() private _previews: Record<string, string> = {};
   @state() private _busy = false;
   @state() private _result?: StarterSiteImportResponse;
@@ -117,6 +119,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
       themeId: this._themeId,
       siteName: this._siteName.trim(),
       hostname: this._hostname.trim() || undefined,
+      createEditorGroup: this._createEditorGroup,
     });
     this._busy = false;
   }
@@ -163,10 +166,15 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
         </div>
         <uui-tab-group>
           <uui-tab label="Create a website" ?active=${this._tab === "create"} @click=${() => this.#switchTab("create")}>Create a website</uui-tab>
+          <uui-tab label="Clone a website" ?active=${this._tab === "clone"} @click=${() => this.#switchTab("clone")}>Clone a website</uui-tab>
           <uui-tab label="Form submissions" ?active=${this._tab === "submissions"} @click=${() => this.#switchTab("submissions")}>Form submissions</uui-tab>
         </uui-tab-group>
       </uui-box>
-      ${this._tab === "create" ? this.#renderCreate() : this.#renderSubmissions()}
+      ${this._tab === "create"
+        ? this.#renderCreate()
+        : this._tab === "clone"
+          ? html`<umbfy-sk-clone-site .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-clone-site>`
+          : this.#renderSubmissions()}
     `;
   }
 
@@ -259,6 +267,11 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
               placeholder="www.example.com"
               @input=${(e: Event) => (this._hostname = (e.target as HTMLInputElement).value)}></uui-input>
           </uui-form-layout-item>
+          <uui-checkbox .checked=${this._createEditorGroup} label="Create an editor group for this website"
+            @change=${(e: Event) => (this._createEditorGroup = (e.target as HTMLInputElement).checked)}>
+            Create an editor group for this website (<em>${this._siteName.trim() || "…"} Editors</em>): they can edit and publish its
+            pages and images only. Its settings and design stay with administrators.
+          </uui-checkbox>
         </div>
       </uui-box>
 
@@ -292,6 +305,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
     return html`
       <div class="notice notice--success" role="status">
         <strong>Your website is ready.</strong> ${r.pagesCreated} pages and ${r.mediaCreated} images were created and published.
+        ${r.editorGroup ? html`The user group <strong>${r.editorGroup}</strong> was created; add users to it under Users.` : nothing}
         <div class="actions">
           <uui-button look="primary" label="Open in Content" @click=${() => this.#open(r.homeKey!)}>Open in Content</uui-button>
         </div>

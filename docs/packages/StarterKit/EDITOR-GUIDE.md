@@ -28,6 +28,11 @@ Email** so contact form messages reach you.
 Everything you add below Home becomes part of this website. To run a second website, create another
 **Home (Website)** at the root — it gets its own settings, so its own logo, menu, footer and theme.
 
+To start a new website from an existing one, use **Content › Starter Sites › Clone a website**
+(administrators). The copy gets its own pages, settings, menus and themes, its own domains and,
+optionally, a "{Site} Editors" group whose users can only edit that website. See
+[SITE-PROVISIONING.md](./SITE-PROVISIONING.md).
+
 ## 2. Add pages
 
 Click **+** next to Home (or any page) and choose **Page** — or **Article** for blog posts and news
