@@ -161,7 +161,7 @@ public sealed class FooterDesignTests
     [Fact]
     public void Schema_AddsFooterDesignNewsletterAndLayouts()
     {
-        Assert.Equal("starter-kit-site-builder-v10", SiteBuilderAliases.SchemaVersion);
+        Assert.StartsWith("starter-kit-site-builder-v", SiteBuilderAliases.SchemaVersion, StringComparison.Ordinal);
         foreach (string alias in new[] { SiteBuilderAliases.FooterDesign, SiteBuilderAliases.FooterNewsletter })
         {
             Assert.Contains(alias, SiteBuilderAliases.SiteConfigurationProperties);

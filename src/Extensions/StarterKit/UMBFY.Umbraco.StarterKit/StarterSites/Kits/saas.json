@@ -233,7 +233,11 @@
         "media": "$media:hero",
         "mediaAlt": "The {{siteName}} dashboard showing growth charts",
         "settings": {
-          "variant": "split-right"
+          "variant": "split-right",
+          "componentDesign": {
+            "animation": "fade",
+            "trigger": "load"
+          }
         }
       },
       {
@@ -320,7 +324,11 @@
             "textAlignment": "center",
             "containerWidth": "wide"
           },
-          "variant": "icon-top"
+          "variant": "icon-top",
+          "componentDesign": {
+            "animation": "stagger",
+            "hover": "lift"
+          }
         }
       },
       {
@@ -387,7 +395,10 @@
             "textAlignment": "center",
             "containerWidth": "wide"
           },
-          "variant": "grid"
+          "variant": "grid",
+          "componentDesign": {
+            "animation": "fade"
+          }
         }
       },
       {
@@ -424,7 +435,11 @@
             "kind": "semantic",
             "colorTokenId": "color.surface.secondary"
           },
-          "variant": "featured-card"
+          "variant": "featured-card",
+          "componentDesign": {
+            "animation": "slide-up",
+            "hover": "shadow"
+          }
         }
       },
       {
@@ -479,7 +494,11 @@
         ],
         "description": "Start free. Upgrade when you're ready. Cancel any time.",
         "settings": {
-          "variant": "three-plans"
+          "variant": "three-plans",
+          "componentDesign": {
+            "animation": "stagger",
+            "hover": "border"
+          }
         }
       },
       {
@@ -541,7 +560,10 @@
           "textToken": {
             "tokenId": "color.text.inverse"
           },
-          "variant": "centered"
+          "variant": "centered",
+          "componentDesign": {
+            "animation": "scale"
+          }
         }
       }
     ],

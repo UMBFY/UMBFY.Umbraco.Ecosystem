@@ -4,6 +4,8 @@ using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using Microsoft.AspNetCore.Http;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Design;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
@@ -69,11 +71,13 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     private readonly IUmbfyMediaResolver _media;
     private readonly IComponentVariantResolver _variants;
+    private readonly IHttpContextAccessor? _http;
 
-    public BlockAppearanceMapper(IUmbfyMediaResolver media, IComponentVariantResolver variants)
+    public BlockAppearanceMapper(IUmbfyMediaResolver media, IComponentVariantResolver variants, IHttpContextAccessor? http = null)
     {
         _media = media;
         _variants = variants;
+        _http = http;
     }
 
     public string ResolveVariant(IComponentDescriptor? component, string? stored)
@@ -145,6 +149,14 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
         string? anchor = SanitizeAnchor(PublishedValues.Text(settings, SiteBuilderAliases.AnchorId));
         bool hidden = PublishedValues.Bool(settings, SiteBuilderAliases.HideBlock);
+
+        // SK-08.4.6: styling and motion choices; an animated block asks the layout for the motion runtime.
+        ComponentDesign design = ComponentDesign.Parse(PublishedValues.JsonText(settings, SiteBuilderAliases.ComponentDesign));
+        classes.AddRange(design.CssClasses());
+        if (design.Animates && !hidden && _http?.HttpContext is { } http)
+        {
+            UmbfyMotion.Require(http);
+        }
 
         return new BlockAppearance(
             variant,

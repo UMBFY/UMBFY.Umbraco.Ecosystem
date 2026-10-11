@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
@@ -35,6 +36,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (StarterKitConstants.RelatedContentComponentId, ComponentSchemaAliases.RelatedContentSettingsKey),
         (StarterKitConstants.VideoEmbedComponentId, ComponentSchemaAliases.VideoEmbedSettingsKey),
         (StarterKitConstants.TabsComponentId, ComponentSchemaAliases.TabsSettingsKey),
+    ];
+
+    /// <summary>Settings elements that get Design &amp; Motion (SK-08.4.6): sections and marketing components.</summary>
+    internal static IReadOnlyList<Guid> ComponentDesignSettingsKeys { get; } =
+    [
+        .. ComponentSettings.Select(c => c.SettingsKey),
+        SiteBuilderAliases.SectionBlockSettingsKey,
+        SiteBuilderAliases.TwoColumnsSettingsKey,
+        SiteBuilderAliases.ThreeColumnsSettingsKey,
+        SiteBuilderAliases.ContactFormSettingsKey,
+        SiteBuilderAliases.NewsletterSettingsKey,
     ];
 
     private async Task EnsureSiteBuilderAsync(
@@ -290,6 +302,37 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         cancellationToken)
                     .ConfigureAwait(false);
             }
+        }
+
+        // SK-08.4.6: styling and motion for sections and marketing components (Component Designer). Spacers,
+        // single images and inner items don't get it: a panel or entrance animation means nothing there.
+        IDataType componentDesign = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ComponentDesignDataTypeKey,
+                "UMBFY - Component Design",
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.ComponentDesigner,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+        foreach (Guid settingsKey in ComponentDesignSettingsKeys)
+        {
+            if (_contentTypes.Get(settingsKey) is not { } settings)
+            {
+                continue;
+            }
+
+            await EnsureMissingPropertiesAsync(
+                    settings,
+                    [
+                        Prop(SiteBuilderAliases.ComponentDesign, "Design & Motion", componentDesign, "design", "Design & Motion", 0,
+                            "Panel style, borders, corners, shadow, spacing, an entrance animation and hover effects. Everything starts on Default, which follows the theme.") with { LabelOnTop = true },
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         foreach (Guid key in new[] { ComponentSchemaAliases.FeatureItemKey, ComponentSchemaAliases.ButtonElementKey })

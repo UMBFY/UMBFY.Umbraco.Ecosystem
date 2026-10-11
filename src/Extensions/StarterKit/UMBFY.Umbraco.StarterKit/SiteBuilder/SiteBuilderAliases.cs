@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v10";
+    public const string SchemaVersion = "starter-kit-site-builder-v11";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -97,6 +97,9 @@ public static class SiteBuilderAliases
     public const string UtilityMenu = "utilityMenu";
     public const string TransparentHeader = "transparentHeader";
     public const string HeaderDesign = "headerDesign";
+
+    /// <summary>Styling and motion of a section or marketing component (on its settings element).</summary>
+    public const string ComponentDesign = "componentDesign";
 
     // Footer (Site Settings › Footer, and Footer nodes)
     public const string FooterCtaHeading = "footerCtaHeading";
@@ -252,6 +255,7 @@ public static class SiteBuilderAliases
     public static readonly Guid MegaWidthDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001b");
     public static readonly Guid FooterDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001c");
     public static readonly Guid FooterNewsletterDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001d");
+    public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 

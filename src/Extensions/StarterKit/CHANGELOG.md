@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.22.0
+
+SK-08.4.6 **Component Design & Motion**: per-component styling, entrance animations and hover effects
+from safe presets, on top of the existing appearance fields. See `docs/packages/StarterKit/COMPONENT-MOTION.md`.
+
+- **Design & Motion tab** (new) on Section, Two/Three Columns and the 18 marketing components, edited with the **Component Designer**:
+  - **Style:** panel preset (card, outlined, elevated, tinted, dark), border, corners, shadow.
+  - **Spacing:** margin, density, column gap.
+  - **Animation:** fade, slide up, slide left, slide right, grow, items one by one; speed, delay, feel, trigger (scroll or page load).
+  - **Hover:** lift, grow, border highlight, deeper shadow, tint.
+  - Not added to spacers and single images. Values are validated; timing without an animation is dropped.
+- **Motion runtime** (`umbfy-motion.js`, ~2.6 KB):
+  - Loaded in `<head>` only on pages with an animated block.
+  - Uses IntersectionObserver and animates opacity and transform only, with no layout change.
+  - Content is never hidden without JavaScript, with reduced motion, when printing, or when a keyboard user focuses inside it.
+  - Horizontal slides never cause sideways scrolling.
+- **Kits:** SaaS and Agency home pages use a few tasteful animations, hovers and a card panel.
+- **Upgrade:**
+  - Automatic, schema site-builder v11.
+  - Existing components and sites are unchanged (no new classes, no script).
+  - Computed styles of 7 starter sites are identical to 0.21.0: 6,476 elements plus 77 in opened menus, 0 differences.
+
 ## 0.21.0
 
 SK-08.4.5 **Dynamic footer layouts**: visibly different footers from the same footer content, and a

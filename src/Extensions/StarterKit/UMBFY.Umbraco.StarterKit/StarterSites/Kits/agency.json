@@ -342,7 +342,11 @@
           }
         ],
         "settings": {
-          "variant": "bordered"
+          "variant": "bordered",
+          "componentDesign": {
+            "animation": "stagger",
+            "hover": "lift"
+          }
         }
       },
       {
@@ -360,7 +364,10 @@
           }
         ],
         "settings": {
-          "variant": "image-left"
+          "variant": "image-left",
+          "componentDesign": {
+            "animation": "slide-left"
+          }
         }
       },
       {
@@ -443,7 +450,11 @@
             "kind": "semantic",
             "colorTokenId": "color.surface.secondary"
           },
-          "variant": "grid"
+          "variant": "grid",
+          "componentDesign": {
+            "preset": "card",
+            "animation": "fade"
+          }
         }
       },
       {
@@ -477,6 +488,9 @@
           },
           "textToken": {
             "tokenId": "color.text.inverse"
+          },
+          "componentDesign": {
+            "animation": "slide-up"
           }
         }
       }

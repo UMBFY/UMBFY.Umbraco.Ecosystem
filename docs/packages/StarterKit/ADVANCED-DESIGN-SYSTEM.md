@@ -59,7 +59,7 @@ of them, and a component-specific rule can still win where a component needs its
 | Header styles (Classic, Floating, Centered, Split, Minimal, Overlay, Landing) and Header Design options, hide-on-scroll, phone menu layouts | 08.4.3 | ✅ 0.19.0 |
 | Menu Design (Compact, Spacious, Rounded, Bordered, Floating, Minimal + options) and structured mega menus (columns, full width, category headings, featured panel with lazy image) | 08.4.4 | ✅ 0.20.0 |
 | Footer layouts (Corporate, Agency, Minimal, Product, Campaign) and Footer Design options; newsletter signup only when a provider works | 08.4.5 | ✅ 0.21.0 |
-| Component style variants and reveal animations (`motion.reveal` is already reserved) | 08.4.6 | Planned |
+| Component Design & Motion: panel presets, border, corners, shadow, margin, density, column gap; entrance animations (fade, slides, grow, stagger) with speed, delay, feel and trigger; hover effects; a 2.6 KB runtime loaded only on animated pages | 08.4.6 | ✅ 0.22.0 |
 | Production validation (performance budgets, accessibility, visual regression) | 08.4.7 | Planned |
 
 Every schema 2 choice can be made in the Theme Designer (0.18.0). Exact values remain available through

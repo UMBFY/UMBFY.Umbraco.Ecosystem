@@ -1107,3 +1107,101 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-component--header, .umbfy-mobile-nav, .umbfy-skip-link, .umbfy-btn-group, .umbfy-footer__cta { display: none !important; }
   .umbfy-block { padding-block: 1rem; }
 }
+
+/* ---------------------------------------------------------------- component design & motion (SK-08.4.6)
+   Design & Motion choices on a section or marketing component add umbfy-cd--{option}-{value} classes.
+   Without them nothing here applies, so components look exactly as before.
+   Panel: the component's content (its .umbfy-container) becomes a card, outlined box or tinted panel;
+   the band (Background) stays full width. */
+.umbfy-cd--panel > .umbfy-container {
+  box-sizing: border-box; width: min(100% - 2 * var(--umbfy-container-gutter, 1rem), var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem))));
+  padding: var(--umbfy-cd-pad, clamp(1.5rem, 1rem + 3vw, 3.5rem)); background: var(--umbfy-cd-bg, transparent);
+  border: var(--umbfy-cd-border, 0 solid transparent); border-top: var(--umbfy-cd-border-top, var(--umbfy-cd-border, 0 solid transparent));
+  border-radius: var(--umbfy-cd-radius, 0); box-shadow: var(--umbfy-cd-shadow, none);
+}
+.umbfy-layout .umbfy-block.umbfy-cd--panel > .umbfy-container { width: auto; padding: var(--umbfy-cd-pad, clamp(1.25rem, 1rem + 2vw, 2.5rem)); }
+.umbfy-cd--preset-card { --umbfy-cd-bg: var(--umbfy-color-surface-primary, #fff); --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); --umbfy-cd-shadow: 0 6px 18px rgba(15,23,42,.08); }
+.umbfy-cd--preset-outlined { --umbfy-cd-border: 1px solid var(--umbfy-color-border-default, #cbd5e1); --umbfy-cd-radius: var(--umbfy-radius-medium, .5rem); }
+.umbfy-cd--preset-elevated { --umbfy-cd-bg: var(--umbfy-color-surface-primary, #fff); --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); --umbfy-cd-shadow: 0 18px 40px rgba(15,23,42,.14); }
+.umbfy-cd--preset-tinted { --umbfy-cd-bg: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 7%, var(--umbfy-color-surface-primary, #fff)); --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); }
+.umbfy-cd--preset-inverted { --umbfy-cd-bg: var(--umbfy-color-surface-inverse, #0f172a); --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); }
+.umbfy-cd--preset-inverted > .umbfy-container { color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-cd--preset-inverted > .umbfy-container :is(h1, h2, h3, h4, p, li, .umbfy-lead) { color: inherit; }
+.umbfy-cd--border-none { --umbfy-cd-border: 0 solid transparent; --umbfy-cd-border-top: 0 solid transparent; }
+.umbfy-cd--border-thin { --umbfy-cd-border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); }
+.umbfy-cd--border-strong { --umbfy-cd-border: 2px solid var(--umbfy-color-border-strong, #64748b); }
+.umbfy-cd--border-accent { --umbfy-cd-border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); --umbfy-cd-border-top: 4px solid var(--umbfy-color-primary, #2563eb); }
+.umbfy-cd--radius-none { --umbfy-cd-radius: 0; }
+.umbfy-cd--radius-small { --umbfy-cd-radius: var(--umbfy-radius-small, .375rem); }
+.umbfy-cd--radius-medium { --umbfy-cd-radius: var(--umbfy-radius-medium, .75rem); }
+.umbfy-cd--radius-large { --umbfy-cd-radius: var(--umbfy-radius-xl, 1.5rem); }
+.umbfy-cd--shadow-none { --umbfy-cd-shadow: none; }
+.umbfy-cd--shadow-subtle { --umbfy-cd-shadow: 0 1px 3px rgba(15,23,42,.1); }
+.umbfy-cd--shadow-soft { --umbfy-cd-shadow: 0 6px 18px rgba(15,23,42,.1); }
+.umbfy-cd--shadow-elevated { --umbfy-cd-shadow: 0 18px 40px rgba(15,23,42,.16); }
+/* Spacing: around the component, inside its cards, and between its columns. */
+.umbfy-cd--margin-none { margin-block: 0; }
+.umbfy-cd--margin-small { margin-block: var(--umbfy-space-6, 1.5rem); }
+.umbfy-cd--margin-medium { margin-block: var(--umbfy-space-12, 3rem); }
+.umbfy-cd--margin-large { margin-block: var(--umbfy-space-20, 5rem); }
+.umbfy-cd--density-compact { --umbfy-card-padding: var(--umbfy-space-4, 1rem); --umbfy-card-padding-large: var(--umbfy-space-6, 1.5rem); }
+.umbfy-cd--density-comfortable { --umbfy-card-padding: var(--umbfy-space-6, 1.5rem); --umbfy-card-padding-large: var(--umbfy-space-8, 2rem); }
+.umbfy-cd--density-spacious { --umbfy-card-padding: var(--umbfy-space-8, 2.25rem); --umbfy-card-padding-large: var(--umbfy-space-12, 3rem); }
+.umbfy-cd--gap-tight { --umbfy-card-gap: var(--umbfy-space-4, 1rem); }
+.umbfy-cd--gap-standard { --umbfy-card-gap: var(--umbfy-space-6, 1.5rem); }
+.umbfy-cd--gap-loose { --umbfy-card-gap: var(--umbfy-space-10, 2.5rem); }
+
+/* Hover effects on a component's cards and items (also on keyboard focus inside them). */
+[class*="umbfy-cd--hover-"] :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans) > * {
+  transition: transform var(--umbfy-motion-hover, 180ms) var(--umbfy-motion-easing, ease), box-shadow var(--umbfy-motion-hover, 180ms) var(--umbfy-motion-easing, ease),
+    background-color var(--umbfy-motion-hover, 180ms) var(--umbfy-motion-easing, ease), color var(--umbfy-motion-hover, 180ms) var(--umbfy-motion-easing, ease);
+}
+.umbfy-cd--hover-lift :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans) > :is(:hover, :focus-within) { transform: translateY(-4px); }
+.umbfy-cd--hover-scale :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans) > :is(:hover, :focus-within) { transform: scale(1.02); }
+.umbfy-cd--hover-border :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans) > :is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-color-primary, #2563eb); }
+.umbfy-cd--hover-shadow :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans) > :is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
+.umbfy-cd--hover-color :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans) > :is(:hover, :focus-within) {
+  background-color: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, transparent);
+}
+
+/* Entrance animations. umbfy-motion.js (loaded only on pages that use them) adds .umbfy-motion-on to
+   <html> before first paint and .umbfy-in when a component comes into view. Without JavaScript, with
+   reduced motion, or when printing, content is never hidden. Only opacity and transform animate. */
+.umbfy-cd--anim-fade { --umbfy-cd-from: none; }
+.umbfy-cd--anim-slide-up, .umbfy-cd--anim-stagger { --umbfy-cd-from: translateY(1.5rem); }
+.umbfy-cd--anim-slide-left { --umbfy-cd-from: translateX(2.5rem); }
+.umbfy-cd--anim-slide-right { --umbfy-cd-from: translateX(-2.5rem); }
+.umbfy-cd--anim-scale { --umbfy-cd-from: scale(.94); }
+.umbfy-cd--dur-fast { --umbfy-cd-dur: 350ms; }
+.umbfy-cd--dur-normal { --umbfy-cd-dur: 600ms; }
+.umbfy-cd--dur-slow { --umbfy-cd-dur: 900ms; }
+.umbfy-cd--delay-none { --umbfy-cd-delay: 0ms; }
+.umbfy-cd--delay-short { --umbfy-cd-delay: 150ms; }
+.umbfy-cd--delay-medium { --umbfy-cd-delay: 300ms; }
+.umbfy-cd--delay-long { --umbfy-cd-delay: 600ms; }
+.umbfy-cd--ease-standard { --umbfy-cd-ease: ease; }
+.umbfy-cd--ease-smooth { --umbfy-cd-ease: cubic-bezier(0.4, 0, 0.2, 1); }
+.umbfy-cd--ease-snappy { --umbfy-cd-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+.umbfy-cd--ease-gentle { --umbfy-cd-ease: cubic-bezier(0.25, 0.1, 0.25, 1); }
+.umbfy-cd--trigger-scroll, .umbfy-cd--trigger-load { --umbfy-cd-trigger: 1; }
+html.umbfy-motion-on .umbfy-main { overflow-x: clip; }
+html.umbfy-motion-on [class*="umbfy-cd--anim-"]:not(.umbfy-cd--anim-none, .umbfy-cd--anim-stagger),
+html.umbfy-motion-on .umbfy-cd--anim-stagger :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-faq__list) > * {
+  transition: opacity var(--umbfy-cd-dur, 600ms) var(--umbfy-cd-ease, var(--umbfy-motion-easing, ease)) var(--umbfy-cd-delay, 0ms),
+    transform var(--umbfy-cd-dur, 600ms) var(--umbfy-cd-ease, var(--umbfy-motion-easing, ease)) var(--umbfy-cd-delay, 0ms);
+}
+html.umbfy-motion-on .umbfy-cd--anim-stagger :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-faq__list) > * {
+  transition-delay: calc(var(--umbfy-cd-delay, 0ms) + var(--umbfy-i, 0) * 90ms);
+}
+html.umbfy-motion-on [class*="umbfy-cd--anim-"]:not(.umbfy-cd--anim-none, .umbfy-cd--anim-stagger, .umbfy-in),
+html.umbfy-motion-on .umbfy-cd--anim-stagger:not(.umbfy-in) :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-faq__list) > * {
+  opacity: 0; transform: var(--umbfy-cd-from, none);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.umbfy-motion-on [class*="umbfy-cd--anim-"], html.umbfy-motion-on [class*="umbfy-cd--anim-"] * { opacity: 1 !important; transform: none !important; transition: none !important; }
+  [class*="umbfy-cd--hover-"] * { transition: none !important; }
+  :is(.umbfy-cd--hover-lift, .umbfy-cd--hover-scale) :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans) > * { transform: none !important; }
+}
+@media print {
+  html.umbfy-motion-on [class*="umbfy-cd--anim-"], html.umbfy-motion-on [class*="umbfy-cd--anim-"] * { opacity: 1 !important; transform: none !important; transition: none !important; }
+}
