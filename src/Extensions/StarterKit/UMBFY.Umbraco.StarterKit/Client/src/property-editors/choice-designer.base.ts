@@ -55,10 +55,29 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
       </div>
       ${this.groups.map((group, i) => html`
         <details class="cd-group" ?open=${i === 0 || group.options.some((o) => this._value[o.option] != null)}>
-          <summary>${group.title}${group.help ? html` <span class="cd-help">${group.help}</span>` : nothing}</summary>
-          ${group.options.map((o) => (o.toggle ? this.#toggle(o) : this.#choice(o)))}
+          <summary>
+            <span class="cd-summary-text">
+              <span class="cd-summary-title">${group.title}</span>
+              <span class="cd-help">${this.#summary(group) || group.help || "All on Default"}</span>
+            </span>
+            ${this.#changed(group) ? html`<span class="cd-changed">${this.#changed(group)} changed</span>` : nothing}
+            <span class="cd-chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="cd-body">${group.options.map((o) => (o.toggle ? this.#toggle(o) : this.#choice(o)))}</div>
         </details>`)}
     `;
+  }
+
+  #changed(group: ChoiceGroup): number {
+    return group.options.filter((o) => this._value[o.option] != null).length;
+  }
+
+  /** The chosen values of a group in words, e.g. "Floating · Large corners", shown on its collapsed row. */
+  #summary(group: ChoiceGroup): string {
+    return group.options
+      .filter((o) => this._value[o.option] != null)
+      .map((o) => (o.toggle ? o.label : `${o.label}: ${this.catalog[o.option]?.find(([v]) => v === this._value[o.option])?.[1] ?? ""}`))
+      .join(" · ");
   }
 
   #choice({ option, label, help }: ChoiceOption): TemplateResult {
@@ -91,10 +110,20 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     :host { display: block; font-family: var(--uui-font-family), sans-serif; }
     .cd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
     .cd-help { display: block; color: var(--uui-color-text-alt); font-size: 12px; font-weight: 400; }
-    summary .cd-help { display: inline; }
     .cd-link { background: none; border: 0; padding: 0; color: var(--uui-color-interactive); text-decoration: underline; cursor: pointer; font: inherit; }
-    .cd-group { border: 1px solid var(--uui-color-border); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
-    summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+    .cd-group { border: 1px solid var(--uui-color-border); border-radius: 10px; margin-bottom: 8px; background: var(--uui-color-surface); }
+    .cd-group[open] { border-color: var(--uui-color-border-emphasis); }
+    summary { cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 14px; list-style: none; border-radius: 10px; }
+    summary::-webkit-details-marker { display: none; }
+    summary:hover { background: var(--uui-color-surface-alt); }
+    .cd-group[open] > summary { border-bottom: 1px solid var(--uui-color-border); border-radius: 10px 10px 0 0; }
+    .cd-summary-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+    .cd-summary-title { font-weight: 700; }
+    .cd-summary-text .cd-help { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cd-changed { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--uui-color-selected) 12%, transparent); color: var(--uui-color-selected); font-weight: 600; white-space: nowrap; }
+    .cd-chevron { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: 0 4px 4px; opacity: .7; flex: none; }
+    .cd-group[open] .cd-chevron { transform: rotate(-135deg); margin-bottom: -4px; }
+    .cd-body { padding: 2px 14px 6px; }
     .cd-field { display: grid; gap: 4px; margin: 10px 0; }
     .cd-label { font-weight: 600; }
     .cd-tiles { display: flex; flex-wrap: wrap; gap: 6px; }

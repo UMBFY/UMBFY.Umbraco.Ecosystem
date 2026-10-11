@@ -206,7 +206,7 @@
       "type": "footer",
       "name": "Minimal footer",
       "values": {
-        "footerVariant": "compact",
+        "footerVariant": "minimal",
         "showContact": false,
         "showSocialLinks": false,
         "legalLinks": [

@@ -1,4 +1,4 @@
-import { PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
+import { PE_FOOTER_DESIGNER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -80,6 +80,19 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
     meta: {
       label: "Menu Designer",
       icon: "icon-navigation",
+      group: "Common",
+      propertyEditorSchemaAlias: "Umbraco.Plain.Json",
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_FOOTER_DESIGNER,
+    name: "UMBFY Footer Designer",
+    elementName: "umbfy-sk-footer-designer",
+    element: () => import("./footer-designer.element.js"),
+    meta: {
+      label: "Footer Designer",
+      icon: "icon-layout",
       group: "Common",
       propertyEditorSchemaAlias: "Umbraco.Plain.Json",
     },

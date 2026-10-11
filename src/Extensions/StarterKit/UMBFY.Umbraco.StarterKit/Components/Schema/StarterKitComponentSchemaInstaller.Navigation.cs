@@ -14,7 +14,9 @@ internal sealed record NavigationDataTypes(
     IDataType ButtonGroup,
     IDataType ToggleOn,
     IDataType HeaderDesign,
-    IDataType MenuDesign);
+    IDataType MenuDesign,
+    IDataType FooterDesign,
+    IDataType FooterNewsletter);
 
 /// <summary>
 /// Navigation, headers and footers (SK-08.2): reusable Menu, Header and Footer nodes that live under a
@@ -107,6 +109,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // SK-08.4.5: footer appearance (Footer Designer) and an optional newsletter signup.
+        IDataType footerDesign = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.FooterDesignDataTypeKey,
+                "UMBFY - Footer Design",
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.FooterDesigner,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+        IDataType footerNewsletter = await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.FooterNewsletterDataTypeKey, "UMBFY - Footer Newsletter", SiteBuilderAliases.NewsletterBlockKey,
+                SchemaFolderCatalog.DtLinksButtonsKey, created, skipped, cancellationToken, maxBlocks: 1)
+            .ConfigureAwait(false);
+
         return new NavigationDataTypes(
             await SettingsNodePickerAsync(SiteBuilderAliases.MenuPickerDataTypeKey, "UMBFY - Menu Picker", SiteBuilderAliases.MenuDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
             await SettingsNodePickerAsync(SiteBuilderAliases.HeaderPickerDataTypeKey, "UMBFY - Header Picker", SiteBuilderAliases.HeaderDocumentTypeKey, created, skipped, cancellationToken).ConfigureAwait(false),
@@ -115,7 +135,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
             buttonGroup,
             toggleOn,
             headerDesign,
-            menuDesign);
+            menuDesign,
+            footerDesign,
+            footerNewsletter);
     }
 
     /// <summary>Header properties shared by Site Settings (default header) and Header nodes.</summary>
@@ -146,6 +168,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         Prop(SiteBuilderAliases.LegalLinks, "Legal Links", dts.NavigationLinks, group, groupName, offset + 7, "Small links next to the copyright, e.g. Privacy, Terms, Cookie settings (link to #cookie-settings)."),
         Prop(SiteBuilderAliases.ShowContact, "Show Contact Details", nav.ToggleOn, group, groupName, offset + 8, "Show the address, phone and email from the Contact tab."),
         Prop(SiteBuilderAliases.ShowSocialLinks, "Show Social Links", nav.ToggleOn, group, groupName, offset + 9),
+        Prop(SiteBuilderAliases.FooterNewsletter, "Newsletter Signup", nav.FooterNewsletter, group, groupName, offset + 10, "Optional signup in the footer (every style except Minimal, Campaign and Compact). It only appears when a newsletter list is set up in Website Settings › Marketing; otherwise it is left out."),
+        Prop(SiteBuilderAliases.FooterDesign, "Footer Design", nav.FooterDesign, group, groupName, offset + 11, "Fine-tune the chosen Footer Style: columns, spacing, width, background, dividers, shape, headings, call to action, social links and phone layout. Leave on Default to keep the style as designed.") with { LabelOnTop = true },
     ];
 
     private async Task EnsureNavigationNodeTypesAsync(

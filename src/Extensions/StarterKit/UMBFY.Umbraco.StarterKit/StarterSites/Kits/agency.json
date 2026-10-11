@@ -142,6 +142,8 @@
       },
       "notFoundPage": "$page:not-found",
       "contactEmail": "hello@example.com",
+      "publicEmail": "hello@example.com",
+      "phone": "+44 20 7946 0000",
       "metaDescription": "{{siteName}} is an independent studio that designs, builds and grows websites for ambitious brands.",
       "socialImage": "$media:hero",
       "headerButtons": [
@@ -202,6 +204,16 @@
         }
       ],
       "copyright": "© {year} {{siteName}}. All rights reserved.",
+      "footerVariant": "agency",
+      "footerCtaHeading": "Have a project in mind?",
+      "footerCtaText": "Tell us where you want to go. We reply within one working day.",
+      "footerCtaButtons": [
+        {
+          "label": "Start a project",
+          "style": "primary",
+          "page": "contact"
+        }
+      ],
       "cookiePolicyLink": {
         "label": "Cookie policy",
         "page": "privacy"
@@ -1549,7 +1561,7 @@
       "type": "footer",
       "name": "Minimal footer",
       "values": {
-        "footerVariant": "compact",
+        "footerVariant": "minimal",
         "showContact": false,
         "showSocialLinks": false,
         "legalLinks": [

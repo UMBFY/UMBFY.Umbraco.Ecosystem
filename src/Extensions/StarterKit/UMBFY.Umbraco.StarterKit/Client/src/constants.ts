@@ -45,5 +45,6 @@ export const PE_THEME_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigne
 export const PE_NEWSLETTER_TARGET = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
 export const PE_HEADER_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
 export const PE_MENU_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.MenuDesigner";
+export const PE_FOOTER_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.FooterDesigner";
 
-export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER] as const;
+export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER] as const;

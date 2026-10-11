@@ -26,7 +26,8 @@ public interface IStarterKitDataTypeInstaller
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken = default,
-        string? blockLabel = null);
+        string? blockLabel = null,
+        int maxBlocks = 50);
 
     Task<IDataType> EnsureBlockGridAsync(
         IReadOnlyList<(Guid ContentKey, Guid? SettingsKey)> blocks,
@@ -453,7 +454,8 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken = default,
-        string? blockLabel = null)
+        string? blockLabel = null,
+        int maxBlocks = 50)
     {
         cancellationToken.ThrowIfCancellationRequested();
         IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
@@ -489,7 +491,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                     ContentElementTypeKey = contentElementTypeKey,
                 },
             ],
-            ValidationLimit = new BlockListConfiguration.NumberRange { Min = 0, Max = 50 },
+            ValidationLimit = new BlockListConfiguration.NumberRange { Min = 0, Max = maxBlocks },
         };
 
         IDataType dataType = await CreateDataTypeAsync(

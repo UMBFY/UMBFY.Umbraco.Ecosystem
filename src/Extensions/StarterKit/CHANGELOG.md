@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.21.0
+
+SK-08.4.5 **Dynamic footer layouts**: visibly different footers from the same footer content, and a
+cleaner Theme Designer. See `docs/packages/StarterKit/FOOTER-STYLES.md`.
+
+- **Footer Styles:**
+  - New: **Corporate** (logo, columns, contact, social, legal bar), **Agency** (large call-to-action statement, prominent email and phone), **Minimal** (copyright and essential links), **Product** (columns with an optional newsletter signup) and **Campaign** (brand-coloured call to action, compact legal information).
+  - Simple, Multi-column, Centered and Compact are unchanged.
+- **Footer Design** (new property on Website Settings › Footer and on Footer nodes), edited with the new **Footer Designer**:
+  - Columns per row, column gap, width, vertical spacing.
+  - Background (dark, light, soft grey, brand colour), link contrast, divider, top edge, shape (rounded or floating card), column titles.
+  - Call-to-action appearance (band, card, brand band, big statement), social link style, phone stacking.
+  - Values are validated and can't carry CSS.
+- **Newsletter Signup in the footer:**
+  - Reuses the SK-09 Newsletter Signup block.
+  - It renders only when the website's (or the block's) newsletter list points to a working connection; otherwise it is left out (never a fake form).
+  - The subscribe endpoint accepts footer signups only from the page's own site settings.
+- **Theme Designer:**
+  - The sections are now an accordion, one open at a time.
+  - Collapsed rows summarise their current values, with Changed and 🔒 badges; the open section's header stays visible.
+  - Fields are grouped into titled cards, and choices without a picture are compact pills.
+  - The Header, Menu and Footer designers share the same accordion look and summaries.
+- **Picker:** schematic thumbnails for the new footer layouts.
+- **Kits:** Agency → Agency footer with a call to action and public contact details (example data); SaaS → Product footer; Consultant → Corporate footer; every kit's "Minimal footer" → the Minimal layout.
+- **Upgrade:**
+  - Automatic, schema site-builder v10. Footers without choices compute identically.
+  - Checked on 7 starter sites against 0.20.0: 6,476 elements plus 77 in opened menus, 0 differences. The four original styles with a call-to-action band are also identical.
+
 ## 0.20.0
 
 SK-08.4.4 **Mega menu and dropdown styles**: configurable menu presentation on the same menu

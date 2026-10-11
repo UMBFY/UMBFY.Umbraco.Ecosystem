@@ -67,6 +67,9 @@ options (0.19.0) are described in [HEADER-STYLES.md](./HEADER-STYLES.md); dropdo
 
 ## 4. Footer options
 
+Footer layouts (Corporate, Agency, Minimal, Product, Campaign) and the **Footer Design** options (0.21.0)
+are described in [FOOTER-STYLES.md](./FOOTER-STYLES.md).
+
 - **Call to Action**: heading, text and buttons in a band at the top of the footer.
 - **Legal Links** (privacy, terms, cookies): shown next to the copyright in the bottom row.
 - **Show Contact Details** and **Show Social Links**: switch off for a minimal footer.

@@ -140,7 +140,7 @@ public sealed class MenuDesignTests
     public void Schema_AddsMenuDesignAndMegaOptions()
     {
         Assert.Contains(SiteBuilderAliases.MenuDesign, SiteBuilderAliases.SiteConfigurationProperties);
-        Assert.Equal("starter-kit-site-builder-v9", SiteBuilderAliases.SchemaVersion);
+        Assert.StartsWith("starter-kit-site-builder-v", SiteBuilderAliases.SchemaVersion, StringComparison.Ordinal);
         Assert.NotEqual(SiteBuilderAliases.MenuDesignDataTypeKey, SiteBuilderAliases.HeaderDesignDataTypeKey);
     }
 

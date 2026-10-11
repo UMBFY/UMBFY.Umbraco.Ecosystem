@@ -5,6 +5,7 @@ using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Global;
 using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.Components.Site;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Rendering;
 
@@ -60,7 +61,9 @@ public sealed record FooterRenderModel(
     string CssClasses,
     FooterContact? Contact = null,
     FooterCta? Cta = null,
-    IReadOnlyList<Links.UmbfyLink>? LegalLinks = null);
+    IReadOnlyList<Links.UmbfyLink>? LegalLinks = null,
+    SiteBuilder.Footers.FooterDesign? Design = null,
+    string? NewsletterHtml = null);
 
 /// <summary>Public contact details shown as a footer column (Site Settings › Contact).</summary>
 public sealed record FooterContact(
@@ -218,15 +221,24 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     public string RenderFooter(FooterRenderModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
+        string variant = model.VariantId;
+        IReadOnlyList<string> designClasses = model.Design?.CssClasses() ?? [];
+        string ctaPlacement = model.Design?.Cta ?? FooterLayouts.DefaultCta(variant);
         StringBuilder sb = new();
         sb.Append("<footer class=\"")
-            .Append(E(model.CssClasses))
-            .Append("\" data-umbfy-component=\"footer\" data-umbfy-variant=\"")
-            .Append(E(model.VariantId))
+            .Append(E(model.CssClasses));
+        foreach (string c in designClasses)
+        {
+            sb.Append(' ').Append(E(c));
+        }
+
+        sb.Append("\" data-umbfy-component=\"footer\" data-umbfy-variant=\"")
+            .Append(E(variant))
             .Append("\" data-umbfy-theme=\"")
             .Append(E(model.ThemeScopeAttribute))
             .Append("\">");
-        if (model.Cta is { IsEmpty: false } cta)
+        FooterCta? cta = model.Cta is { IsEmpty: false } c0 && FooterLayouts.ShowsCta(variant) ? c0 : null;
+        if (cta is not null && ctaPlacement != "inline")
         {
             sb.Append("<section class=\"umbfy-footer__cta\"><div class=\"umbfy-container umbfy-footer__cta-inner\"><div>");
             if (!string.IsNullOrWhiteSpace(cta.Heading))
@@ -249,12 +261,64 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append("<div class=\"umbfy-footer__inner umbfy-container\">");
-        sb.Append(RenderBranding(model.Brand));
         bool hasContact = model.Contact is { IsEmpty: false };
-        if (model.LinkGroups.Count > 0 || hasContact)
+        bool inlineCta = cta is not null && ctaPlacement == "inline";
+        bool reach = hasContact && FooterLayouts.ShowsContactAction(variant) && (model.Contact!.Email is not null || model.Contact.Phone is not null);
+        if (inlineCta || reach)
+        {
+            // Agency: a large statement and a prominent way to get in touch.
+            sb.Append("<div class=\"umbfy-footer__lead\">");
+            if (inlineCta)
+            {
+                sb.Append("<div class=\"umbfy-footer__statement\">");
+                if (!string.IsNullOrWhiteSpace(cta!.Heading))
+                {
+                    sb.Append("<h2 class=\"umbfy-footer__statement-heading\">").Append(E(cta.Heading)).Append("</h2>");
+                }
+
+                if (!string.IsNullOrWhiteSpace(cta.Text))
+                {
+                    sb.Append("<p class=\"umbfy-footer__statement-text\">").Append(E(cta.Text)).Append("</p>");
+                }
+
+                if (cta.Buttons is { Buttons.Count: > 0 } buttons)
+                {
+                    sb.Append(RenderButtonGroup(new UmbfyButtonGroupRenderModel(buttons, ButtonGroupAppearance.HeroDefaults, "umbfy-footer__cta-actions")));
+                }
+
+                sb.Append("</div>");
+            }
+
+            if (reach)
+            {
+                sb.Append("<div class=\"umbfy-footer__reach\">");
+                if (model.Contact!.Email is { } email && IsEmail(email))
+                {
+                    sb.Append("<a class=\"umbfy-footer__reach-link umbfy-footer__reach-email\" href=\"mailto:").Append(E(email)).Append("\">").Append(E(email)).Append("</a>");
+                }
+
+                if (model.Contact.Phone is { } phone)
+                {
+                    sb.Append("<a class=\"umbfy-footer__reach-link\" href=\"tel:").Append(E(TelephoneHref(phone))).Append("\">").Append(E(phone)).Append("</a>");
+                }
+
+                sb.Append("</div>");
+            }
+
+            sb.Append("</div>");
+        }
+
+        if (FooterLayouts.ShowsBrand(variant))
+        {
+            sb.Append(RenderBranding(model.Brand));
+        }
+
+        IReadOnlyList<(string Title, IReadOnlyList<Links.UmbfyLink> Links)> groups = FooterLayouts.ShowsColumns(variant) ? model.LinkGroups : [];
+        bool contactColumn = hasContact && FooterLayouts.ShowsContactColumn(variant);
+        if (groups.Count > 0 || contactColumn)
         {
             sb.Append("<div class=\"umbfy-footer__groups\">");
-            foreach ((string title, var links) in model.LinkGroups)
+            foreach ((string title, var links) in groups)
             {
                 sb.Append("<nav class=\"umbfy-footer__group\" aria-label=\"").Append(E(title)).Append("\">");
                 sb.Append("<h2 class=\"umbfy-footer__group-title\">").Append(E(title)).Append("</h2><ul>");
@@ -268,7 +332,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 sb.Append("</ul></nav>");
             }
 
-            if (hasContact)
+            if (contactColumn)
             {
                 sb.Append(RenderFooterContact(model.Contact!));
             }
@@ -276,12 +340,34 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append("</div>");
         }
 
-        if (model.SocialLinks.Count > 0)
+        if (!string.IsNullOrEmpty(model.NewsletterHtml) && FooterLayouts.ShowsNewsletter(variant))
+        {
+            sb.Append("<div class=\"umbfy-footer__newsletter\">").Append(model.NewsletterHtml).Append("</div>");
+        }
+
+        if (model.SocialLinks.Count > 0 && FooterLayouts.ShowsSocial(variant))
         {
             sb.Append(RenderSocialLinks(model.SocialLinks));
         }
 
         IReadOnlyList<Links.UmbfyLink> legal = model.LegalLinks?.Where(l => l.CanRender).ToArray() ?? [];
+        string legalLabel = "Legal";
+        if (variant == FooterLayouts.Minimal)
+        {
+            // Essential links: the legal links, or else the first link column.
+            if (legal.Count == 0 && model.LinkGroups.Count > 0)
+            {
+                legal = model.LinkGroups[0].Links.Where(l => l.CanRender).ToArray();
+                legalLabel = string.IsNullOrWhiteSpace(model.LinkGroups[0].Title) ? "Footer" : model.LinkGroups[0].Title;
+            }
+
+            legal = legal.Take(FooterLayouts.MinimalLinks).ToArray();
+        }
+        else if (variant == FooterLayouts.Campaign)
+        {
+            legal = legal.Take(FooterLayouts.CampaignLegalLinks).ToArray();
+        }
+
         if (!string.IsNullOrWhiteSpace(model.Copyright) || legal.Count > 0)
         {
             sb.Append("<div class=\"umbfy-footer__bottom\">");
@@ -292,7 +378,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
             if (legal.Count > 0)
             {
-                sb.Append("<nav class=\"umbfy-footer__legal\" aria-label=\"Legal\"><ul>");
+                sb.Append("<nav class=\"umbfy-footer__legal\" aria-label=\"").Append(E(legalLabel)).Append("\"><ul>");
                 foreach (Links.UmbfyLink link in legal)
                 {
                     sb.Append("<li><a href=\"").Append(E(link.Href)).Append('"');

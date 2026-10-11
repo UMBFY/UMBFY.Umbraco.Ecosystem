@@ -123,6 +123,22 @@ The **Design** property of a Theme node shows the designer full width:
 | **Advanced** (Advanced mode): uploaded font, token overrides, copy and import a theme | |
 | **Locks** (administrators only) | |
 
+### Accordion layout (0.21.0)
+
+The left column is an accordion with one row per section (Start, Colours, Fonts, Text, Spacing,
+Borders & shapes, Layout, Motion, Advanced, Locks).
+
+- **One section open at a time** keeps the column short. The open section's header stays visible while
+  its fields scroll, and opening a section brings it into view.
+- **Collapsed rows summarise their values**, for example "Soft corners · Rounded buttons · Subtle
+  shadows" or "Lively". Colours shows the brand swatches. A **Changed** badge marks sections with
+  choices off their defaults, and 🔒 marks locked sections.
+- **Fields are grouped** into titled cards inside each section, e.g. Borders & shapes → Corners,
+  Buttons, Shadows, and (Advanced) Lines & menus.
+- Choices without a picture (speed, feel, hover…) are compact pills; Default says what it means inline.
+- The Header, Menu and Footer designers use the same accordion style, with a summary of each group's
+  chosen values on its collapsed row.
+
 ### Theme Designer 2.0 (0.18.0, SK-08.4.2)
 
 The designer exposes the [semantic tokens](./GLOBAL-STYLE-TOKENS.md). Every recipe choice has a panel:

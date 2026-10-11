@@ -28,6 +28,7 @@ public static class PropertyEditorCatalog
     public const string ThemeDesigner = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
     public const string HeaderDesigner = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
     public const string MenuDesigner = "Umbfy.StarterKit.PropertyEditorUi.MenuDesigner";
+    public const string FooterDesigner = "Umbfy.StarterKit.PropertyEditorUi.FooterDesigner";
 
     public const string NewsletterTarget = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
     public const string TrackingSettings = "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";

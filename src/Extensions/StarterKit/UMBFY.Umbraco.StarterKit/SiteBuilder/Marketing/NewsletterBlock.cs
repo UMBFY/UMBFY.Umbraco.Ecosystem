@@ -75,6 +75,9 @@ public static class NewsletterBlockFields
     public const string AlsoSubscribe = "newsletter";
     public const string ResultQuery = "umbfy-newsletter";
 
+    /// <summary>A signup in a footer (SK-08.4.5): the key of the Footer or Website Settings node holding the block.</summary>
+    public const string Source = "_source";
+
     /// <summary>Campaign fields (UTM) attached by umbfy-forms.js; anything else is ignored.</summary>
     public static readonly IReadOnlyList<string> AttributionFields =
         ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "fbclid", "msclkid", "landing_page", "referrer"];
@@ -126,7 +129,8 @@ public sealed record NewsletterRenderModel(
     string InstanceId,
     string? Result,
     bool IsPreview,
-    string? PreviewProblem);
+    string? PreviewProblem,
+    Guid? SourceKey = null);
 
 /// <summary>
 /// Maps <c>umbfyNewsletterSignup</c>. Unlike the contact form it carries no antiforgery token, so pages
@@ -218,6 +222,24 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
             problem);
 
         return new UmbfyBlockView(null, "Newsletter", variant, model, () => _markup.RenderNewsletter(model));
+    }
+
+    /// <summary>
+    /// Renders a Newsletter Signup kept on a footer (Footer node or Website Settings) for the current page.
+    /// Visitors only get it when the newsletter list works; editors see why not in preview.
+    /// </summary>
+    public string? RenderInFooter(IPublishedElement block, IPublishedElement? settings, Guid sourceKey, UmbfyRenderContext render)
+    {
+        if (Map(new UmbfyBlockContext(block, settings, block.Key, render, new Dictionary<string, string>())) is not { Model: NewsletterRenderModel model })
+        {
+            return null;
+        }
+
+        return _markup.RenderNewsletter(model with
+        {
+            SourceKey = sourceKey,
+            CssClasses = model.CssClasses + " umbfy-newsletter--footer",
+        });
     }
 
     internal static string NameFields(string? value) => value?.Trim().ToLowerInvariant() switch

@@ -1,8 +1,10 @@
 // Generated from the C# component registry by SiteBuilderTests.VariantCatalog_ClientFileIsInSyncWithRegistry.
 // Regenerate: UMBFY_UPDATE_GENERATED=1 dotnet test --filter VariantCatalog
 export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description: string }>> = {
+  "agency": { name: "Agency", description: "A large call-to-action statement, a prominent email and phone, service links and social links." },
   "background": { name: "Background Image", description: "Text over media background." },
   "bordered": { name: "Bordered", description: "" },
+  "campaign": { name: "Campaign", description: "Conversion-focused: a strong call to action and compact legal information." },
   "cards": { name: "Cards", description: "Card metrics." },
   "carousel": { name: "Carousel", description: "" },
   "centered": { name: "Centered", description: "" },
@@ -10,6 +12,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "compact": { name: "Compact", description: "" },
   "comparison": { name: "Comparison", description: "Comparison layout." },
   "contained": { name: "Contained", description: "" },
+  "corporate": { name: "Corporate", description: "Logo, link columns, contact details, social links and a legal bar." },
   "default": { name: "Default", description: "" },
   "dropdown": { name: "Dropdown", description: "Dropdown nested items." },
   "featured": { name: "Featured", description: "" },
@@ -39,6 +42,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "one": { name: "One column", description: "Single column." },
   "overlapping": { name: "Overlapping Media", description: "Offset media." },
   "overlay": { name: "Overlay", description: "Transparent over the opening Hero, solid after scrolling." },
+  "product": { name: "Product", description: "Link columns for products, documentation and support, with an optional newsletter signup." },
   "responsive": { name: "Responsive", description: "Responsive frame." },
   "seventy-thirty": { name: "70/30", description: "Wide then narrow." },
   "simple": { name: "Simple", description: "Single-row footer." },
