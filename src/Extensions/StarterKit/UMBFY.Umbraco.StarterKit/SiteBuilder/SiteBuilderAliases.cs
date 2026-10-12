@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v16";
+    public const string SchemaVersion = "starter-kit-site-builder-v17";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -137,6 +137,15 @@ public static class SiteBuilderAliases
 
     // Page layout overrides (Page / Article; inherited by sub pages)
     public const string PageHeader = "pageHeader";
+
+    /// <summary>
+    /// The website's header: a Header node (Navigation) used on every page instead of the header fields on the
+    /// settings themselves (SK-08.8). A page's own Header still wins.
+    /// </summary>
+    public const string WebsiteHeader = "websiteHeader";
+
+    /// <summary>The website's footer: a Footer node used on every page (SK-08.8). A page's own Footer still wins.</summary>
+    public const string WebsiteFooter = "websiteFooter";
     public const string PageFooter = "pageFooter";
 
     /// <summary>Width and chrome of one page (Layout tab; Home has it too). Not inherited.</summary>
@@ -279,8 +288,8 @@ public static class SiteBuilderAliases
         SiteName, Logo, LogoAlt, LogoInverse, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
-        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayout,
-        FooterVariant, FooterColumns, SocialLinks, Copyright,
+        WebsiteHeader, HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayout,
+        WebsiteFooter, FooterVariant, FooterColumns, SocialLinks, Copyright,
         FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks, FooterDesign, FooterNewsletter, Footers.FooterBuilderAliases.FooterLayout,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
         NewsletterTarget, MetaPixelId, LinkedInPartnerId, TikTokPixelId, GoogleAdsId, ClarityProjectId, HotjarSiteId,

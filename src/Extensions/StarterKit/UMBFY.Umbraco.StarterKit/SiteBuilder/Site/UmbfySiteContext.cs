@@ -168,8 +168,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl);
 
         BrandIdentity brand = BuildBrand(values, root, siteName);
-        UmbfySettingsChain headerSource = LayoutSource(page, root, SiteBuilderAliases.PageHeader, SiteBuilderAliases.HeaderDocumentType) ?? values;
-        UmbfySettingsChain footerSource = LayoutSource(page, root, SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType) ?? values;
+        UmbfySettingsChain headerSource = LayoutSource(page, root, SiteBuilderAliases.PageHeader, SiteBuilderAliases.HeaderDocumentType)
+            ?? WebsiteSource(values, root, SiteBuilderAliases.WebsiteHeader, SiteBuilderAliases.HeaderDocumentType)
+            ?? values;
+        UmbfySettingsChain footerSource = LayoutSource(page, root, SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType)
+            ?? WebsiteSource(values, root, SiteBuilderAliases.WebsiteFooter, SiteBuilderAliases.FooterDocumentType)
+            ?? values;
         HeaderRenderModel header = BuildHeader(headerSource, values, settings, page, root, brand, theme, currentUrl, rtl);
         FooterRenderModel footer = BuildFooter(footerSource, values, brand, siteName, theme, settings.Contact, render);
         PageLayout layout = PageLayout.For(page);
@@ -346,6 +350,24 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     /// The Header or Footer chosen on the page or its nearest ancestor (Layout tab), or null for the
     /// site's own header/footer. Only nodes of the expected type count.
     /// </summary>
+    /// <summary>
+    /// The Header or Footer node the website uses on every page (Website Header / Website Footer on its settings,
+    /// else on Global Defaults), or null when the website uses its own header/footer fields (SK-08.8).
+    /// </summary>
+    internal static UmbfySettingsChain? WebsiteSource(UmbfySettingsChain site, IPublishedContent root, string alias, string documentType)
+    {
+        try
+        {
+            return site.Content(alias) is { } chosen && string.Equals(chosen.ContentType.Alias, documentType, StringComparison.Ordinal)
+                ? UmbfySettingsChain.Single(root, chosen)
+                : null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
     internal static UmbfySettingsChain? LayoutSource(IPublishedContent page, IPublishedContent root, string alias, string documentType)
     {
         try
