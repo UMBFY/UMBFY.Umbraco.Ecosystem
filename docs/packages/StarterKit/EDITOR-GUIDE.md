@@ -111,7 +111,7 @@ Global Configuration
 
 | Tab | Fields |
 | --- | --- |
-| Company | Site Name, Logo, Logo Description, Email, Phone, Address, Opening Hours, Social Profiles: shown in the header and footer and to search engines |
+| Company | Site Name, Logo, Logo Description, Logo for Dark Backgrounds, Email, Phone, Address, Opening Hours, Social Profiles: shown in the header and footer and to search engines |
 | Website | Show Breadcrumbs, Page Not Found, Form Notification Email |
 | Design | Theme (from Designs); Fallback Style, only used while no Theme is chosen |
 | Header & Menu | Header Style, Sticky Header, Transparent Over Hero, Menu, Simple Menu Links, Header Buttons (e.g. "Contact us"), Show Top Bar and Top Bar Menu, Header Design, Menu Design |

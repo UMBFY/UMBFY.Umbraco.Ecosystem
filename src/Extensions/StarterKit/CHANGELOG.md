@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.27.0
+
+**Core close-out**: the remaining audit items (SITE-3, UI-3, TEST-3) and the last stale "deferred" docs.
+
+- **Footer logo colours (SITE-3):**
+  - New **Company › Logo for Dark Backgrounds** (`logoInverse`, optional): dark and brand-coloured footers show it
+    instead of turning the logo white, so the brand mark keeps its colour.
+  - New **Footer Design › Logo on dark backgrounds**: Automatic (the logo for dark backgrounds if there is one,
+    otherwise white, as before), Its own colours, or White.
+  - Every kit ships a light version of its logo. Existing websites have none, so their footers are unchanged.
+  - Schema `starter-kit-site-builder-v14`: the upgrade adds the field and nothing else.
+- **Navigation catalogue entry (UI-3):** the mega menu shipped in 0.14/0.20, but the component catalogue still called the
+  variant "Contract for future mega-menu content" and pointed at an element type that was never installed
+  (`umbfyNavigationSettings`). It now points at the Menu type (`umbfyMenu`) and describes the shipped mega menu.
+- **Docs:** COMPONENT-FRAMEWORK, BLOCK-GRID-INTEGRATION and TEXT-SECTION no longer list shipped work (marketing
+  catalogue, mega menu, analytics, layout blocks) as deferred; NAVIGATION and FOUNDATION-COMPONENTS show the
+  real aliases.
+- **Audit screenshots (TEST-3):**
+  - `scripts/sk-audit-screenshots.mjs` maps hostnames with Chromium `--host-resolver-rules`: no `/etc/hosts`
+    entry and no `Host` header.
+  - It imports each kit through the dashboard's own controls, so no Management API token is needed.
+  - It captures each new website's home, its menu pages and the phone home. It fails on a failed import, a
+    non-200 page or two identical homes.
+  - Credentials come from `UMBFY_BO_USER` / `UMBFY_BO_PASSWORD` (the password is no longer in the script).
+
 ## 0.26.0
 
 **Audit close-out**: the P0/P1 items of the 2026-10-11 tip audit (`docs/packages/StarterKit/AUDIT-TASKS-2026-10-11.md`).

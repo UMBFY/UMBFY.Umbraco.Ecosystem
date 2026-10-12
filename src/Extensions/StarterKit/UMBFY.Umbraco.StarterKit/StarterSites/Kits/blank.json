@@ -18,6 +18,11 @@
       "ref": "logo",
       "template": "logo.svg",
       "name": "Logo"
+    },
+    {
+      "ref": "logo-inverse",
+      "template": "logo-inverse.svg",
+      "name": "Logo (dark backgrounds)"
     }
   ],
   "home": {
@@ -25,6 +30,7 @@
     "name": "Home",
     "values": {
       "logo": "$media:logo",
+      "logoInverse": "$media:logo-inverse",
       "showBreadcrumbs": true,
       "stickyHeader": true,
       "notFoundPage": "$page:not-found",

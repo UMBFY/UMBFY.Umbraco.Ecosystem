@@ -43,7 +43,7 @@ Content
 
 | Tab | Fields |
 | --- | --- |
-| **Company** | Site Name, Logo, Logo Description, Email, Phone, Address, Opening Hours, Social Profiles |
+| **Company** | Site Name, Logo, Logo Description, Logo for Dark Backgrounds, Email, Phone, Address, Opening Hours, Social Profiles |
 | **Website** | Show Breadcrumbs, Page Not Found, Form Notification Email |
 | **Design** | Theme (from Designs), Fallback Style (only used while no Theme is chosen) |
 | **Header & Menu** | Default header: style, menu, buttons, top bar, Header Design, Menu Design |

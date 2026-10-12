@@ -19,6 +19,7 @@ describe("footer design", () => {
       cta: ["band", "card", "brand", "inline"],
       social: ["outline", "filled", "text"],
       stacking: ["stack", "two", "center"],
+      logo: ["original", "white"],
     });
   });
 

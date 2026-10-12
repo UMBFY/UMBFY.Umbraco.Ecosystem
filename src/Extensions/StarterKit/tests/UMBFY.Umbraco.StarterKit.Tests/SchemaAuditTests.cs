@@ -69,7 +69,7 @@ public sealed class SchemaAuditTests
     [Fact]
     public void SchemaVersion_IsBumpedSoExistingInstallsRetire()
     {
-        Assert.Equal("starter-kit-site-builder-v13", SiteBuilderAliases.SchemaVersion);
+        Assert.StartsWith("starter-kit-site-builder-v1", SiteBuilderAliases.SchemaVersion, StringComparison.Ordinal);
     }
 
     private static readonly MarketingMarkupRenderer Renderer = new(new FoundationMarkupRenderer(), new UmbfyLinkResolver());

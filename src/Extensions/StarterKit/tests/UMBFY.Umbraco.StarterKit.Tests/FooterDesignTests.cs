@@ -133,6 +133,32 @@ public sealed class FooterDesignTests
     }
 
     [Fact]
+    public void DarkFooters_ShowTheLogoForDarkBackgrounds_UnlessTheLogoChoiceSaysOtherwise()
+    {
+        BrandIdentity brand = new("/media/logo.svg", "/media/logo-inverse.svg", "Acme", "Acme", "/");
+        string Render(FooterDesign? design) => Markup.RenderFooter(Footer("corporate", design) with { Brand = brand });
+        const string inverse = "<img class=\"umbfy-brand__logo umbfy-brand__logo--alt\" src=\"/media/logo-inverse.svg\"";
+        const string original = "<img class=\"umbfy-brand__logo\" src=\"/media/logo.svg\"";
+
+        // Automatic: dark and brand footers use the dark-background logo; light ones keep the main logo.
+        Assert.Contains(inverse, Render(null), StringComparison.Ordinal);
+        Assert.Contains(inverse, Render(new FooterDesign { Background = "brand" }), StringComparison.Ordinal);
+        Assert.Contains(original, Render(new FooterDesign { Background = "light" }), StringComparison.Ordinal);
+        Assert.Contains(original, Render(new FooterDesign { Background = "subtle" }), StringComparison.Ordinal);
+
+        // An explicit choice keeps the main logo and only changes how it is coloured.
+        string white = Render(new FooterDesign { Logo = "white" });
+        Assert.Contains(original, white, StringComparison.Ordinal);
+        Assert.Contains("umbfy-footer--logo-white", white, StringComparison.Ordinal);
+        Assert.Contains("umbfy-footer--logo-original", Render(new FooterDesign { Logo = "original" }), StringComparison.Ordinal);
+
+        // Without a dark-background logo nothing changes (the CSS turns the main logo white, as before).
+        Assert.Contains(original, Markup.RenderFooter(Footer("corporate") with { Brand = brand with { AlternateLogoUrl = null } }), StringComparison.Ordinal);
+        Assert.Equal(new FooterDesign { Logo = "white" }, FooterDesign.Parse("""{"logo":"white"}"""));
+        Assert.True(FooterDesign.Parse("""{"logo":"pink"}""").IsEmpty);
+    }
+
+    [Fact]
     public void Newsletter_IsOnlyShownWhereTheLayoutHasRoom()
     {
         const string form = "<section class=\"umbfy-newsletter\">signup</section>";

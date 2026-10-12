@@ -561,6 +561,10 @@ html.umbfy-nav-open { overflow: hidden; }
 /* Logos are designed for light backgrounds: show a monochrome version on the dark footer.
    Opt out with .umbfy-component--footer .umbfy-brand__logo { filter: none; } */
 .umbfy-component--footer .umbfy-brand__logo { filter: var(--umbfy-footer-logo-filter, brightness(0) invert(1)); }
+/* Logo for Dark Backgrounds (Site Settings › Company) is already light: shown as it is. Footer Design › Logo overrides. */
+.umbfy-component--footer .umbfy-brand__logo--alt,
+.umbfy-component--footer.umbfy-footer--logo-original .umbfy-brand__logo { filter: none; }
+.umbfy-component--footer.umbfy-footer--logo-white .umbfy-brand__logo { filter: brightness(0) invert(1); }
 .umbfy-component--footer a:not(.umbfy-btn) { color: inherit !important; opacity: var(--umbfy-footer-link-opacity, .85); text-decoration: none; }
 .umbfy-component--footer a:not(.umbfy-btn):hover { opacity: 1; text-decoration: underline; }
 .umbfy-footer__inner { display: grid; gap: var(--umbfy-space-8, 2rem); }

@@ -55,6 +55,12 @@ public sealed record FooterDesign
     /// <summary>Columns on phones: <c>stack</c> (one per row), <c>two</c> (two per row) or <c>center</c> (stacked and centred).</summary>
     public string? Stacking { get; init; }
 
+    /// <summary>
+    /// Logo on a dark or brand background: <c>original</c> (its own colours) or <c>white</c>. Unset: the site's
+    /// Logo for Dark Backgrounds when there is one, otherwise the logo turned white.
+    /// </summary>
+    public string? Logo { get; init; }
+
     internal static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         [nameof(Columns)] = ["2", "3", "4", "5"],
@@ -70,6 +76,7 @@ public sealed record FooterDesign
         [nameof(Cta)] = ["band", "card", "brand", "inline"],
         [nameof(Social)] = ["outline", "filled", "text"],
         [nameof(Stacking)] = ["stack", "two", "center"],
+        [nameof(Logo)] = ["original", "white"],
     };
 
     /// <summary>Class prefix per option (<c>umbfy-footer--{prefix}-{value}</c>).</summary>
@@ -88,6 +95,7 @@ public sealed record FooterDesign
         [nameof(Cta)] = "cta",
         [nameof(Social)] = "social",
         [nameof(Stacking)] = "stack",
+        [nameof(Logo)] = "logo",
     };
 
     [JsonIgnore]
@@ -108,6 +116,7 @@ public sealed record FooterDesign
         Cta = One(Cta, nameof(Cta)),
         Social = One(Social, nameof(Social)),
         Stacking = One(Stacking, nameof(Stacking)),
+        Logo = One(Logo, nameof(Logo)),
     };
 
     /// <summary>Parses a stored value; invalid input gives an empty design.</summary>
@@ -142,7 +151,7 @@ public sealed record FooterDesign
                 Columns = V(nameof(Columns)), ColumnGap = V(nameof(ColumnGap)), Width = V(nameof(Width)), Spacing = V(nameof(Spacing)),
                 Background = V(nameof(Background)), Text = V(nameof(Text)), Divider = V(nameof(Divider)), Border = V(nameof(Border)),
                 Shape = V(nameof(Shape)), Headings = V(nameof(Headings)), Cta = V(nameof(Cta)), Social = V(nameof(Social)),
-                Stacking = V(nameof(Stacking)),
+                Stacking = V(nameof(Stacking)), Logo = V(nameof(Logo)),
             }.Normalize();
         }
         catch (JsonException)
@@ -162,7 +171,7 @@ public sealed record FooterDesign
                      (nameof(Columns), Columns), (nameof(ColumnGap), ColumnGap), (nameof(Width), Width), (nameof(Spacing), Spacing),
                      (nameof(Background), Background), (nameof(Text), Text), (nameof(Divider), Divider), (nameof(Border), Border),
                      (nameof(Shape), Shape), (nameof(Headings), Headings), (nameof(Cta), Cta), (nameof(Social), Social),
-                     (nameof(Stacking), Stacking),
+                     (nameof(Stacking), Stacking), (nameof(Logo), Logo),
                  })
         {
             if (value is not null)

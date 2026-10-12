@@ -21,6 +21,11 @@
       "name": "Logo"
     },
     {
+      "ref": "logo-inverse",
+      "template": "logo-inverse.svg",
+      "name": "Logo (dark backgrounds)"
+    },
+    {
       "ref": "hero",
       "template": "hero-product.svg",
       "name": "Product dashboard"
@@ -120,6 +125,7 @@
     "name": "Home",
     "values": {
       "logo": "$media:logo",
+      "logoInverse": "$media:logo-inverse",
       "menu": "$settings:main-menu",
       "showBreadcrumbs": false,
       "stickyHeader": true,
