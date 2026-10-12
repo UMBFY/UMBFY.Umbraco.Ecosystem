@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services.OperationStatus;
@@ -47,26 +48,21 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     private const string ShowContactDescription = "Show the address, phone and email from Settings › Company.";
 
-    private const string MenuPickerDescription =
-        "A Menu from Global Configuration › Navigation (with dropdowns and mega menus). Leave empty for an automatic menu from your pages.";
+    private const string MenuPickerDescription = HeaderFooterTexts.MenuPicker;
 
     private const string FooterNewsletterDescription =
         "Optional signup in the footer (every style except Minimal, Campaign and Compact). It only appears when a " +
         "newsletter list is set up in Settings › Marketing; otherwise it is left out.";
 
     private const string PageHeaderDescription =
-        "Use another Header (from Navigation) on this page and the pages below it, e.g. a landing header. Leave empty for the site's header.";
+        "Use another Header (from Navigation) on this page and the pages below it, e.g. a landing header. Leave empty for the website's header.";
 
-    private const string WebsiteHeaderDescription =
-        "Optional. Use a Header you built under Navigation as this website's header on every page. When one is chosen, " +
-        "the header fields below are not used. A page can still choose its own Header (Layout tab).";
+    private const string WebsiteHeaderDescription = HeaderFooterTexts.WebsiteHeader;
 
-    private const string WebsiteFooterDescription =
-        "Optional. Use a Footer you built under Navigation as this website's footer on every page. When one is chosen, " +
-        "the footer fields below are not used. A page can still choose its own Footer (Layout tab).";
+    private const string WebsiteFooterDescription = HeaderFooterTexts.WebsiteFooter;
 
     private const string PageFooterDescription =
-        "Use another Footer (from Navigation) on this page and the pages below it. Leave empty for the site's footer.";
+        "Use another Footer (from Navigation) on this page and the pages below it. Leave empty for the website's footer.";
 
     private const string PageLayoutDescription =
         "Width of this page's sections. Narrow suits reading; Full width runs sections edge to edge; Landing page is " +

@@ -115,6 +115,9 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             return StarterSiteImportResult.Failed($"Unknown starter site '{request.KitId}'.");
         }
 
+        // SK-08.10: the kit's header and footer become the website's own Header and Footer nodes.
+        kit = KitHeaderFooter.Normalize(kit);
+
         BlueprintValidationResult validation = BlueprintParser.Validate(kit, t => _catalog.Template(t) is not null);
         if (!validation.IsValid)
         {

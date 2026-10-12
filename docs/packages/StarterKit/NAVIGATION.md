@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Component id | `umbfy.component.navigation` |
-| Content / settings | `umbfyMenu` (Menu node in the Navigation folder, or Site Settings › Header & Menu) |
+| Content / settings | `umbfyMenu` (Menu node in the Navigation folder, picked on a Header) |
 | Purpose | Reusable nav model + renderer for Header, Footer groups, and mobile drawer |
 
 ## Model

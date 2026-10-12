@@ -47,7 +47,7 @@ in the order they appear in the tree (drag to reorder).
 | --- | --- |
 | Hide a page from the menu but keep it online | Page → **Navigation** tab → **Hide From Menu** |
 | Use a shorter name in the menu | Page → **Navigation** → **Menu Title** |
-| Control the menu yourself | Global Configuration → your site → **Header & Menu** → **Menu** (leave empty for automatic) |
+| Control the menu yourself | Global Configuration → your site → **Navigation** → **Website header** → **Menu** (leave empty for automatic) |
 | Improve how the page looks in Google / social media | Page → **SEO** tab (title, description, sharing image) |
 
 ## 3. Build a page from blocks
@@ -114,8 +114,8 @@ Global Configuration
 | Company | Site Name, Logo, Logo Description, Logo for Dark Backgrounds, Email, Phone, Address, Opening Hours, Social Profiles: shown in the header and footer and to search engines |
 | Website | Show Breadcrumbs, Page Not Found, Form Notification Email |
 | Design | Theme (from Designs); Fallback Style, only used while no Theme is chosen |
-| Header & Menu | Header Style, Sticky Header, Transparent Over Hero, Menu, Simple Menu Links, Header Buttons (e.g. "Contact us"), Show Top Bar and Top Bar Menu, Header Design, Menu Design |
-| Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Copyright (`{year}` = current year), Newsletter Signup, Footer Design, Custom Footer Layout |
+| Header & Menu | **Website Header**: which Header (from Navigation) the website uses. The header itself is edited on that node: Header Style, Sticky Header, Transparent Over Hero, Menu, Header Buttons, Top Bar, Header Design, Custom Header Layout |
+| Footer | **Website Footer**: which Footer the website uses. The footer is edited on that node: Footer Style, Call to Action, Link Columns, Legal Links, Contact and Social Links, Copyright (`{year}` = current year), Newsletter Signup, Footer Design, Custom Footer Layout |
 | Domains | Primary Domain, Redirect Other Domains, Test & Staging Domains (see below) |
 | Marketing | Newsletter list and marketing pixels (§ 9) |
 | Privacy & Analytics | Analytics tool, cookie banner (§ 9) |
@@ -163,16 +163,17 @@ By default the menu shows your pages automatically (the pages below Home, two le
      The links after it, up to the next heading, appear under it.
    - On the entry's **Mega Menu** tab, choose the number of **Columns**, **Full width**, and a featured panel
      (**Featured Title**, **Text**, **Image** and a **Link** for its button). The image only loads when the menu opens.
-4. In your site's settings › **Header & Menu**, pick the menu under **Menu** and publish.
+4. Open your site's **Navigation › Website header**, pick the menu under **Menu** and publish.
 
 A menu you build yourself does not add new pages automatically: add them to the menu when you create them.
 
 ### The look of dropdowns and mega menus
 
-Under your site's settings › **Header & Menu** › **Menu Design**, pick a **Style**: *Compact*, *Spacious*,
+Open the **Menu** (Navigation) and its **Design** tab › **Menu Design**, and pick a **Style**: *Compact*, *Spacious*,
 *Rounded*, *Bordered*, *Floating* or *Minimal*. Then fine-tune the width, padding, background, border,
 corners, shadow, hover and opening animation. Every choice starts on *Default*, which follows your theme.
-A **Menu** can have its own Menu Design (its **Design** tab), which replaces the website's.
+Using the automatic menu? Create a Menu without entries (it still lists your pages), give it a design and pick it
+on the header.
 
 ### Make a section stand out, or animate it
 
@@ -208,13 +209,13 @@ columns stack on phones. Every choice starts on *Default*.
 To add a newsletter signup, open **Newsletter Signup** on the Footer tab and add one. It only appears on
 the website once a newsletter list is chosen under your site's settings › **Marketing**.
 
-**Build it yourself.** For full control, fill in **Custom Footer Layout** on the Footer tab: rows of blocks (logo,
+**Build it yourself.** For full control, fill in **Custom Footer Layout** on your **Website footer** (Navigation): rows of blocks (logo,
 links, contact details, social links, text, buttons, image, newsletter, copyright) with their own background and
 spacing. It replaces the Footer Style while it has a row. To start from what you have, use **Footer Design › Build a
 custom footer from this style**: it copies the current footer into rows as a draft. See
 [FOOTER-BUILDER.md](./FOOTER-BUILDER.md).
 
-The header works the same way: **Custom Header Layout** on the Header & Menu tab builds the header from rows
+The header works the same way: **Custom Header Layout** on your **Website header** (Navigation) builds the header from rows
 with start, centre and end zones (logo, menu, buttons, links, contact details, social links, an announcement).
 Make a row **Floating** for a rounded bar over the page, or **Compact** for a top bar. On phones, the first menu
 becomes the menu button and the blocks marked **Move into the Phone Menu** appear inside it. **Header Design › Build
@@ -230,10 +231,10 @@ starter site already has a **Landing page header** and a **Minimal footer** in i
    shows only your logo and buttons.
 2. Open the page, go to its **Layout** tab and pick it under **Header** or **Footer**. Sub-pages use it too.
 
-**Use a Header or Footer on the whole website.** Built a header in **Navigation** that every page should use?
-Pick it under **Website Header** (first field on your site's Settings › **Header & Menu** tab), or a footer under
-**Website Footer** (Footer tab). The header and footer fields below it are then not used. A page's own choice
-on its **Layout** tab still wins.
+**Where the header and footer live.** Every website has a **Website header** and a **Website footer** in its
+**Navigation** folder: open them to change the header and footer of every page. Your site's Settings only say which
+ones the website uses (**Header & Menu › Website Header**, **Footer › Website Footer**); switch them to use another
+Header or Footer from Navigation. A page's own choice on its **Layout** tab still wins.
 
 **See the layout while you build it.** Above **Custom Header Layout** and **Custom Footer Layout**, the **Layout
 Preview** sketches the rows: a placeholder for each block where it sits, floating rows rounded, dark rows dark.

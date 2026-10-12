@@ -28,34 +28,38 @@ Website Settings
 
 | Type | Alias | Allowed under | Properties |
 | --- | --- | --- | --- |
-| Menu | `umbfyMenu` | Site Settings, Global Defaults | `menuItems`: block list of **Menu Item** (`umbfyMenuItem`) |
-| Header | `umbfyHeader` | Site Settings, Global Defaults | `headerVariant`, `stickyHeader`, `transparentHeader`, `menu`, `headerButtons`, `utilityBar`, `utilityMenu` |
-| Footer | `umbfyFooter` | Site Settings, Global Defaults | `footerVariant`, `footerCtaHeading`, `footerCtaText`, `footerCtaButtons`, `footerColumns`, `legalLinks`, `showContact`, `showSocialLinks`, `copyright` |
+| Menu | `umbfyMenu` | Navigation (of a website or Global Defaults) | `menuItems`: block list of **Menu Item** (`umbfyMenuItem`); `menuDesign` |
+| Header | `umbfyHeader` | Navigation | `headerVariant`, `stickyHeader`, `transparentHeader`, `menu`, `headerButtons`, `utilityBar`, `utilityMenu`, `headerDesign`, `headerLayout` |
+| Footer | `umbfyFooter` | Navigation | `footerVariant`, `footerCtaHeading`, `footerCtaText`, `footerCtaButtons`, `footerColumns`, `legalLinks`, `showContact`, `showSocialLinks`, `copyright`, `footerNewsletter`, `footerDesign`, `footerLayout` |
 | Layout (composition) | `umbfyLayoutComposition` | Page, Article | `pageHeader`, `pageFooter` (**Layout** tab) |
 
 A **Menu Item** has a label, an optional link, **Dropdown Links** (`umbfyMenuSubItem`: label, link,
 description, icon), a **Show as Mega Menu** switch, a description and an icon. An entry without a link
 is a heading that only opens its dropdown.
 
-The site's own **Header & Menu** and **Footer** tabs (on Site Settings and Global Defaults) have the same
-properties. They define the default header and footer. Header and Footer nodes are alternatives that pages
-switch to, or that the whole website uses: **Website Header** and **Website Footer** (0.30.0, first field on
-those tabs) pick a Header or Footer node for every page.
+**One place to design a header or footer (0.32.0).** Headers, footers and menus are designed only on their
+nodes in **Navigation**. A website's settings (and Global Defaults) only *pick* them: **Header & Menu › Website
+Header** and **Footer › Website Footer**. Every website has a **Website header** and a **Website footer** node in its
+own Navigation; a page can switch to another Header or Footer on its **Layout** tab. Brand (logo, site name),
+contact details and social profiles stay on the settings (**Company** tab): every header and footer uses them.
+
+Before 0.32.0 the settings carried the full header and footer fields too. The upgrade moves them (see § 7).
 
 ## 2. Which header, footer and menu a page gets
 
 ```
-Header:  page › Layout › Header  →  nearest ancestor with one  →  Website Header (site, then Global Defaults)  →  the site's Header & Menu tab
-Footer:  page › Layout › Footer  →  nearest ancestor with one  →  Website Footer (site, then Global Defaults)  →  the site's Footer tab
-Menu:    the header's Menu  →  the site's Menu  →  "Simple Menu Links"  →  automatic (visible pages below Home, 2 levels)
+Header:  page › Layout › Header  →  nearest ancestor with one  →  Website Header (the website's, else Global Defaults')  →  built-in default
+Footer:  page › Layout › Footer  →  nearest ancestor with one  →  Website Footer (the website's, else Global Defaults')  →  built-in default
+Menu:    the header's Menu  →  the website header's Menu  →  automatic (visible pages below Home, 2 levels)
 ```
 
-- A Header or Footer node is complete in itself: its values are not mixed with the site's default header,
-  except that a Header without a **Menu** keeps the site's menu. Brand (logo, site name), contact details and
-  social links always come from the site's settings.
-- An empty **Copyright** on a Footer node uses the site's copyright.
-- A **Menu** node replaces the automatic menu, so new pages are not added to it automatically. Leave
-  **Menu** empty to keep the automatic menu.
+- A Header or Footer node is complete in itself, except that a Header without a **Menu** uses the website
+  header's menu, and a Footer with an empty **Copyright** uses the website footer's.
+- A **Menu** node with entries replaces the automatic menu, so new pages are not added to it automatically.
+  A Menu **without entries** is the automatic menu with that Menu's **Menu Design**; leave **Menu** empty for the
+  automatic menu with the theme's look.
+- **Menu Design** lives on the Menu only. A Menu picked by a header block without a design of its own uses the
+  design of the header's main menu.
 
 ## 3. Header options
 
@@ -148,3 +152,24 @@ Custom CSS targeting `.umbfy-footer__copyright` keeps working.
 
 Verified on Umbraco 18 with the seven 0.13 sites: sitemaps and robots.txt identical; pages differ only by
 the two changes above. Upgrades from 0.12 straight to 0.14 also work (both migrations run).
+
+## 7. Upgrade to 0.32.0: headers and footers move into nodes
+
+On the first start, once per installation (Global Defaults first, then each website):
+
+1. If the settings show their own header (no Website Header picked), a **Website header** node is created in their
+   **Navigation** with the values that rendered: the website's own, and Global Defaults' where it had none.
+   Switches (Sticky, Transparent, Top Bar, Show Contact, Show Social Links) are the website's own. **Website Header**
+   is set. The same for the footer (**Website footer**, **Website Footer**).
+2. A website that only inherited Global Defaults gets no node: it keeps using Global Defaults' new header.
+3. **Menu Design** on the settings moves onto the Menu the website header uses (a shared Menu is copied into the
+   website's Navigation first). With an automatic menu, a **Main menu** without entries carries the design.
+   A picked header without a Menu gets the menu it used from the settings.
+4. Live and unpublished values move separately: the live version of a node only gets what was live; unpublished
+   edits on the settings become unpublished edits on the node.
+5. Only when every website is done are the fields removed from Site Settings and Global Defaults (Simple Menu
+   Links stays while a website still uses it). Until then pages keep rendering from the settings, and the step
+   runs again on the next start. Settings › Starter Sites › Upgrade status shows it.
+
+Test host: 26 settings, 57 nodes created, 243/243 pages identical before and after.
+

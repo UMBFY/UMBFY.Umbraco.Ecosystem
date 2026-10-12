@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Component id | `umbfy.component.footer` |
-| Configured on | Footer nodes (Global Configuration › Navigation) and Site Settings › Footer. The SK-06 `umbfyFooterSettings` element was never used and is removed in 0.25.0 |
+| Configured on | Footer nodes (Global Configuration › Navigation), picked by Site Settings › Footer › Website Footer (0.32.0). The SK-06 `umbfyFooterSettings` element was never used and is removed in 0.25.0 |
 | Purpose | Site-scoped footer with brand, link groups, social, legal, copyright |
 | Scope | Site-scoped (not Block Grid) |
 

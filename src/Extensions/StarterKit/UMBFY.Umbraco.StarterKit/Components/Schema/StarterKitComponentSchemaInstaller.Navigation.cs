@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
@@ -231,24 +232,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
     {
         IContentType menu = await EnsureElementAsync(
                 SiteBuilderAliases.MenuDocumentTypeKey, SiteBuilderAliases.MenuDocumentType, "Menu",
-                "A reusable menu with dropdowns and mega menus. Choose it on a Header (or the site's Header & Menu tab).",
+                HeaderFooterTexts.MenuType,
                 "icon-navigation", SchemaFolderCatalog.DocSiteSettingsKey,
                 [
                     Prop(SiteBuilderAliases.MenuItems, "Menu Items", nav.MenuItems, "menu", "Menu", 0, "Entries from left to right. Add Dropdown Links to an entry for a dropdown."),
-                    Prop(SiteBuilderAliases.MenuDesign, "Menu Design", nav.MenuDesign, "design", "Design", 0, "The look of this menu's dropdowns and mega menus. Leave on Default to follow the website (its theme and the Menu Design on Settings › Header & Menu).") with { LabelOnTop = true },
+                    Prop(SiteBuilderAliases.MenuDesign, "Menu Design", nav.MenuDesign, "design", "Design", 0, HeaderFooterTexts.MenuDesign) with { LabelOnTop = true },
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
         IContentType header = await EnsureElementAsync(
                 SiteBuilderAliases.HeaderDocumentTypeKey, SiteBuilderAliases.HeaderDocumentType, "Header",
-                "An alternative header, e.g. for landing pages. Choose it on a page's Layout tab; sub pages use it too.",
+                HeaderFooterTexts.HeaderType,
                 "icon-window-sizes", SchemaFolderCatalog.DocSiteSettingsKey,
                 HeaderDefinitions(dts, headerVariant, nav, "header", "Header", 0),
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
         IContentType footer = await EnsureElementAsync(
                 SiteBuilderAliases.FooterDocumentTypeKey, SiteBuilderAliases.FooterDocumentType, "Footer",
-                "An alternative footer, e.g. a minimal footer for landing pages. Choose it on a page's Layout tab; sub pages use it too.",
+                HeaderFooterTexts.FooterType,
                 "icon-layout", SchemaFolderCatalog.DocSiteSettingsKey,
                 FooterDefinitions(dts, footerVariant, footerColumns, nav, "footer", "Footer", 0),
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);

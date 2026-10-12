@@ -46,7 +46,7 @@ Content
 | **Company** | Site Name, Logo, Logo Description, Logo for Dark Backgrounds, Email, Phone, Address, Opening Hours, Social Profiles |
 | **Website** | Show Breadcrumbs, Page Not Found, Form Notification Email |
 | **Design** | Theme (from Designs), Fallback Style (only used while no Theme is chosen) |
-| **Header & Menu** | Default header: style, menu, buttons, top bar, Header Design, Menu Design, Custom Header Layout ([HEADER-BUILDER.md](./HEADER-BUILDER.md)) |
+| **Header & Menu** | **Website Header**: the Header node (Navigation) used on every page. On Global Defaults: the header of every website that picks none ([MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md)) |
 | **Footer** | Default footer: style, columns, call to action, legal links, newsletter, Footer Design, Custom Footer Layout ([FOOTER-BUILDER.md](./FOOTER-BUILDER.md)) |
 | **Domains** | Primary domain, redirect, test and staging domains |
 | **Marketing** | Newsletter list and marketing pixels |

@@ -30,6 +30,13 @@ public static class PublishedContentCompat
                 static key => key.Item1.GetProperty(key.Item2, BindingFlags.Public | BindingFlags.Instance))
             ?.GetValue(content) as string ?? string.Empty;
 
+    /// <summary>The published name of a document (read by name: the member's interface differs between versions).</summary>
+    public static string? PublishName(global::Umbraco.Cms.Core.Models.IContent content) =>
+        Properties.GetOrAdd(
+                (content.GetType(), "PublishName"),
+                static key => key.Item1.GetProperty(key.Item2, BindingFlags.Public | BindingFlags.Instance))
+            ?.GetValue(content) as string;
+
     /// <summary>
     /// The cultures the content is published in (empty for invariant content). Read by name: the member's
     /// interface differs between Umbraco versions.
