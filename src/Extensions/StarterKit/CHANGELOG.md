@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.28.0
+
+SK-08.6 **Footer Builder**: build a footer from rows of blocks instead of a fixed Footer Style. See
+`docs/packages/StarterKit/FOOTER-BUILDER.md`.
+
+- **Custom Footer Layout** (`footerLayout`, Block Grid **UMBFY - Footer Layout**) on Site Settings › Footer,
+  Global Defaults and every Footer node. When it has a row it replaces the Footer Style; empty means nothing
+  changes.
+  - **Footer Row**: up to four columns (empty ones are left out).
+    - Column widths: equal, wide first/middle/last.
+    - Vertical alignment, gap, phone layout (stack / two / centre), divider line.
+    - The section design editors: background, text colour, spacing, width, visibility.
+    - Light rows in a dark footer (and the other way round) switch text and logo colours automatically.
+  - **Blocks**: Logo & Tagline, Links (pick a Menu or add links; list or inline), Contact Details (list or large),
+    Social Links (outline / filled / text), Text (standard or statement), Buttons, Image, Newsletter, Copyright &
+    Legal Links. Each has alignment and visibility settings.
+  - Footer Design still sets the base look (background, shape, headings, social style, logo colours).
+- **Start from this style**: Footer Design › Build it yourself turns the current Footer Style and its content into
+  rows, saved as a draft.
+  - Agency gets a statement row, Campaign a brand-coloured call to action, Minimal one row.
+  - It never overwrites an existing layout without **Replace**, and it checks the editor's Update permission.
+  - API: `POST …/umbfy/starter-kit/footer-builder/{key}/start-from-style`.
+- The **Agency kit** ships a custom footer. Kits can use `footerLayout` with short block names (`footerRow`,
+  `footerBrand`, …).
+- Newsletter signups placed in a custom footer submit like the footer's Newsletter Signup.
+- **Extensible:**
+  - Each block has a view folder (`FooterRow`, `FooterBrand`, …) that a site can override with Razor.
+  - Agencies can add their own blocks to the Footer Layout. Reconciling package grids on upgrade now keeps blocks
+    a site allowed in a package block's areas (page grid too).
+- **Schema `starter-kit-site-builder-v15`**: additive only (new element types, one data type, one property); keys in
+  the `a1000001-6666-…` range.
+
 ## 0.27.0
 
 **Core close-out**: the remaining audit items (SITE-3, UI-3, TEST-3) and the last stale "deferred" docs.

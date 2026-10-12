@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 
@@ -16,7 +17,11 @@ internal sealed record NavigationDataTypes(
     IDataType HeaderDesign,
     IDataType MenuDesign,
     IDataType FooterDesign,
-    IDataType FooterNewsletter);
+    IDataType FooterNewsletter)
+{
+    /// <summary>The Footer Layout Block Grid (SK-08.6); set once its element types exist.</summary>
+    public IDataType? FooterLayout { get; init; }
+}
 
 /// <summary>
 /// Navigation, headers and footers (SK-08.2): reusable Menu, Header and Footer nodes that live under a
@@ -168,7 +173,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
         Prop(SiteBuilderAliases.ShowSocialLinks, "Show Social Links", nav.ToggleOn, group, groupName, offset + 9),
         Prop(SiteBuilderAliases.FooterNewsletter, "Newsletter Signup", nav.FooterNewsletter, group, groupName, offset + 10, FooterNewsletterDescription),
         Prop(SiteBuilderAliases.FooterDesign, "Footer Design", nav.FooterDesign, group, groupName, offset + 11, "Fine-tune the chosen Footer Style: columns, spacing, width, background, dividers, shape, headings, call to action, social links and phone layout. Leave on Default to keep the style as designed.") with { LabelOnTop = true },
+        .. nav.FooterLayout is { } footerLayout
+            ? new[] { Prop(FooterBuilderAliases.FooterLayout, "Custom Footer Layout", footerLayout, group, groupName, offset + 12, FooterLayoutDescription) with { LabelOnTop = true } }
+            : Array.Empty<SchemaPropertyDefinition>(),
     ];
+
+    private const string FooterLayoutDescription =
+        "Optional. Build the footer yourself from rows of blocks: logo, links, contact details, text, buttons, " +
+        "newsletter and more, each row with its own background and spacing. When it has a row, it replaces the " +
+        "Footer Style. The company details, social profiles and copyright above are still used by the blocks.";
 
     private async Task EnsureNavigationNodeTypesAsync(
         StarterKitDataTypeSet dts,

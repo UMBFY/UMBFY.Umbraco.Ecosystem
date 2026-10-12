@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.27.0`. Shipped: SK-00 → SK-08.5, SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)).
+**Package:** `0.28.0`. Shipped: SK-00 → SK-08.6, SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)).
 
 **Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
@@ -164,11 +164,13 @@ shipped under other names; those plans are listed under their new IDs below.
 | SK-10 | 0.25 | Install/upgrade hardening: schema audit, unused fields removed, upgrade status and **Run upgrade now** |
 | Audit close-out | 0.26 | 2026-10-11 audit P0/P1: docs, kit polish, accessibility pass, backoffice gallery automation ([AUDIT-TASKS](./AUDIT-TASKS-2026-10-11.md)) |
 | Core close-out | 0.27 | Footer logo for dark backgrounds, Navigation catalogue entry, stale docs, unattended audit screenshots |
+| SK-08.6 | 0.28 | Footer Builder: footers built from rows of blocks, "Start from this style" ([FOOTER-BUILDER.md](./FOOTER-BUILDER.md)) |
 
 ### Next
 
 | ID | Focus | Status |
 | --- | --- | --- |
+| SK-08.7 | Header Builder: header rows (top bar, main, below) with start/centre/end zones; logo, menus (mega menus), buttons, contact, search; floating rows | Next |
 | SK-08-CORP | Corporate Starter Kit package (`UMBFY.Umbraco.StarterKit.Corporate`; contract exists) | Planned |
 | SK-11 | Pro package boundaries | Planned |
 | SK-12 | Enterprise package boundaries | Planned |

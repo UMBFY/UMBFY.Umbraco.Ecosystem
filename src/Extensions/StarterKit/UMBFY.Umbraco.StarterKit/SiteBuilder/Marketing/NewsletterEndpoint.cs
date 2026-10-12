@@ -213,8 +213,15 @@ public sealed class NewsletterSubmissionHandler
             return null;
         }
 
-        return PublishedValues.Raw(source, SiteBuilderAliases.FooterNewsletter) is global::Umbraco.Cms.Core.Models.Blocks.BlockListModel list
-            ? list.FirstOrDefault(i => i.Content.Key == blockKey)?.Content
+        if (PublishedValues.Raw(source, SiteBuilderAliases.FooterNewsletter) is global::Umbraco.Cms.Core.Models.Blocks.BlockListModel list &&
+            list.FirstOrDefault(i => i.Content.Key == blockKey)?.Content is { } signup)
+        {
+            return signup;
+        }
+
+        // A Newsletter block placed in a custom footer (Footer Layout, SK-08.6).
+        return PublishedValues.Raw(source, Footers.FooterBuilderAliases.FooterLayout) is global::Umbraco.Cms.Core.Models.Blocks.BlockGridModel grid
+            ? ContactFormSubmissionHandler.FindInGrid(grid, blockKey)
             : null;
     }
 

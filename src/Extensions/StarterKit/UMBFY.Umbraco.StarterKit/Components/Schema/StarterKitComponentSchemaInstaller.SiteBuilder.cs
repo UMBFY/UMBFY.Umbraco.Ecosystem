@@ -137,14 +137,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SchemaFolderCatalog.DtLinksButtonsKey, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
-        SchemaPropertyDefinition[] layoutAppearance =
-        [
-            Prop("background", "Background", dts.Background, "appearance", "Appearance", 0, "Colour or image behind the whole section."),
-            Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 1, "Leave on \"inherit\" unless the background needs contrasting text."),
-            Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 2, "Space above and below the section."),
-            Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
-            Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this section on specific devices."),
-        ];
+        SchemaPropertyDefinition[] layoutAppearance = LayoutAppearance(dts);
 
         await EnsureElementAsync(
                 SiteBuilderAliases.SectionBlockKey, SiteBuilderAliases.SectionBlock, "Section",
@@ -405,6 +398,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         NavigationDataTypes nav = await EnsureNavigationDataTypesAsync(dts, buttonGroup, iconPicker, toggleOn, created, skipped, cancellationToken)
             .ConfigureAwait(false);
+        nav = nav with { FooterLayout = await EnsureFooterBuilderAsync(dts, nav, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false) };
         IDataType themePicker = await EnsureThemePickerAsync(created, skipped, cancellationToken).ConfigureAwait(false);
         IContentType siteConfiguration = await EnsureElementAsync(
                 SiteBuilderAliases.SiteConfigurationCompositionKey, SiteBuilderAliases.SiteConfigurationComposition, "Site Configuration",
@@ -665,6 +659,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
             _logger.LogWarning("Could not update structure of {Alias}: {Status}", current.Alias, update.Result);
         }
     }
+
+    /// <summary>Background, text colour, spacing, width and visibility: the look of a section or footer row.</summary>
+    private static SchemaPropertyDefinition[] LayoutAppearance(StarterKitDataTypeSet dts) =>
+    [
+        Prop("background", "Background", dts.Background, "appearance", "Appearance", 0, "Colour or image behind the whole section."),
+        Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 1, "Leave on \"inherit\" unless the background needs contrasting text."),
+        Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 2, "Space above and below the section."),
+        Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
+        Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this section on specific devices."),
+    ];
 
     private async Task ReconcileBlockGridAsync(IDataType blockGrid, List<string> created, CancellationToken cancellationToken)
     {

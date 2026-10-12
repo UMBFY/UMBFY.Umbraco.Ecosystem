@@ -221,6 +221,16 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
             context.Render.IsPreview,
             problem);
 
+        if (context.Render.Footer is not null)
+        {
+            // Inside a custom footer (SK-08.6): the compact footer form, posted back with the node that holds it.
+            model = model with
+            {
+                SourceKey = context.Render.FooterSourceKey,
+                CssClasses = model.CssClasses + " umbfy-newsletter--footer",
+            };
+        }
+
         return new UmbfyBlockView(null, "Newsletter", variant, model, () => _markup.RenderNewsletter(model));
     }
 
