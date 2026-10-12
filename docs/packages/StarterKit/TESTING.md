@@ -166,6 +166,27 @@ UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
 - Search e2e (Northlight, blocks now on its Website header): 22/22. axe-core on eight kits (home and contact,
   desktop and phone): 0 violations.
 
+## Global Defaults removed (host upgrade, 0.33.0)
+
+- Seeded on 0.32 before upgrading: Global Defaults' header set to Centered, a phone number and a published cookie
+  text that websites inherit, plus a cookie text changed only in Global's draft; one website with its Website
+  Header/Footer cleared (so it used Global's nodes), one with an empty cookie text, and a page (Token Lab › About)
+  whose Layout-tab Footer was Global's Website footer.
+- Upgrade 0.32 → 0.33 on the test host (28 websites): Global Defaults and `umbfyGlobalSettings` deleted; Privacy Co
+  got copies of Global's Website header and footer in its Navigation with its pickers pointing at them; Token Lab's
+  About page points at its own copy; phone and cookie text copied into every website that had none.
+- Crawl before and after: **243/243 pages identical** (run twice, from the same database backup: before and after
+  the draft fix below).
+- Unpublished edits: every website's live cookie text is Global's published text; the draft-only Global text is an
+  unpublished edit on the websites that inherited it. Apart from that, pending drafts are the same as before.
+  (The first run showed the draft value was dropped on documents without pending edits; fixed in `ContentVersions`.)
+- Fresh install: no Global Defaults node or type. Blank and SaaS kits each get exactly one Website header and footer
+  (picked, in their own Navigation); Clone a website copies them and its pickers point at the copies.
+- axe-core on the fresh Blank, SaaS and cloned websites (home and contact, desktop and phone): 0 violations; phone
+  menu closes on Escape and returns focus.
+- Unit tests: `GlobalDefaultsRetirementTests` (which fields are copied, switches and domains never, keys found and
+  rewritten in both forms, drafts saved only when a value changes).
+
 ## Accessibility sweep (browser)
 
 The 0.26 close-out ran axe-core (WCAG 2.2 A/AA) on every kit's home and contact page at 1440 and 390 px.

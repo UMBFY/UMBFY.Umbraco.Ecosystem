@@ -215,7 +215,7 @@ unless `Forms:FromAddress` is set). Without SMTP, submissions are still stored a
 
 ## 6. Cookie consent and analytics (0.12.0)
 
-Editors set it up on **Website Settings › Privacy & Analytics** (per site, or on Global Defaults for every site) — no code, no tag manager needed.
+Editors set it up on **Website Settings › Privacy & Analytics** (each website has its own) — no code, no tag manager needed.
 
 | Property | Notes |
 | --- | --- |

@@ -60,8 +60,7 @@ As environment variables: `UMBFY__StarterKit__Marketing__Connections__newsletter
 
 ```
 Website Settings
-├─ 🌍 Global Defaults › Marketing › Newsletter     fallback for every site
-└─ ⚙ Acme › Marketing › Newsletter                this site (wins)
+└─ ⚙ Acme › Marketing › Newsletter                this site
        ▲
 Newsletter Signup block › Delivery › Use a Different List    this block only (wins)
 ```
@@ -160,7 +159,7 @@ Verify the signature before trusting a request, and reject old timestamps.
 
 ## 6. Marketing pixels (consent-gated)
 
-Website Settings › **Marketing** (inherited from Global Defaults like every other setting):
+Website Settings › **Marketing** (each website's own):
 
 | Field | Format | Needs consent |
 | --- | --- | --- |

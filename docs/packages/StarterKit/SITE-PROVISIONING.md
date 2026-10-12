@@ -20,11 +20,11 @@ domains, and click **Copy website**.
 | References | The copy's settings link, menus, headers, footers, themes, page Layout picks, links between its pages, and links inside blocks point to the **copies** |
 | Names | Home and settings take the new name; "CampCo theme" becomes "CampCo Europe theme"; Site Name is updated |
 | Domains | Optional domains are assigned to the new Home. The **Primary Domain** is the one entered, or else the first domain. Optional **Test & Staging Domains**. Domains of the original are never copied |
-| Shared | Images (media), Global Defaults and anything they hold, and links to other websites stay shared |
+| Shared | Images (media) and links to other websites stay shared |
 | Original | Not changed |
 
 Afterwards the copy behaves like any other website. Its pages may only pick menus, headers, footers and
-themes from its own folders or from Global Defaults. Picking one from the original site is refused on save,
+themes from its own folders. Picking one from the original site is refused on save,
 like for any other website.
 
 **Refused before anything is created:** an empty name, a source that isn't a website, a domain that is

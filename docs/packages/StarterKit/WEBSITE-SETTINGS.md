@@ -4,6 +4,9 @@
 > (menus, headers, footers) and **Designs** (themes) folders, and the tabs read Company, Website, Design,
 > Header & Menu, Footer, Domains, Marketing, Privacy & Analytics. Aliases and keys below are unchanged.
 > See [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
+>
+> **0.33.0 (SK-08.11):** Global Defaults is gone. Each website's Site Settings are complete on their own; see
+> § 2 and [§ 9 Upgrading from 0.32 or earlier](#9-upgrading-from-032-or-earlier).
 
 SK-08.1 separates **configuration** from **content**. Pages live under each site's **Home**; everything
 that configures a site (logo, contact details, domains, header, footer, theme, analytics) lives in a
@@ -28,17 +31,15 @@ Content
 │   ├─ About, Services, …     Page / Article
 ├─ 🏠 Northwind               Home                      northwind.com
 └─ ⚙ Website Settings         umbfyWebsiteSettings      not a page: no URL, not in menus or sitemaps
-    ├─ 🌍 Global Defaults     umbfyGlobalSettings       fallbacks for every site (exactly one)
     ├─ ⚙ Acme                 umbfySiteConfig           "Site Settings" of Acme
     └─ ⚙ Northwind            umbfySiteConfig
 ```
 
 | Type | Alias | Notes |
 | --- | --- | --- |
-| Website Settings | `umbfyWebsiteSettings` | Allowed at the root; holds Site Settings and Global Defaults. Created with a fixed key (`a1000001-0c0c-…-0001`). Always sorted after the websites so `/` never resolves to it. |
-| Site Settings | `umbfySiteConfig` | One per website. Created automatically for every new Home and by the Starter Sites importer. |
-| Global Defaults | `umbfyGlobalSettings` | Exactly one (fixed key `a1000001-0c0c-…-0002`). |
-| Site Configuration | `umbfySiteConfiguration` | Composition shared by Site Settings and Global Defaults. |
+| Website Settings | `umbfyWebsiteSettings` | Allowed at the root; holds one Site Settings node per website. Created with a fixed key (`a1000001-0c0c-…-0001`). Always sorted after the websites so `/` never resolves to it. |
+| Site Settings | `umbfySiteConfig` | One per website. Created automatically for every new Home and by the Starter Sites importer, with its own **Website header** and **Website footer** nodes in Navigation, already picked (0.33.0). |
+| Site Configuration | `umbfySiteConfiguration` | Composition used by Site Settings. |
 | Home | `umbfyHome` | Now holds only its page content, SEO and the **Website Settings** picker (`siteSettings`). |
 
 Site Settings tabs: **Website** (site name, logo, theme, breadcrumbs, 404 page, notification email) ·
@@ -47,14 +48,19 @@ staging domains) · **Header & Menu** · **Footer** · **Privacy & Analytics**.
 
 ## 2. Where a value comes from
 
+The website's **Home** picks its Site Settings (Home › Configuration). Every page of that website follows
+those settings; a page differs only where an editor picks another Theme, Header, Footer or page style on its
+**Layout** tab, and that pick applies to the page and the pages below it
+([EDITOR-GUIDE.md](./EDITOR-GUIDE.md#how-a-websites-look-is-decided)).
+
 ```
-Site Settings  →  Home (sites not yet upgraded)  →  Global Defaults
+Site Settings  →  Home (sites not yet upgraded to 0.13)
 ```
 
-- An **empty** value falls through to the next source (text, links, media, lists).
-- **Switches** are not inherited value by value: the switch the editor sees on the site's own settings is
-  what applies. Global Defaults only decide switches for a site that has no settings of its own.
-- **Domains** are never inherited: a primary domain belongs to exactly one site.
+- Site Settings are complete on their own: nothing is shared with, or inherited from, another website.
+- An **empty** value falls through to Home only for sites whose settings still live there (before 0.13).
+- **Switches** apply exactly as the editor sees them on the site's own settings.
+- **Domains** belong to exactly one site.
 
 ```csharp
 public class MyController(IUmbfySiteSettingsService settings) : Controller
@@ -143,7 +149,7 @@ Cached pages are tagged with their site (`umbfy-site:{homeKey}`):
 | Change | Evicted |
 | --- | --- |
 | A page (or Home) of one site is published or unpublished | That site's pages |
-| Website Settings, Site Settings or Global Defaults | Every UMBFY page |
+| Website Settings or Site Settings | Every UMBFY page |
 | Publish with descendants, move, delete | Every UMBFY page |
 | Media, domains, document or data types, dictionary, theme assets | Every UMBFY page |
 
@@ -153,7 +159,7 @@ structure: loading content there could wait on a database lock held by the opera
 ## 6. Safety
 
 - A new Home gets its own Site Settings (named after the site) and a message tells the editor where.
-- **Website Settings** and **Global Defaults** cannot be deleted or unpublished, and only one of each can exist.
+- **Website Settings** cannot be deleted or unpublished, and only one can exist.
 - Site Settings that a website uses cannot be deleted or unpublished. The message names the site.
 - An invalid primary domain is rejected with a clear message.
 - **Copying** a Home also copies its link, so both sites share one settings node (useful for language
@@ -188,3 +194,23 @@ Also fixed in 0.13: `og:image` and `Html.UmbfyAbsoluteUrl` produced a relative U
   package maps keys through `IIdKeyMap` and reads the flags by name (`PublishedContentCompat`).
 - The binary-compatibility test now compares parameter **types** as well as counts, so an overload that
   exists only in 17 (such as `GetById(Guid)` vs `GetById(int)`) is caught.
+
+## 9. Upgrading from 0.32 or earlier
+
+0.33.0 (SK-08.11) removes the **Global Defaults** node (`umbfyGlobalSettings`) automatically, once, at startup
+(after the 0.32 header/footer step; marked complete by the `UMBFY.StarterKit.GlobalDefaultsRemoved` key/value):
+
+1. Every field a website left empty and used to inherit from Global Defaults is copied into that website's
+   Site Settings: the live value from Global Defaults' published version, the unpublished value from its draft
+   (a change that was only in Global Defaults' draft becomes a pending, unpublished edit on the website).
+   Switches were never inherited and are not copied; domains (Primary Domain, Redirect, Staging Domains) are
+   never copied.
+2. Header, Footer, Menu and Theme nodes under Global Defaults that a website still uses (its settings, Home or
+   any page, for example a page's Layout-tab Footer) are copied into that website's Navigation (themes into
+   Designs), published if the original was, with the menus they use. Every reference points at the copy.
+3. Only when every website succeeded are the Global Defaults node and then its document type deleted. If a
+   website fails (or a Home has no Site Settings), nothing is deleted, pages keep rendering exactly as before
+   (Global Defaults still fills empty values while it exists), and the step retries on the next start. The
+   upgrade status on the Starter Sites dashboard says what to fix.
+
+Schema: `starter-kit-site-builder-v20`. Verified on the test host: 243/243 pages byte-identical before and after.

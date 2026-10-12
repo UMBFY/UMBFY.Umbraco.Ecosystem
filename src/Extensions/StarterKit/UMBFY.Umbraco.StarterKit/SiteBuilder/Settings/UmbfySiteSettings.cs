@@ -14,9 +14,10 @@ using Umbraco.Extensions;
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 
 /// <summary>
-/// Where a website's configuration values come from, most specific first:
-/// the site's <b>Site Settings</b> node, then the <b>Home</b> node (settings stored there before 0.13),
-/// then <b>Global Defaults</b>. An empty value falls through to the next source.
+/// Where a website's configuration values come from, most specific first: the site's <b>Site Settings</b> node,
+/// then the <b>Home</b> node (settings stored there before 0.13). <b>Global Defaults</b> only takes part while an
+/// installation upgraded from before 0.33 still has it (the upgrade copies its values into every website, then
+/// removes it). An empty value falls through to the next source.
 /// </summary>
 public sealed class UmbfySettingsChain
 {
@@ -288,7 +289,7 @@ public interface IUmbfySiteSettingsService
     /// <summary>True when the host is a test/staging host for this site or the whole installation.</summary>
     bool IsStagingHost(UmbfySiteSettings settings, string host);
 
-    /// <summary>The Global Defaults node, if published.</summary>
+    /// <summary>The Global Defaults node of an installation not yet upgraded to 0.33 (null afterwards).</summary>
     Task<IPublishedContent?> GlobalDefaultsAsync();
 }
 

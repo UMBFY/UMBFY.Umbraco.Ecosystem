@@ -9,7 +9,7 @@ namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 
 /// <summary>
 /// SK-08.4.7 Global Configuration: the settings tree reads as "Global Configuration › site › Settings,
-/// Navigation, Designs". Each Site Settings (and Global Defaults) node keeps its settings in tabs and gets
+/// Navigation, Designs". Each Site Settings node keeps its settings in tabs and gets
 /// a <b>Navigation</b> folder (menus, headers, footers) and a <b>Designs</b> folder (themes). Aliases and
 /// keys are unchanged; existing installs are regrouped in place.
 /// </summary>
@@ -41,7 +41,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     private const string SiteThemeDescription =
         "Colours, fonts, buttons and spacing of this website. Create one in this site's Designs folder " +
-        "(Global Configuration › this site › Designs › Create › Theme), or choose a shared one from Global Defaults › Designs.";
+        "(Global Configuration › this site › Designs › Create › Theme).";
 
     private const string UtilityBarDescription =
         "A slim bar above the header with the phone number and email (Settings › Company) and the Top Bar Menu.";
@@ -93,7 +93,6 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     private async Task<(IContentType Navigation, IContentType Designs)> EnsureConfigurationFolderTypesAsync(
         IContentType siteSettings,
-        IContentType globalDefaults,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -113,7 +112,6 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
         await EnsureDocumentStructureAsync(siteSettings, [], [navigation, designs], created, cancellationToken).ConfigureAwait(false);
-        await EnsureDocumentStructureAsync(globalDefaults, [], [navigation, designs], created, cancellationToken).ConfigureAwait(false);
         return (navigation, designs);
     }
 
@@ -123,14 +121,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// </summary>
     private async Task ReconcileConfigurationLayoutAsync(
         IContentType siteSettings,
-        IContentType globalDefaults,
         List<string> created,
         CancellationToken cancellationToken)
     {
         await EnsurePresentationAsync(
                 SiteBuilderAliases.SettingsRootDocumentTypeKey,
                 GlobalConfigurationName,
-                "Settings, navigation and designs of every website, plus the global defaults. Not a page: it has no address.",
+                "Settings, navigation and designs of every website. Not a page: it has no address.",
                 "icon-settings",
                 created,
                 cancellationToken)
@@ -154,7 +151,6 @@ public sealed partial class StarterKitComponentSchemaInstaller
             SiteBuilderAliases.FooterDocumentTypeKey, SiteBuilderAliases.ThemeDocumentTypeKey,
         ];
         await RemoveAllowedChildrenAsync(siteSettings.Key, movedTypes, created, cancellationToken).ConfigureAwait(false);
-        await RemoveAllowedChildrenAsync(globalDefaults.Key, movedTypes, created, cancellationToken).ConfigureAwait(false);
 
         await ReconcileTabsAsync(SiteBuilderAliases.SiteConfigurationCompositionKey, SiteConfigurationTabs, RetiredConfigurationTabs, created, cancellationToken)
             .ConfigureAwait(false);

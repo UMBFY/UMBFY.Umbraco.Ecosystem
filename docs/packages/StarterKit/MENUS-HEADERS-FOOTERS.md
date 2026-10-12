@@ -1,8 +1,11 @@
 # Menus, headers and footers (0.14.0)
 
 > **0.23.0:** menus, headers and footers live in each site's **Navigation** folder
-> (Global Configuration › site › Navigation; Global Defaults › Navigation for shared ones). Ownership rules
-> are unchanged. See [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
+> (Global Configuration › site › Navigation). Ownership rules are unchanged. See
+> [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
+>
+> **0.33.0 (SK-08.11):** Global Defaults is gone; nothing is shared between websites. Each website's settings
+> pick their own Website Header and Website Footer. See [§ 9](#9-upgrading-from-032-or-earlier-global-defaults-removed-0330).
 
 SK-08.2 builds on [Website Settings](./WEBSITE-SETTINGS.md). Each website can keep **Menus**, **Headers**
 and **Footers** under its settings. Any page can switch to another header or footer, and that choice
@@ -17,10 +20,10 @@ also applies to the pages below it.
 
 ```
 Website Settings
-├─ 🌍 Global Defaults
-│   └─ Footer "Campaign footer"           shared: any site may pick it
 └─ ⚙ Acme                                 Site Settings
     ├─ ☰ Main menu            umbfyMenu    dropdowns and mega menus
+    ├─ ▭ Website header       umbfyHeader  picked as Website Header
+    ├─ ▭ Website footer       umbfyFooter  picked as Website Footer
     ├─ ☰ Top links            umbfyMenu    used by the utility bar
     ├─ ▭ Landing page header  umbfyHeader  logo and one button, no menu
     └─ ▭ Minimal footer       umbfyFooter  copyright and legal links only
@@ -28,7 +31,7 @@ Website Settings
 
 | Type | Alias | Allowed under | Properties |
 | --- | --- | --- | --- |
-| Menu | `umbfyMenu` | Navigation (of a website or Global Defaults) | `menuItems`: block list of **Menu Item** (`umbfyMenuItem`); `menuDesign` |
+| Menu | `umbfyMenu` | Navigation (of a website) | `menuItems`: block list of **Menu Item** (`umbfyMenuItem`); `menuDesign` |
 | Header | `umbfyHeader` | Navigation | `headerVariant`, `stickyHeader`, `transparentHeader`, `menu`, `headerButtons`, `utilityBar`, `utilityMenu`, `headerDesign`, `headerLayout` |
 | Footer | `umbfyFooter` | Navigation | `footerVariant`, `footerCtaHeading`, `footerCtaText`, `footerCtaButtons`, `footerColumns`, `legalLinks`, `showContact`, `showSocialLinks`, `copyright`, `footerNewsletter`, `footerDesign`, `footerLayout` |
 | Layout (composition) | `umbfyLayoutComposition` | Page, Article | `pageHeader`, `pageFooter` (**Layout** tab) |
@@ -38,9 +41,9 @@ description, icon), a **Show as Mega Menu** switch, a description and an icon. A
 is a heading that only opens its dropdown.
 
 **One place to design a header or footer (0.32.0).** Headers, footers and menus are designed only on their
-nodes in **Navigation**. A website's settings (and Global Defaults) only *pick* them: **Header & Menu › Website
+nodes in **Navigation**. A website's settings only *pick* them: **Header & Menu › Website
 Header** and **Footer › Website Footer**. Every website has a **Website header** and a **Website footer** node in its
-own Navigation; a page can switch to another Header or Footer on its **Layout** tab. Brand (logo, site name),
+own Navigation (new Site Settings get them on creation; kit import reuses them); a page can switch to another Header or Footer on its **Layout** tab. Brand (logo, site name),
 contact details and social profiles stay on the settings (**Company** tab): every header and footer uses them.
 
 Before 0.32.0 the settings carried the full header and footer fields too. The upgrade moves them (see § 7).
@@ -48,8 +51,8 @@ Before 0.32.0 the settings carried the full header and footer fields too. The up
 ## 2. Which header, footer and menu a page gets
 
 ```
-Header:  page › Layout › Header  →  nearest ancestor with one  →  Website Header (the website's, else Global Defaults')  →  built-in default
-Footer:  page › Layout › Footer  →  nearest ancestor with one  →  Website Footer (the website's, else Global Defaults')  →  built-in default
+Header:  page › Layout › Header  →  nearest ancestor with one  →  Website Header (the website's settings, picked on Home)  →  built-in default
+Footer:  page › Layout › Footer  →  nearest ancestor with one  →  Website Footer (the website's settings, picked on Home)  →  built-in default
 Menu:    the header's Menu  →  the website header's Menu  →  automatic (visible pages below Home, 2 levels)
 ```
 
@@ -103,11 +106,10 @@ aria-controls>`. A link with a dropdown keeps its link and gets a separate toggl
 When a page, Header, Footer or settings node is saved, its picks are checked:
 
 - the type must match: a Menu for **Menu** and **Utility Menu**, a Header for **Header**, a Footer for **Footer**;
-- the node must belong to **the same website's settings or to Global Defaults**. Global Defaults may only
-  use nodes under Global Defaults.
+- the node must belong to **the same website's settings**.
 
 The editor gets a clear message, for example: *The header "Landing page header" belongs to the settings of
-"Orion". Choose a header from this website's settings (Nimbus) or from Global Defaults.* A deleted node
+"Orion". Choose a header from this website's settings (Nimbus).* A deleted node
 that is still picked is ignored when rendering (the site's default is used).
 
 ## 7. Starter kits
@@ -173,3 +175,12 @@ On the first start, once per installation (Global Defaults first, then each webs
 
 Test host: 26 settings, 57 nodes created, 243/243 pages identical before and after.
 
+## 9. Upgrading from 0.32 or earlier: Global Defaults removed (0.33.0)
+
+On the first start of 0.33.0, after the 0.32 step above: Header, Footer and Menu nodes under Global Defaults that a
+website still uses (its settings, Home or any page, for example a page's Layout-tab Footer) are copied into that
+website's **Navigation**, published if the original was, together with the menus they use, and every reference
+points at the copy. Only when every website succeeded is Global Defaults deleted; until then pages render as
+before and the step retries on the next start. Full steps: [WEBSITE-SETTINGS.md § 9](./WEBSITE-SETTINGS.md#9-upgrading-from-032-or-earlier).
+
+Test host: 243/243 pages byte-identical before and after.

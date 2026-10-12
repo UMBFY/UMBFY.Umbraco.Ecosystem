@@ -38,7 +38,7 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
     private readonly IContentService _content;
     private readonly IContentTypeService _contentTypes;
     private readonly IWebsiteSettingsProvisioner _settings;
-    private readonly IIdKeyMap _idKeys;
+    private readonly ContentVersions _versions;
     private readonly ILogger<HeaderFooterConsolidator> _logger;
 
     public HeaderFooterConsolidator(
@@ -48,7 +48,7 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
         IIdKeyMap idKeys,
         ILogger<HeaderFooterConsolidator> logger)
     {
-        _idKeys = idKeys;
+        _versions = new ContentVersions(content, idKeys);
         _content = content;
         _contentTypes = contentTypes;
         _settings = settings;
@@ -156,7 +156,7 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
 
         if (livePicks.Count > 0)
         {
-            Update(owner, userId, (content, published) =>
+            _versions.Update(owner, userId, (content, published) =>
             {
                 foreach ((string picker, Guid? key) in published ? livePicks : draftPicks)
                 {
@@ -178,7 +178,7 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
     /// </summary>
     private int MoveMenu(IContent owner, GlobalSnapshot? global, int userId, List<string> messages, ref SettingsFolders? folders)
     {
-        IContent current = ById(owner.Key) ?? owner;
+        IContent current = _versions.ById(owner.Key) ?? owner;
 
         // The website's own header (created above, or the one it already picked).
         IContent? header = PickedNode(current, SiteBuilderAliases.WebsiteHeader, SiteBuilderAliases.HeaderDocumentType);
@@ -192,7 +192,7 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
         if (menu is null && (PickedNode(current, SiteBuilderAliases.Menu, SiteBuilderAliases.MenuDocumentType) ?? global?.Menu) is { } fallback)
         {
             Guid fallbackKey = fallback.Key;
-            Update(header, userId, (content, _) =>
+            _versions.Update(header, userId, (content, _) =>
             {
                 if (!HasValue(content.GetValue(SiteBuilderAliases.Menu)))
                 {
@@ -225,18 +225,18 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
                     ?? throw new InvalidOperationException($"The menu '{menu.Name}' could not be copied.");
                 if (menuLive)
                 {
-                    Publish(copy, userId);
+                    _versions.Publish(copy, userId);
                 }
 
                 IContent shared = menu;
-                menu = ById(copy.Key) ?? copy;
+                menu = _versions.ById(copy.Key) ?? copy;
                 Guid copyKey = menu.Key;
-                Update(header, userId, (content, _) => content.SetValue(SiteBuilderAliases.Menu, WebsiteSettingsProvisioner.Udi(copyKey)));
+                _versions.Update(header, userId, (content, _) => content.SetValue(SiteBuilderAliases.Menu, WebsiteSettingsProvisioner.Udi(copyKey)));
                 messages.Add($"'{owner.Name}': the shared menu '{shared.Name}' was copied into its Navigation to keep its own Menu Design.");
                 copies = 1;
             }
 
-            Update(menu, userId, (content, _) => content.SetValue(SiteBuilderAliases.MenuDesign, design));
+            _versions.Update(menu, userId, (content, _) => content.SetValue(SiteBuilderAliases.MenuDesign, design));
             messages.Add($"'{owner.Name}': its Menu Design is now on the menu '{menu.Name}'.");
             return copies;
         }
@@ -245,7 +245,7 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
         Dictionary<string, object?> values = new(StringComparer.Ordinal) { [SiteBuilderAliases.MenuDesign] = design };
         IContent created = CreateNode(folders.Navigation, SiteBuilderAliases.MenuDocumentType, MenuNodeName,
             PublishedContentCompat.IsPublished(current) ? values : null, values, userId);
-        Update(header, userId, (content, _) =>
+        _versions.Update(header, userId, (content, _) =>
         {
             if (!HasValue(content.GetValue(SiteBuilderAliases.Menu)))
             {
@@ -277,13 +277,13 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
 
             if (draft is not null && !SameValues(live, draft))
             {
-                IContent latest = ById(node.Key) ?? node;
+                IContent latest = _versions.ById(node.Key) ?? node;
                 Apply(latest, draft);
                 _content.Save(latest, userId);
             }
         }
 
-        return ById(node.Key) ?? node;
+        return _versions.ById(node.Key) ?? node;
     }
 
     private static void Apply(IContent node, IReadOnlyDictionary<string, object?> values)
@@ -301,59 +301,7 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
         }
     }
 
-    /// <summary>
-    /// Changes the live version and the unpublished draft separately. A node with unpublished edits is published
-    /// from its live values plus the change, then its edits are put back on top (still unpublished).
-    /// </summary>
-    private void Update(IContent node, int userId, Action<IContent, bool> change)
-    {
-        IContent content = ById(node.Key) ?? node;
-        if (!PublishedContentCompat.IsPublished(content))
-        {
-            change(content, false);
-            _content.Save(content, userId);
-            return;
-        }
 
-        if (!PublishedContentCompat.HasDraftChanges(content))
-        {
-            change(content, true);
-            _content.Save(content, userId);
-            Publish(content, userId);
-            return;
-        }
-
-        string? draftName = content.Name;
-        Dictionary<string, object?> draft = content.Properties.ToDictionary(p => p.Alias, p => content.GetValue(p.Alias), StringComparer.Ordinal);
-        foreach (IProperty property in content.Properties)
-        {
-            content.SetValue(property.Alias, content.GetValue(property.Alias, published: true));
-        }
-
-        content.Name = PublishedContentCompat.PublishName(content) ?? draftName;
-        change(content, true);
-        _content.Save(content, userId);
-        Publish(content, userId);
-
-        IContent latest = ById(content.Key) ?? content;
-        foreach ((string alias, object? value) in draft)
-        {
-            latest.SetValue(alias, value);
-        }
-
-        latest.Name = draftName;
-        change(latest, false);
-        _content.Save(latest, userId);
-    }
-
-    private void Publish(IContent content, int userId)
-    {
-        PublishResult result = _content.Publish(content, ["*"], userId);
-        if (!result.Success)
-        {
-            throw new InvalidOperationException($"'{content.Name}' could not be published ({result.Result}).");
-        }
-    }
 
     private async Task<bool> RemoveSettingsFieldsAsync(List<string> messages, string? keep)
     {
@@ -422,7 +370,7 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
 
     private bool Resolves(Kind kind, object? picker, bool live)
     {
-        if (WebsiteSettingsProvisioner.ParseKey(picker as string) is not { } key || ById(key) is not { Trashed: false } node)
+        if (WebsiteSettingsProvisioner.ParseKey(picker as string) is not { } key || _versions.ById(key) is not { Trashed: false } node)
         {
             return false;
         }
@@ -433,15 +381,10 @@ public sealed class HeaderFooterConsolidator : IHeaderFooterConsolidator
     private IContent? PickedNode(IContent content, string alias, string documentType) =>
         content.Properties.Contains(alias) &&
         WebsiteSettingsProvisioner.ParseKey(content.GetValue<string>(alias)) is { } key &&
-        ById(key) is { Trashed: false } node && node.ContentType.Alias == documentType
+        _versions.ById(key) is { Trashed: false } node && node.ContentType.Alias == documentType
             ? node
             : null;
 
-    private IContent? ById(Guid key)
-    {
-        Attempt<int> id = _idKeys.GetIdForKey(key, UmbracoObjectTypes.Document);
-        return id.Success ? _content.GetById(id.Result) : null;
-    }
 
     private static bool IsInside(IContent node, IContent owner) =>
         node.Path.Split(',').Contains(owner.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));

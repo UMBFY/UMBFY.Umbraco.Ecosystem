@@ -5,6 +5,10 @@ Aliases, keys and the resolution rules from [WEBSITE-SETTINGS.md](./WEBSITE-SETT
 [MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md) and [THEME-DESIGNER.md](./THEME-DESIGNER.md) are unchanged.
 Only names, tabs and folders change.
 
+> **0.33.0 (SK-08.11):** Global Configuration holds only one Site Settings node per website. The former
+> **Global Defaults** node and its document type are removed by an automatic upgrade; see
+> [Upgrading from 0.32 or earlier](#upgrading-from-032-or-earlier).
+
 ## 1. Content structure
 
 ```
@@ -12,13 +16,12 @@ Content
 ├─ 🏠 CampCo                         Home      Content · Configuration · Layout · SEO
 │   ├─ Features, Pricing, …          Page      Content · Layout · Navigation · SEO
 └─ ⚙ Global Configuration            (was "Website Settings")
-    ├─ 🌍 Global Defaults            fallbacks for every website
-    │   ├─ 🧭 Navigation             shared menus, headers, footers
-    │   └─ 🎨 Designs                shared themes
     └─ ⚙ CampCo                      Site Settings: the website's settings (tabs below)
         ├─ 🧭 Navigation             umbfyNavigationFolder
         │   ├─ ☰ Main menu           Menu (also the top bar menu: Header › Top Bar Menu)
+        │   ├─ ▭ Website header      Header (picked as Website Header)
         │   ├─ ▭ Landing page header Header
+        │   ├─ ▭ Website footer      Footer (picked as Website Footer)
         │   └─ ▭ Minimal footer      Footer
         └─ 🎨 Designs                umbfyDesignsFolder
             └─ 🖌 CampCo theme        Theme (Theme Designer)
@@ -26,18 +29,21 @@ Content
 
 | Node | Alias (unchanged) | What it holds |
 | --- | --- | --- |
-| Global Configuration | `umbfyWebsiteSettings` | One per installation; not a page. |
+| Global Configuration | `umbfyWebsiteSettings` | One per installation; not a page. Holds one Site Settings node per website. |
 | Site Settings | `umbfySiteConfig` | The settings of one website, in tabs. |
 | Navigation | `umbfyNavigationFolder` (new) | Menus, headers and footers. **Create** offers only those three. |
 | Designs | `umbfyDesignsFolder` (new) | Themes. **Create** offers only Theme. |
 
-- Every Site Settings and Global Defaults node has exactly one Navigation and one Designs folder:
+- Every Site Settings node has exactly one Navigation and one Designs folder:
   - created with the site, by the Starter Sites importer, and when a Site Settings node is saved or published;
+  - new Site Settings (a new Home or the importer) also get their own **Website header** and **Website footer**
+    in Navigation, picked as Website Header / Website Footer. Kit import reuses them instead of adding duplicates;
   - a second folder of the same kind is refused.
 - The folders cannot be deleted or unpublished. Delete the items inside them instead.
-- A website may use menus, headers, footers and themes from its own folders or from Global Defaults. A pick
-  from another website is refused on save, naming both sites. This is the same rule as before; ownership is
-  now worked out from the settings node above the folder.
+- A website may use menus, headers, footers and themes only from its own folders. A pick from another website
+  is refused on save, naming both sites. Ownership is worked out from the settings node above the folder.
+- Nothing is shared between websites. To start a new website from an existing one, use **Starter Sites › Clone
+  a website** ([SITE-PROVISIONING.md](./SITE-PROVISIONING.md)) or import a kit.
 
 ## 2. Settings tabs
 
@@ -46,7 +52,7 @@ Content
 | **Company** | Site Name, Logo, Logo Description, Logo for Dark Backgrounds, Email, Phone, Address, Opening Hours, Social Profiles |
 | **Website** | Show Breadcrumbs, Page Not Found, Form Notification Email |
 | **Design** | Theme (from Designs), Fallback Style (only used while no Theme is chosen) |
-| **Header & Menu** | **Website Header**: the Header node (Navigation) used on every page. On Global Defaults: the header of every website that picks none ([MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md)) |
+| **Header & Menu** | **Website Header**: the Header node (Navigation) used on every page of the website ([MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md)) |
 | **Footer** | Default footer: style, columns, call to action, legal links, newsletter, Footer Design, Custom Footer Layout ([FOOTER-BUILDER.md](./FOOTER-BUILDER.md)) |
 | **Domains** | Primary domain, redirect, test and staging domains |
 | **Marketing** | Newsletter list and marketing pixels |
@@ -57,7 +63,9 @@ because the footer and the search-engine data use them as one company identity. 
 moved from **Website** to **Design**. The old built-in theme selector is now labelled **Fallback Style**,
 so editors no longer see two fields both called "Theme".
 
-**Home › Configuration** holds the **Website Configuration** picker: which settings this website uses.
+**Home › Configuration** holds the **Website Configuration** picker: which settings this website uses. Every
+page of the website follows them, unless a page picks another Theme, Header or Footer on its **Layout** tab
+(that page and the pages below it).
 
 ## 3. Page Layout (`pageLayout`)
 
@@ -106,3 +114,19 @@ logged and retried on the next start.
 - A 0.15.0 database upgrades and serves all 103 pages.
 
 The full acceptance report is in [PRODUCTION-VALIDATION.md](./PRODUCTION-VALIDATION.md).
+
+## Upgrading from 0.32 or earlier
+
+On the first start of 0.33.0 (schema `starter-kit-site-builder-v20`, after the 0.32 header/footer step), the
+**Global Defaults** node is retired once (key `UMBFY.StarterKit.GlobalDefaultsRemoved`):
+
+1. every field a website left empty and inherited from Global Defaults is copied into its Site Settings (live
+   from live, an unpublished Global change stays an unpublished edit on the website; switches and domains are
+   not copied);
+2. Global Defaults' Header, Footer, Menu and Theme nodes that a website still uses (settings, Home or any page's
+   Layout tab) are copied into that website's Navigation or Designs, and every reference points at the copy;
+3. only when every website succeeded are Global Defaults and its document type deleted. Otherwise nothing is
+   deleted, pages render as before and the step retries on the next start; the Starter Sites dashboard upgrade
+   status gives advice.
+
+Details: [WEBSITE-SETTINGS.md § 9](./WEBSITE-SETTINGS.md#9-upgrading-from-032-or-earlier).

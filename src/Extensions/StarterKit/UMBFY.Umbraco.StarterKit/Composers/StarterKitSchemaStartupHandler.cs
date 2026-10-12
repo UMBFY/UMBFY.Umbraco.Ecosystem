@@ -26,6 +26,8 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string ConfigurationFoldersComplete = "v1-complete";
     public const string HeaderFooterNodesStampKey = "UMBFY.StarterKit.HeaderFooterNodes";
     public const string HeaderFooterNodesComplete = "v1-complete";
+    public const string GlobalDefaultsRemovedStampKey = "UMBFY.StarterKit.GlobalDefaultsRemoved";
+    public const string GlobalDefaultsRemovedComplete = "v1-complete";
 
     private readonly IStarterKitSchemaUpgrader _upgrader;
     private readonly StarterKitProvisioningGate _gate;

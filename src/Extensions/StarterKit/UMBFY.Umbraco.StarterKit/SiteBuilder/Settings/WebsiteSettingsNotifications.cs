@@ -87,7 +87,7 @@ public sealed class WebsiteSettingsNotificationHandler :
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    // Never block creating a page: the site works with Global Defaults until settings exist.
+                    // Never block creating a page: the site renders with defaults until settings exist.
                     _logger.LogError(ex, "Website Settings could not be created for new site {Name}", content.Name);
                 }
             }
@@ -165,7 +165,8 @@ public sealed class WebsiteSettingsNotificationHandler :
             case SiteBuilderAliases.DesignsFolderDocumentType:
                 return $"The {content.Name} folder belongs to its website's settings and cannot be {action}. Delete the items inside it instead.";
             case SiteBuilderAliases.GlobalSettingsDocumentType:
-                return $"Global Defaults is used by every website and cannot be {action}. Clear the values you do not need instead.";
+                // Only until the 0.33 upgrade has given every website its values; the upgrade then removes it.
+                return $"Global Defaults is still used by websites and cannot be {action}. The Starter Kit upgrade removes it once every website has its values.";
             case SiteBuilderAliases.SiteSettingsDocumentType:
                 IReadOnlyList<IContent> sites = _provisioner.SitesUsing(content);
                 return sites.Count == 0

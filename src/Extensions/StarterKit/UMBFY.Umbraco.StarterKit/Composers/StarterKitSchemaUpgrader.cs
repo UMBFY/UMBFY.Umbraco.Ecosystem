@@ -42,6 +42,7 @@ public sealed record SchemaUpgradeStatus(
     bool WebsiteSettingsComplete,
     bool ConfigurationFoldersComplete,
     bool HeaderFooterNodesComplete,
+    bool GlobalDefaultsRemoved,
     bool AutoInstall,
     string ServerRole,
     bool CanRunHere,
@@ -60,6 +61,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     private readonly IStarterKitComponentSchemaInstaller _installer;
     private readonly IWebsiteSettingsProvisioner _websiteSettings;
     private readonly IHeaderFooterConsolidator _headerFooter;
+    private readonly IGlobalDefaultsRetirement _globalDefaults;
     private readonly IUmbracoContextFactory _umbracoContexts;
     private readonly ILogger<StarterKitSchemaUpgrader> _logger;
 
@@ -71,6 +73,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         IStarterKitComponentSchemaInstaller installer,
         IWebsiteSettingsProvisioner websiteSettings,
         IHeaderFooterConsolidator headerFooter,
+        IGlobalDefaultsRetirement globalDefaults,
         IUmbracoContextFactory umbracoContexts,
         ILogger<StarterKitSchemaUpgrader> logger)
     {
@@ -81,6 +84,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         _installer = installer;
         _websiteSettings = websiteSettings;
         _headerFooter = headerFooter;
+        _globalDefaults = globalDefaults;
         _umbracoContexts = umbracoContexts;
         _logger = logger;
     }
@@ -98,7 +102,8 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options), StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal) ||
-               !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal);
+               !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal) ||
+               !string.Equals(_keyValues.GetValue(GlobalDefaultsRemovedStampKey), GlobalDefaultsRemovedComplete, StringComparison.Ordinal);
     }
 
     public SchemaUpgradeStatus GetStatus()
@@ -114,6 +119,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal),
             string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal),
             string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal),
+            string.Equals(_keyValues.GetValue(GlobalDefaultsRemovedStampKey), GlobalDefaultsRemovedComplete, StringComparison.Ordinal),
             options.AutoInstallComponentSchema,
             _serverRole.CurrentServerRole.ToString(),
             CanRunHere,
@@ -173,6 +179,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             changes += await UpgradeWebsiteSettingsAsync(notes).ConfigureAwait(false);
             changes += OrganizeConfiguration(force, notes);
             changes += await ConsolidateHeadersAndFootersAsync(notes).ConfigureAwait(false);
+            changes += await RemoveGlobalDefaultsAsync(notes).ConfigureAwait(false);
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, true, stamp, changes, notes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -272,6 +279,36 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         }
 
         return result.NodesCreated;
+    }
+
+    /// <summary>
+    /// SK-08.11: every website takes over what it inherited from Global Defaults, then Global Defaults is removed
+    /// (after the header/footer step, which still reads it). Runs again on the next start until done.
+    /// </summary>
+    private async Task<int> RemoveGlobalDefaultsAsync(List<string> notes)
+    {
+        if (string.Equals(_keyValues.GetValue(GlobalDefaultsRemovedStampKey), GlobalDefaultsRemovedComplete, StringComparison.Ordinal) ||
+            !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
+        GlobalDefaultsRetirementResult result = await _globalDefaults.RetireAsync().ConfigureAwait(false);
+        foreach (string message in result.Messages)
+        {
+            _logger.LogInformation("UMBFY Global Defaults: {Message}", message);
+        }
+
+        if (result.IsComplete)
+        {
+            _keyValues.SetValue(GlobalDefaultsRemovedStampKey, GlobalDefaultsRemovedComplete);
+        }
+        else
+        {
+            notes.AddRange(result.Messages.Where(m => m.Contains("could not", StringComparison.Ordinal) || m.Contains("stays", StringComparison.Ordinal)));
+        }
+
+        return result.SitesUpdated + result.NodesCopied;
     }
 
     private SchemaUpgradeRun? ReadLastRun()

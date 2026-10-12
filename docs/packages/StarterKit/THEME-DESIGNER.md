@@ -18,26 +18,27 @@ their own pages update as they go. Pages can use another Theme, for example for 
 
 ```
 Website Settings
-├─ 🌍 Global Defaults
-│   └─ 🖌 Spring campaign        umbfyTheme   shared: any site may pick it
 └─ ⚙ Acme                        Site Settings  › Theme = "Acme theme"
-    └─ 🖌 Acme theme              umbfyTheme
+    ├─ 🖌 Acme theme              umbfyTheme
+    └─ 🖌 Spring campaign         umbfyTheme   picked on a page's Layout tab
 ```
 
 | Type / property | Alias | Notes |
 | --- | --- | --- |
-| Theme | `umbfyTheme` | Allowed under Site Settings and Global Defaults. One property: `design`. |
+| Theme | `umbfyTheme` | Allowed under Site Settings (Designs). One property: `design`. |
 | Design | `design` | `Umbraco.Plain.Json` with the **Theme Designer** UI (`Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner`). Stores a *theme recipe*. |
-| Theme (site) | `siteTheme` | On the site configuration (Site Settings, Global Defaults), **Website** tab. Picker limited to Theme nodes. |
+| Theme (site) | `siteTheme` | On the website's Site Settings, **Design** tab. Picker limited to Theme nodes. |
 | Built-in Theme | `theme` | The pre-0.15 theme selector, now the fallback when no Theme is picked. |
 | Theme (page) | `pageTheme` | **Layout** tab on pages and articles. Applies to the page and the pages below it. |
 
-Picks are checked on save like the 08.2 pickers: a Theme must belong to the same website or to Global Defaults.
+Picks are checked on save like the 08.2 pickers: a Theme must belong to the same website's settings.
 
 ## 2. Which theme a page gets
 
 1. The nearest `pageTheme`: the page itself, then its ancestors up to Home.
-2. The site's `siteTheme` (resolved through the Website Settings chain, so Global Defaults can set it for every site).
+2. The site's `siteTheme`, from the Site Settings its Home picks. Each website's settings are complete on their own
+   (0.33.0: Global Defaults, which used to fill an empty `siteTheme`, was removed and its value copied into each
+   website that used it; see [WEBSITE-SETTINGS.md § 9](./WEBSITE-SETTINGS.md#9-upgrading-from-032-or-earlier)).
 3. The built-in `theme` selector (the 0.14 behaviour), then the active theme.
 
 Only published Themes count. A Theme that cannot be built is logged as an error, and the built-in theme

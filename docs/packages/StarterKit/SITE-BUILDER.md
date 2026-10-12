@@ -10,7 +10,7 @@ It is theme-agnostic (every colour, font and space is a design token) and multi-
 - Editors: see [EDITOR-GUIDE.md](./EDITOR-GUIDE.md).
 - One-click complete websites, contact forms, sitemap/robots/404 (0.11.0): see [STARTER-SITES.md](./STARTER-SITES.md).
 - Cookie consent, analytics and output caching (0.12.0): see [STARTER-SITES.md § 6–7](./STARTER-SITES.md#6-cookie-consent-and-analytics-0120).
-- Website Settings, Global Defaults, primary domains and staging hosts (0.13.0): see [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md).
+- Website Settings, primary domains and staging hosts (0.13.0): see [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md).
 - This page: architecture, extension points and operations for developers.
 
 ---
@@ -23,7 +23,7 @@ idempotent and non-destructive.
 | Kind | Items |
 | --- | --- |
 | Document types | **Home (Website)** `umbfyHome` (allowed at root) · **Page** `umbfyPage` · **Article** `umbfyArticle` (0.11.0) |
-| Settings (0.13.0) | **Website Settings** `umbfyWebsiteSettings` (root) · **Site Settings** `umbfySiteConfig` · **Global Defaults** `umbfyGlobalSettings` |
+| Settings (0.13.0) | **Website Settings** `umbfyWebsiteSettings` (root) · **Site Settings** `umbfySiteConfig` (Global Defaults `umbfyGlobalSettings` removed in 0.33.0) |
 | Compositions | **SEO** `umbfySeoComposition` · **Navigation** `umbfyNavigationComposition` · **Site Configuration** `umbfySiteConfiguration` |
 | Layout blocks | **Section** (1 area) · **Two Columns** (ratio 50-50 / 33-67 / 67-33 / 25-75 / 75-25) · **Three Columns** · **Spacer** |
 | Content blocks | Hero, Text, Text + Image, Image, FAQ, Tabs, Features, Icon List, Cards, Page Listing, Testimonials, Statistics, Logos, Call to Action, Pricing, Contact Form (0.11.0), Gallery, Video |
@@ -31,7 +31,7 @@ idempotent and non-destructive.
 
 Page structure: `Home (Website)` → `Page` → `Page` … Home points at its **Site Settings** (name,
 logo, contact details, domains, theme, header style, main menu, header buttons, footer columns, social
-links, copyright, analytics), which fall back to **Global Defaults**. Every Page has SEO and menu fields.
+links, copyright, analytics); each website's Site Settings are complete on their own. Every Page has SEO and menu fields.
 
 The package Block Grid ("UMBFY Starter Kit Block Grid") is configured for editors:
 
