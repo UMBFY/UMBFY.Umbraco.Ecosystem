@@ -142,7 +142,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureElementAsync(
                 SiteBuilderAliases.SectionBlockKey, SiteBuilderAliases.SectionBlock, "Section",
                 "A full-width band with its own background. Drop any blocks inside it.", "icon-layout",
-                SchemaFolderCatalog.DocComponentsKey,
+                SchemaFolderCatalog.DocLayoutBlocksKey,
                 [Prop("internalName", "Name (editors only)", dts.TextBox, "content", "Content", 0, "Optional label shown in the backoffice to find this section quickly. Not shown on the website.")],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
@@ -153,7 +153,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureElementAsync(
                 SiteBuilderAliases.TwoColumnsBlockKey, SiteBuilderAliases.TwoColumnsBlock, "Two Columns",
                 "Place blocks side by side. Columns stack on mobile.", "icon-layout",
-                SchemaFolderCatalog.DocComponentsKey,
+                SchemaFolderCatalog.DocLayoutBlocksKey,
                 [Prop("internalName", "Name (editors only)", dts.TextBox, "content", "Content", 0, "Optional label shown in the backoffice. Not shown on the website.")],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
@@ -171,7 +171,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureElementAsync(
                 SiteBuilderAliases.ThreeColumnsBlockKey, SiteBuilderAliases.ThreeColumnsBlock, "Three Columns",
                 "Three equal columns. Columns stack on mobile.", "icon-layout",
-                SchemaFolderCatalog.DocComponentsKey,
+                SchemaFolderCatalog.DocLayoutBlocksKey,
                 [Prop("internalName", "Name (editors only)", dts.TextBox, "content", "Content", 0, "Optional label shown in the backoffice. Not shown on the website.")],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
@@ -209,7 +209,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureElementAsync(
                 SiteBuilderAliases.SpacerBlockKey, SiteBuilderAliases.SpacerBlock, "Spacer",
                 "Adds vertical space, optionally with a divider line.", "icon-navigation-vertical",
-                SchemaFolderCatalog.DocComponentsKey,
+                SchemaFolderCatalog.DocLayoutBlocksKey,
                 [
                     Prop("size", "Size", spacerSize, "content", "Content", 0, "How much space to add."),
                     Prop("showDivider", "Show Divider Line", dts.TrueFalse, "content", "Content", 1),
@@ -234,7 +234,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureElementAsync(
                 SiteBuilderAliases.ContactFormBlockKey, SiteBuilderAliases.ContactFormBlock, "Contact Form",
                 "A ready-to-use enquiry form. Submissions are emailed and saved in the backoffice.", "icon-message",
-                SchemaFolderCatalog.DocComponentsKey,
+                SchemaFolderCatalog.DocFormsKey,
                 [
                     Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
                     Prop("description", "Intro Text", dts.Description, "content", "Content", 1, "Short text above the form, e.g. how quickly you reply."),
@@ -337,6 +337,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         foreach ((Guid key, string name, string description, string icon) in FriendlyElements)
         {
             await EnsurePresentationAsync(key, name, description, icon, created, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach ((Guid key, string name) in FriendlyNames)
+        {
+            await EnsurePackageNameAsync(key, name, created, cancellationToken).ConfigureAwait(false);
         }
 
         // 4. Block Grid ----------------------------------------------------------------------
@@ -506,6 +511,43 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.TabItemKey, "Tab", "One tab: label and content.", "icon-layout-list"),
     ];
 
+    /// <summary>
+    /// SK-08.9: plain names for the settings and item element types that were installed as "UMBFY …". Only a name
+    /// the package gave is changed (it still starts with "UMBFY "); a name an agency chose stays.
+    /// </summary>
+    internal static readonly IReadOnlyList<(Guid Key, string Name)> FriendlyNames =
+    [
+        (ComponentSchemaAliases.HeroSettingsKey, "Hero Settings"),
+        (ComponentSchemaAliases.TextSectionSettingsKey, "Text Settings"),
+        (ComponentSchemaAliases.ContentMediaSettingsKey, "Text + Image Settings"),
+        (ComponentSchemaAliases.FaqSettingsKey, "FAQ Settings"),
+        (ComponentSchemaAliases.TabsSettingsKey, "Tabs Settings"),
+        (ComponentSchemaAliases.FeatureGridSettingsKey, "Features Settings"),
+        (ComponentSchemaAliases.IconListSettingsKey, "Icon List Settings"),
+        (ComponentSchemaAliases.CardGridSettingsKey, "Cards Settings"),
+        (ComponentSchemaAliases.RelatedContentSettingsKey, "Page Listing Settings"),
+        (ComponentSchemaAliases.TestimonialsSettingsKey, "Testimonials Settings"),
+        (ComponentSchemaAliases.StatisticsSettingsKey, "Statistics Settings"),
+        (ComponentSchemaAliases.LogoCloudSettingsKey, "Logos Settings"),
+        (ComponentSchemaAliases.CtaBannerSettingsKey, "Call to Action Settings"),
+        (ComponentSchemaAliases.PricingSettingsKey, "Pricing Settings"),
+        (ComponentSchemaAliases.ImageGallerySettingsKey, "Gallery Settings"),
+        (ComponentSchemaAliases.VideoEmbedSettingsKey, "Video Settings"),
+        (ComponentSchemaAliases.ButtonElementKey, "Button"),
+        (ComponentSchemaAliases.FeatureItemKey, "Feature"),
+        (ComponentSchemaAliases.CardItemKey, "Card"),
+        (ComponentSchemaAliases.FaqItemKey, "Question"),
+        (ComponentSchemaAliases.TestimonialItemKey, "Testimonial"),
+        (ComponentSchemaAliases.StatisticItemKey, "Statistic"),
+        (ComponentSchemaAliases.LogoItemKey, "Logo"),
+        (ComponentSchemaAliases.PricingPlanKey, "Pricing Plan"),
+        (ComponentSchemaAliases.GalleryItemKey, "Gallery Image"),
+        (ComponentSchemaAliases.SocialLinkKey, "Social Link"),
+        (SiteBuilderAliases.FooterColumnItemKey, "Footer Link Column"),
+        (SiteBuilderAliases.MenuItemElementKey, "Menu Item"),
+        (SiteBuilderAliases.MenuSubItemElementKey, "Menu Link"),
+    ];
+
     /// <summary>Friendly labels + help text for the shared settings properties.</summary>
     internal static readonly IReadOnlyDictionary<string, (string Name, string Description)> SettingsLabels =
         new Dictionary<string, (string Name, string Description)>(StringComparer.Ordinal)
@@ -554,6 +596,29 @@ public sealed partial class StarterKitComponentSchemaInstaller
         if (update.Success)
         {
             created.Add(contentType.Alias + ":labels");
+        }
+    }
+
+    private async Task EnsurePackageNameAsync(Guid key, string name, List<string> created, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(key) is not { } contentType ||
+            contentType.Name == name ||
+            contentType.Name?.StartsWith("UMBFY ", StringComparison.Ordinal) != true)
+        {
+            return;
+        }
+
+        contentType.Name = name;
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(contentType.Alias + ":renamed");
+        }
+        else
+        {
+            _logger.LogWarning("Could not rename {Alias}: {Status}", contentType.Alias, update.Result);
         }
     }
 

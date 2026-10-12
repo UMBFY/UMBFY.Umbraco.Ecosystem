@@ -122,17 +122,19 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid IntegerKey = Guid.Parse("a1000001-4444-4000-8000-00000000004d");
     public static readonly Guid DecimalKey = Guid.Parse("a1000001-4444-4000-8000-00000000004e");
 
+    /// <summary>
+    /// Data types every install has. Component Variant and Hero Variant are only install scaffolding (settings are
+    /// re-pointed to per-block Style pickers) and Alignment / Section Appearance are no longer installed: all four
+    /// are removed once unused (<see cref="RetiredSchema.DataTypes"/>).
+    /// </summary>
     public static IReadOnlyList<(string Name, Guid Key)> AllNamedKeys { get; } =
     [
         (HeadingLevelName, HeadingLevelKey),
         (RichTextName, RichTextKey),
         (DescriptionName, DescriptionKey),
-        (ComponentVariantName, ComponentVariantKey),
-        (HeroVariantName, HeroVariantKey),
         (ButtonSizeName, ButtonSizeKey),
         (ButtonShapeName, ButtonShapeKey),
         (IconPositionName, IconPositionKey),
-        (AlignmentName, AlignmentKey),
         (ContainerWidthName, ContainerWidthKey),
         (SingleImageName, SingleImageKey),
         (MultipleImagesName, MultipleImagesKey),
@@ -148,7 +150,6 @@ public static class StarterKitDataTypeCatalog
         (ButtonStylePickerName, ButtonStylePickerKey),
         (SpacingPickerName, SpacingPickerKey),
         (LayoutPickerName, LayoutPickerKey),
-        (SectionAppearanceName, SectionAppearanceKey),
         (ResponsiveSettingsName, ResponsiveSettingsKey),
         (TrackingSettingsName, TrackingSettingsKey),
         (FeatureItemsName, FeatureItemsKey),
@@ -177,7 +178,6 @@ public static class StarterKitDataTypeCatalog
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
             [LayoutPickerName] = PropertyEditorCatalog.LayoutPicker,
-            [SectionAppearanceName] = PropertyEditorCatalog.SectionAppearance,
             [ResponsiveSettingsName] = PropertyEditorCatalog.ResponsiveEditor,
             [TrackingSettingsName] = PropertyEditorCatalog.TrackingSettings,
         };

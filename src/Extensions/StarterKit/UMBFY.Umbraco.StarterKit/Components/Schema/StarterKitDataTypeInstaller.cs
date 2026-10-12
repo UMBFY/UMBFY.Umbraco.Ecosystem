@@ -49,7 +49,6 @@ public sealed class StarterKitDataTypeSet
     public required IDataType ButtonSize { get; init; }
     public required IDataType ButtonShape { get; init; }
     public required IDataType IconPosition { get; init; }
-    public required IDataType Alignment { get; init; }
     public required IDataType ContainerWidth { get; init; }
     public required IDataType SingleImage { get; init; }
     public required IDataType MultipleImages { get; init; }
@@ -66,7 +65,6 @@ public sealed class StarterKitDataTypeSet
     public required IDataType ButtonStyle { get; init; }
     public required IDataType Spacing { get; init; }
     public required IDataType Layout { get; init; }
-    public required IDataType SectionAppearance { get; init; }
     public required IDataType Responsive { get; init; }
     public required IDataType Tracking { get; init; }
     public required IDataType ThemeSelector { get; init; }
@@ -196,15 +194,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
-        IDataType alignment = await EnsureDropdownAsync(
-                StarterKitDataTypeCatalog.AlignmentKey,
-                StarterKitDataTypeCatalog.AlignmentName,
-                SchemaFolderCatalog.DtLayoutResponsiveKey,
-                StarterKitDataTypeCatalog.AlignmentItems,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
 
         IDataType containerWidth = await EnsureDropdownAsync(
                 StarterKitDataTypeCatalog.ContainerWidthKey,
@@ -372,14 +361,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
-        IDataType sectionAppearance = await EnsureUmbFyJsonAsync(
-                StarterKitDataTypeCatalog.SectionAppearanceKey,
-                StarterKitDataTypeCatalog.SectionAppearanceName,
-                SchemaFolderCatalog.DtLayoutResponsiveKey,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
 
         IDataType responsive = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.ResponsiveSettingsKey,
@@ -422,7 +403,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             ButtonSize = buttonSize,
             ButtonShape = buttonShape,
             IconPosition = iconPosition,
-            Alignment = alignment,
             ContainerWidth = containerWidth,
             SingleImage = singleImage,
             MultipleImages = multipleImages,
@@ -439,7 +419,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             ButtonStyle = buttonStyle,
             Spacing = spacing,
             Layout = layout,
-            SectionAppearance = sectionAppearance,
             Responsive = responsive,
             Tracking = tracking,
             ThemeSelector = themeSelector,
