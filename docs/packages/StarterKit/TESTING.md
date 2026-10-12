@@ -101,6 +101,23 @@ UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
   - the backoffice button flow worked (create, reload, rows in the Block Grid).
 - axe-core on five sites with custom footers: 0 violations.
 
+## Header Builder (browser, 0.29.0)
+
+- Upgrade v15 → v16 on the test host: success, 20 items created, no errors; 243/243 existing pages byte-identical.
+- SaaS kit imported with its custom header (announcement bar, floating main bar with the mega menu), checked at
+  1440 / 900 / 390 px:
+  - desktop: the mega menu spans the row, the header stays sticky, no horizontal scroll;
+  - tablet and phone: the menu button replaces the menu, blocks moved into the phone menu leave the bar;
+  - phone menu: opens from the keyboard with focus inside, the main navigation first, then the moved blocks;
+    Escape closes it and returns focus to the button; no script errors.
+- "Start from this style" through the Management API on two kit sites (Northlight, Trailhead): each created a
+  draft and published, a second call refused without `replace`, an existing layout (Skyline) was refused; the
+  converted header matches the Header Style (same 72px bar, menu and button placement).
+- axe-core on the SaaS kit with its custom header plus Agency and SaaS with Header Styles (home and contact,
+  desktop and phone): 0 violations.
+- Backoffice gallery on the custom-header site: 17/17 editors, 0 browser errors; the Header Designer shows the
+  "Build it yourself" panel.
+
 ## Accessibility sweep (browser)
 
 The 0.26 close-out ran axe-core (WCAG 2.2 A/AA) on every kit's home and contact page at 1440 and 390 px.

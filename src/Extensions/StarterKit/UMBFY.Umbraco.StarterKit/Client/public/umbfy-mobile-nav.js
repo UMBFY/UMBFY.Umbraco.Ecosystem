@@ -79,7 +79,7 @@
 
   // Desktop: hover opens a dropdown, leaving closes it (with a short grace period).
   const hoverCapable = window.matchMedia?.("(hover: hover) and (pointer: fine)");
-  document.querySelectorAll(".umbfy-header__inner > .umbfy-nav .umbfy-nav__item--has-children").forEach((item) => {
+  document.querySelectorAll(":is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__item--has-children").forEach((item) => {
     const button = item.querySelector(":scope > [data-umbfy-submenu-toggle]");
     if (!button) return;
     let timer = 0;
@@ -99,7 +99,7 @@
   });
 
   // Moving focus out of a desktop dropdown closes it.
-  document.querySelectorAll(".umbfy-header__inner > .umbfy-nav .umbfy-nav__item--has-children").forEach((item) => {
+  document.querySelectorAll(":is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__item--has-children").forEach((item) => {
     item.addEventListener("focusout", (e) => {
       if (e.relatedTarget instanceof Node && item.contains(e.relatedTarget)) return;
       const button = item.querySelector(":scope > [data-umbfy-submenu-toggle]");
@@ -109,7 +109,7 @@
 
   // Clicking anywhere outside the desktop navigation closes its dropdowns.
   document.addEventListener("click", (e) => {
-    document.querySelectorAll(".umbfy-header__inner > .umbfy-nav").forEach((nav) => {
+    document.querySelectorAll(":is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav").forEach((nav) => {
       if (!(e.target instanceof Node) || !nav.contains(e.target)) closeWithin(nav, null);
     });
   });
@@ -204,7 +204,7 @@
       return;
     }
 
-    document.querySelectorAll(".umbfy-header__inner > .umbfy-nav").forEach((nav) => closeWithin(nav, null));
+    document.querySelectorAll(":is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav").forEach((nav) => closeWithin(nav, null));
   });
 
   /* ------------------------------------------------------------ scrolling header */
@@ -215,7 +215,7 @@
     let lastY = window.scrollY;
     let ticking = false;
     // Keyboard focus in the header, an open dropdown or the phone menu keep it on screen.
-    const busy = () => drawerOpen() || !!header.querySelector(":focus-visible, .umbfy-header__inner > .umbfy-nav .umbfy-nav__item--open");
+    const busy = () => drawerOpen() || !!header.querySelector(":focus-visible, :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__item--open");
     const update = () => {
       ticking = false;
       const y = window.scrollY;

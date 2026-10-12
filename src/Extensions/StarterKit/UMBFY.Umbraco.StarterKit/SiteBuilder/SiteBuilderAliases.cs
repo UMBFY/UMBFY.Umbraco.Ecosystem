@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v15";
+    public const string SchemaVersion = "starter-kit-site-builder-v16";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -279,7 +279,7 @@ public static class SiteBuilderAliases
         SiteName, Logo, LogoAlt, LogoInverse, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
-        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign,
+        HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayout,
         FooterVariant, FooterColumns, SocialLinks, Copyright,
         FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks, FooterDesign, FooterNewsletter, Footers.FooterBuilderAliases.FooterLayout,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
@@ -288,7 +288,7 @@ public static class SiteBuilderAliases
 
     /// <summary>Properties of a Header node (the same aliases as the site's default header).</summary>
     public static IReadOnlyList<string> HeaderProperties { get; } =
-        [HeaderVariant, StickyHeader, TransparentHeader, Menu, HeaderButtons, UtilityBar, UtilityMenu, HeaderDesign];
+        [HeaderVariant, StickyHeader, TransparentHeader, Menu, HeaderButtons, UtilityBar, UtilityMenu, HeaderDesign, Header.HeaderBuilderAliases.HeaderLayout];
 
     /// <summary>Properties of a Menu node.</summary>
     public static IReadOnlyList<string> MenuProperties { get; } = [MenuItems, MenuDesign];

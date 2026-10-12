@@ -214,6 +214,13 @@ spacing. It replaces the Footer Style while it has a row. To start from what you
 custom footer from this style**: it copies the current footer into rows as a draft. See
 [FOOTER-BUILDER.md](./FOOTER-BUILDER.md).
 
+The header works the same way: **Custom Header Layout** on the Header & Menu tab builds the header from rows
+with start, centre and end zones (logo, menu, buttons, links, contact details, social links, an announcement).
+Make a row **Floating** for a rounded bar over the page, or **Compact** for a top bar. On phones, the first menu
+becomes the menu button and the blocks marked **Move into the Phone Menu** appear inside it. **Header Design › Build
+a custom header from this style** copies the current header into rows as a draft. See
+[HEADER-BUILDER.md](./HEADER-BUILDER.md).
+
 ### A different header or footer on some pages
 
 Landing pages and campaigns often need a header without the menu, or a smaller footer. Every new

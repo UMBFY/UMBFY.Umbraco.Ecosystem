@@ -3,6 +3,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
+using HeaderBuilderAliases = UMBFY.Umbraco.StarterKit.SiteBuilder.Header.HeaderBuilderAliases;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 
@@ -21,6 +22,9 @@ internal sealed record NavigationDataTypes(
 {
     /// <summary>The Footer Layout Block Grid (SK-08.6); set once its element types exist.</summary>
     public IDataType? FooterLayout { get; init; }
+
+    /// <summary>The Header Layout Block Grid (SK-08.7); set once its element types exist.</summary>
+    public IDataType? HeaderLayout { get; init; }
 }
 
 /// <summary>
@@ -157,7 +161,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
         Prop(SiteBuilderAliases.UtilityBar, "Show Top Bar", dts.TrueFalse, group, groupName, offset + 6, UtilityBarDescription),
         Prop(SiteBuilderAliases.UtilityMenu, "Top Bar Menu", nav.MenuPicker, group, groupName, offset + 7, "Small links in the top bar, e.g. Support, Careers, Log in."),
         Prop(SiteBuilderAliases.HeaderDesign, "Header Design", nav.HeaderDesign, group, groupName, offset + 8, "Fine-tune the chosen Header Style: width, height, logo and menu position, background, border, shadow, scrolling and the phone menu. Leave on Default to keep the style as designed."),
+        .. nav.HeaderLayout is { } headerLayout
+            ? new[] { Prop(HeaderBuilderAliases.HeaderLayout, "Custom Header Layout", headerLayout, group, groupName, offset + 10, HeaderLayoutDescription) with { LabelOnTop = true } }
+            : Array.Empty<SchemaPropertyDefinition>(),
     ];
+
+    private const string HeaderLayoutDescription =
+        "Optional. Build the header yourself from rows (top bar, main bar, below) with start, centre and end zones: " +
+        "logo, menus (with mega menus), buttons, contact details, links and text, each row with its own background, " +
+        "height and shape (e.g. a floating bar). When it has a row, it replaces the Header Style. Sticky Header, " +
+        "Transparent Over Hero and Header Design still apply. The phone menu is built from the blocks automatically.";
 
     /// <summary>Footer properties shared by Site Settings (default footer) and Footer nodes.</summary>
     private static SchemaPropertyDefinition[] FooterDefinitions(StarterKitDataTypeSet dts, IDataType footerVariant, IDataType footerColumns, NavigationDataTypes nav, string group, string groupName, int offset) =>

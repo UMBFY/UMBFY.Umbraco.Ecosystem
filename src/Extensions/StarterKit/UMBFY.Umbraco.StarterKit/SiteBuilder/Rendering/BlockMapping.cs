@@ -24,6 +24,12 @@ public sealed record UmbfyRenderContext(
 
     /// <summary>The node holding the Footer Layout (Site Settings, Global Defaults or a Footer node).</summary>
     public Guid? FooterSourceKey { get; init; }
+
+    /// <summary>
+    /// Set while a custom header (Header Layout, SK-08.7) renders: the site's header content and the phone menu
+    /// being collected from the blocks. Null everywhere else.
+    /// </summary>
+    public SiteBuilder.Header.HeaderBuildState? Header { get; init; }
 }
 
 /// <summary>

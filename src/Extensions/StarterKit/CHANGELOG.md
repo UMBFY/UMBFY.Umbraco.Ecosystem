@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.29.0
+
+SK-08.7 **Header Builder**: build a header from rows of blocks instead of a fixed Header Style. See
+`docs/packages/StarterKit/HEADER-BUILDER.md`.
+
+- **Custom Header Layout** (`headerLayout`, Block Grid **UMBFY - Header Layout**) on Site Settings › Header & Menu,
+  Global Defaults and every Header node. When it has a row it replaces the Header Style; empty means nothing
+  changes.
+  - **Header Row**: start, centre and end zones (a centred block stays exactly in the middle).
+    - Shape: standard or **floating** (an inset rounded bar with a shadow, over the page).
+    - Height (standard / compact / tall), bottom edge (none / line / shadow).
+    - The section design editors: background, text colour, spacing, width, visibility.
+  - **Blocks**: Logo, Menu (dropdowns and mega menus; empty = the website's menu), Buttons, Links, Contact
+    Details, Social Links, Text (plain or badge, optional link). Each has **Move into the Phone Menu** and
+    visibility settings.
+  - **Phones**: the first Menu is the main navigation and opens the phone menu; blocks moved into the phone menu
+    follow it in block order. Header Design's look, scrolling (sticky, transparent, hide on scroll) and phone
+    options apply; its logo/menu/button positions stay with the Header Styles.
+- **Start from this style**: Header Design › Build it yourself turns the current Header Style into rows (the
+  utility bar becomes a compact top row; Floating a floating row; Centered and Centered Logo use the centre
+  zone), saved as a draft. Never overwrites without **Replace**; checks Update permission.
+  - API: `POST …/umbfy/starter-kit/header-builder/{key}/start-from-style`.
+  - The Header and Footer Designers share one "Build it yourself" panel (`umbfy-sk-layout-builder-panel`).
+- The **SaaS kit** ships a custom header: an announcement bar and a floating main bar with the mega menu. Kits
+  can use `headerLayout` with short block names (`headerRow`, `headerLogo`, `headerMenu`, …).
+- **Extensible:** view folders `HeaderRow` (per shape), `HeaderLogo`, `HeaderMenu`, … can be overridden with
+  Razor; agencies can add their own header blocks (search, language switcher) and put them in the phone menu.
+- The site JavaScript and CSS accept the main navigation inside a header block (`.umbfy-header-menu > .umbfy-nav`)
+  with unchanged specificity; Header Style markup and rendering are unchanged.
+- **Schema `starter-kit-site-builder-v16`**: additive only (new element types, data types, one property); keys in
+  the `a1000001-6667-…` range.
+
 ## 0.28.0
 
 SK-08.6 **Footer Builder**: build a footer from rows of blocks instead of a fixed Footer Style. See
