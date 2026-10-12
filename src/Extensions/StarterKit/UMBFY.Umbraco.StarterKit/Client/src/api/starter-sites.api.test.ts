@@ -54,6 +54,13 @@ describe("describeSchemaStatus", () => {
     expect(h.tone).toBe("danger");
     expect(h.advice[0]).toContain("Navigation and Designs");
   });
+
+  it("flags headers and footers not yet moved into nodes (SK-08.10), and accepts servers that do not report it", () => {
+    const h = describeSchemaStatus({ ...current, headerFooterNodesComplete: false });
+    expect(h.tone).toBe("warning");
+    expect(h.advice[0]).toContain("Header and Footer nodes");
+    expect(describeSchemaStatus({ ...current, headerFooterNodesComplete: true }).tone).toBe("positive");
+  });
 });
 
 describe("runSchemaUpgrade", () => {

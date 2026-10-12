@@ -41,6 +41,7 @@ public sealed record SchemaUpgradeStatus(
     bool UpToDate,
     bool WebsiteSettingsComplete,
     bool ConfigurationFoldersComplete,
+    bool HeaderFooterNodesComplete,
     bool AutoInstall,
     string ServerRole,
     bool CanRunHere,
@@ -58,6 +59,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     private readonly IKeyValueService _keyValues;
     private readonly IStarterKitComponentSchemaInstaller _installer;
     private readonly IWebsiteSettingsProvisioner _websiteSettings;
+    private readonly IHeaderFooterConsolidator _headerFooter;
     private readonly IUmbracoContextFactory _umbracoContexts;
     private readonly ILogger<StarterKitSchemaUpgrader> _logger;
 
@@ -68,6 +70,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         IKeyValueService keyValues,
         IStarterKitComponentSchemaInstaller installer,
         IWebsiteSettingsProvisioner websiteSettings,
+        IHeaderFooterConsolidator headerFooter,
         IUmbracoContextFactory umbracoContexts,
         ILogger<StarterKitSchemaUpgrader> logger)
     {
@@ -77,6 +80,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         _keyValues = keyValues;
         _installer = installer;
         _websiteSettings = websiteSettings;
+        _headerFooter = headerFooter;
         _umbracoContexts = umbracoContexts;
         _logger = logger;
     }
@@ -93,7 +97,8 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
 
         return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options), StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal) ||
-               !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal);
+               !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal) ||
+               !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal);
     }
 
     public SchemaUpgradeStatus GetStatus()
@@ -108,6 +113,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             string.Equals(stored, expected, StringComparison.Ordinal),
             string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal),
             string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal),
+            string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal),
             options.AutoInstallComponentSchema,
             _serverRole.CurrentServerRole.ToString(),
             CanRunHere,
@@ -166,6 +172,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
 
             changes += await UpgradeWebsiteSettingsAsync(notes).ConfigureAwait(false);
             changes += OrganizeConfiguration(force, notes);
+            changes += await ConsolidateHeadersAndFootersAsync(notes).ConfigureAwait(false);
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, true, stamp, changes, notes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -235,6 +242,36 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         }
 
         return result.Messages.Count;
+    }
+
+    /// <summary>
+    /// SK-08.10: each website's header and footer move from its settings into Header and Footer nodes (once).
+    /// Until every website is done the settings keep their fields and pages render from them; it runs again on
+    /// the next start.
+    /// </summary>
+    private async Task<int> ConsolidateHeadersAndFootersAsync(List<string> notes)
+    {
+        if (string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
+        HeaderFooterConsolidationResult result = await _headerFooter.ConsolidateAsync().ConfigureAwait(false);
+        foreach (string message in result.Messages)
+        {
+            _logger.LogInformation("UMBFY headers and footers: {Message}", message);
+        }
+
+        if (result.IsComplete)
+        {
+            _keyValues.SetValue(HeaderFooterNodesStampKey, HeaderFooterNodesComplete);
+        }
+        else
+        {
+            notes.AddRange(result.Messages.Where(m => m.Contains("could not", StringComparison.Ordinal)));
+        }
+
+        return result.NodesCreated;
     }
 
     private SchemaUpgradeRun? ReadLastRun()

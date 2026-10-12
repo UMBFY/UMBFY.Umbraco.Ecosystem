@@ -5,8 +5,8 @@ mega menus), buttons, links, contact details, social links and an announcement a
 (e.g. a top bar above the main bar), and make a row **float** as a rounded bar over the page. Header Styles stay
 the fast path; the builder is opt-in, per header.
 
-- Property: **Custom Header Layout** (`headerLayout`) on Site Settings › Header & Menu, Global Defaults › Header
-  & Menu and every Header node.
+- Property: **Custom Header Layout** (`headerLayout`) on Header nodes (Navigation). Since 0.32.0 a website's header is
+  always a Header node: its **Website header**, picked under Settings › Website Header.
 - Data type: **UMBFY - Header Layout**, a core Umbraco Block Grid.
 - **When the layout has a row, it replaces the Header Style.** Empty means the Header Style renders exactly as
   before. Existing websites are unchanged by the upgrade (243/243 pages identical on the test host).
@@ -52,8 +52,8 @@ below it, what the phone menu holds. It reads the grid as you edit and saves not
 
 ### One header for the whole website
 
-To use a Header node (Navigation) everywhere, pick it under **Website Header** on Site Settings › Header & Menu
-(or Global Defaults for every website without one). A page's own Header (Layout tab) still wins.
+Each website's header is its **Website header** node (Navigation), picked under **Website Header** on Site Settings ›
+Header & Menu (Global Defaults' applies to every website without one). A page's own Header (Layout tab) still wins.
 
 ### Phones and tablets
 
@@ -74,7 +74,7 @@ shadow, distance from the top and Menu on phones all work on a custom header. La
 
 ### Start from this style
 
-On the Header & Menu tab, **Header Design › Build it yourself › Build a custom header from this style** turns the
+On a Header node, **Header Design › Build it yourself › Build a custom header from this style** turns the
 current Header Style into rows:
 
 | Header Style | Rows created |

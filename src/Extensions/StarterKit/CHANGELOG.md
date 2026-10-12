@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.32.0
+
+SK-08.10 **One place to design a header or footer**. Before, the full header and footer editors were repeated on
+Global Defaults, on every website's settings and on every Header/Footer node, which was confusing.
+
+- **Headers, footers and menus are designed only on their nodes in Navigation.** Site Settings and Global Defaults
+  keep one field each: **Website Header** (Header & Menu tab) and **Website Footer** (Footer tab). Company details
+  (logo, contact, social profiles) stay on the settings and are used by every header and footer.
+- **Upgrade (automatic, once):** each website's header and footer become its **Website header** and **Website
+  footer** nodes in its Navigation, with the values that rendered (the website's own, Global Defaults' where it had
+  none). Live and unpublished values move separately. Websites that only inherited keep using Global Defaults'
+  new nodes. Then the duplicate fields (25) are removed from the settings types. Until every website is done,
+  nothing is removed and pages keep rendering from the settings. Test host: 243/243 pages identical.
+- **Menu Design only on Menus.** The website's Menu Design moves onto the Menu its header uses (a shared Global
+  menu is copied first). A **Menu without entries** is the automatic menu, so automatic menus can carry a design.
+- Fallbacks follow the nodes: a Header without a Menu uses the website header's menu, a Footer with an empty
+  Copyright uses the website footer's.
+- **Kits:** every imported website gets its own Website header and footer nodes (kit JSON unchanged: the Home's
+  header/footer values are moved into the nodes on import). Cloning a website copies them with its settings.
+- **Simple Menu Links** (settings) is removed when no website uses it; otherwise it stays until replaced by a Menu.
+- Website Header and Website Footer are checked like the other pickers: a website can pick its own nodes or
+  Global Defaults', not another website's.
+- Upgrade status (Starter Sites dashboard) reports the step; schema `starter-kit-site-builder-v19`.
+
 ## 0.31.0
 
 SK-08.9 **Header Search, Language Switcher, Search Results, and a document type clean-up**.

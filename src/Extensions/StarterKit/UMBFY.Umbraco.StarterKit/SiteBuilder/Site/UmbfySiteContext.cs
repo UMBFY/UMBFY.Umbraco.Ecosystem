@@ -168,14 +168,19 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl);
 
         BrandIdentity brand = BuildBrand(values, root, siteName);
+        // SK-08.10: a page's Header, else the website's (its Website Header, else Global Defaults'). Settings that
+        // still carry header fields (before the upgrade has moved them) render as before.
+        UmbfySettingsChain? websiteHeader = WebsiteSource(values, root, SiteBuilderAliases.WebsiteHeader, SiteBuilderAliases.HeaderDocumentType);
         UmbfySettingsChain headerSource = LayoutSource(page, root, SiteBuilderAliases.PageHeader, SiteBuilderAliases.HeaderDocumentType)
-            ?? WebsiteSource(values, root, SiteBuilderAliases.WebsiteHeader, SiteBuilderAliases.HeaderDocumentType)
+            ?? websiteHeader
             ?? values;
+        UmbfySettingsChain[] menuFallback = websiteHeader is null ? [values] : [websiteHeader, values];
+        UmbfySettingsChain? websiteFooter = WebsiteSource(values, root, SiteBuilderAliases.WebsiteFooter, SiteBuilderAliases.FooterDocumentType);
         UmbfySettingsChain footerSource = LayoutSource(page, root, SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType)
-            ?? WebsiteSource(values, root, SiteBuilderAliases.WebsiteFooter, SiteBuilderAliases.FooterDocumentType)
+            ?? websiteFooter
             ?? values;
-        HeaderRenderModel header = BuildHeader(headerSource, values, settings, page, root, brand, theme, currentUrl, rtl);
-        FooterRenderModel footer = BuildFooter(footerSource, values, brand, siteName, theme, settings.Contact, render);
+        HeaderRenderModel header = BuildHeader(headerSource, menuFallback, values, settings, page, root, brand, theme, currentUrl, rtl);
+        FooterRenderModel footer = BuildFooter(footerSource, websiteFooter, values, brand, siteName, theme, settings.Contact, render);
         PageLayout layout = PageLayout.For(page);
         BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) &&
                                       !layout.HidesBreadcrumbs && !PublishedContentCompat.SameAs(page, root)
@@ -199,7 +204,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             FooterLayout = CustomFooter(footerSource, out Guid? footerLayoutSource),
             FooterLayoutSource = footerLayoutSource,
             HeaderLayout = CustomHeader(headerSource),
-            MenuFor = menu => HeaderMenuFor(menu, headerSource, values, root, currentUrl),
+            MenuFor = menu => HeaderMenuFor(menu, headerSource, menuFallback, values, root, currentUrl),
             SocialLinks = SocialLinks(values),
         };
     }
@@ -211,19 +216,34 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             ? grid
             : null;
 
-    /// <summary>A header menu: a picked Menu node, or the website's menu, with the Menu Design that applies.</summary>
-    private HeaderMenu HeaderMenuFor(IPublishedContent? menu, UmbfySettingsChain header, UmbfySettingsChain site, IPublishedContent root, string currentUrl)
+    /// <summary>
+    /// A header menu: a picked Menu node (one without entries lists the pages), or the website's menu, with the
+    /// Menu Design that applies: the picked menu's, else the header's main menu's (SK-08.10), else the settings'.
+    /// </summary>
+    private HeaderMenu HeaderMenuFor(IPublishedContent? menu, UmbfySettingsChain header, UmbfySettingsChain[] fallback, UmbfySettingsChain site, IPublishedContent root, string currentUrl)
     {
         bool isMenu = menu is not null && string.Equals(menu.ContentType.Alias, SiteBuilderAliases.MenuDocumentType, StringComparison.Ordinal);
-        IReadOnlyList<NavigationItem> items = isMenu ? MenuItems(menu, _blocks.Media) : BuildNavigation(header, site, root, _blocks.Media);
+        IReadOnlyList<NavigationItem> picked = isMenu ? MenuItems(menu, _blocks.Media) : [];
+        IReadOnlyList<NavigationItem> items = picked.Count > 0 ? picked
+            : isMenu ? AutomaticNavigation(root)
+            : BuildNavigation(header, fallback, site, root, _blocks.Media);
         ResolvedNavigation navigation = _navigation.Resolve(items, currentUrl, "horizontal", maxDepth: 2);
-        MenuDesign design = MenuDesign.Parse(PublishedValues.JsonText(isMenu ? menu : MenuNode(header, site), SiteBuilderAliases.MenuDesign));
-        if (design.IsEmpty)
+        MenuDesign design = MenuDesignOf(isMenu ? menu : null, header, fallback, site);
+        return new HeaderMenu(navigation, design.IsEmpty ? null : design, isMenu ? PublishedContentCompat.DisplayName(menu!) : null);
+    }
+
+    private static MenuDesign MenuDesignOf(IPublishedContent? picked, UmbfySettingsChain header, UmbfySettingsChain[] fallback, UmbfySettingsChain site)
+    {
+        foreach (IPublishedContent? menu in new[] { picked, MenuNode(header, fallback) })
         {
-            design = MenuDesign.Parse(PublishedValues.JsonText(site.Source(SiteBuilderAliases.MenuDesign), SiteBuilderAliases.MenuDesign));
+            MenuDesign design = MenuDesign.Parse(PublishedValues.JsonText(menu, SiteBuilderAliases.MenuDesign));
+            if (!design.IsEmpty)
+            {
+                return design;
+            }
         }
 
-        return new HeaderMenu(navigation, design.IsEmpty ? null : design, isMenu ? PublishedContentCompat.DisplayName(menu!) : null);
+        return MenuDesign.Parse(PublishedValues.JsonText(site.Source(SiteBuilderAliases.MenuDesign), SiteBuilderAliases.MenuDesign));
     }
 
     /// <summary>The footer's Footer Layout when it has at least one row (SK-08.6).</summary>
@@ -396,6 +416,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
 
     private HeaderRenderModel BuildHeader(
         UmbfySettingsChain source,
+        UmbfySettingsChain[] fallback,
         UmbfySettingsChain site,
         UmbfySiteSettings settings,
         IPublishedContent page,
@@ -426,15 +447,11 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         }
 
         ResolvedNavigation navigation = showNavigation
-            ? _navigation.Resolve(BuildNavigation(source, site, root, _blocks.Media), currentUrl, "horizontal", maxDepth: 2)
+            ? _navigation.Resolve(BuildNavigation(source, fallback, site, root, _blocks.Media), currentUrl, "horizontal", maxDepth: 2)
             : ResolvedNavigation.Empty;
 
         // SK-08.4.4: the Menu node's design wins, then the website's default (also for automatic menus).
-        MenuDesign menuDesign = MenuDesign.Parse(PublishedValues.JsonText(MenuNode(source, site), SiteBuilderAliases.MenuDesign));
-        if (menuDesign.IsEmpty)
-        {
-            menuDesign = MenuDesign.Parse(PublishedValues.JsonText(site.Source(SiteBuilderAliases.MenuDesign), SiteBuilderAliases.MenuDesign));
-        }
+        MenuDesign menuDesign = MenuDesignOf(null, source, fallback, site);
 
         UtilityBarModel? utility = null;
         if (source.Bool(SiteBuilderAliases.UtilityBar))
@@ -462,10 +479,13 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             menuDesign.IsEmpty ? null : menuDesign);
     }
 
-    /// <summary>The Menu node the header uses: the header's, then the site's (null for automatic menus).</summary>
-    private static IPublishedContent? MenuNode(UmbfySettingsChain header, UmbfySettingsChain values)
+    /// <summary>
+    /// The Menu node the header uses: the header's, then (for a header without a Menu) the website header's, then
+    /// the settings' (before the upgrade). Null for automatic menus.
+    /// </summary>
+    private static IPublishedContent? MenuNode(UmbfySettingsChain header, UmbfySettingsChain[] fallback)
     {
-        foreach (UmbfySettingsChain source in new[] { header, values })
+        foreach (UmbfySettingsChain source in fallback.Prepend(header))
         {
             if (source.Content(SiteBuilderAliases.Menu) is { } menu &&
                 string.Equals(menu.ContentType.Alias, SiteBuilderAliases.MenuDocumentType, StringComparison.Ordinal))
@@ -482,11 +502,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     /// then the simple menu links (site settings); otherwise the menu is generated from the visible
     /// children of the site root, two levels deep.
     /// </summary>
-    private static IReadOnlyList<NavigationItem> BuildNavigation(UmbfySettingsChain header, UmbfySettingsChain values, IPublishedContent root, IUmbfyMediaResolver? media)
+    private static IReadOnlyList<NavigationItem> BuildNavigation(UmbfySettingsChain header, UmbfySettingsChain[] fallback, UmbfySettingsChain values, IPublishedContent root, IUmbfyMediaResolver? media)
     {
-        if (MenuNode(header, values) is { } menu)
+        // A Menu without entries is the automatic menu (SK-08.10): it can still carry a Menu Design.
+        if (MenuNode(header, fallback) is { } menu && MenuItems(menu, media) is { Count: > 0 } entries)
         {
-            return MenuItems(menu, media);
+            return entries;
         }
 
         IReadOnlyList<UmbfyLinkInput> manual = values.Links(SiteBuilderAliases.MainNavigation);
@@ -495,6 +516,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             return manual.Select((l, i) => new NavigationItem(l.Label ?? string.Empty, l, SortOrder: i)).ToArray();
         }
 
+        return AutomaticNavigation(root);
+    }
+
+    /// <summary>The automatic menu: the visible children of the website's Home, two levels deep.</summary>
+    private static IReadOnlyList<NavigationItem> AutomaticNavigation(IPublishedContent root)
+    {
         List<NavigationItem> items = [];
         int order = 0;
         foreach (IPublishedContent child in VisibleChildren(root))
@@ -605,6 +632,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
 
     private FooterRenderModel BuildFooter(
         UmbfySettingsChain source,
+        UmbfySettingsChain? website,
         UmbfySettingsChain site,
         BrandIdentity brand,
         string siteName,
@@ -634,7 +662,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             ? SocialLinks(site)
             : _social.Resolve([]);
 
-        string copyright = (source.Text(SiteBuilderAliases.Copyright) ?? site.Text(SiteBuilderAliases.Copyright) ?? "© {year} " + siteName)
+        // An empty Copyright on a page's Footer uses the website footer's (SK-08.10), then the settings' (before the upgrade).
+        string copyright = (source.Text(SiteBuilderAliases.Copyright) ?? website?.Text(SiteBuilderAliases.Copyright) ?? site.Text(SiteBuilderAliases.Copyright) ?? "© {year} " + siteName)
             .Replace("{year}", DateTime.UtcNow.Year.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
             .Replace("{siteName}", siteName, StringComparison.OrdinalIgnoreCase);
 

@@ -137,6 +137,7 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
         PublishIfNeeded(root, userId);
 
         IContent? global = FindGlobalDefaults(root);
+        bool newGlobal = global is null;
         if (global is null)
         {
             global = _content.Create("Global Defaults", root, SiteBuilderAliases.GlobalSettingsDocumentType, userId);
@@ -149,11 +150,48 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
         PublishIfNeeded(global, userId);
         if (FoldersInstalled())
         {
-            EnsureFolders(global, userId);
+            SettingsFolders folders = EnsureFolders(global, userId);
+            if (newGlobal)
+            {
+                EnsureDefaultHeaderAndFooter(global, folders.Navigation, userId);
+            }
         }
 
         EnsureSettingsRootLast(userId);
         return root;
+    }
+
+    /// <summary>
+    /// SK-08.10: a new Global Defaults gets a "Website header" and "Website footer" (the built-in defaults) and picks
+    /// them, so editors always have a header and footer to open in Navigation.
+    /// </summary>
+    private void EnsureDefaultHeaderAndFooter(IContent global, IContent navigation, int userId)
+    {
+        bool changed = false;
+        foreach ((string picker, string type, string name) in new[]
+                 {
+                     (SiteBuilderAliases.WebsiteHeader, SiteBuilderAliases.HeaderDocumentType, "Website header"),
+                     (SiteBuilderAliases.WebsiteFooter, SiteBuilderAliases.FooterDocumentType, "Website footer"),
+                 })
+        {
+            if (!global.Properties.Contains(picker) || _contentTypes.Get(type) is null ||
+                !string.IsNullOrWhiteSpace(global.GetValue<string>(picker)))
+            {
+                continue;
+            }
+
+            IContent node = _content.Create(name, navigation.Id, type, userId);
+            _content.Save(node, userId);
+            PublishIfNeeded(node, userId);
+            global.SetValue(picker, Udi(node.Key));
+            changed = true;
+        }
+
+        if (changed)
+        {
+            _content.Save(global, userId);
+            PublishIfNeeded(global, userId);
+        }
     }
 
     public IContent CreateSiteSettings(string siteName, int userId = WebsiteSettingsProvisioner.SystemUserId, bool publish = true)
@@ -533,6 +571,8 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
     [
         (SiteBuilderAliases.Menu, SiteBuilderAliases.MenuDocumentType, "menu"),
         (SiteBuilderAliases.UtilityMenu, SiteBuilderAliases.MenuDocumentType, "menu"),
+        (SiteBuilderAliases.WebsiteHeader, SiteBuilderAliases.HeaderDocumentType, "header"),
+        (SiteBuilderAliases.WebsiteFooter, SiteBuilderAliases.FooterDocumentType, "footer"),
         (SiteBuilderAliases.PageHeader, SiteBuilderAliases.HeaderDocumentType, "header"),
         (SiteBuilderAliases.PageFooter, SiteBuilderAliases.FooterDocumentType, "footer"),
         (SiteBuilderAliases.SiteTheme, SiteBuilderAliases.ThemeDocumentType, "theme"),

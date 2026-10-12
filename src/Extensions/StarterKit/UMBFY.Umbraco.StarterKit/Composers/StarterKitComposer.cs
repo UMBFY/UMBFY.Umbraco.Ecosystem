@@ -182,6 +182,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<IUmbfySiteSettingsService, UmbfySiteSettingsService>();
         builder.Services.AddSingleton<IWebsiteSettingsProvisioner, WebsiteSettingsProvisioner>();
+        builder.Services.AddSingleton<IHeaderFooterConsolidator, HeaderFooterConsolidator>();
         builder.AddNotificationHandler<ContentSavingNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentSavedNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentPublishedNotification, WebsiteSettingsNotificationHandler>();

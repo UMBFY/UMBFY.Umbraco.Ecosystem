@@ -1,7 +1,7 @@
 # Header styles and Header Design (0.19.0, SK-08.4.3)
 
-Headers are configured on a site's **Website Settings › Header & Menu** tab, or on a **Header** node a
-page picks (see [MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md)).
+Headers are configured on **Header** nodes in a website's **Navigation** folder; the website uses the one picked
+under Settings › Header & Menu › **Website Header** (0.32.0), and a page can pick another on its Layout tab.
 
 - **Header Style** picks a preset.
 - **Header Design** fine-tunes it with fixed choices.

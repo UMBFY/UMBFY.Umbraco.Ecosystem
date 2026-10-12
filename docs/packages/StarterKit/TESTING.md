@@ -147,6 +147,25 @@ UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
   phone menu; 0 on seven kits' home and contact pages (desktop and phone).
 - Backoffice gallery: 18/18 editors, 0 browser errors.
 
+## Headers and footers on nodes only (host upgrade, 0.32.0)
+
+- Upgrade 0.31 → 0.32 on the test host (25 websites, Global Defaults): 57 Header/Footer/Menu nodes created, 26
+  settings updated, 25 fields removed from the settings types; a second start does nothing.
+- Crawl before and after: **243/243 pages identical** (run twice: with the first and the final code, from the same
+  database backup).
+- Unpublished edits: a copyright changed only in a website's draft settings stays unpublished: the live footer node
+  has the old text, its draft the new one; the website keeps showing the old text.
+- Menu Design: the four websites with a website-wide Menu Design got a Menu without entries carrying it (automatic
+  menu unchanged).
+- Kit import (SaaS): the new website gets Website header, Website footer and its menus in Navigation; its header and
+  footer HTML are byte-identical to the same kit imported with 0.31 (apart from names and hosts).
+- Clone a website: the copy's Website Header and Footer point at its own copied nodes; header identical.
+- Fresh install + Blank kit: Global Defaults gets its own Website header and footer (built-in defaults, picked);
+  the website gets its own; the settings types carry only the two pickers.
+- Backoffice gallery: 18/18 editors (Header, Footer and Menu designers on their nodes), 0 browser errors.
+- Search e2e (Northlight, blocks now on its Website header): 22/22. axe-core on eight kits (home and contact,
+  desktop and phone): 0 violations.
+
 ## Accessibility sweep (browser)
 
 The 0.26 close-out ran axe-core (WCAG 2.2 A/AA) on every kit's home and contact page at 1440 and 390 px.

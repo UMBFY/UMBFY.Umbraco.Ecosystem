@@ -4,8 +4,8 @@ A footer built from **rows of blocks** instead of a fixed Footer Style. Every pa
 restyled, and each row has its own background, text colour, spacing and width: the same design editors as page
 sections. Footer Styles stay the fast path; the builder is opt-in, per footer.
 
-- Property: **Custom Footer Layout** (`footerLayout`) on Site Settings › Footer, Global Defaults › Footer and
-  every Footer node.
+- Property: **Custom Footer Layout** (`footerLayout`) on Footer nodes (Navigation). Since 0.32.0 a website's footer is
+  always a Footer node: its **Website footer**, picked under Settings › Website Footer.
 - Data type: **UMBFY - Footer Layout**, a core Umbraco Block Grid.
 - **When the layout has a row, it replaces the Footer Style.** Empty means the Footer Style renders exactly as
   before. Existing websites are unchanged by the upgrade (243/243 pages identical on the test host).
@@ -56,7 +56,7 @@ Right above the grid, **Layout Preview** sketches the footer: each row with its 
 (e.g. wide first) and a labelled placeholder for each block, such as a Links block's title. **Phone** stacks the
 columns as phones do. It reads the grid as you edit and saves nothing.
 
-To use a Footer node (Navigation) on every page, pick it under **Website Footer** on Site Settings › Footer.
+Each website's footer is its **Website footer** node (Navigation), picked under **Website Footer** on Site Settings › Footer.
 
 ### Footer Design still applies
 
@@ -67,7 +67,7 @@ Styles.
 
 ### Start from this style
 
-You don't have to start from an empty grid. On the Footer tab, **Footer Design › Build it yourself › Build a
+You don't have to start from an empty grid. On a Footer node, **Footer Design › Build it yourself › Build a
 custom footer from this style** turns the current Footer Style and its content into rows:
 
 | Footer Style | Rows created |

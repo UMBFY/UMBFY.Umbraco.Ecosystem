@@ -1,8 +1,7 @@
 # Footer layouts and Footer Design (0.21.0, SK-08.4.5)
 
-Footers are configured on a site's **Website Settings › Footer** tab, or on a **Footer** node a page
-picks (see [MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md); selection and inheritance are
-unchanged).
+Footers are configured on **Footer** nodes in a website's **Navigation** folder; the website uses the one picked
+under Settings › Footer › **Website Footer** (0.32.0), and a page can pick another on its Layout tab.
 
 - **Footer Style** picks a layout.
 - **Footer Design** fine-tunes it.

@@ -202,6 +202,8 @@ export interface SchemaUpgradeStatus {
   upToDate: boolean;
   websiteSettingsComplete: boolean;
   configurationFoldersComplete: boolean;
+  /** SK-08.10: headers and footers moved from the settings into Header and Footer nodes. */
+  headerFooterNodesComplete?: boolean;
   autoInstall: boolean;
   serverRole: string;
   canRunHere: boolean;
@@ -236,11 +238,13 @@ export function describeSchemaStatus(s: SchemaUpgradeStatus): SchemaHealth {
   if (!s.autoInstall) advice.push("Automatic upgrades are switched off (UMBFY:StarterKit:AutoInstallComponentSchema = false). Run the upgrade below after each package update.");
   if (!s.canRunHere) advice.push(`This server is a load-balanced front-end (${s.serverRole}). Upgrades run on the scheduling server only; open the backoffice there.`);
   if (s.lastRun && !s.lastRun.success) advice.push("The last upgrade did not finish. Its notes are below; run it again after fixing the cause.");
-  const complete = s.upToDate && s.websiteSettingsComplete && s.configurationFoldersComplete;
+  const nodes = s.headerFooterNodesComplete !== false;
+  const complete = s.upToDate && s.websiteSettingsComplete && s.configurationFoldersComplete && nodes;
   if (complete && (!s.lastRun || s.lastRun.success)) {
     return { tone: "positive", headline: `Up to date: the content structure matches package ${s.packageVersion}.`, advice };
   }
   if (!s.upToDate) advice.unshift(`The content structure is from an earlier version (${s.storedStamp ?? "not installed"}); this package expects ${s.expectedStamp}.`);
+  if (s.upToDate && !nodes) advice.unshift("Some websites' headers and footers have not been moved into Header and Footer nodes yet. The notes below say why.");
   if (s.upToDate && !s.configurationFoldersComplete) advice.unshift("Menus, headers, footers or themes have not all been moved into their Navigation and Designs folders yet.");
   if (s.upToDate && !s.websiteSettingsComplete) advice.unshift("Some websites have not been moved to Global Configuration yet (their Home page has unpublished changes).");
   return { tone: s.lastRun && !s.lastRun.success ? "danger" : "warning", headline: "The content structure needs an upgrade.", advice };

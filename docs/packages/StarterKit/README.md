@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.31.0`. Shipped: SK-00 → SK-08.9, SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)).
+**Package:** `0.32.0`. Shipped: SK-00 → SK-08.10, SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)).
 
 **Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
@@ -168,6 +168,7 @@ shipped under other names; those plans are listed under their new IDs below.
 | SK-08.7 | 0.29 | Header Builder: headers built from rows with start/centre/end zones, floating bars, phone menu from the blocks ([HEADER-BUILDER.md](./HEADER-BUILDER.md)) |
 | SK-08.8 | 0.30 | Website Header / Footer pickers (a Navigation node for every page) and a live Layout Preview above the Custom Layouts |
 | SK-08.9 | 0.31 | Header Search and Language Switcher blocks, Search Results page block, document type clean-up (folders, plain names, unused data types removed) |
+| SK-08.10 | 0.32 | One place to design headers and footers: Header/Footer nodes only, settings keep the Website Header/Footer pickers; automatic upgrade |
 
 ### Next
 

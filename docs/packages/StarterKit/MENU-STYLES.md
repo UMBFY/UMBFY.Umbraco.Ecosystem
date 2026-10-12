@@ -2,7 +2,7 @@
 
 Dropdowns and mega menus are styled with **Menu Design** and laid out per menu entry. The menu content
 schema is unchanged apart from a few optional fields. All menus use the same SK-08.2 navigation:
-automatic, **Simple Menu Links** and **Menu** nodes.
+automatic and **Menu** nodes (Simple Menu Links on the settings is retired in 0.32.0 when unused).
 
 Two starter sites show the range:
 
@@ -14,13 +14,13 @@ Two starter sites show the range:
 ## 1. Where it is set
 
 ```
-Menu Design:  the Menu node's Menu Design  →  Website Settings › Header & Menu › Menu Design  →  the theme
+Menu Design:  the Menu node's Menu Design  →  the header's main Menu's Menu Design  →  the theme
 ```
 
-- **Website Settings › Header & Menu › Menu Design** is the default for every menu on the site, including
-  automatic menus.
-- A **Menu** node can set its own **Menu Design** (Design tab). It then replaces the website's design;
-  the two are not merged.
+- Since 0.32.0 **Menu Design lives on the Menu only** (Design tab). The website-wide Menu Design on the settings
+  moved onto the Menu the website header uses during the upgrade.
+- For the automatic menu, use a **Menu without entries**: it still lists the pages, and carries the design.
+- A Menu picked by a header block without its own design uses the header's main Menu's design.
 - Every option starts on **Default**, which keeps the theme's look:
   - `--umbfy-dropdown-radius`, `--umbfy-dropdown-shadow` and the motion tokens from the Theme Designer;
   - otherwise the chosen Style's value. The editor shows what Default means for the current Style.
