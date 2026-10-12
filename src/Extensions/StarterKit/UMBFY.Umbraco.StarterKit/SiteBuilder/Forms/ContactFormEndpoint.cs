@@ -359,7 +359,7 @@ public sealed class ContactFormSubmissionHandler
         };
     }
 
-    private static IPublishedElement? FindInGrid(IEnumerable<BlockGridItem> items, Guid key)
+    internal static IPublishedElement? FindInGrid(IEnumerable<BlockGridItem> items, Guid key)
     {
         foreach (BlockGridItem item in items)
         {

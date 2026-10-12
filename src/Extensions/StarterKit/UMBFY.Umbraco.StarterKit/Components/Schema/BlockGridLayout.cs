@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Schema;
@@ -102,142 +100,24 @@ public static class BlockGridLayout
     /// <summary>
     /// Builds the full configuration, keeping blocks the site added that are not package-owned.
     /// </summary>
-    public static IDictionary<string, object> BuildConfiguration(IDictionary<string, object>? existing)
-    {
-        JsonArray blocks = [];
-        foreach (BlockDefinition block in Blocks)
-        {
-            blocks.Add(BuildBlock(block));
-        }
-
-        foreach (JsonObject custom in ExistingBlocks(existing).Where(b => !IsPackageBlock(b)))
-        {
-            blocks.Add(custom.DeepClone());
-        }
-
-        JsonArray groups = [];
-        foreach ((Guid key, string name) in Groups)
-        {
-            groups.Add(new JsonObject { ["key"] = key.ToString(), ["name"] = name });
-        }
-
-        foreach (JsonObject customGroup in ExistingArray(existing, "blockGroups").OfType<JsonObject>()
-                     .Where(g => Groups.All(p => !string.Equals(p.Key.ToString(), g["key"]?.GetValue<string>(), StringComparison.OrdinalIgnoreCase))))
-        {
-            groups.Add(customGroup.DeepClone());
-        }
-
-        return new Dictionary<string, object>
-        {
-            ["blocks"] = blocks,
-            ["blockGroups"] = groups,
-            ["gridColumns"] = 12,
-            ["validationLimit"] = new JsonObject(),
-            ["createLabel"] = "Add section or block",
-        };
-    }
+    public static IDictionary<string, object> BuildConfiguration(IDictionary<string, object>? existing) =>
+        BlockGridConfigurationBuilder.Build(
+            Blocks.Select(ToGridBlock).ToArray(),
+            Groups,
+            existing,
+            "Add section or block");
 
     /// <summary>True when the stored configuration already matches (avoids rewriting on every boot).</summary>
-    public static bool IsEquivalent(IDictionary<string, object>? existing, IDictionary<string, object> target)
-    {
-        if (existing is null)
-        {
-            return false;
-        }
+    public static bool IsEquivalent(IDictionary<string, object>? existing, IDictionary<string, object> target) =>
+        BlockGridConfigurationBuilder.IsEquivalent(existing, target);
 
-        foreach ((string key, object value) in target)
-        {
-            if (!existing.TryGetValue(key, out object? current) || !JsonNode.DeepEquals(ToNode(current), ToNode(value)))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static JsonObject BuildBlock(BlockDefinition block)
-    {
-        JsonObject node = new()
-        {
-            ["contentElementTypeKey"] = block.ContentKey.ToString(),
-            ["label"] = block.Label,
-            ["groupKey"] = block.GroupKey.ToString(),
-            ["allowAtRoot"] = true,
-            ["allowInAreas"] = block.AllowInAreas,
-            ["columnSpanOptions"] = new JsonArray(new JsonObject { ["columnSpan"] = 12 }),
-            ["rowMinSpan"] = 1,
-            ["rowMaxSpan"] = 1,
-            ["editorSize"] = block.EditorSize,
-            ["forceHideContentEditorInOverlay"] = false,
-        };
-
-        if (block.SettingsKey is Guid settings)
-        {
-            node["settingsElementTypeKey"] = settings.ToString();
-        }
-
-        JsonArray areas = [];
-        foreach (AreaDefinition area in block.Areas ?? [])
-        {
-            JsonArray allowance = [];
-            if (area.ContentOnly)
-            {
-                foreach (Guid key in ColumnContentKeys)
-                {
-                    allowance.Add(new JsonObject { ["elementTypeKey"] = key.ToString() });
-                }
-            }
-
-            areas.Add(new JsonObject
-            {
-                ["key"] = area.Key.ToString(),
-                ["alias"] = area.Alias,
-                ["columnSpan"] = area.ColumnSpan,
-                ["rowSpan"] = 1,
-                ["minAllowed"] = 0,
-                ["createLabel"] = area.CreateLabel,
-                ["specifiedAllowance"] = allowance,
-            });
-        }
-
-        node["areaGridColumns"] = 12;
-        node["areas"] = areas;
-        return node;
-    }
-
-    private static bool IsPackageBlock(JsonObject block)
-    {
-        string? key = block["contentElementTypeKey"]?.GetValue<string>();
-        return Guid.TryParse(key, out Guid parsed) && PackageBlockKeys.Contains(parsed);
-    }
-
-    private static IEnumerable<JsonObject> ExistingBlocks(IDictionary<string, object>? existing) =>
-        ExistingArray(existing, "blocks").OfType<JsonObject>();
-
-    private static JsonArray ExistingArray(IDictionary<string, object>? existing, string key) =>
-        existing is not null && existing.TryGetValue(key, out object? value) && ToNode(value) is JsonArray array
-            ? array
-            : [];
-
-    private static JsonNode? ToNode(object? value) => value switch
-    {
-        null => null,
-        JsonNode node => JsonNode.Parse(node.ToJsonString()),
-        JsonElement element => JsonNode.Parse(element.GetRawText()),
-        string s when s.Length > 0 && (s[0] == '[' || s[0] == '{') => SafeParse(s),
-        _ => JsonSerializer.SerializeToNode(value),
-    };
-
-    private static JsonNode? SafeParse(string json)
-    {
-        try
-        {
-            return JsonNode.Parse(json);
-        }
-        catch (JsonException)
-        {
-            return JsonValue.Create(json);
-        }
-    }
+    private static GridBlock ToGridBlock(BlockDefinition block) => new(
+        block.ContentKey,
+        block.SettingsKey,
+        block.Label,
+        block.GroupKey,
+        AllowAtRoot: true,
+        block.AllowInAreas,
+        (block.Areas ?? []).Select(a => new GridArea(a.Key, a.Alias, a.ColumnSpan, a.CreateLabel, a.ContentOnly ? ColumnContentKeys : [])).ToArray(),
+        block.EditorSize);
 }

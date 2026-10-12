@@ -91,6 +91,16 @@ UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
 
 **Result on 0.27.0 (Umbraco 18):** 5/5 kits imported, 27/27 pages answered 200, 5 distinct homes.
 
+## Footer Builder (browser, 0.28.0)
+
+- Upgrade v14 → v15 on the test host: success, 23 items created; 243/243 existing pages byte-identical.
+- Agency kit imported with its custom footer (statement, four-column row, bottom bar), checked at 1440 / 900 / 390 px.
+- "Start from this style" through the Management API on four kit sites (SaaS, Consultant, Local Business, Blank):
+  - each created a draft and then published;
+  - a second call refused without `replace`;
+  - the backoffice button flow worked (create, reload, rows in the Block Grid).
+- axe-core on five sites with custom footers: 0 violations.
+
 ## Accessibility sweep (browser)
 
 The 0.26 close-out ran axe-core (WCAG 2.2 A/AA) on every kit's home and contact page at 1440 and 390 px.

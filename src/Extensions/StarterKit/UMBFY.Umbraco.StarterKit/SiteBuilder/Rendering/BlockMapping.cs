@@ -15,6 +15,15 @@ public sealed record UmbfyRenderContext(
     bool Rtl = false)
 {
     public string ThemeScope => Theme.ThemeId;
+
+    /// <summary>
+    /// Set while a custom footer (Footer Layout, SK-08.6) renders: the site's resolved footer content (brand,
+    /// contact, social profiles, copyright, legal links) that footer items show. Null everywhere else.
+    /// </summary>
+    public Components.Rendering.FooterRenderModel? Footer { get; init; }
+
+    /// <summary>The node holding the Footer Layout (Site Settings, Global Defaults or a Footer node).</summary>
+    public Guid? FooterSourceKey { get; init; }
 }
 
 /// <summary>

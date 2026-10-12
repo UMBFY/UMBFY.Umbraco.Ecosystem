@@ -65,6 +65,14 @@ public sealed record UmbfySiteContext(
     /// <summary>The page's own layout (Layout tab): width of its sections and whether breadcrumbs show.</summary>
     public PageLayout Layout { get; init; } = PageLayout.Default;
 
+    /// <summary>
+    /// The custom footer (Footer Layout, SK-08.6) of the footer in use, or null when it uses a Footer Style.
+    /// </summary>
+    public BlockGridModel? FooterLayout { get; init; }
+
+    /// <summary>The node that holds <see cref="FooterLayout"/>.</summary>
+    public Guid? FooterLayoutSource { get; init; }
+
     /// <summary>Classes for <c>&lt;main&gt;</c>: <c>umbfy-main</c> plus the page layout's class, if any.</summary>
     public string MainClass => Layout.CssClass is { } layout ? "umbfy-main " + layout : "umbfy-main";
 }
@@ -170,7 +178,23 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             staging)
         {
             Layout = layout,
+            FooterLayout = CustomFooter(footerSource, out Guid? footerLayoutSource),
+            FooterLayoutSource = footerLayoutSource,
         };
+    }
+
+    /// <summary>The footer's Footer Layout when it has at least one row (SK-08.6).</summary>
+    internal static BlockGridModel? CustomFooter(UmbfySettingsChain footer, out Guid? sourceKey)
+    {
+        sourceKey = null;
+        if (footer.Source(Footers.FooterBuilderAliases.FooterLayout) is not IPublishedContent holder ||
+            PublishedValues.Raw(holder, Footers.FooterBuilderAliases.FooterLayout) is not BlockGridModel { Count: > 0 } grid)
+        {
+            return null;
+        }
+
+        sourceKey = holder.Key;
+        return grid;
     }
 
     /// <summary>The nearest UMBFY Home ancestor; falls back to the content root so any document type works.</summary>
@@ -529,6 +553,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     {
         string variant = _variants.Resolve(FooterComponent.Instance, source.Text(SiteBuilderAliases.FooterVariant)).Id;
 
+        // A custom footer (Footer Layout) shows contact details and social links where its blocks put them;
+        // the Show Contact / Show Social Links switches belong to the Footer Styles.
+        bool custom = CustomFooter(source, out _) is not null;
+
         List<(string Title, IReadOnlyList<UmbfyLink> Links)> groups = [];
         foreach (IPublishedElement column in source.Elements(SiteBuilderAliases.FooterColumns))
         {
@@ -542,7 +570,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
 
         // Social profiles belong to the site; a footer only decides whether to show them.
         List<SocialLinkItem> social = [];
-        if (source.Bool(SiteBuilderAliases.ShowSocialLinks, defaultValue: true))
+        if (custom || source.Bool(SiteBuilderAliases.ShowSocialLinks, defaultValue: true))
         {
             int order = 0;
             foreach (IPublishedElement item in site.Elements(SiteBuilderAliases.SocialLinks))
@@ -570,9 +598,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             source.Source(SiteBuilderAliases.FooterCtaButtons) is { } ctaButtons
                 ? _blocks.ButtonGroup(ctaButtons, SiteBuilderAliases.FooterCtaButtons, legacyAlias: "-", ButtonGroupAppearance.HeroDefaults)
                 : null);
-        bool showContact = source.Bool(SiteBuilderAliases.ShowContact, defaultValue: true) && !contact.IsEmpty;
+        bool showContact = (custom || source.Bool(SiteBuilderAliases.ShowContact, defaultValue: true)) && !contact.IsEmpty;
         FooterDesign design = FooterDesign.Parse(PublishedValues.JsonText(source.Source(SiteBuilderAliases.FooterDesign), SiteBuilderAliases.FooterDesign));
-        string? newsletter = FooterLayouts.ShowsNewsletter(variant) ? FooterNewsletter(source, render) : null;
+        string? newsletter = !custom && FooterLayouts.ShowsNewsletter(variant) ? FooterNewsletter(source, render) : null;
 
         return new FooterRenderModel(
             brand,

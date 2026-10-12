@@ -233,6 +233,128 @@
           "label": "Terms of use",
           "page": "terms"
         }
+      ],
+      "footerLayout": [
+        {
+          "type": "footerRow",
+          "internalName": "Statement",
+          "settings": {
+            "columnWidths": "wide-first",
+            "verticalAlign": "end",
+            "spacing": {
+              "preset": "spacious"
+            }
+          },
+          "areas": {
+            "column1": [
+              {
+                "type": "footerText",
+                "style": "statement",
+                "title": "Have a project in mind?",
+                "text": "<p>Tell us where you want to go. We reply within one working day.</p>"
+              },
+              {
+                "type": "footerButtons",
+                "buttons": [
+                  {
+                    "label": "Start a project",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ]
+              }
+            ],
+            "column2": [
+              {
+                "type": "footerContact",
+                "style": "large",
+                "showAddress": false,
+                "showHours": false
+              }
+            ]
+          }
+        },
+        {
+          "type": "footerRow",
+          "internalName": "Links",
+          "settings": {
+            "columnWidths": "wide-first",
+            "divider": true,
+            "phoneLayout": "two"
+          },
+          "areas": {
+            "column1": [
+              {
+                "type": "footerBrand",
+                "tagline": "Brand, web and product design for ambitious teams."
+              }
+            ],
+            "column2": [
+              {
+                "type": "footerLinks",
+                "title": "Studio",
+                "links": [
+                  {
+                    "label": "About us",
+                    "page": "about"
+                  },
+                  {
+                    "label": "Work",
+                    "page": "work"
+                  },
+                  {
+                    "label": "Insights",
+                    "page": "insights"
+                  }
+                ]
+              }
+            ],
+            "column3": [
+              {
+                "type": "footerLinks",
+                "title": "Services",
+                "links": [
+                  {
+                    "label": "Brand & strategy",
+                    "page": "strategy"
+                  },
+                  {
+                    "label": "Web design",
+                    "page": "design"
+                  },
+                  {
+                    "label": "Development",
+                    "page": "development"
+                  }
+                ]
+              }
+            ],
+            "column4": [
+              {
+                "type": "footerSocial",
+                "title": "Follow us",
+                "style": "outline"
+              }
+            ]
+          }
+        },
+        {
+          "type": "footerRow",
+          "internalName": "Bottom bar",
+          "settings": {
+            "divider": true,
+            "spacing": {
+              "preset": "compact"
+            }
+          },
+          "areas": {
+            "column1": [
+              {
+                "type": "footerLegal"
+              }
+            ]
+          }
+        }
       ]
     },
     "blocks": [

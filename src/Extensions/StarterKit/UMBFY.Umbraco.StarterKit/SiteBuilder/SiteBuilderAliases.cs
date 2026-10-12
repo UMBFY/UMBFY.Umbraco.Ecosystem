@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v14";
+    public const string SchemaVersion = "starter-kit-site-builder-v15";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -281,7 +281,7 @@ public static class SiteBuilderAliases
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign,
         FooterVariant, FooterColumns, SocialLinks, Copyright,
-        FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks, FooterDesign, FooterNewsletter,
+        FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks, FooterDesign, FooterNewsletter, Footers.FooterBuilderAliases.FooterLayout,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
         NewsletterTarget, MetaPixelId, LinkedInPartnerId, TikTokPixelId, GoogleAdsId, ClarityProjectId, HotjarSiteId,
     ];
@@ -295,7 +295,7 @@ public static class SiteBuilderAliases
 
     /// <summary>Properties of a Footer node (the same aliases as the site's default footer).</summary>
     public static IReadOnlyList<string> FooterProperties { get; } =
-        [FooterVariant, FooterCtaHeading, FooterCtaText, FooterCtaButtons, FooterColumns, LegalLinks, ShowContact, ShowSocialLinks, Copyright, FooterDesign, FooterNewsletter];
+        [FooterVariant, FooterCtaHeading, FooterCtaText, FooterCtaButtons, FooterColumns, LegalLinks, ShowContact, ShowSocialLinks, Copyright, FooterDesign, FooterNewsletter, Footers.FooterBuilderAliases.FooterLayout];
 
     /// <summary>The configuration properties that existed on Home before 0.13 (moved by the upgrade).</summary>
     public static IReadOnlyList<string> LegacyHomeProperties { get; } =

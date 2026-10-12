@@ -6,6 +6,7 @@ unchanged).
 
 - **Footer Style** picks a layout.
 - **Footer Design** fine-tunes it.
+- **Custom Footer Layout** (0.28.0) builds the footer from rows of blocks instead; see [FOOTER-BUILDER.md](./FOOTER-BUILDER.md).
 
 All layouts render from the same footer content (link columns, contact details, social links, legal
 links, call to action), so switching layouts never means re-entering content.

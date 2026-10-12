@@ -232,12 +232,33 @@ public static class UmbfyHtmlHelperExtensions
         return new HtmlString("<div class=\"umbfy-container umbfy-breadcrumbs-bar\">" + markup.RenderBreadcrumbs(site.Breadcrumbs) + "</div>");
     }
 
-    /// <summary>Site footer (brand, link columns, social links, copyright).</summary>
+    /// <summary>
+    /// Site footer: the custom footer built from rows of blocks (Footer Layout, SK-08.6) when it has a row,
+    /// otherwise the chosen Footer Style (brand, link columns, social links, copyright).
+    /// </summary>
     public static async Task<IHtmlContent> UmbfyFooterAsync(this IHtmlHelper html)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
         IFoundationMarkupRenderer markup = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IFoundationMarkupRenderer>();
+        if (site.FooterLayout is { } layout)
+        {
+            IUmbfyBlockRenderer blocks = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyBlockRenderer>();
+            UmbfyRenderContext render = site.Render with { Footer = site.Footer, FooterSourceKey = site.FooterLayoutSource };
+            string rows = ToHtml(await blocks.RenderGridAsync(html, layout, render).ConfigureAwait(false));
+            if (!string.IsNullOrWhiteSpace(rows))
+            {
+                return new HtmlString(Footers.FooterBuilderMarkup.RenderFooter(site.Footer, rows));
+            }
+        }
+
         return new HtmlString(markup.RenderFooter(site.Footer));
+    }
+
+    private static string ToHtml(IHtmlContent content)
+    {
+        using StringWriter writer = new();
+        content.WriteTo(writer, System.Text.Encodings.Web.HtmlEncoder.Default);
+        return writer.ToString();
     }
 
     /// <summary>

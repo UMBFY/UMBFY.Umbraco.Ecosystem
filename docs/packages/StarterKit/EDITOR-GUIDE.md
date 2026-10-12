@@ -115,7 +115,7 @@ Global Configuration
 | Website | Show Breadcrumbs, Page Not Found, Form Notification Email |
 | Design | Theme (from Designs); Fallback Style, only used while no Theme is chosen |
 | Header & Menu | Header Style, Sticky Header, Transparent Over Hero, Menu, Simple Menu Links, Header Buttons (e.g. "Contact us"), Show Top Bar and Top Bar Menu, Header Design, Menu Design |
-| Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Copyright (`{year}` = current year), Newsletter Signup, Footer Design |
+| Footer | Footer Style, Call to Action, Footer Link Columns, Legal Links, Show Contact Details, Show Social Links, Copyright (`{year}` = current year), Newsletter Signup, Footer Design, Custom Footer Layout |
 | Domains | Primary Domain, Redirect Other Domains, Test & Staging Domains (see below) |
 | Marketing | Newsletter list and marketing pixels (§ 9) |
 | Privacy & Analytics | Analytics tool, cookie banner (§ 9) |
@@ -207,6 +207,12 @@ columns stack on phones. Every choice starts on *Default*.
 
 To add a newsletter signup, open **Newsletter Signup** on the Footer tab and add one. It only appears on
 the website once a newsletter list is chosen under your site's settings › **Marketing**.
+
+**Build it yourself.** For full control, fill in **Custom Footer Layout** on the Footer tab: rows of blocks (logo,
+links, contact details, social links, text, buttons, image, newsletter, copyright) with their own background and
+spacing. It replaces the Footer Style while it has a row. To start from what you have, use **Footer Design › Build a
+custom footer from this style**: it copies the current footer into rows as a draft. See
+[FOOTER-BUILDER.md](./FOOTER-BUILDER.md).
 
 ### A different header or footer on some pages
 
