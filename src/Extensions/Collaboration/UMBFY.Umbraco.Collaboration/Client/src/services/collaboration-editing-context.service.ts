@@ -363,10 +363,11 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
     this.#activity = activity;
     await collaborationRealtimeClient.setActivity(activity);
 
-    // After a successful own save the workspace typically becomes clean.
-    // Always refresh this tab's baseline so ContentSaved conflict evaluation
-    // (which still saw UnsavedChanges) does not leave a false ConflictRisk.
+    // After a successful own save/publish the workspace typically becomes clean.
+    // Refresh this tab's baseline and open a short grace window so late
+    // ConflictRisk / RemoteChangeAvailable pushes from our own write settle quietly.
     if (previous === "UnsavedChanges" && activity !== "UnsavedChanges") {
+      collaborationRealtimeClient.markOwnPersistGrace();
       await collaborationRealtimeClient.refreshBaseline();
     }
   }

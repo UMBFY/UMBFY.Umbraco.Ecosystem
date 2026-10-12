@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Own save/publish no longer prompts Conflict Guard “Review latest” for the actor’s clean tab; other collaborators still get review/reload awareness, and the actor’s dirty other tabs still get ConflictRisk.
 - Collaboration `SetActivity`: client coalesce + server soft-ack for duplicate activity so normal editing no longer throws HubException rate-limit noise; unauthorized resource enter/snapshot denials logged at Debug.
 
 ## 1.0.0 - 2026-08-29

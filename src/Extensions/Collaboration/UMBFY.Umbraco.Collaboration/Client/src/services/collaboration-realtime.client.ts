@@ -250,6 +250,11 @@ export class CollaborationRealtimeClient {
   #currentConflict?: CollaborationConflictInfo;
   /** UI-only dismiss; does not clear server baseline/stale state. */
   #conflictUiDismissed = false;
+  /**
+   * After leaving UnsavedChanges (own save/publish), briefly treat clean-workspace
+   * conflict pushes as own-write races instead of "review latest".
+   */
+  #ownPersistGraceUntil = 0;
   #presenceHydrated = false;
   #reloadHandlers = new Set<() => Promise<boolean>>();
   #disposed = false;
@@ -460,6 +465,15 @@ export class CollaborationRealtimeClient {
     }
     await this.refreshBaseline();
     return true;
+  }
+
+  /** Mark a short window after own save/publish clears dirty state. */
+  markOwnPersistGrace(durationMs = 1500): void {
+    this.#ownPersistGraceUntil = Date.now() + Math.max(0, durationMs);
+  }
+
+  isInOwnPersistGrace(): boolean {
+    return Date.now() < this.#ownPersistGraceUntil;
   }
 
   async refreshBaseline(): Promise<CollaborationConflictInfo | undefined> {
@@ -827,6 +841,7 @@ export class CollaborationRealtimeClient {
     this.#currentResourceCollaborators = [];
     this.#currentConflict = undefined;
     this.#conflictUiDismissed = false;
+    this.#ownPersistGraceUntil = 0;
     this.#presenceHydrated = false;
     this.#authenticatedUserKey = undefined;
     this.#lastActivityAt = Date.now();
