@@ -34,7 +34,7 @@ public interface IWebsiteSettingsProvisioner
     IContent? FindGlobalDefaults(IContent root);
 
     /// <summary>Creates (and publishes) a Site Settings node for a website.</summary>
-    IContent CreateSiteSettings(string siteName, int userId = WebsiteSettingsProvisioner.SystemUserId, bool publish = true);
+    IContent CreateSiteSettings(string siteName, int userId = WebsiteSettingsProvisioner.SystemUserId, bool publish = true, bool headerAndFooter = true);
 
     /// <summary>
     /// Ensures the Navigation and Designs folders under a Site Settings or Global Defaults node. New folders
@@ -136,36 +136,16 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
 
         PublishIfNeeded(root, userId);
 
-        IContent? global = FindGlobalDefaults(root);
-        bool newGlobal = global is null;
-        if (global is null)
-        {
-            global = _content.Create("Global Defaults", root, SiteBuilderAliases.GlobalSettingsDocumentType, userId);
-            global.Key = SiteBuilderAliases.GlobalDefaultsContentKey;
-            SetToggles(global, null);
-            _content.Save(global, userId);
-            _logger.LogInformation("Created Global Defaults");
-        }
-
-        PublishIfNeeded(global, userId);
-        if (FoldersInstalled())
-        {
-            SettingsFolders folders = EnsureFolders(global, userId);
-            if (newGlobal)
-            {
-                EnsureDefaultHeaderAndFooter(global, folders.Navigation, userId);
-            }
-        }
-
+        // SK-08.11: no Global Defaults any more; every website's settings are complete on their own.
         EnsureSettingsRootLast(userId);
         return root;
     }
 
     /// <summary>
-    /// SK-08.10: a new Global Defaults gets a "Website header" and "Website footer" (the built-in defaults) and picks
-    /// them, so editors always have a header and footer to open in Navigation.
+    /// SK-08.11: new settings get a "Website header" and "Website footer" (the built-in defaults) in their Navigation
+    /// and pick them, so editors always have a header and footer to open.
     /// </summary>
-    private void EnsureDefaultHeaderAndFooter(IContent global, IContent navigation, int userId)
+    private void EnsureDefaultHeaderAndFooter(IContent settings, IContent navigation, int userId, bool publish)
     {
         bool changed = false;
         foreach ((string picker, string type, string name) in new[]
@@ -174,27 +154,34 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
                      (SiteBuilderAliases.WebsiteFooter, SiteBuilderAliases.FooterDocumentType, "Website footer"),
                  })
         {
-            if (!global.Properties.Contains(picker) || _contentTypes.Get(type) is null ||
-                !string.IsNullOrWhiteSpace(global.GetValue<string>(picker)))
+            if (!settings.Properties.Contains(picker) || _contentTypes.Get(type) is null ||
+                !string.IsNullOrWhiteSpace(settings.GetValue<string>(picker)))
             {
                 continue;
             }
 
             IContent node = _content.Create(name, navigation.Id, type, userId);
             _content.Save(node, userId);
-            PublishIfNeeded(node, userId);
-            global.SetValue(picker, Udi(node.Key));
+            if (publish)
+            {
+                PublishIfNeeded(node, userId);
+            }
+
+            settings.SetValue(picker, Udi(node.Key));
             changed = true;
         }
 
         if (changed)
         {
-            _content.Save(global, userId);
-            PublishIfNeeded(global, userId);
+            _content.Save(settings, userId);
+            if (publish)
+            {
+                PublishIfNeeded(settings, userId);
+            }
         }
     }
 
-    public IContent CreateSiteSettings(string siteName, int userId = WebsiteSettingsProvisioner.SystemUserId, bool publish = true)
+    public IContent CreateSiteSettings(string siteName, int userId = WebsiteSettingsProvisioner.SystemUserId, bool publish = true, bool headerAndFooter = true)
     {
         IContent root = EnsureSettingsRoot(userId);
         string name = string.IsNullOrWhiteSpace(siteName) ? "Website" : siteName.Trim();
@@ -209,7 +196,11 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
 
         if (FoldersInstalled())
         {
-            EnsureFolders(settings, userId, publish);
+            SettingsFolders folders = EnsureFolders(settings, userId, publish);
+            if (headerAndFooter)
+            {
+                EnsureDefaultHeaderAndFooter(settings, folders.Navigation, userId, publish);
+            }
         }
 
         return settings;
@@ -615,7 +606,7 @@ public sealed class WebsiteSettingsProvisioner : IWebsiteSettingsProvisioner
             {
                 string ownerName = pickedOwner is { } id && _content.GetById(id) is { } other ? other.Name ?? "another website" : "another website";
                 return $"The {noun} \"{picked.Name}\" belongs to the settings of \"{ownerName}\". " +
-                       $"Choose a {noun} from this website's settings ({owner.Name}) or from Global Defaults.";
+                       $"Choose a {noun} from this website's settings ({owner.Name})" + (global is null ? "." : " or from Global Defaults.");
             }
         }
 

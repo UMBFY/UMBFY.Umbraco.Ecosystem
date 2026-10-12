@@ -488,15 +488,14 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureDocumentStructureAsync(page, [seo, navigation], [page, article], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(article, [seo, navigation], [], created, cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(home, [seo], [page, article], created, cancellationToken).ConfigureAwait(false);
-        (IContentType siteSettings, IContentType globalDefaults) =
-            await EnsureWebsiteSettingsTypesAsync(siteConfiguration, created, skipped, cancellationToken).ConfigureAwait(false);
+        IContentType siteSettings = await EnsureWebsiteSettingsTypesAsync(siteConfiguration, created, skipped, cancellationToken).ConfigureAwait(false);
         (IContentType navigationFolder, IContentType designsFolder) =
-            await EnsureConfigurationFolderTypesAsync(siteSettings, globalDefaults, created, skipped, cancellationToken).ConfigureAwait(false);
+            await EnsureConfigurationFolderTypesAsync(siteSettings, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureNavigationNodeTypesAsync(
                 dts, headerVariant, footerVariant, footerColumns, nav, themePicker, pageLayout, navigationFolder, [page, article], created, skipped, cancellationToken)
             .ConfigureAwait(false);
         await EnsureThemeTypesAsync(siteConfiguration, designsFolder, created, skipped, cancellationToken).ConfigureAwait(false);
-        await ReconcileConfigurationLayoutAsync(siteSettings, globalDefaults, created, cancellationToken).ConfigureAwait(false);
+        await ReconcileConfigurationLayoutAsync(siteSettings, created, cancellationToken).ConfigureAwait(false);
 
         diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);
     }

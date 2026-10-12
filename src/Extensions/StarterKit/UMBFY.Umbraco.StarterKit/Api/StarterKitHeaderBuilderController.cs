@@ -37,8 +37,6 @@ public sealed class StarterKitHeaderBuilderController : ManagementApiControllerB
 {
     private static readonly HashSet<string> HeaderHolders = new(StringComparer.Ordinal)
     {
-        SiteBuilderAliases.SiteSettingsDocumentType,
-        SiteBuilderAliases.GlobalSettingsDocumentType,
         SiteBuilderAliases.HeaderDocumentType,
     };
 

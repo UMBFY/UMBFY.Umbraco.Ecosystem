@@ -63,7 +63,7 @@ fields as the block on pages: heading, intro, name fields, consent, messages, an
 - It posts to the same endpoint, with the same spam protection: signed timing token, honeypot, rate limit
   and the provider's double opt-in.
 - The form also sends the key of the node holding it (`_source`). The server accepts it only when that
-  node is the page's own Website Settings or Global Defaults, or a Footer node under them, so a post can't
+  node is the page's own Site Settings, or a Footer node under them, so a post can't
   borrow another site's list.
 
 ## 4. How it renders

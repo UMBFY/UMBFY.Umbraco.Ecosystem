@@ -20,8 +20,8 @@ Email** so contact form messages reach you.
 **Or build it yourself:**
 
 1. In **Content**, click **+** next to "Content" and choose **Home (Website)**. Give it the site's name.
-2. Click **Save and publish**. The site's own settings, with their **Navigation** and **Designs** folders, are created automatically
-   (you see a message), under **Content › Global Configuration**.
+2. Click **Save and publish**. The site's own settings, with their **Navigation** and **Designs** folders and a ready-to-use
+   **Website header** and **Website footer**, are created automatically (you see a message), under **Content › Global Configuration**.
 3. Open those settings: enter the **Site Name**, pick a **Logo** (SVG or PNG) and optionally a **Theme**,
    then **Save and publish**.
 
@@ -100,14 +100,15 @@ Everything that configures a website lives in **Content › Global Configuration
 
 ```
 Global Configuration
-├─ Global Defaults          values every website uses when its own settings leave them empty
-└─ your site                the website's settings (tabs below)
-    ├─ Navigation           menus (main menu, top bar menu), headers and footers
-    └─ Designs              themes (colours, fonts, buttons, spacing)
+├─ your site                the website's settings (tabs below)
+│   ├─ Navigation           menus (main menu, top bar menu), headers and footers
+│   └─ Designs              themes (colours, fonts, buttons, spacing)
+└─ another site             its own settings, Navigation and Designs
 ```
 
 - The website's Home page points to its settings (Home › **Configuration** › Website Configuration).
-- **Global Defaults** has its own Navigation and Designs for things every site may share.
+- Each website's settings are complete on their own: nothing is shared between websites. To start a website
+  from another one, use **Starter Sites › Clone a website** or import a kit.
 
 | Tab | Fields |
 | --- | --- |
@@ -122,6 +123,23 @@ Global Configuration
 
 **On a page**, the **Layout** tab sets **Page Layout** (Default, Narrow, Wide, Full width or Landing page)
 for that page, and can switch **Header**, **Footer** and **Theme** for the page and the pages below it.
+
+### How a website's look is decided
+
+For each page, the first of these that is set wins:
+
+1. **The page's Layout tab:** a **Theme**, **Header** or **Footer** picked on this page, or on the nearest page
+   above it that picks one; it applies to that page and the pages below it. (**Page Layout** on the same tab
+   applies to that page only.)
+2. **The website's Site Settings** (the ones picked on Home › Configuration): Theme, Website Header, Website
+   Footer and every other setting. All pages of the website follow them.
+
+There is no third, shared level: each website's settings hold everything the website needs.
+
+> **Upgrading from 0.32 or earlier:** the former **Global Defaults** node is removed automatically. Every value a
+> website used from it, and every header, footer, menu or theme it used from there, is copied into that
+> website's own settings first, so pages look exactly as before. See
+> [WEBSITE-SETTINGS.md § 9](./WEBSITE-SETTINGS.md#9-upgrading-from-032-or-earlier).
 
 **Domains**, when a site goes live:
 
@@ -240,7 +258,7 @@ Header or Footer from Navigation. A page's own choice on its **Layout** tab stil
 Preview** sketches the rows: a placeholder for each block where it sits, floating rows rounded, dark rows dark.
 Switch it to **Phone** to see what stays in the bar and what moves into the phone menu. It updates as you edit.
 
-You can only pick headers, footers and menus of the same website, or shared ones from **Global Defaults**.
+You can only pick headers, footers, menus and themes of the same website.
 
 **Other header and footer options:** **Transparent Header** lets the header float over the Hero at the top
 of the page. **Utility Bar** adds a thin bar above the header with your phone number, email and a few extra
@@ -277,8 +295,8 @@ design your website's look while you see your own pages change next to it.
 **Fix** next to it. You can't publish a theme in which body text or text on dark sections is hard to read.
 
 **A different look on some pages** (a campaign or event): create another Theme, then open the page, go to
-its **Layout** tab and pick it under **Theme**. Sub-pages use it too. Shared Themes can live in **Global
-Defaults**.
+its **Layout** tab and pick it under **Theme**. Sub-pages use it too. Themes belong to one website: use
+**Copy theme** / **Import** (below) to reuse one on another website.
 
 **🔒 Locked:** an administrator can lock parts of a theme (for example the brand colours and fonts) so they
 stay as agreed. Other parts can still be changed.
@@ -310,7 +328,7 @@ stay as agreed. Other parts can still be changed.
 
 ## 9. Cookies and analytics
 
-Open **Global Configuration › your site › Privacy & Analytics** (or Global Defaults, for every site):
+Open **Global Configuration › your site › Privacy & Analytics** (each website has its own):
 
 1. Pick your **Analytics** tool and paste its **Analytics ID** (the help text shows the format).
    Matomo also needs its **Analytics Server** address.

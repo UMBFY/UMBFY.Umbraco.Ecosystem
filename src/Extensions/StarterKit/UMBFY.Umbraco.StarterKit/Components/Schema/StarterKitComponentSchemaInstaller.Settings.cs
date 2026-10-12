@@ -5,8 +5,8 @@ using Umbraco.Cms.Core.Models;
 namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 
 /// <summary>
-/// Website configuration document types (SK-08): a "Website Settings" root next to the sites, with one
-/// Site Settings node per website and one Global Defaults node for the whole installation.
+/// Website configuration document types (SK-08): a "Global Configuration" root next to the sites, with one
+/// Site Settings node per website (complete on its own since SK-08.11).
 /// </summary>
 public sealed partial class StarterKitComponentSchemaInstaller
 {
@@ -35,7 +35,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
-    private async Task<(IContentType SiteSettings, IContentType GlobalDefaults)> EnsureWebsiteSettingsTypesAsync(
+    private async Task<IContentType> EnsureWebsiteSettingsTypesAsync(
         IContentType siteConfiguration,
         List<string> created,
         List<string> skipped,
@@ -43,28 +43,20 @@ public sealed partial class StarterKitComponentSchemaInstaller
     {
         IContentType siteSettings = await EnsureElementAsync(
                 SiteBuilderAliases.SiteSettingsDocumentTypeKey, SiteBuilderAliases.SiteSettingsDocumentType, "Site Settings",
-                "Logo, contact details, domains, header, footer, theme and analytics of one website.",
+                "Everything one website uses: company details, theme, header and footer, domains, marketing and analytics.",
                 "icon-settings-alt", SchemaFolderCatalog.DocSiteSettingsKey,
-                [],
-                created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
-
-        IContentType globalDefaults = await EnsureElementAsync(
-                SiteBuilderAliases.GlobalSettingsDocumentTypeKey, SiteBuilderAliases.GlobalSettingsDocumentType, "Global Defaults",
-                "Fallback values for every website: anything a site's own settings leave empty is taken from here.",
-                "icon-globe", SchemaFolderCatalog.DocSiteSettingsKey,
                 [],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
         IContentType root = await EnsureElementAsync(
                 SiteBuilderAliases.SettingsRootDocumentTypeKey, SiteBuilderAliases.SettingsRootDocumentType, GlobalConfigurationName,
-                "Settings, navigation and designs of every website, plus the global defaults. Not a page: it has no address.",
+                "Settings, navigation and designs of every website. Not a page: it has no address.",
                 "icon-settings", SchemaFolderCatalog.DocSiteSettingsKey,
                 [],
                 created, skipped, cancellationToken, isElement: false, allowedAsRoot: true).ConfigureAwait(false);
 
         await EnsureDocumentStructureAsync(siteSettings, [siteConfiguration], [], created, cancellationToken).ConfigureAwait(false);
-        await EnsureDocumentStructureAsync(globalDefaults, [siteConfiguration], [], created, cancellationToken).ConfigureAwait(false);
-        await EnsureDocumentStructureAsync(root, [], [siteSettings, globalDefaults], created, cancellationToken).ConfigureAwait(false);
-        return (siteSettings, globalDefaults);
+        await EnsureDocumentStructureAsync(root, [], [siteSettings], created, cancellationToken).ConfigureAwait(false);
+        return siteSettings;
     }
 }

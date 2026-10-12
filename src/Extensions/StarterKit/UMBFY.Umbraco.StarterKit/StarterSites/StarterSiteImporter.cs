@@ -220,6 +220,14 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             List<(BlueprintSettingsNode Node, IContent Content)> settingsNodes = [];
             foreach (BlueprintSettingsNode node in kit.SettingsNodes)
             {
+                // New settings already have an empty Website header/footer (SK-08.11): the kit fills those in.
+                if (ExistingWebsiteNode(settings, folders.Navigation, node) is { } existing)
+                {
+                    refs.Settings[node.Ref] = existing.Key;
+                    settingsNodes.Add((node, existing));
+                    continue;
+                }
+
                 IContent child = _content.Create(
                     node.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal),
                     folders.Navigation.Id,
@@ -334,9 +342,28 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         }
     }
 
+    private IContent? ExistingWebsiteNode(IContent settings, IContent navigation, BlueprintSettingsNode node)
+    {
+        string? picker = node.Ref switch
+        {
+            KitHeaderFooter.HeaderRef when node.Type == BlueprintSettingsNode.HeaderType => SiteBuilderAliases.WebsiteHeader,
+            KitHeaderFooter.FooterRef when node.Type == BlueprintSettingsNode.FooterType => SiteBuilderAliases.WebsiteFooter,
+            _ => null,
+        };
+        if (picker is null || !settings.Properties.Contains(picker) ||
+            WebsiteSettingsProvisioner.ParseKey(settings.GetValue<string>(picker)) is not { } key)
+        {
+            return null;
+        }
+
+        // Looked up among the website's Navigation (IContentService.GetById(Guid) differs between Umbraco 17 and 18).
+        return _content.GetPagedChildren(navigation.Id, 0, 500, out _)
+            .FirstOrDefault(c => c.Key == key && !c.Trashed && c.ContentType.Alias == SettingsNodeAlias(node.Type));
+    }
+
     private IContent LinkNewSettings(IContent home, string siteName, int userId)
     {
-        IContent settings = _websiteSettings.CreateSiteSettings(siteName, userId, publish: false);
+        IContent settings = _websiteSettings.CreateSiteSettings(siteName, userId, publish: false, headerAndFooter: false);
         home.SetValue(SiteBuilderAliases.SiteSettings, WebsiteSettingsProvisioner.Udi(settings.Key));
         return settings;
     }

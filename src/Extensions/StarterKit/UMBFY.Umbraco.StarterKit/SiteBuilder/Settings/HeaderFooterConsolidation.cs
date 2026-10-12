@@ -196,11 +196,11 @@ public static class HeaderFooterTexts
 {
     public const string WebsiteHeader =
         "The header of every page of this website: a Header from Navigation (open it there to change the style, menu, " +
-        "buttons and design). Leave empty to use Global Defaults' header. A page can still choose another Header (Layout tab).";
+        "buttons and design). A page can still choose another Header (Layout tab).";
 
     public const string WebsiteFooter =
-        "The footer of every page of this website: a Footer from Navigation (open it there to change it). Leave empty " +
-        "to use Global Defaults' footer. A page can still choose another Footer (Layout tab).";
+        "The footer of every page of this website: a Footer from Navigation (open it there to change it). " +
+        "A page can still choose another Footer (Layout tab).";
 
     public const string HeaderType =
         "A header: style, menu, buttons, design or a custom layout. Pick it as the Website Header (Settings › Header & Menu) " +

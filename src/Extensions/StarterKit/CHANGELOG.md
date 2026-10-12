@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.33.0
+
+SK-08.11 **Global Defaults removed: each website's Site Settings are complete on their own**. A website's Home
+picks its Site Settings and every page follows them. A page differs only where an editor picks another Theme,
+Header or Footer on its Layout tab (that page and the pages below it).
+
+- **No Global Defaults node or document type.** Global Configuration holds one Site Settings node per website,
+  each with its Navigation and Designs folders. Nothing is shared between websites; start a new website from
+  another with **Clone a website** or a kit.
+- **New settings are ready to use:** Site Settings created for a new Home get their own **Website header** and
+  **Website footer** nodes, already picked. Kit import reuses them instead of adding duplicates.
+- **Upgrade (automatic, once, after the 0.32 header/footer step):**
+  - every field a website left empty takes Global Defaults' value: live from live, and an unpublished Global
+    change stays an unpublished edit on the website. Switches and domains were never inherited and are not copied;
+  - Header, Footer, Menu and Theme nodes of Global Defaults that a website still uses (its settings, Home or any
+    page's Layout tab) are copied into its Navigation (themes into Designs), with the menus they use, and every
+    reference points at the copy;
+  - only when every website succeeded, Global Defaults and its document type are deleted. Otherwise nothing is
+    deleted, pages keep rendering as before, and the step retries on the next start.
+  - Test host: 243/243 pages identical before and after; pending drafts unchanged apart from the carried-over
+    unpublished Global value.
+- Upgrade changes that keep live and unpublished versions apart now also keep the unpublished side on documents
+  that had no pending edits (no extra version when nothing differs).
+- Picker messages no longer mention Global Defaults once it is gone. Upgrade status (Starter Sites dashboard)
+  reports the step; schema `starter-kit-site-builder-v20`.
+
 ## 0.32.0
 
 SK-08.10 **One place to design a header or footer**. Before, the full header and footer editors were repeated on

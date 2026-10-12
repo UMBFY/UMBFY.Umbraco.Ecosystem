@@ -69,7 +69,9 @@ public sealed class SchemaAuditTests
     [Fact]
     public void SchemaVersion_IsBumpedSoExistingInstallsRetire()
     {
-        Assert.StartsWith("starter-kit-site-builder-v1", SiteBuilderAliases.SchemaVersion, StringComparison.Ordinal);
+        const string prefix = "starter-kit-site-builder-v";
+        Assert.StartsWith(prefix, SiteBuilderAliases.SchemaVersion, StringComparison.Ordinal);
+        Assert.True(int.Parse(SiteBuilderAliases.SchemaVersion[prefix.Length..], System.Globalization.CultureInfo.InvariantCulture) >= 10);
     }
 
     private static readonly MarketingMarkupRenderer Renderer = new(new FoundationMarkupRenderer(), new UmbfyLinkResolver());

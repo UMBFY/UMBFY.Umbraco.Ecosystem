@@ -37,8 +37,6 @@ public sealed class StarterKitFooterBuilderController : ManagementApiControllerB
 {
     private static readonly HashSet<string> FooterHolders = new(StringComparer.Ordinal)
     {
-        SiteBuilderAliases.SiteSettingsDocumentType,
-        SiteBuilderAliases.GlobalSettingsDocumentType,
         SiteBuilderAliases.FooterDocumentType,
     };
 

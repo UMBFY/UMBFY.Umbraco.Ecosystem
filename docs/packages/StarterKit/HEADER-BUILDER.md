@@ -53,7 +53,7 @@ below it, what the phone menu holds. It reads the grid as you edit and saves not
 ### One header for the whole website
 
 Each website's header is its **Website header** node (Navigation), picked under **Website Header** on Site Settings ›
-Header & Menu (Global Defaults' applies to every website without one). A page's own Header (Layout tab) still wins.
+Header & Menu. New Site Settings get their own Website header, already picked. A page's own Header (Layout tab) still wins.
 
 ### Phones and tablets
 
