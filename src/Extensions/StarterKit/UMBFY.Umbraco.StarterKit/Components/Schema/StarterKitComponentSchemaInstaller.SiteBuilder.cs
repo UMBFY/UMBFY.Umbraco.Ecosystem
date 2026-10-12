@@ -402,6 +402,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         {
             FooterLayout = await EnsureFooterBuilderAsync(dts, nav, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false),
             HeaderLayout = await EnsureHeaderBuilderAsync(dts, nav, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false),
+            HeaderLayoutPreview = await EnsureLayoutPreviewAsync(HeaderBuilderLayoutPreviewKey, "UMBFY - Header Layout Preview", "header", created, skipped, cancellationToken).ConfigureAwait(false),
+            FooterLayoutPreview = await EnsureLayoutPreviewAsync(FooterBuilderLayoutPreviewKey, "UMBFY - Footer Layout Preview", "footer", created, skipped, cancellationToken).ConfigureAwait(false),
         };
         IDataType themePicker = await EnsureThemePickerAsync(created, skipped, cancellationToken).ConfigureAwait(false);
         IContentType siteConfiguration = await EnsureElementAsync(

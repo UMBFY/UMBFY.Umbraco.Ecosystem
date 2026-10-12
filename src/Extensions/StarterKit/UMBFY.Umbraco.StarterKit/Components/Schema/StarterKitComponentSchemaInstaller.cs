@@ -1245,6 +1245,15 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         bool dirty = false;
         foreach (SchemaPropertyDefinition definition in properties)
         {
+            if (definition.ReconcileSortOrder &&
+                existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { } present &&
+                present.SortOrder != definition.SortOrder)
+            {
+                present.SortOrder = definition.SortOrder;
+                dirty = true;
+                continue;
+            }
+
             // Legacy (schema v1–v3) fields are only kept where they already exist, never added.
             if (definition.IsLegacy || existing.PropertyTypeExists(definition.Alias))
             {

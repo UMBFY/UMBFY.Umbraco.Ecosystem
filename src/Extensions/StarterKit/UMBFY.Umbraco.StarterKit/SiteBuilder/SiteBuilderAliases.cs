@@ -288,23 +288,23 @@ public static class SiteBuilderAliases
         SiteName, Logo, LogoAlt, LogoInverse, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
-        WebsiteHeader, HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayout,
+        WebsiteHeader, HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayoutPreview, Header.HeaderBuilderAliases.HeaderLayout,
         WebsiteFooter, FooterVariant, FooterColumns, SocialLinks, Copyright,
-        FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks, FooterDesign, FooterNewsletter, Footers.FooterBuilderAliases.FooterLayout,
+        FooterCtaHeading, FooterCtaText, FooterCtaButtons, LegalLinks, ShowContact, ShowSocialLinks, FooterDesign, FooterNewsletter, Footers.FooterBuilderAliases.FooterLayoutPreview, Footers.FooterBuilderAliases.FooterLayout,
         AnalyticsProvider, AnalyticsId, AnalyticsHost, CookieBanner, CookieBannerText, CookiePolicyLink,
         NewsletterTarget, MetaPixelId, LinkedInPartnerId, TikTokPixelId, GoogleAdsId, ClarityProjectId, HotjarSiteId,
     ];
 
     /// <summary>Properties of a Header node (the same aliases as the site's default header).</summary>
     public static IReadOnlyList<string> HeaderProperties { get; } =
-        [HeaderVariant, StickyHeader, TransparentHeader, Menu, HeaderButtons, UtilityBar, UtilityMenu, HeaderDesign, Header.HeaderBuilderAliases.HeaderLayout];
+        [HeaderVariant, StickyHeader, TransparentHeader, Menu, HeaderButtons, UtilityBar, UtilityMenu, HeaderDesign, Header.HeaderBuilderAliases.HeaderLayoutPreview, Header.HeaderBuilderAliases.HeaderLayout];
 
     /// <summary>Properties of a Menu node.</summary>
     public static IReadOnlyList<string> MenuProperties { get; } = [MenuItems, MenuDesign];
 
     /// <summary>Properties of a Footer node (the same aliases as the site's default footer).</summary>
     public static IReadOnlyList<string> FooterProperties { get; } =
-        [FooterVariant, FooterCtaHeading, FooterCtaText, FooterCtaButtons, FooterColumns, LegalLinks, ShowContact, ShowSocialLinks, Copyright, FooterDesign, FooterNewsletter, Footers.FooterBuilderAliases.FooterLayout];
+        [FooterVariant, FooterCtaHeading, FooterCtaText, FooterCtaButtons, FooterColumns, LegalLinks, ShowContact, ShowSocialLinks, Copyright, FooterDesign, FooterNewsletter, Footers.FooterBuilderAliases.FooterLayoutPreview, Footers.FooterBuilderAliases.FooterLayout];
 
     /// <summary>The configuration properties that existed on Home before 0.13 (moved by the upgrade).</summary>
     public static IReadOnlyList<string> LegacyHomeProperties { get; } =

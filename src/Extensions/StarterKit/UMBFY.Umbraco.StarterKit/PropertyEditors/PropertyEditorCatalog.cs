@@ -31,6 +31,9 @@ public static class PropertyEditorCatalog
     public const string FooterDesigner = "Umbfy.StarterKit.PropertyEditorUi.FooterDesigner";
     public const string ComponentDesigner = "Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner";
 
+    /// <summary>SK-08.8: read-only sketch of a Header or Footer Layout (config <c>kind</c>: header | footer).</summary>
+    public const string LayoutPreview = "Umbfy.StarterKit.PropertyEditorUi.LayoutPreview";
+
     public const string NewsletterTarget = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
     public const string TrackingSettings = "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
 

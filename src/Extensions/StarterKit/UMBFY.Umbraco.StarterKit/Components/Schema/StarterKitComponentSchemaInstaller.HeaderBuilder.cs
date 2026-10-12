@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 using Umbraco.Cms.Core;
@@ -116,4 +117,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
             await EnsureElementAsync(key, alias, name, description, icon, SchemaFolderCatalog.DocSharedItemsKey, properties, created, skipped, cancellationToken)
                 .ConfigureAwait(false);
     }
+
+    private static readonly Guid HeaderBuilderLayoutPreviewKey = HeaderBuilderAliases.HeaderLayoutPreviewDataTypeKey;
+    private static readonly Guid FooterBuilderLayoutPreviewKey = SiteBuilder.Footers.FooterBuilderAliases.FooterLayoutPreviewDataTypeKey;
+
+    /// <summary>
+    /// SK-08.8: the Layout Preview above a Header or Footer Layout: a read-only sketch drawn in the backoffice from
+    /// the grid's current value. Plain JSON storage, never written.
+    /// </summary>
+    private Task<IDataType> EnsureLayoutPreviewAsync(Guid key, string name, string kind, List<string> created, List<string> skipped, CancellationToken cancellationToken) =>
+        _siteDataTypes.EnsureConfiguredEditorAsync(
+            key,
+            name,
+            Constants.PropertyEditors.Aliases.PlainJson,
+            PropertyEditorCatalog.LayoutPreview,
+            SchemaFolderCatalog.DtThemeAppearanceKey,
+            ValueStorageType.Ntext,
+            new Dictionary<string, object> { ["kind"] = kind },
+            created,
+            skipped,
+            cancellationToken);
 }
