@@ -83,6 +83,20 @@ function Wait-RuntimeRun([string]$BaseUrl, [string]$Label, [string]$LogFile) {
 }
 
 function Test-BackOfficeAuth([string]$BaseUrl) {
+    # The Starter Kit answers 503 (Retry-After) while its first-start upgrade runs. On a fresh database the runtime
+    # probe can get through before that gate closes, so a 503 here means "not ready yet", not a failed login.
+    $deadline = [DateTimeOffset]::UtcNow.AddSeconds($StartupTimeoutSeconds)
+    while ($true) {
+        $auth = Invoke-BackOfficeAuthOnce -BaseUrl $BaseUrl
+        if ($auth['ok'] -or $auth['statusCode'] -ne 503 -or [DateTimeOffset]::UtcNow -ge $deadline) {
+            return $auth
+        }
+        Write-Host "  backoffice busy (503, Starter Kit upgrade running); retrying..."
+        Start-Sleep -Seconds 3
+    }
+}
+
+function Invoke-BackOfficeAuthOnce([string]$BaseUrl) {
     $loginUri = "$BaseUrl/umbraco/management/api/v1/security/back-office/login"
     $body = @{ username = $adminUser; password = $adminPassword } | ConvertTo-Json -Compress
     try {
