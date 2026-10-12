@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.26.0
+
+**Audit close-out**: the P0/P1 items of the 2026-10-11 tip audit (`docs/packages/StarterKit/AUDIT-TASKS-2026-10-11.md`).
+
+- **Docs (P0):**
+  - Status banners now show the real version and phases (they still said 0.13.0 / SK-08.1).
+  - The roadmap separates what shipped (by version) from what's next. The colliding IDs are resolved: the old
+    "SK-09 theme preview" and "SK-10 install hardening" plans shipped under SK-08.3–08.4 and SK-10.
+  - CLEAN-VALIDATION no longer lists shipped work as pending.
+  - Unknown hostnames are documented: a host no website claims shows the first root in the tree. The Starter
+    Sites domain field says so.
+- **Kit polish:**
+  - Feature Grid icons and badges now follow centred or right-aligned text (they stayed at the start).
+  - The audit's "washed-out icon" and "pricing teaser without plans" were entrance animations captured mid-way
+    by a full-page screenshot that never scrolled. The motion runtime now shows everything at once to
+    automated browsers (`navigator.webdriver`): screenshot, audit and preview tools see the whole page. Real
+    visitors are unaffected. Tests opt back in with `window.umbfyMotionInAutomation = true`.
+- **Accessibility (axe-core, WCAG 2.2 A/AA, every kit home and contact page, desktop and phone):** 0 violations
+  after fixing:
+  - Lead text and statistic descriptions on brand/dark sections were dimmed to 85–90% opacity: 4.17:1 on orange
+    brands. They are now full strength, as is the same pattern in the brand footer CTA, the banner newsletter
+    and the highlighted testimonial.
+  - Breadcrumbs used the muted text colour (4.43:1 on the Neutral theme's page background); they now use the
+    secondary text colour.
+  - Skip link, hidden mobile menu, Escape-to-close and focus return verified on 16 sites.
+- **Backoffice gallery** (`scripts/sk-backoffice-gallery.mjs`): opens every UMBFY editor in the real backoffice
+  on an imported kit (designers, block settings, nested items) and screenshots each. It fails if one doesn't
+  render or the browser logs an error. Replaces the "browser automation pending" release gate in TESTING.md.
+
 ## 0.25.0
 
 SK-10 **Schema audit**: every field the package installs now has an effect, unused fields and element types

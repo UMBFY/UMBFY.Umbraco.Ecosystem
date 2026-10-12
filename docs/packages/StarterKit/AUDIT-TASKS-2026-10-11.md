@@ -118,3 +118,20 @@ Priority: **P0** block release messaging · **P1** correctness/UX · **P2** prod
 3. TASK-SK-TEST-1, TASK-SK-TEST-2 (backoffice confidence)  
 4. TASK-SK-SITE-1, TASK-SK-DOC-3, TASK-SK-UI-2  
 5. TASK-SK-08-CORP → SK-11/12 → SK-13 (package split / release)
+
+---
+
+## Status after 0.26.0 (audit close-out)
+
+| Task | Status |
+| --- | --- |
+| TASK-SK-DOC-1, DOC-2 | **Done**: banners at 0.26.0; roadmap split into Shipped (by version) and Next |
+| TASK-SK-DOC-3 | **Done**: CLEAN-VALIDATION "pending" list replaced by where each item lives now |
+| TASK-SK-SITE-1 | **Done**: WEBSITE-SETTINGS § "Hostnames that no website claims", STARTER-SITES note, dashboard hint |
+| TASK-SK-SITE-2 | **Done**: the home has a 3-plan Pricing Table. The audit saw an empty section because its entrance animation never ran in a full-page capture; automated browsers now see every section |
+| TASK-SK-UI-1 | **Done**: icon colours were identical (same animation cause); icons now also centre with centred text |
+| TASK-SK-UI-2 | **Done**: axe 0 violations on 16 sites (home + contact, 1440/390); 2 contrast issues fixed |
+| TASK-SK-TEST-1 | **Done**: the harness can only prove the bundle loads (editors need backoffice contexts), so the gallery runs in the backoffice: `scripts/sk-backoffice-gallery.mjs` |
+| TASK-SK-TEST-2 | **Done**: same script; TESTING.md documents it |
+| TASK-SK-SITE-3, UI-3, TEST-3 | Open (P2/P3) |
+| TASK-SK-08-CORP, SK-11, SK-12, SK-13, UX-* | Open: next phases |

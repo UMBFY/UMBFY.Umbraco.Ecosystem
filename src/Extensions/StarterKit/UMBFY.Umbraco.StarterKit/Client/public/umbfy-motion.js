@@ -7,10 +7,14 @@
  * - Staggered components number their items (--umbfy-i) so they appear one after another.
  * - Does nothing when the visitor prefers reduced motion or the browser lacks IntersectionObserver:
  *   content then simply shows. Keyboard focus and printing reveal content immediately.
+ * - Does nothing in automated browsers (navigator.webdriver): screenshot, audit and preview tools
+ *   rarely scroll, and would otherwise capture sections that are still hidden. Tests that need the
+ *   animation set window.umbfyMotionInAutomation = true before the page loads.
  */
 (() => {
   const root = document.documentElement;
   if (!("IntersectionObserver" in window) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (navigator.webdriver && !window.umbfyMotionInAutomation) return;
   root.classList.add("umbfy-motion-on");
 
   const animated = '[class*="umbfy-cd--anim-"]:not(.umbfy-cd--anim-none)';

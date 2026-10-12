@@ -67,6 +67,14 @@ What happens (one database transaction):
 Each import creates a **new, independent site** — nothing existing is changed, so it is safe to run on a
 live installation and ideal for multi-site setups (one Home node per domain).
 
+**Give each site a domain.** A hostname that no website claims (bare `localhost`, a typo, a domain not yet
+assigned) shows the first website in the content tree, so a new kit can look "missing" or appear to be a
+different kit. See [WEBSITE-SETTINGS.md › Hostnames that no website claims](./WEBSITE-SETTINGS.md#hostnames-that-no-website-claims).
+
+**Screenshots and audits:** automated browsers (`navigator.webdriver`) see every section immediately; the
+entrance animations only run for real visitors. Without that, a full-page capture that never scrolls would show
+animated sections (for example the SaaS home's pricing plans) as empty.
+
 The result lists `warnings` for anything that was skipped (e.g. a block type a site has removed). An
 import of the shipped kits on a clean install produces no warnings.
 

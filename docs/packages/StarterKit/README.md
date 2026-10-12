@@ -2,9 +2,9 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Phase:** SK-00 → SK-08.1 Website Settings & multi-domain (`0.13.0`)
+**Package:** `0.26.0`. Shipped: SK-00 → SK-08.5, SK-09 marketing, SK-10 schema audit, audit close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)).
 
-**Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
+**Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
 ## Product purpose
 
@@ -141,28 +141,41 @@ dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.T
 .\scripts\Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
 ```
 
-## Development phases SK-00 through SK-15
+## Roadmap
 
-| Phase | Focus | Status |
+IDs follow the CHANGELOG. Earlier versions of this table reused SK-08, SK-09 and SK-10 for plans that later
+shipped under other names; those plans are listed under their new IDs below.
+
+### Shipped
+
+| Phase | Version | Focus |
 | --- | --- | --- |
-| SK-00 | Foundation, architecture, project setup | **Implemented** |
-| SK-00.1 | Clean Umbraco baseline & isolated validation | **Implemented** |
-| SK-01 | Design System Foundation | **Implemented** |
-| SK-02 | Theme Engine | **Implemented** |
-| SK-03 | Property editors | **Implemented** |
-| SK-04 | CSS & asset pipeline | **Implemented** |
-| SK-05 | Component Framework, Block Grid & rendering | **Implemented** |
-| SK-06 | Global components & foundation library | **Implemented** |
-| SK-07 | Content & marketing components | **Implemented** |
-| SK-07.5 | Site Builder: rendering pipeline, page types, layout blocks, site CSS, editor pickers | **Implemented** |
-| SK-07.6 | Starter Sites: 5 complete kits, 4 brand themes, importer + dashboard, contact forms, articles, sitemap/robots/404, responsive images | **Implemented** |
-| SK-08 | Corporate Starter Kit package | Planned |
-| SK-09 | Theme preview & variants | Planned |
-| SK-10 | Installation / upgrade hardening | Planned |
+| SK-00 – SK-00.1 | 0.1 | Foundation, architecture, clean Umbraco baseline and isolated validation |
+| SK-01 – SK-04 | 0.2 – 0.5 | Design system, theme engine, property editors, CSS and asset pipeline |
+| SK-05 – SK-07 | 0.6 – 0.8 | Component framework and Block Grid, global and foundation components, content and marketing components |
+| SK-07.5 – SK-07.6 | 0.9 – 0.12 | Site Builder (rendering, page types, layout blocks, site CSS) and Starter Sites (5 kits, importer, dashboard) |
+| SK-08.1 | 0.13 | Website Settings, multi-site and domains |
+| SK-08.2 | 0.14 | Menus, headers, footers, mega menus |
+| SK-08.3 | 0.15 | Theme Designer, themes as content |
+| SK-09 | 0.16 | Marketing: newsletter/CRM providers, consent-gated pixels, UTM |
+| SK-08.4.1 – SK-08.4.6 | 0.17 – 0.22 | Advanced design engine: tokens, header, menu, footer and component designers, motion |
+| SK-08.4.7 | 0.23 | Global Configuration, Page Layout, production validation |
+| SK-08.5 | 0.24 | Site provisioning: clone, domains, editor groups |
+| SK-10 | 0.25 | Install/upgrade hardening: schema audit, unused fields removed, upgrade status and **Run upgrade now** |
+| Audit close-out | 0.26 | 2026-10-11 audit P0/P1: docs, kit polish, accessibility pass, backoffice gallery automation ([AUDIT-TASKS](./AUDIT-TASKS-2026-10-11.md)) |
+
+### Next
+
+| ID | Focus | Status |
+| --- | --- | --- |
+| SK-08-CORP | Corporate Starter Kit package (`UMBFY.Umbraco.StarterKit.Corporate`; contract exists) | Planned |
 | SK-11 | Pro package boundaries | Planned |
 | SK-12 | Enterprise package boundaries | Planned |
-| SK-13 | Marketplace / docs readiness | Planned |
-| SK-14 | Production hardening | Planned |
-| SK-15 | Release acceptance | Planned |
+| SK-13 | Marketplace / NuGet.org readiness | Planned |
+| SK-14 – SK-15 | Production hardening, release acceptance | Planned |
+| SK-UX-1 | Design Studio / Component Explorer | Deferred |
+| SK-UX-2 | Analytics dispatch runtime (consent-gated) | Not started |
 
-Phases after SK-00 are design intent only until implemented.
+"Theme preview & variants" (the old SK-09 plan) shipped across SK-08.3 – SK-08.4: Theme Designer previews, and
+variants for every component. "Installation / upgrade hardening" (the old SK-10 plan) shipped in 0.23 (upgrade
+gate) and 0.25 (schema audit and upgrade status). Nothing from it remains open.

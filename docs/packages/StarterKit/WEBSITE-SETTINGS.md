@@ -89,6 +89,24 @@ the host is one of the Home's own domains, and it is not already the primary dom
 a node *below* Home (for example a campaign on `spring.acme.com`) are never redirected and their URLs
 are left alone.
 
+### Hostnames that no website claims
+
+Umbraco routes a request to the Home whose domain matches the request's host. When **no** Home claims the host
+(bare `localhost`, a new demo hostname not yet added, a server IP), Umbraco serves the **first published root
+node** in the content tree, whichever website that is. This is standard Umbraco behaviour, not a Starter Kit
+setting.
+
+What this means in practice:
+
+- **Multi-site demos and staging:** give every website its own hostname (Culture and Hostnames, or the
+  *Domain* field when creating a Starter Site), and browse by that hostname. Opening `localhost` shows the
+  first website in the tree, which can look like "the wrong kit".
+- **Production:** assign every public hostname. A hostname that reaches the server but belongs to no website
+  shows the first site. Block unknown hosts at the proxy or load balancer if that must not happen.
+- **Order matters:** drag the website that should answer unknown hosts to the top of the content tree.
+- Starter Sites created without a domain are only reachable through that fallback (if they are first) or
+  their preview, until a domain is added.
+
 Installation-wide test hosts (`appsettings.json`):
 
 ```json
