@@ -39,6 +39,7 @@ const expected = {
   "umbfy-sk-header-designer": "Header node / Site Settings › Header & Menu",
   "umbfy-sk-menu-designer": "Menu node",
   "umbfy-sk-footer-designer": "Footer node / Site Settings › Footer",
+  "umbfy-sk-layout-preview": "Site Settings › Header & Menu / Footer (above the Custom Layout)",
   "umbfy-sk-component-designer": "Block › Design & Motion",
   "umbfy-sk-variant-picker": "Block settings › Style",
   "umbfy-sk-background-editor": "Block settings › Background",

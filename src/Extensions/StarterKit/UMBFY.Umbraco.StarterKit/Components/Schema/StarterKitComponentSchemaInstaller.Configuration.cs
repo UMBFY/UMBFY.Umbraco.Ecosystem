@@ -57,6 +57,14 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private const string PageHeaderDescription =
         "Use another Header (from Navigation) on this page and the pages below it, e.g. a landing header. Leave empty for the site's header.";
 
+    private const string WebsiteHeaderDescription =
+        "Optional. Use a Header you built under Navigation as this website's header on every page. When one is chosen, " +
+        "the header fields below are not used. A page can still choose its own Header (Layout tab).";
+
+    private const string WebsiteFooterDescription =
+        "Optional. Use a Footer you built under Navigation as this website's footer on every page. When one is chosen, " +
+        "the footer fields below are not used. A page can still choose its own Footer (Layout tab).";
+
     private const string PageFooterDescription =
         "Use another Footer (from Navigation) on this page and the pages below it. Leave empty for the site's footer.";
 

@@ -9,6 +9,9 @@ public static class FooterBuilderAliases
     /// <summary>The Footer Layout property on Site Settings › Footer and on Footer nodes.</summary>
     public const string FooterLayout = "footerLayout";
 
+    /// <summary>The Layout Preview above it (SK-08.8): stores nothing.</summary>
+    public const string FooterLayoutPreview = "footerLayoutPreview";
+
     // Rows: one block type with four column areas. Empty columns are left out when rendering.
     public const string Row = "umbfyFooterRow";
     public const string RowSettings = "umbfyFooterRowSettings";
@@ -72,4 +75,5 @@ public static class FooterBuilderAliases
     public static readonly Guid LinksLayoutDataTypeKey = Guid.Parse("a1000001-6666-4000-8000-000000000065");
     public static readonly Guid ImageSizeDataTypeKey = Guid.Parse("a1000001-6666-4000-8000-000000000066");
     public static readonly Guid TextStyleDataTypeKey = Guid.Parse("a1000001-6666-4000-8000-000000000067");
+    public static readonly Guid FooterLayoutPreviewDataTypeKey = Guid.Parse("a1000001-6666-4000-8000-000000000070");
 }

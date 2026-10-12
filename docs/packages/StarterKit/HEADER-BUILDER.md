@@ -41,6 +41,18 @@ in the middle.
 
 Every block has **Move into the Phone Menu** and **Visibility** (hide on phone/tablet/desktop) in Settings.
 
+### Layout Preview (0.30.0)
+
+Right above the grid, **Layout Preview** sketches the header: each row as a band (floating rows inset and rounded,
+dark rows dark, compact rows thin), each block as a labelled placeholder in its zone, with a hint such as the
+announcement text or "2 buttons". **Phone** shows the bar as it is on phones (the menu button at the end) and,
+below it, what the phone menu holds. It reads the grid as you edit and saves nothing.
+
+### One header for the whole website
+
+To use a Header node (Navigation) everywhere, pick it under **Website Header** on Site Settings › Header & Menu
+(or Global Defaults for every website without one). A page's own Header (Layout tab) still wins.
+
 ### Phones and tablets
 
 Below 64rem (1024px):

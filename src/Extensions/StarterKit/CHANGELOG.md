@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.30.0
+
+SK-08.8 **Website Header / Footer and Layout Preview**.
+
+- **Website Header** and **Website Footer** (first field on Site Settings › Header & Menu and › Footer, also on
+  Global Defaults) pick a Header or Footer node from Navigation for every page of the website. Before, a Header or
+  Footer you built was only used on pages that picked it, so the website kept showing the header and footer from
+  its settings (or Global Defaults). Order: the page's own Header/Footer → Website Header/Footer (site, then
+  Global Defaults) → the settings' own header/footer fields. Empty pickers change nothing.
+- **Layout Preview** above **Custom Header Layout** and **Custom Footer Layout**: a live, read-only sketch of the
+  rows with a placeholder for each block (Logo, Menu, Buttons, Links with their titles, …), floating, dark and
+  compact rows, column widths, hidden blocks, and a **Phone** view showing what stays in the bar and what moves
+  into the phone menu. Blocks a site added itself appear as "Custom block". It stores nothing.
+- Schema `starter-kit-site-builder-v17`, additive: two picker properties, two preview data types (Plain JSON,
+  never written) and their properties. The Custom Layouts move one place down so the preview sits right above
+  them (new `ReconcileSortOrder` flag, used only for properties the package placed itself).
+
 ## 0.29.0
 
 SK-08.7 **Header Builder**: build a header from rows of blocks instead of a fixed Header Style. See

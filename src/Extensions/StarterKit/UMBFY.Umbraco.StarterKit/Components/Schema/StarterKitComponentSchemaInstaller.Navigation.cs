@@ -25,6 +25,12 @@ internal sealed record NavigationDataTypes(
 
     /// <summary>The Header Layout Block Grid (SK-08.7); set once its element types exist.</summary>
     public IDataType? HeaderLayout { get; init; }
+
+    /// <summary>The live sketch above the Header Layout (SK-08.8).</summary>
+    public IDataType? HeaderLayoutPreview { get; init; }
+
+    /// <summary>The live sketch above the Footer Layout (SK-08.8).</summary>
+    public IDataType? FooterLayoutPreview { get; init; }
 }
 
 /// <summary>
@@ -162,9 +168,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
         Prop(SiteBuilderAliases.UtilityMenu, "Top Bar Menu", nav.MenuPicker, group, groupName, offset + 7, "Small links in the top bar, e.g. Support, Careers, Log in."),
         Prop(SiteBuilderAliases.HeaderDesign, "Header Design", nav.HeaderDesign, group, groupName, offset + 8, "Fine-tune the chosen Header Style: width, height, logo and menu position, background, border, shadow, scrolling and the phone menu. Leave on Default to keep the style as designed."),
         .. nav.HeaderLayout is { } headerLayout
-            ? new[] { Prop(HeaderBuilderAliases.HeaderLayout, "Custom Header Layout", headerLayout, group, groupName, offset + 10, HeaderLayoutDescription) with { LabelOnTop = true } }
+            ? new[]
+            {
+                // SK-08.8: a live sketch of the rows sits right above the grid (it stores nothing).
+                Prop(HeaderBuilderAliases.HeaderLayoutPreview, "Layout Preview", nav.HeaderLayoutPreview!, group, groupName, offset + 10, LayoutPreviewDescription) with { LabelOnTop = true, ReconcileSortOrder = true },
+                Prop(HeaderBuilderAliases.HeaderLayout, "Custom Header Layout", headerLayout, group, groupName, offset + 11, HeaderLayoutDescription) with { LabelOnTop = true, ReconcileSortOrder = true },
+            }
             : Array.Empty<SchemaPropertyDefinition>(),
     ];
+
+    private const string LayoutPreviewDescription =
+        "A sketch of the rows below: where each block sits, which rows float, and (Phone) what moves into the phone menu. " +
+        "It updates while you edit.";
 
     private const string HeaderLayoutDescription =
         "Optional. Build the header yourself from rows (top bar, main bar, below) with start, centre and end zones: " +
@@ -187,7 +202,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         Prop(SiteBuilderAliases.FooterNewsletter, "Newsletter Signup", nav.FooterNewsletter, group, groupName, offset + 10, FooterNewsletterDescription),
         Prop(SiteBuilderAliases.FooterDesign, "Footer Design", nav.FooterDesign, group, groupName, offset + 11, "Fine-tune the chosen Footer Style: columns, spacing, width, background, dividers, shape, headings, call to action, social links and phone layout. Leave on Default to keep the style as designed.") with { LabelOnTop = true },
         .. nav.FooterLayout is { } footerLayout
-            ? new[] { Prop(FooterBuilderAliases.FooterLayout, "Custom Footer Layout", footerLayout, group, groupName, offset + 12, FooterLayoutDescription) with { LabelOnTop = true } }
+            ? new[]
+            {
+                Prop(FooterBuilderAliases.FooterLayoutPreview, "Layout Preview", nav.FooterLayoutPreview!, group, groupName, offset + 12, LayoutPreviewDescription) with { LabelOnTop = true, ReconcileSortOrder = true },
+                Prop(FooterBuilderAliases.FooterLayout, "Custom Footer Layout", footerLayout, group, groupName, offset + 13, FooterLayoutDescription) with { LabelOnTop = true, ReconcileSortOrder = true },
+            }
             : Array.Empty<SchemaPropertyDefinition>(),
     ];
 

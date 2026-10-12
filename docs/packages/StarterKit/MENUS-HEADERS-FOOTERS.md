@@ -39,13 +39,14 @@ is a heading that only opens its dropdown.
 
 The site's own **Header & Menu** and **Footer** tabs (on Site Settings and Global Defaults) have the same
 properties. They define the default header and footer. Header and Footer nodes are alternatives that pages
-switch to.
+switch to, or that the whole website uses: **Website Header** and **Website Footer** (0.30.0, first field on
+those tabs) pick a Header or Footer node for every page.
 
 ## 2. Which header, footer and menu a page gets
 
 ```
-Header:  page › Layout › Header  →  nearest ancestor with one  →  the site's Header & Menu tab
-Footer:  page › Layout › Footer  →  nearest ancestor with one  →  the site's Footer tab
+Header:  page › Layout › Header  →  nearest ancestor with one  →  Website Header (site, then Global Defaults)  →  the site's Header & Menu tab
+Footer:  page › Layout › Footer  →  nearest ancestor with one  →  Website Footer (site, then Global Defaults)  →  the site's Footer tab
 Menu:    the header's Menu  →  the site's Menu  →  "Simple Menu Links"  →  automatic (visible pages below Home, 2 levels)
 ```
 

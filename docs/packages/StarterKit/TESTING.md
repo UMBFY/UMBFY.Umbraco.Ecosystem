@@ -118,6 +118,18 @@ UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
 - Backoffice gallery on the custom-header site: 17/17 editors, 0 browser errors; the Header Designer shows the
   "Build it yourself" panel.
 
+## Website Header / Footer and Layout Preview (browser, 0.30.0)
+
+- Upgrade v16 → v17 on the test host: success, no errors. The Layout Previews sit directly above the Custom
+  Layouts on Site Settings, Global Defaults, Header and Footer nodes (sort orders 10/11 and 12/13).
+- Crawl: 213/243 pages identical; the 30 that differ are the two sites converted to custom headers by the 0.29
+  "Start from this style" test (Northlight, Trailhead), not this change.
+- Website Header on Trailhead set to its Landing page header: every page renders it; Website Footer set to the
+  Minimal footer likewise; clearing both restores the site's own header and footer.
+- Layout Preview on the SaaS kit's custom header (desktop and Phone, phone menu listed) and the Agency kit's
+  custom footer (column widths): renders with no browser errors.
+- Backoffice gallery: 18/18 editors (Layout Preview included), 0 browser errors.
+
 ## Accessibility sweep (browser)
 
 The 0.26 close-out ran axe-core (WCAG 2.2 A/AA) on every kit's home and contact page at 1440 and 390 px.

@@ -10,6 +10,9 @@ public static class HeaderBuilderAliases
     /// <summary>The Header Layout property on Site Settings › Header &amp; Menu and on Header nodes.</summary>
     public const string HeaderLayout = "headerLayout";
 
+    /// <summary>The Layout Preview above it (SK-08.8): stores nothing.</summary>
+    public const string HeaderLayoutPreview = "headerLayoutPreview";
+
     // Rows: one block type with three zones.
     public const string Row = "umbfyHeaderRow";
     public const string RowSettings = "umbfyHeaderRowSettings";
@@ -66,4 +69,5 @@ public static class HeaderBuilderAliases
     public static readonly Guid LogoSizeDataTypeKey = Guid.Parse("a1000001-6667-4000-8000-000000000063");
     public static readonly Guid TextStyleDataTypeKey = Guid.Parse("a1000001-6667-4000-8000-000000000064");
     public static readonly Guid SocialStyleDataTypeKey = Guid.Parse("a1000001-6667-4000-8000-000000000065");
+    public static readonly Guid HeaderLayoutPreviewDataTypeKey = Guid.Parse("a1000001-6667-4000-8000-000000000070");
 }
