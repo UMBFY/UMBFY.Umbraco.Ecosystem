@@ -1270,6 +1270,13 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             };
             existing.AddPropertyType(property, definition.GroupAlias, definition.GroupName);
             EnsureGroupIsTab(existing, definition.GroupAlias);
+
+            // Adding to an existing group can renumber the new property; keep the order the package asks for.
+            if (existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { } added)
+            {
+                added.SortOrder = definition.SortOrder;
+            }
+
             dirty = true;
         }
 

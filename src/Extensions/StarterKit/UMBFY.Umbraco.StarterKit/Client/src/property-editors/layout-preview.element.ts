@@ -87,14 +87,21 @@ export class UmbfySkLayoutPreviewElement extends UmbLitElement {
     ].join(" ");
     return html`<div class=${classes}>
       ${row.name || row.hidden ? html`<span class="row-name">${row.name ?? ""}${row.hidden ? " (hidden)" : ""}</span>` : nothing}
-      <div class="zones">
+      ${phone && this._kind === "header" ? this.#phoneBar(zones) : html`<div class="zones">
         ${zones.map(
           (zone) => html`<div class="zone zone--${zone.alias}">
             ${zone.items.length === 0 ? html`<span class="zone-empty">${zone.label}</span>` : zone.items.map((item) => this.#item(item))}
           </div>`,
         )}
-      </div>
+      </div>`}
     </div>`;
+  }
+
+  /** On phones the zones flow as one bar with the menu button at the end, as on the website. */
+  #phoneBar(zones: { items: PreviewItem[] }[]) {
+    const items = zones.flatMap((z) => z.items);
+    const toggle = items.filter((i) => i.type === "menu");
+    return html`<div class="phone-bar">${items.filter((i) => i.type !== "menu").map((i) => this.#item(i))}<span class="spacer"></span>${toggle.map((i) => this.#item(i))}</div>`;
   }
 
   #item(item: PreviewItem) {
@@ -128,8 +135,12 @@ export class UmbfySkLayoutPreviewElement extends UmbLitElement {
     .row--dark { background: var(--c-dark); color: #f8fafc; border-color: transparent; }
     .row--floating { margin-inline: 14px; border-radius: 14px; border-style: solid; box-shadow: 0 4px 12px rgba(15, 23, 42, .12); }
     .row--hidden { opacity: .45; }
-    .row-name { position: absolute; top: -8px; left: 8px; padding: 0 4px; font-size: 10px; background: var(--c-page); color: var(--c-muted); border-radius: 3px; }
-    .row--dark .row-name { color: var(--c-muted); }
+    .row:has(.row-name) { padding-top: 16px; }
+    .row--compact:has(.row-name) { padding-top: 14px; }
+    .phone-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .phone-bar .spacer { flex: 1 1 auto; }
+    .row-name { position: absolute; top: 2px; left: 8px; font-size: 10px; color: var(--c-muted); }
+    .row--dark .row-name { color: #cbd5e1; }
     .zones { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
     .canvas--header .zones:not(:has(.zone--center)) { grid-template-columns: minmax(0, 1fr) auto; }
     .zone { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 22px; min-width: 0; }

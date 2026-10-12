@@ -171,7 +171,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ? new[]
             {
                 // SK-08.8: a live sketch of the rows sits right above the grid (it stores nothing).
-                Prop(HeaderBuilderAliases.HeaderLayoutPreview, "Layout Preview", nav.HeaderLayoutPreview!, group, groupName, offset + 10, LayoutPreviewDescription) with { LabelOnTop = true },
+                Prop(HeaderBuilderAliases.HeaderLayoutPreview, "Layout Preview", nav.HeaderLayoutPreview!, group, groupName, offset + 10, LayoutPreviewDescription) with { LabelOnTop = true, ReconcileSortOrder = true },
                 Prop(HeaderBuilderAliases.HeaderLayout, "Custom Header Layout", headerLayout, group, groupName, offset + 11, HeaderLayoutDescription) with { LabelOnTop = true, ReconcileSortOrder = true },
             }
             : Array.Empty<SchemaPropertyDefinition>(),
@@ -204,7 +204,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         .. nav.FooterLayout is { } footerLayout
             ? new[]
             {
-                Prop(FooterBuilderAliases.FooterLayoutPreview, "Layout Preview", nav.FooterLayoutPreview!, group, groupName, offset + 12, LayoutPreviewDescription) with { LabelOnTop = true },
+                Prop(FooterBuilderAliases.FooterLayoutPreview, "Layout Preview", nav.FooterLayoutPreview!, group, groupName, offset + 12, LayoutPreviewDescription) with { LabelOnTop = true, ReconcileSortOrder = true },
                 Prop(FooterBuilderAliases.FooterLayout, "Custom Footer Layout", footerLayout, group, groupName, offset + 13, FooterLayoutDescription) with { LabelOnTop = true, ReconcileSortOrder = true },
             }
             : Array.Empty<SchemaPropertyDefinition>(),
