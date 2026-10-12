@@ -112,6 +112,16 @@ public sealed class BlueprintValueConverter
         ["footerButtons"] = "umbfyFooterButtons",
         ["footerImage"] = "umbfyFooterImage",
         ["footerLegal"] = "umbfyFooterLegal",
+
+        // Header Builder (SK-08.7)
+        ["headerRow"] = "umbfyHeaderRow",
+        ["headerLogo"] = "umbfyHeaderLogo",
+        ["headerMenu"] = "umbfyHeaderMenu",
+        ["headerLinks"] = "umbfyHeaderLinks",
+        ["headerButtons"] = "umbfyHeaderButtons",
+        ["headerContact"] = "umbfyHeaderContact",
+        ["headerSocial"] = "umbfyHeaderSocial",
+        ["headerText"] = "umbfyHeaderText",
     };
 
     private static readonly HashSet<string> BlockNodeKeys = new(StringComparer.Ordinal) { "type", "settings", "areas" };

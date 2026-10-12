@@ -2,6 +2,7 @@ import { html, customElement, state } from "@umbraco-cms/backoffice/external/lit
 import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import { HEADER_CHOICES, presetDefault, type HeaderDesign } from "../shared/header-design.js";
 import { UmbfyChoiceDesignerElement, type ChoiceGroup } from "./choice-designer.base.js";
+import "./layout-builder-panel.element.js";
 
 /**
  * Header Design (SK-08.4.3): fine-tunes the chosen Header Style with fixed, validated choices. Every
@@ -68,6 +69,11 @@ export class UmbfySkHeaderDesignerElement extends UmbfyChoiceDesignerElement {
 
   protected defaultLabel(option: string): string {
     return presetDefault(this._variant, option as keyof HeaderDesign);
+  }
+
+  override render() {
+    // SK-08.7: turn this header into a Custom Header Layout (rows of blocks) built from the current style.
+    return html`${super.render()}<umbfy-sk-layout-builder-panel kind="header"></umbfy-sk-layout-builder-panel>`;
   }
 }
 

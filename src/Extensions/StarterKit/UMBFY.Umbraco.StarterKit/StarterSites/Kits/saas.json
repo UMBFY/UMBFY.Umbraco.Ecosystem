@@ -145,6 +145,89 @@
           "page": "pricing"
         }
       ],
+      "headerLayout": [
+        {
+          "type": "headerRow",
+          "internalName": "Announcement",
+          "settings": {
+            "height": "compact",
+            "background": {
+              "kind": "semantic",
+              "colorTokenId": "color.surface.inverse"
+            },
+            "textToken": {
+              "tokenId": "color.text.inverse"
+            }
+          },
+          "areas": {
+            "start": [
+              {
+                "type": "headerText",
+                "text": "New: automations that write themselves.",
+                "style": "badge",
+                "link": {
+                  "label": "See what's new",
+                  "page": "blog"
+                },
+                "settings": {
+                  "inPhoneMenu": false
+                }
+              }
+            ],
+            "end": [
+              {
+                "type": "headerLinks",
+                "links": [
+                  {
+                    "label": "Customers",
+                    "page": "customers"
+                  },
+                  {
+                    "label": "Contact sales",
+                    "page": "contact"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "headerRow",
+          "internalName": "Main bar",
+          "settings": {
+            "shape": "floating"
+          },
+          "areas": {
+            "start": [
+              {
+                "type": "headerLogo"
+              }
+            ],
+            "center": [
+              {
+                "type": "headerMenu"
+              }
+            ],
+            "end": [
+              {
+                "type": "headerButtons",
+                "buttons": [
+                  {
+                    "label": "Book a demo",
+                    "style": "outline",
+                    "page": "contact"
+                  },
+                  {
+                    "label": "Start free trial",
+                    "style": "primary",
+                    "page": "pricing"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
       "footerColumns": [
         {
           "title": "Product",
