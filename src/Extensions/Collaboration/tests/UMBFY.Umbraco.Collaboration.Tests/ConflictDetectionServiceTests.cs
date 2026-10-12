@@ -289,10 +289,53 @@ public sealed class ConflictDetectionServiceTests
             CollaborationChangeActor.FromUser(new CollaborationUser("u-sarah", "Sarah")),
             revision: ResourceRevision.Create("126"));
 
-        // Actor excluded from toast, but Tab B still gets ConflictRisk.
+        // Actor excluded from toast. Dirty Tab B keeps ConflictRisk; clean Tab A
+        // accepts the own-write revision (no false "review latest" for solo/publish).
         Assert.Empty(changePublisher.Notifications);
         Assert.Contains(conflictPublisher.Changes, c => c.ConnectionId == "tab-b" && c.State.State == ConflictState.ConflictRisk);
-        Assert.Contains(conflictPublisher.Changes, c => c.ConnectionId == "tab-a" && c.State.State == ConflictState.RemoteChangeAvailable);
+        Assert.Contains(conflictPublisher.Changes, c => c.ConnectionId == "tab-a" && c.State.State == ConflictState.None);
+        Assert.Equal("126", (await conflicts.GetConflictStateAsync("tab-a"))!.BaselineRevision);
+        Assert.Equal("125", (await conflicts.GetConflictStateAsync("tab-b"))!.BaselineRevision);
+    }
+
+    [Fact]
+    public async Task Own_Publish_Does_Not_Prompt_Clean_Actor_Tab_To_Review()
+    {
+        (PresenceService presence, ResourcePresenceService resources, _, ConflictDetectionService conflicts, MutableRevisionResolver revisions, InMemoryPresenceStore store) =
+            CreateSut();
+        revisions.Current = ResourceRevision.Create("125");
+        await presence.RegisterSessionAsync(Conn("solo", "u-sarah", "Sarah"));
+        await presence.RegisterSessionAsync(Conn("other", "u-ahmed", "Ahmed"));
+        await resources.SetSessionResourceAsync("solo", ContentClaim());
+        await resources.SetSessionResourceAsync("other", ContentClaim());
+        await conflicts.CaptureBaselineAsync("solo");
+        await conflicts.CaptureBaselineAsync("other");
+
+        RecordingChangePublisher changePublisher = new();
+        RecordingConflictPublisher conflictPublisher = new();
+        ChangeNotificationService changes = new(
+            store,
+            changePublisher,
+            new ChangeNotificationCoalescer(new Microsoft.AspNetCore.Http.HttpContextAccessor(), NullLogger<ChangeNotificationCoalescer>.Instance),
+            conflicts,
+            conflictPublisher,
+            new Microsoft.AspNetCore.Http.HttpContextAccessor(),
+            NullLogger<ChangeNotificationService>.Instance,
+            new ManualTimeProvider(Start));
+
+        revisions.Current = ResourceRevision.Create("126");
+        await changes.PublishAsync(
+            ContentResource(),
+            CollaborationChangeType.Published,
+            "About Us",
+            CollaborationChangeActor.FromUser(new CollaborationUser("u-sarah", "Sarah")),
+            revision: ResourceRevision.Create("126"));
+
+        Assert.Equal(["other"], changePublisher.LastConnectionIds);
+        Assert.Contains(conflictPublisher.Changes, c => c.ConnectionId == "solo" && c.State.State == ConflictState.None);
+        Assert.Contains(conflictPublisher.Changes, c => c.ConnectionId == "other" && c.State.State == ConflictState.RemoteChangeAvailable);
+        Assert.Equal(ConflictState.None, (await conflicts.GetConflictStateAsync("solo"))!.State);
+        Assert.Equal(ConflictState.RemoteChangeAvailable, (await conflicts.GetConflictStateAsync("other"))!.State);
     }
 
     [Fact]
@@ -342,11 +385,14 @@ public sealed class ConflictDetectionServiceTests
     {
         public List<CollaborationChangeNotification> Notifications { get; } = new();
 
+        public IReadOnlyList<string> LastConnectionIds { get; private set; } = Array.Empty<string>();
+
         public Task PublishToConnectionsAsync(
             IReadOnlyList<string> connectionIds,
             CollaborationChangeNotification notification,
             CancellationToken cancellationToken = default)
         {
+            LastConnectionIds = connectionIds.ToArray();
             Notifications.Add(notification);
             return Task.CompletedTask;
         }

@@ -47,8 +47,9 @@ public interface IChangeNotificationService
 {
     /// <summary>
     /// Builds and delivers a change notification to active same-resource collaborators,
-    /// excluding the actor user. Also evaluates session conflict state for ALL sessions
-    /// on the resource (including the actor's other tabs). Never throws to callers for delivery failures.
+    /// excluding the actor user. Also evaluates session conflict state for sessions on the
+    /// resource: dirty actor tabs keep ConflictRisk; clean actor tabs accept the own-write
+    /// revision as baseline (no false "review latest"). Never throws to callers for delivery failures.
     /// </summary>
     Task PublishAsync(
         CollaborationResource resource,
