@@ -140,16 +140,20 @@ public sealed class HeaderBuilderTests
         Assert.Contains("data-umbfy-variant=\"custom\"", plain, StringComparison.Ordinal);
         Assert.DoesNotContain("data-umbfy-mobile-nav", plain, StringComparison.Ordinal);
 
+        // A top bar's links come before the main bar in block order; the main navigation still leads the phone menu.
         HeaderBuildState state = State();
+        state.AddToDrawer("<div class=\"umbfy-mobile-nav__section\">top links</div>");
         state.ClaimPrimary();
-        state.AddToDrawer("<nav id=\"umbfy-mobile-nav-list\">menu</nav>");
+        state.AddToDrawer("<nav id=\"umbfy-mobile-nav-list\">menu</nav>", first: true);
         state.AddToDrawer("<div class=\"umbfy-mobile-nav__section\">buttons</div>");
         string html = HeaderBuilderMarkup.RenderHeader(Header(), "<div class=\"umbfy-header-row umbfy-header-row--floating\"></div>", state);
         Assert.Contains("umbfy-header--has-drawer", html, StringComparison.Ordinal);
         Assert.Contains("umbfy-header--has-floating", html, StringComparison.Ordinal);
         Assert.Contains("id=\"umbfy-mobile-nav\" class=\"umbfy-mobile-nav\" hidden data-umbfy-mobile-nav", html, StringComparison.Ordinal);
         Assert.Contains("role=\"dialog\" aria-modal=\"true\"", html, StringComparison.Ordinal);
-        Assert.True(html.IndexOf("menu</nav>", StringComparison.Ordinal) < html.IndexOf("buttons</div>", StringComparison.Ordinal));
+        int menu = html.IndexOf("menu</nav>", StringComparison.Ordinal);
+        Assert.True(menu < html.IndexOf("top links</div>", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("top links</div>", StringComparison.Ordinal) < html.IndexOf("buttons</div>", StringComparison.Ordinal));
         Assert.Contains("data-umbfy-nav-close", html, StringComparison.Ordinal);
     }
 
@@ -158,14 +162,20 @@ public sealed class HeaderBuilderTests
     {
         HeaderBuildState state = State();
         state.ClaimPrimary();
-        HeaderDesign design = new() { Shadow = "soft", HideOnScroll = true, MobileLayout = "dropdown" };
+        HeaderDesign look = new() { Shadow = "soft", HideOnScroll = true, MobileLayout = "dropdown", Height = "tall", MenuGap = "loose" };
+        HeaderDesign design = look with { LogoPosition = "center", MenuAlign = "start", CtaPosition = "menu" };
         string html = HeaderBuilderMarkup.RenderHeader(Header(design, transparent: true), string.Empty, state);
         string classes = Regex.Match(html, "<header class=\"([^\"]+)\"").Groups[1].Value;
         Assert.Contains("umbfy-header--transparent", classes, StringComparison.Ordinal);
-        foreach (string css in design.CssClasses())
+        foreach (string css in look.CssClasses())
         {
             Assert.Contains(css, classes, StringComparison.Ordinal);
         }
+
+        // Layout options belong to the Header Styles: the rows place the logo, menu and buttons.
+        Assert.DoesNotContain("umbfy-header--logo-", classes, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-header--menu-", classes, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-header--cta-", classes, StringComparison.Ordinal);
 
         Assert.Contains("role=\"region\" aria-label=\"Mobile navigation\"", html, StringComparison.Ordinal);
     }

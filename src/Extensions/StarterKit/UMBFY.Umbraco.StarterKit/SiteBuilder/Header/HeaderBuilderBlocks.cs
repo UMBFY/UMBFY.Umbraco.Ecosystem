@@ -47,7 +47,7 @@ public sealed class HeaderBuildState
     /// <summary>True once the first Menu block rendered: it is the main navigation and owns the menu button.</summary>
     public bool HasPrimaryMenu { get; private set; }
 
-    /// <summary>The phone menu's content, in block order.</summary>
+    /// <summary>The phone menu's content: the main navigation, then the other parts in block order.</summary>
     public IReadOnlyList<string> Drawer => _drawer;
 
     /// <summary>Claims the main navigation (the first menu); later menus are secondary.</summary>
@@ -62,9 +62,22 @@ public sealed class HeaderBuildState
         return true;
     }
 
-    public void AddToDrawer(string html)
+    /// <summary>
+    /// Adds a part to the phone menu. The main navigation always comes first, so a top bar above the main bar
+    /// never pushes it down; everything else keeps block order.
+    /// </summary>
+    public void AddToDrawer(string html, bool first = false)
     {
-        if (!string.IsNullOrWhiteSpace(html))
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return;
+        }
+
+        if (first)
+        {
+            _drawer.Insert(0, html);
+        }
+        else
         {
             _drawer.Add(html);
         }
@@ -223,7 +236,7 @@ public sealed class HeaderBuilderBlockMapper : IUmbfyBlockMapper
                 string designClasses = menu.Design is { } design ? string.Concat(design.CssClasses().Select(css => " " + css)) : string.Empty;
                 string label = primary ? "Primary" : menu.Name ?? "Secondary";
                 string desktop = _foundation.RenderNavigation(menu.Navigation, primary ? "umbfy-primary-nav" : null, label, designClasses);
-                state.AddToDrawer(_foundation.RenderNavigation(menu.Navigation with { DisplayVariant = "mobile" }, primary ? "umbfy-mobile-nav-list" : null, label, string.Empty));
+                state.AddToDrawer(_foundation.RenderNavigation(menu.Navigation with { DisplayVariant = "mobile" }, primary ? "umbfy-mobile-nav-list" : null, label, string.Empty), first: primary);
                 HeaderMenuRenderModel model = new(frame, desktop, primary);
                 return View("HeaderMenu", model, () => HeaderBuilderMarkup.RenderMenu(model));
             }
@@ -369,7 +382,9 @@ public static class HeaderBuilderMarkup
             sb.Append(" umbfy-header--has-floating");
         }
 
-        foreach (string css in design.CssClasses())
+        // Header Design's look, scrolling and phone options apply; its layout options (logo, menu and button
+        // positions) belong to the Header Styles: in a custom header the rows decide.
+        foreach (string css in design.CssClasses().Where(c => !IsStyleLayoutClass(c)))
         {
             sb.Append(' ').Append(E(css));
         }
@@ -505,6 +520,11 @@ public static class HeaderBuilderMarkup
 
         return sb.Append("</p>").ToString();
     }
+
+    private static bool IsStyleLayoutClass(string css) =>
+        css.StartsWith("umbfy-header--logo-", StringComparison.Ordinal) ||
+        css.StartsWith("umbfy-header--menu-", StringComparison.Ordinal) ||
+        css.StartsWith("umbfy-header--cta-", StringComparison.Ordinal);
 
     private static void Zone(StringBuilder sb, string zone, string html) =>
         sb.Append("<div class=\"umbfy-header-zone umbfy-header-zone--").Append(zone).Append("\">").Append(html).Append("</div>");

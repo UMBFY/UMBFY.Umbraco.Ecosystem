@@ -5,6 +5,8 @@ page picks (see [MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md)).
 
 - **Header Style** picks a preset.
 - **Header Design** fine-tunes it with fixed choices.
+- **Custom Header Layout** (0.29.0) builds the header from rows of blocks instead; see
+  [HEADER-BUILDER.md](./HEADER-BUILDER.md).
 
 The same page and menu data render under every style, using one navigation implementation.
 

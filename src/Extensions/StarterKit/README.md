@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** package `0.28.0`: SK-00 → SK-08.6 (Footer Builder), SK-09 marketing, SK-10 schema audit and the 2026-10-11 audit and core close-out. Not yet published to NuGet.org. What shipped when: [CHANGELOG.md](./CHANGELOG.md); roadmap: [docs](../../../docs/packages/StarterKit/README.md#roadmap).
+**Status:** package `0.29.0`: SK-00 → SK-08.7 (Header and Footer Builders), SK-09 marketing, SK-10 schema audit and the 2026-10-11 audit and core close-out. Not yet published to NuGet.org. What shipped when: [CHANGELOG.md](./CHANGELOG.md); roadmap: [docs](../../../docs/packages/StarterKit/README.md#roadmap).
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
