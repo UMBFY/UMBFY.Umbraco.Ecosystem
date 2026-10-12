@@ -41,7 +41,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureElementAsync(
                 FooterBuilderAliases.RowKey, FooterBuilderAliases.Row, "Footer Row",
                 "A row of up to four columns. Give it its own background and spacing in Settings.", "icon-layout",
-                SchemaFolderCatalog.DocComponentsKey,
+                SchemaFolderCatalog.DocHeaderFooterBuilderKey,
                 [Prop("internalName", "Name (editors only)", dts.TextBox, "content", "Content", 0, "Optional label shown in the backoffice, e.g. \"Main\" or \"Bottom bar\". Not shown on the website.")],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
@@ -146,7 +146,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             : await _siteDataTypes.ReplaceConfigurationAsync(grid, configuration, created, cancellationToken).ConfigureAwait(false);
 
         async Task FooterItemAsync(Guid key, string alias, string name, string description, string icon, SchemaPropertyDefinition[] properties) =>
-            await EnsureElementAsync(key, alias, name, description, icon, SchemaFolderCatalog.DocSharedItemsKey, properties, created, skipped, cancellationToken)
+            await EnsureElementAsync(key, alias, name, description, icon, SchemaFolderCatalog.DocHeaderFooterBuilderKey, properties, created, skipped, cancellationToken)
                 .ConfigureAwait(false);
     }
 }

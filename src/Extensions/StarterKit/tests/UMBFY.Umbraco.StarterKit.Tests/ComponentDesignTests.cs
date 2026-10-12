@@ -91,7 +91,7 @@ public sealed partial class ComponentDesignTests
         Assert.Contains(SiteBuilderAliases.NewsletterSettingsKey, keys);
         Assert.DoesNotContain(SiteBuilderAliases.ImageBlockSettingsKey, keys);
         Assert.Equal(keys.Count, keys.Distinct().Count());
-        Assert.Equal(21, keys.Count);
+        Assert.Equal(22, keys.Count);
         Assert.Equal("Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner", PropertyEditorCatalog.ComponentDesigner);
     }
 

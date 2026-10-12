@@ -43,7 +43,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureElementAsync(
                 SiteBuilderAliases.NewsletterBlockKey, SiteBuilderAliases.NewsletterBlock, "Newsletter Signup",
                 NewsletterDescription, "icon-message-unopened",
-                SchemaFolderCatalog.DocComponentsKey,
+                SchemaFolderCatalog.DocFormsKey,
                 [
                     Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
                     Prop("description", "Intro Text", dts.Description, "content", "Content", 1, "Why subscribe, e.g. \"One email a month with our best tips. No spam.\""),

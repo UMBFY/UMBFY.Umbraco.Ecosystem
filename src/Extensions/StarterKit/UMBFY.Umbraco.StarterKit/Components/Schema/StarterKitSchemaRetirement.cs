@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Infrastructure.Scoping;
@@ -24,6 +25,9 @@ public interface IStarterKitSchemaUsageProbe
 {
     /// <summary>True when a data type configuration or any stored value mentions the key (block data, pickers).</summary>
     bool IsKeyReferenced(Guid key);
+
+    /// <summary>True when any document, media, member or element type property uses the data type.</summary>
+    bool DataTypeInUse(Guid dataTypeKey);
 
     /// <summary>True when the property holds a value on any version of any document.</summary>
     bool PropertyHasValues(int propertyTypeId);
@@ -48,6 +52,14 @@ public sealed class StarterKitSchemaUsageProbe : IStarterKitSchemaUsageProbe
                || scope.Database.ExecuteScalar<int>(
                    "SELECT COUNT(*) FROM umbracoPropertyData WHERE textValue LIKE @0 OR textValue LIKE @1 OR varcharValue LIKE @0 OR varcharValue LIKE @1",
                    dashed, plain) > 0;
+    }
+
+    public bool DataTypeInUse(Guid dataTypeKey)
+    {
+        using IScope scope = _scopes.CreateScope(autoComplete: true);
+        return scope.Database.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM cmsPropertyType pt INNER JOIN umbracoNode n ON n.id = pt.dataTypeId WHERE n.uniqueId = @0",
+            dataTypeKey) > 0;
     }
 
     public bool PropertyHasValues(int propertyTypeId)
@@ -148,15 +160,18 @@ public static class BlockValues
 public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
 {
     private readonly IContentTypeService _contentTypes;
+    private readonly IDataTypeService _dataTypes;
     private readonly IStarterKitSchemaUsageProbe _usage;
     private readonly ILogger<StarterKitSchemaRetirement> _logger;
 
     public StarterKitSchemaRetirement(
         IContentTypeService contentTypes,
+        IDataTypeService dataTypes,
         IStarterKitSchemaUsageProbe usage,
         ILogger<StarterKitSchemaRetirement> logger)
     {
         _contentTypes = contentTypes;
+        _dataTypes = dataTypes;
         _usage = usage;
         _logger = logger;
     }
@@ -173,6 +188,56 @@ public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
         {
             cancellationToken.ThrowIfCancellationRequested();
             await RetirePropertyAsync(property, changed, diagnostics).ConfigureAwait(false);
+        }
+
+        foreach (Guid key in RetiredSchema.DataTypes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await RetireDataTypeAsync(key, changed, diagnostics).ConfigureAwait(false);
+        }
+    }
+
+    private async Task RetireDataTypeAsync(Guid key, List<string> changed, List<string> diagnostics)
+    {
+        if (await _dataTypes.GetAsync(key).ConfigureAwait(false) is not { } dataType)
+        {
+            return;
+        }
+
+        if (_usage.DataTypeInUse(key))
+        {
+            diagnostics.Add($"retire-kept:{dataType.Name}:used by a property");
+            _logger.LogInformation("Kept the retired data type {Name}: a property uses it", dataType.Name);
+            return;
+        }
+
+        string? name = dataType.Name;
+        Attempt<IDataType?, DataTypeOperationStatus> delete =
+            await _dataTypes.DeleteAsync(key, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (!delete.Success)
+        {
+            diagnostics.Add($"retire-failed:{name}:{delete.Status}");
+            _logger.LogWarning("Could not remove the retired data type {Name}: {Status}", name, delete.Status);
+            return;
+        }
+
+        changed.Add(name + ":retired");
+
+        // Umbraco gives a second data type with the same name a " (1)" suffix: the package's own one gets its
+        // name back once the retired one is gone (e.g. "UMBFY - Hero Variant (1)", the Hero's Style picker).
+        if (!string.IsNullOrEmpty(name))
+        {
+            foreach (IDataType renamed in (await _dataTypes.GetAllAsync().ConfigureAwait(false))
+                         .Where(d => string.Equals(d.Name, name + " (1)", StringComparison.Ordinal) && RetiredSchema.IsPackageDataType(d.Key)))
+            {
+                renamed.Name = name;
+                Attempt<IDataType, DataTypeOperationStatus> update =
+                    await _dataTypes.UpdateAsync(renamed, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                if (update.Success)
+                {
+                    changed.Add(name + ":renamed");
+                }
+            }
         }
     }
 
@@ -255,6 +320,23 @@ public static class RetiredSchema
         ComponentSchemaAliases.ColumnsSettingsKey,
         ComponentSchemaAliases.SiteSettingsKey,
     ];
+
+    /// <summary>
+    /// SK-08.9: data types no property uses. Component Variant and Hero Variant were the first Style dropdowns
+    /// (settings now use one Style picker per block); Alignment and Section Appearance were never placed.
+    /// </summary>
+    public static IReadOnlyList<Guid> DataTypes { get; } =
+    [
+        StarterKitDataTypeCatalog.ComponentVariantKey,
+        StarterKitDataTypeCatalog.HeroVariantKey,
+        StarterKitDataTypeCatalog.AlignmentKey,
+        StarterKitDataTypeCatalog.SectionAppearanceKey,
+    ];
+
+    /// <summary>Data types the package created: fixed a1000001 keys, or the per-component Style pickers.</summary>
+    public static bool IsPackageDataType(Guid key) =>
+        key.ToString().StartsWith("a1000001-", StringComparison.OrdinalIgnoreCase) ||
+        StarterKitComponentSchemaInstaller.ComponentSettings.Any(c => SiteBuilderAliases.VariantDataTypeKey(c.ComponentId) == key);
 
     /// <summary>Fields that no renderer reads.</summary>
     public static IReadOnlyList<RetiredProperty> Properties { get; } =

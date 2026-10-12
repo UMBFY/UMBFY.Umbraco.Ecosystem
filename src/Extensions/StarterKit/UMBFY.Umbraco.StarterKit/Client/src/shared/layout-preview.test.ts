@@ -52,6 +52,24 @@ describe("layout preview", () => {
     expect(rows[1].zones[1].items[0].detail).toBe("Website menu");
   });
 
+  it("labels Search and Language Switcher blocks (SK-08.9)", () => {
+    const value = {
+      layout: { "Umbraco.BlockGrid": [{ contentKey: "r", areas: [{ key: `${H}22`, items: [{ contentKey: "s" }, { contentKey: "n" }, { contentKey: "l" }] }] }] },
+      contentData: [
+        { key: "r", contentTypeKey: `${H}10`, values: [] },
+        { key: "s", contentTypeKey: `${H}37`, values: [{ alias: "resultsPage", value: "umb://document/1" }, { alias: "style", value: ["button"] }] },
+        { key: "n", contentTypeKey: `${H}37`, values: [] },
+        { key: "l", contentTypeKey: `${H}38`, values: [{ alias: "style", value: '["menu"]' }] },
+      ],
+    };
+    const items = toPreview(value, "header")[0].zones[2].items;
+    expect(items.map((i) => [i.type, i.label, i.detail])).toEqual([
+      ["search", "Search", "Search button"],
+      ["search", "Search", "No results page"],
+      ["languages", "Languages", "Dropdown"],
+    ]);
+  });
+
   it("works from the stored JSON string too, and ignores what is not a layout", () => {
     expect(toPreview(JSON.stringify(headerValue()), "header")).toHaveLength(2);
     for (const nothing of [null, undefined, "", "{}", "not json", { layout: {} }, []]) {

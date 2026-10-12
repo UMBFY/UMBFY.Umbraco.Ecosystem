@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.31.0
+
+SK-08.9 **Header Search, Language Switcher, Search Results, and a document type clean-up**.
+
+- **Header Search** block (Header Builder): a search box, or a search button that opens one, sending visitors to
+  the page you pick under **Search Results Page**. Without a results page it renders nothing. In the phone menu it
+  is always an open, full-width box.
+- **Header Language Switcher** block: the current page in every language of the website (an untranslated page
+  links to that language's home), plus **Other Websites** links for languages that are separate websites. Shows
+  codes (EN) or the languages' own names (Deutsch), side by side or as a dropdown. The current language has
+  `aria-current`; every link has `lang` and `hreflang`.
+- **Search Results** page block: search box, result count (a `role="status"` line), results with title and meta
+  description, Previous/Next pages. It searches Umbraco's External index (published content only), only the
+  website the page belongs to, and leaves out pages with **Hide From Search Engines**. The visitor's text is
+  passed as plain terms (never Lucene syntax), at most 100 characters; pages with this block are never
+  output-cached.
+- **Layout Preview** shows Search and Languages blocks.
+- **Document type clean-up** (existing installs are tidied on upgrade, nothing an agency renamed is touched):
+  - New folders under 03 Components: **Layout** (Section, Two/Three Columns, Spacer), **Forms** (Contact Form,
+    Newsletter Signup) and **Header & Footer Builder** (all header and footer rows and blocks).
+  - Settings and item element types lose the "UMBFY " prefix ("Hero Settings", "Button", "Menu Item", …), only
+    when the name is still the one the package gave.
+  - Four data types no property used are removed when still unused: Component Variant, Hero Variant (the old
+    generic one), Alignment and Section Appearance. The per-block Style picker that Umbraco had named
+    "UMBFY - Hero Variant (1)" because of the clash gets its plain name back.
+- Schema `starter-kit-site-builder-v18`, additive: element types `umbfyHeaderSearch`, `umbfyHeaderLanguages`,
+  `umbfySearchResults` (+ settings), three dropdown data types, three folders. Kit short names `headerSearch`,
+  `headerLanguages`, `searchResults`.
+- Extensibility: `ISiteSearch` (default `ExamineSiteSearch`) can be replaced, e.g. with a hosted search service;
+  the views `HeaderSearch`, `HeaderLanguages` and `SearchResults` can be overridden like every block view.
+
 ## 0.30.0
 
 SK-08.8 **Website Header / Footer and Layout Preview**.

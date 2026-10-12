@@ -100,6 +100,7 @@ public sealed class BlueprintValueConverter
         ["image"] = "umbfyImage",
         ["spacer"] = "umbfySpacer",
         ["contactForm"] = "umbfyContactForm",
+        ["searchResults"] = "umbfySearchResults",
         ["newsletter"] = "umbfyNewsletterSignup",
 
         // Footer Builder (SK-08.6)
@@ -122,6 +123,8 @@ public sealed class BlueprintValueConverter
         ["headerContact"] = "umbfyHeaderContact",
         ["headerSocial"] = "umbfyHeaderSocial",
         ["headerText"] = "umbfyHeaderText",
+        ["headerSearch"] = "umbfyHeaderSearch",
+        ["headerLanguages"] = "umbfyHeaderLanguages",
     };
 
     private static readonly HashSet<string> BlockNodeKeys = new(StringComparer.Ordinal) { "type", "settings", "areas" };

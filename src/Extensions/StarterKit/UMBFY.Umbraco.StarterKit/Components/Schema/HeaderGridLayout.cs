@@ -24,6 +24,8 @@ public static class HeaderGridLayout
         HeaderBuilderAliases.ContactKey,
         HeaderBuilderAliases.SocialKey,
         HeaderBuilderAliases.TextKey,
+        HeaderBuilderAliases.SearchKey,
+        HeaderBuilderAliases.LanguagesKey,
     ];
 
     private static readonly IReadOnlyList<GridBlock> Blocks =
@@ -44,6 +46,8 @@ public static class HeaderGridLayout
         Item(HeaderBuilderAliases.ContactKey, "Contact Details"),
         Item(HeaderBuilderAliases.SocialKey, "Social Links"),
         Item(HeaderBuilderAliases.TextKey, "Text: {=text}"),
+        Item(HeaderBuilderAliases.SearchKey, "Search"),
+        Item(HeaderBuilderAliases.LanguagesKey, "Language Switcher"),
     ];
 
     /// <summary>Content element keys owned by the Header Layout.</summary>

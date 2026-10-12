@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
@@ -10,6 +11,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 
@@ -107,6 +109,15 @@ public sealed record HeaderLinksRenderModel(HeaderItemFrame Frame, string Label,
 public sealed record HeaderContactRenderModel(HeaderItemFrame Frame, string? Phone, string? Email);
 
 public sealed record HeaderTextRenderModel(HeaderItemFrame Frame, string Text, UmbfyLink? Link, string Style);
+
+/// <summary>Header Search (SK-08.9): a GET form to the website's search results page.</summary>
+public sealed record HeaderSearchRenderModel(HeaderItemFrame Frame, string ResultsUrl, string Placeholder, string Style, string InputId);
+
+/// <summary>One language of the switcher: its link, code, label and whether it is the language being shown.</summary>
+public sealed record HeaderLanguage(string Code, string Label, string Href, bool Current);
+
+/// <summary>Header Language Switcher (SK-08.9).</summary>
+public sealed record HeaderLanguagesRenderModel(HeaderItemFrame Frame, IReadOnlyList<HeaderLanguage> Languages, string Style);
 
 /// <summary>
 /// Header Builder rows and items (SK-08.7). Items read the site's header content from
@@ -335,8 +346,131 @@ public sealed class HeaderBuilderBlockMapper : IUmbfyBlockMapper
                 return View("HeaderText", model, () => HeaderBuilderMarkup.RenderText(model));
             }
 
+            case HeaderBuilderAliases.Search:
+            {
+                // A search box without a results page would lead nowhere.
+                if (PublishedValues.Content(c, "resultsPage") is not { } results || SafePageUrl(results) is not { } resultsUrl)
+                {
+                    return null;
+                }
+
+                string placeholder = PublishedValues.Text(c, "placeholder") ?? "Search";
+                string style = HeaderBuilderChoices.Pick(HeaderBuilderChoices.SearchStyles, PublishedValues.Text(c, "style"));
+                HeaderSearchRenderModel model = new(frame, resultsUrl, placeholder, style, "umbfy-search-" + context.InstanceId);
+                if (inDrawer)
+                {
+                    // In the phone menu the box is always open and full width.
+                    state.AddToDrawer(HeaderBuilderMarkup.RenderSearch(model with
+                    {
+                        Frame = new HeaderItemFrame("umbfy-mobile-nav__section umbfy-header-search"),
+                        Style = "box",
+                        InputId = model.InputId + "-m",
+                    }));
+                }
+
+                return View("HeaderSearch", model, () => HeaderBuilderMarkup.RenderSearch(model));
+            }
+
+            case HeaderBuilderAliases.Languages:
+            {
+                IReadOnlyList<HeaderLanguage> languages = Languages(context, c);
+                if (languages.Count < 2)
+                {
+                    return null;
+                }
+
+                string style = HeaderBuilderChoices.Pick(HeaderBuilderChoices.LanguageStyles, PublishedValues.Text(c, "style"));
+                HeaderLanguagesRenderModel model = new(frame, languages, style);
+                if (inDrawer)
+                {
+                    state.AddToDrawer(HeaderBuilderMarkup.RenderLanguages(model with { Frame = new HeaderItemFrame("umbfy-mobile-nav__section umbfy-header-languages"), Style = "inline" }));
+                }
+
+                return View("HeaderLanguages", model, () => HeaderBuilderMarkup.RenderLanguages(model));
+            }
+
             default:
                 return null;
+        }
+    }
+
+    /// <summary>
+    /// The current page in each language of the website (a page that isn't translated links to that language's
+    /// home), then the editor's links to languages that are separate websites.
+    /// </summary>
+    private IReadOnlyList<HeaderLanguage> Languages(UmbfyBlockContext context, IPublishedElement c)
+    {
+        bool names = HeaderBuilderChoices.Pick(HeaderBuilderChoices.LanguageLabels, PublishedValues.Text(c, "label")) == "name";
+        string current = CultureInfo.CurrentUICulture.Name;
+        List<HeaderLanguage> languages = [];
+        if (context.Render.CurrentPage is { } page)
+        {
+            IPublishedContent home = Settings.UmbfySiteSettingsService.HomeOf(page);
+            IReadOnlyList<string> cultures = PublishedContentCompat.Cultures(home);
+            if (cultures.Count == 0 && SafePageUrl(home) is { } homeUrl && current.Length > 0)
+            {
+                // A single-language website: it is the current language; the editor's links add the others.
+                languages.Add(new HeaderLanguage(current, LanguageLabel(current, names), homeUrl, Current: true));
+            }
+
+            foreach (string culture in cultures)
+            {
+                string? href = PublishedContentCompat.Cultures(page).Contains(culture, StringComparer.OrdinalIgnoreCase)
+                    ? SafePageUrl(page, culture)
+                    : null;
+                href ??= SafePageUrl(home, culture);
+                if (href is not null)
+                {
+                    languages.Add(new HeaderLanguage(culture, LanguageLabel(culture, names), href,
+                        string.Equals(culture, current, StringComparison.OrdinalIgnoreCase)));
+                }
+            }
+        }
+
+        foreach (UmbfyLink link in PublishedValues.Links(c, "links").Select(_services.Links.Resolve).Where(l => l.CanRender))
+        {
+            string code = link.Label.Trim();
+            if (languages.All(l => !string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase)))
+            {
+                languages.Add(new HeaderLanguage(code, LanguageLabel(code, names), link.Href!, Current: false));
+            }
+        }
+
+        return languages;
+    }
+
+    /// <summary>"EN" or the language's own name ("Deutsch"); a label that isn't a culture code stays as written.</summary>
+    internal static string LanguageLabel(string culture, bool names)
+    {
+        try
+        {
+            CultureInfo info = CultureInfo.GetCultureInfo(culture);
+            if (!string.IsNullOrEmpty(info.Name))
+            {
+                // The language's own name without the region: "Deutsch", not "Deutsch (Deutschland)".
+                CultureInfo language = info.IsNeutralCulture || string.IsNullOrEmpty(info.Parent.Name) ? info : info.Parent;
+                return names
+                    ? info.TextInfo.ToTitleCase(language.NativeName)
+                    : info.TwoLetterISOLanguageName.ToUpperInvariant();
+            }
+        }
+        catch (CultureNotFoundException)
+        {
+        }
+
+        return culture;
+    }
+
+    private static string? SafePageUrl(IPublishedContent page, string? culture = null)
+    {
+        try
+        {
+            string url = page.Url(culture);
+            return string.IsNullOrWhiteSpace(url) || url == "#" ? null : url;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
         }
     }
 
@@ -525,6 +659,44 @@ public static class HeaderBuilderMarkup
         css.StartsWith("umbfy-header--logo-", StringComparison.Ordinal) ||
         css.StartsWith("umbfy-header--menu-", StringComparison.Ordinal) ||
         css.StartsWith("umbfy-header--cta-", StringComparison.Ordinal);
+
+    public static string RenderSearch(HeaderSearchRenderModel model)
+    {
+        string form =
+            "<form class=\"umbfy-header-search__form\" role=\"search\" method=\"get\" action=\"" + E(model.ResultsUrl) + "\">" +
+            "<label class=\"umbfy-visually-hidden\" for=\"" + E(model.InputId) + "\">Search</label>" +
+            "<input id=\"" + E(model.InputId) + "\" class=\"umbfy-header-search__input\" type=\"search\" name=\"q\" maxlength=\"100\" placeholder=\"" + E(model.Placeholder) + "\" autocomplete=\"off\">" +
+            "<button class=\"umbfy-header-search__submit\" type=\"submit\"><span data-icon=\"search\" aria-hidden=\"true\"></span><span class=\"umbfy-visually-hidden\">Search</span></button>" +
+            "</form>";
+        return model.Style == "button"
+            ? "<details class=\"" + E(model.Frame.CssClasses) + " umbfy-header-search--button\"><summary class=\"umbfy-header-search__toggle\"><span data-icon=\"search\" aria-hidden=\"true\"></span><span class=\"umbfy-visually-hidden\">Search</span></summary>" + form + "</details>"
+            : "<div class=\"" + E(model.Frame.CssClasses) + " umbfy-header-search--box\">" + form + "</div>";
+    }
+
+    public static string RenderLanguages(HeaderLanguagesRenderModel model)
+    {
+        StringBuilder list = new("<ul class=\"umbfy-header-languages__list\">");
+        foreach (HeaderLanguage language in model.Languages)
+        {
+            list.Append("<li><a href=\"").Append(E(language.Href)).Append("\" hreflang=\"").Append(E(language.Code)).Append("\" lang=\"").Append(E(language.Code)).Append('"');
+            if (language.Current)
+            {
+                list.Append(" aria-current=\"true\"");
+            }
+
+            list.Append('>').Append(E(language.Label)).Append("</a></li>");
+        }
+
+        list.Append("</ul>");
+        if (model.Style == "menu")
+        {
+            HeaderLanguage current = model.Languages.FirstOrDefault(l => l.Current) ?? model.Languages[0];
+            return "<details class=\"" + E(model.Frame.CssClasses) + " umbfy-header-languages--menu\"><summary aria-label=\"Language: " + E(current.Label) + "\">" +
+                   "<span data-icon=\"globe\" aria-hidden=\"true\"></span>" + E(current.Label) + "</summary>" + list + "</details>";
+        }
+
+        return "<nav class=\"" + E(model.Frame.CssClasses) + " umbfy-header-languages--inline\" aria-label=\"Language\">" + list + "</nav>";
+    }
 
     private static void Zone(StringBuilder sb, string zone, string html) =>
         sb.Append("<div class=\"umbfy-header-zone umbfy-header-zone--").Append(zone).Append("\">").Append(html).Append("</div>");

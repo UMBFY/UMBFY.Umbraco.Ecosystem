@@ -30,12 +30,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType logoSize = await Dropdown(HeaderBuilderAliases.LogoSizeDataTypeKey, "UMBFY - Header Logo Size", HeaderBuilderChoices.LogoSizes).ConfigureAwait(false);
         IDataType textStyle = await Dropdown(HeaderBuilderAliases.TextStyleDataTypeKey, "UMBFY - Header Text Style", HeaderBuilderChoices.TextStyles).ConfigureAwait(false);
         IDataType socialStyle = await Dropdown(HeaderBuilderAliases.SocialStyleDataTypeKey, "UMBFY - Header Social Style", HeaderBuilderChoices.SocialStyles).ConfigureAwait(false);
+        IDataType searchStyle = await Dropdown(HeaderBuilderAliases.SearchStyleDataTypeKey, "UMBFY - Header Search Style", HeaderBuilderChoices.SearchStyles).ConfigureAwait(false);
+        IDataType languageStyle = await Dropdown(HeaderBuilderAliases.LanguageStyleDataTypeKey, "UMBFY - Header Language Style", HeaderBuilderChoices.LanguageStyles).ConfigureAwait(false);
+        IDataType languageLabel = await Dropdown(HeaderBuilderAliases.LanguageLabelDataTypeKey, "UMBFY - Header Language Label", HeaderBuilderChoices.LanguageLabels).ConfigureAwait(false);
 
         // Rows -------------------------------------------------------------------------------------
         await EnsureElementAsync(
                 HeaderBuilderAliases.RowKey, HeaderBuilderAliases.Row, "Header Row",
                 "A bar with start, centre and end zones, e.g. a top bar or the main bar.", "icon-navigation-horizontal",
-                SchemaFolderCatalog.DocComponentsKey,
+                SchemaFolderCatalog.DocHeaderFooterBuilderKey,
                 [Prop("internalName", "Name (editors only)", dts.TextBox, "content", "Content", 0, "Optional label shown in the backoffice, e.g. \"Top bar\" or \"Main\". Not shown on the website.")],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
@@ -84,6 +87,23 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 Prop("link", "Link", dts.SingleLink, "content", "Content", 1, "Optional, e.g. \"Shop now\"."),
                 Prop("style", "Style", textStyle, "content", "Content", 2, "Plain text, or a badge."),
             ]).ConfigureAwait(false);
+        // SK-08.9
+        await HeaderItemAsync(HeaderBuilderAliases.SearchKey, HeaderBuilderAliases.Search, "Header Search",
+            "A search box that opens the website's search results page.", "icon-search",
+            [
+                Prop("resultsPage", "Search Results Page", dts.RelatedContent, "content", "Content", 0,
+                    "The page with a Search Results block. Without one, the search box is not shown."),
+                Prop("placeholder", "Placeholder", dts.TextBox, "content", "Content", 1, "e.g. \"Search the website\". Defaults to \"Search\"."),
+                Prop("style", "Style", searchStyle, "content", "Content", 2, "A search box, or only a search button that opens the box."),
+            ]).ConfigureAwait(false);
+        await HeaderItemAsync(HeaderBuilderAliases.LanguagesKey, HeaderBuilderAliases.Languages, "Header Language Switcher",
+            "Links to this page in the website's other languages.", "icon-globe",
+            [
+                Prop("style", "Style", languageStyle, "content", "Content", 0, "Side by side, or a small drop-down."),
+                Prop("label", "Show", languageLabel, "content", "Content", 1, "Language codes (EN, DE) or names (English, Deutsch)."),
+                Prop("links", "Other Websites", dts.NavigationLinks, "content", "Content", 2,
+                    "Only for languages that are separate websites: one link per language, named with its code (e.g. \"de\") or name. Languages of this website (Settings › Languages) are listed automatically."),
+            ]).ConfigureAwait(false);
         await EnsureElementAsync(
                 HeaderBuilderAliases.ItemSettingsKey, HeaderBuilderAliases.ItemSettings, "Header Item Settings",
                 "Phone menu and visibility of a header item.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
@@ -114,7 +134,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             : await _siteDataTypes.ReplaceConfigurationAsync(grid, configuration, created, cancellationToken).ConfigureAwait(false);
 
         async Task HeaderItemAsync(Guid key, string alias, string name, string description, string icon, SchemaPropertyDefinition[] properties) =>
-            await EnsureElementAsync(key, alias, name, description, icon, SchemaFolderCatalog.DocSharedItemsKey, properties, created, skipped, cancellationToken)
+            await EnsureElementAsync(key, alias, name, description, icon, SchemaFolderCatalog.DocHeaderFooterBuilderKey, properties, created, skipped, cancellationToken)
                 .ConfigureAwait(false);
     }
 

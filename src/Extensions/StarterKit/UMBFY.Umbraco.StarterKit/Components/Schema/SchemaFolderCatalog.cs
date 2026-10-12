@@ -23,6 +23,9 @@ public static class SchemaFolderCatalog
     public const string ConversionCta = "Conversion & CTA";
     public const string SocialProof = "Social Proof";
     public const string InteractiveContent = "Interactive Content";
+    public const string LayoutBlocks = "Layout";
+    public const string Forms = "Forms";
+    public const string HeaderFooterBuilder = "Header & Footer Builder";
 
     public const string DtContent = "Content";
     public const string DtMedia = "Media";
@@ -49,6 +52,11 @@ public static class SchemaFolderCatalog
     public static readonly Guid DocConversionKey = Guid.Parse("a1000001-1111-4000-8000-000000000036");
     public static readonly Guid DocSocialProofKey = Guid.Parse("a1000001-1111-4000-8000-000000000037");
     public static readonly Guid DocInteractiveKey = Guid.Parse("a1000001-1111-4000-8000-000000000038");
+
+    // SK-08.9: the blocks that sat loose in "03 Components" and the Header/Footer Builder rows and items.
+    public static readonly Guid DocLayoutBlocksKey = Guid.Parse("a1000001-1111-4000-8000-000000000039");
+    public static readonly Guid DocFormsKey = Guid.Parse("a1000001-1111-4000-8000-00000000003a");
+    public static readonly Guid DocHeaderFooterBuilderKey = Guid.Parse("a1000001-1111-4000-8000-00000000003b");
 
     // Element type folder keys (2222 series)
     public static readonly Guid ElRootKey = Guid.Parse("a1000001-2222-4000-8000-000000000001");
@@ -94,6 +102,9 @@ public static class SchemaFolderCatalog
         (DocConversionKey, ConversionCta, DocComponentsKey),
         (DocSocialProofKey, SocialProof, DocComponentsKey),
         (DocInteractiveKey, InteractiveContent, DocComponentsKey),
+        (DocLayoutBlocksKey, LayoutBlocks, DocComponentsKey),
+        (DocFormsKey, Forms, DocComponentsKey),
+        (DocHeaderFooterBuilderKey, HeaderFooterBuilder, DocComponentsKey),
     ];
 
     public static IReadOnlyList<(Guid Key, string Name, Guid? ParentKey)> ElementTypeFolders { get; } =
