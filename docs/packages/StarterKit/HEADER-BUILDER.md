@@ -38,6 +38,8 @@ in the middle.
 | Contact Details | Phone and email from Settings › Company | Show phone, show email |
 | Social Links | The social profiles from Settings › Company | Text or outline |
 | Text | A short line, e.g. an announcement | Optional link; plain or badge |
+| Search (0.31) | A search box, or a search button that opens one | **Search Results Page** (required: a page with the Search Results block), placeholder, style (box or button). Use **button** when the bar is busy. |
+| Language Switcher (0.31) | The current page in each language of the website | Label (code "EN" or name "Deutsch"), style (side by side or dropdown), **Other Websites** for languages that are separate websites (the link text is the language code, e.g. `da-DK`) |
 
 Every block has **Move into the Phone Menu** and **Visibility** (hide on phone/tablet/desktop) in Settings.
 
@@ -133,8 +135,8 @@ UmbfyHeaderAsync (Razor helper)
 | Need | How |
 | --- | --- |
 | Restyle one block | Add `Views/Partials/Umbfy/Components/HeaderLogo/Default.cshtml` (or `HeaderMenu`, `HeaderLinks`, `HeaderButtons`, `HeaderContact`, `HeaderSocial`, `HeaderText`). Rows use `HeaderRow/{standard\|floating}.cshtml`. The model is the block's `*RenderModel`. |
-| Add your own header block (language switcher, search, cart) | Create an element type, add it to **UMBFY - Header Layout** and to the Header Row's zones, and register an `IUmbfyBlockMapper` for its alias. Read `context.Render.Header` (`HeaderBuildState`) for site data and call `AddToDrawer` to put a copy in the phone menu. Package upgrades keep blocks you added. |
-| Ship a header in a kit | `"headerLayout": [{ "type": "headerRow", "settings": { "shape": "floating" }, "areas": { "start": [{ "type": "headerLogo" }], "center": [{ "type": "headerMenu" }], "end": [{ "type": "headerButtons", "buttons": […] }] } }]`; short names: `headerRow`, `headerLogo`, `headerMenu`, `headerLinks`, `headerButtons`, `headerContact`, `headerSocial`, `headerText`. Item settings: `{ "inPhoneMenu": false }`. See the SaaS kit. |
+| Add your own header block (e.g. a cart) | Create an element type, add it to **UMBFY - Header Layout** and to the Header Row's zones, and register an `IUmbfyBlockMapper` for its alias. Read `context.Render.Header` (`HeaderBuildState`) for site data and call `AddToDrawer` to put a copy in the phone menu. Package upgrades keep blocks you added. |
+| Ship a header in a kit | `"headerLayout": [{ "type": "headerRow", "settings": { "shape": "floating" }, "areas": { "start": [{ "type": "headerLogo" }], "center": [{ "type": "headerMenu" }], "end": [{ "type": "headerButtons", "buttons": […] }] } }]`; short names: `headerRow`, `headerLogo`, `headerMenu`, `headerLinks`, `headerButtons`, `headerContact`, `headerSocial`, `headerText`, `headerSearch`, `headerLanguages`. Item settings: `{ "inPhoneMenu": false }`. See the SaaS kit. |
 | Seed headers from code | `HeaderLayoutSeeder.Seed(HeaderSeedSource)` returns the Block Grid value; it's pure and has no database access. |
 
 ## 5. API
@@ -154,3 +156,15 @@ UmbfyHeaderAsync (Razor helper)
 - Dropdowns and mega menus keep the Header Styles' disclosure buttons and keyboard handling.
 - axe-core (WCAG 2.2 A/AA) on the SaaS kit with its custom header plus two websites with Header Styles (home and
   contact, desktop and phone): 0 violations.
+
+## 7. Site search (0.31.0)
+
+1. Add a page (e.g. **Search**), put a **Search Results** block on it, tick **Hide From Search Engines** and
+   **Hide in navigation**, and publish.
+2. Add a **Search** block to a header row and pick that page as its **Search Results Page**.
+
+The results page reads `?q=` and `?p=`, searches **only this website's** published pages through Umbraco's
+External index, and leaves out pages with **Hide From Search Engines**. The text is passed as plain terms
+(`ManagedQuery`, never Lucene syntax) and cut to 100 characters; results are 1–50 per page (default 10). Pages
+with the block are never output-cached. Replace `ISiteSearch` to use another search service.
+

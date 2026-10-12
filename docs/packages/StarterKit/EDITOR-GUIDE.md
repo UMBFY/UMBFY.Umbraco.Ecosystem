@@ -297,6 +297,10 @@ stay as agreed. Other parts can still be changed.
 
 ## 8. Page not found, search engines and sharing
 
+- **Site search:** add a page called e.g. "Search" with a **Search Results** block (tick **Hide From Search
+  Engines** and **Hide in navigation** on it), then add a **Search** block to your Custom Header Layout and pick
+  that page. Visitors search only your website; pages hidden from search engines are left out.
+
 - **Global Configuration › your site › Website › Page Not Found** picks the page visitors see for broken links.
 - A sitemap (`/sitemap.xml`) and `robots.txt` are created automatically. Pages with **Hide From Search
   Engines** are left out.

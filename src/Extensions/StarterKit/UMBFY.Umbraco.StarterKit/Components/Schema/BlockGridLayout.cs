@@ -71,6 +71,7 @@ public static class BlockGridLayout
         new(ComponentSchemaAliases.IconListContentKey, ComponentSchemaAliases.IconListSettingsKey, "Icon List: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.CardGridContentKey, ComponentSchemaAliases.CardGridSettingsKey, "Cards: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.RelatedContentKey, ComponentSchemaAliases.RelatedContentSettingsKey, "Page Listing: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
+        new(SiteBuilderAliases.SearchResultsBlockKey, SiteBuilderAliases.SearchResultsSettingsKey, "Search Results", SiteBuilderAliases.GroupContentKey),
 
         // Social proof
         new(ComponentSchemaAliases.TestimonialsContentKey, ComponentSchemaAliases.TestimonialsSettingsKey, "Testimonials: {=heading}", SiteBuilderAliases.GroupSocialProofKey),

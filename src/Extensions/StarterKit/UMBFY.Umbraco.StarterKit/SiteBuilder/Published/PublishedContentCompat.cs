@@ -23,6 +23,31 @@ public static class PublishedContentCompat
     private static readonly ConcurrentDictionary<Type, PropertyInfo?> UpdateDateProperties = new();
     private static readonly ConcurrentDictionary<(Type, string), PropertyInfo?> Properties = new();
 
+    /// <summary>The comma separated id path, e.g. <c>-1,1060,1075</c> (read by name: its interface moved in 18).</summary>
+    public static string Path(IPublishedContent content) =>
+        Properties.GetOrAdd(
+                (content.GetType(), "Path"),
+                static key => key.Item1.GetProperty(key.Item2, BindingFlags.Public | BindingFlags.Instance))
+            ?.GetValue(content) as string ?? string.Empty;
+
+    /// <summary>
+    /// The cultures the content is published in (empty for invariant content). Read by name: the member's
+    /// interface differs between Umbraco versions.
+    /// </summary>
+    public static IReadOnlyList<string> Cultures(IPublishedContent content)
+    {
+        object? value = Properties.GetOrAdd(
+                (content.GetType(), "Cultures"),
+                static key => key.Item1.GetProperty(key.Item2, BindingFlags.Public | BindingFlags.Instance))
+            ?.GetValue(content);
+        return value is System.Collections.IDictionary map
+            ? map.Keys.OfType<string>().Where(c => c.Length > 0).ToArray()
+            : value is IEnumerable<string> keys ? keys.ToArray()
+            : value is System.Collections.IEnumerable pairs
+                ? pairs.Cast<object>().Select(p => p.GetType().GetProperty("Key")?.GetValue(p) as string).OfType<string>().Where(c => c.Length > 0).ToArray()
+                : [];
+    }
+
     /// <summary>Integer id (on <c>IPublishedContent</c> in 17, <c>IPublishedElement</c> in 18).</summary>
     public static int Id(IPublishedContent content) => Read<int>(content, "Id");
 

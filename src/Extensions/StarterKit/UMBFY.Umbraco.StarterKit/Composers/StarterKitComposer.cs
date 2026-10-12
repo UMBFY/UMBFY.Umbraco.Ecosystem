@@ -139,6 +139,8 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddScoped<IUmbfyBlockMapper, LayoutBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, UtilityBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, ContactFormBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Search.SearchResultsBlockMapper>();
+        builder.Services.AddScoped<SiteBuilder.Search.ISiteSearch, SiteBuilder.Search.ExamineSiteSearch>();
         builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Marketing.NewsletterBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Footers.FooterBuilderBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Header.HeaderBuilderBlockMapper>();

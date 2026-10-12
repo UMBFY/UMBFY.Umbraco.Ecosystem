@@ -77,6 +77,8 @@ const HEADER_ITEMS: Record<string, BlockType> = {
   [`${HEADER}34`]: { type: "contact", label: "Contact" },
   [`${HEADER}35`]: { type: "social", label: "Social" },
   [`${HEADER}36`]: { type: "text", label: "Text" },
+  [`${HEADER}37`]: { type: "search", label: "Search" },
+  [`${HEADER}38`]: { type: "languages", label: "Languages" },
 };
 
 const FOOTER_ITEMS: Record<string, BlockType> = {
@@ -188,6 +190,10 @@ function detailFor(type: string, values: Json, kind: LayoutKind): string | undef
       return text(values.text) ?? text(values.title);
     case "contact":
       return kind === "header" ? undefined : text(values.title, 24);
+    case "search":
+      return values.resultsPage ? (choice(values.style) === "button" ? "Search button" : "Search box") : "No results page";
+    case "languages":
+      return choice(values.style) === "menu" ? "Dropdown" : "Side by side";
     default:
       return undefined;
   }

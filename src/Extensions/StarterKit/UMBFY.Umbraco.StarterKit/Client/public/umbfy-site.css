@@ -778,6 +778,44 @@ html.umbfy-nav-open { overflow: hidden; }
   padding: .2em .75em; border-radius: var(--umbfy-radius-pill, 999px); font-weight: 600;
   background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 14%, transparent);
 }
+/* Header Search (SK-08.9): a box, or a search button that opens one. */
+.umbfy-header-search { position: relative; }
+.umbfy-header-search__form { display: flex; align-items: center; gap: .25rem; margin: 0; }
+.umbfy-header-search__input {
+  inline-size: 12rem; max-inline-size: 100%; min-block-size: 2.5rem; padding: .4em .9em; font: inherit; font-size: .95rem; color: var(--umbfy-color-text-primary, #0f172a);
+  background: var(--umbfy-color-surface-primary, #fff); border: 1px solid var(--umbfy-color-border-strong, #94a3b8); border-radius: var(--umbfy-radius-pill, 999px);
+}
+.umbfy-header-search__submit, .umbfy-header-search__toggle {
+  display: inline-flex; align-items: center; justify-content: center; min-inline-size: 2.5rem; min-block-size: 2.5rem; padding: 0;
+  color: inherit; background: none; border: 0; border-radius: var(--umbfy-radius-pill, 999px); cursor: pointer; list-style: none;
+}
+.umbfy-header-search__toggle::-webkit-details-marker, .umbfy-header-languages--menu > summary::-webkit-details-marker { display: none; }
+.umbfy-header-search__toggle::marker, .umbfy-header-languages--menu > summary::marker { content: ""; }
+.umbfy-header-search__submit [data-icon], .umbfy-header-search__toggle [data-icon], .umbfy-header-languages [data-icon] { --umbfy-icon-size: 1.15em; }
+.umbfy-header-search--button > .umbfy-header-search__form {
+  position: absolute; inset-block-start: calc(100% + .5rem); inset-inline-end: 0; z-index: 30; padding: .5rem;
+  background: var(--umbfy-color-surface-primary, #fff); color: var(--umbfy-color-text-primary, #0f172a);
+  border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); border-radius: var(--umbfy-radius-md, .75rem); box-shadow: 0 8px 24px rgba(15,23,42,.12);
+}
+.umbfy-header-search--button > .umbfy-header-search__form .umbfy-header-search__input { inline-size: 16rem; }
+.umbfy-header-search--box .umbfy-header-search__input { inline-size: clamp(8rem, 11vw, 12rem); }
+
+/* Language Switcher (SK-08.9). */
+.umbfy-header-languages__list { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; list-style: none; margin: 0; padding: 0; }
+.umbfy-header-languages a { color: inherit !important; text-decoration: none; }
+.umbfy-header-languages a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.umbfy-header-languages a[aria-current] { font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+.umbfy-header-languages--menu { position: relative; }
+.umbfy-header-languages--menu > summary { display: inline-flex; align-items: center; gap: .4em; min-block-size: 2.5rem; cursor: pointer; list-style: none; }
+.umbfy-header-languages--menu > .umbfy-header-languages__list {
+  position: absolute; inset-block-start: calc(100% + .25rem); inset-inline-end: 0; z-index: 30; display: grid; gap: .25rem; min-inline-size: 10rem; padding: .5rem .75rem;
+  background: var(--umbfy-color-surface-primary, #fff); color: var(--umbfy-color-text-primary, #0f172a);
+  border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); border-radius: var(--umbfy-radius-md, .75rem); box-shadow: 0 8px 24px rgba(15,23,42,.12);
+}
+.umbfy-mobile-nav__section.umbfy-header-search .umbfy-header-search__form { display: flex; inline-size: 100%; }
+.umbfy-mobile-nav__section.umbfy-header-search .umbfy-header-search__input { inline-size: auto; min-inline-size: 0; flex: 1 1 auto; }
+.umbfy-mobile-nav__section .umbfy-header-languages__list { display: flex; }
+
 .umbfy-header-social ul, .umbfy-header-social .umbfy-social { margin: 0; }
 .umbfy-header-social--text a { border: 0 !important; background: none !important; }
 
@@ -1580,6 +1618,21 @@ html.umbfy-motion-on .umbfy-cd--anim-stagger:not(.umbfy-in) :is(.umbfy-feature-g
   .umbfy-component--tabs.umbfy-component--variant-vertical .umbfy-tabs__list [role="tab"] { text-align: start; margin: 0 0 0 -1px; border-bottom: 0; border-inline-start: 2px solid transparent; }
   .umbfy-component--tabs.umbfy-component--variant-vertical .umbfy-tabs__list [role="tab"][aria-selected="true"] { border-inline-start-color: currentColor; }
 }
+
+/* Search Results block (SK-08.9). */
+.umbfy-search-results { display: grid; gap: var(--umbfy-space-5, 1.25rem); }
+.umbfy-search-results__heading { margin: 0; }
+.umbfy-search-results__form { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-2, .5rem); margin: 0; max-inline-size: 40rem; }
+.umbfy-search-results__input {
+  flex: 1 1 16rem; min-block-size: 2.75rem; padding: .5em .9em; font: inherit; color: inherit;
+  background: var(--umbfy-color-surface-primary, #fff); border: 1px solid var(--umbfy-color-border-strong, #94a3b8); border-radius: var(--umbfy-radius-md, .5rem);
+}
+.umbfy-search-results__status { margin: 0; color: var(--umbfy-color-text-secondary, #475569); }
+.umbfy-search-results__status:empty { display: none; }
+.umbfy-search-results__list { display: grid; gap: var(--umbfy-space-5, 1.25rem); margin: 0; padding: 0; list-style: none; max-inline-size: 48rem; }
+.umbfy-search-results__title { font-size: 1.15rem; font-weight: 600; }
+.umbfy-search-results__description { margin: .25rem 0 0; color: var(--umbfy-color-text-secondary, #475569); }
+.umbfy-search-results__pages { display: flex; gap: var(--umbfy-space-4, 1rem); }
 
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the

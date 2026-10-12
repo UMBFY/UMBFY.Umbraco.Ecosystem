@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v17";
+    public const string SchemaVersion = "starter-kit-site-builder-v18";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -48,6 +48,8 @@ public static class SiteBuilderAliases
     public const string FooterColumnItem = "umbfyFooterColumn";
     public const string ContactFormBlock = "umbfyContactForm";
     public const string ContactFormSettings = "umbfyContactFormSettings";
+    public const string SearchResultsBlock = "umbfySearchResults";
+    public const string SearchResultsSettings = "umbfySearchResultsSettings";
     public const string NewsletterBlock = "umbfyNewsletterSignup";
     public const string NewsletterSettings = "umbfyNewsletterSignupSettings";
 
@@ -211,6 +213,8 @@ public static class SiteBuilderAliases
     public static readonly Guid ContactFormSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000021");
     public static readonly Guid NewsletterBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000022");
     public static readonly Guid NewsletterSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000023");
+    public static readonly Guid SearchResultsBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000024");
+    public static readonly Guid SearchResultsSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000025");
     public static readonly Guid SettingsRootDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000030");
     public static readonly Guid SiteSettingsDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000031");
     public static readonly Guid GlobalSettingsDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000032");

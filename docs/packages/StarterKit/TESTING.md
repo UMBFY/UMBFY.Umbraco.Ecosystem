@@ -130,6 +130,23 @@ UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
   custom footer (column widths): renders with no browser errors.
 - Backoffice gallery: 18/18 editors (Layout Preview included), 0 browser errors.
 
+## Header Search, Language Switcher and clean-up (browser, 0.31.0)
+
+- Upgrade v17 → v18 on the test host: success (46 changes). New folders hold the right types; no element type
+  name starts with "UMBFY "; Component Variant, Hero Variant (generic), Alignment and Section Appearance are gone;
+  the per-block picker is "UMBFY - Hero Variant" again (no "(1)").
+- Crawl before seeding: 243/243 pages identical to 0.30. After adding the Search and Language blocks to Northlight:
+  225 identical, the 18 that differ are Northlight's pages (its header).
+- Search e2e on Northlight (22/22): search button opens the box, Enter goes to the results page, results paged
+  (Previous/Next), "no results" text, keyboard only (Tab → button → Enter → box → type → Enter), phone menu has
+  an open search box and the languages; the language dropdown marks the current language. Box style checked too.
+- Search safety: another website's text finds nothing (results are per website); Lucene syntax and `<script>` are
+  treated as text; the results page with Hide From Search Engines never appears; different queries never share a
+  cached page.
+- axe-core (WCAG 2.2 A/AA): 0 violations on the search open, languages open, results (desktop and phone) and the
+  phone menu; 0 on seven kits' home and contact pages (desktop and phone).
+- Backoffice gallery: 18/18 editors, 0 browser errors.
+
 ## Accessibility sweep (browser)
 
 The 0.26 close-out ran axe-core (WCAG 2.2 A/AA) on every kit's home and contact page at 1440 and 390 px.

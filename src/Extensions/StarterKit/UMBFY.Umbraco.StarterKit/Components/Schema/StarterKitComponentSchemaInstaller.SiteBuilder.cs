@@ -47,6 +47,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         SiteBuilderAliases.ThreeColumnsSettingsKey,
         SiteBuilderAliases.ContactFormSettingsKey,
         SiteBuilderAliases.NewsletterSettingsKey,
+        SiteBuilderAliases.SearchResultsSettingsKey,
     ];
 
     private async Task EnsureSiteBuilderAsync(
@@ -257,6 +258,27 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     .. layoutAppearance,
                     Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to the form, e.g. \"contact\" → yoursite.com/page#contact."),
                     Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the form without deleting it."),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        // Search results (SK-08.9): the page a Header Search box sends visitors to.
+        await EnsureElementAsync(
+                SiteBuilderAliases.SearchResultsBlockKey, SiteBuilderAliases.SearchResultsBlock, "Search Results",
+                SearchResultsDescription, "icon-search", SchemaFolderCatalog.DocInteractiveKey,
+                [
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0, "Optional. The page title already shows above the block."),
+                    Prop("placeholder", "Search Box Placeholder", dts.TextBox, "content", "Content", 1, "Defaults to \"Search this website\"."),
+                    Prop("pageSize", "Results per Page", dts.Integer, "content", "Content", 2, "1 to 50. Defaults to 10."),
+                    Prop("noResultsText", "No Results Text", dts.Description, "content", "Content", 3, "Shown when nothing matches. Defaults to \"No pages match your search.\""),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureElementAsync(
+                SiteBuilderAliases.SearchResultsSettingsKey, SiteBuilderAliases.SearchResultsSettings, "Search Results Settings",
+                "Search results appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    .. layoutAppearance,
+                    Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -508,8 +530,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (SiteBuilderAliases.ImageBlockKey, "Image", "A single image with optional caption and link.", "icon-picture"),
         (SiteBuilderAliases.ContactFormBlockKey, "Contact Form", "A ready-to-use enquiry form. Submissions are emailed and saved in the backoffice.", "icon-message"),
         (SiteBuilderAliases.NewsletterBlockKey, "Newsletter Signup", NewsletterDescription, "icon-message-unopened"),
+        (SiteBuilderAliases.SearchResultsBlockKey, "Search Results", SearchResultsDescription, "icon-search"),
         (ComponentSchemaAliases.TabItemKey, "Tab", "One tab: label and content.", "icon-layout-list"),
     ];
+
+    private const string SearchResultsDescription =
+        "Search box and results for this website. Put it on a page (e.g. \"Search\") and pick that page in the header's Search block.";
 
     /// <summary>
     /// SK-08.9: plain names for the settings and item element types that were installed as "UMBFY …". Only a name

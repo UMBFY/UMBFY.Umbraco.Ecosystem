@@ -168,6 +168,7 @@ export class UmbfySkLayoutPreviewElement extends UmbLitElement {
     .chip--logo { background: rgba(37, 99, 235, .14); border-color: rgba(37, 99, 235, .4); }
     .chip--menu { background: rgba(5, 150, 105, .14); border-color: rgba(5, 150, 105, .4); }
     .chip--buttons { background: rgba(217, 119, 6, .18); border-color: rgba(217, 119, 6, .45); }
+    .chip--search, .chip--languages { background: rgba(14, 165, 233, .14); border-color: rgba(14, 165, 233, .4); }
     .chip--text, .chip--legal { background: rgba(124, 58, 237, .12); border-color: rgba(124, 58, 237, .35); }
     .chip--custom { border-style: dashed; }
     .chip--hidden { opacity: .45; text-decoration: line-through; }

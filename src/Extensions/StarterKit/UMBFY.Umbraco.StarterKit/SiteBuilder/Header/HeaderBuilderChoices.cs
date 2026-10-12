@@ -22,5 +22,14 @@ public static class HeaderBuilderChoices
 
     public static IReadOnlyList<string> SocialStyles { get; } = ["text", "outline"];
 
+    /// <summary>Search: a search box, or only a search button (the box opens below it).</summary>
+    public static IReadOnlyList<string> SearchStyles { get; } = ["box", "button"];
+
+    /// <summary>Language switcher: side by side, or a small drop-down.</summary>
+    public static IReadOnlyList<string> LanguageStyles { get; } = ["inline", "menu"];
+
+    /// <summary>Language labels: "EN" or "English".</summary>
+    public static IReadOnlyList<string> LanguageLabels { get; } = ["code", "name"];
+
     public static string Pick(IReadOnlyList<string> choices, string? value) => FooterBuilderChoices.Pick(choices, value);
 }
