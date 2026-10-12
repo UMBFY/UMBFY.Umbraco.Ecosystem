@@ -21,6 +21,11 @@
       "name": "Logo"
     },
     {
+      "ref": "logo-inverse",
+      "template": "logo-inverse.svg",
+      "name": "Logo (dark backgrounds)"
+    },
+    {
       "ref": "hero",
       "template": "hero-local.svg",
       "name": "Our practice"
@@ -93,6 +98,7 @@
     "name": "Home",
     "values": {
       "logo": "$media:logo",
+      "logoInverse": "$media:logo-inverse",
       "showBreadcrumbs": true,
       "stickyHeader": true,
       "notFoundPage": "$page:not-found",

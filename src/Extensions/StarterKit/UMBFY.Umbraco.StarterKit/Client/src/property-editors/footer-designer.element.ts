@@ -29,6 +29,11 @@ export class UmbfySkFooterDesignerElement extends UmbfyChoiceDesignerElement {
         { option: "border", label: "Top edge" },
         { option: "shape", label: "Shape" },
         { option: "headings", label: "Column titles" },
+        {
+          option: "logo",
+          label: "Logo on dark backgrounds",
+          help: "Automatic shows the Logo for Dark Backgrounds (Site Settings › Company) if there is one, otherwise the logo in white.",
+        },
       ],
     },
     {

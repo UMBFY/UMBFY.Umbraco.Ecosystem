@@ -14,7 +14,7 @@ Production-ready global and section components built on the SK-05 Component Fram
 | Component | Id | Content alias | Settings alias | Scope |
 | --- | --- | --- | --- | --- |
 | Header | `umbfy.component.header` | `umbfyHeader` (document type) | `umbfyHeader` | Site (global) |
-| Navigation | `umbfy.component.navigation` | `umbfyNavigationSettings` | `umbfyNavigationSettings` | Site |
+| Navigation | `umbfy.component.navigation` | `umbfyMenu` (document type) | `umbfyMenu` | Site (global) |
 | Footer | `umbfy.component.footer` | `umbfyFooter` (document type) | `umbfyFooter` | Site |
 | Branding | `umbfy.component.branding` | `umbfyBranding` | `umbfyBranding` | Site |
 | Hero | `umbfy.component.hero` | `umbfyHero` | `umbfyHeroSettings` | Block Grid |

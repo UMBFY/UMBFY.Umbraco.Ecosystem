@@ -41,6 +41,7 @@ The value is a small JSON object of choices, edited with the **Footer Designer**
 | `width` | `standard`, `wide`, `full` | Content width: 64 rem, 80 rem (default) or the full window |
 | `spacing` | `compact`, `standard`, `spacious` | Space above and below: 2 / 3 / 5 rem |
 | `background` | `dark`, `light`, `subtle`, `brand` | Dark is the theme's inverse surface (default). Light and Soft grey show the logo in its own colours. On Brand, the primary button inverts |
+| `logo` | `original`, `white` | The logo on dark and brand footers. Default: the **Logo for Dark Backgrounds** (Company tab) if the site has one, otherwise the logo turned white. Its own colours keeps the main logo as is; White always turns it white |
 | `text` | `soft`, `standard`, `strong` | Link and column-title contrast |
 | `divider` | `none`, `line`, `thick`, `dashed` | Line above the copyright |
 | `border` | `none`, `line`, `accent` | Top edge of the footer (accent = brand colour) |

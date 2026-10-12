@@ -275,7 +275,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     {
         string? logoAlt = values.Text(SiteBuilderAliases.LogoAlt);
         UmbfyImage? logo = _blocks.Media.Image(values.Source(SiteBuilderAliases.Logo), SiteBuilderAliases.Logo, logoAlt ?? siteName);
-        return new BrandIdentity(logo?.Url, null, siteName, logo?.Alt ?? siteName, SafeUrl(root) ?? "/");
+        UmbfyImage? inverse = _blocks.Media.Image(values.Source(SiteBuilderAliases.LogoInverse), SiteBuilderAliases.LogoInverse, logoAlt ?? siteName);
+        return new BrandIdentity(logo?.Url, inverse?.Url, siteName, logo?.Alt ?? siteName, SafeUrl(root) ?? "/");
     }
 
     /// <summary>

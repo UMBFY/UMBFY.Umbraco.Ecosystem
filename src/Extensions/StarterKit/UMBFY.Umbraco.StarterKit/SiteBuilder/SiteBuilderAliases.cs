@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v13";
+    public const string SchemaVersion = "starter-kit-site-builder-v14";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -82,6 +82,7 @@ public static class SiteBuilderAliases
     public const string SiteName = "siteName";
     public const string Logo = "logo";
     public const string LogoAlt = "logoAlt";
+    public const string LogoInverse = "logoInverse";
     public const string Theme = "theme";
     public const string HeaderVariant = "headerVariant";
     public const string StickyHeader = "stickyHeader";
@@ -275,7 +276,7 @@ public static class SiteBuilderAliases
     /// </summary>
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
-        SiteName, Logo, LogoAlt, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
+        SiteName, Logo, LogoAlt, LogoInverse, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign,

@@ -133,5 +133,7 @@ Priority: **P0** block release messaging · **P1** correctness/UX · **P2** prod
 | TASK-SK-UI-2 | **Done**: axe 0 violations on 16 sites (home + contact, 1440/390); 2 contrast issues fixed |
 | TASK-SK-TEST-1 | **Done**: the harness can only prove the bundle loads (editors need backoffice contexts), so the gallery runs in the backoffice: `scripts/sk-backoffice-gallery.mjs` |
 | TASK-SK-TEST-2 | **Done**: same script; TESTING.md documents it |
-| TASK-SK-SITE-3, UI-3, TEST-3 | Open (P2/P3) |
+| TASK-SK-SITE-3 | **Done (0.27.0)**: Company › Logo for Dark Backgrounds, and Footer Design › Logo on dark backgrounds (automatic / its own colours / white). Every kit ships a light logo, so dark and brand footers keep the brand mark's colour |
+| TASK-SK-UI-3 | **Done (0.27.0)**: the mega menu shipped in 0.14/0.20 (menu item › Show as Mega Menu, Menu Designer; the SaaS kit uses it). The catalogue entry still called it "future" and pointed at a type that doesn't exist; it now points at the Menu type and describes the shipped menu |
+| TASK-SK-TEST-3 | **Done (0.27.0)**: `scripts/sk-audit-screenshots.mjs` maps hostnames with `--host-resolver-rules` and imports through the dashboard's own controls. One unattended run imported all five kits, and every page answered 200 with five distinct homes |
 | TASK-SK-08-CORP, SK-11, SK-12, SK-13, UX-* | Open: next phases |

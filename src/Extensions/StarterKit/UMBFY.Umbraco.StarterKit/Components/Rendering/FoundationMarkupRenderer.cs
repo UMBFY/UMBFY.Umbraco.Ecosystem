@@ -310,7 +310,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
         if (FooterLayouts.ShowsBrand(variant))
         {
-            sb.Append(RenderBranding(model.Brand));
+            sb.Append(RenderBranding(model.Brand, preferAlternate: UsesAlternateFooterLogo(model.Design)));
         }
 
         IReadOnlyList<(string Title, IReadOnlyList<Links.UmbfyLink> Links)> groups = FooterLayouts.ShowsColumns(variant) ? model.LinkGroups : [];
@@ -535,18 +535,24 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         return sb.ToString();
     }
 
+    /// <summary>
+    /// The site's Logo for Dark Backgrounds is shown in footers with a dark or brand background, unless the
+    /// Footer Design asks for the logo in its own colours or white.
+    /// </summary>
+    private static bool UsesAlternateFooterLogo(SiteBuilder.Footers.FooterDesign? design) =>
+        design?.Logo is null && design?.Background is not ("light" or "subtle");
+
     public string RenderBranding(BrandIdentity brand, bool preferAlternate = false)
     {
         ArgumentNullException.ThrowIfNull(brand);
-        string? logo = preferAlternate && !string.IsNullOrWhiteSpace(brand.AlternateLogoUrl)
-            ? brand.AlternateLogoUrl
-            : brand.LogoUrl;
+        bool alternate = preferAlternate && !string.IsNullOrWhiteSpace(brand.AlternateLogoUrl);
+        string? logo = alternate ? brand.AlternateLogoUrl : brand.LogoUrl;
         StringBuilder sb = new();
         sb.Append("<a class=\"umbfy-brand umbfy-brand--").Append(E(brand.LogoSize)).Append("\" href=\"")
             .Append(E(brand.HomeUrl ?? "/")).Append("\">");
         if (!string.IsNullOrWhiteSpace(logo))
         {
-            sb.Append("<img class=\"umbfy-brand__logo\" src=\"").Append(E(logo))
+            sb.Append("<img class=\"umbfy-brand__logo").Append(alternate ? " umbfy-brand__logo--alt" : string.Empty).Append("\" src=\"").Append(E(logo))
                 .Append("\" alt=\"").Append(E(brand.AltText ?? brand.TextFallback))
                 .Append("\" width=\"160\" height=\"40\" loading=\"eager\" />");
         }

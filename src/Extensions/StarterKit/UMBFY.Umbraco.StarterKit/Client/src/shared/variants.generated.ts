@@ -34,7 +34,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "inline-row": { name: "Inline Row", description: "Single row." },
   "landing": { name: "Landing", description: "Logo and buttons only, no menu (landing pages)." },
   "masonry": { name: "Masonry-like", description: "Varied heights." },
-  "mega": { name: "Mega-menu ready", description: "Contract for future mega-menu content." },
+  "mega": { name: "Mega menu", description: "Wide panel with columns, descriptions, icons and a featured highlight (Menu item \u203A Show as Mega Menu)." },
   "minimal": { name: "Minimal", description: "" },
   "mobile": { name: "Mobile drawer", description: "Mobile navigation drawer." },
   "multi-column": { name: "Multi-column", description: "Link groups in columns." },

@@ -416,6 +416,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "company", "Company", 0, "Your company or website name. Shown in the header when there is no logo, and in browser tabs."),
                     Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "company", "Company", 1, "SVG or PNG. Shown in the header and footer."),
                     Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "company", "Company", 2, "Read aloud by screen readers. Defaults to the site name."),
+                    Prop(SiteBuilderAliases.LogoInverse, "Logo for Dark Backgrounds", dts.LogoMedia, "company", "Company", 2, "Optional light version of the logo. Dark and brand-coloured footers show it instead of turning the logo white."),
                     Prop(SiteBuilderAliases.PublicEmail, "Email", dts.TextBox, "company", "Company", 3, "Public email address, shown on the website and in search results (structured data)."),
                     Prop(SiteBuilderAliases.Phone, "Phone", dts.TextBox, "company", "Company", 4, "Public phone number, e.g. +44 20 7946 0000."),
                     Prop(SiteBuilderAliases.Address, "Address", dts.TextArea, "company", "Company", 5, "Street, postcode and city — one per line."),

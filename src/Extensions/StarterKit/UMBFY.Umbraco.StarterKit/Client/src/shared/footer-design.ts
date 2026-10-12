@@ -17,6 +17,7 @@ export const FOOTER_CHOICES: ChoiceCatalog = {
   cta: [["band", "Band"], ["card", "Card"], ["brand", "Brand colour"], ["inline", "Big statement"]],
   social: [["outline", "Outline"], ["filled", "Filled"], ["text", "Text only"]],
   stacking: [["stack", "One per row"], ["two", "Two per row"], ["center", "Centred"]],
+  logo: [["original", "Its own colours"], ["white", "White"]],
 };
 
 /** What Default means for each option (the Footer Style decides where it differs). */
@@ -33,6 +34,7 @@ export function footerDefault(option: string): string {
     case "cta": return "Band (Agency: big statement)";
     case "social": return "Outline";
     case "stacking": return "Automatic";
+    case "logo": return "Automatic";
     default: return "Default";
   }
 }

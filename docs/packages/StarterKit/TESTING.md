@@ -72,6 +72,25 @@ UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
 - An Agency site imported back in 0.12: 16/17, no browser errors. It predates Theme nodes, so there is no Theme
   Designer to open. Run the gallery on a site imported with the current package.
 
+## Kit audit screenshots (browser)
+
+Imports every kit through the Starter Sites dashboard and screenshots each new website, unattended.
+
+```bash
+UMBFY_BO_USER=admin@example.com UMBFY_BO_PASSWORD='…' \
+  node scripts/sk-audit-screenshots.mjs --base https://localhost:44317 --out artifacts/sk-audit
+```
+
+- New websites get hostnames under `--suffix` (default `sk-audit.test`). Chromium maps them to `--resolve-to`
+  (default 127.0.0.1) with `--host-resolver-rules`, so no `/etc/hosts` entry or `Host` header is needed.
+- `--site-url "http://{host}:5080"` when the front end is on another scheme or port than the backoffice.
+- Imports use the dashboard's own controls (kit card, Site name, Domain, Create website), so no API token is needed.
+- Each run uses new names and hostnames, so it can be repeated on the same database.
+- Writes the home, the first menu pages and the phone home per kit, plus `report.json`. Exit code 1 on a failed
+  import, a page that doesn't answer 200, or two identical homes.
+
+**Result on 0.27.0 (Umbraco 18):** 5/5 kits imported, 27/27 pages answered 200, 5 distinct homes.
+
 ## Accessibility sweep (browser)
 
 The 0.26 close-out ran axe-core (WCAG 2.2 A/AA) on every kit's home and contact page at 1440 and 390 px.

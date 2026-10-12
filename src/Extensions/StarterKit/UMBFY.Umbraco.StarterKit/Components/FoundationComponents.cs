@@ -56,15 +56,16 @@ public sealed class NavigationComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["navigation", "menu", "links"];
     public string ContentSchemaReference => "umbfy.content.navigation/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.NavigationSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.NavigationSettings;
+    // Menus are Menu nodes (Navigation folder) and Site Settings › Header & Menu, not a block.
+    public string ContentElementAlias => SiteBuilderAliases.MenuDocumentType;
+    public string SettingsElementAlias => SiteBuilderAliases.MenuDocumentType;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("horizontal", "Horizontal", "Inline horizontal navigation."),
         new("dropdown", "Dropdown", "Dropdown nested items."),
         new("vertical", "Vertical", "Stacked vertical navigation."),
         new("mobile", "Mobile drawer", "Mobile navigation drawer."),
-        new("mega", "Mega-menu ready", "Contract for future mega-menu content."),
+        new("mega", "Mega menu", "Wide panel with columns, descriptions, icons and a featured highlight (Menu item › Show as Mega Menu)."),
     ];
     public string DefaultVariantId => "horizontal";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
