@@ -73,6 +73,20 @@ public sealed record UmbfySiteContext(
     /// <summary>The node that holds <see cref="FooterLayout"/>.</summary>
     public Guid? FooterLayoutSource { get; init; }
 
+    /// <summary>
+    /// The custom header (Header Layout, SK-08.7) of the header in use, or null when it uses a Header Style.
+    /// </summary>
+    public BlockGridModel? HeaderLayout { get; init; }
+
+    /// <summary>
+    /// A menu for header blocks: null gives the website's menu (as the Header Styles use it), a Menu node gives
+    /// that menu; both resolved for the current page with their Menu Design.
+    /// </summary>
+    public Func<IPublishedContent?, HeaderMenu>? MenuFor { get; init; }
+
+    /// <summary>The website's social profiles (Settings › Company), whatever the footer shows.</summary>
+    public IReadOnlyList<ResolvedSocialLink> SocialLinks { get; init; } = [];
+
     /// <summary>Classes for <c>&lt;main&gt;</c>: <c>umbfy-main</c> plus the page layout's class, if any.</summary>
     public string MainClass => Layout.CssClass is { } layout ? "umbfy-main " + layout : "umbfy-main";
 }
@@ -180,7 +194,32 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             Layout = layout,
             FooterLayout = CustomFooter(footerSource, out Guid? footerLayoutSource),
             FooterLayoutSource = footerLayoutSource,
+            HeaderLayout = CustomHeader(headerSource),
+            MenuFor = menu => HeaderMenuFor(menu, headerSource, values, root, currentUrl),
+            SocialLinks = SocialLinks(values),
         };
+    }
+
+    /// <summary>The header's Header Layout when it has at least one row (SK-08.7).</summary>
+    internal static BlockGridModel? CustomHeader(UmbfySettingsChain header) =>
+        header.Source(Header.HeaderBuilderAliases.HeaderLayout) is IPublishedContent holder &&
+        PublishedValues.Raw(holder, Header.HeaderBuilderAliases.HeaderLayout) is BlockGridModel { Count: > 0 } grid
+            ? grid
+            : null;
+
+    /// <summary>A header menu: a picked Menu node, or the website's menu, with the Menu Design that applies.</summary>
+    private HeaderMenu HeaderMenuFor(IPublishedContent? menu, UmbfySettingsChain header, UmbfySettingsChain site, IPublishedContent root, string currentUrl)
+    {
+        bool isMenu = menu is not null && string.Equals(menu.ContentType.Alias, SiteBuilderAliases.MenuDocumentType, StringComparison.Ordinal);
+        IReadOnlyList<NavigationItem> items = isMenu ? MenuItems(menu, _blocks.Media) : BuildNavigation(header, site, root, _blocks.Media);
+        ResolvedNavigation navigation = _navigation.Resolve(items, currentUrl, "horizontal", maxDepth: 2);
+        MenuDesign design = MenuDesign.Parse(PublishedValues.JsonText(isMenu ? menu : MenuNode(header, site), SiteBuilderAliases.MenuDesign));
+        if (design.IsEmpty)
+        {
+            design = MenuDesign.Parse(PublishedValues.JsonText(site.Source(SiteBuilderAliases.MenuDesign), SiteBuilderAliases.MenuDesign));
+        }
+
+        return new HeaderMenu(navigation, design.IsEmpty ? null : design, isMenu ? PublishedContentCompat.DisplayName(menu!) : null);
     }
 
     /// <summary>The footer's Footer Layout when it has at least one row (SK-08.6).</summary>
@@ -569,24 +608,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         }
 
         // Social profiles belong to the site; a footer only decides whether to show them.
-        List<SocialLinkItem> social = [];
-        if (custom || source.Bool(SiteBuilderAliases.ShowSocialLinks, defaultValue: true))
-        {
-            int order = 0;
-            foreach (IPublishedElement item in site.Elements(SiteBuilderAliases.SocialLinks))
-            {
-                UmbfyLinkInput? link = PublishedValues.Link(item, "link")
-                    ?? (PublishedValues.Text(item, "url") is { } legacyUrl ? new UmbfyLinkInput(PublishedValues.Text(item, "label") ?? legacyUrl, Url: legacyUrl) : null);
-                if (link is null)
-                {
-                    continue;
-                }
-
-                string platform = PublishedValues.Text(item, "platformId")?.ToLowerInvariant() ?? "custom";
-                string label = PublishedValues.Text(item, "label") ?? link.Label ?? platform;
-                social.Add(new SocialLinkItem(platform, link with { Label = label, Target = link.Target ?? "_blank" }, label, SortOrder: order++));
-            }
-        }
+        IReadOnlyList<ResolvedSocialLink> social = custom || source.Bool(SiteBuilderAliases.ShowSocialLinks, defaultValue: true)
+            ? SocialLinks(site)
+            : _social.Resolve([]);
 
         string copyright = (source.Text(SiteBuilderAliases.Copyright) ?? site.Text(SiteBuilderAliases.Copyright) ?? "© {year} " + siteName)
             .Replace("{year}", DateTime.UtcNow.Year.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
@@ -606,7 +630,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             brand,
             new FooterConfiguration(variant, null, null, LinkGroups: []),
             groups,
-            _social.Resolve(social),
+            social,
             copyright,
             variant,
             theme.ThemeId,
@@ -616,6 +640,28 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             _links.ResolveMany(source.Links(SiteBuilderAliases.LegalLinks)).Where(l => l.CanRender).ToArray(),
             design.IsEmpty ? null : design,
             newsletter);
+    }
+
+    /// <summary>The website's social profiles (Settings › Company), in order.</summary>
+    private IReadOnlyList<ResolvedSocialLink> SocialLinks(UmbfySettingsChain site)
+    {
+        List<SocialLinkItem> social = [];
+        int order = 0;
+        foreach (IPublishedElement item in site.Elements(SiteBuilderAliases.SocialLinks))
+        {
+            UmbfyLinkInput? link = PublishedValues.Link(item, "link")
+                ?? (PublishedValues.Text(item, "url") is { } legacyUrl ? new UmbfyLinkInput(PublishedValues.Text(item, "label") ?? legacyUrl, Url: legacyUrl) : null);
+            if (link is null)
+            {
+                continue;
+            }
+
+            string platform = PublishedValues.Text(item, "platformId")?.ToLowerInvariant() ?? "custom";
+            string label = PublishedValues.Text(item, "label") ?? link.Label ?? platform;
+            social.Add(new SocialLinkItem(platform, link with { Label = label, Target = link.Target ?? "_blank" }, label, SortOrder: order++));
+        }
+
+        return _social.Resolve(social);
     }
 
     /// <summary>

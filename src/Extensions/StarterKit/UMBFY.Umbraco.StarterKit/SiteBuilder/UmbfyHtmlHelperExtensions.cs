@@ -210,11 +210,25 @@ public static class UmbfyHtmlHelperExtensions
         return site.Settings.Domains.Absolute(url, request.Scheme + "://" + request.Host);
     }
 
-    /// <summary>Site header (brand, navigation, mobile drawer, header buttons).</summary>
+    /// <summary>
+    /// Site header: the custom header built from rows of blocks (Header Layout, SK-08.7) when it has a row,
+    /// otherwise the chosen Header Style (brand, navigation, mobile drawer, header buttons).
+    /// </summary>
     public static async Task<IHtmlContent> UmbfyHeaderAsync(this IHtmlHelper html)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
         IFoundationMarkupRenderer markup = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IFoundationMarkupRenderer>();
+        if (site.HeaderLayout is { } layout && site.MenuFor is { } menuFor)
+        {
+            IUmbfyBlockRenderer blocks = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyBlockRenderer>();
+            Header.HeaderBuildState state = new(site.Header, menuFor, site.Settings.Contact, site.SocialLinks);
+            string rows = ToHtml(await blocks.RenderGridAsync(html, layout, site.Render with { Header = state }).ConfigureAwait(false));
+            if (!string.IsNullOrWhiteSpace(rows))
+            {
+                return new HtmlString(Header.HeaderBuilderMarkup.RenderHeader(site.Header, rows, state));
+            }
+        }
+
         return new HtmlString(markup.RenderHeader(site.Header));
     }
 

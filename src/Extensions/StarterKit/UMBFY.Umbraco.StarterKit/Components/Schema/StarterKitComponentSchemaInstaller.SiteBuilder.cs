@@ -398,7 +398,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         NavigationDataTypes nav = await EnsureNavigationDataTypesAsync(dts, buttonGroup, iconPicker, toggleOn, created, skipped, cancellationToken)
             .ConfigureAwait(false);
-        nav = nav with { FooterLayout = await EnsureFooterBuilderAsync(dts, nav, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false) };
+        nav = nav with
+        {
+            FooterLayout = await EnsureFooterBuilderAsync(dts, nav, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false),
+            HeaderLayout = await EnsureHeaderBuilderAsync(dts, nav, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false),
+        };
         IDataType themePicker = await EnsureThemePickerAsync(created, skipped, cancellationToken).ConfigureAwait(false);
         IContentType siteConfiguration = await EnsureElementAsync(
                 SiteBuilderAliases.SiteConfigurationCompositionKey, SiteBuilderAliases.SiteConfigurationComposition, "Site Configuration",

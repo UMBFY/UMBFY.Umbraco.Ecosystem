@@ -15,6 +15,12 @@ public interface IFoundationMarkupRenderer
     string RenderFooter(FooterRenderModel model);
     string RenderHero(HeroRenderModel model);
     string RenderNavigation(ResolvedNavigation nav, string? id = null);
+
+    /// <summary>
+    /// A navigation landmark with its own accessible name and extra classes (e.g. Menu Design classes). Used by
+    /// the Header Builder (SK-08.7); the default keeps custom implementations of this interface compiling.
+    /// </summary>
+    string RenderNavigation(ResolvedNavigation nav, string? id, string label, string extraClasses) => RenderNavigation(nav, id);
     string RenderBranding(BrandIdentity brand, bool preferAlternate = false);
     string RenderButtonGroup(UmbfyButtonGroupRenderModel model);
     string RenderSocialLinks(IReadOnlyList<ResolvedSocialLink> links);
@@ -108,7 +114,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append("<span class=\"umbfy-visually-hidden\">Open menu</span>");
             sb.Append("<span aria-hidden=\"true\">☰</span></button>");
             string menuClasses = model.Menu is { } menu ? string.Concat(menu.CssClasses().Select(c => " " + c)) : string.Empty;
-            sb.Append(RenderNavigation(SplitForCenteredLogo(model, design), "umbfy-primary-nav", "Primary", menuClasses));
+            sb.Append(NavigationMarkup(SplitForCenteredLogo(model, design), "umbfy-primary-nav", "Primary", menuClasses));
         }
 
         if (model.Configuration.ShowCta && model.Cta is { Buttons.Count: > 0 })
@@ -128,7 +134,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append(RenderNavigation(model.Navigation with { DisplayVariant = "mobile" }, "umbfy-mobile-nav-list"));
             if (model.Utility is { Links.Count: > 0 } mobileUtility)
             {
-                sb.Append(RenderNavigation(new ResolvedNavigation(mobileUtility.Links, "mobile", 1, []), "umbfy-mobile-utility", "Secondary"));
+                sb.Append(NavigationMarkup(new ResolvedNavigation(mobileUtility.Links, "mobile", 1, []), "umbfy-mobile-utility", "Secondary"));
             }
 
             sb.Append("<button type=\"button\" class=\"umbfy-mobile-nav__close\" data-umbfy-nav-close>Close</button>");
@@ -510,9 +516,12 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         return sb.ToString();
     }
 
-    public string RenderNavigation(ResolvedNavigation nav, string? id = null) => RenderNavigation(nav, id, "Primary");
+    public string RenderNavigation(ResolvedNavigation nav, string? id = null) => NavigationMarkup(nav, id, "Primary");
 
-    private static string RenderNavigation(ResolvedNavigation nav, string? id, string label, string extraClasses = "")
+    /// <inheritdoc />
+    public string RenderNavigation(ResolvedNavigation nav, string? id, string label, string extraClasses) => NavigationMarkup(nav, id, label, extraClasses);
+
+    private static string NavigationMarkup(ResolvedNavigation nav, string? id, string label, string extraClasses = "")
     {
         ArgumentNullException.ThrowIfNull(nav);
         StringBuilder sb = new();
