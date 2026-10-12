@@ -50,6 +50,14 @@ edited once on Settings and the blocks show them. A footer with a custom layout 
 links wherever their blocks are placed; the Show Contact Details / Show Social Links switches belong to Footer
 Styles.
 
+### Layout Preview (0.30.0)
+
+Right above the grid, **Layout Preview** sketches the footer: each row with its filled columns at their widths
+(e.g. wide first) and a labelled placeholder for each block, such as a Links block's title. **Phone** stacks the
+columns as phones do. It reads the grid as you edit and saves nothing.
+
+To use a Footer node (Navigation) on every page, pick it under **Website Footer** on Site Settings › Footer.
+
 ### Footer Design still applies
 
 **Footer Design** sets the base look of the whole custom footer: background (dark, light, soft grey, brand),

@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.29.0`. Shipped: SK-00 → SK-08.7, SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)).
+**Package:** `0.30.0`. Shipped: SK-00 → SK-08.8, SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)).
 
 **Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
@@ -166,12 +166,12 @@ shipped under other names; those plans are listed under their new IDs below.
 | Core close-out | 0.27 | Footer logo for dark backgrounds, Navigation catalogue entry, stale docs, unattended audit screenshots |
 | SK-08.6 | 0.28 | Footer Builder: footers built from rows of blocks, "Start from this style" ([FOOTER-BUILDER.md](./FOOTER-BUILDER.md)) |
 | SK-08.7 | 0.29 | Header Builder: headers built from rows with start/centre/end zones, floating bars, phone menu from the blocks ([HEADER-BUILDER.md](./HEADER-BUILDER.md)) |
+| SK-08.8 | 0.30 | Website Header / Footer pickers (a Navigation node for every page) and a live Layout Preview above the Custom Layouts |
 
 ### Next
 
 | ID | Focus | Status |
 | --- | --- | --- |
-| SK-08.7 | Header Builder: header rows (top bar, main, below) with start/centre/end zones; logo, menus (mega menus), buttons, contact, search; floating rows | Next |
 | SK-08-CORP | Corporate Starter Kit package (`UMBFY.Umbraco.StarterKit.Corporate`; contract exists) | Planned |
 | SK-11 | Pro package boundaries | Planned |
 | SK-12 | Enterprise package boundaries | Planned |

@@ -230,6 +230,15 @@ starter site already has a **Landing page header** and a **Minimal footer** in i
    shows only your logo and buttons.
 2. Open the page, go to its **Layout** tab and pick it under **Header** or **Footer**. Sub-pages use it too.
 
+**Use a Header or Footer on the whole website.** Built a header in **Navigation** that every page should use?
+Pick it under **Website Header** (first field on your site's Settings › **Header & Menu** tab), or a footer under
+**Website Footer** (Footer tab). The header and footer fields below it are then not used. A page's own choice
+on its **Layout** tab still wins.
+
+**See the layout while you build it.** Above **Custom Header Layout** and **Custom Footer Layout**, the **Layout
+Preview** sketches the rows: a placeholder for each block where it sits, floating rows rounded, dark rows dark.
+Switch it to **Phone** to see what stays in the bar and what moves into the phone menu. It updates as you edit.
+
 You can only pick headers, footers and menus of the same website, or shared ones from **Global Defaults**.
 
 **Other header and footer options:** **Transparent Header** lets the header float over the Hero at the top
