@@ -269,6 +269,11 @@ public sealed class DesignEditorTests
         Assert.DoesNotContain(":where(.umbfy-btn)", css);
         // Card Settings' Design & Motion applies to the card itself.
         Assert.Contains(".umbfy-card:is([class*=\"umbfy-cd--border-\"], .umbfy-cd--preset-outlined)", css);
+        // Overlap: the neighbour's room uses its own property (the overlap size is defined on the other block), and
+        // the rising content's negative margin cannot collapse into the block (its band stays in place).
+        Assert.DoesNotContain("solid transparent; }", css.Replace("var(--umbfy-overlap-room) solid transparent; }", string.Empty)
+            .Split("section position & overlap")[1].Split("page layout (SK-08.4.7)")[0]);
+        Assert.Contains(":is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-next, .umbfy-cd--overlap-float) { display: flow-root; }", css);
     }
 
     [Fact]

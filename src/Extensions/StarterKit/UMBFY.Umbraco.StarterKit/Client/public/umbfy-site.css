@@ -1788,28 +1788,43 @@ html.umbfy-motion-on .umbfy-cd--anim-stagger:not(.umbfy-in) :is(.umbfy-feature-g
 
 /* ---------------------------------------------------------------- section position & overlap (SK-08.12) */
 /* Vertical only (no horizontal movement, so no horizontal scroll); DOM, reading and focus order unchanged.
-   The neighbouring block grows by the same amount (transparent border: its own background shows through),
-   so nothing of it is hidden under the overlap. Browsers without :has() simply overlap its padding. */
+   The block and its background stay where they are; its content (the .umbfy-container, best with a panel style)
+   rises into the previous section (or reaches into the next). The block gives up the matching padding and the
+   neighbour grows by the same amount (transparent border: its own background shows through), so nothing of the
+   neighbour is covered. Browsers without :has() overlap the neighbour's padding instead. */
 :is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-next, .umbfy-cd--overlap-float) { --umbfy-overlap: var(--umbfy-space-16, 4rem); position: relative; z-index: 2; }
 .umbfy-cd--overlap-size-small { --umbfy-overlap: var(--umbfy-space-8, 2rem); }
 .umbfy-cd--overlap-size-medium { --umbfy-overlap: var(--umbfy-space-16, 4rem); }
 .umbfy-cd--overlap-size-large { --umbfy-overlap: var(--umbfy-space-24, 6rem); }
-.umbfy-cd--overlap-previous { margin-top: calc(-1 * var(--umbfy-overlap)); }
-.umbfy-block:has(+ .umbfy-cd--overlap-previous) { border-bottom: var(--umbfy-overlap) solid transparent; }
-.umbfy-cd--overlap-next { margin-bottom: calc(-1 * var(--umbfy-overlap)); }
-.umbfy-cd--overlap-next + .umbfy-block { border-top: var(--umbfy-overlap) solid transparent; }
+:is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-next, .umbfy-cd--overlap-float) { display: flow-root; } /* the content's negative margin must not collapse into the block */
+:is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-next, .umbfy-cd--overlap-float) > .umbfy-container { position: relative; }
+/* The room the neighbour makes (its own custom property: the overlap size lives on the overlapping block). */
+.umbfy-block:has(+ :is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-float)), .umbfy-cd--overlap-next + .umbfy-block { --umbfy-overlap-room: var(--umbfy-space-16, 4rem); }
+.umbfy-block:has(+ .umbfy-cd--overlap-size-small:is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-float)), .umbfy-cd--overlap-next.umbfy-cd--overlap-size-small + .umbfy-block { --umbfy-overlap-room: var(--umbfy-space-8, 2rem); }
+.umbfy-block:has(+ .umbfy-cd--overlap-size-large:is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-float)), .umbfy-cd--overlap-next.umbfy-cd--overlap-size-large + .umbfy-block { --umbfy-overlap-room: var(--umbfy-space-24, 6rem); }
 .umbfy-cd--overlap-float > .umbfy-container {
   background: var(--umbfy-color-surface-elevated, #fff); color: var(--umbfy-color-text-primary, #0f172a);
   border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); box-shadow: var(--umbfy-shadow-large, 0 12px 28px rgba(15,23,42,.14));
   padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)); max-width: min(var(--umbfy-container-default, 72rem), calc(100% - 2 * var(--umbfy-container-gutter, 1rem)));
 }
-.umbfy-cd--overlap-float.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-float.umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-float.umbfy-cd--overlap-size-large { margin-top: calc(-1 * var(--umbfy-overlap)); }
-.umbfy-block:has(+ .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large)) { border-bottom: var(--umbfy-overlap) solid transparent; }
-.umbfy-cd--border-dashed { --umbfy-cd-border: var(--umbfy-border-width, 1px) dashed var(--umbfy-color-border-strong, #94a3b8); }
-@media (max-width: 39.99rem) {
-  .umbfy-cd--overlap-mobile-off { margin-top: 0; margin-bottom: 0; }
-  .umbfy-block:has(+ .umbfy-cd--overlap-mobile-off), .umbfy-cd--overlap-mobile-off + .umbfy-block { border-top-width: 0; border-bottom-width: 0; }
+/* "Off on phones" keeps the normal stacking below 40rem. */
+@media (min-width: 40rem) {
+  .umbfy-cd--overlap-previous, .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) { padding-top: 0; }
+  .umbfy-cd--overlap-previous > .umbfy-container, .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) > .umbfy-container { margin-top: calc(-1 * var(--umbfy-overlap)); }
+  .umbfy-block:has(+ :is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large))) { border-bottom: var(--umbfy-overlap-room) solid transparent; }
+  .umbfy-cd--overlap-next { padding-bottom: 0; }
+  .umbfy-cd--overlap-next > .umbfy-container { margin-bottom: calc(-1 * var(--umbfy-overlap)); }
+  .umbfy-cd--overlap-next + .umbfy-block { border-top: var(--umbfy-overlap-room) solid transparent; }
 }
+@media (max-width: 39.99rem) {
+  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-previous, :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) { padding-top: 0; }
+  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-previous > .umbfy-container, :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) > .umbfy-container { margin-top: calc(-1 * var(--umbfy-overlap)); }
+  .umbfy-block:has(+ :not(.umbfy-cd--overlap-mobile-off):is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large))) { border-bottom: var(--umbfy-overlap-room) solid transparent; }
+  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-next { padding-bottom: 0; }
+  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-next > .umbfy-container { margin-bottom: calc(-1 * var(--umbfy-overlap)); }
+  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-next + .umbfy-block { border-top: var(--umbfy-overlap-room) solid transparent; }
+}
+.umbfy-cd--border-dashed { --umbfy-cd-border: var(--umbfy-border-width, 1px) dashed var(--umbfy-color-border-strong, #94a3b8); }
 
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the

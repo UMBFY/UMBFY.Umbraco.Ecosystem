@@ -48,7 +48,7 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
       title: "Position",
       help: "Let this block overlap its neighbour or float as a raised panel. Reading and keyboard order never change.",
       options: [
-        { option: "overlap", label: "Position" },
+        { option: "overlap", label: "Position", help: "The content rises into the next-door section while this block's background stays in place, so pair it with a panel style (Card, Elevated, Inverted…) above." },
         { option: "overlapSize", label: "Overlap amount" },
         { option: "overlapMobile", label: "On phones" },
       ],
