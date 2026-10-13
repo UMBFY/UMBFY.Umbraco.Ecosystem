@@ -199,3 +199,18 @@ A Theme that a site's settings use cannot be moved to the recycle bin. The messa
 - **Upgrading from 0.14 (automatic):**
   - The schema moves to site-builder v6, which adds the Theme type, the `siteTheme` and `pageTheme` pickers, and relabels `theme` as "Built-in Theme".
   - No content is moved, and existing sites render byte-identical HTML (verified on seven sites upgraded from 0.13).
+
+## Colour schemes and button styles (0.34.0)
+
+Two new groups in the designer:
+
+- **Colour schemes**: the 12 built-in schemes of this theme with their AA verdict, and up to 8 custom schemes
+  (name, background, optional text colour; "Auto text" picks a readable one). See
+  [THEME-COLOR-PALETTE.md](./THEME-COLOR-PALETTE.md).
+- **Button styles**: Primary, Secondary, Outline, Ghost, Text link and Destructive are always there; add up to 6
+  of your own (kind filled/outline/ghost/text link, colour scheme, shape, size, letter case, weight). They compile
+  to `.umbfy-btn.umbfy-btn--{id}` with hover and focus states and appear in every Button Style Picker on the
+  websites using this theme ([BUTTON-STYLE-PICKER.md](./BUTTON-STYLE-PICKER.md)).
+
+Both are stored in the recipe (`palette.schemes`, `buttons.styles`) and compiled into the theme's stylesheet;
+the preview API returns the resolved schemes.

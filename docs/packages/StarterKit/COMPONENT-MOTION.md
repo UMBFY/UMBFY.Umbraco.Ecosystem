@@ -94,3 +94,22 @@ Sections and marketing components get a **Design & Motion** tab on their setting
   panel, and a slide-up call to action.
 
 Sites imported before 0.22.0 are unchanged until an editor makes a choice.
+
+## 6. Position and section overlap (0.34.0)
+
+Component Design → **Position** (on every section and component):
+
+| Option | Values | Class |
+| --- | --- | --- |
+| Position | default, overlap previous, overlap next, float (raised panel) | `umbfy-cd--overlap-{previous,next,float}` |
+| Overlap amount | small (2rem), medium (4rem), large (6rem) | `umbfy-cd--overlap-size-*` |
+| On phones | keep, off | `umbfy-cd--overlap-mobile-off` (normal stacking below 40rem) |
+
+How it renders: the block and its background stay in place; its **content** (`.umbfy-container`) rises into the
+previous section (or reaches into the next). The block gives up the matching padding and the neighbour grows by
+the same amount through a transparent border (`--umbfy-overlap-room`), so nothing of the neighbour is covered.
+`display: flow-root` keeps the content's negative margin from moving the block. Pair it with a panel style
+(Card, Elevated, Inverted …) for the classic card-over-two-sections look. Vertical only: no horizontal scroll,
+and DOM, reading and focus order never change. Size and phone options without a Position are ignored.
+
+Also new: **Dashed** border, and the same Design & Motion choices on a single card (Card Settings).

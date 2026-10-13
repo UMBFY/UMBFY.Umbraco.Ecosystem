@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.34.0
+
+SK-08.12 **Shared design editors and component styling**. Editors style blocks, cards and buttons with the
+theme's own choices (colour schemes, text presets, button styles) instead of raw values, and every choice
+previews in the theme of the page being edited. Existing pages render exactly as before until someone changes a
+setting.
+
+- **Colour schemes** in every theme: 12 built-in (page, surface, soft, muted, light, brand, brand secondary,
+  accent, dark, success, warning, error) plus up to 8 custom ones in the Theme Designer. Each brings readable
+  text, muted text, link, border and hover colours, raised automatically to WCAG 2.2 AA (4.5:1 text, 3:1
+  borders) and shown with its verdict ([THEME-COLOR-PALETTE.md](../../../docs/packages/StarterKit/THEME-COLOR-PALETTE.md)).
+- **Typography Picker** separates semantics from looks: Heading Style / Text Style / Card Title Style pick the
+  HTML element and a theme preset (Display XL … Eyebrow) per device, with weight, line height, letter spacing,
+  font and case. A "Display XL" `h2` stays an `h2`.
+- **Background Picker**: colour scheme, gradient between two schemes, or image with focal position, phone image
+  and a scheme-coloured overlay.
+- **Button styles**: up to 6 per theme (Theme Designer), offered in every Button Style Picker; new built-in
+  **Destructive** style and **Full width on phones**.
+- **Card Settings** per card in a Card Grid: card type, background, title/text style, border/shadow/hover (incl.
+  dashed), image position and shape, width/height in the grid. Cards gained Icon and Buttons; the Card Grid
+  gained Eyebrow and Buttons.
+- **Grid Layout** (Card and Feature Grid): columns, gap and alignment per device.
+- **Section overlap**: a block's content can rise into the previous section, reach into the next or float as a
+  raised panel; small/medium/large, optionally off on phones. Backgrounds stay in place and the neighbour makes
+  room, so nothing is covered.
+- **Unified settings tabs** on every component: Design, Layout, Responsive, Advanced; validated **CSS Class**
+  field (Advanced).
+- **Component field review**: video shape, social platform and plan currency are choices (new **Choice**
+  editor, stored as text, so existing values stay); bounded numbers (columns 1–6, rating 1–5, items 1–24,
+  results 1–50, open tab 1–20); clearer names and help text. Currency allow-list extended (INR, NZD, SGD, AED,
+  HKD, ZAR, BRL, MXN).
+- **Design palette API** (`umbfy/starter-kit/design/palette`): the schemes, button styles and text presets of the
+  page's theme, including websites on a built-in brand theme.
+- **Upgrade (automatic, additive)**: new data types and the Card Settings element are created, settings tabs are
+  rearranged, free-text/number fields re-pointed only when still on the package's original data type; aliases and
+  keys unchanged; schema `starter-kit-site-builder-v21`. Theme stylesheets get a new hash (colour scheme
+  variables added; nothing removed). Test host: 216/216 kit pages identical HTML apart from the added theme
+  rules, 36/36 kit screenshots pixel-identical ([SK-08-12-VALIDATION.md](../../../docs/packages/StarterKit/SK-08-12-VALIDATION.md)).
+
 ## 0.33.0
 
 SK-08.11 **Global Defaults removed: each website's Site Settings are complete on their own**. A website's Home
