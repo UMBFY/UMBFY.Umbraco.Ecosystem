@@ -1524,6 +1524,21 @@ html.umbfy-nav-open { overflow: hidden; }
   background-color: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, transparent);
 }
 
+/* Design & Motion on one card (SK-08.12 Card Settings): the card carries the classes itself, so the same choices
+   style the card instead of a section container. Only set choices apply; a colour scheme keeps its own background. */
+.umbfy-card[class*="umbfy-cd--preset-"]:not(.umbfy-scheme) { background: var(--umbfy-cd-bg, var(--umbfy-color-surface-primary, #fff)); }
+.umbfy-card.umbfy-cd--preset-inverted:not(.umbfy-scheme) { color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-card.umbfy-cd--preset-inverted:not(.umbfy-scheme) :is(.umbfy-card__title, p) { color: inherit; }
+.umbfy-card:is([class*="umbfy-cd--border-"], .umbfy-cd--preset-outlined) { border: var(--umbfy-cd-border, 0 solid transparent); border-top: var(--umbfy-cd-border-top, var(--umbfy-cd-border, 0 solid transparent)); }
+.umbfy-card:is([class*="umbfy-cd--radius-"], [class*="umbfy-cd--preset-"]) { border-radius: var(--umbfy-cd-radius, var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem))); }
+.umbfy-card:is([class*="umbfy-cd--shadow-"], .umbfy-cd--preset-card, .umbfy-cd--preset-elevated) { box-shadow: var(--umbfy-cd-shadow, none); }
+.umbfy-card.umbfy-cd--hover-lift:is(:hover, :focus-within) { transform: translateY(-4px); }
+.umbfy-card.umbfy-cd--hover-scale:is(:hover, :focus-within) { transform: scale(1.02); }
+.umbfy-card.umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-color-primary, #2563eb); }
+.umbfy-card.umbfy-cd--hover-shadow:is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
+.umbfy-card.umbfy-cd--hover-color:not(.umbfy-scheme):is(:hover, :focus-within) { background-color: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, var(--umbfy-color-surface-primary, #fff)); }
+@media (prefers-reduced-motion: reduce) { .umbfy-card[class*="umbfy-cd--hover-"] { transform: none !important; transition: none !important; } }
+
 /* Entrance animations. umbfy-motion.js (loaded only on pages that use them) adds .umbfy-motion-on to
    <html> before first paint and .umbfy-in when a component comes into view. Without JavaScript, with
    reduced motion, or when printing, content is never hidden. Only opacity and transform animate. */
