@@ -44,7 +44,21 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<ul class=\"umbfy-feature-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
         foreach (FeatureItem item in c.Items)
         {
-            sb.Append("<li class=\"umbfy-feature-grid__item\">");
+            // SK-08.13: a feature with its own settings carries classes/style; others match the grid as before.
+            CardAppearance? look = item.Appearance;
+            sb.Append("<li class=\"umbfy-feature-grid__item");
+            if (!string.IsNullOrWhiteSpace(look?.Classes))
+            {
+                sb.Append(' ').Append(E(look.Classes));
+            }
+
+            sb.Append('"');
+            if (!string.IsNullOrWhiteSpace(look?.Style))
+            {
+                sb.Append(" style=\"").Append(E(look.Style)).Append('"');
+            }
+
+            sb.Append('>');
             if (!string.IsNullOrWhiteSpace(item.IconKey))
             {
                 sb.Append("<span class=\"umbfy-feature-grid__icon\" data-icon=\"").Append(E(item.IconKey)).Append("\" aria-hidden=\"true\"></span>");
@@ -55,12 +69,14 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append("<span class=\"umbfy-badge\">").Append(E(item.Badge)).Append("</span>");
             }
 
-            sb.Append("<h3 class=\"umbfy-feature-grid__title\">");
+            UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("h3");
+            sb.Append(title.Open("umbfy-feature-grid__title"));
             AppendOptionalLink(sb, item.Title, item.Link);
-            sb.Append("</h3>");
+            sb.Append(title.Close());
             if (!string.IsNullOrWhiteSpace(item.Description))
             {
-                sb.Append("<p>").Append(E(item.Description)).Append("</p>");
+                UmbfyTextStyle text = look?.Text ?? new UmbfyTextStyle("p");
+                sb.Append(text.Open()).Append(E(item.Description)).Append(text.Close());
             }
 
             sb.Append("</li>");

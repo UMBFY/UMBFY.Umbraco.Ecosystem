@@ -88,6 +88,23 @@ public sealed class DesignAdoptionTests
         Assert.Contains("<h4 class=\"umbfy-card__title umbfy-type-h2\">Styled</h4><p class=\"umbfy-type-body-small\">Text</p>", html);
     }
 
+    [Fact]
+    public void FeatureMarkup_UsesPerItemAppearance_AndStaysTheSameWithout()
+    {
+        MarketingMarkupRenderer renderer = new(new FoundationMarkupRenderer(), new UmbfyLinkResolver());
+        FeatureItem plain = new("Plain", "Text", IconKey: "bolt");
+        FeatureItem styled = new("Styled", "Text", IconKey: "rocket",
+            Appearance: new CardAppearance("umbfy-scheme umbfy-scheme--brand umbfy-cd--border-dashed", "--umbfy-span:2;", new UmbfyTextStyle("h4", "umbfy-type-h2"), new UmbfyTextStyle("p", "umbfy-type-body-small")));
+
+        string html = renderer.RenderFeatureGrid(new MarketingRenderModel<FeatureGridContent>(
+            new FeatureGridContent("Features", [plain, styled]), "icon-top", string.Empty, "umbfy-component"));
+
+        Assert.Contains("<li class=\"umbfy-feature-grid__item\"><span class=\"umbfy-feature-grid__icon\" data-icon=\"bolt\"", html);
+        Assert.Contains("<h3 class=\"umbfy-feature-grid__title\">Plain</h3><p>Text</p></li>", html);
+        Assert.Contains("umbfy-feature-grid__item umbfy-scheme umbfy-scheme--brand umbfy-cd--border-dashed\" style=\"--umbfy-span:2;\"", html);
+        Assert.Contains("<h4 class=\"umbfy-feature-grid__title umbfy-type-h2\">Styled</h4><p class=\"umbfy-type-body-small\">Text</p>", html);
+    }
+
     // ------------------------------------------------------------------ grid layout, css class, overlap
 
     [Fact]

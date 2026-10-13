@@ -193,7 +193,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.FeatureGridContent => Build(context, StarterKitConstants.FeatureGridComponentId, "feature-grid",
                 () => new FeatureGridContent(
                     PublishedValues.Text(c, "heading") ?? string.Empty,
-                    FeatureItems(c),
+                    FeatureItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
                     PublishedValues.Text(c, "eyebrow"),
                     PublishedValues.Text(c, "description"),
                     _services.ButtonGroup(c),
@@ -380,11 +380,11 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         return new UmbfyBlockView(component, folder, look.VariantId, model, () => fallback(model));
     }
 
-    private IReadOnlyList<FeatureItem> FeatureItems(IPublishedElement c)
+    private IReadOnlyList<FeatureItem> FeatureItems(IPublishedElement c, int columns = 3)
     {
         List<FeatureItem> items = [];
         int order = 0;
-        foreach (IPublishedElement item in PublishedValues.Elements(c, "items").Take(MaxItems))
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
         {
             string? title = PublishedValues.Text(item, "title");
             if (title is null)
@@ -399,7 +399,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 MarketingValidation.IsSafeIconKey(icon) ? icon : null,
                 BlockMappingServices.ItemLink(item),
                 PublishedValues.Text(item, "badge"),
-                order++));
+                order++,
+                Appearance: _services.CardAppearance(settings, columns)));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<FeatureItem>(c, "itemsJson");

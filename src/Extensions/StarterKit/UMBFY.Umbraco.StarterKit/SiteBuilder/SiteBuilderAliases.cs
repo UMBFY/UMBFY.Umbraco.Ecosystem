@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v21";
+    public const string SchemaVersion = "starter-kit-site-builder-v22";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -288,6 +288,9 @@ public static class SiteBuilderAliases
     // SK-08.12 shared design editors
     public const string CardItemSettings = "umbfyCardItemSettings";
     public static readonly Guid CardItemSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000b8");
+    // SK-08.13 item-level design (Feature Grid items first)
+    public const string FeatureItemSettings = "umbfyFeatureItemSettings";
+    public static readonly Guid FeatureItemSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000b9");
     public static readonly Guid HeadingStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000020");
     public static readonly Guid TextStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000021");
     public static readonly Guid TitleStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000022");

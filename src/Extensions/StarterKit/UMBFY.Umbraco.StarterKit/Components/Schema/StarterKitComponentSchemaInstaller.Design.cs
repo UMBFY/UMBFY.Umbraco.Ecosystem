@@ -98,6 +98,34 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 StarterKitDataTypeCatalog.CardItemsKey, ComponentSchemaAliases.CardItemKey, cardSettings.Key, created, cancellationToken)
             .ConfigureAwait(false);
 
+        // SK-08.13: Feature Grid / Icon List items get their own Design settings (background, type styles, panel).
+        IContentType featureSettings = await EnsureElementAsync(
+                SiteBuilderAliases.FeatureItemSettingsKey,
+                SiteBuilderAliases.FeatureItemSettings,
+                "Feature Settings",
+                "How this feature looks: colours, title and text style, border and size in the grid.",
+                "icon-settings",
+                SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("background", "Background", dts.Background, "design", "Design", 0,
+                        "Colour scheme, gradient or image of this feature only. Empty: follows the grid."),
+                    Prop(SiteBuilderAliases.TitleStyle, "Title Style", titleStyle, "design", "Design", 1,
+                        "Heading level and look of the title (default: Heading 3)."),
+                    Prop(SiteBuilderAliases.TextStyle, "Text Style", textStyle, "design", "Design", 2, "Look of the description."),
+                    Prop(SiteBuilderAliases.ComponentDesign, "Border, Shadow & Hover", componentDesign, "design", "Design", 3,
+                        "Panel style, border, corners, shadow, padding and hover of this feature.") with { LabelOnTop = true },
+                    Prop("columnSpan", "Width", columnSpan, "layout", "Layout", 0,
+                        "Columns this feature spans on desktops (never more than the grid has)."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await _siteDataTypes.EnsureBlockSettingsAsync(
+                StarterKitDataTypeCatalog.FeatureItemsKey, ComponentSchemaAliases.FeatureItemKey, featureSettings.Key, created, cancellationToken)
+            .ConfigureAwait(false);
+
         if (_contentTypes.Get(ComponentSchemaAliases.CardItemKey) is { } cardItem)
         {
             await EnsureMissingPropertiesAsync(

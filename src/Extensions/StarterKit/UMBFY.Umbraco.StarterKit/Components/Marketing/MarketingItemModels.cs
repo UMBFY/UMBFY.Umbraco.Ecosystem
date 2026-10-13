@@ -3,14 +3,15 @@ using UMBFY.Umbraco.StarterKit.Components.Links;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
 
-/// <summary>Shared feature / icon-list item (SK-07).</summary>
+/// <summary>Shared feature / icon-list item (SK-07). SK-08.13: optional per-item appearance.</summary>
 public sealed record FeatureItem(
     string Title,
     string? Description = null,
     string? IconKey = null,
     UmbfyLinkInput? Link = null,
     string? Badge = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    CardAppearance? Appearance = null);
 
 /// <summary>Reusable card item — manual curation or published-content projection.</summary>
 public sealed record CardItem(

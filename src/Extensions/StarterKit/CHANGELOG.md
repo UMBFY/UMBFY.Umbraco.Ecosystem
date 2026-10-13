@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.0
+
+SK-08.13 (slice 1) **Feature item design settings**. Each Feature Grid / Icon List item can carry its own
+background scheme, title/text style, Design & Motion and desktop width — the same pattern Card Grid gained in
+0.34. Empty settings keep today's markup. Schema `starter-kit-site-builder-v22` (additive).
+
+- New element **Feature Settings** (`umbfyFeatureItemSettings`) wired as Block List settings on Feature Items.
+- Feature Grid renderer applies per-item classes/style and typography; site CSS styles scheme / border / span on
+  `.umbfy-feature-grid__item`.
+- Remaining SK-08.13 (Statistics, Testimonials, Pricing plan item settings; kit field polish) still open.
+
 ## 0.34.0
 
 SK-08.12 **Shared design editors and component styling**. Editors style blocks, cards and buttons with the
