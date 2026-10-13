@@ -5,7 +5,7 @@
     <RootNamespace>UMBFY.Umbraco.StarterKit</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.StarterKit</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.35.0</Version>
+    <Version>0.36.0</Version>
     <PackageId>UMBFY.Umbraco.StarterKit</PackageId>
     <Title>UMBFY Starter Kit for Umbraco</Title>
     <Description>Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, component registry, and package installation boundaries. Compatible with Umbraco 17 and 18.</Description>

@@ -255,7 +255,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.TestimonialsContent => Build(context, StarterKitConstants.TestimonialsComponentId, "testimonials",
                 () => new TestimonialsContent(
                     PublishedValues.Text(c, "heading") ?? string.Empty,
-                    TestimonialItems(c),
+                    TestimonialItems(c, BlockMappingServices.DesktopColumns(context.Settings, 3)),
                     PublishedValues.Text(c, "description")),
                 content => content.Items.Count > 0,
                 _markup.RenderTestimonials),
@@ -263,7 +263,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.StatisticsContent => Build(context, StarterKitConstants.StatisticsComponentId, "statistics",
                 () => new StatisticsContent(
                     PublishedValues.Text(c, "heading") ?? string.Empty,
-                    StatisticItems(c),
+                    StatisticItems(c, BlockMappingServices.DesktopColumns(context.Settings, 4)),
                     PublishedValues.Text(c, "description")),
                 content => content.Items.Count > 0,
                 _markup.RenderStatistics),
@@ -279,7 +279,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.PricingContent => Build(context, StarterKitConstants.PricingTableComponentId, "pricing",
                 () => new PricingTableContent(
                     PublishedValues.Text(c, "heading") ?? string.Empty,
-                    PricingPlans(c),
+                    PricingPlans(c, BlockMappingServices.DesktopColumns(context.Settings, 3)),
                     PublishedValues.Text(c, "description")),
                 content => content.Plans.Count > 0,
                 _markup.RenderPricing),
@@ -461,11 +461,11 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<FaqItem>(c, "itemsJson");
     }
 
-    private IReadOnlyList<TestimonialItem> TestimonialItems(IPublishedElement c)
+    private IReadOnlyList<TestimonialItem> TestimonialItems(IPublishedElement c, int columns = 3)
     {
         List<TestimonialItem> items = [];
         int order = 0;
-        foreach (IPublishedElement item in PublishedValues.Elements(c, "items").Take(MaxItems))
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
         {
             string? quote = PublishedValues.Text(item, "quote");
             string? author = PublishedValues.Text(item, "authorName");
@@ -481,18 +481,20 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 PublishedValues.Text(item, "role"),
                 PublishedValues.Text(item, "organization"),
                 _services.Media.Image(item, "avatar")?.Url,
+                _services.Media.Image(item, "logo")?.Url,
                 Rating: rating is >= 1 and <= 5 ? rating : null,
-                SortOrder: order++));
+                SortOrder: order++,
+                Appearance: _services.CardAppearance(settings, columns)));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<TestimonialItem>(c, "itemsJson");
     }
 
-    private static IReadOnlyList<StatisticItem> StatisticItems(IPublishedElement c)
+    private IReadOnlyList<StatisticItem> StatisticItems(IPublishedElement c, int columns = 4)
     {
         List<StatisticItem> items = [];
         int order = 0;
-        foreach (IPublishedElement item in PublishedValues.Elements(c, "items").Take(MaxItems))
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
         {
             string? label = PublishedValues.Text(item, "label");
             decimal? value = PublishedValues.Decimal(item, "value");
@@ -502,14 +504,17 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 continue;
             }
 
+            string? icon = PublishedValues.Text(item, "iconKey");
             items.Add(new StatisticItem(
                 value ?? 0,
                 label,
                 PublishedValues.Text(item, "prefix"),
                 PublishedValues.Text(item, "suffix"),
                 PublishedValues.Text(item, "description"),
+                MarketingValidation.IsSafeIconKey(icon) ? icon : null,
                 DisplayText: display,
-                SortOrder: order++));
+                SortOrder: order++,
+                Appearance: _services.CardAppearance(settings, columns)));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<StatisticItem>(c, "itemsJson");
@@ -540,11 +545,11 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<LogoItem>(c, "itemsJson");
     }
 
-    private IReadOnlyList<PricingPlan> PricingPlans(IPublishedElement c)
+    private IReadOnlyList<PricingPlan> PricingPlans(IPublishedElement c, int columns = 3)
     {
         List<PricingPlan> plans = [];
         int order = 0;
-        foreach (IPublishedElement plan in PublishedValues.Elements(c, "plans").Take(8))
+        foreach ((IPublishedElement plan, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "plans").Take(8))
         {
             string? name = PublishedValues.Text(plan, "name");
             if (name is null)
@@ -564,7 +569,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 PublishedValues.Text(plan, "badge"),
                 PricingFeatures(plan),
                 _services.ButtonGroup(plan, appearance: ButtonGroupAppearance.CtaDefaults),
-                order++));
+                order++,
+                Appearance: _services.CardAppearance(settings, columns)));
         }
 
         return plans.Count > 0 ? plans : BlockMappingServices.LegacyItems<PricingPlan>(c, "plansJson");

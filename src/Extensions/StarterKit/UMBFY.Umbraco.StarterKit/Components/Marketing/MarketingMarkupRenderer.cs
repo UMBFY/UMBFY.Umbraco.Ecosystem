@@ -239,7 +239,10 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<ul class=\"umbfy-testimonials__list\"").Append(CarouselAttributes(model, "Testimonials")).Append('>');
         foreach (TestimonialItem item in c.Items)
         {
-            sb.Append("<li class=\"umbfy-testimonial\"><blockquote>");
+            CardAppearance? look = item.Appearance;
+            sb.Append("<li class=\"umbfy-testimonial");
+            AppendItemAppearance(sb, look);
+            sb.Append("<blockquote>");
             if (item.Rating is int rating && rating > 0)
             {
                 rating = Math.Min(rating, 5);
@@ -248,7 +251,15 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                     .Append(new string('★', 5 - rating)).Append("</span></p>");
             }
 
-            sb.Append("<p>").Append(E(item.Quote)).Append("</p>");
+            if (look?.Text is { } quoteStyle)
+            {
+                sb.Append(quoteStyle.Open()).Append(E(item.Quote)).Append(quoteStyle.Close());
+            }
+            else
+            {
+                sb.Append("<p>").Append(E(item.Quote)).Append("</p>");
+            }
+
             sb.Append("<footer>");
             if (!string.IsNullOrWhiteSpace(item.AvatarUrl))
             {
@@ -256,13 +267,29 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                     .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"48\" height=\"48\" />");
             }
 
-            sb.Append("<cite>").Append(E(item.AuthorName));
+            if (!string.IsNullOrWhiteSpace(item.LogoUrl))
+            {
+                sb.Append("<img class=\"umbfy-testimonial__logo\" src=\"").Append(E(item.LogoUrl))
+                    .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"96\" height=\"32\" />");
+            }
+
+            if (look?.Title is { } citeStyle)
+            {
+                sb.Append(citeStyle.Open());
+            }
+            else
+            {
+                sb.Append("<cite>");
+            }
+
+            sb.Append(E(item.AuthorName));
             if (!string.IsNullOrWhiteSpace(item.Role) || !string.IsNullOrWhiteSpace(item.Organization))
             {
                 sb.Append(" — ").Append(E(string.Join(", ", new[] { item.Role, item.Organization }.Where(s => !string.IsNullOrWhiteSpace(s))!)));
             }
 
-            sb.Append("</cite></footer></blockquote></li>");
+            sb.Append(look?.Title is { } styledCite ? styledCite.Close() : "</cite>")
+                .Append("</footer></blockquote></li>");
         }
 
         sb.Append("</ul>");
@@ -276,10 +303,30 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<ul class=\"umbfy-statistics__list\">");
         foreach (StatisticItem item in c.Items)
         {
+            CardAppearance? look = item.Appearance;
             string display = MarketingValidation.FormatStatistic(item, CultureInfo.InvariantCulture);
-            sb.Append("<li class=\"umbfy-stat\"><p class=\"umbfy-stat__value\" data-umbfy-stat-value=\"")
+            sb.Append("<li class=\"umbfy-stat");
+            AppendItemAppearance(sb, look);
+            if (!string.IsNullOrWhiteSpace(item.IconKey))
+            {
+                sb.Append("<span class=\"umbfy-stat__icon\" data-icon=\"").Append(E(item.IconKey)).Append("\" aria-hidden=\"true\"></span>");
+            }
+
+            UmbfyTextStyle value = look?.Title ?? new UmbfyTextStyle("p");
+            sb.Append('<').Append(E(value.Tag)).Append(" class=\"")
+                .Append(E(string.Join(' ', new[] { "umbfy-stat__value", value.Classes }.Where(s => !string.IsNullOrWhiteSpace(s)))))
+                .Append("\" data-umbfy-stat-value=\"")
                 .Append(E(item.Value.ToString(CultureInfo.InvariantCulture))).Append("\">")
-                .Append(E(display)).Append("</p><p class=\"umbfy-stat__label\">").Append(E(item.Label)).Append("</p>");
+                .Append(E(display)).Append("</").Append(E(value.Tag)).Append('>');
+            if (look?.Text is { } labelStyle)
+            {
+                sb.Append(labelStyle.Open("umbfy-stat__label")).Append(E(item.Label)).Append(labelStyle.Close());
+            }
+            else
+            {
+                sb.Append("<p class=\"umbfy-stat__label\">").Append(E(item.Label)).Append("</p>");
+            }
+
             if (!string.IsNullOrWhiteSpace(item.Description))
             {
                 sb.Append("<p class=\"umbfy-stat__desc\">").Append(E(item.Description)).Append("</p>");
@@ -342,14 +389,39 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<div class=\"umbfy-pricing__plans\" role=\"list\">");
         foreach (PricingPlan plan in c.Plans)
         {
-            sb.Append("<article class=\"umbfy-pricing__plan").Append(plan.Highlighted ? " is-highlighted" : string.Empty)
-                .Append("\" role=\"listitem\">");
+            CardAppearance? look = plan.Appearance;
+            sb.Append("<article class=\"umbfy-pricing__plan");
+            if (plan.Highlighted)
+            {
+                sb.Append(" is-highlighted");
+            }
+
+            if (!string.IsNullOrWhiteSpace(look?.Classes))
+            {
+                sb.Append(' ').Append(E(look.Classes));
+            }
+
+            sb.Append("\" role=\"listitem\"");
+            if (!string.IsNullOrWhiteSpace(look?.Style))
+            {
+                sb.Append(" style=\"").Append(E(look.Style)).Append('"');
+            }
+
+            sb.Append('>');
             if (!string.IsNullOrWhiteSpace(plan.Badge))
             {
                 sb.Append("<p class=\"umbfy-badge\">").Append(E(plan.Badge)).Append("</p>");
             }
 
-            sb.Append("<h3>").Append(E(plan.Name)).Append("</h3>");
+            if (look?.Title is { } title)
+            {
+                sb.Append(title.Open()).Append(E(plan.Name)).Append(title.Close());
+            }
+            else
+            {
+                sb.Append("<h3>").Append(E(plan.Name)).Append("</h3>");
+            }
+
             sb.Append("<p class=\"umbfy-pricing__price\">").Append(E(MarketingValidation.FormatPrice(plan))).Append("</p>");
             if (!string.IsNullOrWhiteSpace(plan.BillingPeriod))
             {
@@ -358,7 +430,14 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
             if (!string.IsNullOrWhiteSpace(plan.Description))
             {
-                sb.Append("<p class=\"umbfy-pricing__desc\">").Append(E(plan.Description)).Append("</p>");
+                if (look?.Text is { } text)
+                {
+                    sb.Append(text.Open("umbfy-pricing__desc")).Append(E(plan.Description)).Append(text.Close());
+                }
+                else
+                {
+                    sb.Append("<p class=\"umbfy-pricing__desc\">").Append(E(plan.Description)).Append("</p>");
+                }
             }
 
             if (plan.Features is { Count: > 0 })
@@ -624,6 +703,23 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         sb.Append("</div></section>");
         return sb.ToString();
+    }
+
+    /// <summary>Closes the opening tag after optional per-item classes/style (SK-08.13).</summary>
+    private static void AppendItemAppearance(StringBuilder sb, CardAppearance? look)
+    {
+        if (!string.IsNullOrWhiteSpace(look?.Classes))
+        {
+            sb.Append(' ').Append(E(look.Classes));
+        }
+
+        sb.Append('"');
+        if (!string.IsNullOrWhiteSpace(look?.Style))
+        {
+            sb.Append(" style=\"").Append(E(look.Style)).Append('"');
+        }
+
+        sb.Append('>');
     }
 
     private void AppendButtons(StringBuilder sb, UmbfyButtonGroup? group)

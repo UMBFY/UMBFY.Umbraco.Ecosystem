@@ -126,6 +126,62 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 StarterKitDataTypeCatalog.FeatureItemsKey, ComponentSchemaAliases.FeatureItemKey, featureSettings.Key, created, cancellationToken)
             .ConfigureAwait(false);
 
+        // SK-08.13.2–3: Statistics, Testimonials and Pricing plans get the same per-item Design settings.
+        await EnsureItemDesignSettingsAsync(
+                SiteBuilderAliases.StatisticItemSettingsKey,
+                SiteBuilderAliases.StatisticItemSettings,
+                "Statistic Settings",
+                "How this statistic looks: colours, number and label style, border and width.",
+                "this statistic",
+                StarterKitDataTypeCatalog.StatisticItemsKey,
+                ComponentSchemaAliases.StatisticItemKey,
+                dts, titleStyle, textStyle, componentDesign, columnSpan, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureItemDesignSettingsAsync(
+                SiteBuilderAliases.TestimonialItemSettingsKey,
+                SiteBuilderAliases.TestimonialItemSettings,
+                "Testimonial Settings",
+                "How this quote looks: colours, text style, border and width in the grid.",
+                "this testimonial",
+                StarterKitDataTypeCatalog.TestimonialItemsKey,
+                ComponentSchemaAliases.TestimonialItemKey,
+                dts, titleStyle, textStyle, componentDesign, columnSpan, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureItemDesignSettingsAsync(
+                SiteBuilderAliases.PricingPlanSettingsKey,
+                SiteBuilderAliases.PricingPlanSettings,
+                "Plan Settings",
+                "How this plan looks: colours, title and text style, border and width. Highlighted still marks the featured plan.",
+                "this plan",
+                StarterKitDataTypeCatalog.PricingPlansKey,
+                ComponentSchemaAliases.PricingPlanKey,
+                dts, titleStyle, textStyle, componentDesign, columnSpan, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (_contentTypes.Get(ComponentSchemaAliases.StatisticItemKey) is { } statisticItem)
+        {
+            await EnsureMissingPropertiesAsync(
+                    statisticItem,
+                    [
+                        Prop("iconKey", "Icon", iconPicker, "content", "Content", 6,
+                            "Optional icon above the number (e.g. users, chart). Leave empty for a plain figure."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.TestimonialItemKey) is { } testimonialItem)
+        {
+            await EnsureMissingPropertiesAsync(
+                    testimonialItem,
+                    [
+                        Prop("logo", "Company Logo", dts.LogoMedia, "content", "Content", 6,
+                            "Optional organisation logo next to the author. Only use logos you have permission to show."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         if (_contentTypes.Get(ComponentSchemaAliases.CardItemKey) is { } cardItem)
         {
             await EnsureMissingPropertiesAsync(
@@ -152,6 +208,53 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         return new DesignDataTypes(headingStyle, textStyle, titleStyle, gridLayout);
+    }
+
+    /// <summary>Shared Design settings for Feature / Statistic / Testimonial / Pricing list items.</summary>
+    private async Task EnsureItemDesignSettingsAsync(
+        Guid settingsKey,
+        string settingsAlias,
+        string name,
+        string description,
+        string subject,
+        Guid blockListKey,
+        Guid contentElementKey,
+        StarterKitDataTypeSet dts,
+        IDataType titleStyle,
+        IDataType textStyle,
+        IDataType componentDesign,
+        IDataType columnSpan,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        IContentType settings = await EnsureElementAsync(
+                settingsKey,
+                settingsAlias,
+                name,
+                description,
+                "icon-settings",
+                SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("background", "Background", dts.Background, "design", "Design", 0,
+                        $"Colour scheme, gradient or image of {subject} only. Empty: follows the section."),
+                    Prop(SiteBuilderAliases.TitleStyle, "Title Style", titleStyle, "design", "Design", 1,
+                        "Heading level and look of the main text (number, quote attribution or plan name)."),
+                    Prop(SiteBuilderAliases.TextStyle, "Text Style", textStyle, "design", "Design", 2,
+                        "Look of the supporting text (label, quote or plan description)."),
+                    Prop(SiteBuilderAliases.ComponentDesign, "Border, Shadow & Hover", componentDesign, "design", "Design", 3,
+                        $"Panel style, border, corners, shadow, padding and hover of {subject}.") with { LabelOnTop = true },
+                    Prop("columnSpan", "Width", columnSpan, "layout", "Layout", 0,
+                        "Columns this item spans on desktops (never more than the grid has)."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await _siteDataTypes.EnsureBlockSettingsAsync(
+                blockListKey, contentElementKey, settings.Key, created, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Settings elements of blocks with a heading (sections and columns have none of their own).</summary>
