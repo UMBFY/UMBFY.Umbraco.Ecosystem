@@ -53,5 +53,5 @@ design, manifest/catalogue sync.
 | --- | --- |
 | Raster images: `?width=` srcset URLs return 400 on the test host (unsigned ImageSharp requests); the photo card shows the browser's broken-image fallback. Pre-existing since 0.11 (`ResponsiveImages`), not introduced here; kits use SVG media so it was not visible before. | Open: needs a decision on HMAC-signed URLs / imaging config |
 | Built-in Outline buttons render without a visible border on websites (site CSS overrides the theme's border) while picker previews show one | Pre-existing; kept for zero visual change on upgrade |
-| Per-card settings exist for Card Grid only; Feature Grid items, Statistics, Pricing plans and Testimonials keep grid-level styling | **Feature items: done in 0.35 (SK-08.13.1).** Statistics / Testimonials / Pricing plan item settings still planned under SK-08.13 |
+| Per-card settings exist for Card Grid only; Feature Grid items, Statistics, Pricing plans and Testimonials keep grid-level styling | **Done in 0.35–0.36 (SK-08.13):** Feature, Statistic, Testimonial and Pricing plan items all have Design settings |
 | Visual regression is a pixel diff on the test host, not a CI-tracked baseline | NOT RUN in CI |

@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.35.0`. Shipped: SK-00 → SK-08.12, SK-08.13 slice 1 (Feature item settings), SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)). Component library QA: [QA-REPORT-0.34.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.34.0-COMPONENT-LIBRARY.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+**Package:** `0.36.0`. Shipped: SK-00 → SK-08.13 (item Design settings + field polish), SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)). Component library QA: [QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
 
 **Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
@@ -172,12 +172,13 @@ shipped under other names; those plans are listed under their new IDs below.
 | SK-08.11 | 0.33 | Global Defaults removed: each website's Site Settings are complete (Home picks them, pages override on the Layout tab); automatic upgrade |
 | SK-08.12 | 0.34 | Shared design editors: colour schemes with automatic AA text, typography semantics vs looks, background/button/card/grid editors, section overlap, unified settings tabs, component field review ([PROPERTY-EDITORS.md](./PROPERTY-EDITORS.md#shared-design-editor-framework-0340-sk-0812)) |
 | SK-08.13.1 | 0.35 | Feature item Design settings (per-item scheme, typography, Design & Motion, span) |
+| SK-08.13 | 0.36 | Statistics / Testimonials / Pricing plan item Design settings; catalogue field labels; Blank kit Expand polish ([QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md)) |
 
 ### Next
 
 | ID | Focus | Status |
 | --- | --- | --- |
-| SK-08.13 | Remaining element review: Statistics / Testimonials / Pricing plan item settings; kit defaults & media; catalogue field polish | Next |
+| SK-08.14 | Core polish: Privacy/Terms slug alignment, Related Content kit sample, Header Search seed, Theme vs Fallback Style clarity | Next |
 | SK-08-CORP | Corporate Starter Kit package (`UMBFY.Umbraco.StarterKit.Corporate`; contract exists) | Planned |
 | SK-11 | Pro package boundaries | Planned |
 | SK-12 | Enterprise package boundaries | Planned |
