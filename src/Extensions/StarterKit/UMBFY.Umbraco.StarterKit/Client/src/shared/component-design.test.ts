@@ -22,6 +22,7 @@ describe("component design", () => {
       overlap: ["previous", "next", "float"],
       overlapSize: ["small", "medium", "large"],
       overlapMobile: ["off"],
+      parallax: ["subtle", "medium", "strong"],
     });
   });
 

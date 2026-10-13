@@ -23,6 +23,8 @@ public interface IMarketingMarkupRenderer
     string RenderRelated(MarketingRenderModel<RelatedContentSection> model);
     string RenderVideo(MarketingRenderModel<VideoEmbedContent> model);
     string RenderTabs(MarketingRenderModel<TabsContent> model);
+    string RenderTeam(MarketingRenderModel<TeamContent> model);
+    string RenderProcess(MarketingRenderModel<ProcessContent> model);
     string RenderTabsScriptTag();
 }
 
@@ -624,6 +626,87 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("</div>");
+        return Close(sb);
+    }
+
+    public string RenderTeam(MarketingRenderModel<TeamContent> model)
+    {
+        TeamContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "team", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        sb.Append("<ul class=\"umbfy-team__list\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+        foreach (TeamMember member in c.Members)
+        {
+            CardAppearance? look = member.Appearance;
+            sb.Append("<li class=\"umbfy-team__member");
+            AppendItemAppearance(sb, look);
+            if (!string.IsNullOrWhiteSpace(member.PhotoUrl))
+            {
+                string alt = string.IsNullOrWhiteSpace(member.PhotoAlt) ? member.Name : member.PhotoAlt!;
+                sb.Append("<div class=\"umbfy-team__photo\"><img src=\"").Append(E(member.PhotoUrl))
+                    .Append("\" alt=\"").Append(E(alt))
+                    .Append("\" loading=\"lazy\" decoding=\"async\" width=\"320\" height=\"320\" /></div>");
+            }
+
+            UmbfyTextStyle name = look?.Title ?? new UmbfyTextStyle("h3");
+            sb.Append(name.Open("umbfy-team__name"));
+            AppendOptionalLink(sb, member.Name, member.Link);
+            sb.Append(name.Close());
+            if (!string.IsNullOrWhiteSpace(member.Role))
+            {
+                sb.Append("<p class=\"umbfy-team__role\">").Append(E(member.Role)).Append("</p>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(member.Bio))
+            {
+                UmbfyTextStyle bio = look?.Text ?? new UmbfyTextStyle("p");
+                sb.Append(bio.Open("umbfy-team__bio")).Append(E(member.Bio)).Append(bio.Close());
+            }
+
+            sb.Append("</li>");
+        }
+
+        sb.Append("</ul>");
+        return Close(sb);
+    }
+
+    public string RenderProcess(MarketingRenderModel<ProcessContent> model)
+    {
+        ProcessContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "process", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        sb.Append("<ol class=\"umbfy-process__list\">");
+        int index = 0;
+        foreach (StepItem step in c.Steps)
+        {
+            index++;
+            CardAppearance? look = step.Appearance;
+            string label = string.IsNullOrWhiteSpace(step.StepLabel)
+                ? index.ToString(CultureInfo.InvariantCulture)
+                : step.StepLabel!;
+            sb.Append("<li class=\"umbfy-process__step");
+            AppendItemAppearance(sb, look);
+            sb.Append("<span class=\"umbfy-process__marker\" aria-hidden=\"true\">");
+            if (!string.IsNullOrWhiteSpace(step.IconKey))
+            {
+                sb.Append("<span class=\"umbfy-process__icon\" data-icon=\"").Append(E(step.IconKey)).Append("\"></span>");
+            }
+            else
+            {
+                sb.Append(E(label));
+            }
+
+            sb.Append("</span>");
+            UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("h3");
+            sb.Append(title.Open("umbfy-process__title")).Append(E(step.Title)).Append(title.Close());
+            if (!string.IsNullOrWhiteSpace(step.Description))
+            {
+                UmbfyTextStyle text = look?.Text ?? new UmbfyTextStyle("p");
+                sb.Append(text.Open("umbfy-process__desc")).Append(E(step.Description)).Append(text.Close());
+            }
+
+            sb.Append("</li>");
+        }
+
+        sb.Append("</ol>");
         return Close(sb);
     }
 

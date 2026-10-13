@@ -39,4 +39,6 @@ public static class StarterKitConstants
     public const string RelatedContentComponentId = "umbfy.component.related-content";
     public const string VideoEmbedComponentId = "umbfy.component.video-embed";
     public const string TabsComponentId = "umbfy.component.tabs";
+    public const string TeamComponentId = "umbfy.component.team";
+    public const string ProcessComponentId = "umbfy.component.process";
 }

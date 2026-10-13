@@ -69,6 +69,7 @@ public static class BlockGridLayout
         // Features & lists
         new(ComponentSchemaAliases.FeatureGridContentKey, ComponentSchemaAliases.FeatureGridSettingsKey, "Features: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.IconListContentKey, ComponentSchemaAliases.IconListSettingsKey, "Icon List: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
+        new(ComponentSchemaAliases.ProcessContentKey, ComponentSchemaAliases.ProcessSettingsKey, "Process: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.CardGridContentKey, ComponentSchemaAliases.CardGridSettingsKey, "Cards: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.RelatedContentKey, ComponentSchemaAliases.RelatedContentSettingsKey, "Page Listing: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(SiteBuilderAliases.SearchResultsBlockKey, SiteBuilderAliases.SearchResultsSettingsKey, "Search Results", SiteBuilderAliases.GroupContentKey),
@@ -77,6 +78,7 @@ public static class BlockGridLayout
         new(ComponentSchemaAliases.TestimonialsContentKey, ComponentSchemaAliases.TestimonialsSettingsKey, "Testimonials: {=heading}", SiteBuilderAliases.GroupSocialProofKey),
         new(ComponentSchemaAliases.StatisticsContentKey, ComponentSchemaAliases.StatisticsSettingsKey, "Statistics: {=heading}", SiteBuilderAliases.GroupSocialProofKey),
         new(ComponentSchemaAliases.LogoCloudContentKey, ComponentSchemaAliases.LogoCloudSettingsKey, "Logos: {=heading}", SiteBuilderAliases.GroupSocialProofKey),
+        new(ComponentSchemaAliases.TeamContentKey, ComponentSchemaAliases.TeamSettingsKey, "Team: {=heading}", SiteBuilderAliases.GroupSocialProofKey),
 
         // Conversion
         new(ComponentSchemaAliases.CtaBannerContentKey, ComponentSchemaAliases.CtaBannerSettingsKey, "Call to Action: {=heading}", SiteBuilderAliases.GroupConversionKey),

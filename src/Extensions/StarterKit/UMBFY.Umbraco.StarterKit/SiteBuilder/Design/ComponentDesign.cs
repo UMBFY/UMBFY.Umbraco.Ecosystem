@@ -71,6 +71,12 @@ public sealed record ComponentDesign
     /// <summary><c>off</c> stacks it normally on phones.</summary>
     public string? OverlapMobile { get; init; }
 
+    /// <summary>
+    /// Scroll depth on media and background images: <c>subtle</c>, <c>medium</c> or <c>strong</c>.
+    /// Skipped when the visitor prefers reduced motion.
+    /// </summary>
+    public string? Parallax { get; init; }
+
     internal static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         [nameof(Preset)] = ["card", "outlined", "elevated", "tinted", "inverted"],
@@ -89,6 +95,7 @@ public sealed record ComponentDesign
         [nameof(Overlap)] = ["previous", "next", "float"],
         [nameof(OverlapSize)] = ["small", "medium", "large"],
         [nameof(OverlapMobile)] = ["off"],
+        [nameof(Parallax)] = ["subtle", "medium", "strong"],
     };
 
     /// <summary>Class prefix per option (<c>umbfy-cd--{prefix}-{value}</c>).</summary>
@@ -110,6 +117,7 @@ public sealed record ComponentDesign
         [nameof(Overlap)] = "overlap",
         [nameof(OverlapSize)] = "overlap-size",
         [nameof(OverlapMobile)] = "overlap-mobile",
+        [nameof(Parallax)] = "parallax",
     };
 
     [JsonIgnore]
@@ -122,6 +130,14 @@ public sealed record ComponentDesign
     /// <summary>The component animates when it appears, so the page needs the motion runtime.</summary>
     [JsonIgnore]
     public bool Animates => Animation is not null and not "none";
+
+    /// <summary>Scroll depth is active, so the page needs the motion runtime.</summary>
+    [JsonIgnore]
+    public bool HasParallax => Parallax is not null;
+
+    /// <summary>Entrance animation or parallax — either needs <see cref="UmbfyMotion"/>.</summary>
+    [JsonIgnore]
+    public bool NeedsMotion => Animates || HasParallax;
 
     public ComponentDesign Normalize()
     {
@@ -143,6 +159,7 @@ public sealed record ComponentDesign
             Overlap = One(Overlap, nameof(Overlap)),
             OverlapSize = One(OverlapSize, nameof(OverlapSize)),
             OverlapMobile = One(OverlapMobile, nameof(OverlapMobile)),
+            Parallax = One(Parallax, nameof(Parallax)),
         };
 
         // Size and phone behaviour only mean something with an overlap.
@@ -194,6 +211,7 @@ public sealed record ComponentDesign
                      (nameof(Animation), Animation), (nameof(Duration), Duration), (nameof(Delay), Delay), (nameof(Easing), Easing),
                      (nameof(Trigger), Trigger), (nameof(Hover), Hover),
                      (nameof(Overlap), Overlap), (nameof(OverlapSize), OverlapSize), (nameof(OverlapMobile), OverlapMobile),
+                     (nameof(Parallax), Parallax),
                  })
         {
             if (value is not null)

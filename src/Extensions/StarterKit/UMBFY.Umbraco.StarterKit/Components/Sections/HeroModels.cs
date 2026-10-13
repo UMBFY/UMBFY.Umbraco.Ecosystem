@@ -10,10 +10,12 @@ public sealed record HeroContent(
     string? SupportingText = null,
     string? MediaUrl = null,
     string? MediaAlt = null,
+    string? VideoUrl = null,
     UmbfyButtonGroup? Buttons = null,
     int HeadingLevel = 2)
 {
-    public bool HasMedia => !string.IsNullOrWhiteSpace(MediaUrl);
+    public bool HasMedia => !string.IsNullOrWhiteSpace(MediaUrl) || !string.IsNullOrWhiteSpace(VideoUrl);
+    public bool HasVideo => !string.IsNullOrWhiteSpace(VideoUrl);
     public bool HasButtons => Buttons is { Buttons.Count: > 0 };
 }
 

@@ -72,9 +72,15 @@ public static class ComponentSchemaAliases
     public const string TabItem = "umbfyTabItem";
     public const string TabsContent = "umbfyTabs";
     public const string TabsSettings = "umbfyTabsSettings";
+    public const string TeamMember = "umbfyTeamMember";
+    public const string TeamContent = "umbfyTeam";
+    public const string TeamSettings = "umbfyTeamSettings";
+    public const string StepItem = "umbfyStepItem";
+    public const string ProcessContent = "umbfyProcess";
+    public const string ProcessSettings = "umbfyProcessSettings";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v5";
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v6";
 
     public static readonly Guid TextSectionContentKey = Guid.Parse("a1000001-0005-4000-8000-000000000001");
     public static readonly Guid TextSectionSettingsKey = Guid.Parse("a1000001-0005-4000-8000-000000000002");
@@ -130,5 +136,11 @@ public static class ComponentSchemaAliases
     public static readonly Guid TabItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000023");
     public static readonly Guid TabsContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000024");
     public static readonly Guid TabsSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000025");
+    public static readonly Guid TeamMemberKey = Guid.Parse("a1000001-0007-4000-8000-000000000026");
+    public static readonly Guid TeamContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000027");
+    public static readonly Guid TeamSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000028");
+    public static readonly Guid StepItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000029");
+    public static readonly Guid ProcessContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000002a");
+    public static readonly Guid ProcessSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000002b");
     public static readonly Guid DemoSk07DocumentTypeKey = Guid.Parse("a1000001-0007-4000-8000-000000000030");
 }

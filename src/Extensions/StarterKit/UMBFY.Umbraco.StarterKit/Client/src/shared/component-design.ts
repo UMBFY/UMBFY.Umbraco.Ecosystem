@@ -20,6 +20,7 @@ export const COMPONENT_CHOICES: ChoiceCatalog = {
   overlap: [["previous", "Overlap the block above"], ["next", "Overlap the block below"], ["float", "Floating panel"]],
   overlapSize: [["small", "Small"], ["medium", "Medium"], ["large", "Large"]],
   overlapMobile: [["off", "Stack normally on phones"]],
+  parallax: [["subtle", "Subtle"], ["medium", "Medium"], ["strong", "Strong"]],
 };
 
 /** Options that only apply with an overlap. */
@@ -45,6 +46,7 @@ export function componentDefault(option: string): string {
     case "overlap": return "Normal (in the page flow)";
     case "overlapSize": return "Medium";
     case "overlapMobile": return "Keep on phones";
+    case "parallax": return "None";
     default: return "Default";
   }
 }

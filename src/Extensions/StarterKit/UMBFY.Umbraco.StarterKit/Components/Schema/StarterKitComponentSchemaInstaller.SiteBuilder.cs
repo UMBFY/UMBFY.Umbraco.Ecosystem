@@ -36,6 +36,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (StarterKitConstants.RelatedContentComponentId, ComponentSchemaAliases.RelatedContentSettingsKey),
         (StarterKitConstants.VideoEmbedComponentId, ComponentSchemaAliases.VideoEmbedSettingsKey),
         (StarterKitConstants.TabsComponentId, ComponentSchemaAliases.TabsSettingsKey),
+        (StarterKitConstants.TeamComponentId, ComponentSchemaAliases.TeamSettingsKey),
+        (StarterKitConstants.ProcessComponentId, ComponentSchemaAliases.ProcessSettingsKey),
     ];
 
     /// <summary>Settings elements that get Design &amp; Motion (SK-08.4.6): sections and marketing components.</summary>
@@ -534,6 +536,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.PricingContentKey, "Pricing", "Pricing plans side by side.", "icon-bill"),
         (ComponentSchemaAliases.ImageGalleryContentKey, "Gallery", "A grid of images.", "icon-pictures-alt"),
         (ComponentSchemaAliases.VideoEmbedContentKey, "Video", "A YouTube or Vimeo video.", "icon-video"),
+        (ComponentSchemaAliases.TeamContentKey, "Team", "People with photo, name and role.", "icon-users"),
+        (ComponentSchemaAliases.ProcessContentKey, "Process", "Numbered steps for how it works.", "icon-ordered-list"),
         (SiteBuilderAliases.SectionBlockKey, "Section", "A full-width band with its own background. Put any blocks inside it.", "icon-layout"),
         (SiteBuilderAliases.TwoColumnsBlockKey, "Two Columns", "Place blocks side by side. Stacks on phones.", "icon-columns-2"),
         (SiteBuilderAliases.ThreeColumnsBlockKey, "Three Columns", "Three equal columns. Stacks on phones.", "icon-columns-3"),
@@ -570,6 +574,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.PricingSettingsKey, "Pricing Settings"),
         (ComponentSchemaAliases.ImageGallerySettingsKey, "Gallery Settings"),
         (ComponentSchemaAliases.VideoEmbedSettingsKey, "Video Settings"),
+        (ComponentSchemaAliases.TeamSettingsKey, "Team Settings"),
+        (ComponentSchemaAliases.ProcessSettingsKey, "Process Settings"),
         (ComponentSchemaAliases.ButtonElementKey, "Button"),
         (ComponentSchemaAliases.FeatureItemKey, "Feature"),
         (ComponentSchemaAliases.CardItemKey, "Card"),
@@ -579,6 +585,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.LogoItemKey, "Logo"),
         (ComponentSchemaAliases.PricingPlanKey, "Pricing Plan"),
         (ComponentSchemaAliases.GalleryItemKey, "Gallery Image"),
+        (ComponentSchemaAliases.TeamMemberKey, "Team Member"),
+        (ComponentSchemaAliases.StepItemKey, "Step"),
         (ComponentSchemaAliases.SocialLinkKey, "Social Link"),
         (SiteBuilderAliases.FooterColumnItemKey, "Footer Link Column"),
         (SiteBuilderAliases.MenuItemElementKey, "Menu Item"),

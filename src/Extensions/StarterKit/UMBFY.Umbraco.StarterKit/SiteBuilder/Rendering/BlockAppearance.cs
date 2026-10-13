@@ -151,7 +151,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         // SK-08.4.6: styling and motion choices; an animated block asks the layout for the motion runtime.
         ComponentDesign design = ComponentDesign.Parse(PublishedValues.JsonText(settings, SiteBuilderAliases.ComponentDesign));
         classes.AddRange(design.CssClasses());
-        if (design.Animates && !hidden && _http?.HttpContext is { } http)
+        if (design.NeedsMotion && !hidden && _http?.HttpContext is { } http)
         {
             UmbfyMotion.Require(http);
         }
