@@ -233,11 +233,9 @@ body.umbfy-site {
 .umbfy-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--umbfy-space-2, .5rem);
   padding: .7em 1.4em; font: inherit; font-weight: var(--umbfy-type-button-weight, 600); line-height: 1.2;
-  text-decoration: none; border-width: 1px; border-style: solid; border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem)); cursor: pointer;
+  text-decoration: none; border: 1px solid transparent; border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem)); cursor: pointer;
   text-transform: var(--umbfy-button-text-transform, none);
 }
-/* Border colour without specificity: the theme's button styles (outline borders) are loaded earlier and must win. */
-:where(.umbfy-btn) { border-color: transparent; }
 .umbfy-btn--small { padding: .45em 1em; font-size: .875rem; }
 @media (max-width: 39.99rem) { .umbfy-btn--full-mobile { width: 100%; } }
 .umbfy-btn--large { padding: .9em 1.8em; font-size: 1.1rem; }
