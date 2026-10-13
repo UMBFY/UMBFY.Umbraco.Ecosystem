@@ -456,8 +456,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.OpeningHours, "Opening Hours", dts.TextArea, "company", "Company", 6, "One line per day or range, e.g. \"Mon–Fri 9:00–17:30\"."),
                     Prop(SiteBuilderAliases.SocialLinks, "Social Profiles", socialLinks, "company", "Company", 7, SocialLinksDescription),
                     Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", toggleOn, "site", "Website", 0, "Show the \"Home › Section › Page\" trail on sub pages."),
-                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 1, "Page shown when a visitor opens a link that does not exist (404)."),
-                    Prop(SiteBuilderAliases.ContactEmail, "Form Notification Email", dts.TextBox, "site", "Website", 2, ContactEmailDescription),
+                    Prop(SiteBuilderAliases.BreadcrumbPlacement, "Breadcrumb Placement", await _siteDataTypes.EnsureDropdownAsync(
+                        SiteBuilderAliases.BreadcrumbPlacementDataTypeKey, "UMBFY - Breadcrumb Placement", SchemaFolderCatalog.DtLayoutResponsiveKey,
+                        SiteBuilderAliases.BreadcrumbPlacementLabels, null, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
+                        "site", "Website", 1, "Where the trail appears: after the header, over the hero banner, after the banner, or before the footer."),
+                    Prop(SiteBuilderAliases.BreadcrumbStyle, "Breadcrumb Style", await _siteDataTypes.EnsureDropdownAsync(
+                        SiteBuilderAliases.BreadcrumbStyleDataTypeKey, "UMBFY - Breadcrumb Style", SchemaFolderCatalog.DtLayoutResponsiveKey,
+                        SiteBuilderAliases.BreadcrumbStyleLabels, null, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
+                        "site", "Website", 2, "Look of the trail: simple text, pill chips, or underlined links."),
+                    Prop(SiteBuilderAliases.CommonNotice, "Common Page Notice", dts.Description, "site", "Website", 3, "Optional short notice shown on every page (above the footer). Leave empty for none."),
+                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 4, "Page shown when a visitor opens a link that does not exist (404)."),
+                    Prop(SiteBuilderAliases.ContactEmail, "Form Notification Email", dts.TextBox, "site", "Website", 5, ContactEmailDescription),
                     SiteThemeDefinition(themePicker),
                     Prop(SiteBuilderAliases.Theme, BuiltInThemeName, dts.ThemeSelector, "design", "Design", 1, BuiltInThemeDescription),
                     // SK-08.10: headers and footers are designed on Header and Footer nodes (Navigation) only.
@@ -478,7 +487,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         IDataType pageLayout = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.PageLayoutDataTypeKey, "UMBFY - Page Layout", SchemaFolderCatalog.DtLayoutResponsiveKey,
-                SiteBuilder.Site.PageLayout.Labels, null, reconcile: true, created, skipped, cancellationToken)
+                SiteBuilder.Site.PageLayout.Labels, PropertyEditorCatalog.PageLayoutPicker, reconcile: true, created, skipped, cancellationToken)
             .ConfigureAwait(false);
         IContentType home = await EnsureElementAsync(
                 SiteBuilderAliases.HomeDocumentTypeKey, SiteBuilderAliases.HomeDocumentType, "Home (Website)",

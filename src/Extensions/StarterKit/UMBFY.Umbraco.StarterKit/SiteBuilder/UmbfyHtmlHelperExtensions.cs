@@ -233,17 +233,42 @@ public static class UmbfyHtmlHelperExtensions
     }
 
     /// <summary>Breadcrumb trail for sub pages (respects the site's "Show breadcrumbs" setting).</summary>
-    public static async Task<IHtmlContent> UmbfyBreadcrumbsAsync(this IHtmlHelper html)
+    /// <param name="html">The page's HTML helper.</param>
+    /// <param name="inBanner">When true, the trail sits over a hero banner (transparent header is OK).</param>
+    public static async Task<IHtmlContent> UmbfyBreadcrumbsAsync(this IHtmlHelper html, bool inBanner = false)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
-        // A transparent header overlays the opening Hero; a breadcrumb bar would sit underneath it.
-        if (site.Breadcrumbs.Items.Count == 0 || site.Header.Configuration.Transparent)
+        // A transparent header overlays the opening Hero; "After header" crumbs would sit underneath it.
+        // In-banner / after-banner / before-footer placements still render.
+        bool underTransparentHeader = site.Header.Configuration.Transparent
+            && !inBanner
+            && site.BreadcrumbChrome.Placement == BreadcrumbPlacement.AfterHeader;
+        if (site.Breadcrumbs.Items.Count == 0 || underTransparentHeader)
         {
             return HtmlString.Empty;
         }
 
         IFoundationMarkupRenderer markup = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IFoundationMarkupRenderer>();
-        return new HtmlString("<div class=\"umbfy-container umbfy-breadcrumbs-bar\">" + markup.RenderBreadcrumbs(site.Breadcrumbs) + "</div>");
+        string style = site.BreadcrumbChrome.StyleClass;
+        string extras = inBanner ? " umbfy-breadcrumbs-bar--in-banner" : string.Empty;
+        string nav = markup.RenderBreadcrumbs(site.Breadcrumbs);
+        // Inject style class onto the nav (RenderBreadcrumbs opens with class="umbfy-breadcrumbs").
+        nav = nav.Replace("class=\"umbfy-breadcrumbs\"", "class=\"umbfy-breadcrumbs " + style + "\"", StringComparison.Ordinal);
+        return new HtmlString("<div class=\"umbfy-container umbfy-breadcrumbs-bar" + extras + "\">" + nav + "</div>");
+    }
+
+    /// <summary>Optional site-wide notice from Site Settings › Website (SK-08.14).</summary>
+    public static async Task<IHtmlContent> UmbfyCommonNoticeAsync(this IHtmlHelper html)
+    {
+        UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        string? notice = site.CommonNotice;
+        if (string.IsNullOrWhiteSpace(notice))
+        {
+            return HtmlString.Empty;
+        }
+
+        string encoded = WebUtility.HtmlEncode(notice.Trim()).Replace("\n", "<br />", StringComparison.Ordinal);
+        return new HtmlString("<aside class=\"umbfy-common-notice\" role=\"note\"><div class=\"umbfy-container\">" + encoded + "</div></aside>");
     }
 
     /// <summary>

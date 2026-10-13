@@ -696,6 +696,7 @@ public static class ThemeRecipeBuilder
         }
 
         css.Append(ButtonStyleCatalog.Css(r.Buttons));
+        css.Append(TextStyleCatalog.Css(r.Text));
 
         if (r.Overrides is { Count: > 0 } overrides)
         {

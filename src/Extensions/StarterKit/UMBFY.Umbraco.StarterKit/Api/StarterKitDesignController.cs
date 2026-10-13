@@ -189,16 +189,53 @@ public sealed record DesignPalette(
                 s.Id, s.Name, s.BuiltIn, s.Background, s.Foreground, s.Muted, s.Link, s.Border, s.Hover,
                 s.Checks.Select(c => new DesignContrast(c.Pair, c.Ratio, c.Required, c.Passes, c.Blocking)).ToArray())).ToArray(),
             ButtonStyleCatalog.For(recipe),
-            DesignTextPreset.All.Select(p => p with
+            TextPresetsFor(recipe, tokens),
+            T("font.family.heading", "inherit"),
+            T("font.family.body", "inherit"));
+    }
+
+    private static IReadOnlyList<DesignTextPreset> TextPresetsFor(
+        ThemeRecipe recipe,
+        IReadOnlyDictionary<string, string> tokens)
+    {
+        string T(string id, string fallback) =>
+            tokens.TryGetValue(id, out string? v) && !string.IsNullOrWhiteSpace(v) ? v : fallback;
+
+        List<DesignTextPreset> list =
+        [
+            .. DesignTextPreset.All.Select(p => p with
             {
                 Size = T(p.RoleId + ".size", "1rem"),
                 Weight = T(p.RoleId + ".weight", "400"),
                 LineHeight = T(p.RoleId + ".line-height", "1.4"),
                 LetterSpacing = T(p.RoleId + ".letter-spacing", "normal"),
                 TextTransform = tokens.TryGetValue(p.RoleId + ".text-transform", out string? transform) ? transform : null,
-            }).ToArray(),
-            T("font.family.heading", "inherit"),
-            T("font.family.body", "inherit"));
+                BuiltIn = true,
+            }),
+        ];
+
+        foreach (RecipeTextStyle style in recipe.Text?.Styles ?? [])
+        {
+            string role = style.RoleId;
+            list.Add(new DesignTextPreset(
+                style.Id,
+                style.Name,
+                TextStyleCatalog.RoleIdFor(style.Id),
+                style.Group,
+                Size: T(role + ".size", "1rem"),
+                Weight: style.Weight ?? T(role + ".weight", "400"),
+                LineHeight: T(role + ".line-height", "1.4"),
+                LetterSpacing: T(role + ".letter-spacing", "normal"),
+                TextTransform: tokens.TryGetValue(role + ".text-transform", out string? transform) ? transform : null,
+                BuiltIn: false,
+                BaseRoleId: role,
+                SchemeId: style.Scheme,
+                GradientFrom: style.GradientFrom,
+                GradientTo: style.GradientTo,
+                GradientAngle: style.GradientAngle));
+        }
+
+        return list;
     }
 }
 
@@ -226,7 +263,13 @@ public sealed record DesignTextPreset(
     string? Weight = null,
     string? LineHeight = null,
     string? LetterSpacing = null,
-    string? TextTransform = null)
+    string? TextTransform = null,
+    bool BuiltIn = true,
+    string? BaseRoleId = null,
+    string? SchemeId = null,
+    string? GradientFrom = null,
+    string? GradientTo = null,
+    int? GradientAngle = null)
 {
     public static IReadOnlyList<DesignTextPreset> All { get; } =
     [

@@ -124,9 +124,11 @@ public sealed class PropertyEditorValueValidator
         if (value.Mode == StyleValueMode.Preset)
         {
             if (string.IsNullOrWhiteSpace(value.RoleId) ||
-                (!DesignTokenIds.All.Contains(value.RoleId) && !value.RoleId.StartsWith("type.", StringComparison.Ordinal)))
+                (!DesignTokenIds.All.Contains(value.RoleId)
+                 && !value.RoleId.StartsWith("type.", StringComparison.Ordinal)
+                 && !ThemeEngine.Designer.TextStyleCatalog.IsCustomRole(value.RoleId)))
             {
-                errors.Add("Typography role must reference an approved type.* token.");
+                errors.Add("Typography role must reference an approved type.* token or a theme text style.");
             }
         }
 

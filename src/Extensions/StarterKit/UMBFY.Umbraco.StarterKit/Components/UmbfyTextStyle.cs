@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 namespace UMBFY.Umbraco.StarterKit.Components;
 
@@ -24,9 +25,14 @@ public sealed record UmbfyTextStyle(string Tag, string? Classes = null, string? 
         "type.body-large", "type.body", "type.body-small", "type.caption", "type.label", "type.button",
     ];
 
-    /// <summary>Text colour tokens a typography value may pick.</summary>
+    /// <summary>
+    /// Scheme-relative text colours (SK-08.14). Absolute <c>color.text.*</c> tokens are still accepted for
+    /// existing content but the editor offers these instead.
+    /// </summary>
     public static readonly IReadOnlyList<string> ColorTokens =
     [
+        "scheme.fg", "scheme.muted", "scheme.link", "brand",
+        // Legacy absolute tokens (still render; no longer offered in the picker).
         "color.text.primary", "color.text.secondary", "color.text.muted", "color.text.inverse", "color.text.link",
         "color.primary", "color.secondary", "color.accent",
     ];
@@ -53,7 +59,11 @@ public sealed record UmbfyTextStyle(string Tag, string? Classes = null, string? 
         string tag = value.Element?.Trim().ToLowerInvariant() is { } element && allowedElements.Contains(element) ? element : defaultTag;
 
         List<string> classes = [];
-        if (Role(value.RoleId) is { } role)
+        if (TextStyleCatalog.CustomId(value.RoleId) is { } presetId && ColorSchemes.IsValidId(presetId))
+        {
+            classes.Add("umbfy-type-preset--" + presetId);
+        }
+        else if (Role(value.RoleId) is { } role)
         {
             classes.Add("umbfy-type-" + role);
         }
@@ -75,9 +85,7 @@ public sealed record UmbfyTextStyle(string Tag, string? Classes = null, string? 
         AddChoice(classes, "umbfy-text-", value.Alignment, Alignments);
         AddChoice(classes, "umbfy-tt-", value.TextTransform, Transforms);
 
-        string? style = value.ColorTokenId is { } color && ColorTokens.Contains(color.Trim())
-            ? "color:var(--umbfy-" + color.Trim().Replace('.', '-') + ")"
-            : null;
+        string? style = ColorStyle(value.ColorTokenId);
 
         return new UmbfyTextStyle(tag, classes.Count == 0 ? null : string.Join(' ', classes), style);
     }
@@ -85,6 +93,24 @@ public sealed record UmbfyTextStyle(string Tag, string? Classes = null, string? 
     /// <summary>The role part of a class (<c>type.h2</c> → <c>h2</c>), or null when not a theme role.</summary>
     internal static string? Role(string? roleId) =>
         roleId?.Trim() is { } id && Roles.Contains(id) ? id["type.".Length..] : null;
+
+    private static string? ColorStyle(string? colorTokenId)
+    {
+        string? color = colorTokenId?.Trim();
+        if (color is null || !ColorTokens.Contains(color))
+        {
+            return null;
+        }
+
+        return color switch
+        {
+            "scheme.fg" => "color:var(--umbfy-s-fg,var(--umbfy-color-text-primary))",
+            "scheme.muted" => "color:var(--umbfy-s-muted,var(--umbfy-color-text-muted))",
+            "scheme.link" => "color:var(--umbfy-s-link,var(--umbfy-color-text-link))",
+            "brand" => "color:var(--umbfy-color-primary)",
+            _ => "color:var(--umbfy-" + color.Replace('.', '-') + ")",
+        };
+    }
 
     private static void AddChoice(List<string> classes, string prefix, string? value, string[] allowed)
     {

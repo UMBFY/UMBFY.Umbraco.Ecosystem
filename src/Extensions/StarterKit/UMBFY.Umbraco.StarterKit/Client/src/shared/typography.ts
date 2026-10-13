@@ -3,30 +3,29 @@ import type { TypographyStyleValue } from "./contracts.js";
 
 /** Text presets as editors see them; each applies one theme typography role (kept in sync with the server). */
 export const TEXT_PRESETS: DesignTextPreset[] = [
-  { id: "display-xl", name: "Display XL", roleId: "type.display-xl", group: "Display" },
-  { id: "display-l", name: "Display L", roleId: "type.display-l", group: "Display" },
-  { id: "display-m", name: "Display M", roleId: "type.h1", group: "Display" },
-  { id: "heading-xl", name: "Heading XL", roleId: "type.h2", group: "Heading" },
-  { id: "heading-l", name: "Heading L", roleId: "type.h3", group: "Heading" },
-  { id: "heading-m", name: "Heading M", roleId: "type.h4", group: "Heading" },
-  { id: "heading-s", name: "Heading S", roleId: "type.h5", group: "Heading" },
-  { id: "body-l", name: "Body L", roleId: "type.body-large", group: "Body" },
-  { id: "body-m", name: "Body M", roleId: "type.body", group: "Body" },
-  { id: "body-s", name: "Body S", roleId: "type.body-small", group: "Body" },
-  { id: "caption", name: "Caption", roleId: "type.caption", group: "Small" },
-  { id: "eyebrow", name: "Eyebrow", roleId: "type.label", group: "Small" },
+  { id: "display-xl", name: "Display XL", roleId: "type.display-xl", group: "Display", builtIn: true },
+  { id: "display-l", name: "Display L", roleId: "type.display-l", group: "Display", builtIn: true },
+  { id: "display-m", name: "Display M", roleId: "type.h1", group: "Display", builtIn: true },
+  { id: "heading-xl", name: "Heading XL", roleId: "type.h2", group: "Heading", builtIn: true },
+  { id: "heading-l", name: "Heading L", roleId: "type.h3", group: "Heading", builtIn: true },
+  { id: "heading-m", name: "Heading M", roleId: "type.h4", group: "Heading", builtIn: true },
+  { id: "heading-s", name: "Heading S", roleId: "type.h5", group: "Heading", builtIn: true },
+  { id: "body-l", name: "Body L", roleId: "type.body-large", group: "Body", builtIn: true },
+  { id: "body-m", name: "Body M", roleId: "type.body", group: "Body", builtIn: true },
+  { id: "body-s", name: "Body S", roleId: "type.body-small", group: "Body", builtIn: true },
+  { id: "caption", name: "Caption", roleId: "type.caption", group: "Small", builtIn: true },
+  { id: "eyebrow", name: "Eyebrow", roleId: "type.label", group: "Small", builtIn: true },
 ];
 
-/** Text colours a typography value may pick (server: UmbfyTextStyle.ColorTokens). */
-export const TEXT_COLORS = [
-  { value: "color.text.primary", label: "Text" },
-  { value: "color.text.secondary", label: "Text (soft)" },
-  { value: "color.text.muted", label: "Muted" },
-  { value: "color.text.link", label: "Link colour" },
-  { value: "color.primary", label: "Brand" },
-  { value: "color.secondary", label: "Brand secondary" },
-  { value: "color.accent", label: "Accent" },
-  { value: "color.text.inverse", label: "Inverse (on dark)" },
+/**
+ * Scheme-relative text colours (SK-08.14). Absolute color.text.* tokens were unused in practice —
+ * these follow the section's colour scheme instead (uSkinned-style).
+ */
+export const TEXT_COLOR_ROLES = [
+  { value: "scheme.fg", label: "Default", hint: "Matches the background" },
+  { value: "scheme.muted", label: "Muted", hint: "Softer secondary text" },
+  { value: "scheme.link", label: "Link", hint: "Link colour of the scheme" },
+  { value: "brand", label: "Brand", hint: "Primary brand colour" },
 ] as const;
 
 const o = (values: string[], labels: string[]) => values.map((value, i) => ({ value, label: labels[i] }));
@@ -42,6 +41,13 @@ export const TYPE_OPTIONS = {
   lineHeightValue: (v?: string) => ({ tight: "1.15", normal: "1.45", relaxed: "1.75" })[v ?? ""] as string | undefined,
   letterSpacingValue: (v?: string) => ({ tight: "-0.02em", normal: "normal", wide: "0.06em" })[v ?? ""] as string | undefined,
 };
+
+/** Visual left / centre / right chips (justify stays under More options). */
+export const ALIGN_CHIPS = [
+  { value: "start", label: "Left", icon: "◀▮" },
+  { value: "center", label: "Centre", icon: "▮◆▮" },
+  { value: "end", label: "Right", icon: "▮▶" },
+] as const;
 
 const ALL_ELEMENTS = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "span", "div"];
 
@@ -65,6 +71,9 @@ export function typographySummary(value: TypographyStyleValue, presets: DesignTe
   parts.push(presetForRole(presets, value.roleId)?.name ?? "Theme size");
   const weight = TYPE_OPTIONS.weight.find((w) => w.value === value.weight)?.label;
   if (weight) parts.push(weight);
+  if (value.alignment === "center" || value.alignment === "end") {
+    parts.push(value.alignment === "center" ? "Centre" : "Right");
+  }
   if (value.responsive?.tablet || value.responsive?.mobile) parts.push("per device");
   return parts.join(" · ");
 }

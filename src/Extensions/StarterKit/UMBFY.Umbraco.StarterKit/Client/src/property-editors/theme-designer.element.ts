@@ -45,8 +45,10 @@ import {
   type Panel,
   type RecipeButtonStyle,
   type RecipeScheme,
+  type RecipeTextStyle,
   MAX_BUTTON_STYLES,
   MAX_CUSTOM_SCHEMES,
+  MAX_TEXT_STYLES,
   idFromName,
   type ResettableSection,
   type Spacing,
@@ -550,6 +552,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       </div>`)}
       ${this.#schemesGroup()}
       ${this.#buttonStylesGroup()}
+      ${this.#textStylesGroup()}
       ${this.#contrastList()}
     `;
   }
@@ -646,6 +649,88 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             setStyles([...styles, { id: idFromName(name, styles.map((s) => s.id)), name, base: "solid", scheme: "brand" }]);
           }}>+ Add a button style</button>`
         : html`<p class="td-help">Up to ${MAX_BUTTON_STYLES} button styles.</p>`}`);
+  }
+
+  // SK-08.14: named heading / paragraph styles (size role + optional scheme or gradient background).
+  #textStylesGroup(): TemplateResult {
+    const styles = this._recipe.text?.styles ?? [];
+    const schemes = this._preview?.schemes ?? [];
+    const roleOptions: Array<[string, string]> = [
+      ["type.display-xl", "Display XL"],
+      ["type.display-l", "Display L"],
+      ["type.h1", "Display M / H1 size"],
+      ["type.h2", "Heading XL / H2"],
+      ["type.h3", "Heading L / H3"],
+      ["type.h4", "Heading M / H4"],
+      ["type.h5", "Heading S / H5"],
+      ["type.body-large", "Body L"],
+      ["type.body", "Body M"],
+      ["type.body-small", "Body S"],
+      ["type.caption", "Caption"],
+      ["type.label", "Eyebrow"],
+    ];
+    const setStyles = (next: RecipeTextStyle[]) =>
+      this.#update((r) => ({ ...r, text: next.length ? { styles: next } : null }));
+    const patch = (index: number, change: Partial<RecipeTextStyle>) =>
+      setStyles(styles.map((s, i) => (i === index ? { ...s, ...change } : s)));
+    return this.#group("Text styles", html`
+      <p class="td-help">Create a few named heading and paragraph looks for this website (size, weight, optional
+        colour-scheme or gradient background). Editors pick them on every section instead of setting each value again.</p>
+      ${styles.map((style, index) => {
+        const scheme = schemes.find((s) => s.id === (style.gradientFrom || style.scheme));
+        const end = schemes.find((s) => s.id === style.gradientTo);
+        const bg = style.gradientFrom && style.gradientTo
+          ? `linear-gradient(${style.gradientAngle ?? 135}deg, ${scheme?.background ?? "#2563EB"}, ${end?.background ?? "#0F172A"})`
+          : scheme?.background ?? "transparent";
+        const fg = scheme?.foreground ?? "inherit";
+        return html`<div class="td-custom-row">
+          <input type="text" aria-label="Text style name" .value=${style.name} maxlength="40"
+            @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || style.name })} />
+          <label class="td-inline">Based on
+            <select @change=${(e: Event) => patch(index, { roleId: (e.target as HTMLSelectElement).value })}>
+              ${roleOptions.map(([v, l]) => html`<option value=${v} ?selected=${v === style.roleId}>${l}</option>`)}
+            </select></label>
+          <label class="td-inline">Group
+            <select @change=${(e: Event) => patch(index, { group: (e.target as HTMLSelectElement).value })}>
+              ${(["Display", "Heading", "Body", "Small"] as const).map((g) => html`<option value=${g} ?selected=${g === style.group}>${g}</option>`)}
+            </select></label>
+          <label class="td-inline">Weight
+            <select @change=${(e: Event) => patch(index, { weight: ((e.target as HTMLSelectElement).value || null) as RecipeTextStyle["weight"] })}>
+              <option value="" ?selected=${!style.weight}>Theme</option>
+              <option value="regular" ?selected=${style.weight === "regular"}>Regular</option>
+              <option value="medium" ?selected=${style.weight === "medium"}>Medium</option>
+              <option value="semibold" ?selected=${style.weight === "semibold"}>Semibold</option>
+              <option value="bold" ?selected=${style.weight === "bold"}>Bold</option>
+            </select></label>
+          <label class="td-inline">Background
+            <select @change=${(e: Event) => {
+              const value = (e.target as HTMLSelectElement).value;
+              if (!value) patch(index, { scheme: null, gradientFrom: null, gradientTo: null, gradientAngle: null });
+              else if (value.startsWith("grad:")) {
+                const [, from, to] = value.split(":");
+                patch(index, { scheme: null, gradientFrom: from, gradientTo: to, gradientAngle: style.gradientAngle ?? 135 });
+              } else patch(index, { scheme: value, gradientFrom: null, gradientTo: null, gradientAngle: null });
+            }}>
+              <option value="" ?selected=${!style.scheme && !style.gradientFrom}>None</option>
+              ${schemes.map((s) => html`<option value=${s.id} ?selected=${s.id === style.scheme && !style.gradientFrom}>${s.name}</option>`)}
+              ${schemes.length > 1
+                ? html`<optgroup label="Gradients">${schemes.flatMap((a, i) => schemes.filter((_, j) => j !== i).map((b) => {
+                    const id = `grad:${a.id}:${b.id}`;
+                    const selected = style.gradientFrom === a.id && style.gradientTo === b.id;
+                    return html`<option value=${id} ?selected=${selected}>${a.name} → ${b.name}</option>`;
+                  }))}</optgroup>`
+                : nothing}
+            </select></label>
+          <span class="td-btn-preview" style=${`background:${bg};color:${fg};font-weight:${style.weight === "bold" ? 700 : style.weight === "semibold" ? 600 : 400}`}>${style.name}</span>
+          <button type="button" class="td-link" @click=${() => setStyles(styles.filter((_, i) => i !== index))}>Remove</button>
+        </div>`;
+      })}
+      ${styles.length < MAX_TEXT_STYLES
+        ? html`<button type="button" class="td-pill" @click=${() => {
+            const name = `Style ${styles.length + 1}`;
+            setStyles([...styles, { id: idFromName(name, styles.map((s) => s.id)), name, roleId: "type.h2", group: "Heading" }]);
+          }}>+ Add a text style</button>`
+        : html`<p class="td-help">Up to ${MAX_TEXT_STYLES} text styles.</p>`}`);
   }
 
   #contrastList(): TemplateResult | typeof nothing {

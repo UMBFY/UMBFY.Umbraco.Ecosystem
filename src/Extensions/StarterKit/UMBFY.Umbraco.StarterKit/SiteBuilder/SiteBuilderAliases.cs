@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v23";
+    public const string SchemaVersion = "starter-kit-site-builder-v24";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -95,6 +95,12 @@ public static class SiteBuilderAliases
     public const string SocialLinks = "socialLinks";
     public const string Copyright = "copyright";
     public const string ShowBreadcrumbs = "showBreadcrumbs";
+    /// <summary>SK-08.14: <c>after-header</c>, <c>in-banner</c>, <c>after-banner</c> or <c>before-footer</c>.</summary>
+    public const string BreadcrumbPlacement = "breadcrumbPlacement";
+    /// <summary>SK-08.14: <c>simple</c>, <c>pills</c> or <c>underline</c>.</summary>
+    public const string BreadcrumbStyle = "breadcrumbStyle";
+    /// <summary>SK-08.14: short notice shown on every page (common page chrome).</summary>
+    public const string CommonNotice = "commonNotice";
     public const string NotFoundPage = "notFoundPage";
     public const string ContactEmail = "contactEmail";
 
@@ -318,8 +324,27 @@ public static class SiteBuilderAliases
 
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
+    public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");
+    public static readonly Guid BreadcrumbStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000031");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
+
+    /// <summary>Dropdown labels for <see cref="BreadcrumbPlacement"/> (stored values).</summary>
+    public static IReadOnlyList<string> BreadcrumbPlacementLabels { get; } =
+    [
+        "After header",
+        "In banner (over hero)",
+        "After banner",
+        "Before footer",
+    ];
+
+    /// <summary>Dropdown labels for <see cref="BreadcrumbStyle"/>.</summary>
+    public static IReadOnlyList<string> BreadcrumbStyleLabels { get; } =
+    [
+        "Simple",
+        "Pills",
+        "Underline",
+    ];
 
     /// <summary>
     /// Properties that belong to a site's configuration. They live on Site Settings / Global Defaults
@@ -327,7 +352,7 @@ public static class SiteBuilderAliases
     /// </summary>
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
-        SiteName, Logo, LogoAlt, LogoInverse, SiteTheme, Theme, ShowBreadcrumbs, NotFoundPage, ContactEmail,
+        SiteName, Logo, LogoAlt, LogoInverse, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, CommonNotice, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         WebsiteHeader, HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayoutPreview, Header.HeaderBuilderAliases.HeaderLayout,

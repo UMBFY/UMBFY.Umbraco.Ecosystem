@@ -10,7 +10,19 @@ describe("site builder editors", () => {
     const schemas = siteBuilderManifests.map(
       (m) => (m as { meta?: { propertyEditorSchemaAlias?: string } }).meta?.propertyEditorSchemaAlias,
     );
-    expect(schemas).toEqual(["Umbraco.DropDown.Flexible", "Umbraco.Plain.String", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.Json", "Umbraco.Plain.String"]);
+    expect(schemas).toEqual([
+      "Umbraco.DropDown.Flexible",
+      "Umbraco.Plain.String",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.DropDown.Flexible",
+      "Umbraco.Plain.String",
+    ]);
   });
 
   it("describes known variants and humanises unknown ones", () => {

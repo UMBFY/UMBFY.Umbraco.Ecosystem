@@ -492,8 +492,19 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
         if (!string.IsNullOrWhiteSpace(model.Content.Description))
         {
-            UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
-            sb.Append(lead.Open("umbfy-hero__description")).Append(E(model.Content.Description)).Append(lead.Close());
+            // Description is already sanitised HTML (or HTML-encoded plain text from legacy content).
+            // Wrap in a div when the markup already has block tags so we never nest <p> inside <p>.
+            bool rich = model.Content.Description.Contains('<', StringComparison.Ordinal);
+            if (rich)
+            {
+                sb.Append("<div class=\"umbfy-hero__description umbfy-richtext\">")
+                    .Append(model.Content.Description).Append("</div>");
+            }
+            else
+            {
+                UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
+                sb.Append(lead.Open("umbfy-hero__description")).Append(model.Content.Description).Append(lead.Close());
+            }
         }
 
         if (model.Content.HasButtons)

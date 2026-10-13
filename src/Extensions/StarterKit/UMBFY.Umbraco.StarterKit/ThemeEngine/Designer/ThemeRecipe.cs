@@ -31,6 +31,9 @@ public sealed class ThemeRecipe
     /// <summary>SK-08.12: the theme's own button styles (null: only the built-in styles).</summary>
     public RecipeButtons? Buttons { get; init; }
 
+    /// <summary>SK-08.14: the theme's own heading and paragraph styles (null: only the built-in type roles).</summary>
+    public RecipeTextStyles? Text { get; init; }
+
     public RecipeFonts Fonts { get; init; } = new();
 
     public RecipeType Type { get; init; } = new();
@@ -93,6 +96,7 @@ public sealed class ThemeRecipe
         Colors = (Colors ?? new RecipeColors()).Normalize(),
         Palette = Palette?.Normalize() is { IsEmpty: false } palette ? palette : null,
         Buttons = Buttons?.Normalize() is { IsEmpty: false } buttons ? buttons : null,
+        Text = Text?.Normalize() is { IsEmpty: false } text ? text : null,
         Fonts = (Fonts ?? new RecipeFonts()).Normalize(),
         Type = (Type ?? new RecipeType()).Normalize(),
         Shape = (Shape ?? new RecipeShape()).Normalize(),

@@ -9,8 +9,9 @@ import { consumeDesignPalette } from "../shared/design-palette.js";
 import type { DesignPalette, DesignTextPreset } from "../api/design.api.js";
 import {
   TEXT_PRESETS,
-  TEXT_COLORS,
+  TEXT_COLOR_ROLES,
   TYPE_OPTIONS,
+  ALIGN_CHIPS,
   elementsFromConfig,
   presetForRole,
   typographySummary,
@@ -19,8 +20,9 @@ import {
 const DEFAULT: TypographyStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "inherit" };
 
 /**
- * UMBFY Typography Picker (SK-08.12): the HTML element (meaning) and the look (a theme text preset plus optional
- * weight, line height, tracking, family, colour, alignment and per-device presets) are chosen separately.
+ * UMBFY Typography Picker (SK-08.12 / SK-08.14): the HTML element (meaning) and the look (a theme text preset
+ * plus optional weight, line height, tracking, family, scheme-relative colour, visual alignment and per-device
+ * presets) are chosen separately.
  * Data type configuration: `elements` (allowed elements, e.g. "h2,h3,h4,p"), `defaultElement`, `allowH1`.
  */
 @customElement("umbfy-sk-typography-picker")
@@ -58,7 +60,6 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
   #commit(patch: Partial<TypographyStyleValue>): void {
     if (this.readonly) return;
     const next: TypographyStyleValue = { ...this._value, ...patch, mode: "preset" };
-    // Drop empty choices so the stored value stays minimal and deterministic.
     for (const key of Object.keys(next) as (keyof TypographyStyleValue)[]) {
       if (next[key] === "" || next[key] === undefined) delete next[key];
     }
@@ -87,13 +88,82 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
     return this._palette?.textPresets?.length ? this._palette.textPresets : TEXT_PRESETS;
   }
 
+  #alignment(): unknown {
+    const current = this._value.alignment ?? "";
+    return html`<div class="sk-field">
+      <span class="sk-label" id="sk-type-align-label">Alignment</span>
+      <div class="sk-align" role="radiogroup" aria-labelledby="sk-type-align-label">
+        <button
+          type="button"
+          class="sk-align-btn"
+          role="radio"
+          aria-checked=${!current || current === "start" ? "true" : "false"}
+          ?disabled=${this.readonly}
+          title="Left"
+          @click=${() => this.#commit({ alignment: "start" })}
+        >
+          <span class="sk-align-icon sk-align-icon--start" aria-hidden="true"></span>
+          <span>Left</span>
+        </button>
+        ${ALIGN_CHIPS.filter((c) => c.value !== "start").map(
+          (chip) => html`<button
+            type="button"
+            class="sk-align-btn"
+            role="radio"
+            aria-checked=${current === chip.value ? "true" : "false"}
+            ?disabled=${this.readonly}
+            title=${chip.label}
+            @click=${() => this.#commit({ alignment: chip.value })}
+          >
+            <span class="sk-align-icon sk-align-icon--${chip.value}" aria-hidden="true"></span>
+            <span>${chip.label}</span>
+          </button>`,
+        )}
+      </div>
+    </div>`;
+  }
+
+  #colour(): unknown {
+    const current = this._value.colorTokenId ?? "";
+    const legacy = current.startsWith("color.") ? current : "";
+    return html`<div class="sk-field">
+      <span class="sk-label" id="sk-type-color-label">Text colour</span>
+      <div class="sk-chips" role="radiogroup" aria-labelledby="sk-type-color-label">
+        <button
+          type="button"
+          class="sk-btn"
+          role="radio"
+          aria-pressed=${!current ? "true" : "false"}
+          ?disabled=${this.readonly}
+          @click=${() => this.#commit({ colorTokenId: "" })}
+        >Follows background</button>
+        ${TEXT_COLOR_ROLES.map(
+          (role) => html`<button
+            type="button"
+            class="sk-btn"
+            role="radio"
+            aria-pressed=${current === role.value ? "true" : "false"}
+            title=${role.hint}
+            ?disabled=${this.readonly}
+            @click=${() => this.#commit({ colorTokenId: role.value })}
+          >${role.label}</button>`,
+        )}
+      </div>
+      ${legacy
+        ? html`<p class="sk-help">This text still uses a legacy colour token (${legacy}). Pick one of the options above to replace it.</p>`
+        : nothing}
+    </div>`;
+  }
+
   override render() {
     const v = this._value;
     const inherited = v.mode === "inherit";
     const presets = this.#presets();
     const preset = presetForRole(presets, v.roleId);
     const element = v.element || this._defaultElement;
-    const groups = [...new Set(presets.map((p) => p.group))];
+    const themeStyles = presets.filter((p) => p.builtIn === false);
+    const builtIns = presets.filter((p) => p.builtIn !== false);
+    const groups = [...new Set(builtIns.map((p) => p.group))];
     const showH1Warning = element === "h1" && !this._allowH1;
 
     return html`
@@ -115,13 +185,19 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
               )
             : nothing}
           <div class="sk-field">
-            <label for="sk-type-preset">Look (text preset)</label>
+            <label for="sk-type-preset">Look (text style)</label>
             <select id="sk-type-preset" class="sk-select" ?disabled=${this.readonly} .value=${v.roleId ?? ""} @change=${(e: Event) => this.#commit({ roleId: (e.target as HTMLSelectElement).value })}>
               <option value="">Theme default</option>
-              ${groups.map((g) => html`<optgroup label=${g}>${presets.filter((p) => p.group === g).map((p) => html`<option value=${p.roleId} ?selected=${p.roleId === v.roleId}>${p.name}</option>`)}</optgroup>`)}
+              ${themeStyles.length
+                ? html`<optgroup label="Theme styles">${themeStyles.map((p) => html`<option value=${p.roleId} ?selected=${p.roleId === v.roleId}>${p.name}</option>`)}</optgroup>`
+                : nothing}
+              ${groups.map((g) => html`<optgroup label=${g}>${builtIns.filter((p) => p.group === g).map((p) => html`<option value=${p.roleId} ?selected=${p.roleId === v.roleId}>${p.name}</option>`)}</optgroup>`)}
             </select>
           </div>
         </div>
+
+        ${this.#alignment()}
+        ${this.#colour()}
 
         ${showH1Warning
           ? html`<p class="sk-warning" role="status">Use one H1 per page, normally the page's main (hero) heading. Pick H2 here and use the look to make it large.</p>`
@@ -135,8 +211,7 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
             ${this.#select("Letter spacing", "sk-type-ls", v.letterSpacing, TYPE_OPTIONS.letterSpacing, (value) => this.#commit({ letterSpacing: value }))}
             ${this.#select("Font", "sk-type-family", v.family, TYPE_OPTIONS.family, (value) => this.#commit({ family: value }))}
             ${this.#select("Capitals", "sk-type-transform", v.textTransform, TYPE_OPTIONS.transform, (value) => this.#commit({ textTransform: value }))}
-            ${this.#select("Alignment", "sk-type-align", v.alignment, TYPE_OPTIONS.alignment, (value) => this.#commit({ alignment: value }))}
-            ${this.#select("Colour", "sk-type-color", v.colorTokenId, TEXT_COLORS, (value) => this.#commit({ colorTokenId: value }), "Follows the background")}
+            ${this.#select("Justify", "sk-type-justify", v.alignment === "justify" ? "justify" : "", [{ value: "justify", label: "Justify" }], (value) => this.#commit({ alignment: value || "start" }), "Off")}
           </div>
           <div class="sk-row">
             ${this.#select("Tablet look", "sk-type-tablet", v.responsive?.tablet, presets.map((p) => ({ value: p.roleId, label: p.name })), (value) => this.#commit({ responsive: { ...v.responsive, tablet: value || undefined } }), "Same as desktop")}

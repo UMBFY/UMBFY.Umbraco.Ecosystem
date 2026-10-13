@@ -102,15 +102,25 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
         UmbfyImage? image = _services.Media.Image(c, "media", mediaAlt);
         string? mediaUrl = image?.Url ?? BlockAppearanceMapper.SafeUrl(PublishedValues.Text(c, "mediaUrl"));
 
+        HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1");
+        int headingLevel = heading.Level > 0 ? heading.Level : HeadingLevel(PublishedValues.Text(c, "headingLevel"), 1);
+        string? descriptionHtml = RichText.Sanitize(PublishedValues.Html(c, "description"));
+        if (string.IsNullOrEmpty(descriptionHtml))
+        {
+            // Legacy plain TextArea description.
+            string? plain = PublishedValues.Text(c, "description");
+            descriptionHtml = string.IsNullOrWhiteSpace(plain) ? null : System.Net.WebUtility.HtmlEncode(plain);
+        }
+
         HeroContent content = new(
-            Heading: PublishedValues.Text(c, "heading") ?? string.Empty,
+            Heading: heading.Text,
             Eyebrow: PublishedValues.Text(c, "eyebrow"),
-            Description: PublishedValues.Text(c, "description"),
+            Description: descriptionHtml,
             SupportingText: PublishedValues.Text(c, "supportingText"),
             MediaUrl: mediaUrl,
             MediaAlt: image?.Alt ?? mediaAlt,
             Buttons: _services.ButtonGroup(c, appearance: ButtonGroupAppearance.HeroDefaults),
-            HeadingLevel: HeadingLevel(PublishedValues.Text(c, "headingLevel"), 1));
+            HeadingLevel: headingLevel);
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
         bool centered = variant.Id.StartsWith("centered", StringComparison.Ordinal) || variant.Id == "background";
@@ -123,6 +133,7 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             PrioritizeImage: true);
 
         ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: component.DefaultAppearance);
+        string defaultHeadingTag = heading.Element is "p" ? "p" : "h" + Math.Clamp(content.HeadingLevel, 1, 6);
         HeroRenderModel model = new(
             content,
             settings,
@@ -133,7 +144,7 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             StylesheetUrl: null,
             InlineStyle: look.InlineStyle,
             AnchorId: look.AnchorId,
-            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h" + Math.Clamp(content.HeadingLevel, 1, 6), UmbfyTextStyle.HeadingElements),
+            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, defaultHeadingTag, UmbfyTextStyle.HeadingElements),
             LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
 
         return new UmbfyBlockView(component, component.ViewFolder, variant.Id, model, () => _markup.RenderHero(model));
