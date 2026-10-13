@@ -248,7 +248,7 @@ public sealed class DesignEditorTests
     // ------------------------------------------------------------------ stylesheet
 
     [Fact]
-    public void Stylesheet_StylesEveryRole_EveryBuiltInScheme_AndTheButtonBorderFix()
+    public void Stylesheet_StylesEveryRole_EveryBuiltInScheme_AndKeepsTheButtonCascade()
     {
         string css = File.ReadAllText(Path.Combine(RepoRoot(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
         foreach (string role in UmbfyTextStyle.Roles.Select(r => r["type.".Length..]))
@@ -263,8 +263,12 @@ public sealed class DesignEditorTests
             Assert.Contains($".umbfy-scheme--{id} {{ --umbfy-s-bg: var(--umbfy-scheme-{id}-bg);", css);
         }
 
-        Assert.DoesNotContain("border: 1px solid transparent; border-radius: var(--umbfy-button-radius", css);
-        Assert.Contains(":where(.umbfy-btn) { border-color: transparent; }", css);
+        // 0.33 cascade kept: the site rule hides the theme's outline border (pixel-identical upgrade); theme-defined
+        // styles use .umbfy-btn.umbfy-btn--{id} and still win.
+        Assert.Contains("border: 1px solid transparent; border-radius: var(--umbfy-button-radius", css);
+        Assert.DoesNotContain(":where(.umbfy-btn)", css);
+        // Card Settings' Design & Motion applies to the card itself.
+        Assert.Contains(".umbfy-card:is([class*=\"umbfy-cd--border-\"], .umbfy-cd--preset-outlined)", css);
     }
 
     [Fact]
