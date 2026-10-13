@@ -668,6 +668,16 @@ public sealed class StarterSitesTests
         Assert.Equal(expected, ResponsiveImages.SrcSet(url) is not null);
 
     [Fact]
+    public void ResponsiveImages_UseTheSiteImageUrlGenerator_SoHmacSignedUrlsWork()
+    {
+        // Sites with Umbraco:CMS:Imaging:HMACSecretKey reject unsigned resize URLs (400): the generator signs them.
+        Assert.Equal("/media/a/b.jpg?width=480&hmac=abc",
+            ResponsiveImages.WidthUrl("/media/a/b.jpg", 480, (url, width) => url + "?width=" + width + "&hmac=abc"));
+        Assert.Equal("/media/a/b.jpg?width=480", ResponsiveImages.WidthUrl("/media/a/b.jpg", 480, null));
+        Assert.Equal("/media/a/b.jpg?width=480", ResponsiveImages.WidthUrl("/media/a/b.jpg", 480, (_, _) => null));
+    }
+
+    [Fact]
     public void ResponsiveImages_RespectTheOriginalWidth()
     {
         Assert.Equal("/media/a.jpg?width=480 480w, /media/a.jpg?width=768 768w", ResponsiveImages.SrcSet("/media/a.jpg", 800));

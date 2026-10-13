@@ -234,5 +234,6 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddHostedService<StarterKitBootstrapHostedService>();
         builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, StarterKitSchemaStartupHandler>();
         builder.AddNotificationHandler<UmbracoApplicationStartingNotification, StarterKitSchemaStartupHandler>();
+        builder.AddNotificationHandler<UmbracoApplicationStartingNotification, ResponsiveImagesStartupHandler>();
     }
 }
