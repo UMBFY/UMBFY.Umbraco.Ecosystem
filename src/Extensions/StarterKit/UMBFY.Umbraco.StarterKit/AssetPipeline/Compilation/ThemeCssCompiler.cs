@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 namespace UMBFY.Umbraco.StarterKit.AssetPipeline.Compilation;
 
@@ -12,7 +13,7 @@ namespace UMBFY.Umbraco.StarterKit.AssetPipeline.Compilation;
 /// </summary>
 public sealed class ThemeCssCompiler : IThemeCssCompiler
 {
-    public const string CompilerVersion = "1";
+    public const string CompilerVersion = "2";
 
     private static readonly Regex SafeThemeScope = new(
         "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$",
@@ -43,9 +44,17 @@ public sealed class ThemeCssCompiler : IThemeCssCompiler
         string baseCss = _cssGenerator.GenerateFromDesignTokens(tokens);
         diagnostics.Add("tokens-generated");
 
-        string scopedCss = ApplyThemeScope(baseCss, options.ThemeScopeAttributeValue ?? effective.ThemeId, diagnostics);
+        string scope = options.ThemeScopeAttributeValue ?? effective.ThemeId;
+        string scopedCss = ApplyThemeScope(baseCss, scope, diagnostics);
         StringBuilder builder = new(scopedCss);
         builder.AppendLine();
+
+        // SK-08.12: the built-in colour schemes of this theme (values only; the classes are in the site stylesheet).
+        if (options.IncludeColorSchemes)
+        {
+            int schemes = AppendColorSchemes(builder, tokens, EncodeThemeScope(scope));
+            diagnostics.Add($"color-schemes:{schemes}");
+        }
 
         if (options.IncludeButtonPresets)
         {
@@ -104,6 +113,29 @@ public sealed class ThemeCssCompiler : IThemeCssCompiler
                 scopedRoot + ":not([data-umbfy-color-scheme=\"light\"])",
                 StringComparison.Ordinal)
             .Replace(":root", scopedRoot, StringComparison.Ordinal);
+    }
+
+    private static int AppendColorSchemes(StringBuilder builder, DesignTokens tokens, string scope)
+    {
+        IReadOnlyDictionary<string, string> light = TokenReferenceResolver.Resolve(tokens.ToFlatTokenMap(), out _);
+        IReadOnlyList<ResolvedColorScheme> lightSchemes = ColorSchemes.Resolve(light);
+        string root = $"[data-umbfy-theme=\"{scope}\"]";
+        builder.AppendLine("/* UMBFY colour schemes */");
+        builder.Append(root).Append('{').Append(ColorSchemes.Declarations(lightSchemes)).AppendLine("}");
+
+        if (tokens.ToFlatDarkTokenMap() is { } darkTokens)
+        {
+            IReadOnlyDictionary<string, string> dark = TokenReferenceResolver.Resolve(darkTokens, out _);
+            string darkDeclarations = ColorSchemes.Declarations(ColorSchemes.Resolve(dark));
+            if (darkDeclarations != ColorSchemes.Declarations(lightSchemes))
+            {
+                builder.Append(root).Append("[data-umbfy-color-scheme=\"dark\"]{").Append(darkDeclarations).AppendLine("}");
+                builder.Append("@media (prefers-color-scheme: dark){").Append(root).Append(":not([data-umbfy-color-scheme=\"light\"]){")
+                    .Append(darkDeclarations).AppendLine("}}");
+            }
+        }
+
+        return lightSchemes.Count;
     }
 
     private static void AppendButtonPresetCss(

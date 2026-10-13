@@ -283,7 +283,9 @@ public sealed class DesignTokenFoundationTests
     private static string Hash(ThemeRecipe r)
     {
         ThemeBuildResult b = ThemeRecipeBuilder.Build(r, "umbfy.design.golden", "Golden");
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Compiler.Compile(b.Effective).MinifiedCss + "\n" + b.ExtraCss)));
+        // SK-08.12 colour schemes are an additive block; without it every byte must match 0.16.0.
+        string css = Compiler.Compile(b.Effective, new AssetPipeline.ThemeCssCompileOptions(IncludeColorSchemes: false)).MinifiedCss;
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(css + "\n" + b.ExtraCss)));
     }
 
     private static string SiteStylesheet()

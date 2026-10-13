@@ -66,17 +66,18 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
             : "<div class=\"umbfy-text-section__inner umbfy-container\">");
         if (!string.IsNullOrWhiteSpace(model.Content.Heading))
         {
-            int level = Math.Clamp(model.HeadingLevel, 1, 6);
-            sb.Append("<h").Append(level).Append(" class=\"umbfy-text-section__heading\">")
+            UmbfyTextStyle heading = model.HeadingStyle ?? new UmbfyTextStyle("h" + Math.Clamp(model.HeadingLevel, 1, 6));
+            sb.Append(heading.Open("umbfy-text-section__heading"))
                 .Append(WebUtility.HtmlEncode(model.Content.Heading))
-                .Append("</h").Append(level).Append('>');
+                .Append(heading.Close());
         }
 
         if (model.Content.HasIntroduction)
         {
-            sb.Append("<p class=\"umbfy-text-section__intro\">")
+            UmbfyTextStyle intro = model.LeadStyle ?? new UmbfyTextStyle("p");
+            sb.Append(intro.Open("umbfy-text-section__intro"))
                 .Append(WebUtility.HtmlEncode(model.Content.Introduction))
-                .Append("</p>");
+                .Append(intro.Close());
         }
 
         sb.Append("<div class=\"umbfy-text-section__body\">")

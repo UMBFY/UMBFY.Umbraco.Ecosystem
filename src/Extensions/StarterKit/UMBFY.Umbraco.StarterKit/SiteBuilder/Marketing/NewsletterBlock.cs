@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.Components;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
@@ -130,7 +131,8 @@ public sealed record NewsletterRenderModel(
     string? Result,
     bool IsPreview,
     string? PreviewProblem,
-    Guid? SourceKey = null);
+    Guid? SourceKey = null,
+    UmbfyTextStyle? HeadingStyle = null);
 
 /// <summary>
 /// Maps <c>umbfyNewsletterSignup</c>. Unlike the contact form it carries no antiforgery token, so pages
@@ -219,7 +221,8 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
             context.InstanceId,
             string.IsNullOrEmpty(result) ? null : result,
             context.Render.IsPreview,
-            problem);
+            problem,
+            HeadingStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements));
 
         if (context.Render.Footer is not null)
         {

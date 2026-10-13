@@ -22,10 +22,49 @@ export interface RecipeFont {
   files?: RecipeFontFile[] | null;
 }
 
+/** SK-08.12: a custom colour scheme (background + optional text colour; the rest is derived). */
+export interface RecipeScheme {
+  id: string;
+  name: string;
+  background: string;
+  foreground?: string | null;
+}
+
+/** SK-08.12: a button style defined by the theme. */
+export interface RecipeButtonStyle {
+  id: string;
+  name: string;
+  base: "solid" | "outline" | "ghost" | "link";
+  scheme: string;
+  shape?: "square" | "rounded" | "pill" | null;
+  size?: "compact" | "normal" | "roomy" | null;
+  case?: "normal" | "uppercase" | null;
+  weight?: "regular" | "semibold" | "bold" | null;
+}
+
+export const MAX_CUSTOM_SCHEMES = 8;
+export const MAX_BUTTON_STYLES = 6;
+const BUILT_IN_SCHEMES = ["page", "surface", "soft", "muted", "light", "brand", "brand-secondary", "accent", "dark", "success", "warning", "error"];
+const BUILT_IN_BUTTONS = ["primary", "secondary", "outline", "ghost", "text", "destructive"];
+
+/** A safe, unique id from a name (lowercase, hyphens), never a built-in id. */
+export function idFromName(name: string, taken: string[], builtIns: string[] = [...BUILT_IN_SCHEMES, ...BUILT_IN_BUTTONS]): string {
+  let base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28);
+  if (!/^[a-z]/.test(base)) base = "c-" + base;
+  if (base.length < 2) base = "custom";
+  let id = base;
+  for (let i = 2; taken.includes(id) || builtIns.includes(id); i++) id = `${base}-${i}`;
+  return id;
+}
+
 export interface ThemeRecipe {
   schemaVersion?: number;
   basedOn?: string | null;
   colors: RecipeColors;
+  /** SK-08.12: custom colour schemes. */
+  palette?: { schemes?: RecipeScheme[] | null } | null;
+  /** SK-08.12: the theme's own button styles. */
+  buttons?: { styles?: RecipeButtonStyle[] | null } | null;
   fonts: { heading: RecipeFont; body: RecipeFont; hosting: "google" | "self" };
   type: {
     baseSize: number;

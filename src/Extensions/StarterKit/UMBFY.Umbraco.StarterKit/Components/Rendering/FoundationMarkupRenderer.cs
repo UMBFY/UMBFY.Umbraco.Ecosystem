@@ -480,12 +480,20 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
         if (!string.IsNullOrWhiteSpace(model.Content.Heading))
         {
-            sb.Append("<h").Append(level).Append(" class=\"umbfy-hero__heading\">")
-                .Append(E(model.Content.Heading)).Append("</h").Append(level).Append('>');
+            if (model.HeadingStyle is { } headingStyle)
+            {
+                sb.Append(headingStyle.Open("umbfy-hero__heading")).Append(E(model.Content.Heading)).Append(headingStyle.Close());
+            }
+            else
+            {
+                sb.Append("<h").Append(level).Append(" class=\"umbfy-hero__heading\">")
+                    .Append(E(model.Content.Heading)).Append("</h").Append(level).Append('>');
+            }
         }
         if (!string.IsNullOrWhiteSpace(model.Content.Description))
         {
-            sb.Append("<p class=\"umbfy-hero__description\">").Append(E(model.Content.Description)).Append("</p>");
+            UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
+            sb.Append(lead.Open("umbfy-hero__description")).Append(E(model.Content.Description)).Append(lead.Close());
         }
 
         if (model.Content.HasButtons)

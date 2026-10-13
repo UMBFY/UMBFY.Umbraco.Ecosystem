@@ -43,6 +43,11 @@ import {
   type DesignerSection,
   type Motion,
   type Panel,
+  type RecipeButtonStyle,
+  type RecipeScheme,
+  MAX_BUTTON_STYLES,
+  MAX_CUSTOM_SCHEMES,
+  idFromName,
   type ResettableSection,
   type Spacing,
   type ThemeRecipe,
@@ -543,8 +548,104 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           <button type="button" aria-pressed=${this._recipe.darkMode === "auto"} @click=${() => this.#update((r) => ({ ...r, darkMode: "auto" }))}>Follow visitor's device</button>
         </div>
       </div>`)}
+      ${this.#schemesGroup()}
+      ${this.#buttonStylesGroup()}
       ${this.#contrastList()}
     `;
+  }
+
+  // SK-08.12: colour schemes (background + derived text colours) components pick instead of raw colours.
+  #schemesGroup(): TemplateResult {
+    const resolved = this._preview?.schemes ?? [];
+    const custom = this._recipe.palette?.schemes ?? [];
+    const setSchemes = (schemes: RecipeScheme[]) =>
+      this.#update((r) => ({ ...r, palette: schemes.length ? { schemes } : null }));
+    const patch = (index: number, change: Partial<RecipeScheme>) =>
+      setSchemes(custom.map((s, i) => (i === index ? { ...s, ...change } : s)));
+    return this.#group("Colour schemes", html`
+      <p class="td-help">Blocks and cards pick a scheme instead of a colour: its text, link and border colours come with it,
+        always readable. Built-in schemes follow your brand colours; add your own below.</p>
+      <div class="td-schemes" role="list">
+        ${resolved.map((scheme) => {
+          const failing = scheme.checks.filter((c) => !c.passes && c.pair !== "border");
+          return html`<div class="td-scheme" role="listitem" style="background:${scheme.background};color:${scheme.foreground};border-color:${scheme.border}">
+            <strong>${scheme.name}</strong>
+            <span style="color:${scheme.muted}">Muted text</span>
+            <span style="color:${scheme.link};text-decoration:underline">Link</span>
+            <span class="td-scheme-badge">${failing.length ? `⚠ ${failing.map((c) => c.pair).join(", ")}` : `AA ${scheme.checks[0]?.ratio.toFixed(1)}:1`}</span>
+          </div>`;
+        })}
+      </div>
+      ${custom.map(
+        (scheme, index) => html`<div class="td-custom-row">
+          <input type="text" aria-label="Scheme name" .value=${scheme.name} maxlength="40"
+            @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || scheme.name })} />
+          <label class="td-inline">Background
+            <input type="color" .value=${normalizeHex(scheme.background) ?? "#888888"}
+              @change=${(e: Event) => patch(index, { background: (e.target as HTMLInputElement).value.toUpperCase() })} /></label>
+          <label class="td-inline">Text
+            <input type="color" .value=${normalizeHex(scheme.foreground) ?? "#FFFFFF"}
+              @change=${(e: Event) => patch(index, { foreground: (e.target as HTMLInputElement).value.toUpperCase() })} /></label>
+          ${scheme.foreground ? html`<button type="button" class="td-link" @click=${() => patch(index, { foreground: null })}>Auto text</button>` : nothing}
+          <button type="button" class="td-link" @click=${() => setSchemes(custom.filter((_, i) => i !== index))}>Remove</button>
+        </div>`,
+      )}
+      ${custom.length < MAX_CUSTOM_SCHEMES
+        ? html`<button type="button" class="td-pill" @click=${() => {
+            const name = `Scheme ${custom.length + 1}`;
+            setSchemes([...custom, { id: idFromName(name, custom.map((s) => s.id)), name, background: this._recipe.colors.primary }]);
+          }}>+ Add a colour scheme</button>`
+        : html`<p class="td-help">Up to ${MAX_CUSTOM_SCHEMES} custom schemes.</p>`}`);
+  }
+
+  // SK-08.12: button styles of this theme, on top of Primary, Secondary, Outline, Ghost, Text link and Destructive.
+  #buttonStylesGroup(): TemplateResult {
+    const styles = this._recipe.buttons?.styles ?? [];
+    const schemes = this._preview?.schemes ?? [];
+    const setStyles = (next: RecipeButtonStyle[]) =>
+      this.#update((r) => ({ ...r, buttons: next.length ? { styles: next } : null }));
+    const patch = (index: number, change: Partial<RecipeButtonStyle>) =>
+      setStyles(styles.map((s, i) => (i === index ? { ...s, ...change } : s)));
+    const opt = <T extends string>(value: T | null | undefined, values: Array<[T | "", string]>, set: (v: T | null) => void, label: string) =>
+      html`<label class="td-inline">${label}
+        <select @change=${(e: Event) => set(((e.target as HTMLSelectElement).value || null) as T | null)}>
+          ${values.map(([v, l]) => html`<option value=${v} ?selected=${(value ?? "") === v}>${l}</option>`)}
+        </select></label>`;
+    return this.#group("Button styles", html`
+      <p class="td-help">Primary, Secondary, Outline, Ghost, Text link and Destructive are always available. Add styles of your own
+        (for example a large call-to-action); editors pick them on every button.</p>
+      ${styles.map((style, index) => {
+        const scheme = schemes.find((s) => s.id === style.scheme);
+        const solid = style.base === "solid";
+        return html`<div class="td-custom-row">
+          <input type="text" aria-label="Button style name" .value=${style.name} maxlength="40"
+            @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || style.name })} />
+          ${opt(style.base, [["solid", "Filled"], ["outline", "Outline"], ["ghost", "Ghost"], ["link", "Text link"]], (v) => patch(index, { base: v ?? "solid" }), "Kind")}
+          <label class="td-inline">Colour scheme
+            <select @change=${(e: Event) => patch(index, { scheme: (e.target as HTMLSelectElement).value })}>
+              ${schemes.map((s) => html`<option value=${s.id} ?selected=${s.id === style.scheme}>${s.name}</option>`)}
+            </select></label>
+          ${opt(style.shape, [["", "Theme"], ["square", "Square"], ["rounded", "Rounded"], ["pill", "Pill"]], (v) => patch(index, { shape: v }), "Shape")}
+          ${opt(style.size, [["", "Theme"], ["compact", "Compact"], ["normal", "Normal"], ["roomy", "Roomy"]], (v) => patch(index, { size: v }), "Size")}
+          ${opt(style.case, [["", "Theme"], ["normal", "As typed"], ["uppercase", "UPPERCASE"]], (v) => patch(index, { case: v }), "Letters")}
+          ${opt(style.weight, [["", "Theme"], ["regular", "Regular"], ["semibold", "Semibold"], ["bold", "Bold"]], (v) => patch(index, { weight: v }), "Weight")}
+          <span class="td-btn-preview" style=${[
+            `background:${solid ? scheme?.background ?? "#2563EB" : "transparent"}`,
+            `color:${solid ? scheme?.foreground ?? "#FFFFFF" : "#2563EB"}`,
+            `border:1px solid ${style.base === "outline" ? "currentColor" : solid ? scheme?.background ?? "#2563EB" : "transparent"}`,
+            `border-radius:${style.shape === "pill" ? "999px" : style.shape === "square" ? "0" : "6px"}`,
+            `text-transform:${style.case === "uppercase" ? "uppercase" : "none"}`,
+            style.base === "link" ? "text-decoration:underline" : "",
+          ].join(";")}>${style.name}</span>
+          <button type="button" class="td-link" @click=${() => setStyles(styles.filter((_, i) => i !== index))}>Remove</button>
+        </div>`;
+      })}
+      ${styles.length < MAX_BUTTON_STYLES
+        ? html`<button type="button" class="td-pill" @click=${() => {
+            const name = `Button ${styles.length + 1}`;
+            setStyles([...styles, { id: idFromName(name, styles.map((s) => s.id)), name, base: "solid", scheme: "brand" }]);
+          }}>+ Add a button style</button>`
+        : html`<p class="td-help">Up to ${MAX_BUTTON_STYLES} button styles.</p>`}`);
   }
 
   #contrastList(): TemplateResult | typeof nothing {
@@ -973,6 +1074,16 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   }
 
   static override styles = css`
+    /* SK-08.12 colour schemes and button styles */
+    .td-schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; }
+    .td-scheme { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.55rem 0.65rem; border: 1px solid; border-radius: 6px; font-size: 0.8125rem; }
+    .td-scheme strong { font-size: 0.875rem; }
+    .td-scheme-badge { margin-top: 0.25rem; font-size: 0.7rem; opacity: 0.9; }
+    .td-custom-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0; border-top: 1px solid var(--uui-color-border); }
+    .td-custom-row input[type="text"] { min-width: 9rem; }
+    .td-inline { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8125rem; }
+    .td-btn-preview { display: inline-flex; align-items: center; padding: 0.45rem 1rem; font-weight: 600; font-size: 0.8125rem; }
+
     :host { display: block; font-family: var(--uui-font-family), sans-serif; color: var(--uui-color-text); }
     .td { display: grid; grid-template-columns: minmax(360px, 420px) 1fr; gap: var(--uui-size-space-5); min-height: 720px; height: calc(100vh - 240px); }
     @media (max-width: 1100px) { .td { grid-template-columns: 1fr; height: auto; } .td-preview { height: 640px; } }

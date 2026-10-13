@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v20";
+    public const string SchemaVersion = "starter-kit-site-builder-v21";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -107,6 +107,13 @@ public static class SiteBuilderAliases
 
     /// <summary>Styling and motion of a section or marketing component (on its settings element).</summary>
     public const string ComponentDesign = "componentDesign";
+
+    // SK-08.12 shared design editors (settings elements)
+    public const string HeadingStyle = "headingStyle";
+    public const string TextStyle = "textStyle";
+    public const string TitleStyle = "titleStyle";
+    public const string GridLayout = "gridLayout";
+    public const string CssClass = "cssClass";
 
     // Footer (Site Settings › Footer, and Footer nodes)
     public const string FooterCtaHeading = "footerCtaHeading";
@@ -278,6 +285,28 @@ public static class SiteBuilderAliases
     public static readonly Guid MegaWidthDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001b");
     public static readonly Guid FooterDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001c");
     public static readonly Guid FooterNewsletterDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001d");
+    // SK-08.12 shared design editors
+    public const string CardItemSettings = "umbfyCardItemSettings";
+    public static readonly Guid CardItemSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000b8");
+    public static readonly Guid HeadingStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000020");
+    public static readonly Guid TextStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000021");
+    public static readonly Guid TitleStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000022");
+    public static readonly Guid CardTypeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000023");
+    public static readonly Guid CardImagePositionDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000024");
+    public static readonly Guid CardColumnSpanDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000025");
+    public static readonly Guid CardRowSpanDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000026");
+    public static readonly Guid GridLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000027");
+
+    // SK-08.12.6 component field refinements (same storage as the fields they replace).
+    public static readonly Guid VideoRatioDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000028");
+    public static readonly Guid SocialPlatformDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000029");
+    public static readonly Guid CurrencyDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002a");
+    public static readonly Guid GridColumnsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002b");
+    public static readonly Guid RatingDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002c");
+    public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
+    public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");
+    public static readonly Guid TabNumberDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002f");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");

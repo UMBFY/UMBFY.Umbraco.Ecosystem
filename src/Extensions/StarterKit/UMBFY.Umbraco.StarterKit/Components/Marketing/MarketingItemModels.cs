@@ -23,7 +23,23 @@ public sealed record CardItem(
     UmbfyLinkInput? Link = null,
     UmbfyButtonGroup? Buttons = null,
     Guid? ContentKey = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? IconKey = null,
+    CardAppearance? Appearance = null);
+
+/// <summary>
+/// SK-08.12: how one card looks, from its own settings (card type, colour scheme or image background, Design &amp;
+/// Motion, title/text style, image ratio and position, spans). Null on a card without settings: it follows the grid.
+/// </summary>
+/// <param name="Classes">Classes for the card element (scheme, panel, type, media placement…).</param>
+/// <param name="Style">Inline style for values that cannot be classes (background image, spans).</param>
+/// <param name="Title">Element and look of the title (null keeps h3).</param>
+/// <param name="Text">Element and look of the description (null keeps p).</param>
+public sealed record CardAppearance(
+    string? Classes = null,
+    string? Style = null,
+    UmbfyTextStyle? Title = null,
+    UmbfyTextStyle? Text = null);
 
 /// <summary>Testimonial quote item.</summary>
 public sealed record TestimonialItem(

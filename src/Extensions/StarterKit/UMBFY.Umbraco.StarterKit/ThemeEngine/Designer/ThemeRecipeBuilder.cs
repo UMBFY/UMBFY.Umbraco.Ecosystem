@@ -11,12 +11,14 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 /// <param name="GoogleFontsUrl">Stylesheet to link when the theme uses Google Fonts loaded from Google, else null.</param>
 /// <param name="SelfHostedGoogleFonts">Google Fonts to copy to this site (font hosting "self").</param>
 /// <param name="Contrast">Readability checks of the main colour pairs.</param>
+/// <param name="Schemes">SK-08.12: the theme's colour schemes (built-in and custom) with their contrast checks.</param>
 public sealed record ThemeBuildResult(
     EffectiveTheme Effective,
     string ExtraCss,
     string? GoogleFontsUrl,
     IReadOnlyList<ThemeFont> SelfHostedGoogleFonts,
-    IReadOnlyList<ContrastCheck> Contrast)
+    IReadOnlyList<ContrastCheck> Contrast,
+    IReadOnlyList<ResolvedColorScheme>? Schemes = null)
 {
     public bool HasBlockingContrastIssues => Contrast.Any(c => c.Blocking);
 }
@@ -117,12 +119,17 @@ public static class ThemeRecipeBuilder
         bool selfHost = r.Fonts.Hosting == "self";
         string? googleUrl = selfHost ? null : ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(r, google));
 
+        IReadOnlyList<ResolvedColorScheme> schemes = ColorSchemes.Resolve(
+            TokenReferenceResolver.Resolve(tokens.ToFlatTokenMap(), out _),
+            r.Palette?.Schemes);
+
         return new ThemeBuildResult(
             effective,
-            ExtraCss(r, themeId, heading, body),
+            ExtraCss(r, themeId, heading, body, schemes),
             googleUrl,
             selfHost ? google : [],
-            ThemeContrastChecker.Check(palette, r.Colors));
+            ThemeContrastChecker.Check(palette, r.Colors),
+            schemes);
     }
 
     /// <summary>The Google Fonts stylesheet for a recipe's fonts (used when copying fonts to this site).</summary>
@@ -659,7 +666,7 @@ public static class ThemeRecipeBuilder
 
     // ------------------------------------------------------------------ extra CSS
 
-    private static string ExtraCss(ThemeRecipe r, string themeId, ThemeFont heading, ThemeFont body)
+    private static string ExtraCss(ThemeRecipe r, string themeId, ThemeFont heading, ThemeFont body, IReadOnlyList<ResolvedColorScheme>? schemes = null)
     {
         StringBuilder css = new();
         foreach ((RecipeFont font, ThemeFont resolved) in new[] { (r.Fonts.Heading, heading), (r.Fonts.Body, body) }.DistinctBy(f => f.Item2.Id))
@@ -677,6 +684,18 @@ public static class ThemeRecipeBuilder
                     .Append(";font-style:").Append(file.Style).Append(";font-display:swap}\n");
             }
         }
+
+        // SK-08.12: custom colour schemes (values + the class that applies them; built-ins come with every theme).
+        if (schemes?.Where(s => !s.BuiltIn).ToList() is { Count: > 0 } custom)
+        {
+            css.Append("[data-umbfy-theme=\"").Append(themeId).Append("\"]{").Append(ColorSchemes.Declarations(custom)).Append("}\n");
+            foreach (ResolvedColorScheme scheme in custom)
+            {
+                css.Append(ColorSchemes.ClassRule(scheme.Id)).Append('\n');
+            }
+        }
+
+        css.Append(ButtonStyleCatalog.Css(r.Buttons));
 
         if (r.Overrides is { Count: > 0 } overrides)
         {

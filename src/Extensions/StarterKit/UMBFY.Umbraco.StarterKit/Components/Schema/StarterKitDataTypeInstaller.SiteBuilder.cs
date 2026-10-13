@@ -50,6 +50,17 @@ public interface IStarterKitSiteBuilderDataTypes
     /// Ensures a data type for a core property editor with package-owned configuration values
     /// (the listed keys are reconciled; any other configuration an admin added is kept).
     /// </summary>
+    /// <summary>
+    /// SK-08.12: gives the Block List block of <paramref name="contentElementTypeKey"/> a settings element type when it
+    /// has none (an existing settings type chosen by a site is kept). Idempotent.
+    /// </summary>
+    Task<IDataType?> EnsureBlockSettingsAsync(
+        Guid dataTypeKey,
+        Guid contentElementTypeKey,
+        Guid settingsElementTypeKey,
+        List<string> created,
+        CancellationToken cancellationToken = default);
+
     Task<IDataType> EnsureConfiguredEditorAsync(
         Guid key,
         string name,
@@ -122,6 +133,42 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
         }
 
         return await UpdateAsync(existing, "datatype-reconciled:" + name, created).ConfigureAwait(false);
+    }
+
+    public async Task<IDataType?> EnsureBlockSettingsAsync(
+        Guid dataTypeKey,
+        Guid contentElementTypeKey,
+        Guid settingsElementTypeKey,
+        List<string> created,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IDataType? dataType = await _dataTypes.GetAsync(dataTypeKey).ConfigureAwait(false);
+        if (dataType is null ||
+            !dataType.ConfigurationData.TryGetValue("blocks", out object? raw) || raw is null ||
+            System.Text.Json.JsonSerializer.SerializeToNode(raw) is not System.Text.Json.Nodes.JsonArray blocks)
+        {
+            return dataType;
+        }
+
+        bool changed = false;
+        foreach (System.Text.Json.Nodes.JsonObject block in blocks.OfType<System.Text.Json.Nodes.JsonObject>())
+        {
+            if (Guid.TryParse((string?)block["contentElementTypeKey"], out Guid content) && content == contentElementTypeKey &&
+                !Guid.TryParse((string?)block["settingsElementTypeKey"], out _))
+            {
+                block["settingsElementTypeKey"] = settingsElementTypeKey.ToString();
+                changed = true;
+            }
+        }
+
+        if (!changed)
+        {
+            return dataType;
+        }
+
+        Dictionary<string, object> configuration = new(dataType.ConfigurationData) { ["blocks"] = blocks };
+        return await ReplaceConfigurationAsync(dataType, configuration, created, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IDataType> EnsureStringEditorAsync(

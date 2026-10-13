@@ -56,4 +56,6 @@ public sealed record TextSectionRenderModel(
     string CssClasses,
     string? InlineStyle = null,
     string? AnchorId = null,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyTextStyle? HeadingStyle = null,
+    UmbfyTextStyle? LeadStyle = null);

@@ -5,7 +5,7 @@ import type { ChoiceCatalog } from "./choices.js";
 /** Every choice with its label. Must match ComponentDesign.Choices on the server. */
 export const COMPONENT_CHOICES: ChoiceCatalog = {
   preset: [["card", "Card"], ["outlined", "Outlined"], ["elevated", "Elevated"], ["tinted", "Tinted"], ["inverted", "Dark panel"]],
-  border: [["none", "None"], ["thin", "Thin"], ["strong", "Strong"], ["accent", "Brand-coloured top"]],
+  border: [["none", "None"], ["thin", "Thin"], ["strong", "Strong"], ["dashed", "Dashed"], ["accent", "Brand-coloured top"]],
   radius: [["none", "Square"], ["small", "Small"], ["medium", "Medium"], ["large", "Large"]],
   shadow: [["none", "None"], ["subtle", "Subtle"], ["soft", "Soft"], ["elevated", "Elevated"]],
   margin: [["none", "None"], ["small", "Small"], ["medium", "Medium"], ["large", "Large"]],
@@ -17,7 +17,13 @@ export const COMPONENT_CHOICES: ChoiceCatalog = {
   easing: [["standard", "Standard"], ["smooth", "Smooth"], ["snappy", "Snappy"], ["gentle", "Gentle"]],
   trigger: [["scroll", "When scrolled into view"], ["load", "As the page opens"]],
   hover: [["lift", "Lift"], ["scale", "Grow slightly"], ["border", "Highlight border"], ["shadow", "Deeper shadow"], ["color", "Tint"]],
+  overlap: [["previous", "Overlap the block above"], ["next", "Overlap the block below"], ["float", "Floating panel"]],
+  overlapSize: [["small", "Small"], ["medium", "Medium"], ["large", "Large"]],
+  overlapMobile: [["off", "Stack normally on phones"]],
 };
+
+/** Options that only apply with an overlap. */
+export const OVERLAP_OPTIONS = ["overlapSize", "overlapMobile"] as const;
 
 /** Options that only apply with an entrance animation. */
 export const TIMING_OPTIONS = ["duration", "delay", "easing", "trigger"] as const;
@@ -36,6 +42,9 @@ export function componentDefault(option: string): string {
     case "easing": return "From the theme";
     case "trigger": return "When scrolled into view";
     case "hover": return "None";
+    case "overlap": return "Normal (in the page flow)";
+    case "overlapSize": return "Medium";
+    case "overlapMobile": return "Keep on phones";
     default: return "Default";
   }
 }

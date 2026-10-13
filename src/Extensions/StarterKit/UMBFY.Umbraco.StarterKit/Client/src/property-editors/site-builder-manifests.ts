@@ -1,4 +1,4 @@
-import { PE_COMPONENT_DESIGNER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
+import { PE_CHOICE, PE_COMPONENT_DESIGNER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -123,6 +123,25 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
       propertyEditorSchemaAlias: "Umbraco.Plain.Json",
       settings: {
         properties: [{ alias: "kind", label: "Layout", description: "header or footer", propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox" }],
+      },
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_CHOICE,
+    name: "UMBFY Choice",
+    elementName: "umbfy-sk-choice",
+    element: () => import("./choice.element.js"),
+    meta: {
+      label: "Choice (stored as text)",
+      icon: "icon-list",
+      group: "Lists",
+      propertyEditorSchemaAlias: "Umbraco.Plain.String",
+      settings: {
+        properties: [
+          { alias: "items", label: "Options", description: "One \"value|Label\" per line or comma separated.", propertyEditorUiAlias: "Umb.PropertyEditorUi.TextArea" },
+          { alias: "allowCustom", label: "Allow other values", description: "Adds \"Other…\" with a text box.", propertyEditorUiAlias: "Umb.PropertyEditorUi.Toggle" },
+        ],
       },
     },
   },

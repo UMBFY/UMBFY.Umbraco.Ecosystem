@@ -78,7 +78,26 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<ul class=\"umbfy-card-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
         foreach (CardItem item in c.Items)
         {
-            sb.Append("<li class=\"umbfy-card\">");
+            // SK-08.12: a card with its own settings carries its classes and style; others render exactly as before.
+            CardAppearance? look = item.Appearance;
+            sb.Append("<li class=\"umbfy-card");
+            if (!string.IsNullOrWhiteSpace(look?.Classes))
+            {
+                sb.Append(' ').Append(E(look.Classes));
+            }
+
+            sb.Append('"');
+            if (!string.IsNullOrWhiteSpace(look?.Style))
+            {
+                sb.Append(" style=\"").Append(E(look.Style)).Append('"');
+            }
+
+            sb.Append('>');
+            if (!string.IsNullOrWhiteSpace(item.IconKey))
+            {
+                sb.Append("<span class=\"umbfy-card__icon\" data-icon=\"").Append(E(item.IconKey)).Append("\" aria-hidden=\"true\"></span>");
+            }
+
             if (!string.IsNullOrWhiteSpace(item.ImageUrl))
             {
                 sb.Append("<img class=\"umbfy-card__media\" src=\"").Append(E(item.ImageUrl))
@@ -96,7 +115,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append("<p class=\"umbfy-eyebrow\">").Append(E(item.Eyebrow)).Append("</p>");
             }
 
-            sb.Append("<h3 class=\"umbfy-card__title\">");
+            UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("h3");
+            sb.Append(title.Open("umbfy-card__title"));
             if (item.Buttons is { Buttons.Count: > 0 } || item.Link is null)
             {
                 sb.Append(E(item.Title));
@@ -106,10 +126,11 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 AppendOptionalLink(sb, item.Title, item.Link);
             }
 
-            sb.Append("</h3>");
+            sb.Append(title.Close());
             if (!string.IsNullOrWhiteSpace(item.Description))
             {
-                sb.Append("<p>").Append(E(item.Description)).Append("</p>");
+                UmbfyTextStyle text = look?.Text ?? new UmbfyTextStyle("p");
+                sb.Append(text.Open()).Append(E(item.Description)).Append(text.Close());
             }
 
             AppendButtons(sb, item.Buttons);
@@ -558,12 +579,21 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         if (!string.IsNullOrWhiteSpace(heading))
         {
-            sb.Append("<h").Append(level).Append(" class=\"umbfy-section-heading\">").Append(E(heading)).Append("</h").Append(level).Append('>');
+            // SK-08.12: Heading Style sets the element (semantics) and the look separately.
+            if (model.HeadingStyle is { } headingStyle)
+            {
+                sb.Append(headingStyle.Open("umbfy-section-heading")).Append(E(heading)).Append(headingStyle.Close());
+            }
+            else
+            {
+                sb.Append("<h").Append(level).Append(" class=\"umbfy-section-heading\">").Append(E(heading)).Append("</h").Append(level).Append('>');
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(description))
         {
-            sb.Append("<p class=\"umbfy-lead\">").Append(E(description)).Append("</p>");
+            UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
+            sb.Append(lead.Open("umbfy-lead")).Append(E(description)).Append(lead.Close());
         }
 
         if (hasIntro)
@@ -674,7 +704,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             return "16/9";
         }
 
-        string[] parts = value.Replace(':', '/').Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        string[] parts = value.Replace(':', '/').Replace('-', '/').Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 2 &&
             int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int w) &&
             int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int h) &&

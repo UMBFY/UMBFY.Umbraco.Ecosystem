@@ -7,6 +7,7 @@ using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using Microsoft.AspNetCore.Http;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Design;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
@@ -135,6 +136,8 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         ApplyLayout(settings, classes);
         ApplyTypography(settings, classes);
         ApplyResponsive(settings, classes);
+        ApplyGridLayout(settings, classes, style);
+        ApplyCssClass(settings, classes);
 
         string? containerWidth = PublishedValues.Text(settings, "mediaWidth");
         if (containerWidth is not null && ContainerWidths.Contains(containerWidth))
@@ -178,6 +181,26 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         BackgroundStyleValue? background = PublishedValues.Json<BackgroundStyleValue>(settings, "background");
         string? kind = background?.Kind?.ToLowerInvariant();
 
+        if (background is not null && kind == BackgroundStyleValue.KindScheme && SchemeId(background.SchemeId) is { } scheme)
+        {
+            // SK-08.12: a colour scheme brings its own text, link and border colours.
+            AddScheme(classes, scheme);
+            classes.Add("umbfy-has-bg");
+            return null;
+        }
+
+        if (background is not null && kind == BackgroundStyleValue.KindGradient &&
+            background.Gradient is { } gradient && SchemeId(gradient.From) is { } from && SchemeId(gradient.To) is { } to)
+        {
+            string stops = "var(" + ColorSchemes.Var(from, "bg") + "), var(" + ColorSchemes.Var(to, "bg") + ")";
+            AppendStyle(style, "background-image", gradient.Type == "radial"
+                ? "radial-gradient(circle at center, " + stops + ")"
+                : "linear-gradient(" + Math.Clamp(gradient.Angle ?? 135, 0, 360).ToString(System.Globalization.CultureInfo.InvariantCulture) + "deg, " + stops + ")");
+            AddScheme(classes, SchemeId(background.SchemeId) ?? from);
+            classes.Add("umbfy-has-bg");
+            return null;
+        }
+
         if (background is not null && kind == BackgroundStyleValue.KindSemantic && TokenVar(background.ColorTokenId) is { } semantic)
         {
             AppendStyle(style, "background-color", semantic);
@@ -204,9 +227,31 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                     AppendStyle(style, "background-size", background.Fit);
                 }
 
+                if (BackgroundPosition(background.Position, background.FocalPoint) is { } position)
+                {
+                    AppendStyle(style, "background-position", position);
+                }
+
+                if (background.MobileMediaKey is Guid mobileKey && SafeUrl(_media.UrlForKey(mobileKey)) is { } mobile)
+                {
+                    AppendStyle(style, "--umbfy-bg-image-sm", "url('" + mobile + "')");
+                    classes.Add("umbfy-has-bg-mobile");
+                }
+
+                // SK-08.12: a scheme on an image colours the overlay and the text in one choice.
+                string? imageScheme = SchemeId(background.SchemeId);
+                if (imageScheme is not null)
+                {
+                    AddScheme(classes, imageScheme);
+                }
+
                 if (TokenVar(background.OverlayTokenId) is { } overlay)
                 {
                     AppendStyle(style, "--umbfy-overlay-color", overlay);
+                }
+                else if (imageScheme is not null)
+                {
+                    AppendStyle(style, "--umbfy-overlay-color", "var(" + ColorSchemes.Var(imageScheme, "bg") + ")");
                 }
 
                 if (background.OverlayOpacity is double opacity && opacity > 0)
@@ -227,6 +272,45 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             AppendStyle(style, "background-color", legacy);
             classes.Add("umbfy-has-bg");
             return PublishedValues.Text(settings, "backgroundToken");
+        }
+
+        return null;
+    }
+
+    /// <summary>A scheme id safe to emit (built-in or a custom id defined by the theme), else null.</summary>
+    internal static string? SchemeId(string? id)
+    {
+        string? trimmed = id?.Trim().ToLowerInvariant();
+        return ColorSchemes.IsValidId(trimmed) ? trimmed : null;
+    }
+
+    private static void AddScheme(List<string> classes, string scheme)
+    {
+        classes.Add("umbfy-scheme");
+        classes.Add("umbfy-scheme--" + scheme);
+        if (!ColorSchemes.IsBuiltIn(scheme))
+        {
+            classes.Add("umbfy-scheme--custom");
+        }
+    }
+
+    private static readonly string[] Positions = ["center", "top", "bottom", "left", "right"];
+
+    /// <summary>A named position, else a focal point stored as <c>x,y</c> (0–1), else null.</summary>
+    internal static string? BackgroundPosition(string? position, string? focalPoint)
+    {
+        if (position?.Trim().ToLowerInvariant() is { } named && Positions.Contains(named))
+        {
+            return named;
+        }
+
+        string[] parts = (focalPoint ?? string.Empty).Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length == 2 &&
+            double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x) &&
+            double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double y) &&
+            x is >= 0 and <= 1 && y is >= 0 and <= 1)
+        {
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Math.Round(x * 100, 1)}% {Math.Round(y * 100, 1)}%");
         }
 
         return null;
@@ -357,6 +441,80 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             }
         }
     }
+
+    private static readonly IReadOnlyDictionary<string, string> GridGaps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["none"] = "0",
+        ["small"] = "var(--umbfy-space-3, .75rem)",
+        ["medium"] = "var(--umbfy-space-6, 1.5rem)",
+        ["large"] = "var(--umbfy-space-10, 2.5rem)",
+    };
+
+    private static readonly string[] GridAlignments = ["start", "center", "end", "stretch"];
+
+    /// <summary>
+    /// SK-08.12: Grid Layout (Responsive editor, grid fields). Columns per device become variables read by
+    /// <c>.umbfy-grid--fixed</c>; a device without a value follows the larger one. Nothing set: no class, no style.
+    /// </summary>
+    private static void ApplyGridLayout(IPublishedElement settings, List<string> classes, StringBuilder style)
+    {
+        ResponsiveStyleValue? grid = PublishedValues.Json<ResponsiveStyleValue>(settings, SiteBuilderAliases.GridLayout);
+        if (grid is null)
+        {
+            return;
+        }
+
+        string? Read(string? breakpoint, string key)
+        {
+            IReadOnlyDictionary<string, string>? values = breakpoint is null
+                ? grid.Base
+                : grid.Responsive is { } responsive && responsive.TryGetValue(breakpoint, out IReadOnlyDictionary<string, string>? bp) ? bp : null;
+            return values is not null && values.TryGetValue(key, out string? v) ? v?.Trim() : null;
+        }
+
+        bool any = false;
+        foreach ((string? breakpoint, string suffix) in new (string?, string)[] { (null, string.Empty), ("tablet", "-md"), ("mobile", "-sm") })
+        {
+            if (int.TryParse(Read(breakpoint, "columns"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int columns) &&
+                columns is >= 1 and <= 6)
+            {
+                AppendStyle(style, "--umbfy-grid-cols" + suffix, columns.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                any = true;
+            }
+
+            if (Read(breakpoint, "gap") is { } gap && GridGaps.TryGetValue(gap, out string? gapValue))
+            {
+                AppendStyle(style, "--umbfy-grid-gap" + suffix, gapValue);
+                any = true;
+            }
+
+            if (Read(breakpoint, "align") is { } align && GridAlignments.Contains(align.ToLowerInvariant()))
+            {
+                AppendStyle(style, "--umbfy-grid-align" + suffix, align.ToLowerInvariant());
+                any = true;
+            }
+        }
+
+        if (any)
+        {
+            classes.Add("umbfy-grid--fixed");
+        }
+    }
+
+    /// <summary>SK-08.12: up to three of the editor's own class names; never one of the package's (<c>umbfy-</c>).</summary>
+    private static void ApplyCssClass(IPublishedElement settings, List<string> classes) =>
+        classes.AddRange(SafeCssClasses(PublishedValues.Text(settings, SiteBuilderAliases.CssClass)));
+
+    internal static IEnumerable<string> SafeCssClasses(string? value) =>
+        (value ?? string.Empty)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(c => c.ToLowerInvariant())
+            .Where(c => CssClassPattern().IsMatch(c) && !c.StartsWith("umbfy-", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .Take(3);
+
+    [GeneratedRegex("^[a-z][a-z0-9-]{1,40}$", RegexOptions.CultureInvariant)]
+    private static partial Regex CssClassPattern();
 
     /// <summary>Converts a design-token id (e.g. <c>color.surface.inverse</c>) to a CSS var reference.</summary>
     internal static string? TokenVar(string? tokenId)

@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.Components;
 using System.Net;
 using System.Text;
 using UMBFY.Umbraco.StarterKit.Components.Links;
@@ -135,7 +136,8 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
             sb.Append("<div class=\"umbfy-contact-form__intro\">");
             if (!string.IsNullOrWhiteSpace(m.Heading))
             {
-                sb.Append("<h2 class=\"umbfy-contact-form__heading\">").Append(E(m.Heading)).Append("</h2>");
+                UmbfyTextStyle heading = m.HeadingStyle ?? new UmbfyTextStyle("h2");
+                sb.Append(heading.Open("umbfy-contact-form__heading")).Append(E(m.Heading)).Append(heading.Close());
             }
 
             if (!string.IsNullOrWhiteSpace(m.Description))
@@ -239,7 +241,8 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
             sb.Append("<div class=\"umbfy-newsletter__intro\">");
             if (!string.IsNullOrWhiteSpace(m.Heading))
             {
-                sb.Append("<h2 class=\"umbfy-newsletter__heading\">").Append(E(m.Heading)).Append("</h2>");
+                UmbfyTextStyle heading = m.HeadingStyle ?? new UmbfyTextStyle("h2");
+                sb.Append(heading.Open("umbfy-newsletter__heading")).Append(E(m.Heading)).Append(heading.Close());
             }
 
             if (!string.IsNullOrWhiteSpace(m.Description))

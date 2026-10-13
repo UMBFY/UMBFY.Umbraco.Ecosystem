@@ -53,6 +53,100 @@ public sealed class BlockMappingServices
     /// Standard root classes: <c>umbfy-component umbfy-component--{kind} umbfy-component--variant-{v}</c>
     /// plus the appearance utility classes.
     /// </summary>
+    private static readonly string[] CardTypes = ["standard", "icon", "image", "background-image", "featured", "horizontal", "minimal"];
+    private static readonly string[] CardMediaPositions = ["top", "start", "end", "background"];
+    private static readonly string[] CardRatios = ["1-1", "4-3", "3-2", "16-9", "3-4"];
+
+    /// <summary>
+    /// SK-08.12: a card's own look from its settings element, or null when it has none (the card then follows the
+    /// grid exactly as before). Spans are clamped to the grid's columns so a card can never overflow the row.
+    /// </summary>
+    public Components.Marketing.CardAppearance? CardAppearance(IPublishedElement? settings, int columns)
+    {
+        if (settings is null)
+        {
+            return null;
+        }
+
+        BlockAppearance look = Appearance.Map(null, settings);
+        List<string> classes = [.. look.Classes];
+        List<string> style = string.IsNullOrEmpty(look.InlineStyle) ? [] : [look.InlineStyle.TrimEnd(';')];
+
+        string? type = Choice(PublishedValues.Text(settings, "cardType"), CardTypes);
+        if (type is not null and not "standard")
+        {
+            classes.Add("umbfy-card--type-" + type);
+        }
+
+        string? media = Choice(PublishedValues.Text(settings, "imagePosition"), CardMediaPositions)
+                        ?? type switch { "background-image" => "background", "horizontal" => "start", _ => null };
+        if (media is not null)
+        {
+            classes.Add("umbfy-card--media-" + media);
+            if (media == "background" && !classes.Any(c => c.StartsWith("umbfy-scheme--", StringComparison.Ordinal)))
+            {
+                // Text on a photo needs a known overlay: the dark scheme unless the editor picked one.
+                classes.AddRange(["umbfy-scheme", "umbfy-scheme--dark"]);
+            }
+        }
+
+        if (Choice(PublishedValues.Text(settings, "imageRatio")?.Replace(':', '-').Replace('/', '-'), CardRatios) is { } ratio)
+        {
+            classes.Add("umbfy-card--ratio-" + ratio);
+        }
+
+        int columnSpan = Math.Clamp(PublishedValues.Int(settings, "columnSpan") ?? Number(PublishedValues.Text(settings, "columnSpan")) ?? 1, 1, Math.Max(1, columns));
+        if (columnSpan > 1)
+        {
+            classes.Add("umbfy-card--span");
+            style.Add("--umbfy-span:" + columnSpan.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        int rowSpan = Math.Clamp(PublishedValues.Int(settings, "rowSpan") ?? Number(PublishedValues.Text(settings, "rowSpan")) ?? 1, 1, 2);
+        if (rowSpan > 1)
+        {
+            classes.Add("umbfy-card--row-span");
+            style.Add("--umbfy-row-span:" + rowSpan.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        UmbfyTextStyle? title = TextStyle(settings, SiteBuilderAliases.TitleStyle, "h3", UmbfyTextStyle.HeadingElements);
+        UmbfyTextStyle? text = TextStyle(settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements);
+        string[] distinct = classes.Distinct(StringComparer.Ordinal).ToArray();
+        return distinct.Length == 0 && style.Count == 0 && title is null && text is null
+            ? null
+            : new Components.Marketing.CardAppearance(
+                distinct.Length == 0 ? null : string.Join(' ', distinct),
+                style.Count == 0 ? null : string.Join(';', style) + ";",
+                title,
+                text);
+    }
+
+    /// <summary>Desktop columns of a grid: its Grid Layout when set (1–6), else <paramref name="fallback"/>.</summary>
+    public static int DesktopColumns(IPublishedElement? settings, int fallback)
+    {
+        ResponsiveStyleValue? grid = PublishedValues.Json<ResponsiveStyleValue>(settings, SiteBuilderAliases.GridLayout);
+        return grid?.Base is { } values && values.TryGetValue("columns", out string? raw) && Number(raw) is int n and >= 1 and <= 6 ? n : fallback;
+    }
+
+    private static string? Choice(string? value, string[] allowed)
+    {
+        string? v = value?.Trim().ToLowerInvariant();
+        return v is not null && allowed.Contains(v) ? v : null;
+    }
+
+    private static int? Number(string? value) =>
+        int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int n) ? n : null;
+
+    /// <summary>
+    /// SK-08.12: a text's element and look from a Typography value (Heading Style, Text Style…), or null when the
+    /// block has none (the renderer then writes exactly the markup it always did).
+    /// </summary>
+    public static UmbfyTextStyle? TextStyle(IPublishedElement? settings, string alias, string defaultTag, IReadOnlyList<string> allowed)
+    {
+        TypographyStyleValue? value = PublishedValues.Json<TypographyStyleValue>(settings, alias);
+        return value is null || value.Mode == StyleValueMode.Inherit ? null : UmbfyTextStyle.Resolve(value, defaultTag, allowed);
+    }
+
     public static string CssClasses(string kind, BlockAppearance appearance, params string[] extra)
     {
         List<string> classes =

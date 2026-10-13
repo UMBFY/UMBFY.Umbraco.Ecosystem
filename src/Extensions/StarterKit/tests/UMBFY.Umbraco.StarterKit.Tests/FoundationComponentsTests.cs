@@ -31,7 +31,7 @@ public sealed class FoundationComponentsTests
     private static EffectiveTheme NeutralEffective() =>
         CreateThemeStack().Inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
 
-    private static FoundationComponentRenderer CreateFoundationRenderer()
+    internal static FoundationComponentRenderer CreateFoundationRenderer()
     {
         EffectiveTheme effective = NeutralEffective();
         ComponentRegistry registry = new();
