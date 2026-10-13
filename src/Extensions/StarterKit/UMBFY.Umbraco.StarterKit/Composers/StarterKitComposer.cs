@@ -14,6 +14,7 @@ using UMBFY.Umbraco.StarterKit.Components.BlockGrid;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Global;
 using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Demo;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
@@ -95,6 +96,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IFoundationMarkupRenderer, FoundationMarkupRenderer>();
         builder.Services.AddSingleton<IMarketingItemNormalizer, MarketingItemNormalizer>();
         builder.Services.AddSingleton<IMarketingMarkupRenderer, MarketingMarkupRenderer>();
+        builder.Services.AddSingleton<IComponentLibraryDocument, ComponentLibraryDocument>();
         builder.Services.AddSingleton<IBlockGridIntegrationBoundary, BlockGridComponentMapper>();
         builder.Services.AddSingleton<BlockGridComponentMapper>();
         builder.Services.AddSingleton<IStarterKitSchemaFolderInstaller, StarterKitSchemaFolderInstaller>();

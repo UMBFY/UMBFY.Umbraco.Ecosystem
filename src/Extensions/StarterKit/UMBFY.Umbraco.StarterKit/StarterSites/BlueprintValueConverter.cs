@@ -188,9 +188,21 @@ public sealed class BlueprintValueConverter
             BlockList => value is JsonArray items ? BuildList(property, items) : null,
             BlockGrid => value is JsonArray blocks ? BuildGrid(property, blocks) : null,
             PlainJson => value is JsonObject obj ? StyleValue(obj) : value.DeepClone(),
-            _ => value is JsonValue ? Text(value) : value.DeepClone(),
+            // Text editors (TextBox / TextArea / Description): kits may pass a string array
+            // (e.g. pricing plan features). Join as one line per item — never persist List.ToString().
+            _ => TextOrJson(value),
         };
     }
+
+    private JsonNode? TextOrJson(JsonNode? value) =>
+        value switch
+        {
+            null => null,
+            JsonValue => Text(value),
+            JsonArray array when array.All(n => n is null || n is JsonValue) =>
+                string.Join('\n', array.Select(Text).Where(s => s.Length > 0)),
+            _ => value.DeepClone(),
+        };
 
     // ------------------------------------------------------------------ blocks
 
