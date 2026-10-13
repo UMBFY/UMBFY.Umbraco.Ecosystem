@@ -42,7 +42,7 @@ public sealed record CardAppearance(
     UmbfyTextStyle? Title = null,
     UmbfyTextStyle? Text = null);
 
-/// <summary>Testimonial quote item.</summary>
+/// <summary>Testimonial quote item. SK-08.13: optional per-item appearance.</summary>
 public sealed record TestimonialItem(
     string Quote,
     string AuthorName,
@@ -52,7 +52,8 @@ public sealed record TestimonialItem(
     string? LogoUrl = null,
     int? Rating = null,
     string? SourceUrl = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    CardAppearance? Appearance = null);
 
 /// <summary>FAQ question/answer.</summary>
 public sealed record FaqItem(
@@ -70,7 +71,7 @@ public sealed record LogoItem(
     UmbfyLinkInput? Link = null,
     int SortOrder = 0);
 
-/// <summary>Statistic / counter item.</summary>
+/// <summary>Statistic / counter item. SK-08.13: optional per-item appearance.</summary>
 public sealed record StatisticItem(
     decimal Value,
     string Label,
@@ -79,12 +80,13 @@ public sealed record StatisticItem(
     string? Description = null,
     string? IconKey = null,
     string? DisplayText = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    CardAppearance? Appearance = null);
 
 /// <summary>Pricing plan feature bullet.</summary>
 public sealed record PricingFeature(string Text, bool Included = true, int SortOrder = 0);
 
-/// <summary>Pricing plan.</summary>
+/// <summary>Pricing plan. SK-08.13: optional per-plan appearance.</summary>
 public sealed record PricingPlan(
     string Name,
     decimal? Price,
@@ -96,7 +98,8 @@ public sealed record PricingPlan(
     string? Badge = null,
     IReadOnlyList<PricingFeature>? Features = null,
     UmbfyButtonGroup? Buttons = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    CardAppearance? Appearance = null);
 
 /// <summary>Gallery media item.</summary>
 public sealed record GalleryItem(

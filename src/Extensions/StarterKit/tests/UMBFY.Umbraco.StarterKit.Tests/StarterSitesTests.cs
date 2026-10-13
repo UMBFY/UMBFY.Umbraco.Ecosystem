@@ -227,6 +227,10 @@ public sealed class StarterSitesTests
     private static readonly Guid LeftArea = Guid.NewGuid();
     private static readonly Guid MenuItemKey = Guid.NewGuid();
     private static readonly Guid MenuSubItemKey = Guid.NewGuid();
+    private static readonly Guid FeatureItemKey = Guid.NewGuid();
+    private static readonly Guid TestimonialItemKey = Guid.NewGuid();
+    private static readonly Guid PricingPlanKey = Guid.NewGuid();
+    private static readonly Guid VideoKey = Guid.NewGuid();
 
     private sealed class FakeSchema : IBlueprintSchema
     {
@@ -242,6 +246,12 @@ public sealed class StarterSitesTests
                 new(HeroSettingsKey, "umbfyHeroSettings", Props(P("variant", BlueprintValueConverter.Dropdown), P("background", BlueprintValueConverter.PlainJson))),
                 new(ColumnsKey, "umbfyTwoColumns", Props()),
                 new(ButtonKey, "umbfyButton", Props(P("link", BlueprintValueConverter.MultiUrlPicker), P("styleVariant", BlueprintValueConverter.PlainJson), P("iconKey", "Umbraco.Plain.String"))),
+                new(FeatureItemKey, "umbfyFeatureItem", Props(P("title", "Umbraco.TextBox"), P("iconKey", "Umbraco.Plain.String"), P("description", "Umbraco.TextArea"))),
+                new(TestimonialItemKey, "umbfyTestimonialItem", Props(
+                    P("quote", "Umbraco.TextArea"), P("authorName", "Umbraco.TextBox"), P("organization", "Umbraco.TextBox"), P("rating", BlueprintValueConverter.Integer))),
+                new(PricingPlanKey, "umbfyPricingPlan", Props(
+                    P("name", "Umbraco.TextBox"), P("billingPeriod", "Umbraco.TextBox"), P("currencyCode", "Umbraco.TextBox"), P("features", "Umbraco.TextArea"))),
+                new(VideoKey, "umbfyVideoEmbed", Props(P("heading", "Umbraco.TextBox"), P("sourceUrl", "Umbraco.TextBox"))),
                 new(MenuSubItemKey, "umbfyMenuSubItem", Props(
                     P("label", "Umbraco.TextBox"), P("link", BlueprintValueConverter.MultiUrlPicker), P("description", "Umbraco.TextBox"), P("icon", "Umbraco.Plain.String"))),
                 new(MenuItemKey, "umbfyMenuItem", Props(
@@ -258,12 +268,22 @@ public sealed class StarterSitesTests
         public static BlueprintProperty Grid { get; } = new(
             "blocks",
             BlueprintValueConverter.BlockGrid,
-            [HeroKey, ColumnsKey],
+            [HeroKey, ColumnsKey, VideoKey],
             new Dictionary<Guid, BlueprintGridBlock>
             {
                 [HeroKey] = new(HeroKey, HeroSettingsKey, new Dictionary<string, Guid>()),
                 [ColumnsKey] = new(ColumnsKey, null, new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["left"] = LeftArea }),
+                [VideoKey] = new(VideoKey, null, new Dictionary<string, Guid>()),
             });
+
+        public static BlueprintProperty FeatureItems { get; } = new(
+            "items", BlueprintValueConverter.BlockList, [FeatureItemKey], new Dictionary<Guid, BlueprintGridBlock>());
+
+        public static BlueprintProperty TestimonialItems { get; } = new(
+            "items", BlueprintValueConverter.BlockList, [TestimonialItemKey], new Dictionary<Guid, BlueprintGridBlock>());
+
+        public static BlueprintProperty PricingPlans { get; } = new(
+            "plans", BlueprintValueConverter.BlockList, [PricingPlanKey], new Dictionary<Guid, BlueprintGridBlock>());
 
         public BlueprintContentType? Get(string alias) => _types.FirstOrDefault(t => t.Alias == alias);
 
@@ -332,6 +352,43 @@ public sealed class StarterSitesTests
         JsonObject settings = (JsonObject)grid["settingsData"]![0]!;
         Assert.Equal("[\"split-left\"]", (string?)Value(settings, "variant"));
         Assert.NotNull(Value(settings, "background")!["schemaVersion"]);
+    }
+
+    [Fact]
+    public void Converter_ExpandsMarketingKitShorthands()
+    {
+        (BlueprintValueConverter converter, BlueprintReferences refs) = Converter();
+        JsonNode? Value(JsonObject element, string alias) =>
+            ((JsonArray)element["values"]!).OfType<JsonObject>().First(v => (string?)v["alias"] == alias)["value"];
+
+        JsonObject features = converter.BuildList(FakeSchema.FeatureItems, (JsonArray)JsonNode.Parse("""
+            [{ "title": "Fast", "icon": "bolt", "description": "Ship quickly" }]
+            """)!);
+        Assert.Empty(refs.Warnings);
+        Assert.Equal("bolt", (string?)Value((JsonObject)features["contentData"]![0]!, "iconKey"));
+
+        JsonObject quotes = converter.BuildList(FakeSchema.TestimonialItems, (JsonArray)JsonNode.Parse("""
+            [{ "quote": "Great.", "name": "Sam", "organisation": "Contoso", "rating": 5 }]
+            """)!);
+        Assert.Empty(refs.Warnings);
+        JsonObject quote = (JsonObject)quotes["contentData"]![0]!;
+        Assert.Equal("Sam", (string?)Value(quote, "authorName"));
+        Assert.Equal("Contoso", (string?)Value(quote, "organization"));
+
+        JsonObject plans = converter.BuildList(FakeSchema.PricingPlans, (JsonArray)JsonNode.Parse("""
+            [{ "name": "Team", "period": "month", "currency": "EUR", "features": ["A", "B"] }]
+            """)!);
+        Assert.Empty(refs.Warnings);
+        JsonObject plan = (JsonObject)plans["contentData"]![0]!;
+        Assert.Equal("month", (string?)Value(plan, "billingPeriod"));
+        Assert.Equal("EUR", (string?)Value(plan, "currencyCode"));
+        Assert.Equal("A\nB", (string?)Value(plan, "features"));
+
+        JsonObject grid = converter.BuildGrid(FakeSchema.Grid, (JsonArray)JsonNode.Parse("""
+            [{ "type": "video", "heading": "Demo", "url": "https://www.youtube.com/embed/x", "provider": "youtube" }]
+            """)!);
+        Assert.Empty(refs.Warnings);
+        Assert.Equal("https://www.youtube.com/embed/x", (string?)Value((JsonObject)grid["contentData"]![0]!, "sourceUrl"));
     }
 
     [Fact]

@@ -212,10 +212,11 @@
           {
             "type": "stats",
             "heading": "Statistics",
+            "description": "Each figure can use Icon and its own Design settings (colours, type styles, width).",
             "items": [
-              { "value": "120", "label": "Sites", "suffix": "+" },
-              { "value": "98", "label": "Retention", "suffix": "%" },
-              { "value": "4.9", "label": "Rating", "suffix": "/5" }
+              { "value": 120, "label": "Sites", "suffix": "+", "icon": "globe" },
+              { "value": 98, "label": "Retention", "suffix": "%", "icon": "users" },
+              { "value": 4.9, "label": "Rating", "suffix": "/5", "icon": "star" }
             ],
             "settings": { "variant": "grid" }
           },
@@ -223,19 +224,20 @@
             "type": "logos",
             "heading": "Logo Cloud",
             "items": [
-              { "name": "Northwind" },
-              { "name": "Contoso" },
-              { "name": "Fabrikam" },
-              { "name": "Tailwind" }
+              { "brandName": "Northwind" },
+              { "brandName": "Contoso" },
+              { "brandName": "Fabrikam" },
+              { "brandName": "Tailwind" }
             ],
             "settings": { "variant": "inline-row" }
           },
           {
             "type": "testimonials",
             "heading": "Testimonials",
+            "description": "Quotes support rating, avatar, company logo and per-item Design settings.",
             "items": [
-              { "quote": "Editors ship pages without developer help.", "name": "Sam Chen", "role": "Marketing Lead", "organisation": "Contoso", "rating": 5 },
-              { "quote": "Themes stay consistent across kits.", "name": "Jordan Lee", "role": "Founder", "organisation": "Fabrikam", "rating": 5 }
+              { "quote": "Editors ship pages without developer help.", "authorName": "Sam Chen", "role": "Marketing Lead", "organization": "Contoso", "rating": 5 },
+              { "quote": "Themes stay consistent across kits.", "authorName": "Jordan Lee", "role": "Founder", "organization": "Fabrikam", "rating": 5 }
             ],
             "settings": { "variant": "grid" }
           },
@@ -253,7 +255,7 @@
             "type": "faq",
             "heading": "FAQ Accordion",
             "items": [
-              { "question": "Where do I change styles?", "answer": "<p>Open the block Settings tab and pick a Style.</p>", "open": true },
+              { "question": "Where do I change styles?", "answer": "<p>Open the block Settings tab and pick a Style. Items can also have their own Design settings.</p>", "initiallyOpen": true },
               { "question": "Where is the full variant matrix?", "answer": "<p>CleanHost route <code>/__umbfy/validation/component-library</code>.</p>" }
             ],
             "settings": { "variant": "single-column" }
@@ -261,10 +263,11 @@
           {
             "type": "pricing",
             "heading": "Pricing Table",
+            "description": "Each plan has features (one per line), buttons and optional Design settings.",
             "plans": [
-              { "name": "Starter", "price": "0", "period": "forever", "features": "3 projects\nCommunity support" },
-              { "name": "Team", "price": "29", "period": "month", "highlighted": true, "badge": "Popular", "features": "Unlimited projects\nSSO" },
-              { "name": "Business", "price": "99", "period": "month", "features": "Audit logs\nPriority support" }
+              { "name": "Starter", "price": 0, "billingPeriod": "forever", "displayPriceText": "Free", "features": ["3 projects", "Community support"] },
+              { "name": "Team", "price": 29, "billingPeriod": "per month", "highlighted": true, "badge": "Popular", "features": ["Unlimited projects", "SSO"] },
+              { "name": "Business", "price": 99, "billingPeriod": "per month", "features": ["Audit logs", "Priority support"] }
             ],
             "settings": { "variant": "three-plans" }
           },
@@ -272,9 +275,9 @@
             "type": "tabs",
             "heading": "Tabs",
             "items": [
-              { "label": "Overview", "body": "<p>Overview panel.</p>" },
-              { "label": "Details", "body": "<p>Details panel.</p>" },
-              { "label": "FAQ", "body": "<p>FAQ panel.</p>" }
+              { "label": "Overview", "content": "<p>Overview panel.</p>" },
+              { "label": "Details", "content": "<p>Details panel.</p>" },
+              { "label": "FAQ", "content": "<p>FAQ panel.</p>" }
             ],
             "settings": { "variant": "horizontal" }
           },
@@ -291,8 +294,7 @@
           {
             "type": "video",
             "heading": "Video Embed",
-            "provider": "youtube",
-            "url": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            "sourceUrl": "https://www.youtube.com/embed/dQw4w9WgXcQ",
             "settings": { "variant": "responsive" }
           },
           {

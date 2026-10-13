@@ -26,35 +26,87 @@ public sealed partial class StarterKitComponentSchemaInstaller
     internal static readonly IReadOnlyList<(Guid ElementKey, IReadOnlyDictionary<string, (string Name, string Description)> Labels)> ContentLabels =
     [
         (ComponentSchemaAliases.CardGridContentKey, Labels(
-            ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."))),
+            ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
+            ("eyebrow", "Eyebrow", "Small line above the heading."),
+            ("buttons", "Buttons", "Buttons below the cards."))),
         (ComponentSchemaAliases.FeatureGridContentKey, Labels(
-            ("columns", "Columns", "Features per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."))),
+            ("columns", "Columns", "Features per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
+            ("eyebrow", "Eyebrow", "Small line above the heading."),
+            ("description", "Description", "Short paragraph under the heading."),
+            ("items", "Features", "Each feature can have its own Design settings (background, type styles, width)."),
+            ("buttons", "Buttons", "Buttons below the features."))),
+        (ComponentSchemaAliases.FeatureItemKey, Labels(
+            ("title", "Title", "Short name of the feature."),
+            ("description", "Description", "One or two sentences under the title."),
+            ("iconKey", "Icon", "Icon above the title (e.g. bolt, shield). Leave empty for text only."),
+            ("link", "Link", "Optional link on the title."),
+            ("badge", "Badge", "Small label, e.g. \"New\" or \"Popular\"."))),
+        (ComponentSchemaAliases.CardItemKey, Labels(
+            ("title", "Title", "Card heading."),
+            ("description", "Description", "Supporting text under the title."),
+            ("eyebrow", "Eyebrow", "Small line above the title."),
+            ("badge", "Badge", "Small label on the card, e.g. \"Popular\"."),
+            ("image", "Image", "Main image for Image Top / Side styles."),
+            ("iconKey", "Icon", "Shown above the title (Icon cards)."),
+            ("link", "Link", "Whole-card link when there are no buttons."),
+            ("buttons", "Buttons", "Buttons at the bottom. With buttons, the title is not a link."))),
         (ComponentSchemaAliases.StatisticItemKey, Labels(
             ("value", "Number", "The figure, e.g. 98.5. Used when Display Text is empty."),
             ("prefix", "Before the Number", "e.g. \"$\" or \"+\"."),
             ("suffix", "After the Number", "e.g. \"%\" or \"k\"."),
             ("label", "Label", "What the number counts, e.g. \"Happy clients\"."),
             ("description", "Description", "Optional line below the label."),
-            ("displayText", "Display Text", "Shown instead of the number when it is not a plain figure, e.g. \"24/7\"."))),
+            ("displayText", "Display Text", "Shown instead of the number when it is not a plain figure, e.g. \"24/7\"."),
+            ("iconKey", "Icon", "Optional icon above the number (e.g. users, chart). Leave empty for a plain figure."))),
         (ComponentSchemaAliases.PricingPlanKey, Labels(
+            ("name", "Plan Name", "e.g. \"Starter\" or \"Team\"."),
+            ("description", "Description", "Short pitch for who this plan suits."),
+            ("price", "Price", "Numeric price. Ignored when Price Text is set."),
             ("currencyCode", "Currency", "Currency of the price (ISO code). Defaults to USD."),
             ("billingPeriod", "Billing Period", "e.g. \"per month\" or \"one-off\"."),
             ("displayPriceText", "Price Text", "Shown instead of the price, e.g. \"Free\" or \"Contact us\"."),
-            ("highlighted", "Highlight This Plan", "Gives the plan the featured look."))),
+            ("highlighted", "Highlight This Plan", "Gives the plan the featured look."),
+            ("badge", "Badge", "Small label, e.g. \"Popular\"."),
+            ("features", "Features", "One feature per line. Start a line with \"-\" to show it as not included."),
+            ("buttons", "Buttons", "Call-to-action buttons for this plan."))),
         (ComponentSchemaAliases.TestimonialItemKey, Labels(
+            ("quote", "Quote", "The words of the person. Use only quotes you have permission to publish."),
+            ("authorName", "Author", "Name of the person quoted."),
+            ("role", "Role", "Job title, e.g. \"Marketing Lead\"."),
+            ("organization", "Organization", "Company or team name."),
+            ("avatar", "Avatar", "Optional photo of the author."),
+            ("logo", "Company Logo", "Optional organisation logo next to the author. Only use logos you have permission to show."),
             ("rating", "Rating", "Stars out of 5. Empty: no stars."))),
+        (ComponentSchemaAliases.LogoItemKey, Labels(
+            ("brandName", "Brand Name", "Name shown when there is no logo image, and used as fallback alt text."),
+            ("logo", "Logo", "Brand mark. Only use logos you have permission to show."),
+            ("altText", "Alt Text", "Describe the logo for screen readers. Defaults to the brand name."),
+            ("link", "Link", "Optional link when the visitor clicks the logo."))),
+        (ComponentSchemaAliases.FaqItemKey, Labels(
+            ("question", "Question", "The question visitors see."),
+            ("answer", "Answer", "The answer. Keep it short and accurate."),
+            ("initiallyOpen", "Open by Default", "Show this answer open when the page loads."),
+            ("anchorId", "Anchor Id", "Lets you link straight to this question, e.g. \"refunds\" → page#refunds."))),
         (ComponentSchemaAliases.RelatedContentKey, Labels(
             ("maxItems", "Number of Items", "How many pages to show (1–24, default 6)."))),
         (ComponentSchemaAliases.VideoEmbedContentKey, Labels(
             ("sourceUrl", "Video Link", "YouTube or Vimeo link. The player loads only when the visitor presses play if a poster is set."),
-            ("aspectRatio", "Shape", "Shape of the player. Default: widescreen 16:9."))),
+            ("aspectRatio", "Shape", "Shape of the player. Default: widescreen 16:9."),
+            ("poster", "Poster", "Image shown before play. Recommended for privacy and speed."),
+            ("caption", "Caption", "Optional line under the player."))),
         (ComponentSchemaAliases.TabsContentKey, Labels(
             ("defaultActiveIndex", "Open Tab", "Number of the tab that is open first (1 = first tab)."))),
-        (ComponentSchemaAliases.FaqItemKey, Labels(
-            ("anchorId", "Anchor Id", "Lets you link straight to this question, e.g. \"refunds\" → page#refunds."))),
+        (ComponentSchemaAliases.TabItemKey, Labels(
+            ("label", "Tab Label", "Short label on the tab button."),
+            ("content", "Panel Content", "Content shown when this tab is open."))),
         (ComponentSchemaAliases.ImageGalleryContentKey, Labels(
             ("items", "Images with Captions", "Images with their own alt text and caption, shown first."),
-            ("images", "More Images", "Quick add: images without captions (alt text comes from the media item)."))),
+            ("images", "More Images", "Quick add: images without captions (alt text comes from the media item)."),
+            ("enableLightbox", "Open Full Size", "Let visitors open each image full size in a new tab."))),
+        (ComponentSchemaAliases.GalleryItemKey, Labels(
+            ("image", "Image", "The photo or graphic."),
+            ("altText", "Alt Text", "Describe the image for screen readers."),
+            ("caption", "Caption", "Optional line under the image."))),
         (ComponentSchemaAliases.SocialLinkKey, Labels(
             ("platformId", "Platform", "Picks the icon. \"Other website\" shows a generic link icon."))),
     ];

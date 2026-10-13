@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v22";
+    public const string SchemaVersion = "starter-kit-site-builder-v23";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -288,9 +288,15 @@ public static class SiteBuilderAliases
     // SK-08.12 shared design editors
     public const string CardItemSettings = "umbfyCardItemSettings";
     public static readonly Guid CardItemSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000b8");
-    // SK-08.13 item-level design (Feature Grid items first)
+    // SK-08.13 item-level design
     public const string FeatureItemSettings = "umbfyFeatureItemSettings";
     public static readonly Guid FeatureItemSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000b9");
+    public const string StatisticItemSettings = "umbfyStatisticItemSettings";
+    public static readonly Guid StatisticItemSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000ba");
+    public const string TestimonialItemSettings = "umbfyTestimonialItemSettings";
+    public static readonly Guid TestimonialItemSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000bb");
+    public const string PricingPlanSettings = "umbfyPricingPlanSettings";
+    public static readonly Guid PricingPlanSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000bc");
     public static readonly Guid HeadingStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000020");
     public static readonly Guid TextStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000021");
     public static readonly Guid TitleStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000022");

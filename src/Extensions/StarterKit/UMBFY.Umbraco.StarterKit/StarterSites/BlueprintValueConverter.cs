@@ -258,7 +258,7 @@ public sealed class BlueprintValueConverter
             return null;
         }
 
-        Guid contentKey = AddElement(element, node, data.Content);
+        Guid contentKey = AddElement(element, Expand(element.Alias, node), data.Content);
         JsonObject item = new()
         {
             ["contentKey"] = contentKey.ToString(),
@@ -345,7 +345,7 @@ public sealed class BlueprintValueConverter
         return key;
     }
 
-    /// <summary>Friendly shorthands for the most common list items.</summary>
+    /// <summary>Friendly shorthands for the most common list items and kit fields.</summary>
     private static JsonObject Expand(string elementAlias, JsonObject node)
     {
         switch (elementAlias)
@@ -402,8 +402,72 @@ public sealed class BlueprintValueConverter
                 return expanded;
             }
 
+            // SK-08.13: kit-friendly aliases for marketing list items and a few blocks.
+            case "umbfyFeatureItem" or "umbfyCardItem" or "umbfyStatisticItem":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "icon", "iconKey");
+                return expanded;
+            }
+
+            case "umbfyTestimonialItem":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "name", "authorName");
+                Rename(expanded, "organisation", "organization");
+                Rename(expanded, "organizationName", "organization");
+                return expanded;
+            }
+
+            case "umbfyLogoItem":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "name", "brandName");
+                Rename(expanded, "brand", "brandName");
+                return expanded;
+            }
+
+            case "umbfyPricingPlan":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "period", "billingPeriod");
+                Rename(expanded, "currency", "currencyCode");
+                return expanded;
+            }
+
+            case "umbfyFaqItem":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "open", "initiallyOpen");
+                return expanded;
+            }
+
+            case "umbfyTabItem":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "body", "content");
+                return expanded;
+            }
+
+            case "umbfyVideoEmbed":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "url", "sourceUrl");
+                expanded.Remove("provider");
+                return expanded;
+            }
+
             default:
                 return node;
+        }
+    }
+
+    private static void Rename(JsonObject obj, string from, string to)
+    {
+        if (obj[to] is null && obj[from] is { } value)
+        {
+            obj[to] = value.DeepClone();
+            obj.Remove(from);
         }
     }
 

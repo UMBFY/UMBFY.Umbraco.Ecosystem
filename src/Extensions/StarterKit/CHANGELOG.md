@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.36.0
+
+SK-08.13 (slices 2–5) **Statistics, Testimonials and Pricing plan Design settings**, plus field labels and
+Blank kit polish. Schema `starter-kit-site-builder-v23` (additive).
+
+- New settings elements **Statistic Settings**, **Testimonial Settings** and **Plan Settings** (same Design
+  pattern as Feature Settings): background, title/text style, border/shadow/hover, desktop width.
+- Statistic items gain **Icon**; testimonial items gain **Company Logo**. Renderers apply per-item appearance;
+  empty settings keep today's markup.
+- Content field review: clearer names and help text on Feature / Card / Statistic / Testimonial / Pricing /
+  Logo / FAQ / Tab / Gallery / Video items.
+- Blueprint Expand shorthands for kits: `icon`→`iconKey`, testimonial `name`/`organisation`, logo `name`,
+  plan `period`/`currency`, FAQ `open`, tab `body`, video `url` (also applied on Block Grid content).
+- Blank Component library kit: canonical field names, statistic icons, pricing feature arrays, descriptions.
+
 ## 0.35.0
 
 SK-08.13 (slice 1) **Feature item design settings**. Each Feature Grid / Icon List item can carry its own
