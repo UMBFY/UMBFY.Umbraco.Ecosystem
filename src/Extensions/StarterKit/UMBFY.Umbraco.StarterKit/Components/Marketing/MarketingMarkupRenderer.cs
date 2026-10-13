@@ -704,7 +704,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             return "16/9";
         }
 
-        string[] parts = value.Replace(':', '/').Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        string[] parts = value.Replace(':', '/').Replace('-', '/').Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 2 &&
             int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int w) &&
             int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int h) &&

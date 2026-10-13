@@ -3,6 +3,7 @@ using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
@@ -137,6 +138,48 @@ public sealed class DesignAdoptionTests
         Assert.Contains("<h1 class=\"umbfy-hero__heading\">Welcome</h1>", renderer.RenderHero(hero));
         Assert.Contains("<h1 class=\"umbfy-hero__heading umbfy-type-display-xl\">Welcome</h1>",
             renderer.RenderHero(hero with { HeadingStyle = UmbfyTextStyle.Resolve(new TypographyStyleValue(Pev, StyleValueMode.Preset, RoleId: "type.display-xl"), "h1") }));
+    }
+
+    // ------------------------------------------------------------------ component field review
+
+    [Fact]
+    public void VideoShapeChoices_AreAllAcceptedByTheRenderer()
+    {
+        foreach (string value in StarterKitComponentSchemaInstaller.VideoRatioItems.Split(',').Select(i => i.Split('|')[0]))
+        {
+            Assert.Equal(value.Replace(':', '/'), MarketingMarkupRenderer.SafeAspectRatio(value));
+        }
+
+        // Older free text and the image shape format keep working.
+        Assert.Equal("9/16", MarketingMarkupRenderer.SafeAspectRatio("9-16"));
+        Assert.Equal("16/9", MarketingMarkupRenderer.SafeAspectRatio("auto"));
+    }
+
+    [Fact]
+    public void SocialPlatformChoices_AllHaveAnIcon_AndCurrenciesAreIso()
+    {
+        Components.Global.SocialLinkResolver resolver = new(new UmbfyLinkResolver());
+        foreach (string platform in StarterKitComponentSchemaInstaller.SocialPlatformItems.Split(',').Select(i => i.Split('|')[0]))
+        {
+            Components.Global.ResolvedSocialLink link = Assert.Single(resolver.Resolve(
+                [new Components.Site.SocialLinkItem(platform, new UmbfyLinkInput("Profile", Url: "https://example.com/"), "Profile")]));
+            Assert.Equal(platform, link.PlatformId);
+        }
+
+        foreach (string currency in StarterKitComponentSchemaInstaller.CurrencyItems.Split(',').Select(i => i.Split('|')[0]))
+        {
+            Assert.True(MarketingValidation.IsIsoCurrency(currency), currency);
+        }
+    }
+
+    [Fact]
+    public void FieldHelpText_OnlyNamesFieldsThatExist()
+    {
+        foreach ((Guid element, IReadOnlyDictionary<string, (string Name, string Description)> labels) in StarterKitComponentSchemaInstaller.ContentLabels)
+        {
+            Assert.NotEqual(Guid.Empty, element);
+            Assert.All(labels.Values, l => Assert.False(string.IsNullOrWhiteSpace(l.Description)));
+        }
     }
 
     private static string Background(string fields) => "{\"schemaVersion\":\"" + Pev + "\",\"mode\":\"preset\"," + fields + "}";

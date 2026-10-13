@@ -359,6 +359,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         DesignDataTypes design = await EnsureDesignEditorsAsync(dts, buttonGroup, iconPicker, aspectRatio, componentDesign, created, skipped, cancellationToken)
             .ConfigureAwait(false);
         await AdoptDesignEditorsAsync(dts, design, created, cancellationToken).ConfigureAwait(false);
+        await RefineComponentFieldsAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
 
         // Friendly names, descriptions and icons for the "Add block" catalogue (package-owned types only).
         foreach ((Guid key, string name, string description, string icon) in FriendlyElements)

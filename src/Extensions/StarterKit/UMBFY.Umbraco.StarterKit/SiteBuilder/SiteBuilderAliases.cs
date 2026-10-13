@@ -297,6 +297,16 @@ public static class SiteBuilderAliases
     public static readonly Guid CardRowSpanDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000026");
     public static readonly Guid GridLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000027");
 
+    // SK-08.12.6 component field refinements (same storage as the fields they replace).
+    public static readonly Guid VideoRatioDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000028");
+    public static readonly Guid SocialPlatformDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000029");
+    public static readonly Guid CurrencyDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002a");
+    public static readonly Guid GridColumnsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002b");
+    public static readonly Guid RatingDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002c");
+    public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
+    public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");
+    public static readonly Guid TabNumberDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002f");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
