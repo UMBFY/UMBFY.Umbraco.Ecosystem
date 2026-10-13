@@ -71,7 +71,8 @@ Roadmap source: [README.md#roadmap](./README.md#roadmap). Nothing from SK-08.12 
 
 | ID | Focus | Status |
 | --- | --- | --- |
-| **SK-08.13** | Elements / Block Grid elements reviewed one by one (fields, defaults, kit usage) | **Next** |
+| **SK-08.13** | Elements / Block Grid elements reviewed one by one (fields, defaults, kit usage) | **Done in 0.36** — see [QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md) |
+| **SK-08.14** | Core polish (Privacy/Terms slugs, Related Content kit sample, Search seed, editor clarity) | **Next** |
 | SK-08-CORP | Corporate Starter Kit package (`UMBFY.Umbraco.StarterKit.Corporate`) | Planned |
 | SK-11 | Pro package boundaries | Planned |
 | SK-12 | Enterprise package boundaries | Planned |
