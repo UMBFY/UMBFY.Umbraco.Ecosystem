@@ -398,4 +398,63 @@ export const editorStyles = css`
     opacity: 0.9;
     font-size: 0.75rem;
   }
+
+  /* Visual left / centre / right alignment (SK-08.14). */
+  .sk-align {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--uui-size-space-2);
+  }
+
+  .sk-align-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 4.25rem;
+    padding: var(--uui-size-space-2) var(--uui-size-space-3);
+    border: 1px solid var(--uui-color-border);
+    border-radius: var(--uui-border-radius);
+    background: var(--uui-color-surface);
+    color: inherit;
+    font: inherit;
+    font-size: var(--uui-type-small-size);
+    cursor: pointer;
+  }
+
+  .sk-align-btn:focus-visible {
+    outline: 2px solid var(--uui-color-focus);
+    outline-offset: 2px;
+  }
+
+  .sk-align-btn[aria-checked="true"] {
+    border-color: var(--uui-color-selected);
+    box-shadow: 0 0 0 1px var(--uui-color-selected);
+    background: color-mix(in srgb, var(--uui-color-selected) 12%, var(--uui-color-surface));
+  }
+
+  .sk-align-icon {
+    display: block;
+    width: 1.5rem;
+    height: 1rem;
+    background:
+      linear-gradient(currentColor, currentColor) 0 0 / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 50% / 70% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 100% / 85% 2px no-repeat;
+    opacity: 0.85;
+  }
+
+  .sk-align-icon--center {
+    background:
+      linear-gradient(currentColor, currentColor) 50% 0 / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 50% 50% / 70% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 50% 100% / 85% 2px no-repeat;
+  }
+
+  .sk-align-icon--end {
+    background:
+      linear-gradient(currentColor, currentColor) 100% 0 / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 100% 50% / 70% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 100% 100% / 85% 2px no-repeat;
+  }
 `;

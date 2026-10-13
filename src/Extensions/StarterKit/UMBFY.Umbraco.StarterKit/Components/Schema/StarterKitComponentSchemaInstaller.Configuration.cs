@@ -68,6 +68,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "Width of this page's sections. Narrow suits reading; Full width runs sections edge to edge; Landing page is " +
         "full width without breadcrumbs. Sections that choose their own width keep it. Applies to this page only.";
 
+    private const string PageCommonElementsDescription =
+        "Common chrome for this page and pages below it: which header and footer to use, and which theme. " +
+        "Leave empty to inherit the website defaults. Site-wide breadcrumb placement and the common page notice are set under Site Settings › Website.";
+
     private static SchemaPropertyDefinition PageLayoutDefinition(IDataType pageLayout) =>
         Prop(SiteBuilderAliases.PageLayout, "Page Layout", pageLayout, "layout", "Layout", 0, PageLayoutDescription);
 
@@ -79,7 +83,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             SiteBuilderAliases.SiteName, SiteBuilderAliases.Logo, SiteBuilderAliases.LogoAlt, SiteBuilderAliases.LogoInverse, SiteBuilderAliases.PublicEmail,
             SiteBuilderAliases.Phone, SiteBuilderAliases.Address, SiteBuilderAliases.OpeningHours, SiteBuilderAliases.SocialLinks,
         ]),
-        ("site", "Website", [SiteBuilderAliases.ShowBreadcrumbs, SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail]),
+        ("site", "Website", [SiteBuilderAliases.ShowBreadcrumbs, SiteBuilderAliases.BreadcrumbPlacement, SiteBuilderAliases.BreadcrumbStyle, SiteBuilderAliases.CommonNotice, SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail]),
         ("design", "Design", [SiteBuilderAliases.SiteTheme, SiteBuilderAliases.Theme]),
         ("header", "Header & Menu", []),
         ("footer", "Footer", []),
@@ -211,8 +215,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.LayoutCompositionKey,
                 new Dictionary<string, (string, string)>
                 {
-                    [SiteBuilderAliases.PageHeader] = ("Header", PageHeaderDescription),
-                    [SiteBuilderAliases.PageFooter] = ("Footer", PageFooterDescription),
+                    [SiteBuilderAliases.PageLayout] = ("Page Layout", PageLayoutDescription),
+                    [SiteBuilderAliases.PageHeader] = ("Header (common)", PageHeaderDescription),
+                    [SiteBuilderAliases.PageFooter] = ("Footer (common)", PageFooterDescription),
+                    [SiteBuilderAliases.PageTheme] = ("Theme (common)", PageCommonElementsDescription),
                 },
                 created,
                 cancellationToken)

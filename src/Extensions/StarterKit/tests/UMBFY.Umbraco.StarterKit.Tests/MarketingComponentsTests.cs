@@ -38,7 +38,7 @@ public sealed class MarketingComponentsTests
         Assert.Equal("umbfyFeatureGrid", ComponentSchemaAliases.FeatureGridContent);
         Assert.Equal("umbfyCtaBanner", ComponentSchemaAliases.CtaBannerContent);
         Assert.Equal("umbfySk07DemoPage", ComponentSchemaAliases.DemoSk07DocumentType);
-        Assert.Equal("starter-kit-component-schema-v4", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v5", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", StarterKitSchemaVersions.ComponentSchemaInstaller);
     }
 

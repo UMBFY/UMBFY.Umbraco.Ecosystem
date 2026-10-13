@@ -89,6 +89,12 @@ public sealed record UmbfySiteContext(
 
     /// <summary>Classes for <c>&lt;main&gt;</c>: <c>umbfy-main</c> plus the page layout's class, if any.</summary>
     public string MainClass => Layout.CssClass is { } layout ? "umbfy-main " + layout : "umbfy-main";
+
+    /// <summary>Where and how breadcrumbs render (Site Settings › Website).</summary>
+    public BreadcrumbChrome BreadcrumbChrome { get; init; } = BreadcrumbChrome.Default;
+
+    /// <summary>Optional notice shown on every page (Site Settings › Website).</summary>
+    public string? CommonNotice { get; init; }
 }
 
 public interface IUmbfySiteContextFactory
@@ -206,6 +212,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             HeaderLayout = CustomHeader(headerSource),
             MenuFor = menu => HeaderMenuFor(menu, headerSource, menuFallback, values, root, currentUrl),
             SocialLinks = SocialLinks(values),
+            BreadcrumbChrome = new BreadcrumbChrome(
+                BreadcrumbChrome.ParsePlacement(values.Text(SiteBuilderAliases.BreadcrumbPlacement)),
+                BreadcrumbChrome.ParseStyle(values.Text(SiteBuilderAliases.BreadcrumbStyle))),
+            CommonNotice = values.Text(SiteBuilderAliases.CommonNotice),
         };
     }
 
@@ -439,7 +449,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
 
         // Transparent only makes sense over a Hero; anywhere else the header would cover the text. The
         // Overlay style (or a transparent background) asks for it; without a Hero it renders solid.
-        bool wantsOverlay = source.Bool(SiteBuilderAliases.TransparentHeader) || variant == "overlay" || design.Background == "transparent";
+        // Floating (and Overlay) sit over the first Hero: without transparent the in-flow header leaves an empty band.
+        bool wantsOverlay = source.Bool(SiteBuilderAliases.TransparentHeader)
+            || variant is "overlay" or "floating"
+            || design.Background == "transparent";
         bool transparent = wantsOverlay && page.UmbfyStartsWithHero();
         if (!transparent && design.Background == "transparent")
         {

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.37.0
+
+SK-08.14 **Editor & theme polish**. Schema `starter-kit-component-schema-v5` /
+`starter-kit-site-builder-v24` (additive).
+
+- **Floating header + hero**: Floating (and Overlay) headers go transparent over an opening Hero so the
+  in-flow band no longer leaves an empty gap; the pill/bar stays solid and readable.
+- **Theme text styles**: Theme Designer can define named heading/paragraph styles (type role, weight, optional
+  colour-scheme or gradient background). Editors pick them on Typography settings (`text-style.{id}`).
+- **Typography colour**: Absolute `color.text.*` token list removed from the picker; replaced with
+  scheme-relative roles (Follows background / Muted / Link / Brand). Legacy tokens still render.
+- **Visual alignment**: Left / Centre / Right chips with graphic icons on the Typography picker.
+- **Heading Editor**: New property editor (title + h1–h6/p tags). Hero uses it; description is Rich Text
+  (TipTap); buttons moved to the Content tab; legacy heading level / text colour retired to Advanced.
+- **Page Layout visual picker**: Dropdown replaced with sketched layout cards (same stored labels).
+- **Breadcrumbs**: Stronger styling; site settings for placement (after header / in banner / after banner /
+  before footer) and style (simple / pills / underline); optional common page notice on every page.
+- Layout tab labels clarify common page chrome (header / footer / theme).
+
 ## 0.36.0
 
 SK-08.13 (slices 2–5) **Statistics, Testimonials and Pricing plan Design settings**, plus field labels and

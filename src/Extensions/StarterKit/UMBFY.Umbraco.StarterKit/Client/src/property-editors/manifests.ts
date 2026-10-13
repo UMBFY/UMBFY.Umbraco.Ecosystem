@@ -2,6 +2,7 @@ import {
   PE_BACKGROUND_EDITOR,
   PE_BUTTON_STYLE_PICKER,
   PE_COLOR_TOKEN_PICKER,
+  PE_HEADING_EDITOR,
   PE_LAYOUT_PICKER,
   PE_RESPONSIVE_EDITOR,
   PE_SECTION_APPEARANCE,
@@ -51,6 +52,25 @@ export const manifests: Array<UmbExtensionManifest> = [
       icon: "icon-font",
       group: "Typography",
       propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_HEADING_EDITOR,
+    name: "UMBFY Heading Editor",
+    elementName: "umbfy-sk-heading-editor",
+    element: () => import("./heading-editor.element.js"),
+    meta: {
+      label: "Heading Editor",
+      icon: "icon-heading-1",
+      group: "Typography",
+      propertyEditorSchemaAlias: SCHEMA,
+      settings: {
+        properties: [
+          { alias: "elements", label: "Allowed tags", description: "Comma-separated, e.g. h1,h2,h3,h4,h5,h6,p", propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox" },
+          { alias: "defaultElement", label: "Default tag", description: "Used when nothing is chosen.", propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox" },
+        ],
+      },
     },
   },
   {

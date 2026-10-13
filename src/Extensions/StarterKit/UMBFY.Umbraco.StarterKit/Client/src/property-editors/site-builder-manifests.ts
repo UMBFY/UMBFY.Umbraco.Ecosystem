@@ -1,4 +1,4 @@
-import { PE_CHOICE, PE_COMPONENT_DESIGNER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
+import { PE_CHOICE, PE_COMPONENT_DESIGNER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -124,6 +124,19 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
       settings: {
         properties: [{ alias: "kind", label: "Layout", description: "header or footer", propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox" }],
       },
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_PAGE_LAYOUT_PICKER,
+    name: "UMBFY Page Layout Picker",
+    elementName: "umbfy-sk-page-layout-picker",
+    element: () => import("./page-layout-picker.element.js"),
+    meta: {
+      label: "Page Layout Picker",
+      icon: "icon-layout",
+      group: "Layout",
+      propertyEditorSchemaAlias: "Umbraco.DropDown.Flexible",
     },
   },
   {

@@ -74,7 +74,7 @@ public static class ComponentSchemaAliases
     public const string TabsSettings = "umbfyTabsSettings";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v4";
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v5";
 
     public static readonly Guid TextSectionContentKey = Guid.Parse("a1000001-0005-4000-8000-000000000001");
     public static readonly Guid TextSectionSettingsKey = Guid.Parse("a1000001-0005-4000-8000-000000000002");

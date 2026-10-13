@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.PropertyEditors;
@@ -44,6 +45,7 @@ public sealed class StarterKitDataTypeSet
     public required IDataType Description { get; init; }
     public required IDataType RichText { get; init; }
     public required IDataType HeadingLevel { get; init; }
+    public required IDataType Heading { get; init; }
     public required IDataType ComponentVariant { get; init; }
     public required IDataType HeroVariant { get; init; }
     public required IDataType ButtonSize { get; init; }
@@ -325,6 +327,19 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
+        IDataType heading = await EnsureConfiguredEditorAsync(
+                StarterKitDataTypeCatalog.HeadingEditorKey,
+                StarterKitDataTypeCatalog.HeadingEditorName,
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.HeadingEditor,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object> { ["elements"] = "h1,h2,h3,h4,h5,h6,p", ["defaultElement"] = "h2" },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IDataType background = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.BackgroundEditorKey,
                 StarterKitDataTypeCatalog.BackgroundEditorName,
@@ -398,6 +413,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             Description = description,
             RichText = richText,
             HeadingLevel = headingLevel,
+            Heading = heading,
             ComponentVariant = componentVariant,
             HeroVariant = heroVariant,
             ButtonSize = buttonSize,

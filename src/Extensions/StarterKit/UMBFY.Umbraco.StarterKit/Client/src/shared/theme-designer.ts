@@ -42,13 +42,28 @@ export interface RecipeButtonStyle {
   weight?: "regular" | "semibold" | "bold" | null;
 }
 
+/** SK-08.14: a heading or paragraph style defined by the theme. */
+export interface RecipeTextStyle {
+  id: string;
+  name: string;
+  roleId: string;
+  group: "Display" | "Heading" | "Body" | "Small" | string;
+  weight?: "regular" | "medium" | "semibold" | "bold" | null;
+  scheme?: string | null;
+  gradientFrom?: string | null;
+  gradientTo?: string | null;
+  gradientAngle?: number | null;
+}
+
 export const MAX_CUSTOM_SCHEMES = 8;
 export const MAX_BUTTON_STYLES = 6;
+export const MAX_TEXT_STYLES = 8;
 const BUILT_IN_SCHEMES = ["page", "surface", "soft", "muted", "light", "brand", "brand-secondary", "accent", "dark", "success", "warning", "error"];
 const BUILT_IN_BUTTONS = ["primary", "secondary", "outline", "ghost", "text", "destructive"];
+const BUILT_IN_TEXT = ["display-xl", "display-l", "display-m", "heading-xl", "heading-l", "heading-m", "heading-s", "body-l", "body-m", "body-s", "caption", "eyebrow"];
 
 /** A safe, unique id from a name (lowercase, hyphens), never a built-in id. */
-export function idFromName(name: string, taken: string[], builtIns: string[] = [...BUILT_IN_SCHEMES, ...BUILT_IN_BUTTONS]): string {
+export function idFromName(name: string, taken: string[], builtIns: string[] = [...BUILT_IN_SCHEMES, ...BUILT_IN_BUTTONS, ...BUILT_IN_TEXT]): string {
   let base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28);
   if (!/^[a-z]/.test(base)) base = "c-" + base;
   if (base.length < 2) base = "custom";
@@ -65,6 +80,8 @@ export interface ThemeRecipe {
   palette?: { schemes?: RecipeScheme[] | null } | null;
   /** SK-08.12: the theme's own button styles. */
   buttons?: { styles?: RecipeButtonStyle[] | null } | null;
+  /** SK-08.14: the theme's own heading and paragraph styles. */
+  text?: { styles?: RecipeTextStyle[] | null } | null;
   fonts: { heading: RecipeFont; body: RecipeFont; hosting: "google" | "self" };
   type: {
     baseSize: number;

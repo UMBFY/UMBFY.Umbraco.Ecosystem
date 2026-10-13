@@ -52,6 +52,7 @@ public static class StarterKitDataTypeCatalog
     public const string ThemeSelectorName = "UMBFY - Theme Selector";
     public const string ColorTokenPickerName = "UMBFY - Color Token Picker";
     public const string TypographyPickerName = "UMBFY - Typography Picker";
+    public const string HeadingEditorName = "UMBFY - Heading Editor";
     public const string BackgroundEditorName = "UMBFY - Background Editor";
     public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
     public const string SpacingPickerName = "UMBFY - Spacing Picker";
@@ -99,6 +100,7 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid ThemeSelectorKey = Guid.Parse("a1000001-4444-4000-8000-000000000031");
     public static readonly Guid ColorTokenPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000032");
     public static readonly Guid TypographyPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000033");
+    public static readonly Guid HeadingEditorKey = Guid.Parse("a1000001-4444-4000-8000-00000000003b");
     public static readonly Guid BackgroundEditorKey = Guid.Parse("a1000001-4444-4000-8000-000000000034");
     public static readonly Guid ButtonStylePickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000035");
     public static readonly Guid SpacingPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000036");
@@ -146,6 +148,7 @@ public static class StarterKitDataTypeCatalog
         (ThemeSelectorName, ThemeSelectorKey),
         (ColorTokenPickerName, ColorTokenPickerKey),
         (TypographyPickerName, TypographyPickerKey),
+        (HeadingEditorName, HeadingEditorKey),
         (BackgroundEditorName, BackgroundEditorKey),
         (ButtonStylePickerName, ButtonStylePickerKey),
         (SpacingPickerName, SpacingPickerKey),
@@ -174,6 +177,7 @@ public static class StarterKitDataTypeCatalog
             [ThemeSelectorName] = PropertyEditorCatalog.ThemeSelector,
             [ColorTokenPickerName] = PropertyEditorCatalog.ColorTokenPicker,
             [TypographyPickerName] = PropertyEditorCatalog.TypographyPicker,
+            [HeadingEditorName] = PropertyEditorCatalog.HeadingEditor,
             [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
@@ -182,7 +186,7 @@ public static class StarterKitDataTypeCatalog
             [TrackingSettingsName] = PropertyEditorCatalog.TrackingSettings,
         };
 
-    public static IReadOnlyList<string> HeadingLevelItems { get; } = ["h1", "h2", "h3", "h4"];
+    public static IReadOnlyList<string> HeadingLevelItems { get; } = ["h1", "h2", "h3", "h4", "h5", "h6", "p"];
     public static IReadOnlyList<string> ComponentVariantItems { get; } =
         ["default", "compact", "emphasized", "minimal", "split", "centered", "fullBleed"];
     public static IReadOnlyList<string> HeroVariantItems { get; } =

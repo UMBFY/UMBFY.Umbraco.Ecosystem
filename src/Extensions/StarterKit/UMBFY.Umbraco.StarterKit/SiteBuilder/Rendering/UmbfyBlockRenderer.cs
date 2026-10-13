@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
@@ -89,9 +91,26 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         }
 
         StringBuilder sb = new();
+        bool injectAfterHero = depth == 0;
         foreach (BlockGridItem item in items)
         {
             sb.Append(await RenderGridItemAsync(html, item, context, depth).ConfigureAwait(false));
+            if (injectAfterHero &&
+                string.Equals(item.Content?.ContentType.Alias, ComponentSchemaAliases.HeroContent, StringComparison.Ordinal))
+            {
+                injectAfterHero = false;
+                // SK-08.14: "After banner" breadcrumbs sit just under the opening Hero.
+                if (html.ViewContext.HttpContext.Items.TryGetValue("__umbfy_site_context", out object? cached) &&
+                    cached is UmbfySiteContext site &&
+                    site.BreadcrumbChrome.Placement == BreadcrumbPlacement.AfterBanner &&
+                    site.Breadcrumbs.Items.Count > 0)
+                {
+                    IHtmlContent crumbs = await html.UmbfyBreadcrumbsAsync().ConfigureAwait(false);
+                    await using StringWriter writer = new();
+                    crumbs.WriteTo(writer, HtmlEncoder.Default);
+                    sb.Append(writer.ToString());
+                }
+            }
         }
 
         return sb.ToString();

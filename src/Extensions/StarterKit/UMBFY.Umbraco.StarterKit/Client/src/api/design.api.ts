@@ -41,6 +41,12 @@ export interface DesignTextPreset {
   lineHeight?: string | null;
   letterSpacing?: string | null;
   textTransform?: string | null;
+  builtIn?: boolean;
+  baseRoleId?: string | null;
+  schemeId?: string | null;
+  gradientFrom?: string | null;
+  gradientTo?: string | null;
+  gradientAngle?: number | null;
 }
 
 /** What the design editors can offer for the theme of the document being edited (SK-08.12). */
