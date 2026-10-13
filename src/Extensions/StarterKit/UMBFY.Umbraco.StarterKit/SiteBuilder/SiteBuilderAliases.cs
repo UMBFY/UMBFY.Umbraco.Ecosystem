@@ -108,6 +108,12 @@ public static class SiteBuilderAliases
     /// <summary>Styling and motion of a section or marketing component (on its settings element).</summary>
     public const string ComponentDesign = "componentDesign";
 
+    // SK-08.12 shared design editors (settings elements)
+    public const string HeadingStyle = "headingStyle";
+    public const string TextStyle = "textStyle";
+    public const string GridLayout = "gridLayout";
+    public const string CssClass = "cssClass";
+
     // Footer (Site Settings › Footer, and Footer nodes)
     public const string FooterCtaHeading = "footerCtaHeading";
     public const string FooterCtaText = "footerCtaText";

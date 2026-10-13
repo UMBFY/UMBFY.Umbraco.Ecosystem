@@ -112,17 +112,97 @@ body.umbfy-site {
   background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .5);
 }
 .umbfy-has-bg-image a:not(.umbfy-btn) { color: inherit; }
+@media (max-width: 39.99rem) { .umbfy-has-bg-mobile { background-image: var(--umbfy-bg-image-sm) !important; } }
 
 /* Visibility per device (Visibility editor). */
 @media (max-width: 39.99rem) { .umbfy-hide-mobile { display: none !important; } }
 @media (min-width: 40rem) and (max-width: 63.99rem) { .umbfy-hide-tablet { display: none !important; } }
 @media (min-width: 64rem) { .umbfy-hide-desktop { display: none !important; } }
 
-/* Typography roles (Typography picker). */
-.umbfy-type-display-xl { font-size: var(--umbfy-type-display-xl-size, 4rem); }
-.umbfy-type-display-l { font-size: var(--umbfy-type-display-l-size, 3.25rem); }
-.umbfy-type-body-large { font-size: var(--umbfy-type-body-large-size, 1.2rem); }
-.umbfy-type-body-small { font-size: var(--umbfy-type-body-small-size, .9rem); }
+/* Typography presets (Typography picker, SK-08.12). Each class applies one theme role: size, weight, line height,
+   tracking and family, whatever the element (an h2 can look like Display L, a p like Heading M). The extra
+   .umbfy-site keeps them above the element defaults (.umbfy-site h2). */
+.umbfy-site .umbfy-type-display-xl { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-display-xl-size, 4rem); font-weight: var(--umbfy-type-display-xl-weight, 700); line-height: var(--umbfy-type-display-xl-line-height, 1.2); letter-spacing: var(--umbfy-type-display-xl-letter-spacing, normal); }
+.umbfy-site .umbfy-type-display-l { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-display-l-size, 3.25rem); font-weight: var(--umbfy-type-display-l-weight, 700); line-height: var(--umbfy-type-display-l-line-height, 1.2); letter-spacing: var(--umbfy-type-display-l-letter-spacing, normal); }
+.umbfy-site .umbfy-type-h1 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3.25rem)); font-weight: var(--umbfy-type-h1-weight, 700); line-height: var(--umbfy-type-h1-line-height, 1.2); letter-spacing: var(--umbfy-type-h1-letter-spacing, normal); }
+.umbfy-site .umbfy-type-h2 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); font-weight: var(--umbfy-type-h2-weight, 700); line-height: var(--umbfy-type-h2-line-height, 1.2); letter-spacing: var(--umbfy-type-h2-letter-spacing, normal); }
+.umbfy-site .umbfy-type-h3 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h3-size, 1.35rem); font-weight: var(--umbfy-type-h3-weight, 700); line-height: var(--umbfy-type-h3-line-height, 1.2); letter-spacing: var(--umbfy-type-h3-letter-spacing, normal); }
+.umbfy-site .umbfy-type-h4 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h4-size, 1.15rem); font-weight: var(--umbfy-type-h4-weight, 700); line-height: var(--umbfy-type-h4-line-height, 1.2); letter-spacing: var(--umbfy-type-h4-letter-spacing, normal); }
+.umbfy-site .umbfy-type-h5 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h5-size, 1.05rem); font-weight: var(--umbfy-type-h5-weight, 700); line-height: var(--umbfy-type-h5-line-height, 1.2); letter-spacing: var(--umbfy-type-h5-letter-spacing, normal); }
+.umbfy-site .umbfy-type-h6 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h6-size, 1rem); font-weight: var(--umbfy-type-h6-weight, 700); line-height: var(--umbfy-type-h6-line-height, 1.2); letter-spacing: var(--umbfy-type-h6-letter-spacing, normal); text-transform: var(--umbfy-type-h6-text-transform, uppercase); }
+.umbfy-site .umbfy-type-body-large { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-large-size, 1.2rem); font-weight: var(--umbfy-type-body-large-weight, 400); line-height: var(--umbfy-type-body-large-line-height, 1.6); letter-spacing: var(--umbfy-type-body-large-letter-spacing, normal); }
+.umbfy-site .umbfy-type-body { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-size, 1rem); font-weight: var(--umbfy-type-body-weight, 400); line-height: var(--umbfy-type-body-line-height, 1.6); letter-spacing: var(--umbfy-type-body-letter-spacing, normal); }
+.umbfy-site .umbfy-type-body-small { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-small-size, .9rem); font-weight: var(--umbfy-type-body-small-weight, 400); line-height: var(--umbfy-type-body-small-line-height, 1.6); letter-spacing: var(--umbfy-type-body-small-letter-spacing, normal); }
+.umbfy-site .umbfy-type-caption { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-caption-size, .8rem); font-weight: var(--umbfy-type-caption-weight, 400); line-height: var(--umbfy-type-caption-line-height, 1.6); letter-spacing: var(--umbfy-type-caption-letter-spacing, normal); }
+.umbfy-site .umbfy-type-label { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-label-size, .8125rem); font-weight: var(--umbfy-type-label-weight, 400); line-height: var(--umbfy-type-label-line-height, 1.6); letter-spacing: var(--umbfy-type-label-letter-spacing, normal); text-transform: var(--umbfy-type-label-text-transform, uppercase); }
+.umbfy-site .umbfy-type-button { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-button-size, .9375rem); font-weight: var(--umbfy-type-button-weight, 400); line-height: var(--umbfy-type-button-line-height, 1.6); letter-spacing: var(--umbfy-type-button-letter-spacing, normal); }
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .umbfy-site .umbfy-md-type-display-xl { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-display-xl-size, 4rem); font-weight: var(--umbfy-type-display-xl-weight, 700); line-height: var(--umbfy-type-display-xl-line-height, 1.2); letter-spacing: var(--umbfy-type-display-xl-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-display-l { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-display-l-size, 3.25rem); font-weight: var(--umbfy-type-display-l-weight, 700); line-height: var(--umbfy-type-display-l-line-height, 1.2); letter-spacing: var(--umbfy-type-display-l-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-h1 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3.25rem)); font-weight: var(--umbfy-type-h1-weight, 700); line-height: var(--umbfy-type-h1-line-height, 1.2); letter-spacing: var(--umbfy-type-h1-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-h2 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); font-weight: var(--umbfy-type-h2-weight, 700); line-height: var(--umbfy-type-h2-line-height, 1.2); letter-spacing: var(--umbfy-type-h2-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-h3 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h3-size, 1.35rem); font-weight: var(--umbfy-type-h3-weight, 700); line-height: var(--umbfy-type-h3-line-height, 1.2); letter-spacing: var(--umbfy-type-h3-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-h4 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h4-size, 1.15rem); font-weight: var(--umbfy-type-h4-weight, 700); line-height: var(--umbfy-type-h4-line-height, 1.2); letter-spacing: var(--umbfy-type-h4-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-h5 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h5-size, 1.05rem); font-weight: var(--umbfy-type-h5-weight, 700); line-height: var(--umbfy-type-h5-line-height, 1.2); letter-spacing: var(--umbfy-type-h5-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-h6 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h6-size, 1rem); font-weight: var(--umbfy-type-h6-weight, 700); line-height: var(--umbfy-type-h6-line-height, 1.2); letter-spacing: var(--umbfy-type-h6-letter-spacing, normal); text-transform: var(--umbfy-type-h6-text-transform, uppercase); }
+  .umbfy-site .umbfy-md-type-body-large { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-large-size, 1.2rem); font-weight: var(--umbfy-type-body-large-weight, 400); line-height: var(--umbfy-type-body-large-line-height, 1.6); letter-spacing: var(--umbfy-type-body-large-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-body { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-size, 1rem); font-weight: var(--umbfy-type-body-weight, 400); line-height: var(--umbfy-type-body-line-height, 1.6); letter-spacing: var(--umbfy-type-body-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-body-small { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-small-size, .9rem); font-weight: var(--umbfy-type-body-small-weight, 400); line-height: var(--umbfy-type-body-small-line-height, 1.6); letter-spacing: var(--umbfy-type-body-small-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-caption { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-caption-size, .8rem); font-weight: var(--umbfy-type-caption-weight, 400); line-height: var(--umbfy-type-caption-line-height, 1.6); letter-spacing: var(--umbfy-type-caption-letter-spacing, normal); }
+  .umbfy-site .umbfy-md-type-label { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-label-size, .8125rem); font-weight: var(--umbfy-type-label-weight, 400); line-height: var(--umbfy-type-label-line-height, 1.6); letter-spacing: var(--umbfy-type-label-letter-spacing, normal); text-transform: var(--umbfy-type-label-text-transform, uppercase); }
+  .umbfy-site .umbfy-md-type-button { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-button-size, .9375rem); font-weight: var(--umbfy-type-button-weight, 400); line-height: var(--umbfy-type-button-line-height, 1.6); letter-spacing: var(--umbfy-type-button-letter-spacing, normal); }
+}
+@media (max-width: 39.99rem) {
+  .umbfy-site .umbfy-sm-type-display-xl { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-display-xl-size, 4rem); font-weight: var(--umbfy-type-display-xl-weight, 700); line-height: var(--umbfy-type-display-xl-line-height, 1.2); letter-spacing: var(--umbfy-type-display-xl-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-display-l { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-display-l-size, 3.25rem); font-weight: var(--umbfy-type-display-l-weight, 700); line-height: var(--umbfy-type-display-l-line-height, 1.2); letter-spacing: var(--umbfy-type-display-l-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-h1 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3.25rem)); font-weight: var(--umbfy-type-h1-weight, 700); line-height: var(--umbfy-type-h1-line-height, 1.2); letter-spacing: var(--umbfy-type-h1-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-h2 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); font-weight: var(--umbfy-type-h2-weight, 700); line-height: var(--umbfy-type-h2-line-height, 1.2); letter-spacing: var(--umbfy-type-h2-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-h3 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h3-size, 1.35rem); font-weight: var(--umbfy-type-h3-weight, 700); line-height: var(--umbfy-type-h3-line-height, 1.2); letter-spacing: var(--umbfy-type-h3-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-h4 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h4-size, 1.15rem); font-weight: var(--umbfy-type-h4-weight, 700); line-height: var(--umbfy-type-h4-line-height, 1.2); letter-spacing: var(--umbfy-type-h4-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-h5 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h5-size, 1.05rem); font-weight: var(--umbfy-type-h5-weight, 700); line-height: var(--umbfy-type-h5-line-height, 1.2); letter-spacing: var(--umbfy-type-h5-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-h6 { font-family: var(--umbfy-font-family-heading, inherit); font-size: var(--umbfy-type-h6-size, 1rem); font-weight: var(--umbfy-type-h6-weight, 700); line-height: var(--umbfy-type-h6-line-height, 1.2); letter-spacing: var(--umbfy-type-h6-letter-spacing, normal); text-transform: var(--umbfy-type-h6-text-transform, uppercase); }
+  .umbfy-site .umbfy-sm-type-body-large { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-large-size, 1.2rem); font-weight: var(--umbfy-type-body-large-weight, 400); line-height: var(--umbfy-type-body-large-line-height, 1.6); letter-spacing: var(--umbfy-type-body-large-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-body { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-size, 1rem); font-weight: var(--umbfy-type-body-weight, 400); line-height: var(--umbfy-type-body-line-height, 1.6); letter-spacing: var(--umbfy-type-body-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-body-small { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-body-small-size, .9rem); font-weight: var(--umbfy-type-body-small-weight, 400); line-height: var(--umbfy-type-body-small-line-height, 1.6); letter-spacing: var(--umbfy-type-body-small-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-caption { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-caption-size, .8rem); font-weight: var(--umbfy-type-caption-weight, 400); line-height: var(--umbfy-type-caption-line-height, 1.6); letter-spacing: var(--umbfy-type-caption-letter-spacing, normal); }
+  .umbfy-site .umbfy-sm-type-label { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-label-size, .8125rem); font-weight: var(--umbfy-type-label-weight, 400); line-height: var(--umbfy-type-label-line-height, 1.6); letter-spacing: var(--umbfy-type-label-letter-spacing, normal); text-transform: var(--umbfy-type-label-text-transform, uppercase); }
+  .umbfy-site .umbfy-sm-type-button { font-family: var(--umbfy-font-family-body, inherit); font-size: var(--umbfy-type-button-size, .9375rem); font-weight: var(--umbfy-type-button-weight, 400); line-height: var(--umbfy-type-button-line-height, 1.6); letter-spacing: var(--umbfy-type-button-letter-spacing, normal); }
+}
+.umbfy-site .umbfy-fw-regular { font-weight: 400; } .umbfy-site .umbfy-fw-medium { font-weight: 500; } .umbfy-site .umbfy-fw-semibold { font-weight: 600; } .umbfy-site .umbfy-fw-bold { font-weight: 700; }
+.umbfy-site .umbfy-lh-tight { line-height: 1.15; } .umbfy-site .umbfy-lh-normal { line-height: 1.45; } .umbfy-site .umbfy-lh-relaxed { line-height: 1.75; }
+.umbfy-site .umbfy-ls-tight { letter-spacing: -0.02em; } .umbfy-site .umbfy-ls-normal { letter-spacing: normal; } .umbfy-site .umbfy-ls-wide { letter-spacing: 0.06em; }
+.umbfy-site .umbfy-ff-heading { font-family: var(--umbfy-font-family-heading, inherit); } .umbfy-site .umbfy-ff-body { font-family: var(--umbfy-font-family-body, inherit); } .umbfy-site .umbfy-ff-mono { font-family: var(--umbfy-font-family-mono, ui-monospace, monospace); }
+.umbfy-site .umbfy-tt-none { text-transform: none; } .umbfy-site .umbfy-tt-uppercase { text-transform: uppercase; } .umbfy-site .umbfy-tt-capitalize { text-transform: capitalize; }
+.umbfy-text-justify { text-align: justify; }
+
+/* Colour schemes (SK-08.12). A scheme is a background plus the text, muted, link and border colours that read on
+   it; the theme stylesheet defines the values (--umbfy-scheme-{id}-*), these classes apply them. Text and borders
+   inside follow automatically; an explicit Text Colour on the block still wins (inline style). */
+.umbfy-scheme {
+  background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg);
+  --umbfy-color-text-primary: var(--umbfy-s-fg); --umbfy-color-text-secondary: var(--umbfy-s-fg); --umbfy-color-text-muted: var(--umbfy-s-muted);
+  --umbfy-color-text-link: var(--umbfy-s-link); --umbfy-color-text-link-hover: var(--umbfy-s-fg);
+  --umbfy-color-border-default: var(--umbfy-s-border); --umbfy-color-border-subtle: var(--umbfy-s-border); --umbfy-color-border-strong: var(--umbfy-s-fg);
+}
+.umbfy-scheme--page { --umbfy-s-bg: var(--umbfy-scheme-page-bg); --umbfy-s-fg: var(--umbfy-scheme-page-fg); --umbfy-s-muted: var(--umbfy-scheme-page-muted); --umbfy-s-link: var(--umbfy-scheme-page-link); --umbfy-s-border: var(--umbfy-scheme-page-border); --umbfy-s-hover: var(--umbfy-scheme-page-hover); }
+.umbfy-scheme--surface { --umbfy-s-bg: var(--umbfy-scheme-surface-bg); --umbfy-s-fg: var(--umbfy-scheme-surface-fg); --umbfy-s-muted: var(--umbfy-scheme-surface-muted); --umbfy-s-link: var(--umbfy-scheme-surface-link); --umbfy-s-border: var(--umbfy-scheme-surface-border); --umbfy-s-hover: var(--umbfy-scheme-surface-hover); }
+.umbfy-scheme--soft { --umbfy-s-bg: var(--umbfy-scheme-soft-bg); --umbfy-s-fg: var(--umbfy-scheme-soft-fg); --umbfy-s-muted: var(--umbfy-scheme-soft-muted); --umbfy-s-link: var(--umbfy-scheme-soft-link); --umbfy-s-border: var(--umbfy-scheme-soft-border); --umbfy-s-hover: var(--umbfy-scheme-soft-hover); }
+.umbfy-scheme--muted { --umbfy-s-bg: var(--umbfy-scheme-muted-bg); --umbfy-s-fg: var(--umbfy-scheme-muted-fg); --umbfy-s-muted: var(--umbfy-scheme-muted-muted); --umbfy-s-link: var(--umbfy-scheme-muted-link); --umbfy-s-border: var(--umbfy-scheme-muted-border); --umbfy-s-hover: var(--umbfy-scheme-muted-hover); }
+.umbfy-scheme--light { --umbfy-s-bg: var(--umbfy-scheme-light-bg); --umbfy-s-fg: var(--umbfy-scheme-light-fg); --umbfy-s-muted: var(--umbfy-scheme-light-muted); --umbfy-s-link: var(--umbfy-scheme-light-link); --umbfy-s-border: var(--umbfy-scheme-light-border); --umbfy-s-hover: var(--umbfy-scheme-light-hover); }
+.umbfy-scheme--brand { --umbfy-s-bg: var(--umbfy-scheme-brand-bg); --umbfy-s-fg: var(--umbfy-scheme-brand-fg); --umbfy-s-muted: var(--umbfy-scheme-brand-muted); --umbfy-s-link: var(--umbfy-scheme-brand-link); --umbfy-s-border: var(--umbfy-scheme-brand-border); --umbfy-s-hover: var(--umbfy-scheme-brand-hover); }
+.umbfy-scheme--brand-secondary { --umbfy-s-bg: var(--umbfy-scheme-brand-secondary-bg); --umbfy-s-fg: var(--umbfy-scheme-brand-secondary-fg); --umbfy-s-muted: var(--umbfy-scheme-brand-secondary-muted); --umbfy-s-link: var(--umbfy-scheme-brand-secondary-link); --umbfy-s-border: var(--umbfy-scheme-brand-secondary-border); --umbfy-s-hover: var(--umbfy-scheme-brand-secondary-hover); }
+.umbfy-scheme--accent { --umbfy-s-bg: var(--umbfy-scheme-accent-bg); --umbfy-s-fg: var(--umbfy-scheme-accent-fg); --umbfy-s-muted: var(--umbfy-scheme-accent-muted); --umbfy-s-link: var(--umbfy-scheme-accent-link); --umbfy-s-border: var(--umbfy-scheme-accent-border); --umbfy-s-hover: var(--umbfy-scheme-accent-hover); }
+.umbfy-scheme--dark { --umbfy-s-bg: var(--umbfy-scheme-dark-bg); --umbfy-s-fg: var(--umbfy-scheme-dark-fg); --umbfy-s-muted: var(--umbfy-scheme-dark-muted); --umbfy-s-link: var(--umbfy-scheme-dark-link); --umbfy-s-border: var(--umbfy-scheme-dark-border); --umbfy-s-hover: var(--umbfy-scheme-dark-hover); }
+.umbfy-scheme--success { --umbfy-s-bg: var(--umbfy-scheme-success-bg); --umbfy-s-fg: var(--umbfy-scheme-success-fg); --umbfy-s-muted: var(--umbfy-scheme-success-muted); --umbfy-s-link: var(--umbfy-scheme-success-link); --umbfy-s-border: var(--umbfy-scheme-success-border); --umbfy-s-hover: var(--umbfy-scheme-success-hover); }
+.umbfy-scheme--warning { --umbfy-s-bg: var(--umbfy-scheme-warning-bg); --umbfy-s-fg: var(--umbfy-scheme-warning-fg); --umbfy-s-muted: var(--umbfy-scheme-warning-muted); --umbfy-s-link: var(--umbfy-scheme-warning-link); --umbfy-s-border: var(--umbfy-scheme-warning-border); --umbfy-s-hover: var(--umbfy-scheme-warning-hover); }
+.umbfy-scheme--error { --umbfy-s-bg: var(--umbfy-scheme-error-bg); --umbfy-s-fg: var(--umbfy-scheme-error-fg); --umbfy-s-muted: var(--umbfy-scheme-error-muted); --umbfy-s-link: var(--umbfy-scheme-error-link); --umbfy-s-border: var(--umbfy-scheme-error-border); --umbfy-s-hover: var(--umbfy-scheme-error-hover); }
+/* On coloured schemes accents (eyebrows, figures) follow the text colour, like dark sections. */
+:is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--dark,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) :is(.umbfy-eyebrow, .umbfy-stat__value) { color: inherit; }
+.umbfy-scheme a:not(.umbfy-btn) { color: var(--umbfy-color-text-link); }
+/* Destructive buttons (SK-08.12) use the theme's error scheme. */
+.umbfy-btn.umbfy-btn--destructive { background: var(--umbfy-scheme-error-bg, #b91c1c); color: var(--umbfy-scheme-error-fg, #fff); border-color: var(--umbfy-scheme-error-bg, #b91c1c); }
+.umbfy-btn.umbfy-btn--destructive:hover { background: var(--umbfy-scheme-error-hover, #991b1b); border-color: var(--umbfy-scheme-error-hover, #991b1b); }
+
 
 /* ---------------------------------------------------------------- shared section header */
 .umbfy-section-header { max-width: 48rem; margin-bottom: var(--umbfy-space-10, 2.5rem); }
@@ -153,10 +233,13 @@ body.umbfy-site {
 .umbfy-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--umbfy-space-2, .5rem);
   padding: .7em 1.4em; font: inherit; font-weight: var(--umbfy-type-button-weight, 600); line-height: 1.2;
-  text-decoration: none; border: 1px solid transparent; border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem)); cursor: pointer;
+  text-decoration: none; border-width: 1px; border-style: solid; border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem)); cursor: pointer;
   text-transform: var(--umbfy-button-text-transform, none);
 }
+/* Border colour without specificity: the theme's button styles (outline borders) are loaded earlier and must win. */
+:where(.umbfy-btn) { border-color: transparent; }
 .umbfy-btn--small { padding: .45em 1em; font-size: .875rem; }
+@media (max-width: 39.99rem) { .umbfy-btn--full-mobile { width: 100%; } }
 .umbfy-btn--large { padding: .9em 1.8em; font-size: 1.1rem; }
 .umbfy-btn--shape-pill { border-radius: var(--umbfy-radius-pill, 999px); }
 .umbfy-btn--shape-square { border-radius: 0; }

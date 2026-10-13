@@ -1,3 +1,4 @@
+import type { DesignScheme } from "./design.api.js";
 import { starterKitFetch, type StarterKitAuthConfigProvider } from "./starter-kit.api.js";
 import type { ThemeRecipe } from "../shared/theme-designer.js";
 
@@ -50,6 +51,8 @@ export interface ThemeDesignerPreview {
   css: string;
   fontsHref?: string | null;
   contrast: ThemeDesignerContrast[];
+  /** SK-08.12: the theme's colour schemes with their readability checks. */
+  schemes?: DesignScheme[];
 }
 
 export function fetchThemeDesignerOptions(

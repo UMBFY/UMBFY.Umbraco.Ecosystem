@@ -31,6 +31,14 @@ export interface TypographyStyleValue {
   roleId?: string;
   alignment?: string;
   textTransform?: string;
+  /** SK-08.12: HTML element (semantics), independent of the look. */
+  element?: string;
+  weight?: string;
+  lineHeight?: string;
+  letterSpacing?: string;
+  family?: string;
+  colorTokenId?: string;
+  responsive?: { tablet?: string; mobile?: string };
 }
 
 export interface LayoutStyleValue {
@@ -46,7 +54,14 @@ export interface LayoutStyleValue {
   contentOrder?: string;
 }
 
-export type BackgroundKind = "inherit" | "transparent" | "semantic" | "custom" | "media";
+export type BackgroundKind = "inherit" | "transparent" | "semantic" | "custom" | "media" | "scheme" | "gradient";
+
+export interface BackgroundGradient {
+  type?: "linear" | "radial";
+  from?: string;
+  to?: string;
+  angle?: number;
+}
 
 export interface BackgroundStyleValue {
   schemaVersion: typeof SCHEMA_VERSION | string;
@@ -59,6 +74,11 @@ export interface BackgroundStyleValue {
   focalPoint?: string;
   overlayTokenId?: string;
   overlayOpacity?: number;
+  /** SK-08.12: colour scheme (background + text colours), the gradient, the image position and a phone image. */
+  schemeId?: string;
+  gradient?: BackgroundGradient;
+  position?: string;
+  mobileMediaKey?: string;
 }
 
 export interface ResponsiveStyleValue {
@@ -92,6 +112,7 @@ export interface ButtonStyleValue {
   radiusPreset?: string;
   iconPosition?: string;
   iconId?: string;
+  fullWidthMobile?: boolean;
 }
 
 export interface ThemeSelectorValue {

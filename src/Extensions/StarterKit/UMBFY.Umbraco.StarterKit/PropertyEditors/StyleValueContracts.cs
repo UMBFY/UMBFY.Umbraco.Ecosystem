@@ -79,13 +79,24 @@ public sealed record SpacingBox(
     string? Left = null,
     bool Linked = true);
 
-/// <summary>Typography role selection.</summary>
+/// <summary>
+/// Typography: which HTML element a text uses (semantics) and how it looks (a theme role plus optional weight,
+/// line height, tracking, family, colour and per-device roles). SK-08.12 added everything after
+/// <see cref="TextTransform"/>; older values read as before.
+/// </summary>
 public sealed record TypographyStyleValue(
     string SchemaVersion,
     StyleValueMode Mode,
     string? RoleId = null,
     string? Alignment = null,
-    string? TextTransform = null)
+    string? TextTransform = null,
+    string? Element = null,
+    string? Weight = null,
+    string? LineHeight = null,
+    string? LetterSpacing = null,
+    string? Family = null,
+    string? ColorTokenId = null,
+    TypographyResponsive? Responsive = null)
 {
     public static TypographyStyleValue Inherit() =>
         new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit);
@@ -93,6 +104,9 @@ public sealed record TypographyStyleValue(
     public static TypographyStyleValue FromRole(string roleId) =>
         new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Preset, RoleId: roleId);
 }
+
+/// <summary>Typography role per device (tablet 40–63.99rem, phone below 40rem); null follows the larger device.</summary>
+public sealed record TypographyResponsive(string? Tablet = null, string? Mobile = null);
 
 /// <summary>Layout configuration.</summary>
 public sealed record LayoutStyleValue(
@@ -122,8 +136,14 @@ public sealed record BackgroundStyleValue(
     string? Fit = null,
     string? FocalPoint = null,
     string? OverlayTokenId = null,
-    double? OverlayOpacity = null)
+    double? OverlayOpacity = null,
+    string? SchemeId = null,
+    BackgroundGradient? Gradient = null,
+    string? Position = null,
+    Guid? MobileMediaKey = null)
 {
+    public const string KindScheme = "scheme";
+    public const string KindGradient = "gradient";
     public const string KindInherit = "inherit";
     public const string KindTransparent = "transparent";
     public const string KindSemantic = "semantic";
@@ -133,6 +153,13 @@ public sealed record BackgroundStyleValue(
     public static BackgroundStyleValue Inherit() =>
         new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit, Kind: KindInherit);
 }
+
+/// <summary>A two-colour gradient between colour schemes (SK-08.12).</summary>
+/// <param name="Type"><c>linear</c> or <c>radial</c>.</param>
+/// <param name="From">Scheme id of the first colour.</param>
+/// <param name="To">Scheme id of the second colour.</param>
+/// <param name="Angle">Linear direction in degrees (0–360).</param>
+public sealed record BackgroundGradient(string? Type = null, string? From = null, string? To = null, int? Angle = null);
 
 /// <summary>Responsive override bag.</summary>
 public sealed record ResponsiveStyleValue(
@@ -173,7 +200,8 @@ public sealed record ButtonStyleValue(
     string? Size = null,
     string? RadiusPreset = null,
     string? IconPosition = null,
-    string? IconId = null)
+    string? IconId = null,
+    bool? FullWidthMobile = null)
 {
     public static ButtonStyleValue Inherit() =>
         new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit);

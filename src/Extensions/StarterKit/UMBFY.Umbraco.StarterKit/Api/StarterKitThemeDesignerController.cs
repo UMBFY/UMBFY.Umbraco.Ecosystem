@@ -149,7 +149,8 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
             css,
             fonts,
             build.Contrast.Select(c => new ThemeDesignerContrast(
-                c.Id, c.Label, c.Foreground, c.Background, c.Ratio, c.Required, c.Passes, c.Blocking, c.Field, c.Suggestion)).ToArray()));
+                c.Id, c.Label, c.Foreground, c.Background, c.Ratio, c.Required, c.Passes, c.Blocking, c.Field, c.Suggestion)).ToArray(),
+            DesignPalette.From(null, build, recipe).Schemes));
     }
 
     private string AbsoluteUrl(IPublishedContent content)
@@ -194,7 +195,8 @@ public sealed record ThemeDesignerPreview(
     string QueryKey,
     string Css,
     string? FontsHref,
-    IReadOnlyList<ThemeDesignerContrast> Contrast);
+    IReadOnlyList<ThemeDesignerContrast> Contrast,
+    IReadOnlyList<DesignScheme>? Schemes = null);
 
 public sealed record ThemeDesignerContrast(
     string Id,

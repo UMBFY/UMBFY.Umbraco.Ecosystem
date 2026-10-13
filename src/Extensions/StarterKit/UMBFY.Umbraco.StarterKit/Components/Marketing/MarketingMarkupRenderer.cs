@@ -558,12 +558,21 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         if (!string.IsNullOrWhiteSpace(heading))
         {
-            sb.Append("<h").Append(level).Append(" class=\"umbfy-section-heading\">").Append(E(heading)).Append("</h").Append(level).Append('>');
+            // SK-08.12: Heading Style sets the element (semantics) and the look separately.
+            if (model.HeadingStyle is { } headingStyle)
+            {
+                sb.Append(headingStyle.Open("umbfy-section-heading")).Append(E(heading)).Append(headingStyle.Close());
+            }
+            else
+            {
+                sb.Append("<h").Append(level).Append(" class=\"umbfy-section-heading\">").Append(E(heading)).Append("</h").Append(level).Append('>');
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(description))
         {
-            sb.Append("<p class=\"umbfy-lead\">").Append(E(description)).Append("</p>");
+            UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
+            sb.Append(lead.Open("umbfy-lead")).Append(E(description)).Append(lead.Close());
         }
 
         if (hasIntro)

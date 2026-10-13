@@ -53,6 +53,16 @@ public sealed class BlockMappingServices
     /// Standard root classes: <c>umbfy-component umbfy-component--{kind} umbfy-component--variant-{v}</c>
     /// plus the appearance utility classes.
     /// </summary>
+    /// <summary>
+    /// SK-08.12: a text's element and look from a Typography value (Heading Style, Text Style…), or null when the
+    /// block has none (the renderer then writes exactly the markup it always did).
+    /// </summary>
+    public static UmbfyTextStyle? TextStyle(IPublishedElement? settings, string alias, string defaultTag, IReadOnlyList<string> allowed)
+    {
+        TypographyStyleValue? value = PublishedValues.Json<TypographyStyleValue>(settings, alias);
+        return value is null || value.Mode == StyleValueMode.Inherit ? null : UmbfyTextStyle.Resolve(value, defaultTag, allowed);
+    }
+
     public static string CssClasses(string kind, BlockAppearance appearance, params string[] extra)
     {
         List<string> classes =

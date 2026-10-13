@@ -129,7 +129,8 @@ public sealed record ThemeCssCompileOptions(
     string? ThemeScopeAttributeValue = null,
     bool IncludeButtonPresets = true,
     bool IncludeComponentContracts = true,
-    bool Minify = true);
+    bool Minify = true,
+    bool IncludeColorSchemes = true);
 
 public sealed record CssCompilationResult(
     string Css,

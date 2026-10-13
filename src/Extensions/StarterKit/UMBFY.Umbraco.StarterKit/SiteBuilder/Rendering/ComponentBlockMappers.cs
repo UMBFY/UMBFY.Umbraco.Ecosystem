@@ -368,7 +368,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             Rtl: context.Render.Rtl,
             InlineStyle: look.InlineStyle,
             AnchorId: look.AnchorId,
-            InstanceId: context.InstanceId);
+            InstanceId: context.InstanceId,
+            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements),
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
 
         string folder = component?.ViewFolder ?? kind;
         return new UmbfyBlockView(component, folder, look.VariantId, model, () => fallback(model));

@@ -123,4 +123,6 @@ public sealed record MarketingRenderModel<TContent>(
     bool Rtl = false,
     string? InlineStyle = null,
     string? AnchorId = null,
-    string? InstanceId = null);
+    string? InstanceId = null,
+    UmbfyTextStyle? HeadingStyle = null,
+    UmbfyTextStyle? LeadStyle = null);
