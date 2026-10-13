@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.34.0`. Shipped: SK-00 → SK-08.12, SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)).
+**Package:** `0.34.0`. Shipped: SK-00 → SK-08.12, SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)). Component library QA: [QA-REPORT-0.34.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.34.0-COMPONENT-LIBRARY.md).
 
 **Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 

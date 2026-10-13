@@ -9,6 +9,7 @@
   "preview": "preview-blank.svg",
   "features": [
     "Home, About & Contact",
+    "Component library demo page",
     "Header & footer ready",
     "Privacy, terms & 404",
     "Contact form"
@@ -49,6 +50,10 @@
             {
               "label": "About",
               "page": "about"
+            },
+            {
+              "label": "Component library",
+              "page": "component-library"
             },
             {
               "label": "Contact",
@@ -149,6 +154,164 @@
                 "containerWidth": "narrow"
               }
             }
+          }
+        ]
+      },
+      {
+        "ref": "component-library",
+        "name": "Component library",
+        "values": {
+          "metaDescription": "A demo page with every core block type. Open it in the backoffice to edit styles and variants."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Component library",
+            "eyebrow": "Demo",
+            "description": "One example of each core block. Open Settings on a block to try every Style variant. For the full variant matrix use /__umbfy/validation/component-library on a CleanHost.",
+            "buttons": [
+              { "label": "Contact", "style": "primary", "page": "contact" },
+              { "label": "About", "style": "outline", "page": "about" }
+            ],
+            "settings": { "variant": "split-left" }
+          },
+          {
+            "type": "text",
+            "heading": "Text Section",
+            "body": "<p>Default and Centered styles are available on Settings › Style.</p>",
+            "settings": { "variant": "default" }
+          },
+          {
+            "type": "features",
+            "heading": "Feature Grid",
+            "description": "Icon Top is the default; try Icon Left, Bordered, Minimal and Featured First.",
+            "items": [
+              { "title": "Automations", "description": "One-click workflows.", "icon": "bolt" },
+              { "title": "Dashboards", "description": "Live metrics.", "icon": "chart" },
+              { "title": "Security", "description": "SSO and audit logs.", "icon": "shield" }
+            ],
+            "settings": { "variant": "icon-top" }
+          },
+          {
+            "type": "cards",
+            "heading": "Card Grid",
+            "description": "Styles: Standard, Image Top, Image Side, Horizontal, Featured, Minimal.",
+            "items": [
+              { "title": "Card one", "description": "Sample card.", "eyebrow": "Guide" },
+              { "title": "Card two", "description": "Another card.", "badge": "Popular" },
+              { "title": "Card three", "description": "Third card." }
+            ],
+            "settings": { "variant": "standard" }
+          },
+          {
+            "type": "textImage",
+            "heading": "Content + Media",
+            "body": "<p>Image Left, Image Right, Image Top, Overlapping and Contained.</p>",
+            "settings": { "variant": "image-right" }
+          },
+          {
+            "type": "stats",
+            "heading": "Statistics",
+            "items": [
+              { "value": "120", "label": "Sites", "suffix": "+" },
+              { "value": "98", "label": "Retention", "suffix": "%" },
+              { "value": "4.9", "label": "Rating", "suffix": "/5" }
+            ],
+            "settings": { "variant": "grid" }
+          },
+          {
+            "type": "logos",
+            "heading": "Logo Cloud",
+            "items": [
+              { "name": "Northwind" },
+              { "name": "Contoso" },
+              { "name": "Fabrikam" },
+              { "name": "Tailwind" }
+            ],
+            "settings": { "variant": "inline-row" }
+          },
+          {
+            "type": "testimonials",
+            "heading": "Testimonials",
+            "items": [
+              { "quote": "Editors ship pages without developer help.", "name": "Sam Chen", "role": "Marketing Lead", "organisation": "Contoso", "rating": 5 },
+              { "quote": "Themes stay consistent across kits.", "name": "Jordan Lee", "role": "Founder", "organisation": "Fabrikam", "rating": 5 }
+            ],
+            "settings": { "variant": "grid" }
+          },
+          {
+            "type": "iconList",
+            "heading": "Icon List",
+            "items": [
+              { "title": "Fast setup", "description": "Starter Sites in one click.", "icon": "bolt" },
+              { "title": "Accessible", "description": "WCAG-minded defaults.", "icon": "check" },
+              { "title": "Themed", "description": "Five built-in brands.", "icon": "palette" }
+            ],
+            "settings": { "variant": "checklist" }
+          },
+          {
+            "type": "faq",
+            "heading": "FAQ Accordion",
+            "items": [
+              { "question": "Where do I change styles?", "answer": "<p>Open the block Settings tab and pick a Style.</p>", "open": true },
+              { "question": "Where is the full variant matrix?", "answer": "<p>CleanHost route <code>/__umbfy/validation/component-library</code>.</p>" }
+            ],
+            "settings": { "variant": "single-column" }
+          },
+          {
+            "type": "pricing",
+            "heading": "Pricing Table",
+            "plans": [
+              { "name": "Starter", "price": "0", "period": "forever", "features": "3 projects\nCommunity support" },
+              { "name": "Team", "price": "29", "period": "month", "highlighted": true, "badge": "Popular", "features": "Unlimited projects\nSSO" },
+              { "name": "Business", "price": "99", "period": "month", "features": "Audit logs\nPriority support" }
+            ],
+            "settings": { "variant": "three-plans" }
+          },
+          {
+            "type": "tabs",
+            "heading": "Tabs",
+            "items": [
+              { "label": "Overview", "body": "<p>Overview panel.</p>" },
+              { "label": "Details", "body": "<p>Details panel.</p>" },
+              { "label": "FAQ", "body": "<p>FAQ panel.</p>" }
+            ],
+            "settings": { "variant": "horizontal" }
+          },
+          {
+            "type": "gallery",
+            "heading": "Image Gallery",
+            "items": [
+              { "caption": "One" },
+              { "caption": "Two" },
+              { "caption": "Three" }
+            ],
+            "settings": { "variant": "grid" }
+          },
+          {
+            "type": "video",
+            "heading": "Video Embed",
+            "provider": "youtube",
+            "url": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            "settings": { "variant": "responsive" }
+          },
+          {
+            "type": "listing",
+            "heading": "Related Content",
+            "items": [
+              { "title": "Related one", "description": "Sample." },
+              { "title": "Related two", "description": "Sample." }
+            ],
+            "settings": { "variant": "standard" }
+          },
+          {
+            "type": "cta",
+            "heading": "CTA Banner",
+            "description": "Try Centered, Horizontal, Split, Full Background and Compact styles.",
+            "buttons": [
+              { "label": "Contact us", "style": "primary", "page": "contact" }
+            ],
+            "settings": { "variant": "centered" }
           }
         ]
       },

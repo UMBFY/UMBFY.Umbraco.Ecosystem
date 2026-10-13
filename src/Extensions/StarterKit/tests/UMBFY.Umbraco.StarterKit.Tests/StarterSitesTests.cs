@@ -404,6 +404,16 @@ public sealed class StarterSitesTests
         Assert.Contains(refs.Warnings, w => w.Contains("typo", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Converter_JoinsStringArrays_ForTextEditors()
+    {
+        (BlueprintValueConverter converter, _) = Converter();
+        BlueprintProperty features = new("features", "Umbraco.TextArea", [], new Dictionary<Guid, BlueprintGridBlock>());
+        JsonNode? joined = converter.ElementValue(features, JsonNode.Parse("""["3 projects","Community support"]"""));
+        Assert.Equal("3 projects\nCommunity support", joined?.GetValue<string>());
+        Assert.DoesNotContain("System.Collections", joined?.ToString() ?? string.Empty, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("www.example.com", "www.example.com")]
     [InlineData("https://Example.com/", "example.com")]

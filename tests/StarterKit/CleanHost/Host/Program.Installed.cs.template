@@ -3,6 +3,7 @@ using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Demo;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
@@ -304,6 +305,30 @@ app.MapGet("/__umbfy/validation/starter-kit", async (
                                      schema.Skipped.Contains(ComponentSchemaAliases.DemoSk07DocumentType),
             schemaVersion = schema.Version
         }
+    });
+});
+
+app.MapGet("/__umbfy/validation/component-library", async (
+    IComponentLibraryDocument library,
+    HttpRequest request,
+    CancellationToken cancellationToken) =>
+{
+    string? theme = request.Query.TryGetValue("theme", out var themeValues) ? themeValues.FirstOrDefault() : null;
+    string html = await library.RenderHtmlAsync(theme, cancellationToken);
+    return Results.Content(html, "text/html; charset=utf-8");
+});
+
+app.MapGet("/__umbfy/validation/component-library/index", (IComponentLibraryDocument library) =>
+{
+    var variants = library.ExpectedVariants()
+        .GroupBy(v => v.ComponentId)
+        .Select(g => new { componentId = g.Key, variants = g.Select(x => x.VariantId).ToArray() })
+        .ToArray();
+    return Results.Json(new
+    {
+        componentCount = variants.Length,
+        variantCount = library.ExpectedVariants().Count,
+        components = variants
     });
 });
 
