@@ -7,7 +7,7 @@ describe("component design", () => {
     // Keep in sync with SiteBuilder/Design/ComponentDesign.cs (ComponentDesignTests checks the server side).
     expect(Object.fromEntries(Object.entries(COMPONENT_CHOICES).map(([k, v]) => [k, v.map(([id]) => id)]))).toEqual({
       preset: ["card", "outlined", "elevated", "tinted", "inverted"],
-      border: ["none", "thin", "strong", "accent"],
+      border: ["none", "thin", "strong", "dashed", "accent"],
       radius: ["none", "small", "medium", "large"],
       shadow: ["none", "subtle", "soft", "elevated"],
       margin: ["none", "small", "medium", "large"],
@@ -19,6 +19,9 @@ describe("component design", () => {
       easing: ["standard", "smooth", "snappy", "gentle"],
       trigger: ["scroll", "load"],
       hover: ["lift", "scale", "border", "shadow", "color"],
+      overlap: ["previous", "next", "float"],
+      overlapSize: ["small", "medium", "large"],
+      overlapMobile: ["off"],
     });
   });
 

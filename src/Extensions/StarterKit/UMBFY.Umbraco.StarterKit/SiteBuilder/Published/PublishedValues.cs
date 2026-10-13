@@ -174,6 +174,18 @@ public static class PublishedValues
         };
     }
 
+    /// <summary>Block List items with their settings element (null when the block has no settings).</summary>
+    public static IReadOnlyList<(IPublishedElement Content, IPublishedElement? Settings)> ElementsWithSettings(IPublishedElement? element, string alias)
+    {
+        object? raw = Raw(element, alias);
+        return raw switch
+        {
+            IEnumerable<BlockListItem> items => items.Where(i => i.Content is not null).Select(i => (i.Content, (IPublishedElement?)i.Settings)).ToArray(),
+            IEnumerable<IPublishedElement> elements => elements.Select(e => (e, (IPublishedElement?)null)).ToArray(),
+            _ => [],
+        };
+    }
+
     public static IPublishedContent? Content(IPublishedElement? element, string alias)
     {
         object? raw = Raw(element, alias);

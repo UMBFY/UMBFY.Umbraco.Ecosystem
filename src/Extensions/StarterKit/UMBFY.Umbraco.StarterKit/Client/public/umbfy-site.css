@@ -1079,6 +1079,27 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-feature-grid__items, .umbfy-card-grid__items { grid-template-columns: repeat(var(--umbfy-cols, 3), minmax(0, 1fr)); }
 }
 .umbfy-gap-none .umbfy-feature-grid__items, .umbfy-gap-none .umbfy-card-grid__items { gap: 0; }
+/* Grid Layout (SK-08.12): columns, gap and alignment per device. Each device falls back to the larger one;
+   desktop falls back to the block's Columns. Spans never exceed the columns (clamped on render), so no overflow. */
+.umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items) {
+  grid-template-columns: repeat(var(--umbfy-grid-cols-sm, var(--umbfy-grid-cols-md, var(--umbfy-grid-cols, var(--umbfy-cols, 3)))), minmax(0, 1fr));
+  gap: var(--umbfy-grid-gap-sm, var(--umbfy-grid-gap-md, var(--umbfy-grid-gap, var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)))));
+  align-items: var(--umbfy-grid-align-sm, var(--umbfy-grid-align-md, var(--umbfy-grid-align, stretch)));
+}
+@media (min-width: 40rem) {
+  .umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items) {
+    grid-template-columns: repeat(var(--umbfy-grid-cols-md, var(--umbfy-grid-cols, var(--umbfy-cols, 3))), minmax(0, 1fr));
+    gap: var(--umbfy-grid-gap-md, var(--umbfy-grid-gap, var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem))));
+    align-items: var(--umbfy-grid-align-md, var(--umbfy-grid-align, stretch));
+  }
+}
+@media (min-width: 64rem) {
+  .umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items) {
+    grid-template-columns: repeat(var(--umbfy-grid-cols, var(--umbfy-cols, 3)), minmax(0, 1fr));
+    gap: var(--umbfy-grid-gap, var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)));
+    align-items: var(--umbfy-grid-align, stretch);
+  }
+}
 .umbfy-gap-compact .umbfy-feature-grid__items, .umbfy-gap-compact .umbfy-card-grid__items { gap: var(--umbfy-space-3, .75rem); }
 .umbfy-gap-spacious .umbfy-feature-grid__items, .umbfy-gap-spacious .umbfy-card-grid__items { gap: var(--umbfy-space-10, 2.5rem); }
 
@@ -1119,6 +1140,41 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-card p { color: var(--umbfy-color-text-secondary, #334155); }
 .umbfy-card .umbfy-btn-group { margin-top: auto; position: relative; z-index: 1; }
 .umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card { border: 0; box-shadow: none; background: transparent; padding: 0; }
+
+/* Per-card appearance (SK-08.12): each card may carry its own scheme, type, media placement and span. */
+.umbfy-card.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
+.umbfy-card.umbfy-has-bg-image { background-size: cover; background-position: center; }
+/* Card titles keep their size with !important (above h3 rules); a chosen preset must win the same way. */
+.umbfy-card__title.umbfy-type-display-xl { font-size: var(--umbfy-type-display-xl-size) !important; } .umbfy-card__title.umbfy-type-display-l { font-size: var(--umbfy-type-display-l-size) !important; } .umbfy-card__title.umbfy-type-h1 { font-size: var(--umbfy-type-h1-size) !important; } .umbfy-card__title.umbfy-type-h2 { font-size: var(--umbfy-type-h2-size) !important; } .umbfy-card__title.umbfy-type-h3 { font-size: var(--umbfy-type-h3-size) !important; } .umbfy-card__title.umbfy-type-h4 { font-size: var(--umbfy-type-h4-size) !important; } .umbfy-card__title.umbfy-type-h5 { font-size: var(--umbfy-type-h5-size) !important; } .umbfy-card__title.umbfy-type-h6 { font-size: var(--umbfy-type-h6-size) !important; } .umbfy-card__title.umbfy-type-body-large { font-size: var(--umbfy-type-body-large-size) !important; } .umbfy-card__title.umbfy-type-body { font-size: var(--umbfy-type-body-size) !important; } .umbfy-card__title.umbfy-type-body-small { font-size: var(--umbfy-type-body-small-size) !important; } .umbfy-card__title.umbfy-type-caption { font-size: var(--umbfy-type-caption-size) !important; } .umbfy-card__title.umbfy-type-label { font-size: var(--umbfy-type-label-size) !important; } .umbfy-card__title.umbfy-type-button { font-size: var(--umbfy-type-button-size) !important; }
+@media (min-width: 40rem) and (max-width: 63.99rem) { .umbfy-card__title.umbfy-md-type-display-xl { font-size: var(--umbfy-type-display-xl-size) !important; } .umbfy-card__title.umbfy-md-type-display-l { font-size: var(--umbfy-type-display-l-size) !important; } .umbfy-card__title.umbfy-md-type-h1 { font-size: var(--umbfy-type-h1-size) !important; } .umbfy-card__title.umbfy-md-type-h2 { font-size: var(--umbfy-type-h2-size) !important; } .umbfy-card__title.umbfy-md-type-h3 { font-size: var(--umbfy-type-h3-size) !important; } .umbfy-card__title.umbfy-md-type-h4 { font-size: var(--umbfy-type-h4-size) !important; } .umbfy-card__title.umbfy-md-type-h5 { font-size: var(--umbfy-type-h5-size) !important; } .umbfy-card__title.umbfy-md-type-h6 { font-size: var(--umbfy-type-h6-size) !important; } .umbfy-card__title.umbfy-md-type-body-large { font-size: var(--umbfy-type-body-large-size) !important; } .umbfy-card__title.umbfy-md-type-body { font-size: var(--umbfy-type-body-size) !important; } .umbfy-card__title.umbfy-md-type-body-small { font-size: var(--umbfy-type-body-small-size) !important; } .umbfy-card__title.umbfy-md-type-caption { font-size: var(--umbfy-type-caption-size) !important; } .umbfy-card__title.umbfy-md-type-label { font-size: var(--umbfy-type-label-size) !important; } .umbfy-card__title.umbfy-md-type-button { font-size: var(--umbfy-type-button-size) !important; } }
+@media (max-width: 39.99rem) { .umbfy-card__title.umbfy-sm-type-display-xl { font-size: var(--umbfy-type-display-xl-size) !important; } .umbfy-card__title.umbfy-sm-type-display-l { font-size: var(--umbfy-type-display-l-size) !important; } .umbfy-card__title.umbfy-sm-type-h1 { font-size: var(--umbfy-type-h1-size) !important; } .umbfy-card__title.umbfy-sm-type-h2 { font-size: var(--umbfy-type-h2-size) !important; } .umbfy-card__title.umbfy-sm-type-h3 { font-size: var(--umbfy-type-h3-size) !important; } .umbfy-card__title.umbfy-sm-type-h4 { font-size: var(--umbfy-type-h4-size) !important; } .umbfy-card__title.umbfy-sm-type-h5 { font-size: var(--umbfy-type-h5-size) !important; } .umbfy-card__title.umbfy-sm-type-h6 { font-size: var(--umbfy-type-h6-size) !important; } .umbfy-card__title.umbfy-sm-type-body-large { font-size: var(--umbfy-type-body-large-size) !important; } .umbfy-card__title.umbfy-sm-type-body { font-size: var(--umbfy-type-body-size) !important; } .umbfy-card__title.umbfy-sm-type-body-small { font-size: var(--umbfy-type-body-small-size) !important; } .umbfy-card__title.umbfy-sm-type-caption { font-size: var(--umbfy-type-caption-size) !important; } .umbfy-card__title.umbfy-sm-type-label { font-size: var(--umbfy-type-label-size) !important; } .umbfy-card__title.umbfy-sm-type-button { font-size: var(--umbfy-type-button-size) !important; } }
+.umbfy-card__icon { --umbfy-icon-size: 2rem; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-card.umbfy-scheme .umbfy-card__icon, .umbfy-card--media-background .umbfy-card__icon { color: inherit; }
+.umbfy-card--type-icon .umbfy-card__icon { --umbfy-icon-size: 2.5rem; }
+.umbfy-card--type-featured { border-width: 2px; border-color: var(--umbfy-color-primary, #2563eb); box-shadow: var(--umbfy-card-shadow-hover, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1))); }
+.umbfy-card--type-minimal:not(.umbfy-scheme) { border: 0; box-shadow: none; background: transparent; padding: 0; }
+.umbfy-card--ratio-1-1 .umbfy-card__media { aspect-ratio: 1 / 1; }
+.umbfy-card--ratio-4-3 .umbfy-card__media { aspect-ratio: 4 / 3; }
+.umbfy-card--ratio-3-2 .umbfy-card__media { aspect-ratio: 3 / 2; }
+.umbfy-card--ratio-16-9 .umbfy-card__media { aspect-ratio: 16 / 9; }
+.umbfy-card--ratio-3-4 .umbfy-card__media { aspect-ratio: 3 / 4; }
+@media (min-width: 40rem) {
+  .umbfy-card--media-start, .umbfy-card--media-end { display: grid; grid-template-columns: 40% 1fr; column-gap: var(--umbfy-space-6, 1.5rem); align-content: start; }
+  .umbfy-card--media-start > :not(.umbfy-card__media), .umbfy-card--media-end > :not(.umbfy-card__media) { grid-column: 2; }
+  .umbfy-card--media-end { grid-template-columns: 1fr 40%; }
+  .umbfy-card--media-end > :not(.umbfy-card__media) { grid-column: 1; }
+  .umbfy-card--media-start .umbfy-card__media, .umbfy-card--media-end .umbfy-card__media { grid-row: 1 / span 6; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border-radius: var(--umbfy-radius-medium, .5rem); }
+  .umbfy-card--media-start .umbfy-card__media { grid-column: 1; }
+  .umbfy-card--media-end .umbfy-card__media { grid-column: 2; }
+}
+/* Image behind the text: the card's scheme (dark by default) colours the overlay and the text. */
+.umbfy-card--media-background { overflow: hidden; min-height: 18rem; justify-content: flex-end; isolation: isolate; }
+.umbfy-card--media-background .umbfy-card__media { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; object-fit: cover; z-index: -2; }
+.umbfy-card--media-background::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--umbfy-s-bg, #0f172a); opacity: var(--umbfy-overlay-opacity, .65); }
+@media (min-width: 64rem) {
+  .umbfy-card--span { grid-column: span var(--umbfy-span, 1); }
+  .umbfy-card--row-span { grid-row: span var(--umbfy-row-span, 1); }
+}
 @media (min-width: 40rem) {
   .umbfy-component--card-grid.umbfy-component--variant-horizontal .umbfy-card,
   .umbfy-component--card-grid.umbfy-component--variant-image-side .umbfy-card { display: grid; grid-template-columns: 40% 1fr; column-gap: var(--umbfy-space-6, 1.5rem); }
@@ -1716,6 +1772,31 @@ html.umbfy-motion-on .umbfy-cd--anim-stagger:not(.umbfy-in) :is(.umbfy-feature-g
 .umbfy-search-results__title { font-size: 1.15rem; font-weight: 600; }
 .umbfy-search-results__description { margin: .25rem 0 0; color: var(--umbfy-color-text-secondary, #475569); }
 .umbfy-search-results__pages { display: flex; gap: var(--umbfy-space-4, 1rem); }
+
+/* ---------------------------------------------------------------- section position & overlap (SK-08.12) */
+/* Vertical only (no horizontal movement, so no horizontal scroll); DOM, reading and focus order unchanged.
+   The neighbouring block grows by the same amount (transparent border: its own background shows through),
+   so nothing of it is hidden under the overlap. Browsers without :has() simply overlap its padding. */
+:is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-next, .umbfy-cd--overlap-float) { --umbfy-overlap: var(--umbfy-space-16, 4rem); position: relative; z-index: 2; }
+.umbfy-cd--overlap-size-small { --umbfy-overlap: var(--umbfy-space-8, 2rem); }
+.umbfy-cd--overlap-size-medium { --umbfy-overlap: var(--umbfy-space-16, 4rem); }
+.umbfy-cd--overlap-size-large { --umbfy-overlap: var(--umbfy-space-24, 6rem); }
+.umbfy-cd--overlap-previous { margin-top: calc(-1 * var(--umbfy-overlap)); }
+.umbfy-block:has(+ .umbfy-cd--overlap-previous) { border-bottom: var(--umbfy-overlap) solid transparent; }
+.umbfy-cd--overlap-next { margin-bottom: calc(-1 * var(--umbfy-overlap)); }
+.umbfy-cd--overlap-next + .umbfy-block { border-top: var(--umbfy-overlap) solid transparent; }
+.umbfy-cd--overlap-float > .umbfy-container {
+  background: var(--umbfy-color-surface-elevated, #fff); color: var(--umbfy-color-text-primary, #0f172a);
+  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); box-shadow: var(--umbfy-shadow-large, 0 12px 28px rgba(15,23,42,.14));
+  padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)); max-width: min(var(--umbfy-container-default, 72rem), calc(100% - 2 * var(--umbfy-container-gutter, 1rem)));
+}
+.umbfy-cd--overlap-float.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-float.umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-float.umbfy-cd--overlap-size-large { margin-top: calc(-1 * var(--umbfy-overlap)); }
+.umbfy-block:has(+ .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large)) { border-bottom: var(--umbfy-overlap) solid transparent; }
+.umbfy-cd--border-dashed { --umbfy-cd-border: var(--umbfy-border-width, 1px) dashed var(--umbfy-color-border-strong, #94a3b8); }
+@media (max-width: 39.99rem) {
+  .umbfy-cd--overlap-mobile-off { margin-top: 0; margin-bottom: 0; }
+  .umbfy-block:has(+ .umbfy-cd--overlap-mobile-off), .umbfy-cd--overlap-mobile-off + .umbfy-block { border-top-width: 0; border-bottom-width: 0; }
+}
 
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the

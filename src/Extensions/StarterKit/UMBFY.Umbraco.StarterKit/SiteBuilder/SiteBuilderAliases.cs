@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v20";
+    public const string SchemaVersion = "starter-kit-site-builder-v21";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -111,6 +111,7 @@ public static class SiteBuilderAliases
     // SK-08.12 shared design editors (settings elements)
     public const string HeadingStyle = "headingStyle";
     public const string TextStyle = "textStyle";
+    public const string TitleStyle = "titleStyle";
     public const string GridLayout = "gridLayout";
     public const string CssClass = "cssClass";
 
@@ -284,6 +285,18 @@ public static class SiteBuilderAliases
     public static readonly Guid MegaWidthDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001b");
     public static readonly Guid FooterDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001c");
     public static readonly Guid FooterNewsletterDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001d");
+    // SK-08.12 shared design editors
+    public const string CardItemSettings = "umbfyCardItemSettings";
+    public static readonly Guid CardItemSettingsKey = Guid.Parse("a1000001-0008-4000-8000-0000000000b8");
+    public static readonly Guid HeadingStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000020");
+    public static readonly Guid TextStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000021");
+    public static readonly Guid TitleStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000022");
+    public static readonly Guid CardTypeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000023");
+    public static readonly Guid CardImagePositionDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000024");
+    public static readonly Guid CardColumnSpanDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000025");
+    public static readonly Guid CardRowSpanDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000026");
+    public static readonly Guid GridLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000027");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");

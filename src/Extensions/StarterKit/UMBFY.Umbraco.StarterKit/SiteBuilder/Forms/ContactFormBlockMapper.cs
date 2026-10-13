@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.Components;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using UMBFY.Umbraco.StarterKit.Components.Links;
@@ -97,7 +98,8 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
             ShowError: isThisForm && result == "error",
             context.Render.IsPreview,
             DeliveryConfigured: SafeCanSend(),
-            NewsletterOptIn: PublishedValues.Text(c, SiteBuilderAliases.ContactNewsletterOptIn));
+            NewsletterOptIn: PublishedValues.Text(c, SiteBuilderAliases.ContactNewsletterOptIn),
+            HeadingStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements));
 
         return new UmbfyBlockView(null, "ContactForm", variant, model, () => _markup.RenderContactForm(model));
     }

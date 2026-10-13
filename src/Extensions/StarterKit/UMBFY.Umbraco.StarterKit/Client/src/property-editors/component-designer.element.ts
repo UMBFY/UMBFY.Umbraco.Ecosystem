@@ -1,5 +1,5 @@
 import { html, customElement } from "@umbraco-cms/backoffice/external/lit";
-import { COMPONENT_CHOICES, componentDefault, TIMING_OPTIONS } from "../shared/component-design.js";
+import { COMPONENT_CHOICES, componentDefault, OVERLAP_OPTIONS, TIMING_OPTIONS } from "../shared/component-design.js";
 import { UmbfyChoiceDesignerElement, type ChoiceGroup } from "./choice-designer.base.js";
 
 /**
@@ -44,6 +44,15 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
       title: "Hover",
       options: [{ option: "hover", label: "Cards and items on hover", help: "Also shown when an item has keyboard focus." }],
     },
+    {
+      title: "Position",
+      help: "Let this block overlap its neighbour or float as a raised panel. Reading and keyboard order never change.",
+      options: [
+        { option: "overlap", label: "Position" },
+        { option: "overlapSize", label: "Overlap amount" },
+        { option: "overlapMobile", label: "On phones" },
+      ],
+    },
   ];
 
   protected defaultLabel(option: string): string {
@@ -55,6 +64,9 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
     super.set(option, value);
     if (option === "animation" && (value == null || value === "none")) {
       for (const timing of TIMING_OPTIONS) if (this._value[timing] != null) super.set(timing, null);
+    }
+    if (option === "overlap" && value == null) {
+      for (const extra of OVERLAP_OPTIONS) if (this._value[extra] != null) super.set(extra, null);
     }
   }
 }

@@ -20,7 +20,7 @@ public sealed record ComponentDesign
     /// <summary>Panel look of the content: <c>card</c>, <c>outlined</c>, <c>elevated</c>, <c>tinted</c> or <c>inverted</c>.</summary>
     public string? Preset { get; init; }
 
-    /// <summary>Panel border: <c>none</c>, <c>thin</c>, <c>strong</c> or <c>accent</c> (brand-coloured top edge).</summary>
+    /// <summary>Panel border: <c>none</c>, <c>thin</c>, <c>strong</c>, <c>dashed</c> or <c>accent</c> (brand-coloured top edge).</summary>
     public string? Border { get; init; }
 
     /// <summary>Panel corners: <c>none</c>, <c>small</c>, <c>medium</c> or <c>large</c>.</summary>
@@ -59,10 +59,22 @@ public sealed record ComponentDesign
     /// <summary>Hovered cards and items: <c>lift</c>, <c>scale</c>, <c>border</c>, <c>shadow</c> or <c>color</c>.</summary>
     public string? Hover { get; init; }
 
+    /// <summary>
+    /// SK-08.12 position: <c>previous</c> (pulls up over the block above), <c>next</c> (reaches down over the block
+    /// below) or <c>float</c> (the content becomes a raised panel). Reading and focus order never change.
+    /// </summary>
+    public string? Overlap { get; init; }
+
+    /// <summary>How far it overlaps: <c>small</c>, <c>medium</c> or <c>large</c> (theme spacing).</summary>
+    public string? OverlapSize { get; init; }
+
+    /// <summary><c>off</c> stacks it normally on phones.</summary>
+    public string? OverlapMobile { get; init; }
+
     internal static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         [nameof(Preset)] = ["card", "outlined", "elevated", "tinted", "inverted"],
-        [nameof(Border)] = ["none", "thin", "strong", "accent"],
+        [nameof(Border)] = ["none", "thin", "strong", "dashed", "accent"],
         [nameof(Radius)] = ["none", "small", "medium", "large"],
         [nameof(Shadow)] = ["none", "subtle", "soft", "elevated"],
         [nameof(Margin)] = ["none", "small", "medium", "large"],
@@ -74,6 +86,9 @@ public sealed record ComponentDesign
         [nameof(Easing)] = ["standard", "smooth", "snappy", "gentle"],
         [nameof(Trigger)] = ["scroll", "load"],
         [nameof(Hover)] = ["lift", "scale", "border", "shadow", "color"],
+        [nameof(Overlap)] = ["previous", "next", "float"],
+        [nameof(OverlapSize)] = ["small", "medium", "large"],
+        [nameof(OverlapMobile)] = ["off"],
     };
 
     /// <summary>Class prefix per option (<c>umbfy-cd--{prefix}-{value}</c>).</summary>
@@ -92,6 +107,9 @@ public sealed record ComponentDesign
         [nameof(Easing)] = "ease",
         [nameof(Trigger)] = "trigger",
         [nameof(Hover)] = "hover",
+        [nameof(Overlap)] = "overlap",
+        [nameof(OverlapSize)] = "overlap-size",
+        [nameof(OverlapMobile)] = "overlap-mobile",
     };
 
     [JsonIgnore]
@@ -122,7 +140,16 @@ public sealed record ComponentDesign
             Easing = One(Easing, nameof(Easing)),
             Trigger = One(Trigger, nameof(Trigger)),
             Hover = One(Hover, nameof(Hover)),
+            Overlap = One(Overlap, nameof(Overlap)),
+            OverlapSize = One(OverlapSize, nameof(OverlapSize)),
+            OverlapMobile = One(OverlapMobile, nameof(OverlapMobile)),
         };
+
+        // Size and phone behaviour only mean something with an overlap.
+        if (d.Overlap is null)
+        {
+            d = d with { OverlapSize = null, OverlapMobile = null };
+        }
 
         // Timing only means something with an animation.
         return d.Animates ? d : d with { Duration = null, Delay = null, Easing = null, Trigger = null };
@@ -166,6 +193,7 @@ public sealed record ComponentDesign
                      (nameof(Margin), Margin), (nameof(Density), Density), (nameof(ColumnGap), ColumnGap),
                      (nameof(Animation), Animation), (nameof(Duration), Duration), (nameof(Delay), Delay), (nameof(Easing), Easing),
                      (nameof(Trigger), Trigger), (nameof(Hover), Hover),
+                     (nameof(Overlap), Overlap), (nameof(OverlapSize), OverlapSize), (nameof(OverlapMobile), OverlapMobile),
                  })
         {
             if (value is not null)

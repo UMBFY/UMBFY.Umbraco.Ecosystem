@@ -34,4 +34,6 @@ public sealed record HeroRenderModel(
     string CssClasses,
     string? StylesheetUrl,
     string? InlineStyle = null,
-    string? AnchorId = null);
+    string? AnchorId = null,
+    UmbfyTextStyle? HeadingStyle = null,
+    UmbfyTextStyle? LeadStyle = null);

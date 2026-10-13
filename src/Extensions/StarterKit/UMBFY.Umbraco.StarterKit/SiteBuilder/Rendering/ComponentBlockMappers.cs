@@ -64,7 +64,9 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
             CssClasses: BlockMappingServices.CssClasses("text-section", look, extra),
             InlineStyle: look.InlineStyle ?? string.Empty,
             AnchorId: look.AnchorId,
-            HeadingLevel: 2);
+            HeadingLevel: 2,
+            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements),
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
 
         return new UmbfyBlockView(component, "TextSection", variant.Id, model, () => _markup.Render(model));
     }
@@ -130,7 +132,9 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             BlockMappingServices.CssClasses("hero", look, content.HasMedia ? "umbfy-hero--has-media" : "umbfy-hero--text-only"),
             StylesheetUrl: null,
             InlineStyle: look.InlineStyle,
-            AnchorId: look.AnchorId);
+            AnchorId: look.AnchorId,
+            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h" + Math.Clamp(content.HeadingLevel, 1, 6), UmbfyTextStyle.HeadingElements),
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
 
         return new UmbfyBlockView(component, component.ViewFolder, variant.Id, model, () => _markup.RenderHero(model));
     }
@@ -200,7 +204,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.CardGridContent => Build(context, StarterKitConstants.CardGridComponentId, "card-grid",
                 () => new CardGridContent(
                     PublishedValues.Text(c, "heading") ?? string.Empty,
-                    CardItems(c),
+                    CardItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
                     PublishedValues.Text(c, "eyebrow"),
                     PublishedValues.Text(c, "description"),
                     _services.ButtonGroup(c),
@@ -401,11 +405,11 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<FeatureItem>(c, "itemsJson");
     }
 
-    private IReadOnlyList<CardItem> CardItems(IPublishedElement c)
+    private IReadOnlyList<CardItem> CardItems(IPublishedElement c, int columns)
     {
         List<CardItem> items = [];
         int order = 0;
-        foreach (IPublishedElement item in PublishedValues.Elements(c, "items").Take(MaxItems))
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
         {
             string? title = PublishedValues.Text(item, "title");
             if (title is null)
@@ -414,6 +418,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             }
 
             UmbfyImage? image = _services.Media.Image(item, "image");
+            string? icon = PublishedValues.Text(item, "iconKey");
+            UmbfyButtonGroup? buttons = _services.ButtonGroup(item);
             items.Add(new CardItem(
                 title,
                 PublishedValues.Text(item, "description"),
@@ -422,7 +428,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 image?.Url,
                 image?.Alt,
                 BlockMappingServices.ItemLink(item),
-                SortOrder: order++));
+                buttons is { Buttons.Count: > 0 } ? buttons : null,
+                SortOrder: order++,
+                IconKey: MarketingValidation.IsSafeIconKey(icon) ? icon : null,
+                Appearance: _services.CardAppearance(settings, columns)));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<CardItem>(c, "itemsJson");

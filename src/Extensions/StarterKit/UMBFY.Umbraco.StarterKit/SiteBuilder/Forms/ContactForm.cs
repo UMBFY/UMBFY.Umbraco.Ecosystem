@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.Components;
 using System.Globalization;
 using System.Net.Mail;
 using Microsoft.AspNetCore.DataProtection;
@@ -31,7 +32,8 @@ public sealed record ContactFormRenderModel(
     bool ShowError,
     bool IsPreview,
     bool DeliveryConfigured,
-    string? NewsletterOptIn = null);
+    string? NewsletterOptIn = null,
+    UmbfyTextStyle? HeadingStyle = null);
 
 /// <summary>Posted contact form values (already trimmed).</summary>
 public sealed record ContactFormInput(

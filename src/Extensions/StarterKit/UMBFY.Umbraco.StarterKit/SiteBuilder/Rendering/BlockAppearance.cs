@@ -136,6 +136,8 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         ApplyLayout(settings, classes);
         ApplyTypography(settings, classes);
         ApplyResponsive(settings, classes);
+        ApplyGridLayout(settings, classes, style);
+        ApplyCssClass(settings, classes);
 
         string? containerWidth = PublishedValues.Text(settings, "mediaWidth");
         if (containerWidth is not null && ContainerWidths.Contains(containerWidth))
@@ -439,6 +441,80 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             }
         }
     }
+
+    private static readonly IReadOnlyDictionary<string, string> GridGaps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["none"] = "0",
+        ["small"] = "var(--umbfy-space-3, .75rem)",
+        ["medium"] = "var(--umbfy-space-6, 1.5rem)",
+        ["large"] = "var(--umbfy-space-10, 2.5rem)",
+    };
+
+    private static readonly string[] GridAlignments = ["start", "center", "end", "stretch"];
+
+    /// <summary>
+    /// SK-08.12: Grid Layout (Responsive editor, grid fields). Columns per device become variables read by
+    /// <c>.umbfy-grid--fixed</c>; a device without a value follows the larger one. Nothing set: no class, no style.
+    /// </summary>
+    private static void ApplyGridLayout(IPublishedElement settings, List<string> classes, StringBuilder style)
+    {
+        ResponsiveStyleValue? grid = PublishedValues.Json<ResponsiveStyleValue>(settings, SiteBuilderAliases.GridLayout);
+        if (grid is null)
+        {
+            return;
+        }
+
+        string? Read(string? breakpoint, string key)
+        {
+            IReadOnlyDictionary<string, string>? values = breakpoint is null
+                ? grid.Base
+                : grid.Responsive is { } responsive && responsive.TryGetValue(breakpoint, out IReadOnlyDictionary<string, string>? bp) ? bp : null;
+            return values is not null && values.TryGetValue(key, out string? v) ? v?.Trim() : null;
+        }
+
+        bool any = false;
+        foreach ((string? breakpoint, string suffix) in new (string?, string)[] { (null, string.Empty), ("tablet", "-md"), ("mobile", "-sm") })
+        {
+            if (int.TryParse(Read(breakpoint, "columns"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int columns) &&
+                columns is >= 1 and <= 6)
+            {
+                AppendStyle(style, "--umbfy-grid-cols" + suffix, columns.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                any = true;
+            }
+
+            if (Read(breakpoint, "gap") is { } gap && GridGaps.TryGetValue(gap, out string? gapValue))
+            {
+                AppendStyle(style, "--umbfy-grid-gap" + suffix, gapValue);
+                any = true;
+            }
+
+            if (Read(breakpoint, "align") is { } align && GridAlignments.Contains(align.ToLowerInvariant()))
+            {
+                AppendStyle(style, "--umbfy-grid-align" + suffix, align.ToLowerInvariant());
+                any = true;
+            }
+        }
+
+        if (any)
+        {
+            classes.Add("umbfy-grid--fixed");
+        }
+    }
+
+    /// <summary>SK-08.12: up to three of the editor's own class names; never one of the package's (<c>umbfy-</c>).</summary>
+    private static void ApplyCssClass(IPublishedElement settings, List<string> classes) =>
+        classes.AddRange(SafeCssClasses(PublishedValues.Text(settings, SiteBuilderAliases.CssClass)));
+
+    internal static IEnumerable<string> SafeCssClasses(string? value) =>
+        (value ?? string.Empty)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(c => c.ToLowerInvariant())
+            .Where(c => CssClassPattern().IsMatch(c) && !c.StartsWith("umbfy-", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .Take(3);
+
+    [GeneratedRegex("^[a-z][a-z0-9-]{1,40}$", RegexOptions.CultureInvariant)]
+    private static partial Regex CssClassPattern();
 
     /// <summary>Converts a design-token id (e.g. <c>color.surface.inverse</c>) to a CSS var reference.</summary>
     internal static string? TokenVar(string? tokenId)

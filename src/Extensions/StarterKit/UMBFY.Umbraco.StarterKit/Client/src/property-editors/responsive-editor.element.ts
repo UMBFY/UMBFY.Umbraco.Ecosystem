@@ -7,6 +7,8 @@ import {
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
+import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
+import { GRID_FIELDS, effectiveGrid, gridFieldsFromConfig, type GridDevice, type GridField } from "../shared/grid-layout.js";
 import {
   SCHEMA_VERSION,
   type ResponsiveStyleValue,
@@ -45,8 +47,84 @@ export class UmbfySkResponsiveEditorElement extends UmbLitElement {
     return this._value;
   }
 
+  /** SK-08.12: data type configuration `fields` ("columns,gap,align") turns this into the Grid Layout editor. */
+  @property({ attribute: false })
+  public set config(config: UmbPropertyEditorConfigCollection | undefined) {
+    this._gridFields = gridFieldsFromConfig(config?.getValueByAlias<unknown>("fields"));
+  }
+
+  @property({ type: Boolean, reflect: true })
+  public readonly = false;
+
   @state()
   private _value: ResponsiveStyleValue = { ...DEFAULT };
+
+  @state()
+  private _gridFields: GridField[] = [];
+
+  #setGrid(device: GridDevice, key: GridField, val: string): void {
+    if (this.readonly) return;
+    if (device === "desktop") {
+      const base = { ...(this._value.base ?? {}) };
+      if (val) base[key] = val;
+      else delete base[key];
+      this._value = withSchemaVersion({ ...this._value, base, responsive: this._value.responsive ?? {} });
+      this.dispatchEvent(new UmbChangeEvent());
+      return;
+    }
+
+    this.#set(device, key, val || undefined);
+  }
+
+  #renderGrid() {
+    const rows: { id: GridDevice; label: string }[] = [
+      { id: "desktop", label: "Desktop" },
+      { id: "tablet", label: "Tablet" },
+      { id: "mobile", label: "Phone" },
+    ];
+    const value = (device: GridDevice, key: GridField) =>
+      device === "desktop" ? this._value.base?.[key] ?? "" : this._value.responsive?.[device]?.[key] ?? "";
+    return html`
+      <div class="sk-editor">
+        <span class="sk-help">Empty cells follow the larger device; an empty desktop follows the block's Columns.</span>
+        <table class="grid">
+          <thead>
+            <tr><th scope="col">Device</th>${this._gridFields.map((f) => html`<th scope="col">${GRID_FIELDS[f].label}</th>`)}</tr>
+          </thead>
+          <tbody>
+            ${rows.map(
+              (row) => html`<tr>
+                <th scope="row">${row.label}</th>
+                ${this._gridFields.map(
+                  (field) => html`<td>
+                    <select class="sk-select" aria-label=${`${row.label} ${GRID_FIELDS[field].label}`} ?disabled=${this.readonly}
+                      @change=${(e: Event) => this.#setGrid(row.id, field, (e.target as HTMLSelectElement).value)}>
+                      <option value="">${row.id === "desktop" ? "Default" : "Same as above"}</option>
+                      ${GRID_FIELDS[field].options.map(
+                        ([v, label]) => html`<option value=${v} ?selected=${value(row.id, field) === v}>${label}</option>`,
+                      )}
+                    </select>
+                  </td>`,
+                )}
+              </tr>`,
+            )}
+          </tbody>
+        </table>
+        <div class="grid-preview" aria-hidden="true">
+          ${rows.map((row) => {
+            const cols = Number(effectiveGrid(this._value, row.id, "columns") ?? (row.id === "desktop" ? 3 : 0)) || 0;
+            return html`<div class="grid-preview__device">
+              <span>${row.label}</span>
+              <div class="grid-preview__cells" style="grid-template-columns:repeat(${cols || 1},1fr)">
+                ${Array.from({ length: Math.max(cols, 1) * 2 }, () => html`<i></i>`)}
+              </div>
+              <small>${cols ? `${cols} per row` : "Automatic"}</small>
+            </div>`;
+          })}
+        </div>
+      </div>
+    `;
+  }
 
   #isVisible(device: Device): boolean {
     return this._value.responsive?.[device]?.visibility !== "hidden";
@@ -76,6 +154,7 @@ export class UmbfySkResponsiveEditorElement extends UmbLitElement {
   }
 
   override render() {
+    if (this._gridFields.length > 0) return this.#renderGrid();
     const hiddenEverywhere = DEVICES.every((d) => !this.#isVisible(d.id));
     const compactMobile = this._value.responsive?.mobile?.padding === "compact";
 
@@ -174,6 +253,37 @@ export class UmbfySkResponsiveEditorElement extends UmbLitElement {
         border-radius: var(--uui-border-radius);
         background: var(--uui-color-warning);
         color: var(--uui-color-warning-contrast);
+      }
+      .grid {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      .grid th,
+      .grid td {
+        text-align: start;
+        padding: var(--uui-size-space-1) var(--uui-size-space-2);
+        border-bottom: 1px solid var(--uui-color-border);
+      }
+      .grid-preview {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--uui-size-space-3);
+      }
+      .grid-preview__device {
+        display: grid;
+        gap: var(--uui-size-space-1);
+        font-size: var(--uui-type-small-size);
+      }
+      .grid-preview__cells {
+        display: grid;
+        gap: 3px;
+      }
+      .grid-preview__cells i {
+        display: block;
+        height: 0.9rem;
+        border-radius: 2px;
+        background: var(--uui-color-selected);
+        opacity: 0.55;
       }
       .compact {
         display: flex;

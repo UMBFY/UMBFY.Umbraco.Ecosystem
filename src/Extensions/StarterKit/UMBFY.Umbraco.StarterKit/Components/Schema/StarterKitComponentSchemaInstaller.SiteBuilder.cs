@@ -355,6 +355,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
             await RepointPropertyAsync(key, "iconKey", iconPicker, [dts.TextBox.Key], created, cancellationToken).ConfigureAwait(false);
         }
 
+        // SK-08.12: shared design editors (typography styles, card settings, grid layout) and component adoption.
+        DesignDataTypes design = await EnsureDesignEditorsAsync(dts, buttonGroup, iconPicker, aspectRatio, componentDesign, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        await AdoptDesignEditorsAsync(dts, design, created, cancellationToken).ConfigureAwait(false);
+
         // Friendly names, descriptions and icons for the "Add block" catalogue (package-owned types only).
         foreach ((Guid key, string name, string description, string icon) in FriendlyElements)
         {
