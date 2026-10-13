@@ -13,7 +13,7 @@ JSON reports, logs, scripts) is in `artifacts/starter-kit/sk-08-12/` on the vali
 | Release build | **PASS** (0 warnings, 0 errors) |
 | `Pack-Extension` + `Validate-Package -Version 0.34.0` | **PASS** (`UMBFY.Umbraco.StarterKit.0.34.0.nupkg` VALID) |
 | `Validate-StarterKit-CleanInstall -UmbracoMajor Both` (restore + build against 17.6.2 / 18.1.1) | **PASS** U17, **PASS** U18 |
-| `Validate-StarterKitCmsInstall -UmbracoMajor Both` (runtime boot, backoffice login, schema install) | U17 **PASS** (baseline, installed: stamp `…site-builder-v21`, 424 changes, no notes); U18 baseline **PASS**, installed: running at the time of writing |
+| `Validate-StarterKitCmsInstall -UmbracoMajor Both` (runtime boot, backoffice login, schema install) | U17 **PASS** (baseline, installed: stamp `…site-builder-v21`, 424 changes, no notes); U18 **PASS** (baseline, installed: same stamp, 424 changes, no notes) |
 
 New tests: `DesignEditorTests` (schemes, contrast, typography, buttons, validator, stylesheet invariants incl.
 overlap and the kept button cascade), `DesignAdoptionTests` (cards, grid layout, CSS class safety, overlap,
