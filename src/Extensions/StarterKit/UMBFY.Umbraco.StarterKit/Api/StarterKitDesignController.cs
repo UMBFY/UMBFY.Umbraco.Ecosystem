@@ -1,11 +1,14 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -29,11 +32,13 @@ public sealed partial class StarterKitDesignController : ManagementApiController
 {
     private readonly IContentService _content;
     private readonly ContentVersions _versions;
+    private readonly IThemeManagementService _themes;
 
-    public StarterKitDesignController(IContentService content, IIdKeyMap idKeys)
+    public StarterKitDesignController(IContentService content, IIdKeyMap idKeys, IThemeManagementService themes)
     {
         _content = content;
         _versions = new ContentVersions(content, idKeys);
+        _themes = themes;
     }
 
     /// <summary>
@@ -43,27 +48,46 @@ public sealed partial class StarterKitDesignController : ManagementApiController
     [HttpGet("palette")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(DesignPalette), StatusCodes.Status200OK)]
-    public IActionResult Palette([FromQuery] Guid? documentKey, [FromQuery] Guid? themeKey)
+    public async Task<IActionResult> Palette([FromQuery] Guid? documentKey, [FromQuery] Guid? themeKey)
     {
-        IContent? theme = themeKey is { } t ? _versions.ById(t) : documentKey is { } d ? ThemeFor(d) : null;
+        (IContent? theme, string? themeId) = themeKey is { } t ? (_versions.ById(t), null) : documentKey is { } d ? ThemeFor(d) : (null, null);
+
+        // A website on a built-in (or published) theme picked with the Theme selector, without a Theme node.
+        if (theme is null && themeId is not null)
+        {
+            try
+            {
+                EffectiveTheme effective = await _themes.GetEffectivePublishedAsync(themeId, HttpContext.RequestAborted).ConfigureAwait(false);
+                IReadOnlyDictionary<string, string> resolved = TokenReferenceResolver.Resolve(effective.Tokens.ToFlatTokenMap(), out _);
+                return Ok(DesignPalette.From(null, effective.Leaf.Metadata.Name, resolved, ColorSchemes.Resolve(resolved), new ThemeRecipe()));
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+            {
+                // Unknown theme id: the editors fall back to the default palette, as the website does.
+            }
+        }
+
         ThemeRecipe recipe = ThemeRecipe.Parse(theme?.GetValue<string>(SiteBuilderAliases.ThemeDesign)) ?? new ThemeRecipe();
-        string themeId = theme is null ? "umbfy.design.default" : ThemeRecipeBuilder.ThemeIdFor(theme.Key);
-        ThemeBuildResult built = ThemeRecipeBuilder.Build(recipe, themeId, theme?.Name ?? "Default");
+        string builtId = theme is null ? "umbfy.design.default" : ThemeRecipeBuilder.ThemeIdFor(theme.Key);
+        ThemeBuildResult built = ThemeRecipeBuilder.Build(recipe, builtId, theme?.Name ?? "Default");
         return Ok(DesignPalette.From(theme, built, recipe));
     }
 
-    /// <summary>The Theme node a document uses: its own or nearest ancestor's page Theme, else its website's Theme.</summary>
-    private IContent? ThemeFor(Guid documentKey)
+    /// <summary>
+    /// The Theme node a document uses (its own or nearest ancestor's page Theme, else its website's Theme), or else
+    /// the theme id its website picked with the Theme selector (a built-in brand theme), like the website resolves it.
+    /// </summary>
+    private (IContent? Node, string? ThemeId) ThemeFor(Guid documentKey)
     {
         IContent? node = _versions.ById(documentKey);
         if (node is null)
         {
-            return null;
+            return (null, null);
         }
 
         if (node.ContentType.Alias == SiteBuilderAliases.ThemeDocumentType)
         {
-            return node;
+            return (node, null);
         }
 
         IEnumerable<int> path = node.Path.Split(',').Select(p => int.TryParse(p, out int id) ? id : -1).Where(id => id > 0).Reverse();
@@ -77,22 +101,48 @@ public sealed partial class StarterKitDesignController : ManagementApiController
 
             if (Picked(current, SiteBuilderAliases.PageTheme) is { } pageTheme)
             {
-                return pageTheme;
+                return (pageTheme, null);
             }
 
             if (current.ContentType.Alias == SiteBuilderAliases.SiteSettingsDocumentType)
             {
-                return Picked(current, SiteBuilderAliases.SiteTheme);
+                return (Picked(current, SiteBuilderAliases.SiteTheme), SelectedThemeId(current));
             }
 
-            if (current.ContentType.Alias == SiteBuilderAliases.HomeDocumentType &&
-                Picked(current, SiteBuilderAliases.SiteSettings) is { } settings)
+            if (current.ContentType.Alias == SiteBuilderAliases.HomeDocumentType)
             {
-                return Picked(settings, SiteBuilderAliases.SiteTheme);
+                IContent? settings = Picked(current, SiteBuilderAliases.SiteSettings);
+                if (settings is not null && Picked(settings, SiteBuilderAliases.SiteTheme) is { } siteTheme)
+                {
+                    return (siteTheme, null);
+                }
+
+                if (((settings is null ? null : SelectedThemeId(settings)) ?? SelectedThemeId(current)) is { } selected)
+                {
+                    return (null, selected);
+                }
             }
         }
 
-        return null;
+        return (null, null);
+    }
+
+    /// <summary>The theme id chosen with the Theme selector on a settings or home node (preset mode only).</summary>
+    private static string? SelectedThemeId(IContent content)
+    {
+        if (!content.HasProperty(SiteBuilderAliases.Theme) || content.GetValue<string>(SiteBuilderAliases.Theme) is not { Length: > 0 } json)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<ThemeSelectorValue>(json, PropertyEditorJson.Options) is { Mode: StyleValueMode.Preset, ThemeId: { Length: > 0 } id } ? id : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private IContent? Picked(IContent content, string alias)
@@ -121,14 +171,21 @@ public sealed record DesignPalette(
     string HeadingFont,
     string BodyFont)
 {
-    public static DesignPalette From(IContent? theme, ThemeBuildResult built, ThemeRecipe recipe)
+    public static DesignPalette From(IContent? theme, ThemeBuildResult built, ThemeRecipe recipe) =>
+        From(theme?.Key, theme?.Name ?? "Default theme", TokenReferenceResolver.Resolve(built.Effective.Tokens.ToFlatTokenMap(), out _), built.Schemes ?? [], recipe);
+
+    public static DesignPalette From(
+        Guid? themeKey,
+        string themeName,
+        IReadOnlyDictionary<string, string> tokens,
+        IReadOnlyList<ResolvedColorScheme> schemes,
+        ThemeRecipe recipe)
     {
-        IReadOnlyDictionary<string, string> tokens = TokenReferenceResolver.Resolve(built.Effective.Tokens.ToFlatTokenMap(), out _);
         string T(string id, string fallback) => tokens.TryGetValue(id, out string? v) && !string.IsNullOrWhiteSpace(v) ? v : fallback;
         return new DesignPalette(
-            theme?.Key,
-            theme?.Name ?? "Default theme",
-            (built.Schemes ?? []).Select(s => new DesignScheme(
+            themeKey,
+            themeName,
+            schemes.Select(s => new DesignScheme(
                 s.Id, s.Name, s.BuiltIn, s.Background, s.Foreground, s.Muted, s.Link, s.Border, s.Hover,
                 s.Checks.Select(c => new DesignContrast(c.Pair, c.Ratio, c.Required, c.Passes, c.Blocking)).ToArray())).ToArray(),
             ButtonStyleCatalog.For(recipe),
