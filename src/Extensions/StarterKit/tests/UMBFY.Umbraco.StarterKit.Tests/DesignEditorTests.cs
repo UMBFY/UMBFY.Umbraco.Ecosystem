@@ -267,6 +267,23 @@ public sealed class DesignEditorTests
         Assert.Contains(":where(.umbfy-btn) { border-color: transparent; }", css);
     }
 
+    [Fact]
+    public void ClientButtonAndPresetCatalogues_MatchTheServer()
+    {
+        string client = Path.Combine(RepoRoot(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/src/shared");
+        string buttons = File.ReadAllText(Path.Combine(client, "buttons.ts"));
+        foreach (DesignButtonStyle style in ButtonStyleCatalog.BuiltIn)
+        {
+            Assert.Contains($"id: \"{style.Id}\", name: \"{style.Name}\"", buttons);
+        }
+
+        string typography = File.ReadAllText(Path.Combine(client, "typography.ts"));
+        foreach (Api.DesignTextPreset preset in Api.DesignTextPreset.All)
+        {
+            Assert.Contains($"id: \"{preset.Id}\", name: \"{preset.Name}\", roleId: \"{preset.RoleId}\"", typography);
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static ThemeRecipe Clone(ThemeRecipe r, string darkMode) => ThemeRecipe.Parse(
