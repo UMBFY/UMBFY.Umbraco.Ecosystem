@@ -115,6 +115,7 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
         }
 
         body.Append(_marketing.RenderTabsScriptTag());
+        body.Append(_marketing.RenderCountdownScriptTag());
         body.Append(_foundation.RenderMobileNavScriptTag());
 
         StringBuilder html = new();
@@ -218,6 +219,16 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
                 _marketing.RenderVideo(new(new VideoEmbedContent($"Video · {variant.Name}", ApprovedVideoProvider.YouTube, EmbedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ", PosterUrl: DemoSvg, Caption: "Sample embed"), variant.Id, theme, css)),
             var id when id == StarterKitConstants.TabsComponentId =>
                 _marketing.RenderTabs(new(new TabsContent($"Tabs · {variant.Name}", Tabs()), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.TeamComponentId =>
+                _marketing.RenderTeam(new(new TeamContent($"Team · {variant.Name}", Team(), Description: "People behind the product.", Columns: 3), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.ProcessComponentId =>
+                _marketing.RenderProcess(new(new ProcessContent($"Process · {variant.Name}", Steps(), Description: "How it works."), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.CountdownComponentId =>
+                _marketing.RenderCountdown(new(new CountdownContent($"Countdown · {variant.Name}", DateTimeOffset.UtcNow.AddDays(42), Description: "Until launch.", ExpiredMessage: "We're live"), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.ScheduleComponentId =>
+                _marketing.RenderSchedule(new(new ScheduleContent($"Schedule · {variant.Name}", Sessions(), Description: "Event agenda."), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.CaseStudyComponentId =>
+                _marketing.RenderCaseStudy(new(new CaseStudyContent($"Case Studies · {variant.Name}", CaseStudies(), Description: "Selected work.", Columns: 3), variant.Id, theme, css)),
             _ when IsSiteScoped(component.Id) =>
                 $"<div class=\"umbfy-component\" data-umbfy-component=\"{WebUtility.HtmlEncode(ComponentKey(component))}\" data-umbfy-variant=\"{WebUtility.HtmlEncode(variant.Id)}\"><p class=\"lib-meta\">Site-scoped / layout component — configure on Navigation nodes or Block Grid. Variant <code>{WebUtility.HtmlEncode(variant.Id)}</code> ({WebUtility.HtmlEncode(variant.Name)}).</p></div>",
             _ => $"<p class=\"lib-meta\">No markup sample for {WebUtility.HtmlEncode(component.Id)} / {WebUtility.HtmlEncode(variant.Id)}.</p>",
@@ -315,6 +326,35 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
         new("FAQ", "<p>FAQ panel.</p>", SortOrder: 2),
     ];
 
+    private static IReadOnlyList<TeamMember> Team() =>
+    [
+        new("Ada Lovelace", "Engineering", "Builds the product core.", DemoSvg, "Ada Lovelace", SortOrder: 0),
+        new("Grace Hopper", "Design", "Leads brand and UI.", DemoSvg, "Grace Hopper", SortOrder: 1),
+        new("Alan Turing", "Strategy", "Keeps delivery on track.", DemoSvg, "Alan Turing", SortOrder: 2),
+    ];
+
+    private static IReadOnlyList<StepItem> Steps() =>
+    [
+        new("Discover", "Workshops and goals.", IconKey: "search", SortOrder: 0),
+        new("Design", "Prototypes and systems.", IconKey: "layout", SortOrder: 1),
+        new("Build", "Ship on Umbraco.", IconKey: "code", SortOrder: 2),
+        new("Grow", "Measure and improve.", IconKey: "trending-up", SortOrder: 3),
+    ];
+
+    private static IReadOnlyList<ScheduleSession> Sessions() =>
+    [
+        new("Keynote", Day: "Day one", Time: "09:00 – 09:45", Description: "Opening remarks.", Speaker: "Ada Lovelace", SortOrder: 0),
+        new("Workshops", Day: "Day one", Time: "10:00 – 12:00", Description: "Hands-on sessions.", Speaker: "Grace Hopper", SortOrder: 1),
+        new("Product demo", Day: "Day two", Time: "11:00 – 11:45", Description: "Live walkthrough.", Speaker: "Alan Turing", SortOrder: 2),
+    ];
+
+    private static IReadOnlyList<CaseStudyItem> CaseStudies() =>
+    [
+        new("Acme relaunch", "Brand site with a 2× enquiry lift.", Category: "Web", Client: "Acme", ImageUrl: DemoSvg, ImageAlt: "Acme", SortOrder: 0),
+        new("Globex platform", "Member portal for 40k users.", Category: "Product", Client: "Globex", ImageUrl: DemoSvg, ImageAlt: "Globex", SortOrder: 1),
+        new("Contoso store", "Commerce rebuild in six weeks.", Category: "Commerce", Client: "Contoso", ImageUrl: DemoSvg, ImageAlt: "Contoso", SortOrder: 2),
+    ];
+
     private static IEnumerable<IComponentDescriptor> Catalog() =>
     [
         HeroComponent.Instance,
@@ -333,6 +373,11 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
         RelatedContentComponent.Instance,
         VideoEmbedComponent.Instance,
         TabsComponent.Instance,
+        TeamComponent.Instance,
+        ProcessComponent.Instance,
+        CountdownComponent.Instance,
+        ScheduleComponent.Instance,
+        CaseStudyComponent.Instance,
         HeaderComponent.Instance,
         FooterComponent.Instance,
         NavigationComponent.Instance,

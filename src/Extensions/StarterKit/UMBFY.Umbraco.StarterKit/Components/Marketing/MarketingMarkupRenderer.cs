@@ -29,6 +29,7 @@ public interface IMarketingMarkupRenderer
     string RenderSchedule(MarketingRenderModel<ScheduleContent> model);
     string RenderCaseStudy(MarketingRenderModel<CaseStudyContent> model);
     string RenderTabsScriptTag();
+    string RenderCountdownScriptTag();
 }
 
 public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
@@ -855,6 +856,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
     public string RenderTabsScriptTag() =>
         "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-tabs.js\"></script>";
+
+    public string RenderCountdownScriptTag() =>
+        "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-countdown.js\"></script>";
 
     private static void AppendCountdownUnit(StringBuilder sb, string unit, int value, string label)
     {

@@ -10,6 +10,8 @@
   "features": [
     "Pricing plans",
     "Feature tabs",
+    "Launch countdown & schedule",
+    "Process steps",
     "Customer stories",
     "Blog",
     "Sales contact form"
@@ -371,6 +373,25 @@
         }
       },
       {
+        "type": "countdown",
+        "heading": "AI workflows launch in",
+        "eyebrow": "Coming soon",
+        "description": "Join the waitlist — early access opens when the timer hits zero.",
+        "targetDate": "2030-06-15T09:00:00Z",
+        "expiredMessage": "AI workflows are live — start your free trial.",
+        "settings": {
+          "variant": "cards",
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "narrow"
+          },
+          "componentDesign": {
+            "animation": "fade",
+            "trigger": "load"
+          }
+        }
+      },
+      {
         "type": "features",
         "heading": "Everything your team needs in one place",
         "columns": 3,
@@ -417,6 +438,40 @@
           "componentDesign": {
             "animation": "stagger",
             "hover": "lift"
+          }
+        }
+      },
+      {
+        "type": "process",
+        "heading": "Up and running in a day",
+        "eyebrow": "How it works",
+        "description": "No lengthy onboarding — connect your tools and invite the team.",
+        "items": [
+          {
+            "title": "Connect",
+            "description": "Link Slack, GitHub, HubSpot and the rest of your stack.",
+            "iconKey": "layers"
+          },
+          {
+            "title": "Invite",
+            "description": "Bring colleagues in with roles that match how you work.",
+            "iconKey": "users"
+          },
+          {
+            "title": "Automate",
+            "description": "Pick a template or build a workflow in the visual editor.",
+            "iconKey": "zap"
+          },
+          {
+            "title": "Ship",
+            "description": "Track progress on live dashboards and keep everyone aligned.",
+            "iconKey": "trending-up"
+          }
+        ],
+        "settings": {
+          "variant": "horizontal",
+          "componentDesign": {
+            "animation": "stagger"
           }
         }
       },
@@ -620,6 +675,48 @@
           "alignment": {
             "textAlignment": "center",
             "containerWidth": "narrow"
+          }
+        }
+      },
+      {
+        "type": "schedule",
+        "heading": "Launch week agenda",
+        "eyebrow": "Live sessions",
+        "description": "Join the virtual launch — demos, workshops and office hours.",
+        "items": [
+          {
+            "day": "Day one",
+            "time": "09:00 – 09:45",
+            "title": "Keynote: the next chapter",
+            "description": "Product vision and the AI workflow roadmap.",
+            "speaker": "Maya Chen"
+          },
+          {
+            "day": "Day one",
+            "time": "11:00 – 12:00",
+            "title": "Hands-on: build your first automation",
+            "description": "A guided workshop for new and existing customers.",
+            "speaker": "Lucas Berg"
+          },
+          {
+            "day": "Day two",
+            "time": "10:00 – 10:45",
+            "title": "Security deep dive",
+            "description": "SSO, audit logs and how we keep customer data safe.",
+            "speaker": "Amara Diallo"
+          },
+          {
+            "day": "Day two",
+            "time": "15:00 – 16:00",
+            "title": "Office hours",
+            "description": "Bring your questions — our team will be live.",
+            "speaker": "Product team"
+          }
+        ],
+        "settings": {
+          "variant": "days",
+          "componentDesign": {
+            "animation": "fade"
           }
         }
       },

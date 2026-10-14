@@ -9,7 +9,8 @@
   "preview": "preview-agency.svg",
   "features": [
     "Services with detail pages",
-    "Case studies",
+    "Case studies grid",
+    "Team & process sections",
     "Blog",
     "Client logos & testimonials",
     "Contact form"
@@ -478,6 +479,41 @@
         }
       },
       {
+        "type": "process",
+        "heading": "How a project runs",
+        "eyebrow": "Our process",
+        "description": "Four clear stages from first call to ongoing care — with demos every week.",
+        "items": [
+          {
+            "title": "Discover",
+            "description": "Workshops, stakeholder interviews and a shared plan.",
+            "iconKey": "search"
+          },
+          {
+            "title": "Design",
+            "description": "Wireframes, a design system and accessible UI.",
+            "iconKey": "layout"
+          },
+          {
+            "title": "Build",
+            "description": "Umbraco development with weekly demos and training.",
+            "iconKey": "code"
+          },
+          {
+            "title": "Grow",
+            "description": "Launch support, analytics and monthly improvements.",
+            "iconKey": "trending-up"
+          }
+        ],
+        "settings": {
+          "variant": "numbered",
+          "componentDesign": {
+            "animation": "stagger",
+            "hover": "lift"
+          }
+        }
+      },
+      {
         "type": "textImage",
         "heading": "A small team with big-agency experience",
         "body": "<p>We have shipped <strong>120+ websites</strong> for brands in retail, finance, healthcare and the public sector.</p><ul><li>Certified Umbraco partners</li><li>Accessibility (WCAG 2.2 AA) by default</li><li>Fixed prices and weekly demos</li></ul>",
@@ -538,11 +574,47 @@
         }
       },
       {
-        "type": "listing",
+        "type": "caseStudy",
         "heading": "Selected work",
-        "content": "$page:work",
-        "maxItems": 3,
-        "description": "A few recent projects we are proud of."
+        "eyebrow": "Case studies",
+        "description": "A few recent projects we are proud of.",
+        "columns": 3,
+        "items": [
+          {
+            "title": "A faster, friendlier store",
+            "summary": "A new storefront that doubled online enquiries in three months.",
+            "category": "Commerce",
+            "client": "Northwind",
+            "image": "$media:case-1",
+            "imageAlt": "Northwind project",
+            "link": { "label": "Read case study", "page": "case-1" }
+          },
+          {
+            "title": "Self-service for 40,000 customers",
+            "summary": "A customer portal that cut support calls by a third.",
+            "category": "Product",
+            "client": "Fabrikam",
+            "image": "$media:case-2",
+            "imageAlt": "Fabrikam project",
+            "link": { "label": "Read case study", "page": "case-2" }
+          },
+          {
+            "title": "A brand refresh that stuck",
+            "summary": "A new identity and website for a fast-growing scale-up.",
+            "category": "Brand",
+            "client": "Contoso",
+            "image": "$media:case-3",
+            "imageAlt": "Contoso project",
+            "link": { "label": "Read case study", "page": "case-3" }
+          }
+        ],
+        "settings": {
+          "variant": "featured",
+          "componentDesign": {
+            "animation": "stagger",
+            "hover": "lift"
+          }
+        }
       },
       {
         "type": "testimonials",
@@ -705,6 +777,43 @@
             "aspectRatio": "21-9",
             "rounded": true,
             "caption": "Our studio — come and say hello."
+          },
+          {
+            "type": "team",
+            "heading": "Meet the people",
+            "eyebrow": "The team",
+            "description": "A small senior crew — strategists, designers and Umbraco developers.",
+            "columns": 3,
+            "items": [
+              {
+                "name": "Alex Rivera",
+                "role": "Strategy & partnerships",
+                "bio": "Sets the brief, keeps projects honest and on track.",
+                "photo": "$media:avatar-1",
+                "photoAlt": "Alex Rivera"
+              },
+              {
+                "name": "Sam Chen",
+                "role": "Design lead",
+                "bio": "Turns research into clear, accessible interfaces.",
+                "photo": "$media:avatar-2",
+                "photoAlt": "Sam Chen"
+              },
+              {
+                "name": "Jordan Lee",
+                "role": "Lead developer",
+                "bio": "Umbraco builds that editors actually enjoy using.",
+                "photo": "$media:avatar-3",
+                "photoAlt": "Jordan Lee"
+              }
+            ],
+            "settings": {
+              "variant": "circle",
+              "componentDesign": {
+                "animation": "stagger",
+                "hover": "lift"
+              }
+            }
           },
           {
             "type": "iconList",
@@ -1193,10 +1302,45 @@
             }
           },
           {
-            "type": "listing",
+            "type": "caseStudy",
             "heading": "Case studies",
-            "content": "$page:work",
-            "maxItems": 12
+            "columns": 3,
+            "items": [
+              {
+                "title": "A faster, friendlier store",
+                "summary": "A new storefront that doubled online enquiries in three months.",
+                "category": "Commerce",
+                "client": "Northwind",
+                "image": "$media:case-1",
+                "imageAlt": "Northwind project",
+                "link": { "label": "Read case study", "page": "case-1" }
+              },
+              {
+                "title": "Self-service for 40,000 customers",
+                "summary": "A customer portal that cut support calls by a third.",
+                "category": "Product",
+                "client": "Fabrikam",
+                "image": "$media:case-2",
+                "imageAlt": "Fabrikam project",
+                "link": { "label": "Read case study", "page": "case-2" }
+              },
+              {
+                "title": "A brand refresh that stuck",
+                "summary": "A new identity and website for a fast-growing scale-up.",
+                "category": "Brand",
+                "client": "Contoso",
+                "image": "$media:case-3",
+                "imageAlt": "Contoso project",
+                "link": { "label": "Read case study", "page": "case-3" }
+              }
+            ],
+            "settings": {
+              "variant": "grid",
+              "componentDesign": {
+                "animation": "stagger",
+                "hover": "lift"
+              }
+            }
           },
           {
             "type": "cta",

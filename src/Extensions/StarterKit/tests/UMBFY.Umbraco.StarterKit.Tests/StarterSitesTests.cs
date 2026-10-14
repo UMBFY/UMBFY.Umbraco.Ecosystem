@@ -92,6 +92,20 @@ public sealed class StarterSitesTests
         }
     }
 
+    [Fact]
+    public void AgencyAndSaas_WireAroundMarketingSections()
+    {
+        HashSet<string> agency = BlockTypesOf(Catalog.Find("agency")!.Home.Blocks).ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("process", agency);
+        Assert.Contains("caseStudy", agency);
+        Assert.Contains(BlockTypesOf(Catalog.Find("agency")!.AllPages().Single(p => p.Ref == "about").Blocks), t => t == "team");
+
+        HashSet<string> saas = BlockTypesOf(Catalog.Find("saas")!.Home.Blocks).ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("countdown", saas);
+        Assert.Contains("process", saas);
+        Assert.Contains("schedule", saas);
+    }
+
     [Theory]
     [MemberData(nameof(KitIds))]
     public void Kit_UsesOnlyKnownPageProperties(string id)

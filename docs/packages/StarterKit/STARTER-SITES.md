@@ -134,8 +134,9 @@ Kits are JSON files embedded in the package (`StarterSites/Kits/*.json`), with S
 | `{{siteName}}` in any text | Everywhere | The site name chosen at import |
 
 Block `type` accepts the short names `hero, text, textImage, features, iconList, cards, listing,
-testimonials, stats, logos, cta, pricing, faq, tabs, gallery, video, section, twoColumns, threeColumns,
-image, spacer, contactForm` or any element type alias. Block List items may omit `type` when the list
+testimonials, stats, logos, cta, pricing, faq, tabs, gallery, video, team, process, countdown,
+schedule, caseStudy, section, twoColumns, threeColumns, image, spacer, contactForm, newsletter,
+searchResults` or any element type alias. Block List items may omit `type` when the list
 allows one element type. Two shorthands keep kits short: buttons (`label`, `page|url`, `style`, `size`,
 `icon`) and social links (`platform`, `url`).
 
