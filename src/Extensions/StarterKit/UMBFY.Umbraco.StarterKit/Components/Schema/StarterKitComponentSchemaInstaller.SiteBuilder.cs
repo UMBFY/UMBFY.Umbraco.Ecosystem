@@ -38,6 +38,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (StarterKitConstants.TabsComponentId, ComponentSchemaAliases.TabsSettingsKey),
         (StarterKitConstants.TeamComponentId, ComponentSchemaAliases.TeamSettingsKey),
         (StarterKitConstants.ProcessComponentId, ComponentSchemaAliases.ProcessSettingsKey),
+        (StarterKitConstants.CountdownComponentId, ComponentSchemaAliases.CountdownSettingsKey),
+        (StarterKitConstants.ScheduleComponentId, ComponentSchemaAliases.ScheduleSettingsKey),
+        (StarterKitConstants.CaseStudyComponentId, ComponentSchemaAliases.CaseStudySettingsKey),
     ];
 
     /// <summary>Settings elements that get Design &amp; Motion (SK-08.4.6): sections and marketing components.</summary>
@@ -538,6 +541,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.VideoEmbedContentKey, "Video", "A YouTube or Vimeo video.", "icon-video"),
         (ComponentSchemaAliases.TeamContentKey, "Team", "People with photo, name and role.", "icon-users"),
         (ComponentSchemaAliases.ProcessContentKey, "Process", "Numbered steps for how it works.", "icon-ordered-list"),
+        (ComponentSchemaAliases.CountdownContentKey, "Countdown", "Live countdown to a launch or event.", "icon-timer"),
+        (ComponentSchemaAliases.ScheduleContentKey, "Schedule", "Event agenda with times and speakers.", "icon-calendar-alt"),
+        (ComponentSchemaAliases.CaseStudyContentKey, "Case Studies", "Portfolio projects with image and summary.", "icon-picture"),
         (SiteBuilderAliases.SectionBlockKey, "Section", "A full-width band with its own background. Put any blocks inside it.", "icon-layout"),
         (SiteBuilderAliases.TwoColumnsBlockKey, "Two Columns", "Place blocks side by side. Stacks on phones.", "icon-columns-2"),
         (SiteBuilderAliases.ThreeColumnsBlockKey, "Three Columns", "Three equal columns. Stacks on phones.", "icon-columns-3"),
@@ -576,6 +582,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.VideoEmbedSettingsKey, "Video Settings"),
         (ComponentSchemaAliases.TeamSettingsKey, "Team Settings"),
         (ComponentSchemaAliases.ProcessSettingsKey, "Process Settings"),
+        (ComponentSchemaAliases.CountdownSettingsKey, "Countdown Settings"),
+        (ComponentSchemaAliases.ScheduleSettingsKey, "Schedule Settings"),
+        (ComponentSchemaAliases.CaseStudySettingsKey, "Case Studies Settings"),
         (ComponentSchemaAliases.ButtonElementKey, "Button"),
         (ComponentSchemaAliases.FeatureItemKey, "Feature"),
         (ComponentSchemaAliases.CardItemKey, "Card"),
@@ -587,6 +596,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.GalleryItemKey, "Gallery Image"),
         (ComponentSchemaAliases.TeamMemberKey, "Team Member"),
         (ComponentSchemaAliases.StepItemKey, "Step"),
+        (ComponentSchemaAliases.ScheduleSessionKey, "Schedule Session"),
+        (ComponentSchemaAliases.CaseStudyItemKey, "Case Study"),
         (ComponentSchemaAliases.SocialLinkKey, "Social Link"),
         (SiteBuilderAliases.FooterColumnItemKey, "Footer Link Column"),
         (SiteBuilderAliases.MenuItemElementKey, "Menu Item"),

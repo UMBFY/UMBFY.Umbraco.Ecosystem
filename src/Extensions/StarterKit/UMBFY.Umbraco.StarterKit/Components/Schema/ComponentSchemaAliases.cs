@@ -78,9 +78,17 @@ public static class ComponentSchemaAliases
     public const string StepItem = "umbfyStepItem";
     public const string ProcessContent = "umbfyProcess";
     public const string ProcessSettings = "umbfyProcessSettings";
+    public const string CountdownContent = "umbfyCountdown";
+    public const string CountdownSettings = "umbfyCountdownSettings";
+    public const string ScheduleSession = "umbfyScheduleSession";
+    public const string ScheduleContent = "umbfySchedule";
+    public const string ScheduleSettings = "umbfyScheduleSettings";
+    public const string CaseStudyItem = "umbfyCaseStudyItem";
+    public const string CaseStudyContent = "umbfyCaseStudy";
+    public const string CaseStudySettings = "umbfyCaseStudySettings";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v6";
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v7";
 
     public static readonly Guid TextSectionContentKey = Guid.Parse("a1000001-0005-4000-8000-000000000001");
     public static readonly Guid TextSectionSettingsKey = Guid.Parse("a1000001-0005-4000-8000-000000000002");
@@ -142,5 +150,13 @@ public static class ComponentSchemaAliases
     public static readonly Guid StepItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000029");
     public static readonly Guid ProcessContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000002a");
     public static readonly Guid ProcessSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000002b");
+    public static readonly Guid CountdownContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000002c");
+    public static readonly Guid CountdownSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000002d");
+    public static readonly Guid ScheduleSessionKey = Guid.Parse("a1000001-0007-4000-8000-00000000002e");
+    public static readonly Guid ScheduleContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000002f");
     public static readonly Guid DemoSk07DocumentTypeKey = Guid.Parse("a1000001-0007-4000-8000-000000000030");
+    public static readonly Guid ScheduleSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000031");
+    public static readonly Guid CaseStudyItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000032");
+    public static readonly Guid CaseStudyContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000033");
+    public static readonly Guid CaseStudySettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000034");
 }

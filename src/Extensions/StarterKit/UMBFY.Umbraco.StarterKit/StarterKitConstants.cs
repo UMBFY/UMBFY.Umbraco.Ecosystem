@@ -41,4 +41,7 @@ public static class StarterKitConstants
     public const string TabsComponentId = "umbfy.component.tabs";
     public const string TeamComponentId = "umbfy.component.team";
     public const string ProcessComponentId = "umbfy.component.process";
+    public const string CountdownComponentId = "umbfy.component.countdown";
+    public const string ScheduleComponentId = "umbfy.component.schedule";
+    public const string CaseStudyComponentId = "umbfy.component.case-study";
 }

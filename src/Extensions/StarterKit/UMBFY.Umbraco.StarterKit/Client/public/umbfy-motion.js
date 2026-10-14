@@ -1,17 +1,7 @@
-/**
- * UMBFY motion runtime (SK-08.4.6 + parallax). Loaded in <head> only on pages with motion.
- *
- * - Marks <html> with .umbfy-motion-on before first paint, so animated components start in their
- *   "before" state without flashing; the CSS does the rest (opacity and transform only).
- * - Reveals a component (.umbfy-in) when it scrolls into view, or right away for "As the page opens".
- * - Staggered components number their items (--umbfy-i) so they appear one after another.
- * - Parallax sets --umbfy-parallax on depth-enabled blocks from scroll position (media/bg only in CSS).
- * - Does nothing when the visitor prefers reduced motion or the browser lacks IntersectionObserver:
- *   content then simply shows. Keyboard focus and printing reveal content immediately.
- * - Does nothing in automated browsers (navigator.webdriver): screenshot, audit and preview tools
- *   rarely scroll, and would otherwise capture sections that are still hidden. Tests that need the
- *   animation set window.umbfyMotionInAutomation = true before the page loads.
- */
+/** UMBFY motion (SK-08.4.6 + parallax). In <head> when a page uses motion.
+ * Sets .umbfy-motion-on, reveals .umbfy-in on scroll/load, staggers --umbfy-i, parallax --umbfy-parallax.
+ * No-op for reduced-motion, missing IntersectionObserver, or webdriver (unless umbfyMotionInAutomation).
+ * Keyboard focus and print reveal immediately. */
 (() => {
   const root = document.documentElement;
   if (!("IntersectionObserver" in window) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -20,7 +10,7 @@
 
   const animated = '[class*="umbfy-cd--anim-"]:not(.umbfy-cd--anim-none)';
   const parallaxSel = '[class*="umbfy-cd--parallax-"]';
-  const lists = ".umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-faq__list, .umbfy-team__list, .umbfy-process__list";
+  const lists = ".umbfy-feature-grid__items,.umbfy-card-grid__items,.umbfy-testimonials__list,.umbfy-statistics__list,.umbfy-gallery__list,.umbfy-logo-cloud__list,.umbfy-icon-list,.umbfy-pricing__plans,.umbfy-faq__list,.umbfy-team__list,.umbfy-process__list,.umbfy-schedule__list,.umbfy-case-study__list,.umbfy-countdown__units";
   const reveal = (el) => el.classList.add("umbfy-in");
   const strength = (el) => el.classList.contains("umbfy-cd--parallax-strong") ? 28 : el.classList.contains("umbfy-cd--parallax-medium") ? 16 : 8;
 
@@ -42,14 +32,12 @@
       }
 
       if (el.classList.contains("umbfy-cd--trigger-load")) {
-        // Two frames: the "before" state is painted first, so the transition runs.
         requestAnimationFrame(() => requestAnimationFrame(() => reveal(el)));
       } else {
         observer.observe(el);
       }
     }
 
-    // Never keep content hidden from keyboard users or on paper.
     document.addEventListener("focusin", (e) => {
       const el = e.target instanceof Element ? e.target.closest(animated) : null;
       if (el) reveal(el);

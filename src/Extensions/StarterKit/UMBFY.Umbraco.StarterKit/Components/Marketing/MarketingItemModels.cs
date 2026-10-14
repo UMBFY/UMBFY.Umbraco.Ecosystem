@@ -136,6 +136,29 @@ public sealed record StepItem(
     int SortOrder = 0,
     CardAppearance? Appearance = null);
 
+/// <summary>Schedule / agenda session.</summary>
+public sealed record ScheduleSession(
+    string Title,
+    string? Day = null,
+    string? Time = null,
+    string? Description = null,
+    string? Speaker = null,
+    string? SpeakerPhotoUrl = null,
+    int SortOrder = 0,
+    CardAppearance? Appearance = null);
+
+/// <summary>Case study / portfolio item.</summary>
+public sealed record CaseStudyItem(
+    string Title,
+    string? Summary = null,
+    string? Category = null,
+    string? Client = null,
+    string? ImageUrl = null,
+    string? ImageAlt = null,
+    UmbfyLinkInput? Link = null,
+    int SortOrder = 0,
+    CardAppearance? Appearance = null);
+
 /// <summary>Bounded related-content data source.</summary>
 public enum CardDataSourceMode
 {

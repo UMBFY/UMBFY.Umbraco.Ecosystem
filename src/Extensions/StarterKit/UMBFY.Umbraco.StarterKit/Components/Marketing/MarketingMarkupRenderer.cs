@@ -25,6 +25,9 @@ public interface IMarketingMarkupRenderer
     string RenderTabs(MarketingRenderModel<TabsContent> model);
     string RenderTeam(MarketingRenderModel<TeamContent> model);
     string RenderProcess(MarketingRenderModel<ProcessContent> model);
+    string RenderCountdown(MarketingRenderModel<CountdownContent> model);
+    string RenderSchedule(MarketingRenderModel<ScheduleContent> model);
+    string RenderCaseStudy(MarketingRenderModel<CaseStudyContent> model);
     string RenderTabsScriptTag();
 }
 
@@ -710,8 +713,202 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         return Close(sb);
     }
 
+    public string RenderCountdown(MarketingRenderModel<CountdownContent> model)
+    {
+        CountdownContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "countdown", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        TimeSpan remaining = c.TargetUtc - now;
+        bool expired = remaining <= TimeSpan.Zero;
+        if (expired)
+        {
+            remaining = TimeSpan.Zero;
+        }
+
+        int days = (int)remaining.TotalDays;
+        int hours = remaining.Hours;
+        int minutes = remaining.Minutes;
+        int seconds = remaining.Seconds;
+        sb.Append("<div class=\"umbfy-countdown\" data-umbfy-countdown=\"")
+            .Append(E(c.TargetUtc.ToString("o", CultureInfo.InvariantCulture))).Append('"');
+        if (!string.IsNullOrWhiteSpace(c.ExpiredMessage))
+        {
+            sb.Append(" data-umbfy-expired=\"").Append(E(c.ExpiredMessage)).Append('"');
+        }
+
+        sb.Append('>');
+        if (expired && !string.IsNullOrWhiteSpace(c.ExpiredMessage))
+        {
+            sb.Append("<p class=\"umbfy-countdown__expired\" data-umbfy-countdown-expired>")
+                .Append(E(c.ExpiredMessage)).Append("</p>");
+        }
+
+        sb.Append("<ul class=\"umbfy-countdown__units\" data-umbfy-countdown-units")
+            .Append(expired && !string.IsNullOrWhiteSpace(c.ExpiredMessage) ? " hidden" : string.Empty)
+            .Append('>');
+        AppendCountdownUnit(sb, "days", days, c.DaysLabel);
+        AppendCountdownUnit(sb, "hours", hours, c.HoursLabel);
+        AppendCountdownUnit(sb, "minutes", minutes, c.MinutesLabel);
+        AppendCountdownUnit(sb, "seconds", seconds, c.SecondsLabel);
+        sb.Append("</ul></div>");
+        return Close(sb);
+    }
+
+    public string RenderSchedule(MarketingRenderModel<ScheduleContent> model)
+    {
+        ScheduleContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "schedule", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        bool byDay = string.Equals(model.VariantId, "days", StringComparison.OrdinalIgnoreCase);
+        if (byDay)
+        {
+            List<IGrouping<string, ScheduleSession>> days = c.Sessions
+                .GroupBy(s => string.IsNullOrWhiteSpace(s.Day) ? "Schedule" : s.Day!.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            string prefix = "umbfy-" + InstanceToken(model);
+            sb.Append("<div class=\"umbfy-schedule umbfy-schedule--days\" data-umbfy-tabs>");
+            sb.Append("<div role=\"tablist\" class=\"umbfy-schedule__days\">");
+            for (int i = 0; i < days.Count; i++)
+            {
+                string tabId = $"{prefix}-day-{i}";
+                string panelId = $"{prefix}-panel-{i}";
+                bool selected = i == 0;
+                sb.Append("<button type=\"button\" role=\"tab\" id=\"").Append(tabId)
+                    .Append("\" aria-controls=\"").Append(panelId)
+                    .Append("\" aria-selected=\"").Append(selected ? "true" : "false")
+                    .Append("\" tabindex=\"").Append(selected ? "0" : "-1")
+                    .Append("\" data-umbfy-tab>").Append(E(days[i].Key)).Append("</button>");
+            }
+
+            sb.Append("</div>");
+            for (int i = 0; i < days.Count; i++)
+            {
+                string tabId = $"{prefix}-day-{i}";
+                string panelId = $"{prefix}-panel-{i}";
+                bool selected = i == 0;
+                sb.Append("<div role=\"tabpanel\" id=\"").Append(panelId)
+                    .Append("\" aria-labelledby=\"").Append(tabId).Append('"');
+                if (!selected)
+                {
+                    sb.Append(" hidden");
+                }
+
+                sb.Append('>');
+                AppendScheduleList(sb, days[i]);
+                sb.Append("</div>");
+            }
+
+            sb.Append("</div>");
+        }
+        else
+        {
+            AppendScheduleList(sb, c.Sessions);
+        }
+
+        return Close(sb);
+    }
+
+    public string RenderCaseStudy(MarketingRenderModel<CaseStudyContent> model)
+    {
+        CaseStudyContent c = model.Content;
+        StringBuilder sb = OpenSection(model, "case-study", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        sb.Append("<ul class=\"umbfy-case-study__list\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+        foreach (CaseStudyItem item in c.Items)
+        {
+            CardAppearance? look = item.Appearance;
+            sb.Append("<li class=\"umbfy-case-study__item");
+            AppendItemAppearance(sb, look);
+            if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+            {
+                string alt = string.IsNullOrWhiteSpace(item.ImageAlt) ? item.Title : item.ImageAlt!;
+                sb.Append("<div class=\"umbfy-case-study__media\"><img src=\"").Append(E(item.ImageUrl))
+                    .Append("\" alt=\"").Append(E(alt))
+                    .Append("\" loading=\"lazy\" decoding=\"async\" width=\"960\" height=\"640\" /></div>");
+            }
+
+            sb.Append("<div class=\"umbfy-case-study__body\">");
+            if (!string.IsNullOrWhiteSpace(item.Category))
+            {
+                sb.Append("<p class=\"umbfy-case-study__category\">").Append(E(item.Category)).Append("</p>");
+            }
+
+            UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("h3");
+            sb.Append(title.Open("umbfy-case-study__title"));
+            AppendOptionalLink(sb, item.Title, item.Link);
+            sb.Append(title.Close());
+            if (!string.IsNullOrWhiteSpace(item.Client))
+            {
+                sb.Append("<p class=\"umbfy-case-study__client\">").Append(E(item.Client)).Append("</p>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.Summary))
+            {
+                UmbfyTextStyle text = look?.Text ?? new UmbfyTextStyle("p");
+                sb.Append(text.Open("umbfy-case-study__summary")).Append(E(item.Summary)).Append(text.Close());
+            }
+
+            sb.Append("</div></li>");
+        }
+
+        sb.Append("</ul>");
+        return Close(sb);
+    }
+
     public string RenderTabsScriptTag() =>
         "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-tabs.js\"></script>";
+
+    private static void AppendCountdownUnit(StringBuilder sb, string unit, int value, string label)
+    {
+        sb.Append("<li class=\"umbfy-countdown__unit\" data-unit=\"").Append(unit).Append("\">")
+            .Append("<span class=\"umbfy-countdown__value\" data-umbfy-countdown-value>")
+            .Append(value.ToString("00", CultureInfo.InvariantCulture)).Append("</span>")
+            .Append("<span class=\"umbfy-countdown__label\">").Append(E(label)).Append("</span></li>");
+    }
+
+    private void AppendScheduleList(StringBuilder sb, IEnumerable<ScheduleSession> sessions)
+    {
+        sb.Append("<ol class=\"umbfy-schedule__list\">");
+        foreach (ScheduleSession session in sessions)
+        {
+            CardAppearance? look = session.Appearance;
+            sb.Append("<li class=\"umbfy-schedule__session");
+            AppendItemAppearance(sb, look);
+            sb.Append("<time class=\"umbfy-schedule__time\">");
+            if (!string.IsNullOrWhiteSpace(session.Time))
+            {
+                sb.Append(E(session.Time));
+            }
+
+            sb.Append("</time><div class=\"umbfy-schedule__body\">");
+            UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("h3");
+            sb.Append(title.Open("umbfy-schedule__title")).Append(E(session.Title)).Append(title.Close());
+            if (!string.IsNullOrWhiteSpace(session.Description))
+            {
+                UmbfyTextStyle text = look?.Text ?? new UmbfyTextStyle("p");
+                sb.Append(text.Open("umbfy-schedule__desc")).Append(E(session.Description)).Append(text.Close());
+            }
+
+            if (!string.IsNullOrWhiteSpace(session.Speaker) || !string.IsNullOrWhiteSpace(session.SpeakerPhotoUrl))
+            {
+                sb.Append("<div class=\"umbfy-schedule__speaker\">");
+                if (!string.IsNullOrWhiteSpace(session.SpeakerPhotoUrl))
+                {
+                    sb.Append("<img src=\"").Append(E(session.SpeakerPhotoUrl))
+                        .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"48\" height=\"48\" />");
+                }
+
+                if (!string.IsNullOrWhiteSpace(session.Speaker))
+                {
+                    sb.Append("<span>").Append(E(session.Speaker)).Append("</span>");
+                }
+
+                sb.Append("</div>");
+            }
+
+            sb.Append("</div></li>");
+        }
+
+        sb.Append("</ol>");
+    }
 
     private StringBuilder OpenSection<T>(
         MarketingRenderModel<T> model,

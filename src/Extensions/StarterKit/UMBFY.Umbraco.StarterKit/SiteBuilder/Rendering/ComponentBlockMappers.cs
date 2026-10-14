@@ -1,3 +1,4 @@
+using System.Globalization;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
@@ -218,6 +219,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         ComponentSchemaAliases.TabsContent,
         ComponentSchemaAliases.TeamContent,
         ComponentSchemaAliases.ProcessContent,
+        ComponentSchemaAliases.CountdownContent,
+        ComponentSchemaAliases.ScheduleContent,
+        ComponentSchemaAliases.CaseStudyContent,
     ];
 
     public UmbfyBlockView? Map(UmbfyBlockContext context)
@@ -391,6 +395,43 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     PublishedValues.Text(c, "description")),
                 content => content.Steps.Count > 0,
                 _markup.RenderProcess),
+
+            ComponentSchemaAliases.CountdownContent => Build(context, StarterKitConstants.CountdownComponentId, "countdown",
+                () =>
+                {
+                    DateTimeOffset target = ParseCountdownTarget(PublishedValues.Text(c, "targetDate"));
+                    return new CountdownContent(
+                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        target,
+                        PublishedValues.Text(c, "eyebrow"),
+                        PublishedValues.Text(c, "description"),
+                        PublishedValues.Text(c, "expiredMessage"),
+                        PublishedValues.Text(c, "daysLabel") ?? "Days",
+                        PublishedValues.Text(c, "hoursLabel") ?? "Hours",
+                        PublishedValues.Text(c, "minutesLabel") ?? "Minutes",
+                        PublishedValues.Text(c, "secondsLabel") ?? "Seconds");
+                },
+                content => content.Heading.Length > 0 || content.TargetUtc > DateTimeOffset.MinValue,
+                _markup.RenderCountdown),
+
+            ComponentSchemaAliases.ScheduleContent => Build(context, StarterKitConstants.ScheduleComponentId, "schedule",
+                () => new ScheduleContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    ScheduleSessions(c),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description")),
+                content => content.Sessions.Count > 0,
+                _markup.RenderSchedule),
+
+            ComponentSchemaAliases.CaseStudyContent => Build(context, StarterKitConstants.CaseStudyComponentId, "case-study",
+                () => new CaseStudyContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    CaseStudyItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description"),
+                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                content => content.Items.Count > 0,
+                _markup.RenderCaseStudy),
 
             _ => null,
         };
@@ -750,6 +791,73 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         }
 
         return steps.Count > 0 ? steps : BlockMappingServices.LegacyItems<StepItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<ScheduleSession> ScheduleSessions(IPublishedElement c)
+    {
+        List<ScheduleSession> sessions = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? title = PublishedValues.Text(item, "title");
+            if (title is null)
+            {
+                continue;
+            }
+
+            sessions.Add(new ScheduleSession(
+                title,
+                PublishedValues.Text(item, "day"),
+                PublishedValues.Text(item, "time"),
+                PublishedValues.Text(item, "description"),
+                PublishedValues.Text(item, "speaker"),
+                _services.Media.Image(item, "speakerPhoto")?.Url,
+                order++,
+                Appearance: _services.CardAppearance(settings, 1)));
+        }
+
+        return sessions.Count > 0 ? sessions : BlockMappingServices.LegacyItems<ScheduleSession>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<CaseStudyItem> CaseStudyItems(IPublishedElement c, int columns = 3)
+    {
+        List<CaseStudyItem> items = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? title = PublishedValues.Text(item, "title");
+            if (title is null)
+            {
+                continue;
+            }
+
+            string? alt = PublishedValues.Text(item, "imageAlt");
+            UmbfyImage? image = _services.Media.Image(item, "image", alt);
+            items.Add(new CaseStudyItem(
+                title,
+                PublishedValues.Text(item, "summary"),
+                PublishedValues.Text(item, "category"),
+                PublishedValues.Text(item, "client"),
+                image?.Url,
+                alt ?? image?.Alt,
+                BlockMappingServices.ItemLink(item),
+                order++,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<CaseStudyItem>(c, "itemsJson");
+    }
+
+    /// <summary>ISO-8601 or date-only target; invalid values fall back to tomorrow UTC so the block still renders.</summary>
+    internal static DateTimeOffset ParseCountdownTarget(string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) &&
+            DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset target))
+        {
+            return target.ToUniversalTime();
+        }
+
+        return DateTimeOffset.UtcNow.AddDays(1);
     }
 
     /// <summary>

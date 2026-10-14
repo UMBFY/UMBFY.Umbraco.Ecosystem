@@ -234,6 +234,26 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     cancellationToken)
                 .ConfigureAwait(false);
 
+            IDataType scheduleSessions = await _dataTypes.EnsureBlockListAsync(
+                    StarterKitDataTypeCatalog.ScheduleSessionsKey,
+                    StarterKitDataTypeCatalog.ScheduleSessionsName,
+                    ComponentSchemaAliases.ScheduleSessionKey,
+                    SchemaFolderCatalog.DtLinksButtonsKey,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            IDataType caseStudyItems = await _dataTypes.EnsureBlockListAsync(
+                    StarterKitDataTypeCatalog.CaseStudyItemsKey,
+                    StarterKitDataTypeCatalog.CaseStudyItemsName,
+                    ComponentSchemaAliases.CaseStudyItemKey,
+                    SchemaFolderCatalog.DtLinksButtonsKey,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
             IDataType socialLinks = await _dataTypes.EnsureBlockListAsync(
                     StarterKitDataTypeCatalog.SocialLinksKey,
                     StarterKitDataTypeCatalog.SocialLinksName,
@@ -260,6 +280,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     tabItems,
                     teamMembers,
                     stepItems,
+                    scheduleSessions,
+                    caseStudyItems,
                     created,
                     skipped,
                     cancellationToken)
@@ -285,6 +307,9 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                         (ComponentSchemaAliases.TabsContentKey, ComponentSchemaAliases.TabsSettingsKey),
                         (ComponentSchemaAliases.TeamContentKey, ComponentSchemaAliases.TeamSettingsKey),
                         (ComponentSchemaAliases.ProcessContentKey, ComponentSchemaAliases.ProcessSettingsKey),
+                        (ComponentSchemaAliases.CountdownContentKey, ComponentSchemaAliases.CountdownSettingsKey),
+                        (ComponentSchemaAliases.ScheduleContentKey, ComponentSchemaAliases.ScheduleSettingsKey),
+                        (ComponentSchemaAliases.CaseStudyContentKey, ComponentSchemaAliases.CaseStudySettingsKey),
                     ],
                     SchemaFolderCatalog.DtPageBuilderKey,
                     created,
@@ -583,6 +608,41 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
         await EnsureElementAsync(
+                ComponentSchemaAliases.ScheduleSessionKey,
+                ComponentSchemaAliases.ScheduleSession,
+                "UMBFY Schedule Session",
+                "Agenda session with time and optional speaker.",
+                "icon-calendar-alt",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("day", "Day", dts.TextBox, "content", "Content", 0, "Day label for grouping (e.g. Day one)."),
+                    Prop("time", "Time", dts.TextBox, "content", "Content", 1, "Time range shown to visitors (e.g. 9:30 – 10:30)."),
+                    Prop("title", "Title", dts.TextBox, "content", "Content", 2),
+                    Prop("description", "Description", dts.Description, "content", "Content", 3),
+                    Prop("speaker", "Speaker", dts.TextBox, "content", "Content", 4),
+                    Prop("speakerPhoto", "Speaker Photo", dts.SingleImage, "content", "Content", 5),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                ComponentSchemaAliases.CaseStudyItemKey,
+                ComponentSchemaAliases.CaseStudyItem,
+                "UMBFY Case Study Item",
+                "Portfolio / case study card.",
+                "icon-picture",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("title", "Title", dts.TextBox, "content", "Content", 0),
+                    Prop("summary", "Summary", dts.Description, "content", "Content", 1),
+                    Prop("category", "Category", dts.TextBox, "content", "Content", 2),
+                    Prop("client", "Client", dts.TextBox, "content", "Content", 3),
+                    Prop("image", "Image", dts.SingleImage, "content", "Content", 4),
+                    Prop("imageAlt", "Image Alt", dts.TextBox, "content", "Content", 5),
+                    Prop("link", "Link", dts.SingleLink, "content", "Content", 6),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
                 ComponentSchemaAliases.SocialLinkKey,
                 ComponentSchemaAliases.SocialLink,
                 "UMBFY Social Link",
@@ -695,6 +755,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         IDataType tabItems,
         IDataType teamMembers,
         IDataType stepItems,
+        IDataType scheduleSessions,
+        IDataType caseStudyItems,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -1076,6 +1138,80 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 AppearanceProps(dts, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.CountdownContentKey,
+                ComponentSchemaAliases.CountdownContent,
+                "UMBFY Countdown",
+                "Live countdown to a date and time.",
+                "icon-timer",
+                SchemaFolderCatalog.DocConversionKey,
+                ComponentSchemaAliases.CountdownSettingsKey,
+                ComponentSchemaAliases.CountdownSettings,
+                "UMBFY Countdown Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("targetDate", "Target date", dts.TextBox, "content", "Content", 3, "ISO date/time (e.g. 2026-12-01T09:00:00Z)."),
+                    Prop("expiredMessage", "Expired message", dts.TextBox, "content", "Content", 4),
+                    Prop("daysLabel", "Days label", dts.TextBox, "content", "Content", 5),
+                    Prop("hoursLabel", "Hours label", dts.TextBox, "content", "Content", 6),
+                    Prop("minutesLabel", "Minutes label", dts.TextBox, "content", "Content", 7),
+                    Prop("secondsLabel", "Seconds label", dts.TextBox, "content", "Content", 8),
+                ],
+                AppearanceProps(dts, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.ScheduleContentKey,
+                ComponentSchemaAliases.ScheduleContent,
+                "UMBFY Schedule",
+                "Event agenda / schedule.",
+                "icon-calendar-alt",
+                SchemaFolderCatalog.DocContentTextKey,
+                ComponentSchemaAliases.ScheduleSettingsKey,
+                ComponentSchemaAliases.ScheduleSettings,
+                "UMBFY Schedule Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("items", "Sessions", scheduleSessions, "items", "Items", 0),
+                    Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
+                ],
+                AppearanceProps(dts, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.CaseStudyContentKey,
+                ComponentSchemaAliases.CaseStudyContent,
+                "UMBFY Case Studies",
+                "Portfolio / case study grid.",
+                "icon-picture",
+                SchemaFolderCatalog.DocCardsKey,
+                ComponentSchemaAliases.CaseStudySettingsKey,
+                ComponentSchemaAliases.CaseStudySettings,
+                "UMBFY Case Studies Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("columns", "Columns", dts.Integer, "content", "Content", 3),
+                    Prop("items", "Projects", caseStudyItems, "items", "Items", 0),
+                    Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
+                ],
+                AppearanceProps(dts, includeGap: true),
                 dts,
                 created,
                 skipped,

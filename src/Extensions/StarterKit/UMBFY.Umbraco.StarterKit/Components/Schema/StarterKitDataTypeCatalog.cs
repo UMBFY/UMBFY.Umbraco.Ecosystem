@@ -72,6 +72,8 @@ public static class StarterKitDataTypeCatalog
     public const string TabItemsName = "UMBFY - Tab Items";
     public const string TeamMembersName = "UMBFY - Team Members";
     public const string StepItemsName = "UMBFY - Step Items";
+    public const string ScheduleSessionsName = "UMBFY - Schedule Sessions";
+    public const string CaseStudyItemsName = "UMBFY - Case Study Items";
     public const string SocialLinksName = "UMBFY - Social Links";
     public const string RelatedContentPickerName = "UMBFY - Related Content Picker";
     public const string TrueFalseName = "UMBFY - True/False";
@@ -122,6 +124,8 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid TabItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000049");
     public static readonly Guid TeamMembersKey = Guid.Parse("a1000001-4444-4000-8000-00000000004f");
     public static readonly Guid StepItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000050");
+    public static readonly Guid ScheduleSessionsKey = Guid.Parse("a1000001-4444-4000-8000-000000000051");
+    public static readonly Guid CaseStudyItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000052");
     public static readonly Guid SocialLinksKey = Guid.Parse("a1000001-4444-4000-8000-00000000004a");
     public static readonly Guid RelatedContentPickerKey = Guid.Parse("a1000001-4444-4000-8000-00000000004b");
     public static readonly Guid TrueFalseKey = Guid.Parse("a1000001-4444-4000-8000-00000000004c");
@@ -170,6 +174,8 @@ public static class StarterKitDataTypeCatalog
         (TabItemsName, TabItemsKey),
         (TeamMembersName, TeamMembersKey),
         (StepItemsName, StepItemsKey),
+        (ScheduleSessionsName, ScheduleSessionsKey),
+        (CaseStudyItemsName, CaseStudyItemsKey),
         (SocialLinksName, SocialLinksKey),
         (RelatedContentPickerName, RelatedContentPickerKey),
         (TrueFalseName, TrueFalseKey),
