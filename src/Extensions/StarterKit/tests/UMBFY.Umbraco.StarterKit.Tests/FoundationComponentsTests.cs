@@ -31,7 +31,7 @@ public sealed class FoundationComponentsTests
     private static EffectiveTheme NeutralEffective() =>
         CreateThemeStack().Inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
 
-    private static FoundationComponentRenderer CreateFoundationRenderer()
+    internal static FoundationComponentRenderer CreateFoundationRenderer()
     {
         EffectiveTheme effective = NeutralEffective();
         ComponentRegistry registry = new();
@@ -188,6 +188,24 @@ public sealed class FoundationComponentsTests
         Assert.Contains("<h1", heroHtml, StringComparison.Ordinal);
         Assert.Contains("umbfy-btn--primary", heroHtml, StringComparison.Ordinal);
         Assert.Contains("umbfy-btn--outline", heroHtml, StringComparison.Ordinal);
+
+        (HeroRenderModel videoHero, var videoCtx) = await renderer.BuildHeroAsync(
+            heroContent with { VideoUrl = "/media/demo.mp4", MediaUrl = "/media/poster.jpg" },
+            "video",
+            "site:default");
+        Assert.True(videoCtx.IsSuccess);
+        string videoHtml = markup.RenderHero(videoHero);
+        Assert.Contains("umbfy-hero__video", videoHtml, StringComparison.Ordinal);
+        Assert.Contains("autoplay", videoHtml, StringComparison.Ordinal);
+        Assert.Contains("/media/demo.mp4", videoHtml, StringComparison.Ordinal);
+
+        (HeroRenderModel appHero, var appCtx) = await renderer.BuildHeroAsync(
+            heroContent with { MediaUrl = "/media/app.png" },
+            "app-mock",
+            "site:default");
+        Assert.True(appCtx.IsSuccess);
+        string appHtml = markup.RenderHero(appHero);
+        Assert.Contains("umbfy-hero__media--app-mock", appHtml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -204,7 +222,7 @@ public sealed class FoundationComponentsTests
     {
         Assert.Equal("umbfyHero", ComponentSchemaAliases.HeroContent);
         Assert.Equal("umbfySk06DemoPage", ComponentSchemaAliases.DemoSk06DocumentType);
-        Assert.Equal("starter-kit-component-schema-v4", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v7", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", StarterKitSchemaVersions.ComponentSchemaInstaller);
         Assert.Equal("Umb.PropertyEditorUi.BlockGrid", ComponentSchemaAliases.BlockGridPropertyEditorUiAlias);
     }

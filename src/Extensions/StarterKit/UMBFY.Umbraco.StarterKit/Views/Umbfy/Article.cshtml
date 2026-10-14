@@ -1,0 +1,61 @@
+@* UMBFY Site Builder article (blog post / news). Copy to your site at the same path to customise. *@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@{
+    Layout = UMBFY.Umbraco.StarterKit.SiteBuilder.Web.UmbfyViews.Layout;
+    var site = await Html.UmbfySiteAsync();
+    var article = Html.UmbfyArticle(Model);
+    var blocks = await Html.UmbfyBlocksAsync(Model);
+    var absoluteImage = article.Image is null ? null : await Html.UmbfyAbsoluteUrlAsync(article.Image.Url);
+}
+<article class="umbfy-article">
+    <header class="umbfy-article__header">
+        <div class="umbfy-container umbfy-container--narrow">
+            @if (article.ParentUrl is not null)
+            {
+                <p class="umbfy-article__section"><a href="@article.ParentUrl">@article.ParentTitle</a></p>
+            }
+            <h1 class="umbfy-article__title">@article.Title</h1>
+            @if (!string.IsNullOrWhiteSpace(article.Summary))
+            {
+                <p class="umbfy-article__lead">@article.Summary</p>
+            }
+            <p class="umbfy-article__meta">
+                @if (article.PublishedDate is { } date)
+                {
+                    <time datetime="@date.ToString("yyyy-MM-dd")">@article.DisplayDate</time>
+                    <span aria-hidden="true"> · </span>
+                }
+                @if (!string.IsNullOrWhiteSpace(article.Author))
+                {
+                    <span>@article.Author</span>
+                    <span aria-hidden="true"> · </span>
+                }
+                <span>@article.ReadingMinutes min read</span>
+            </p>
+        </div>
+    </header>
+    @if (article.Image is not null)
+    {
+        <figure class="umbfy-article__image umbfy-container">
+            <img src="@article.Image.Url" alt="@article.Image.Alt" width="@article.Image.Width" height="@article.Image.Height" srcset="@UMBFY.Umbraco.StarterKit.Components.Rendering.ResponsiveImages.SrcSet(article.Image.Url, article.Image.Width)" sizes="@UMBFY.Umbraco.StarterKit.Components.Rendering.ResponsiveImages.Full" fetchpriority="high" decoding="async" />
+        </figure>
+    }
+    @if (!string.IsNullOrWhiteSpace(article.BodyHtml))
+    {
+        <div class="umbfy-article__body umbfy-container umbfy-container--narrow umbfy-prose">@Html.Raw(article.BodyHtml)</div>
+    }
+    else if (site.Render.IsPreview)
+    {
+        <div class="umbfy-container umbfy-container--narrow">
+            <div class="umbfy-preview-note" role="note">This article has no text yet. Fill in “Article Text” in the backoffice.</div>
+        </div>
+    }
+    @blocks
+    @if (article.ParentUrl is not null)
+    {
+        <footer class="umbfy-article__footer umbfy-container umbfy-container--narrow">
+            <a class="umbfy-btn umbfy-btn--outline" href="@article.ParentUrl">← Back to @article.ParentTitle</a>
+        </footer>
+    }
+</article>
+<script type="application/ld+json">@Html.Raw(article.StructuredData(site.Seo.CanonicalUrl, site.Seo.SiteName, absoluteImage))</script>

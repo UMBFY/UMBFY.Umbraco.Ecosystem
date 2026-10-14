@@ -25,32 +25,59 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
 
         sb.Append("<section class=\"")
             .Append(WebUtility.HtmlEncode(model.CssClasses))
-            .Append("\" data-umbfy-theme=\"")
+            .Append('"');
+        if (!string.IsNullOrWhiteSpace(model.AnchorId))
+        {
+            sb.Append(" id=\"").Append(WebUtility.HtmlEncode(model.AnchorId)).Append('"');
+        }
+
+        sb.Append(" data-umbfy-theme=\"")
             .Append(WebUtility.HtmlEncode(model.ThemeScopeAttribute))
             .Append("\" data-umbfy-component=\"text-section\" data-umbfy-variant=\"")
             .Append(WebUtility.HtmlEncode(model.Variant.Id))
-            .Append("\" style=\"background:")
-            .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedBackgroundCss))
-            .Append(";color:")
-            .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedTextCss))
-            .Append(";padding:")
-            .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedPaddingCss))
-            .Append(";max-width:")
-            .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedContainerCss))
-            .Append(";margin-inline:auto;text-align:")
-            .Append(align)
-            .Append(";\">");
+            .Append('"');
+        if (model.InlineStyle is not null)
+        {
+            // Site Builder path: appearance already expressed as utility classes + token styles.
+            if (model.InlineStyle.Length > 0)
+            {
+                sb.Append(" style=\"").Append(WebUtility.HtmlEncode(model.InlineStyle)).Append('"');
+            }
+        }
+        else
+        {
+            sb.Append(" style=\"background:")
+                .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedBackgroundCss))
+                .Append(";color:")
+                .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedTextCss))
+                .Append(";padding:")
+                .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedPaddingCss))
+                .Append(";max-width:")
+                .Append(WebUtility.HtmlEncode(model.Appearance.ResolvedContainerCss))
+                .Append(";margin-inline:auto;text-align:")
+                .Append(align)
+                .Append(";\"");
+        }
 
-        sb.Append("<div class=\"umbfy-text-section__inner\">");
-        sb.Append("<h2 class=\"umbfy-text-section__heading\">")
-            .Append(WebUtility.HtmlEncode(model.Content.Heading))
-            .Append("</h2>");
+        sb.Append('>');
+
+        sb.Append(model.InlineStyle is null
+            ? "<div class=\"umbfy-text-section__inner\">"
+            : "<div class=\"umbfy-text-section__inner umbfy-container\">");
+        if (!string.IsNullOrWhiteSpace(model.Content.Heading))
+        {
+            UmbfyTextStyle heading = model.HeadingStyle ?? new UmbfyTextStyle("h" + Math.Clamp(model.HeadingLevel, 1, 6));
+            sb.Append(heading.Open("umbfy-text-section__heading"))
+                .Append(WebUtility.HtmlEncode(model.Content.Heading))
+                .Append(heading.Close());
+        }
 
         if (model.Content.HasIntroduction)
         {
-            sb.Append("<p class=\"umbfy-text-section__intro\">")
+            UmbfyTextStyle intro = model.LeadStyle ?? new UmbfyTextStyle("p");
+            sb.Append(intro.Open("umbfy-text-section__intro"))
                 .Append(WebUtility.HtmlEncode(model.Content.Introduction))
-                .Append("</p>");
+                .Append(intro.Close());
         }
 
         sb.Append("<div class=\"umbfy-text-section__body\">")

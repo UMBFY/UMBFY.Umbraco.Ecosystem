@@ -46,10 +46,17 @@ registry.Register(new MyComponentDescriptor(...));
 - Duplicate ids throw
 - No reflection-based plugin discovery
 
-## Deferred
+## Status
 
-- Marketing catalogue (testimonials, pricing, galleries) — SK-07+
-- Full mega-menu visual composition
-- Custom Component Explorer UI
-- Analytics dispatch (tracking metadata only)
-- Corporate document type library (SK-08)
+Shipped since this framework was introduced:
+
+- Marketing catalogue: feature/card grids, testimonials, statistics, logo cloud, pricing, gallery, FAQ, tabs, icon list,
+  related content, video, newsletter ([MARKETING-COMPONENTS.md](./MARKETING-COMPONENTS.md)).
+- Mega menu: Menu item › Show as Mega Menu, the Mega Menu tab and the Menu Designer
+  ([MENU-STYLES.md](./MENU-STYLES.md), [MENUS-HEADERS-FOOTERS.md](./MENUS-HEADERS-FOOTERS.md)).
+- Analytics: consent-gated GA4/GTM/Matomo and marketing pixels read the tracking metadata
+  ([COMPONENT-TRACKING.md](./COMPONENT-TRACKING.md), [MARKETING.md](./MARKETING.md)).
+- Site document types: Home, Page, Article, Contact, Site Settings, Theme, Menu, Header, Footer (SK-08).
+
+Not planned for the core package: a separate Component Explorer screen. Editors pick components from the Block Grid
+catalogue, and the Starter Sites dashboard shows complete sites.

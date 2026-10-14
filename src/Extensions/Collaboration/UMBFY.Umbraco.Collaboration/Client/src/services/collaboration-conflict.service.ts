@@ -29,14 +29,23 @@ export class CollaborationConflictGuard {
   }
 
   /**
-   * Own-save race: ContentSaved evaluates ConflictRisk while this tab still reported
-   * UnsavedChanges. Once the workspace is clean, refresh baseline instead of warning.
+   * Own-save/publish race: ContentSaved/Published may evaluate ConflictRisk while this
+   * tab still reported UnsavedChanges, then Recalculate to RemoteChangeAvailable once
+   * clean. During the own-persist grace window (or ConflictRisk while clean), refresh
+   * baseline instead of asking the editor to review their own write.
    */
   static shouldQuietlyRefreshBaseline(options: {
     state: CollaborationConflictInfo["state"] | undefined;
     workspaceDirty: boolean;
+    ownPersistGrace?: boolean;
   }): boolean {
-    return options.state === "ConflictRisk" && !options.workspaceDirty;
+    if (options.workspaceDirty || !options.state) {
+      return false;
+    }
+    if (options.state === "ConflictRisk") {
+      return true;
+    }
+    return options.state === "RemoteChangeAvailable" && Boolean(options.ownPersistGrace);
   }
 
   /**
@@ -172,13 +181,17 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
       return;
     }
 
-    // Own-save race: ContentSaved evaluates while this tab still reports UnsavedChanges,
-    // producing ConflictRisk against the revision we just wrote. Once the workspace is clean,
-    // advance baseline quietly — do not toast "changed while you were editing".
-    if (conflict.state === "ConflictRisk") {
+    // Own-save/publish race: evaluation may see UnsavedChanges (ConflictRisk) or land on
+    // RemoteChangeAvailable after dirty clears. Settle quietly when this tab is clean
+    // during the own-persist grace window — do not toast "review latest" for our write.
+    if (
+      conflict.state === "ConflictRisk" ||
+      (conflict.state === "RemoteChangeAvailable" &&
+        collaborationRealtimeClient.isInOwnPersistGrace())
+    ) {
       this.#conflictRiskTimer = setTimeout(() => {
         this.#conflictRiskTimer = undefined;
-        void this.#settleConflictRisk();
+        void this.#settleOwnWriteConflict();
       }, CollaborationConflictWorkspaceContext.conflictRiskSettleMs);
       return;
     }
@@ -186,13 +199,23 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
     this.#presentConflict(conflict);
   }
 
-  async #settleConflictRisk(): Promise<void> {
+  async #settleOwnWriteConflict(): Promise<void> {
     const conflict = collaborationRealtimeClient.currentConflict;
-    if (!conflict || conflict.state !== "ConflictRisk") {
+    if (
+      !conflict ||
+      (conflict.state !== "ConflictRisk" &&
+        conflict.state !== "RemoteChangeAvailable")
+    ) {
       return;
     }
 
-    if (!this.#isWorkspaceDirty()) {
+    if (
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: conflict.state,
+        workspaceDirty: this.#isWorkspaceDirty(),
+        ownPersistGrace: collaborationRealtimeClient.isInOwnPersistGrace(),
+      })
+    ) {
       await collaborationRealtimeClient.refreshBaseline();
       return;
     }
@@ -205,6 +228,7 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
       CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
         state: conflict.state,
         workspaceDirty: this.#isWorkspaceDirty(),
+        ownPersistGrace: collaborationRealtimeClient.isInOwnPersistGrace(),
       })
     ) {
       void collaborationRealtimeClient.refreshBaseline();

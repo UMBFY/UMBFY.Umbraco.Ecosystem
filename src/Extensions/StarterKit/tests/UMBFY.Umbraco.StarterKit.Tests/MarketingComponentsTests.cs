@@ -27,6 +27,11 @@ public sealed class MarketingComponentsTests
         MarketingComponentRegistration.RegisterAll(registry);
         Assert.True(registry.TryGet(StarterKitConstants.FeatureGridComponentId, out _));
         Assert.True(registry.TryGet(StarterKitConstants.TabsComponentId, out _));
+        Assert.True(registry.TryGet(StarterKitConstants.TeamComponentId, out _));
+        Assert.True(registry.TryGet(StarterKitConstants.ProcessComponentId, out _));
+        Assert.True(registry.TryGet(StarterKitConstants.CountdownComponentId, out _));
+        Assert.True(registry.TryGet(StarterKitConstants.ScheduleComponentId, out _));
+        Assert.True(registry.TryGet(StarterKitConstants.CaseStudyComponentId, out _));
         Assert.Equal(
             FoundationComponentRegistration.All.Count + MarketingComponentRegistration.All.Count,
             registry.GetAll().Count);
@@ -37,8 +42,13 @@ public sealed class MarketingComponentsTests
     {
         Assert.Equal("umbfyFeatureGrid", ComponentSchemaAliases.FeatureGridContent);
         Assert.Equal("umbfyCtaBanner", ComponentSchemaAliases.CtaBannerContent);
+        Assert.Equal("umbfyTeam", ComponentSchemaAliases.TeamContent);
+        Assert.Equal("umbfyProcess", ComponentSchemaAliases.ProcessContent);
+        Assert.Equal("umbfyCountdown", ComponentSchemaAliases.CountdownContent);
+        Assert.Equal("umbfySchedule", ComponentSchemaAliases.ScheduleContent);
+        Assert.Equal("umbfyCaseStudy", ComponentSchemaAliases.CaseStudyContent);
         Assert.Equal("umbfySk07DemoPage", ComponentSchemaAliases.DemoSk07DocumentType);
-        Assert.Equal("starter-kit-component-schema-v4", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v7", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", StarterKitSchemaVersions.ComponentSchemaInstaller);
     }
 
@@ -166,6 +176,61 @@ public sealed class MarketingComponentsTests
             "umbfy-component umbfy-component--video-embed"));
         Assert.Contains("sandbox=", videoHtml, StringComparison.Ordinal);
         Assert.Contains("loading=\"lazy\"", videoHtml, StringComparison.Ordinal);
+
+        string teamHtml = renderer.RenderTeam(new MarketingRenderModel<TeamContent>(
+            new TeamContent("Team", [new TeamMember("Ada", "Engineer", "Builds products", "/media/ada.jpg")], Columns: 3),
+            "grid",
+            StarterKitConstants.DefaultThemeId,
+            "umbfy-component umbfy-component--team"));
+        Assert.Contains("data-umbfy-component=\"team\"", teamHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-team__member", teamHtml, StringComparison.Ordinal);
+        Assert.Contains("Ada", teamHtml, StringComparison.Ordinal);
+
+        string processHtml = renderer.RenderProcess(new MarketingRenderModel<ProcessContent>(
+            new ProcessContent("How it works", [new StepItem("Discover", "Talk to customers"), new StepItem("Ship", "Release often")]),
+            "numbered",
+            StarterKitConstants.DefaultThemeId,
+            "umbfy-component umbfy-component--process"));
+        Assert.Contains("data-umbfy-component=\"process\"", processHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-process__step", processHtml, StringComparison.Ordinal);
+        Assert.Contains(">1<", processHtml, StringComparison.Ordinal);
+
+        DateTimeOffset target = DateTimeOffset.UtcNow.AddDays(2).AddHours(3);
+        string countdownHtml = renderer.RenderCountdown(new MarketingRenderModel<CountdownContent>(
+            new CountdownContent("Launch", target, ExpiredMessage: "We're live"),
+            "stacked",
+            StarterKitConstants.DefaultThemeId,
+            "umbfy-component umbfy-component--countdown"));
+        Assert.Contains("data-umbfy-component=\"countdown\"", countdownHtml, StringComparison.Ordinal);
+        Assert.Contains("data-umbfy-countdown=", countdownHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-countdown__unit", countdownHtml, StringComparison.Ordinal);
+
+        string scheduleHtml = renderer.RenderSchedule(new MarketingRenderModel<ScheduleContent>(
+            new ScheduleContent(
+                "Agenda",
+                [
+                    new ScheduleSession("Keynote", Day: "Day one", Time: "09:00", Speaker: "Ada"),
+                    new ScheduleSession("Workshops", Day: "Day two", Time: "11:00"),
+                ]),
+            "days",
+            StarterKitConstants.DefaultThemeId,
+            "umbfy-component umbfy-component--schedule"));
+        Assert.Contains("data-umbfy-component=\"schedule\"", scheduleHtml, StringComparison.Ordinal);
+        Assert.Contains("role=\"tablist\"", scheduleHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-schedule__session", scheduleHtml, StringComparison.Ordinal);
+        Assert.Contains("Keynote", scheduleHtml, StringComparison.Ordinal);
+
+        string caseHtml = renderer.RenderCaseStudy(new MarketingRenderModel<CaseStudyContent>(
+            new CaseStudyContent(
+                "Work",
+                [new CaseStudyItem("Acme relaunch", "Brand site", Category: "Web", Client: "Acme", ImageUrl: "/media/acme.jpg")],
+                Columns: 3),
+            "grid",
+            StarterKitConstants.DefaultThemeId,
+            "umbfy-component umbfy-component--case-study"));
+        Assert.Contains("data-umbfy-component=\"case-study\"", caseHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-case-study__item", caseHtml, StringComparison.Ordinal);
+        Assert.Contains("Acme relaunch", caseHtml, StringComparison.Ordinal);
     }
 
     [Fact]

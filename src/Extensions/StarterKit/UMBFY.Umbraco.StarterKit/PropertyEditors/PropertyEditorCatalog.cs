@@ -19,12 +19,24 @@ public static class PropertyEditorCatalog
     public const string ThemeSelector = "Umbfy.StarterKit.PropertyEditorUi.ThemeSelector";
     public const string ColorTokenPicker = "Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker";
     public const string TypographyPicker = "Umbfy.StarterKit.PropertyEditorUi.TypographyPicker";
+    public const string HeadingEditor = "Umbfy.StarterKit.PropertyEditorUi.HeadingEditor";
     public const string SpacingPicker = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
     public const string LayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.LayoutPicker";
+    public const string PageLayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
     public const string BackgroundEditor = "Umbfy.StarterKit.PropertyEditorUi.BackgroundEditor";
     public const string ResponsiveEditor = "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
     public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
     public const string ButtonStylePicker = "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
+    public const string ThemeDesigner = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
+    public const string HeaderDesigner = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
+    public const string MenuDesigner = "Umbfy.StarterKit.PropertyEditorUi.MenuDesigner";
+    public const string FooterDesigner = "Umbfy.StarterKit.PropertyEditorUi.FooterDesigner";
+    public const string ComponentDesigner = "Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner";
+
+    /// <summary>SK-08.8: read-only sketch of a Header or Footer Layout (config <c>kind</c>: header | footer).</summary>
+    public const string LayoutPreview = "Umbfy.StarterKit.PropertyEditorUi.LayoutPreview";
+
+    public const string NewsletterTarget = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
     public const string TrackingSettings = "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
 
     public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
@@ -32,6 +44,7 @@ public static class PropertyEditorCatalog
         new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
         new(ColorTokenPicker, "Color Token Picker", GroupColors, "icon-colorpicker", "colorToken", "Choose a semantic color token."),
         new(TypographyPicker, "Typography Picker", GroupTypography, "icon-font", "typography", "Choose a typography role and alignment."),
+        new(HeadingEditor, "Heading Editor", GroupTypography, "icon-heading-1", "heading", "Title text and HTML heading tag (h1–h6 or p)."),
         new(SpacingPicker, "Spacing Picker", GroupSpacing, "icon-indentation", "spacing", "Choose spacing presets or linked sides."),
         new(LayoutPicker, "Layout Picker", GroupLayout, "icon-layout", "layout", "Configure container width and layout presets."),
         new(BackgroundEditor, "Background Editor", GroupBackground, "icon-picture", "background", "Configure section backgrounds and overlays."),

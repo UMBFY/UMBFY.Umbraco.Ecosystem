@@ -7,7 +7,11 @@
     "App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js",
     "App_Plugins/UMBFY.StarterKit/umbraco-package.json",
     "App_Plugins/UMBFY.StarterKit/umbfy-mobile-nav.js",
-    "App_Plugins/UMBFY.StarterKit/umbfy-tabs.js"
+    "App_Plugins/UMBFY.StarterKit/umbfy-tabs.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-consent.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-forms.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-site.css",
+    "App_Plugins/UMBFY.StarterKit/umbfy-icons.css"
   ],
   "cleanStarterKitDetected": false,
   "pendingCorporateChecks": [

@@ -1,5 +1,745 @@
 # Changelog
 
+## 0.37.0
+
+SK-08.14 **Editor & theme polish**. Schema `starter-kit-component-schema-v5` /
+`starter-kit-site-builder-v24` (additive).
+
+- **Floating header + hero**: Floating (and Overlay) headers go transparent over an opening Hero so the
+  in-flow band no longer leaves an empty gap; the pill/bar stays solid and readable.
+- **Theme text styles**: Theme Designer can define named heading/paragraph styles (type role, weight, optional
+  colour-scheme or gradient background). Editors pick them on Typography settings (`text-style.{id}`).
+- **Typography colour**: Absolute `color.text.*` token list removed from the picker; replaced with
+  scheme-relative roles (Follows background / Muted / Link / Brand). Legacy tokens still render.
+- **Visual alignment**: Left / Centre / Right chips with graphic icons on the Typography picker.
+- **Heading Editor**: New property editor (title + h1–h6/p tags). Hero uses it; description is Rich Text
+  (TipTap); buttons moved to the Content tab; legacy heading level / text colour retired to Advanced.
+- **Page Layout visual picker**: Dropdown replaced with sketched layout cards (same stored labels).
+- **Breadcrumbs**: Stronger styling; site settings for placement (after header / in banner / after banner /
+  before footer) and style (simple / pills / underline); optional common page notice on every page.
+- Layout tab labels clarify common page chrome (header / footer / theme).
+
+## 0.36.0
+
+SK-08.13 (slices 2–5) **Statistics, Testimonials and Pricing plan Design settings**, plus field labels and
+Blank kit polish. Schema `starter-kit-site-builder-v23` (additive).
+
+- New settings elements **Statistic Settings**, **Testimonial Settings** and **Plan Settings** (same Design
+  pattern as Feature Settings): background, title/text style, border/shadow/hover, desktop width.
+- Statistic items gain **Icon**; testimonial items gain **Company Logo**. Renderers apply per-item appearance;
+  empty settings keep today's markup.
+- Content field review: clearer names and help text on Feature / Card / Statistic / Testimonial / Pricing /
+  Logo / FAQ / Tab / Gallery / Video items.
+- Blueprint Expand shorthands for kits: `icon`→`iconKey`, testimonial `name`/`organisation`, logo `name`,
+  plan `period`/`currency`, FAQ `open`, tab `body`, video `url` (also applied on Block Grid content).
+- Blank Component library kit: canonical field names, statistic icons, pricing feature arrays, descriptions.
+
+## 0.35.0
+
+SK-08.13 (slice 1) **Feature item design settings**. Each Feature Grid / Icon List item can carry its own
+background scheme, title/text style, Design & Motion and desktop width — the same pattern Card Grid gained in
+0.34. Empty settings keep today's markup. Schema `starter-kit-site-builder-v22` (additive).
+
+- New element **Feature Settings** (`umbfyFeatureItemSettings`) wired as Block List settings on Feature Items.
+- Feature Grid renderer applies per-item classes/style and typography; site CSS styles scheme / border / span on
+  `.umbfy-feature-grid__item`.
+- Remaining SK-08.13 (Statistics, Testimonials, Pricing plan item settings; kit field polish) still open.
+
+## 0.34.0
+
+SK-08.12 **Shared design editors and component styling**. Editors style blocks, cards and buttons with the
+theme's own choices (colour schemes, text presets, button styles) instead of raw values, and every choice
+previews in the theme of the page being edited. Existing pages render exactly as before until someone changes a
+setting.
+
+- **Colour schemes** in every theme: 12 built-in (page, surface, soft, muted, light, brand, brand secondary,
+  accent, dark, success, warning, error) plus up to 8 custom ones in the Theme Designer. Each brings readable
+  text, muted text, link, border and hover colours, raised automatically to WCAG 2.2 AA (4.5:1 text, 3:1
+  borders) and shown with its verdict ([THEME-COLOR-PALETTE.md](../../../docs/packages/StarterKit/THEME-COLOR-PALETTE.md)).
+- **Typography Picker** separates semantics from looks: Heading Style / Text Style / Card Title Style pick the
+  HTML element and a theme preset (Display XL … Eyebrow) per device, with weight, line height, letter spacing,
+  font and case. A "Display XL" `h2` stays an `h2`.
+- **Background Picker**: colour scheme, gradient between two schemes, or image with focal position, phone image
+  and a scheme-coloured overlay.
+- **Button styles**: up to 6 per theme (Theme Designer), offered in every Button Style Picker; new built-in
+  **Destructive** style and **Full width on phones**.
+- **Card Settings** per card in a Card Grid: card type, background, title/text style, border/shadow/hover (incl.
+  dashed), image position and shape, width/height in the grid. Cards gained Icon and Buttons; the Card Grid
+  gained Eyebrow and Buttons.
+- **Grid Layout** (Card and Feature Grid): columns, gap and alignment per device.
+- **Section overlap**: a block's content can rise into the previous section, reach into the next or float as a
+  raised panel; small/medium/large, optionally off on phones. Backgrounds stay in place and the neighbour makes
+  room, so nothing is covered.
+- **Unified settings tabs** on every component: Design, Layout, Responsive, Advanced; validated **CSS Class**
+  field (Advanced).
+- **Component field review**: video shape, social platform and plan currency are choices (new **Choice**
+  editor, stored as text, so existing values stay); bounded numbers (columns 1–6, rating 1–5, items 1–24,
+  results 1–50, open tab 1–20); clearer names and help text. Currency allow-list extended (INR, NZD, SGD, AED,
+  HKD, ZAR, BRL, MXN).
+- **Design palette API** (`umbfy/starter-kit/design/palette`): the schemes, button styles and text presets of the
+  page's theme, including websites on a built-in brand theme.
+- **Upgrade (automatic, additive)**: new data types and the Card Settings element are created, settings tabs are
+  rearranged, free-text/number fields re-pointed only when still on the package's original data type; aliases and
+  keys unchanged; schema `starter-kit-site-builder-v21`. Theme stylesheets get a new hash (colour scheme
+  variables added; nothing removed). Test host: 216/216 kit pages identical HTML apart from the added theme
+  rules, 36/36 kit screenshots pixel-identical ([SK-08-12-VALIDATION.md](../../../docs/packages/StarterKit/SK-08-12-VALIDATION.md)).
+
+## 0.33.0
+
+SK-08.11 **Global Defaults removed: each website's Site Settings are complete on their own**. A website's Home
+picks its Site Settings and every page follows them. A page differs only where an editor picks another Theme,
+Header or Footer on its Layout tab (that page and the pages below it).
+
+- **No Global Defaults node or document type.** Global Configuration holds one Site Settings node per website,
+  each with its Navigation and Designs folders. Nothing is shared between websites; start a new website from
+  another with **Clone a website** or a kit.
+- **New settings are ready to use:** Site Settings created for a new Home get their own **Website header** and
+  **Website footer** nodes, already picked. Kit import reuses them instead of adding duplicates.
+- **Upgrade (automatic, once, after the 0.32 header/footer step):**
+  - every field a website left empty takes Global Defaults' value: live from live, and an unpublished Global
+    change stays an unpublished edit on the website. Switches and domains were never inherited and are not copied;
+  - Header, Footer, Menu and Theme nodes of Global Defaults that a website still uses (its settings, Home or any
+    page's Layout tab) are copied into its Navigation (themes into Designs), with the menus they use, and every
+    reference points at the copy;
+  - only when every website succeeded, Global Defaults and its document type are deleted. Otherwise nothing is
+    deleted, pages keep rendering as before, and the step retries on the next start.
+  - Test host: 243/243 pages identical before and after; pending drafts unchanged apart from the carried-over
+    unpublished Global value.
+- Upgrade changes that keep live and unpublished versions apart now also keep the unpublished side on documents
+  that had no pending edits (no extra version when nothing differs).
+- Picker messages no longer mention Global Defaults once it is gone. Upgrade status (Starter Sites dashboard)
+  reports the step; schema `starter-kit-site-builder-v20`.
+
+## 0.32.0
+
+SK-08.10 **One place to design a header or footer**. Before, the full header and footer editors were repeated on
+Global Defaults, on every website's settings and on every Header/Footer node, which was confusing.
+
+- **Headers, footers and menus are designed only on their nodes in Navigation.** Site Settings and Global Defaults
+  keep one field each: **Website Header** (Header & Menu tab) and **Website Footer** (Footer tab). Company details
+  (logo, contact, social profiles) stay on the settings and are used by every header and footer.
+- **Upgrade (automatic, once):** each website's header and footer become its **Website header** and **Website
+  footer** nodes in its Navigation, with the values that rendered (the website's own, Global Defaults' where it had
+  none). Live and unpublished values move separately. Websites that only inherited keep using Global Defaults'
+  new nodes. Then the duplicate fields (25) are removed from the settings types. Until every website is done,
+  nothing is removed and pages keep rendering from the settings. Test host: 243/243 pages identical.
+- **Menu Design only on Menus.** The website's Menu Design moves onto the Menu its header uses (a shared Global
+  menu is copied first). A **Menu without entries** is the automatic menu, so automatic menus can carry a design.
+- Fallbacks follow the nodes: a Header without a Menu uses the website header's menu, a Footer with an empty
+  Copyright uses the website footer's.
+- **Kits:** every imported website gets its own Website header and footer nodes (kit JSON unchanged: the Home's
+  header/footer values are moved into the nodes on import). Cloning a website copies them with its settings.
+- **Simple Menu Links** (settings) is removed when no website uses it; otherwise it stays until replaced by a Menu.
+- Website Header and Website Footer are checked like the other pickers: a website can pick its own nodes or
+  Global Defaults', not another website's.
+- Upgrade status (Starter Sites dashboard) reports the step; schema `starter-kit-site-builder-v19`.
+
+## 0.31.0
+
+SK-08.9 **Header Search, Language Switcher, Search Results, and a document type clean-up**.
+
+- **Header Search** block (Header Builder): a search box, or a search button that opens one, sending visitors to
+  the page you pick under **Search Results Page**. Without a results page it renders nothing. In the phone menu it
+  is always an open, full-width box.
+- **Header Language Switcher** block: the current page in every language of the website (an untranslated page
+  links to that language's home), plus **Other Websites** links for languages that are separate websites. Shows
+  codes (EN) or the languages' own names (Deutsch), side by side or as a dropdown. The current language has
+  `aria-current`; every link has `lang` and `hreflang`.
+- **Search Results** page block: search box, result count (a `role="status"` line), results with title and meta
+  description, Previous/Next pages. It searches Umbraco's External index (published content only), only the
+  website the page belongs to, and leaves out pages with **Hide From Search Engines**. The visitor's text is
+  passed as plain terms (never Lucene syntax), at most 100 characters; pages with this block are never
+  output-cached.
+- **Layout Preview** shows Search and Languages blocks.
+- **Document type clean-up** (existing installs are tidied on upgrade, nothing an agency renamed is touched):
+  - New folders under 03 Components: **Layout** (Section, Two/Three Columns, Spacer), **Forms** (Contact Form,
+    Newsletter Signup) and **Header & Footer Builder** (all header and footer rows and blocks).
+  - Settings and item element types lose the "UMBFY " prefix ("Hero Settings", "Button", "Menu Item", …), only
+    when the name is still the one the package gave.
+  - Four data types no property used are removed when still unused: Component Variant, Hero Variant (the old
+    generic one), Alignment and Section Appearance. The per-block Style picker that Umbraco had named
+    "UMBFY - Hero Variant (1)" because of the clash gets its plain name back.
+- Schema `starter-kit-site-builder-v18`, additive: element types `umbfyHeaderSearch`, `umbfyHeaderLanguages`,
+  `umbfySearchResults` (+ settings), three dropdown data types, three folders. Kit short names `headerSearch`,
+  `headerLanguages`, `searchResults`.
+- Extensibility: `ISiteSearch` (default `ExamineSiteSearch`) can be replaced, e.g. with a hosted search service;
+  the views `HeaderSearch`, `HeaderLanguages` and `SearchResults` can be overridden like every block view.
+
+## 0.30.0
+
+SK-08.8 **Website Header / Footer and Layout Preview**.
+
+- **Website Header** and **Website Footer** (first field on Site Settings › Header & Menu and › Footer, also on
+  Global Defaults) pick a Header or Footer node from Navigation for every page of the website. Before, a Header or
+  Footer you built was only used on pages that picked it, so the website kept showing the header and footer from
+  its settings (or Global Defaults). Order: the page's own Header/Footer → Website Header/Footer (site, then
+  Global Defaults) → the settings' own header/footer fields. Empty pickers change nothing.
+- **Layout Preview** above **Custom Header Layout** and **Custom Footer Layout**: a live, read-only sketch of the
+  rows with a placeholder for each block (Logo, Menu, Buttons, Links with their titles, …), floating, dark and
+  compact rows, column widths, hidden blocks, and a **Phone** view showing what stays in the bar and what moves
+  into the phone menu. Blocks a site added itself appear as "Custom block". It stores nothing.
+- Schema `starter-kit-site-builder-v17`, additive: two picker properties, two preview data types (Plain JSON,
+  never written) and their properties. The Custom Layouts move one place down so the preview sits right above
+  them (new `ReconcileSortOrder` flag, used only for properties the package placed itself).
+
+## 0.29.0
+
+SK-08.7 **Header Builder**: build a header from rows of blocks instead of a fixed Header Style. See
+`docs/packages/StarterKit/HEADER-BUILDER.md`.
+
+- **Custom Header Layout** (`headerLayout`, Block Grid **UMBFY - Header Layout**) on Site Settings › Header & Menu,
+  Global Defaults and every Header node. When it has a row it replaces the Header Style; empty means nothing
+  changes.
+  - **Header Row**: start, centre and end zones (a centred block stays exactly in the middle).
+    - Shape: standard or **floating** (an inset rounded bar with a shadow, over the page).
+    - Height (standard / compact / tall), bottom edge (none / line / shadow).
+    - The section design editors: background, text colour, spacing, width, visibility.
+  - **Blocks**: Logo, Menu (dropdowns and mega menus; empty = the website's menu), Buttons, Links, Contact
+    Details, Social Links, Text (plain or badge, optional link). Each has **Move into the Phone Menu** and
+    visibility settings.
+  - **Phones**: the first Menu is the main navigation and opens the phone menu; blocks moved into the phone menu
+    follow it in block order. Header Design's look, scrolling (sticky, transparent, hide on scroll) and phone
+    options apply; its logo/menu/button positions stay with the Header Styles.
+- **Start from this style**: Header Design › Build it yourself turns the current Header Style into rows (the
+  utility bar becomes a compact top row; Floating a floating row; Centered and Centered Logo use the centre
+  zone), saved as a draft. Never overwrites without **Replace**; checks Update permission.
+  - API: `POST …/umbfy/starter-kit/header-builder/{key}/start-from-style`.
+  - The Header and Footer Designers share one "Build it yourself" panel (`umbfy-sk-layout-builder-panel`).
+- The **SaaS kit** ships a custom header: an announcement bar and a floating main bar with the mega menu. Kits
+  can use `headerLayout` with short block names (`headerRow`, `headerLogo`, `headerMenu`, …).
+- **Extensible:** view folders `HeaderRow` (per shape), `HeaderLogo`, `HeaderMenu`, … can be overridden with
+  Razor; agencies can add their own header blocks (search, language switcher) and put them in the phone menu.
+- The site JavaScript and CSS accept the main navigation inside a header block (`.umbfy-header-menu > .umbfy-nav`)
+  with unchanged specificity; Header Style markup and rendering are unchanged.
+- **Schema `starter-kit-site-builder-v16`**: additive only (new element types, data types, one property); keys in
+  the `a1000001-6667-…` range.
+
+## 0.28.0
+
+SK-08.6 **Footer Builder**: build a footer from rows of blocks instead of a fixed Footer Style. See
+`docs/packages/StarterKit/FOOTER-BUILDER.md`.
+
+- **Custom Footer Layout** (`footerLayout`, Block Grid **UMBFY - Footer Layout**) on Site Settings › Footer,
+  Global Defaults and every Footer node. When it has a row it replaces the Footer Style; empty means nothing
+  changes.
+  - **Footer Row**: up to four columns (empty ones are left out).
+    - Column widths: equal, wide first/middle/last.
+    - Vertical alignment, gap, phone layout (stack / two / centre), divider line.
+    - The section design editors: background, text colour, spacing, width, visibility.
+    - Light rows in a dark footer (and the other way round) switch text and logo colours automatically.
+  - **Blocks**: Logo & Tagline, Links (pick a Menu or add links; list or inline), Contact Details (list or large),
+    Social Links (outline / filled / text), Text (standard or statement), Buttons, Image, Newsletter, Copyright &
+    Legal Links. Each has alignment and visibility settings.
+  - Footer Design still sets the base look (background, shape, headings, social style, logo colours).
+- **Start from this style**: Footer Design › Build it yourself turns the current Footer Style and its content into
+  rows, saved as a draft.
+  - Agency gets a statement row, Campaign a brand-coloured call to action, Minimal one row.
+  - It never overwrites an existing layout without **Replace**, and it checks the editor's Update permission.
+  - API: `POST …/umbfy/starter-kit/footer-builder/{key}/start-from-style`.
+- The **Agency kit** ships a custom footer. Kits can use `footerLayout` with short block names (`footerRow`,
+  `footerBrand`, …).
+- Newsletter signups placed in a custom footer submit like the footer's Newsletter Signup.
+- **Extensible:**
+  - Each block has a view folder (`FooterRow`, `FooterBrand`, …) that a site can override with Razor.
+  - Agencies can add their own blocks to the Footer Layout. Reconciling package grids on upgrade now keeps blocks
+    a site allowed in a package block's areas (page grid too).
+- **Schema `starter-kit-site-builder-v15`**: additive only (new element types, one data type, one property); keys in
+  the `a1000001-6666-…` range.
+
+## 0.27.0
+
+**Core close-out**: the remaining audit items (SITE-3, UI-3, TEST-3) and the last stale "deferred" docs.
+
+- **Footer logo colours (SITE-3):**
+  - New **Company › Logo for Dark Backgrounds** (`logoInverse`, optional): dark and brand-coloured footers show it
+    instead of turning the logo white, so the brand mark keeps its colour.
+  - New **Footer Design › Logo on dark backgrounds**: Automatic (the logo for dark backgrounds if there is one,
+    otherwise white, as before), Its own colours, or White.
+  - Every kit ships a light version of its logo. Existing websites have none, so their footers are unchanged.
+  - Schema `starter-kit-site-builder-v14`: the upgrade adds the field and nothing else.
+- **Navigation catalogue entry (UI-3):** the mega menu shipped in 0.14/0.20, but the component catalogue still called the
+  variant "Contract for future mega-menu content" and pointed at an element type that was never installed
+  (`umbfyNavigationSettings`). It now points at the Menu type (`umbfyMenu`) and describes the shipped mega menu.
+- **Docs:** COMPONENT-FRAMEWORK, BLOCK-GRID-INTEGRATION and TEXT-SECTION no longer list shipped work (marketing
+  catalogue, mega menu, analytics, layout blocks) as deferred; NAVIGATION and FOUNDATION-COMPONENTS show the
+  real aliases.
+- **Audit screenshots (TEST-3):**
+  - `scripts/sk-audit-screenshots.mjs` maps hostnames with Chromium `--host-resolver-rules`: no `/etc/hosts`
+    entry and no `Host` header.
+  - It imports each kit through the dashboard's own controls, so no Management API token is needed.
+  - It captures each new website's home, its menu pages and the phone home. It fails on a failed import, a
+    non-200 page or two identical homes.
+  - Credentials come from `UMBFY_BO_USER` / `UMBFY_BO_PASSWORD` (the password is no longer in the script).
+
+## 0.26.0
+
+**Audit close-out**: the P0/P1 items of the 2026-10-11 tip audit (`docs/packages/StarterKit/AUDIT-TASKS-2026-10-11.md`).
+
+- **Docs (P0):**
+  - Status banners now show the real version and phases (they still said 0.13.0 / SK-08.1).
+  - The roadmap separates what shipped (by version) from what's next. The colliding IDs are resolved: the old
+    "SK-09 theme preview" and "SK-10 install hardening" plans shipped under SK-08.3–08.4 and SK-10.
+  - CLEAN-VALIDATION no longer lists shipped work as pending.
+  - Unknown hostnames are documented: a host no website claims shows the first root in the tree. The Starter
+    Sites domain field says so.
+- **Kit polish:**
+  - Feature Grid icons and badges now follow centred or right-aligned text (they stayed at the start).
+  - The audit's "washed-out icon" and "pricing teaser without plans" were entrance animations captured mid-way
+    by a full-page screenshot that never scrolled. The motion runtime now shows everything at once to
+    automated browsers (`navigator.webdriver`): screenshot, audit and preview tools see the whole page. Real
+    visitors are unaffected. Tests opt back in with `window.umbfyMotionInAutomation = true`.
+- **Accessibility (axe-core, WCAG 2.2 A/AA, every kit home and contact page, desktop and phone):** 0 violations
+  after fixing:
+  - Lead text and statistic descriptions on brand/dark sections were dimmed to 85–90% opacity: 4.17:1 on orange
+    brands. They are now full strength, as is the same pattern in the brand footer CTA, the banner newsletter
+    and the highlighted testimonial.
+  - Breadcrumbs used the muted text colour (4.43:1 on the Neutral theme's page background); they now use the
+    secondary text colour.
+  - Skip link, hidden mobile menu, Escape-to-close and focus return verified on 16 sites.
+- **Backoffice gallery** (`scripts/sk-backoffice-gallery.mjs`): opens every UMBFY editor in the real backoffice
+  on an imported kit (designers, block settings, nested items) and screenshots each. It fails if one doesn't
+  render or the browser logs an error. Replaces the "browser automation pending" release gate in TESTING.md.
+
+## 0.25.0
+
+SK-10 **Schema audit**: every field the package installs now has an effect, unused fields and element types
+are removed, and administrators can see and run the upgrade. See `docs/packages/StarterKit/SCHEMA-AUDIT.md`.
+
+- **Removed** (only when they hold no content; keys never reused):
+  - the unreachable SK-06 element types `umbfyHeaderSettings`, `umbfyFooterSettings`, `umbfyColumnsSettings`
+    and `umbfySiteSettings`;
+  - Card Grid › Data Source, Button › Color Token, Card Grid Settings › Equal Height, and Description/Icon on
+    top-level Menu Items.
+- **Now rendered:** testimonial rating and avatar, pricing plan description, card and icon-list badges, Call to
+  Action media, gallery full-size links ("Open Images Full Size"), and the video poster (click to load the player).
+- **Now styled:** 32 variants that had no CSS (FAQ, Testimonials, Statistics, Logo Cloud, Pricing, Gallery, Icon
+  List, Tabs, CTA, Card/Feature Grid, Video, Related), every Text Style role, every Gap option, and Media Width "Full".
+- **Installation tab** (Content › Starter Sites, administrators):
+  - shows whether the content structure matches the package, and why it may not (automatic upgrades off,
+    load-balanced front-end, failed run);
+  - **Run upgrade now** reruns it. `GET/POST starter-sites/schema-status[/upgrade]`, admin-only;
+  - `IStarterKitSchemaUpgrader` for code.
+- Schema `starter-kit-site-builder-v13`. Header, Footer and Columns component descriptors now point at the types that render them.
+- **Validation (real Umbraco 18 host, 17 sites, 243 pages):**
+  - 189 pages byte-identical; 54 differ only by the newly shown ratings, avatars and pricing descriptions;
+  - 42/42 choices change the computed layout;
+  - 678 page loads without overflow;
+  - 0.24 → 0.25 upgrade (automatic and from the tab) removes exactly the unused items;
+  - editors get 403.
+
+## 0.24.0
+
+SK-08.5 **Site provisioning**: launch client websites from an existing one, with their own domains and
+editors. See `docs/packages/StarterKit/SITE-PROVISIONING.md`.
+
+- **Clone a website** (Starter Sites dashboard, administrators):
+  - Copies a site's pages and its own settings, including Navigation (menus, headers, footers) and Designs (themes).
+  - Every reference in the copy is re-pointed to the copies: settings link, pickers, page links, links in blocks.
+  - Publishes what was published.
+  - Assigns domains, primary domain and staging domains.
+  - Images and Global Defaults stay shared; the original is not changed.
+- **Editor groups:** "{Site} Editors" can be created when creating or cloning a site.
+  - Content and Media only, starting at the site's Home (and its media folder for kits), with Umbraco's Editors permissions.
+  - Site configuration stays with administrators.
+- **API:** `GET sites` and `POST sites/clone`, both admin-only, plus `createEditorGroup` on create;
+  `ISiteProvisioningService` for code.
+- **Validation (real Umbraco 18 host):**
+  - Cloned CampCo: 19 nodes, 0 references back to the original, 86 re-pointed, 11/11 pages 200 on the new domain.
+  - A real user in the new editor group sees and publishes only that site; another site's page returns 403.
+  - Provisioning endpoints return 403 to editors; invalid or used domains are refused before anything is created.
+  - Existing sites are unchanged: 216/216 pages byte-identical.
+
+## 0.23.0
+
+SK-08.4.7 **Production validation**, plus a clearer **Global Configuration** for editors and a per-page
+**Page Layout**. See `docs/packages/StarterKit/GLOBAL-CONFIGURATION.md` and `PRODUCTION-VALIDATION.md`.
+
+- **Global Configuration** (was "Website Settings"):
+  - Each website's settings, and Global Defaults, have a **Navigation** folder (menus, headers, footers)
+    and a **Designs** folder (themes). **Create** in each folder only offers what belongs there.
+  - Folders are created automatically and can't be deleted or duplicated.
+  - Ownership checks still allow picks from the same site or Global Defaults only.
+- **Settings tabs reorganised:** Company (name, logo, contact details, social profiles), Website, Design
+  (Theme + Fallback Style), Header & Menu, Footer, Domains, Marketing, Privacy & Analytics.
+  - Home's settings picker sits on its **Configuration** tab.
+  - Page tabs read Content, Layout, Navigation, SEO.
+  - The pre-0.15 theme selector is relabelled **Fallback Style**, so there is only one "Theme" field.
+- **Page Layout** (Layout tab on pages, articles and Home): Default, Narrow, Wide, Full width, Landing page
+  (full width, no breadcrumbs).
+  - Only the section width token changes; header, footer and sections with their own width are untouched.
+  - Default adds no class.
+- **Upgrade safety:**
+  - While a start changes the schema, requests get 503 + `Retry-After` ("Updating" page; static files still served).
+  - This prevents an Umbraco deadlock between a document type save and a page request building the
+    content type cache. It hung SQLite sites that received traffic during an upgrade.
+- **Fix:** long Statistics values ("99.95%") shrink to fit their column instead of overflowing on tablets.
+- **Upgrade:**
+  - Automatic, schema site-builder v12.
+  - Existing menus, headers, footers and themes are moved into the folders, keeping their keys and
+    published state.
+  - All 216 pages of 15 sites upgraded from 0.22.0 render byte-identical HTML.
+  - A 0.15.0 database upgrades cleanly.
+- **Validated:**
+  - 30/30 browser acceptance steps on a real backoffice.
+  - 15/15 server-side security checks.
+  - Performance and layout sweep: 285 page loads, one theme stylesheet each, no horizontal overflow, CLS ≤ 0.092.
+  - Clean installs on Umbraco 17 and 18.
+
+## 0.22.0
+
+SK-08.4.6 **Component Design & Motion**: per-component styling, entrance animations and hover effects
+from safe presets, on top of the existing appearance fields. See `docs/packages/StarterKit/COMPONENT-MOTION.md`.
+
+- **Design & Motion tab** (new) on Section, Two/Three Columns and the 18 marketing components, edited with the **Component Designer**:
+  - **Style:** panel preset (card, outlined, elevated, tinted, dark), border, corners, shadow.
+  - **Spacing:** margin, density, column gap.
+  - **Animation:** fade, slide up, slide left, slide right, grow, items one by one; speed, delay, feel, trigger (scroll or page load).
+  - **Hover:** lift, grow, border highlight, deeper shadow, tint.
+  - Not added to spacers and single images. Values are validated; timing without an animation is dropped.
+- **Motion runtime** (`umbfy-motion.js`, ~2.6 KB):
+  - Loaded in `<head>` only on pages with an animated block.
+  - Uses IntersectionObserver and animates opacity and transform only, with no layout change.
+  - Content is never hidden without JavaScript, with reduced motion, when printing, or when a keyboard user focuses inside it.
+  - Horizontal slides never cause sideways scrolling.
+- **Kits:** SaaS and Agency home pages use a few tasteful animations, hovers and a card panel.
+- **Upgrade:**
+  - Automatic, schema site-builder v11.
+  - Existing components and sites are unchanged (no new classes, no script).
+  - Computed styles of 7 starter sites are identical to 0.21.0: 6,476 elements plus 77 in opened menus, 0 differences.
+
+## 0.21.0
+
+SK-08.4.5 **Dynamic footer layouts**: visibly different footers from the same footer content, and a
+cleaner Theme Designer. See `docs/packages/StarterKit/FOOTER-STYLES.md`.
+
+- **Footer Styles:**
+  - New: **Corporate** (logo, columns, contact, social, legal bar), **Agency** (large call-to-action statement, prominent email and phone), **Minimal** (copyright and essential links), **Product** (columns with an optional newsletter signup) and **Campaign** (brand-coloured call to action, compact legal information).
+  - Simple, Multi-column, Centered and Compact are unchanged.
+- **Footer Design** (new property on Website Settings › Footer and on Footer nodes), edited with the new **Footer Designer**:
+  - Columns per row, column gap, width, vertical spacing.
+  - Background (dark, light, soft grey, brand colour), link contrast, divider, top edge, shape (rounded or floating card), column titles.
+  - Call-to-action appearance (band, card, brand band, big statement), social link style, phone stacking.
+  - Values are validated and can't carry CSS.
+- **Newsletter Signup in the footer:**
+  - Reuses the SK-09 Newsletter Signup block.
+  - It renders only when the website's (or the block's) newsletter list points to a working connection; otherwise it is left out (never a fake form).
+  - The subscribe endpoint accepts footer signups only from the page's own site settings.
+- **Theme Designer:**
+  - The sections are now an accordion, one open at a time.
+  - Collapsed rows summarise their current values, with Changed and 🔒 badges; the open section's header stays visible.
+  - Fields are grouped into titled cards, and choices without a picture are compact pills.
+  - The Header, Menu and Footer designers share the same accordion look and summaries.
+- **Picker:** schematic thumbnails for the new footer layouts.
+- **Kits:** Agency → Agency footer with a call to action and public contact details (example data); SaaS → Product footer; Consultant → Corporate footer; every kit's "Minimal footer" → the Minimal layout.
+- **Upgrade:**
+  - Automatic, schema site-builder v10. Footers without choices compute identically.
+  - Checked on 7 starter sites against 0.20.0: 6,476 elements plus 77 in opened menus, 0 differences. The four original styles with a call-to-action band are also identical.
+
+## 0.20.0
+
+SK-08.4.4 **Mega menu and dropdown styles**: configurable menu presentation on the same menu
+infrastructure. A structured product mega menu (SaaS kit) and a minimalist service dropdown (Agency kit)
+now render from the same menus. See `docs/packages/StarterKit/MENU-STYLES.md`.
+
+- **Menu Design** (new property on Website Settings › Header & Menu and on Menu nodes), edited with the new **Menu Designer**:
+  - **Styles:** Compact, Spacious, Rounded, Bordered, Floating, Minimal.
+  - **Options:** width, padding, space between entries, background (light, soft grey, brand colour, dark), border, corners, shadow, icon spacing, hover, current page, opening animation.
+  - Inherits from the theme; a Menu node's design replaces the website's. Values are validated and can't carry CSS.
+- **Structured mega menus:**
+  - Per entry: 2, 3 or 4 columns; aligned to the page or full width.
+  - Featured panel with title, text, optional image and a button.
+  - Dropdown links can be **Category Headings** that group the links after them.
+- **Performance:** the featured image loads on first open, never in the phone menu; `<noscript>` fallback.
+- **Rendering:**
+  - Choices become `umbfy-menu--*` / `umbfy-mega--*` classes that set `--umbfy-menu-*` variables.
+  - Menus without choices render byte-identically.
+- **Editor:** the Header Designer and Menu Designer share one choice-designer base.
+- **Kits:**
+  - SaaS: the *Product* mega menu gains headings, two columns and a "Book a demo" featured panel, with the Floating style.
+  - Agency: Minimal style.
+- **Upgrade:**
+  - Automatic, schema site-builder v9.
+  - Computed styles of 7 starter sites are unchanged against 0.19.0: 6,476 elements, plus 77 elements in opened dropdowns, 0 differences.
+
+## 0.19.0
+
+SK-08.4.3 **Dynamic header and navigation**: very different headers from the same menu and page data.
+See `docs/packages/StarterKit/HEADER-STYLES.md`.
+
+- **Header Styles:**
+  - New: **Floating** (a rounded bar floating below the top of the window, with a shadow) and **Overlay** (transparent over the opening Hero, solid after scrolling, solid on pages without a Hero).
+  - Standard is now described as Classic.
+  - **Minimal** now shows up to four menu entries on desktop. The menu button stays for the rest, and only one focused button is shown.
+  - Landing is unchanged.
+- **Header Design** (new property on Website Settings › Header & Menu and on Header nodes), edited with the new **Header Designer**:
+  - **Layout:** logo in the middle (menu split into balanced halves around it), menu alignment, button position, width.
+  - **Size and spacing:** height, padding, menu gap.
+  - **Look:** background (solid, frosted, transparent, brand colour, dark), border position and width, corners, shadow, offset.
+  - **Behaviour:** hide while scrolling down, solid or shadow after scrolling, and the phone menu as a side drawer, full screen or a panel under the header.
+  - Every option starts on *Default*; values are validated and can't carry CSS.
+- **Rendering:**
+  - One navigation implementation for every style. Choices become classes that set `--umbfy-header-*` CSS variables.
+  - The structure changes only where needed: the split menu, the overflow menu button, and the non-modal phone panel.
+- **Accessibility:**
+  - The menu button reads "Close menu" while open.
+  - The modal phone menus keep the focus trap, Escape and focus return; the panel under the header is a non-modal region.
+  - Hide-on-scroll never hides a header that has keyboard focus or an open menu.
+  - The phone menu closes when the window grows to desktop.
+- **Upgrade:**
+  - Automatic, schema site-builder v8. Headers without choices render byte-identically.
+  - Computed styles of 7 starter sites are unchanged against 0.18.0 (6,476 elements × 34 properties, 0 differences).
+
+## 0.18.0
+
+SK-08.4.2 **Theme Designer 2.0**: every design token from 0.17 can now be set visually, with a live
+preview of the site's own pages. See `docs/packages/StarterKit/THEME-DESIGNER.md` § 6.
+
+- **New panels:**
+  - **Spacing:** overall whitespace, section padding, on phones, card padding, grid gap, page gutters; Advanced adds stacked blocks and small spacing.
+  - **Motion:** intensity presets (None, Calm, Balanced, Lively), transition speed, feel, hover, and a "Try it" card.
+- **Expanded panels:**
+  - **Text:** heading line spacing and letter spacing; body text weight, letter spacing and paragraph rhythm, grouped into Headings and Body text.
+  - **Borders & shapes** (was "Shapes & buttons"): subtle and pill corners; separate shapes for cards (including leaf), images and form fields; card shadow. Advanced adds border width, menu shape and shadow, and header shadow.
+  - **Layout:** full-width content, default section width, section heading alignment.
+- **Inheritance in the UI:**
+  - Every optional choice has a **Default** tile that says what it inherits.
+  - **Reset to defaults** clears a whole section.
+  - Choices are stored only when made, so untouched themes keep compiling to the same CSS.
+- **New design tokens** (schema 2, additive): `body.weight`, `section.width`, and `section-header.align`/`.margin`.
+  - `umbfy-site.css` reads them with the previous values as fallback.
+  - Sections and CTA banners with their own alignment keep it.
+  - A light body weight also loads weight 300 from Google Fonts.
+- **Locks:** Spacing is covered by the *Layout & spacing* lock, and Motion by its own lock. The server refuses tampered changes to any of the new fields.
+- **Accessibility:** labelled tile groups with `aria-pressed`, visuals hidden from screen readers, visible focus, and a motion demo that respects reduced motion.
+- **Compatibility:**
+  - Golden CSS hashes are unchanged.
+  - Computed styles on 7 starter sites are identical to 0.17.0: 6,476 elements × 34 properties, 0 differences.
+
+## 0.17.0
+
+SK-08.4.1 **Design tokens**, the first phase of the Advanced Design & Layout Engine. Global design choices
+now reach every component that plays a role. See `docs/packages/StarterKit/ADVANCED-DESIGN-SYSTEM.md`.
+
+- **28 semantic tokens** (`SemanticTokens`) covering:
+  - spacing: section space, mobile factor, stack, card padding and gaps, columns;
+  - borders and per-element corners: cards, images, inputs, dropdowns, header;
+  - shadows: card, card hover, dropdown, header;
+  - typography rhythm: heading line height and tracking, body tracking, paragraph and heading space;
+  - motion: hover, menu, reveal, easing, hover lift.
+
+  See `GLOBAL-STYLE-TOKENS.md`.
+- **`umbfy-site.css` reads semantic tokens** as `var(--umbfy-<token>, <previous value>)`.
+  - Cards, testimonials, pricing, form and newsletter cards, grids, images, inputs, dropdowns, the header and headings follow one setting each.
+  - Heading tracking is zero-specificity, so component tracking (for example footer titles) still wins.
+- **Theme recipe schema 2** (additive; `null` = inherit):
+  - **New sections:**
+    - `spacing`: unit, section, mobile, gutter, card padding, gap, rhythm.
+    - `motion`: speed, easing, hover lift.
+  - **New fields:**
+    - `type`: heading line height, heading and body tracking, paragraph spacing.
+    - `shape`: per-element corners (cards, images, inputs, dropdowns), border width, card, dropdown and header shadows.
+  - **New values:** `subtle` and `pill` corners, `leaf` shapes, `fluid` width.
+  - **New lock:** `motion`. The `layout` lock also covers spacing.
+- **Validation:**
+  - Semantic token values are checked by kind and range: durations ≤ 2s, bounded `cubic-bezier()`, em tracking, 1–4 corner lengths, safe shadows.
+  - Values that could escape a declaration are refused.
+  - Advanced token overrides accept semantic ids.
+- **Reduced motion:** semantic durations collapse with the scale durations.
+- **Compatibility:**
+  - Schema 1 recipes compile to byte-identical CSS (12 golden hashes).
+  - The new stylesheet produces identical computed styles on 7 starter sites (6,476 elements, 0 differences).
+  - No database migration. See `THEME-MIGRATION.md`.
+
+## 0.16.0
+
+SK-09 **Marketing integrations**: newsletter and CRM tools, consent-gated marketing pixels, and campaign
+attribution. See `docs/packages/StarterKit/MARKETING.md`.
+
+- **Connections in configuration** (`UMBFY:StarterKit:Marketing:Connections`):
+  - Supported tools: Mailchimp, Brevo, HubSpot (Forms API), Klaviyo, Kit (ConvertKit), ActiveCampaign, MailerLite, and an HMAC-signed **webhook** for Zapier, Make, n8n or your own CRM.
+  - API keys never appear in content, the browser or the logs.
+  - Configuration changes apply without a restart.
+- **Website Settings › Marketing › Newsletter:**
+  - Pick a connection and choose from its lists, read live from the tool.
+  - Double opt-in where the tool supports it, plus tags.
+  - Inherited from Global Defaults.
+- **Newsletter Signup block** (stacked, inline, card or banner):
+  - Optional name fields, consent checkbox, and per-block list override.
+  - Hidden from visitors until a list is configured.
+  - No antiforgery token, so pages stay output-cacheable. Protection comes from the honeypot, a signed timing token, a rate limit and double opt-in.
+- **Contact forms:** optional "Also send me the newsletter" checkbox. The enquiry never depends on it.
+- **Consent records and retries:**
+  - Every signup is stored with the consent text, time, page and campaign tags.
+  - Failed deliveries are retried every 10 minutes, for up to 3 days.
+  - Permanent refusals are rejected and not retried; Mailchimp re-confirms people who unsubscribed earlier.
+- **Marketing pixels:**
+  - Meta, Google Ads, LinkedIn Insight and TikTok load after marketing consent; Microsoft Clarity and Hotjar after analytics consent. None load in preview or on staging domains.
+  - Invalid IDs are switched off and explained in preview.
+- **Conversions:** successful forms dispatch `umbfy:conversion`, sent on as Google `generate_lead`, Meta `Lead`, TikTok `SubmitForm` and Plausible `Lead`.
+- **UTM attribution:** utm_* and click ids go with every form and signup. They are remembered across pages only after analytics or marketing consent.
+- **Starter sites:** blog and news pages get a newsletter signup, and contact forms get the newsletter checkbox.
+- **Upgrade (automatic):**
+  - Schema moves to site-builder v7, with a new `umbfyStarterKitNewsletterSignup` table.
+  - Verified on seven sites upgraded from 0.13: HTML, sitemaps and robots.txt are identical.
+
+## 0.15.0
+
+SK-08.3 **Theme Designer and themes per page**. A website's look is a **Theme** under its Website Settings.
+Editors design it visually while their own pages update next to it. See `docs/packages/StarterKit/THEME-DESIGNER.md`.
+
+- **Theme nodes** (`umbfyTheme`) under Site Settings or Global Defaults:
+  - Pick one in **Website › Theme**. The former theme selector becomes **Built-in Theme**, used when no Theme is picked.
+  - Pages and articles get **Layout › Theme** to use another Theme on a page and the pages below it, for example a campaign.
+- **Theme Designer** (the Theme's **Design** property):
+  - **Start** from seven looks, or take the brand colours from the site's logo.
+  - Plain-language choices with visual tiles: **Colours**, **Fonts** (pairings, ~35 Google fonts, system fonts), **Text**, **Shapes & buttons**, **Layout**, and **Dark mode** that follows the visitor's device.
+  - **Live preview of the site's own pages**: desktop, tablet and phone, page picker, **Compare with saved**. Changes apply instantly, without reloading the page.
+  - **Simple / Advanced** modes. Advanced adds an uploaded font (`.woff2` from the Media library), exact design-token overrides, and **Copy theme / Import** to reuse a design on another website.
+- **Readability built in (WCAG AA):**
+  - Derived colours always pass, and every pair of text and background is checked.
+  - **Fix** applies a readable colour with some headroom.
+  - Publishing is blocked when body text, or text on dark sections, is hard to read. The message names the colour to use.
+- **Locks:**
+  - Administrators can lock parts of a Theme, for example colours and fonts.
+  - Other users see them read-only, and the server refuses changes to locked parts, even from a modified client.
+  - A Theme in use cannot be deleted.
+- **Fonts:**
+  - **Load from Google**, with preconnect hints.
+  - Or **Host on this website**: fonts are copied once and served from `/assets/umbfy/fonts/` with immutable caching, so visitors' browsers never contact Google.
+- **Delivery:**
+  - Each Theme compiles once into a hashed, immutable CSS file, scoped to `[data-umbfy-theme]`, so page Themes don't affect the rest of the site.
+  - The file is rebuilt on any server that lacks it, and publishing a change produces a new file, so no cache purge is needed.
+  - Theme previews are never output-cached, never indexed, and run without the cookie banner or analytics.
+- **Component CSS:** buttons and headings read three new optional tokens: `--umbfy-button-radius`, `--umbfy-button-text-transform` and `--umbfy-heading-text-transform`. Without them they look as before.
+- **Starter sites:** every new site gets "{Site} theme", built from the kit's look and picked as the site's Theme, so it can be designed straight away.
+- **Upgrade (automatic):**
+  - Schema moves to site-builder v6. Nothing is moved: existing sites keep their built-in theme until a Theme is picked.
+  - Verified on seven sites upgraded from 0.13: HTML, sitemaps and robots.txt are identical.
+
+## 0.14.0
+
+SK-08.2 **Menus, headers and footers**. Websites can keep several menus, headers and footers, and any page
+can switch to another header or footer. See `docs/packages/StarterKit/MENUS-HEADERS-FOOTERS.md`.
+
+- **Menu nodes** under Website Settings (site or Global Defaults):
+  - Entries can have a link or none (the entry then only opens its dropdown).
+  - **Dropdown Links** can have a description and icon.
+  - A **Show as Mega Menu** switch shows the links as a full-width panel in columns.
+  - Pick the menu in **Header & Menu › Menu**. Without one, the simple links or the automatic page menu are used as before.
+- **Header and Footer nodes**, and a **Layout** tab on pages and articles to use another header or footer on a page and the pages below it.
+- **Header:**
+  - New **Landing** style: logo and buttons, no menu.
+  - **Transparent Header** over an opening Hero. It turns solid on scroll and uses light text over image Heroes.
+  - **Utility Bar**: phone, email and a utility menu above the header.
+- **Footer:** **Call to Action** band, **Legal Links** next to the copyright, and switches for contact details and social links.
+- **Accessible dropdowns:**
+  - Disclosure buttons with `aria-expanded`.
+  - Keyboard: Escape closes and returns focus. Focus leaving a dropdown closes it.
+  - Touch, and hover with a grace period. Clicking outside closes a dropdown.
+  - The mobile drawer uses an accordion, opens on the current page's branch and keeps focus inside.
+  - Without JavaScript, dropdowns still open on hover and focus.
+- **Safety:** picks are checked on save. A menu, header or footer must be the right type and belong to the same website or to Global Defaults. The message names the website it belongs to.
+- **Starter sites:**
+  - Every kit creates a **Landing page header**, a **Minimal footer** and **Legal Links**.
+  - The SaaS kit gets a **Main menu** with a Product mega menu.
+  - Blueprints accept a `settings` list (menus, headers, footers) and `$settings:<ref>` references. Validation covers both.
+- **Backoffice:** menu entries show their own label in the list.
+- **Upgrade (automatic):**
+  - Schema moves to site-builder v5. Nothing is moved.
+  - Markup changes: dropdown parents get a toggle button, and the copyright moves into a `.umbfy-footer__bottom` row.
+  - Verified on seven 0.13 sites: sitemaps and robots.txt identical, pages differ only by those two changes.
+  - Also verified upgrading from 0.12 straight to 0.14.
+
+## 0.13.1
+
+- **Starter Sites dashboard shows the real reason when a site cannot be created.** Before, any refusal showed "Check the site name and host name", which hid the actual problem (for example a domain already used by another site, an unknown theme, or a schema error).
+- **The importer repairs a missing Website Settings schema.** If the 0.13 document types or the Home → Website Settings picker are missing (for example after an interrupted upgrade), creating a site now installs them first instead of failing.
+- Dashboard texts now point to Website Settings for the theme, logo and Notification Email.
+
+## 0.13.0
+
+SK-08.1 **Website Settings and multi-domain**: the foundation for running many websites, each with several
+domains, from one installation. See `docs/packages/StarterKit/WEBSITE-SETTINGS.md`.
+
+- **Website Settings tree:** site configuration now lives in **Content › Website Settings**, next to the sites, with one **Site Settings** node per website and one **Global Defaults** node.
+  - Values resolve Site Settings → Home (sites not yet upgraded) → Global Defaults.
+  - Switches are taken from the site's own settings.
+  - Developers get the typed `IUmbfySiteSettingsService` / `UmbfySiteSettings`.
+- **Automatic for editors:**
+  - A new Home gets its own Site Settings.
+  - The Starter Sites importer writes kit configuration to the site's settings.
+  - Website Settings stays after the sites in the tree, so `/` never resolves to it.
+  - Settings that sites use, Global Defaults and the root cannot be deleted or unpublished. Errors name the site.
+- **Domains:**
+  - A **Primary Domain** drives canonical, Open Graph, sitemap and robots URLs, and other domains of the site get a **301** to it. GET/HEAD only. Never on preview, test hosts, or domains assigned below Home (campaigns).
+  - **Test & Staging Domains** (per site, plus `UMBFY:StarterKit:Hosting:NonProductionHosts`, with defaults for localhost, `*.azurewebsites.net` and `*.umbraco.io`) get noindex (meta and `X-Robots-Tag`), `Disallow: /` in robots.txt, and no analytics.
+- **Contact details** (email, phone, address, opening hours): shown as a footer column and as `Organization` / `LocalBusiness` JSON-LD on the home page.
+- **Output cache per site:** a page publish evicts only its own site. Settings, structural, media and theme changes evict everything. Eviction uses only in-memory navigation, so it cannot wait on database locks during a refresh.
+- **Fixes:**
+  - `og:image` and `Html.UmbfyAbsoluteUrl` were relative on Linux (`/media/…` parsed as `file://`).
+  - The Page Not Found picker used the multi-picker UI and threw in the backoffice (`e?.map is not a function`). It now uses the document picker.
+  - New document types get their tabs in definition order.
+  - The binary-compatibility test now checks parameter types, so it catches `GetById(Guid)`-style overloads that exist only in 17.
+- **Upgrade (automatic):**
+  - Schema moves to site-builder v4.
+  - Each existing site gets Site Settings copied from Home's **published** values, so the live site is unchanged. Unpublished Home edits are kept as a settings draft.
+  - Moved properties are removed from Home once every site is linked. A site with unpublished Home edits finishes on a later start after it is published.
+  - Verified page-by-page on seven 0.12 sites.
+
+## 0.12.0
+
+SK-07.7 **Privacy, analytics and performance**. See `docs/packages/StarterKit/STARTER-SITES.md` § 6–7.
+
+- **Cookie consent:** an accessible banner with **Accept all** and **Reject all** given equal weight, plus a **Customise** panel (Analytics, Marketing). A **Cookie settings** link is added to the footer automatically, and links to `#cookie-settings` reopen the banner. The choice is kept for about six months in the first-party cookie `umbfy_consent`. Developers can gate their own scripts with `<script type="text/plain" data-umbfy-consent="…">`, the `umbfy:consent` event or `window.umbfyConsent`.
+- **Analytics without code:** a new **Home › Privacy & Analytics** tab supports Google Analytics 4, Google Tag Manager, Plausible and Matomo.
+  - Google uses Consent Mode v2 in basic mode: nothing is requested before consent.
+  - Plausible is cookieless and loads without a banner.
+  - IDs and server addresses are validated on the server. An invalid value switches analytics off, and preview explains why.
+  - Preview never tracks editors.
+  - Starter sites link the banner to their Privacy page.
+- **Output caching:** anonymous GET/HEAD views of UMBFY pages are output-cached and vary by host and query.
+  - Never cached: preview, signed-in members, `Authorization` requests, responses that set cookies, 404s, and pages containing a contact form.
+  - Evicted on every server when content, media, domains, document types, data types, dictionary items or theme assets change.
+  - Configured under `UMBFY:StarterKit:OutputCache` (`Enabled`, `DurationSeconds`, `UseMiddleware`, `BypassCookies`).
+- **Upgrade:** the schema moves to site-builder v3, which adds the Privacy & Analytics properties and the "UMBFY - Analytics Provider" data type. Existing content is unchanged, and analytics stays off until it is configured. If your `Program.cs` already calls `app.UseOutputCache()`, set `OutputCache:UseMiddleware` to `false`.
+
+## 0.11.0
+
+SK-07.6 **Starter Sites** — a complete, ready-to-edit website in one click. See `docs/packages/StarterKit/STARTER-SITES.md`.
+
+- **Five starter sites:** Agency & Studio (18 pages), SaaS & Product (12), Local Business (15), Consultant & Professional Services (15) and Blank (6). Each has real copy, header buttons, footer columns, social links, legal pages, a 404 page, articles and a working contact form.
+- **Four brand themes:** Studio, Launch, Harbor and Advisor, all tested for WCAG AA contrast. They use system font stacks only.
+- **Themed media:** the logo, illustrations, avatars, client wordmarks and article covers are SVGs generated in the chosen theme's colours.
+- **Importer:** blueprints are JSON. Values are converted to each property editor's stored format, including Block Grid areas, Block Lists, links, media, rich text, dates and style values. Each import runs in one transaction, publishes every page and can assign a domain. The importer is reachable from the Management API (admins only) and from the new **Content › Starter Sites** dashboard, which shows live themed previews.
+- **Contact Form block:** stacked, split and card styles; optional phone, company, subject and consent fields; works with and without JavaScript. Submissions are protected by antiforgery, a honeypot, a signed timing token and a rate limit. They are stored in a new table (`umbfyStarterKitFormSubmission`), shown in the dashboard with CSV export, and emailed. The recipient is always resolved on the server.
+- **Article document type:** date, author, summary, header image and rich-text body. Articles get a reading-time estimate, Open Graph `article` tags and JSON-LD, and Page Listing sorts them newest first.
+- **Site essentials:**
+  - per-site `/sitemap.xml` and `/robots.txt`
+  - a per-site **Page Not Found** page returned with HTTP 404
+  - responsive `srcset` for raster media
+  - a generated favicon
+  - **Width & Alignment** on every component
+- **Fixes:**
+  - Page Listing dropped its background, spacing and anchor.
+  - On dark backgrounds with an explicit text colour, statistics and accents stayed in the brand colour and became unreadable.
+  - Logos were invisible on the dark footer.
+- **Umbraco 17/18:** `IEmailSender.SendAsync` has no overload common to both versions, so it is now bound at runtime. The binary-compatibility test caught this. `UpdateDate` is read in a version-safe way.
+- **Upgrade:** a package migration adds the submissions table, and the schema (site-builder v2) adds the new types and properties without removing anything.
+
+## 0.10.0
+
+SK-07.5 **Site Builder** — published content now renders as a complete website. See `docs/packages/StarterKit/SITE-BUILDER.md` and `EDITOR-GUIDE.md`.
+
+- **Rendering pipeline:** published Block Grid / Block List content → typed component models → overridable Razor views (`~/Views/Partials/Umbfy/Components/{Folder}/{Variant|Default}.cshtml`) with C# markup fallback. Mappers for Hero, Text, all SK-07 marketing components and the new layout blocks; extensible via `IUmbfyBlockMapper`. Errors are isolated per block, with editor-friendly notes in preview only.
+- **Site structure:** `Home (Website)` and `Page` document types with SEO and Navigation compositions; route-hijacked controllers (no template records); master layout with SEO/Open Graph, breadcrumbs (+ JSON-LD), automatic or manual main menu, header buttons, footer link columns, social links and `{year}` copyright. Multi-site: each Home node has its own theme and settings.
+- **Layout blocks:** Section, Two Columns (5 ratios, reverse on mobile), Three Columns, Image, Spacer. Block Grid reconfigured for editors: grouped catalogue, readable labels, fixed full-width blocks, column areas that only accept content blocks.
+- **Theme-agnostic front end:** `umbfy-site.css` (tokens only, mobile-first, accessible) and a 43-icon set (`umbfy-icons.css`). Theme CSS falls back to compiled inline tokens when no stylesheet is published. Dark/brand backgrounds switch text to the inverse colour automatically.
+- **Editor UX:** visual **Style** picker per component (replaces a generic dropdown whose values matched no component), searchable **Icon Picker**, **Visibility** editor (device switches instead of free-text JSON), Background editor uses the media library (was a GUID text box), friendly block names/descriptions/icons and settings labels, Text Colour + Anchor Id + Hide This Block on every component, Pricing plans get one-feature-per-line features and buttons. New installs no longer show legacy free-text JSON/URL fields.
+- **Reliability:** schema provisioning moved from a background polling service to `UmbracoApplicationStartedNotification`, runs only on the scheduling/single server and only when the schema stamp changes. Demo document types are opt-in (`InstallDemoDocumentTypes`); `AutoInstallComponentSchema` now defaults to `true`.
+- **Fixes:** CSS minifier stripped required whitespace in `calc()`/`clamp()` (`2.5vw+1rem`), invalidating every responsive type token; Hero variant dropdown values did not match registered variants; button sizes `sm/md/lg` were ignored; duplicate tab/FAQ ids across blocks; empty `<h2>` headings; CSS injection via video aspect ratio and hero background URL; `javascript:` URLs survived rich-text sanitising; duplicate `Umbfy.StarterKit.Entrypoint` registration in the backoffice; schema validator reported two data types that are never provisioned; mobile drawer did not close on backdrop/link click.
+- **Umbraco 17/18 binary compatibility:** avoid `IPublishedContent` members that moved in 18; new test verifies every Umbraco member the compiled package references exists at runtime (run on both channels).
+- **Upgrade note:** republish themes after upgrading so published theme CSS is regenerated with the minifier fix.
+
 ## 0.9.0
 
 - Production Umbraco schema architecture (schema installer v4): Document Type / Data Type folder trees under `UMBFY Starter Kit`; reusable native Data Types (Media Picker, Multi URL Picker, Block List collections, Dropdown variants, True/False, Integer/Decimal, Rich Text); UMBFY appearance editors (Color Token, Background, Typography, Spacing, Layout, Responsive, Button Style, Tracking); Button Group as Block List; Hero/Text Section/SK-07 marketing Element Types with Content/Items/Appearance/Responsive/Advanced tabs; non-destructive legacy field preservation (`buttonsJson`/`itemsJson`/`mediaUrl`) with structured replacements; schema validator; additive property upgrade on existing installs.

@@ -72,6 +72,11 @@ public sealed class CssVariableGenerator : ICssGenerator
             builder.Append("    --").Append(ToLegacyCssName(DesignTokenIds.MotionDurationFast)).Append(": ").Append(Sanitize(reduced)).AppendLine(";");
             builder.Append("    --").Append(ToLegacyCssName(DesignTokenIds.MotionDurationNormal)).Append(": ").Append(Sanitize(reduced)).AppendLine(";");
             builder.Append("    --").Append(ToLegacyCssName(DesignTokenIds.MotionDurationSlow)).Append(": ").Append(Sanitize(reduced)).AppendLine(";");
+            foreach (string duration in SemanticTokens.Durations.Where(resolvedLight.ContainsKey))
+            {
+                // Semantic motion tokens (SK-08.4.1) collapse too, but only when the theme sets them.
+                builder.Append("    --").Append(ToCssName(duration)).Append(": ").Append(Sanitize(reduced)).AppendLine(";");
+            }
             builder.AppendLine("  }");
             builder.AppendLine("}");
         }

@@ -116,7 +116,26 @@ public sealed record NavigationItem(
     IReadOnlyList<NavigationItem>? Children = null,
     string? Icon = null,
     bool Visible = true,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? Description = null,
+    bool Mega = false,
+    bool Heading = false,
+    MegaPanelInput? MegaPanel = null);
+
+/// <summary>
+/// Mega menu options of a menu entry (SK-08.4.4): column count (<c>2</c>–<c>4</c>, null = automatic),
+/// width (<c>full</c> or null = aligned to the page) and an optional featured panel.
+/// </summary>
+public sealed record MegaPanelInput(
+    int? Columns = null,
+    bool FullWidth = false,
+    string? FeaturedTitle = null,
+    string? FeaturedText = null,
+    UmbfyMenuImage? FeaturedImage = null,
+    UmbfyLinkInput? FeaturedLink = null);
+
+/// <summary>An image for a menu panel (URL from the media library, alt text, intrinsic size).</summary>
+public sealed record UmbfyMenuImage(string Url, string Alt, int? Width = null, int? Height = null);
 
 public sealed record SocialLinkItem(
     string PlatformId,

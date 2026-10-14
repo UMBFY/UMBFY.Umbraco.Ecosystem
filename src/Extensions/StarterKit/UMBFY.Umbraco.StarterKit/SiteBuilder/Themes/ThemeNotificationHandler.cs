@@ -1,0 +1,183 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.Backoffice;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Services;
+
+namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Themes;
+
+/// <summary>
+/// Guards Theme nodes:
+/// <list type="bullet">
+/// <item>panels an administrator locked can only be changed by administrators (and only they change the locks);</item>
+/// <item>a theme whose body text or dark sections are unreadable cannot be published (it can be saved as a draft);</item>
+/// <item>a theme a website uses cannot be deleted by accident.</item>
+/// </list>
+/// </summary>
+public sealed class ThemeNotificationHandler :
+    INotificationHandler<ContentSavingNotification>,
+    INotificationHandler<ContentPublishingNotification>,
+    INotificationHandler<ContentMovingToRecycleBinNotification>
+{
+    private const string Category = "Theme";
+
+    private readonly IContentService _content;
+    private readonly IThemeAuthorizationService _authorization;
+    private readonly IWebsiteSettingsProvisioner _settings;
+    private readonly ILogger<ThemeNotificationHandler> _logger;
+
+    public ThemeNotificationHandler(
+        IContentService content,
+        IThemeAuthorizationService authorization,
+        IWebsiteSettingsProvisioner settings,
+        ILogger<ThemeNotificationHandler> logger)
+    {
+        _content = content;
+        _authorization = authorization;
+        _settings = settings;
+        _logger = logger;
+    }
+
+    public void Handle(ContentSavingNotification notification)
+    {
+        foreach (IContent content in notification.SavedEntities.Where(IsTheme))
+        {
+            if (LockViolation(content) is { } message)
+            {
+                notification.CancelOperation(new EventMessage(Category, message, EventMessageType.Error));
+                return;
+            }
+        }
+    }
+
+    public void Handle(ContentPublishingNotification notification)
+    {
+        foreach (IContent content in notification.PublishedEntities.Where(IsTheme))
+        {
+            ThemeRecipe? recipe = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign));
+            if (recipe is null)
+            {
+                continue;
+            }
+
+            ContrastCheck? blocking = ThemeContrastChecker.Check(recipe.Colors).FirstOrDefault(c => c.Blocking);
+            if (blocking is not null)
+            {
+                notification.CancelOperation(new EventMessage(
+                    Category,
+                    $"\"{content.Name}\" can't be published yet: {blocking.Label.ToLowerInvariant()} is hard to read " +
+                    $"(contrast {ColorMath.Format(blocking.Ratio)}:1, needs {ColorMath.Format(blocking.Required)}:1). " +
+                    $"Use \"Fix\" in the Design tab or choose {blocking.Suggestion}.",
+                    EventMessageType.Error));
+                return;
+            }
+        }
+    }
+
+    public void Handle(ContentMovingToRecycleBinNotification notification)
+    {
+        foreach (MoveToRecycleBinEventInfo<IContent> move in notification.MoveInfoCollection.Where(m => IsTheme(m.Entity)))
+        {
+            IReadOnlyList<string> users = SettingsUsing(move.Entity);
+            if (users.Count > 0)
+            {
+                notification.CancelOperation(new EventMessage(
+                    Category,
+                    $"This theme is used by {string.Join(", ", users.Select(u => "\"" + u + "\""))} and cannot be deleted. " +
+                    "Choose another Theme on their Settings › Design tab first.",
+                    EventMessageType.Error));
+                return;
+            }
+        }
+    }
+
+    private static bool IsTheme(IContent content) =>
+        string.Equals(content.ContentType.Alias, SiteBuilderAliases.ThemeDocumentType, StringComparison.Ordinal);
+
+    /// <summary>The Website Settings (and Global Defaults) whose Theme is <paramref name="theme"/>.</summary>
+    private List<string> SettingsUsing(IContent theme)
+    {
+        string udi = WebsiteSettingsProvisioner.Udi(theme.Key);
+        List<string> names = [];
+        if (_settings.FindSettingsRoot() is not { } root)
+        {
+            return names;
+        }
+
+        foreach (IContent settings in _content.GetPagedChildren(root.Id, 0, 500, out _))
+        {
+            if (string.Equals(settings.GetValue<string>(SiteBuilderAliases.SiteTheme)?.Trim(), udi, StringComparison.OrdinalIgnoreCase))
+            {
+                names.Add(settings.Name ?? "a website");
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// A message when a non-administrator changes a locked panel (or the locks), else null. Changes
+    /// made by code (imports, migrations) have no backoffice user and are not restricted.
+    /// </summary>
+    private string? LockViolation(IContent content)
+    {
+        if (!content.HasIdentity || _authorization.CurrentUser is not { } user || _authorization.CanPublish(user))
+        {
+            return null;
+        }
+
+        string? saved = _content.GetById(content.Id)?.GetValue<string>(SiteBuilderAliases.ThemeDesign);
+        ThemeRecipe? before = ThemeRecipe.Parse(saved);
+        if (before?.Locks is not { Count: > 0 } locks)
+        {
+            return null;
+        }
+
+        ThemeRecipe after = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign)) ?? new ThemeRecipe();
+        if (!SameSet(before.Locks, after.Locks))
+        {
+            return "Only administrators can change which parts of a theme are locked.";
+        }
+
+        List<string> changed = locks.Where(panel => !string.Equals(Panel(before, panel), Panel(after, panel), StringComparison.Ordinal)).ToList();
+        if (changed.Count == 0)
+        {
+            return null;
+        }
+
+        _logger.LogInformation("Blocked change to locked theme panels {Panels} of {Theme}", string.Join(", ", changed), content.Name);
+        return $"These parts of the theme are locked by an administrator: {string.Join(", ", changed.Select(Title))}. " +
+               "Ask an administrator to change them, or undo your changes there.";
+    }
+
+    private static bool SameSet(List<string>? a, List<string>? b) =>
+        new HashSet<string>(a ?? [], StringComparer.Ordinal).SetEquals(b ?? []);
+
+    internal static string Panel(ThemeRecipe recipe, string panel) => panel switch
+    {
+        "colors" => JsonSerializer.Serialize(new { recipe.Colors, recipe.DarkMode }, ThemeRecipe.Json),
+        "fonts" => JsonSerializer.Serialize(recipe.Fonts, ThemeRecipe.Json),
+        "type" => JsonSerializer.Serialize(recipe.Type, ThemeRecipe.Json),
+        "shape" => JsonSerializer.Serialize(recipe.Shape, ThemeRecipe.Json),
+        // Spacing refines layout: a "layout" lock (possibly set before spacing existed) covers both.
+        "layout" => JsonSerializer.Serialize(new { recipe.Layout, recipe.Spacing }, ThemeRecipe.Json),
+        "motion" => JsonSerializer.Serialize(recipe.Motion, ThemeRecipe.Json),
+        "advanced" => JsonSerializer.Serialize(recipe.Overrides, ThemeRecipe.Json),
+        _ => string.Empty,
+    };
+
+    private static string Title(string panel) => panel switch
+    {
+        "colors" => "Colours",
+        "fonts" => "Fonts",
+        "type" => "Text sizes",
+        "shape" => "Shapes & buttons",
+        "layout" => "Layout & spacing",
+        "motion" => "Motion",
+        _ => "Advanced",
+    };
+}

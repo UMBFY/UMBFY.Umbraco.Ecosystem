@@ -1,0 +1,228 @@
+import {
+  html,
+  css,
+  customElement,
+  property,
+  state,
+} from "@umbraco-cms/backoffice/external/lit";
+import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
+import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
+import { editorStyles } from "../shared/styles.js";
+import { describeVariant } from "../shared/variants.js";
+
+/**
+ * Visual variant picker for UMBFY components.
+ *
+ * Runs on the built-in "Umbraco.DropDown.Flexible" schema: the data type's `items` list holds
+ * the variant ids, and the value is stored exactly like the standard dropdown (string array).
+ * Swapping the data type back to the standard dropdown UI therefore never loses data.
+ */
+@customElement("umbfy-sk-variant-picker")
+export class UmbfySkVariantPickerElement extends UmbLitElement {
+  @property({ attribute: false })
+  public set value(raw: unknown) {
+    if (Array.isArray(raw)) {
+      this._selected = typeof raw[0] === "string" ? raw[0] : undefined;
+    } else if (typeof raw === "string" && raw.length > 0) {
+      this._selected = raw.startsWith("[") ? safeFirst(raw) : raw;
+    } else {
+      this._selected = undefined;
+    }
+  }
+
+  public get value(): string[] {
+    return this._selected ? [this._selected] : [];
+  }
+
+  @property({ attribute: false })
+  public set config(config: UmbPropertyEditorConfigCollection | undefined) {
+    const items = config?.getValueByAlias<unknown>("items");
+    this._items = Array.isArray(items)
+      ? items
+          .map((i) => (typeof i === "string" ? i : (i as { value?: string })?.value))
+          .filter((i): i is string => typeof i === "string" && i.length > 0)
+      : [];
+  }
+
+  @property({ type: Boolean, reflect: true })
+  public readonly = false;
+
+  @state()
+  private _items: string[] = [];
+
+  @state()
+  private _selected?: string;
+
+  #select(id: string): void {
+    if (this.readonly) return;
+    this._selected = id;
+    this.dispatchEvent(new UmbChangeEvent());
+  }
+
+  override render() {
+    if (this._items.length === 0) {
+      return html`<p class="sk-help">No styles are configured for this component.</p>`;
+    }
+
+    // Unset value = the component's default (first item), shown as selected so editors never see "nothing".
+    const active = this._selected && this._items.includes(this._selected) ? this._selected : this._items[0];
+    return html`
+      <div class="grid" role="radiogroup" aria-label="Style">
+        ${this._items.map((id) => {
+          const variant = describeVariant(id);
+          const checked = id === active;
+          return html`
+            <button
+              type="button"
+              role="radio"
+              aria-checked=${checked ? "true" : "false"}
+              class="card ${checked ? "is-selected" : ""}"
+              ?disabled=${this.readonly}
+              @click=${() => this.#select(id)}
+            >
+              <span class="thumb" data-layout=${variant.layout} aria-hidden="true">
+                <i></i><i></i><i></i>
+              </span>
+              <span class="name">${variant.name}</span>
+              ${variant.description ? html`<span class="desc">${variant.description}</span>` : null}
+            </button>
+          `;
+        })}
+      </div>
+      ${this._selected && !this._items.includes(this._selected)
+        ? html`<p class="sk-help">The saved style “${this._selected}” is no longer available; the default is used.</p>`
+        : null}
+    `;
+  }
+
+  static override styles = [
+    editorStyles,
+    css`
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+        gap: var(--uui-size-space-3);
+      }
+      .card {
+        appearance: none;
+        display: grid;
+        gap: var(--uui-size-space-1);
+        align-content: start;
+        text-align: start;
+        padding: var(--uui-size-space-3);
+        font: inherit;
+        color: var(--uui-color-text);
+        background: var(--uui-color-surface);
+        border: 2px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        cursor: pointer;
+      }
+      .card:hover {
+        border-color: var(--uui-color-border-emphasis);
+      }
+      .card.is-selected {
+        border-color: var(--uui-color-selected);
+        box-shadow: 0 0 0 1px var(--uui-color-selected);
+      }
+      .card:focus-visible {
+        outline: 2px solid var(--uui-color-focus);
+        outline-offset: 2px;
+      }
+      .name {
+        font-weight: 600;
+      }
+      .desc {
+        font-size: var(--uui-type-small-size);
+        color: var(--uui-color-text-alt);
+      }
+      /* Tiny schematic thumbnails so editors recognise layouts at a glance. */
+      .thumb {
+        display: grid;
+        gap: 3px;
+        height: 3.25rem;
+        padding: 6px;
+        margin-bottom: var(--uui-size-space-1);
+        background: var(--uui-color-surface-alt);
+        border-radius: 4px;
+        grid-template-columns: 1fr;
+        grid-template-rows: 6px 4px 4px;
+        align-content: center;
+      }
+      .thumb i {
+        display: block;
+        background: var(--uui-color-border-emphasis);
+        border-radius: 2px;
+      }
+      .thumb[data-layout="center"] {
+        justify-items: center;
+      }
+      .thumb[data-layout="center"] i {
+        width: 70%;
+      }
+      .thumb[data-layout="split-left"],
+      .thumb[data-layout="split-right"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      .thumb[data-layout="split-left"] i:first-child,
+      .thumb[data-layout="split-right"] i:first-child {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+        background: var(--uui-color-selected);
+        opacity: 0.4;
+      }
+      .thumb[data-layout="split-right"] i:first-child {
+        grid-column: 1;
+      }
+      .thumb[data-layout="grid"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+      }
+      .thumb[data-layout="background"] {
+        background: var(--uui-color-selected);
+        opacity: 0.6;
+        justify-items: center;
+      }
+      .thumb[data-layout="background"] i {
+        width: 60%;
+        background: var(--uui-color-surface);
+      }
+      .thumb[data-layout="compact"] {
+        grid-template-rows: 4px;
+        height: 2rem;
+      }
+      .thumb[data-layout="compact"] i:not(:first-child) {
+        display: none;
+      }
+      /* A large statement above the columns (Agency footer). */
+      .thumb[data-layout="statement"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 14px 1fr;
+      }
+      .thumb[data-layout="statement"] i:first-child {
+        grid-column: 1 / -1;
+        width: 75%;
+        background: var(--uui-color-selected);
+        opacity: 0.5;
+      }
+    `,
+  ];
+}
+
+function safeFirst(json: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed) && typeof parsed[0] === "string" ? parsed[0] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export default UmbfySkVariantPickerElement;
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "umbfy-sk-variant-picker": UmbfySkVariantPickerElement;
+  }
+}

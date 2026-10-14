@@ -32,6 +32,33 @@ public static class ThemeAssetEndpointExtensions
                 .ConfigureAwait(false);
         });
 
+        // Self-hosted web fonts (immutable, content-addressed file names).
+        endpoints.MapGet("/assets/umbfy/fonts/{fileName}", async (
+            string fileName,
+            HttpContext http,
+            IAssetStorageProvider storage,
+            CancellationToken cancellationToken) =>
+        {
+            if (!IsSafeFontFileName(fileName))
+            {
+                return Results.NotFound();
+            }
+
+            await using Stream? stream = await storage.OpenReadAsync(AssetPathValidation.FontRelativePath(fileName), cancellationToken)
+                .ConfigureAwait(false);
+            if (stream is null)
+            {
+                return Results.NotFound();
+            }
+
+            await using MemoryStream buffer = new();
+            await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+            http.Response.Headers.CacheControl = ImmutableCacheControl;
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers.AccessControlAllowOrigin = "*";
+            return Results.Bytes(buffer.ToArray(), fileName.EndsWith(".woff2", StringComparison.Ordinal) ? "font/woff2" : "font/woff");
+        });
+
         endpoints.MapGet("/assets/umbfy/previews/{previewId}/{fileName}", async (
             string previewId,
             string fileName,
@@ -95,6 +122,11 @@ public static class ThemeAssetEndpointExtensions
 
         return Results.Bytes(bytes, "text/css; charset=utf-8");
     }
+
+    private static bool IsSafeFontFileName(string fileName) =>
+        fileName.Length is > 6 and < 80 &&
+        (fileName.EndsWith(".woff2", StringComparison.Ordinal) || fileName.EndsWith(".woff", StringComparison.Ordinal)) &&
+        fileName[..fileName.LastIndexOf('.')].All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
 
     private static bool IsSafeCssFileName(string fileName) =>
         !string.IsNullOrWhiteSpace(fileName) &&

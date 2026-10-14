@@ -1,0 +1,938 @@
+using System.Globalization;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
+using UMBFY.Umbraco.StarterKit.Components.Models;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.Components.Sections;
+using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Extensions;
+
+namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+
+/// <summary>Text Section block (<c>umbfyTextSection</c>).</summary>
+public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
+{
+    private readonly BlockMappingServices _services;
+    private readonly AppearanceResolver _appearance;
+    private readonly ITextSectionMarkupRenderer _markup;
+
+    public TextSectionBlockMapper(BlockMappingServices services, AppearanceResolver appearance, ITextSectionMarkupRenderer markup)
+    {
+        _services = services;
+        _appearance = appearance;
+        _markup = markup;
+    }
+
+    public IReadOnlyCollection<string> ContentTypeAliases { get; } = [ComponentSchemaAliases.TextSectionContent];
+
+    public UmbfyBlockView? Map(UmbfyBlockContext context)
+    {
+        IComponentDescriptor? component = _services.Component(StarterKitConstants.TextSectionComponentId);
+        BlockAppearance look = _services.Appearance.Map(component, context.Settings);
+        if (look.Hidden)
+        {
+            return null;
+        }
+
+        IPublishedElement c = context.Content;
+        string heading = PublishedValues.Text(c, "heading") ?? string.Empty;
+        string body = RichText.Sanitize(PublishedValues.Html(c, "body"));
+        string? intro = PublishedValues.Text(c, "introduction");
+        UmbfyButtonGroup? buttons = _services.ButtonGroup(c);
+        if (heading.Length == 0 && body.Length == 0 && intro is null && buttons is null)
+        {
+            return null;
+        }
+
+        ComponentVariant variant = component?.SupportedVariants.FirstOrDefault(v => v.Id == look.VariantId)
+            ?? new ComponentVariant(look.VariantId, look.VariantId, string.Empty);
+        ComponentAppearanceSettings defaults = component?.DefaultAppearance ?? ComponentAppearanceSettings.TextSectionDefaults;
+        ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: defaults);
+        string extra = variant.Id == "centered" ? "umbfy-text-center" : string.Empty;
+
+        TextSectionRenderModel model = new(
+            new TextSectionContent(heading, body, intro, buttons),
+            new TextSectionSettings(variant.Id, defaults),
+            variant,
+            context.Render.Theme,
+            resolved,
+            Stylesheet: null,
+            ThemeScopeAttribute: context.Render.ThemeScope,
+            CssClasses: BlockMappingServices.CssClasses("text-section", look, extra),
+            InlineStyle: look.InlineStyle ?? string.Empty,
+            AnchorId: look.AnchorId,
+            HeadingLevel: 2,
+            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements),
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+
+        return new UmbfyBlockView(component, "TextSection", variant.Id, model, () => _markup.Render(model));
+    }
+}
+
+/// <summary>Hero block (<c>umbfyHero</c>).</summary>
+public sealed class HeroBlockMapper : IUmbfyBlockMapper
+{
+    private readonly BlockMappingServices _services;
+    private readonly AppearanceResolver _appearance;
+    private readonly IFoundationMarkupRenderer _markup;
+
+    public HeroBlockMapper(BlockMappingServices services, AppearanceResolver appearance, IFoundationMarkupRenderer markup)
+    {
+        _services = services;
+        _appearance = appearance;
+        _markup = markup;
+    }
+
+    public IReadOnlyCollection<string> ContentTypeAliases { get; } = [ComponentSchemaAliases.HeroContent];
+
+    public UmbfyBlockView? Map(UmbfyBlockContext context)
+    {
+        IComponentDescriptor? component = _services.Component(StarterKitConstants.HeroComponentId);
+        BlockAppearance look = _services.Appearance.Map(component, context.Settings);
+        if (look.Hidden || component is null)
+        {
+            return null;
+        }
+
+        IPublishedElement c = context.Content;
+        string? mediaAlt = PublishedValues.Text(c, "mediaAlt");
+        UmbfyImage? image = _services.Media.Image(c, "media", mediaAlt);
+        string? mediaUrl = image?.Url ?? BlockAppearanceMapper.SafeUrl(PublishedValues.Text(c, "mediaUrl"));
+        string? videoUrl = SafeHeroVideoUrl(PublishedValues.Text(c, "videoUrl"))
+                           ?? (IsVideoUrl(mediaUrl) ? mediaUrl : null);
+
+        HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1");
+        int headingLevel = heading.Level > 0 ? heading.Level : HeadingLevel(PublishedValues.Text(c, "headingLevel"), 1);
+        string? descriptionHtml = RichText.Sanitize(PublishedValues.Html(c, "description"));
+        if (string.IsNullOrEmpty(descriptionHtml))
+        {
+            // Legacy plain TextArea description.
+            string? plain = PublishedValues.Text(c, "description");
+            descriptionHtml = string.IsNullOrWhiteSpace(plain) ? null : System.Net.WebUtility.HtmlEncode(plain);
+        }
+
+        // When media is a video file, keep it on VideoUrl so the renderer can choose <video>.
+        if (videoUrl is not null && string.Equals(videoUrl, mediaUrl, StringComparison.Ordinal))
+        {
+            mediaUrl = null;
+        }
+
+        HeroContent content = new(
+            Heading: heading.Text,
+            Eyebrow: PublishedValues.Text(c, "eyebrow"),
+            Description: descriptionHtml,
+            SupportingText: PublishedValues.Text(c, "supportingText"),
+            MediaUrl: mediaUrl,
+            MediaAlt: image?.Alt ?? mediaAlt,
+            VideoUrl: videoUrl,
+            Buttons: _services.ButtonGroup(c, appearance: ButtonGroupAppearance.HeroDefaults),
+            HeadingLevel: headingLevel);
+
+        ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
+        bool centered = variant.Id.StartsWith("centered", StringComparison.Ordinal)
+                        || variant.Id is "background" or "video";
+        HeroSettings settings = new(
+            variant.Id,
+            component.DefaultAppearance,
+            TextAlignment: centered ? "center" : "start",
+            MediaPosition: variant.Id == "split-right" ? "start" : "end",
+            UseOverlay: variant.Id is "background" or "video",
+            PrioritizeImage: true);
+
+        ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: component.DefaultAppearance);
+        string defaultHeadingTag = heading.Element is "p" ? "p" : "h" + Math.Clamp(content.HeadingLevel, 1, 6);
+        HeroRenderModel model = new(
+            content,
+            settings,
+            variant,
+            resolved,
+            context.Render.ThemeScope,
+            BlockMappingServices.CssClasses("hero", look, content.HasMedia ? "umbfy-hero--has-media" : "umbfy-hero--text-only"),
+            StylesheetUrl: null,
+            InlineStyle: look.InlineStyle,
+            AnchorId: look.AnchorId,
+            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, defaultHeadingTag, UmbfyTextStyle.HeadingElements),
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+
+        return new UmbfyBlockView(component, component.ViewFolder, variant.Id, model, () => _markup.RenderHero(model));
+    }
+
+    internal static int HeadingLevel(string? value, int fallback)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return fallback;
+        }
+
+        string digits = value.Trim().TrimStart('h', 'H');
+        return int.TryParse(digits, out int level) ? Math.Clamp(level, 1, 6) : fallback;
+    }
+
+    /// <summary>Site-relative .mp4/.webm only — never arbitrary remote video hosts in the hero.</summary>
+    internal static string? SafeHeroVideoUrl(string? value)
+    {
+        string? url = BlockAppearanceMapper.SafeUrl(value);
+        return IsVideoUrl(url) ? url : null;
+    }
+
+    internal static bool IsVideoUrl(string? url) =>
+        url is not null &&
+        (url.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
+         url.EndsWith(".webm", StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>
+/// All SK-07 marketing sections. Each alias maps to the existing typed content model and markup renderer.
+/// </summary>
+public sealed class MarketingBlockMapper : IUmbfyBlockMapper
+{
+    private const int MaxItems = 24;
+
+    private readonly BlockMappingServices _services;
+    private readonly IMarketingMarkupRenderer _markup;
+
+    public MarketingBlockMapper(BlockMappingServices services, IMarketingMarkupRenderer markup)
+    {
+        _services = services;
+        _markup = markup;
+    }
+
+    public IReadOnlyCollection<string> ContentTypeAliases { get; } =
+    [
+        ComponentSchemaAliases.FeatureGridContent,
+        ComponentSchemaAliases.CardGridContent,
+        ComponentSchemaAliases.ContentMediaContent,
+        ComponentSchemaAliases.CtaBannerContent,
+        ComponentSchemaAliases.FaqContent,
+        ComponentSchemaAliases.TestimonialsContent,
+        ComponentSchemaAliases.StatisticsContent,
+        ComponentSchemaAliases.LogoCloudContent,
+        ComponentSchemaAliases.PricingContent,
+        ComponentSchemaAliases.ImageGalleryContent,
+        ComponentSchemaAliases.IconListContent,
+        ComponentSchemaAliases.RelatedContent,
+        ComponentSchemaAliases.VideoEmbedContent,
+        ComponentSchemaAliases.TabsContent,
+        ComponentSchemaAliases.TeamContent,
+        ComponentSchemaAliases.ProcessContent,
+        ComponentSchemaAliases.CountdownContent,
+        ComponentSchemaAliases.ScheduleContent,
+        ComponentSchemaAliases.CaseStudyContent,
+    ];
+
+    public UmbfyBlockView? Map(UmbfyBlockContext context)
+    {
+        IPublishedElement c = context.Content;
+        return context.ContentTypeAlias switch
+        {
+            ComponentSchemaAliases.FeatureGridContent => Build(context, StarterKitConstants.FeatureGridComponentId, "feature-grid",
+                () => new FeatureGridContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    FeatureItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description"),
+                    _services.ButtonGroup(c),
+                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                content => content.Items.Count > 0 || content.Heading.Length > 0,
+                _markup.RenderFeatureGrid),
+
+            ComponentSchemaAliases.CardGridContent => Build(context, StarterKitConstants.CardGridComponentId, "card-grid",
+                () => new CardGridContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    CardItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description"),
+                    _services.ButtonGroup(c),
+                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                content => content.Items.Count > 0,
+                _markup.RenderCardGrid),
+
+            ComponentSchemaAliases.ContentMediaContent => Build(context, StarterKitConstants.ContentMediaComponentId, "content-media",
+                () =>
+                {
+                    string? alt = PublishedValues.Text(c, "mediaAlt");
+                    UmbfyImage? image = _services.Media.Image(c, "media", alt);
+                    return new ContentMediaContent(
+                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        PublishedValues.Text(c, "eyebrow"),
+                        RichText.Sanitize(PublishedValues.Html(c, "body")),
+                        image?.Url,
+                        image?.Alt ?? alt,
+                        _services.ButtonGroup(c));
+                },
+                content => content.Heading.Length > 0 || !string.IsNullOrEmpty(content.RichTextHtml) || content.MediaUrl is not null,
+                _markup.RenderContentMedia),
+
+            ComponentSchemaAliases.CtaBannerContent => Build(context, StarterKitConstants.CtaBannerComponentId, "cta-banner",
+                () =>
+                {
+                    UmbfyImage? image = _services.Media.Image(c, "media");
+                    return new CtaBannerContent(
+                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        PublishedValues.Text(c, "eyebrow"),
+                        PublishedValues.Text(c, "description"),
+                        image?.Url,
+                        image?.Alt,
+                        _services.ButtonGroup(c, appearance: ButtonGroupAppearance.CtaDefaults));
+                },
+                content => content.Heading.Length > 0 || content.Buttons is not null,
+                _markup.RenderCtaBanner),
+
+            ComponentSchemaAliases.FaqContent => Build(context, StarterKitConstants.FaqAccordionComponentId, "faq",
+                () => new FaqAccordionContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    FaqItems(c),
+                    PublishedValues.Text(c, "introduction"),
+                    PublishedValues.Bool(c, "allowMultipleOpen", defaultValue: true)),
+                content => content.Items.Count > 0,
+                _markup.RenderFaq),
+
+            ComponentSchemaAliases.TestimonialsContent => Build(context, StarterKitConstants.TestimonialsComponentId, "testimonials",
+                () => new TestimonialsContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    TestimonialItems(c, BlockMappingServices.DesktopColumns(context.Settings, 3)),
+                    PublishedValues.Text(c, "description")),
+                content => content.Items.Count > 0,
+                _markup.RenderTestimonials),
+
+            ComponentSchemaAliases.StatisticsContent => Build(context, StarterKitConstants.StatisticsComponentId, "statistics",
+                () => new StatisticsContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    StatisticItems(c, BlockMappingServices.DesktopColumns(context.Settings, 4)),
+                    PublishedValues.Text(c, "description")),
+                content => content.Items.Count > 0,
+                _markup.RenderStatistics),
+
+            ComponentSchemaAliases.LogoCloudContent => Build(context, StarterKitConstants.LogoCloudComponentId, "logo-cloud",
+                () => new LogoCloudContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    LogoItems(c),
+                    PublishedValues.Text(c, "description")),
+                content => content.Items.Count > 0,
+                _markup.RenderLogoCloud),
+
+            ComponentSchemaAliases.PricingContent => Build(context, StarterKitConstants.PricingTableComponentId, "pricing",
+                () => new PricingTableContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    PricingPlans(c, BlockMappingServices.DesktopColumns(context.Settings, 3)),
+                    PublishedValues.Text(c, "description")),
+                content => content.Plans.Count > 0,
+                _markup.RenderPricing),
+
+            ComponentSchemaAliases.ImageGalleryContent => Build(context, StarterKitConstants.ImageGalleryComponentId, "image-gallery",
+                () => new ImageGalleryContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    GalleryItems(c),
+                    PublishedValues.Text(c, "description"),
+                    PublishedValues.Bool(c, "enableLightbox")),
+                content => content.Items.Count > 0,
+                _markup.RenderGallery),
+
+            ComponentSchemaAliases.IconListContent => Build(context, StarterKitConstants.IconListComponentId, "icon-list",
+                () => new IconListContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    FeatureItems(c),
+                    PublishedValues.Text(c, "description")),
+                content => content.Items.Count > 0,
+                _markup.RenderIconList),
+
+            ComponentSchemaAliases.RelatedContent => Build(context, StarterKitConstants.RelatedContentComponentId, "related-content",
+                () =>
+                {
+                    int max = Math.Clamp(PublishedValues.Int(c, "maxItems") ?? 6, 1, MaxItems);
+                    return new RelatedContentSection(
+                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        RelatedItems(c, max),
+                        PublishedValues.Text(c, "description"),
+                        max);
+                },
+                content => content.Items.Count > 0,
+                _markup.RenderRelated),
+
+            ComponentSchemaAliases.VideoEmbedContent => Build(context, StarterKitConstants.VideoEmbedComponentId, "video-embed",
+                () =>
+                {
+                    (bool ok, ApprovedVideoProvider provider, string? embed, _) =
+                        VideoEmbedValidator.TryResolve(PublishedValues.Text(c, "sourceUrl"));
+                    return new VideoEmbedContent(
+                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        ok ? provider : ApprovedVideoProvider.None,
+                        ok ? embed : null,
+                        _services.Media.Image(c, "poster")?.Url,
+                        PublishedValues.Text(c, "caption"),
+                        MarketingMarkupRenderer.SafeAspectRatio(PublishedValues.Text(c, "aspectRatio")));
+                },
+                content => content.EmbedUrl is not null || context.Render.IsPreview,
+                _markup.RenderVideo),
+
+            ComponentSchemaAliases.TabsContent => Build(context, StarterKitConstants.TabsComponentId, "tabs",
+                () => new TabsContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    TabItems(c),
+                    Math.Max(0, (PublishedValues.Int(c, "defaultActiveIndex") ?? 1) - 1)),
+                content => content.Items.Count > 0,
+                _markup.RenderTabs),
+
+            ComponentSchemaAliases.TeamContent => Build(context, StarterKitConstants.TeamComponentId, "team",
+                () => new TeamContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    TeamMembers(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description"),
+                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                content => content.Members.Count > 0,
+                _markup.RenderTeam),
+
+            ComponentSchemaAliases.ProcessContent => Build(context, StarterKitConstants.ProcessComponentId, "process",
+                () => new ProcessContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    StepItems(c),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description")),
+                content => content.Steps.Count > 0,
+                _markup.RenderProcess),
+
+            ComponentSchemaAliases.CountdownContent => Build(context, StarterKitConstants.CountdownComponentId, "countdown",
+                () =>
+                {
+                    DateTimeOffset target = ParseCountdownTarget(PublishedValues.Text(c, "targetDate"));
+                    return new CountdownContent(
+                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        target,
+                        PublishedValues.Text(c, "eyebrow"),
+                        PublishedValues.Text(c, "description"),
+                        PublishedValues.Text(c, "expiredMessage"),
+                        PublishedValues.Text(c, "daysLabel") ?? "Days",
+                        PublishedValues.Text(c, "hoursLabel") ?? "Hours",
+                        PublishedValues.Text(c, "minutesLabel") ?? "Minutes",
+                        PublishedValues.Text(c, "secondsLabel") ?? "Seconds");
+                },
+                content => content.Heading.Length > 0 || content.TargetUtc > DateTimeOffset.MinValue,
+                _markup.RenderCountdown),
+
+            ComponentSchemaAliases.ScheduleContent => Build(context, StarterKitConstants.ScheduleComponentId, "schedule",
+                () => new ScheduleContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    ScheduleSessions(c),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description")),
+                content => content.Sessions.Count > 0,
+                _markup.RenderSchedule),
+
+            ComponentSchemaAliases.CaseStudyContent => Build(context, StarterKitConstants.CaseStudyComponentId, "case-study",
+                () => new CaseStudyContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    CaseStudyItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description"),
+                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                content => content.Items.Count > 0,
+                _markup.RenderCaseStudy),
+
+            _ => null,
+        };
+    }
+
+    private UmbfyBlockView? Build<TContent>(
+        UmbfyBlockContext context,
+        string componentId,
+        string kind,
+        Func<TContent> content,
+        Func<TContent, bool> hasContent,
+        Func<MarketingRenderModel<TContent>, string> fallback)
+    {
+        IComponentDescriptor? component = _services.Component(componentId);
+        BlockAppearance look = _services.Appearance.Map(component, context.Settings);
+        if (look.Hidden)
+        {
+            return null;
+        }
+
+        TContent mapped = content();
+        if (!hasContent(mapped))
+        {
+            return null;
+        }
+
+        MarketingRenderModel<TContent> model = new(
+            mapped,
+            look.VariantId,
+            context.Render.ThemeScope,
+            BlockMappingServices.CssClasses(kind, look),
+            StylesheetUrl: null,
+            Rtl: context.Render.Rtl,
+            InlineStyle: look.InlineStyle,
+            AnchorId: look.AnchorId,
+            InstanceId: context.InstanceId,
+            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements),
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+
+        string folder = component?.ViewFolder ?? kind;
+        return new UmbfyBlockView(component, folder, look.VariantId, model, () => fallback(model));
+    }
+
+    private IReadOnlyList<FeatureItem> FeatureItems(IPublishedElement c, int columns = 3)
+    {
+        List<FeatureItem> items = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? title = PublishedValues.Text(item, "title");
+            if (title is null)
+            {
+                continue;
+            }
+
+            string? icon = PublishedValues.Text(item, "iconKey");
+            items.Add(new FeatureItem(
+                title,
+                PublishedValues.Text(item, "description"),
+                MarketingValidation.IsSafeIconKey(icon) ? icon : null,
+                BlockMappingServices.ItemLink(item),
+                PublishedValues.Text(item, "badge"),
+                order++,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<FeatureItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<CardItem> CardItems(IPublishedElement c, int columns)
+    {
+        List<CardItem> items = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? title = PublishedValues.Text(item, "title");
+            if (title is null)
+            {
+                continue;
+            }
+
+            UmbfyImage? image = _services.Media.Image(item, "image");
+            string? icon = PublishedValues.Text(item, "iconKey");
+            UmbfyButtonGroup? buttons = _services.ButtonGroup(item);
+            items.Add(new CardItem(
+                title,
+                PublishedValues.Text(item, "description"),
+                PublishedValues.Text(item, "eyebrow"),
+                PublishedValues.Text(item, "badge"),
+                image?.Url,
+                image?.Alt,
+                BlockMappingServices.ItemLink(item),
+                buttons is { Buttons.Count: > 0 } ? buttons : null,
+                SortOrder: order++,
+                IconKey: MarketingValidation.IsSafeIconKey(icon) ? icon : null,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<CardItem>(c, "itemsJson");
+    }
+
+    private static IReadOnlyList<FaqItem> FaqItems(IPublishedElement c)
+    {
+        List<FaqItem> items = [];
+        int order = 0;
+        foreach (IPublishedElement item in PublishedValues.Elements(c, "items").Take(50))
+        {
+            string? question = PublishedValues.Text(item, "question");
+            if (question is null)
+            {
+                continue;
+            }
+
+            items.Add(new FaqItem(
+                question,
+                RichText.Sanitize(PublishedValues.Html(item, "answer")),
+                BlockAppearanceMapper.SanitizeAnchor(PublishedValues.Text(item, "anchorId")),
+                PublishedValues.Bool(item, "initiallyOpen"),
+                order++));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<FaqItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<TestimonialItem> TestimonialItems(IPublishedElement c, int columns = 3)
+    {
+        List<TestimonialItem> items = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? quote = PublishedValues.Text(item, "quote");
+            string? author = PublishedValues.Text(item, "authorName");
+            if (quote is null || author is null)
+            {
+                continue;
+            }
+
+            int? rating = PublishedValues.Int(item, "rating");
+            items.Add(new TestimonialItem(
+                quote,
+                author,
+                PublishedValues.Text(item, "role"),
+                PublishedValues.Text(item, "organization"),
+                _services.Media.Image(item, "avatar")?.Url,
+                _services.Media.Image(item, "logo")?.Url,
+                Rating: rating is >= 1 and <= 5 ? rating : null,
+                SortOrder: order++,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<TestimonialItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<StatisticItem> StatisticItems(IPublishedElement c, int columns = 4)
+    {
+        List<StatisticItem> items = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? label = PublishedValues.Text(item, "label");
+            decimal? value = PublishedValues.Decimal(item, "value");
+            string? display = PublishedValues.Text(item, "displayText");
+            if (label is null || (value is null && display is null))
+            {
+                continue;
+            }
+
+            string? icon = PublishedValues.Text(item, "iconKey");
+            items.Add(new StatisticItem(
+                value ?? 0,
+                label,
+                PublishedValues.Text(item, "prefix"),
+                PublishedValues.Text(item, "suffix"),
+                PublishedValues.Text(item, "description"),
+                MarketingValidation.IsSafeIconKey(icon) ? icon : null,
+                DisplayText: display,
+                SortOrder: order++,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<StatisticItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<LogoItem> LogoItems(IPublishedElement c)
+    {
+        List<LogoItem> items = [];
+        int order = 0;
+        foreach (IPublishedElement item in PublishedValues.Elements(c, "items").Take(MaxItems))
+        {
+            string? alt = PublishedValues.Text(item, "altText");
+            UmbfyImage? logo = _services.Media.Image(item, "logo", alt);
+            string? brand = PublishedValues.Text(item, "brandName") ?? logo?.Alt;
+            if (brand is null && logo is null)
+            {
+                continue;
+            }
+
+            items.Add(new LogoItem(
+                brand ?? string.Empty,
+                logo?.Url,
+                alt ?? brand,
+                BlockMappingServices.ItemLink(item),
+                order++));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<LogoItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<PricingPlan> PricingPlans(IPublishedElement c, int columns = 3)
+    {
+        List<PricingPlan> plans = [];
+        int order = 0;
+        foreach ((IPublishedElement plan, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "plans").Take(8))
+        {
+            string? name = PublishedValues.Text(plan, "name");
+            if (name is null)
+            {
+                continue;
+            }
+
+            string currency = PublishedValues.Text(plan, "currencyCode")?.ToUpperInvariant() ?? "USD";
+            plans.Add(new PricingPlan(
+                name,
+                PublishedValues.Decimal(plan, "price"),
+                MarketingValidation.IsIsoCurrency(currency) ? currency : "USD",
+                PublishedValues.Text(plan, "billingPeriod"),
+                PublishedValues.Text(plan, "description"),
+                PublishedValues.Text(plan, "displayPriceText"),
+                PublishedValues.Bool(plan, "highlighted"),
+                PublishedValues.Text(plan, "badge"),
+                PricingFeatures(plan),
+                _services.ButtonGroup(plan, appearance: ButtonGroupAppearance.CtaDefaults),
+                order++,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return plans.Count > 0 ? plans : BlockMappingServices.LegacyItems<PricingPlan>(c, "plansJson");
+    }
+
+    /// <summary>
+    /// One feature per line. Lines starting with "-" or "x " are shown as not included.
+    /// Falls back to the legacy JSON field.
+    /// </summary>
+    internal static IReadOnlyList<PricingFeature> PricingFeatures(IPublishedElement plan)
+    {
+        string? lines = PublishedValues.Text(plan, "features");
+        if (lines is null)
+        {
+            return BlockMappingServices.LegacyItems<PricingFeature>(plan, "featuresJson");
+        }
+
+        List<PricingFeature> features = [];
+        int order = 0;
+        foreach (string raw in lines.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(30))
+        {
+            bool excluded = raw.StartsWith('-') || raw.StartsWith("x ", StringComparison.OrdinalIgnoreCase) || raw.StartsWith('✗');
+            string text = excluded ? raw.TrimStart('-', 'x', 'X', '✗').Trim() : raw.TrimStart('+', '✓', '*').Trim();
+            if (text.Length > 0)
+            {
+                features.Add(new PricingFeature(text, !excluded, order++));
+            }
+        }
+
+        return features;
+    }
+
+    private IReadOnlyList<GalleryItem> GalleryItems(IPublishedElement c)
+    {
+        List<GalleryItem> items = [];
+        int order = 0;
+        foreach (IPublishedElement item in PublishedValues.Elements(c, "items").Take(60))
+        {
+            string? alt = PublishedValues.Text(item, "altText");
+            UmbfyImage? image = _services.Media.Image(item, "image", alt);
+            if (image is null)
+            {
+                continue;
+            }
+
+            items.Add(new GalleryItem(image.Url, image.Alt, PublishedValues.Text(item, "caption"), SortOrder: order++));
+        }
+
+        foreach (UmbfyImage image in _services.Media.Images(c, "images").Take(60 - items.Count))
+        {
+            items.Add(new GalleryItem(image.Url, image.Alt, SortOrder: order++));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<GalleryItem>(c, "itemsJson");
+    }
+
+    private static IReadOnlyList<TabItem> TabItems(IPublishedElement c)
+    {
+        List<TabItem> items = [];
+        int order = 0;
+        foreach (IPublishedElement item in PublishedValues.Elements(c, "items").Take(12))
+        {
+            string? label = PublishedValues.Text(item, "label");
+            if (label is null)
+            {
+                continue;
+            }
+
+            items.Add(new TabItem(label, RichText.Sanitize(PublishedValues.Html(item, "content")), SortOrder: order++));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<TabItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<TeamMember> TeamMembers(IPublishedElement c, int columns = 3)
+    {
+        List<TeamMember> members = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? name = PublishedValues.Text(item, "name");
+            if (name is null)
+            {
+                continue;
+            }
+
+            string? alt = PublishedValues.Text(item, "photoAlt");
+            UmbfyImage? photo = _services.Media.Image(item, "photo", alt);
+            members.Add(new TeamMember(
+                name,
+                PublishedValues.Text(item, "role"),
+                PublishedValues.Text(item, "bio"),
+                photo?.Url,
+                alt ?? photo?.Alt,
+                BlockMappingServices.ItemLink(item),
+                order++,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return members.Count > 0 ? members : BlockMappingServices.LegacyItems<TeamMember>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<StepItem> StepItems(IPublishedElement c)
+    {
+        List<StepItem> steps = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(12))
+        {
+            string? title = PublishedValues.Text(item, "title");
+            if (title is null)
+            {
+                continue;
+            }
+
+            string? icon = PublishedValues.Text(item, "iconKey");
+            steps.Add(new StepItem(
+                title,
+                PublishedValues.Text(item, "description"),
+                MarketingValidation.IsSafeIconKey(icon) ? icon : null,
+                PublishedValues.Text(item, "stepLabel"),
+                order++,
+                Appearance: _services.CardAppearance(settings, 4)));
+        }
+
+        return steps.Count > 0 ? steps : BlockMappingServices.LegacyItems<StepItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<ScheduleSession> ScheduleSessions(IPublishedElement c)
+    {
+        List<ScheduleSession> sessions = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? title = PublishedValues.Text(item, "title");
+            if (title is null)
+            {
+                continue;
+            }
+
+            sessions.Add(new ScheduleSession(
+                title,
+                PublishedValues.Text(item, "day"),
+                PublishedValues.Text(item, "time"),
+                PublishedValues.Text(item, "description"),
+                PublishedValues.Text(item, "speaker"),
+                _services.Media.Image(item, "speakerPhoto")?.Url,
+                order++,
+                Appearance: _services.CardAppearance(settings, 1)));
+        }
+
+        return sessions.Count > 0 ? sessions : BlockMappingServices.LegacyItems<ScheduleSession>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<CaseStudyItem> CaseStudyItems(IPublishedElement c, int columns = 3)
+    {
+        List<CaseStudyItem> items = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? title = PublishedValues.Text(item, "title");
+            if (title is null)
+            {
+                continue;
+            }
+
+            string? alt = PublishedValues.Text(item, "imageAlt");
+            UmbfyImage? image = _services.Media.Image(item, "image", alt);
+            items.Add(new CaseStudyItem(
+                title,
+                PublishedValues.Text(item, "summary"),
+                PublishedValues.Text(item, "category"),
+                PublishedValues.Text(item, "client"),
+                image?.Url,
+                alt ?? image?.Alt,
+                BlockMappingServices.ItemLink(item),
+                order++,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return items.Count > 0 ? items : BlockMappingServices.LegacyItems<CaseStudyItem>(c, "itemsJson");
+    }
+
+    /// <summary>ISO-8601 or date-only target; invalid values fall back to tomorrow UTC so the block still renders.</summary>
+    internal static DateTimeOffset ParseCountdownTarget(string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) &&
+            DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset target))
+        {
+            return target.ToUniversalTime();
+        }
+
+        return DateTimeOffset.UtcNow.AddDays(1);
+    }
+
+    /// <summary>
+    /// Related Content lists the published children of the picked page (in tree sort order), or the
+    /// picked page itself when it has no children — a no-code "latest articles" listing.
+    /// </summary>
+    private IReadOnlyList<CardItem> RelatedItems(IPublishedElement c, int max)
+    {
+        IReadOnlyList<IPublishedContent> picked = PublishedValues.ContentList(c, "content");
+        if (picked.Count == 0)
+        {
+            return BlockMappingServices.LegacyItems<CardItem>(c, "itemsJson");
+        }
+
+        List<IPublishedContent> pages = [];
+        foreach (IPublishedContent source in picked)
+        {
+            IPublishedContent[] children;
+            try
+            {
+                children = source.Children()?.Where(p => p.IsVisible()).ToArray() ?? [];
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                children = [];
+            }
+
+            pages.AddRange(children.Length > 0 ? children : [source]);
+        }
+
+        // Articles (anything with a publish date) list newest first; other pages keep tree order.
+        IPublishedContent[] distinct = pages.DistinctBy(p => p.Key).ToArray();
+        if (distinct.Length > 1 && distinct.All(p => PublishedValues.Date(p, SiteBuilderAliases.ArticleDate) is not null))
+        {
+            distinct = distinct.OrderByDescending(p => PublishedValues.Date(p, SiteBuilderAliases.ArticleDate)).ToArray();
+        }
+
+        List<CardItem> cards = [];
+        int order = 0;
+        foreach (IPublishedContent page in distinct.Take(max))
+        {
+            string? url = SafePageUrl(page);
+            if (url is null)
+            {
+                continue;
+            }
+
+            string title = PublishedValues.Text(page, SiteBuilderAliases.NavigationTitle) ?? PublishedContentCompat.DisplayName(page);
+            UmbfyImage? image = _services.Media.Image(page, SiteBuilderAliases.ArticleImage)
+                ?? _services.Media.Image(page, SiteBuilderAliases.SocialImage);
+            DateTime? published = PublishedValues.Date(page, SiteBuilderAliases.ArticleDate);
+            cards.Add(new CardItem(
+                title,
+                PublishedValues.FirstText(page, SiteBuilderAliases.ArticleExcerpt, SiteBuilderAliases.MetaDescription),
+                Eyebrow: published?.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture),
+                ImageUrl: image?.Url,
+                ImageAlt: image?.Alt,
+                Link: new Components.Links.UmbfyLinkInput(title, Url: url),
+                ContentKey: page.Key,
+                SortOrder: order++));
+        }
+
+        return cards;
+    }
+
+    private static string? SafePageUrl(IPublishedContent page)
+    {
+        try
+        {
+            string url = page.Url();
+            return string.IsNullOrWhiteSpace(url) || url == "#" ? null : url;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+}

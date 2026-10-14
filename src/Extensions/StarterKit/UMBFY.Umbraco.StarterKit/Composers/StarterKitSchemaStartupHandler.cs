@@ -1,0 +1,92 @@
+using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Notifications;
+
+namespace UMBFY.Umbraco.StarterKit.Composers;
+
+/// <summary>
+/// Provisions the Starter Kit schema once Umbraco has fully started.
+/// <list type="bullet">
+/// <item>Runs after boot (no background polling, no race with the first-boot cache rebuild).</item>
+/// <item>Runs only on the scheduling publisher / single server — never on load-balanced subscribers.</item>
+/// <item>Skips entirely when the stored schema stamp matches this package version, so normal restarts do no schema work.</item>
+/// </list>
+/// </summary>
+public sealed class StarterKitSchemaStartupHandler :
+    INotificationAsyncHandler<UmbracoApplicationStartedNotification>,
+    INotificationHandler<UmbracoApplicationStartingNotification>
+{
+    public const string SchemaStampKey = "UMBFY.StarterKit.SchemaStamp";
+    public const string WebsiteSettingsStampKey = "UMBFY.StarterKit.WebsiteSettings";
+    public const string WebsiteSettingsComplete = "v1-complete";
+    public const string ConfigurationFoldersStampKey = "UMBFY.StarterKit.ConfigurationFolders";
+    public const string ConfigurationFoldersComplete = "v1-complete";
+    public const string HeaderFooterNodesStampKey = "UMBFY.StarterKit.HeaderFooterNodes";
+    public const string HeaderFooterNodesComplete = "v1-complete";
+    public const string GlobalDefaultsRemovedStampKey = "UMBFY.StarterKit.GlobalDefaultsRemoved";
+    public const string GlobalDefaultsRemovedComplete = "v1-complete";
+
+    private readonly IStarterKitSchemaUpgrader _upgrader;
+    private readonly StarterKitProvisioningGate _gate;
+    private readonly ILogger<StarterKitSchemaStartupHandler> _logger;
+
+    public StarterKitSchemaStartupHandler(
+        IStarterKitSchemaUpgrader upgrader,
+        StarterKitProvisioningGate gate,
+        ILogger<StarterKitSchemaStartupHandler> logger)
+    {
+        _upgrader = upgrader;
+        _gate = gate;
+        _logger = logger;
+    }
+
+    /// <summary>Stamp that changes whenever the component or Site Builder schema changes.</summary>
+    public static string CurrentStamp(StarterKitOptions options) =>
+        ComponentSchemaAliases.SchemaInstallerVersion + "|" + SiteBuilderAliases.SchemaVersion +
+        (options.InstallDemoDocumentTypes ? "|demo" : string.Empty);
+
+    /// <summary>
+    /// Before the site takes requests: when this start will change the schema or content, close the
+    /// <see cref="StarterKitProvisioningGate"/> so no request can race the upgrade.
+    /// </summary>
+    public void Handle(UmbracoApplicationStartingNotification notification)
+    {
+        try
+        {
+            if (_upgrader.IsPending())
+            {
+                _gate.Close();
+                _logger.LogInformation("UMBFY Starter Kit: upgrading; requests get 503 (Retry-After) until it is done");
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogDebug(ex, "UMBFY Starter Kit: could not check for pending upgrades before start");
+        }
+    }
+
+    public async Task HandleAsync(UmbracoApplicationStartedNotification notification, CancellationToken cancellationToken)
+    {
+        bool closed = false;
+        try
+        {
+            if (_upgrader.IsPending())
+            {
+                _gate.Close(); // usually closed already (Starting); covers hosts that skip that notification
+                closed = true;
+                await _upgrader.RunAsync(force: false, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _gate.Open();
+            if (closed)
+            {
+                _logger.LogInformation("UMBFY Starter Kit: upgrade finished; the site is answering requests again");
+            }
+        }
+    }
+}

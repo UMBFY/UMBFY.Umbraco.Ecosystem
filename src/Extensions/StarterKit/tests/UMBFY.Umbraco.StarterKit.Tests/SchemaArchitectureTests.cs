@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -79,10 +80,25 @@ public sealed class SchemaArchitectureTests
     }
 
     [Fact]
-    public void SchemaInstallerVersion_IsV4()
+    public void SchemaInstallerVersion_IsV7()
     {
-        Assert.Equal("starter-kit-component-schema-v4", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v7", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", Core.StarterKitSchemaVersions.ComponentSchemaInstaller);
+    }
+
+    [Fact]
+    public void ItemDesignSettings_HaveStableAliasesAndKeys()
+    {
+        Assert.Equal("umbfyFeatureItemSettings", SiteBuilderAliases.FeatureItemSettings);
+        Assert.Equal("umbfyStatisticItemSettings", SiteBuilderAliases.StatisticItemSettings);
+        Assert.Equal("umbfyTestimonialItemSettings", SiteBuilderAliases.TestimonialItemSettings);
+        Assert.Equal("umbfyPricingPlanSettings", SiteBuilderAliases.PricingPlanSettings);
+        Assert.Equal(Guid.Parse("a1000001-0008-4000-8000-0000000000ba"), SiteBuilderAliases.StatisticItemSettingsKey);
+        Assert.Equal(Guid.Parse("a1000001-0008-4000-8000-0000000000bb"), SiteBuilderAliases.TestimonialItemSettingsKey);
+        Assert.Equal(Guid.Parse("a1000001-0008-4000-8000-0000000000bc"), SiteBuilderAliases.PricingPlanSettingsKey);
+        Assert.Contains(StarterKitComponentSchemaInstaller.ContentLabels, x => x.ElementKey == ComponentSchemaAliases.StatisticItemKey);
+        Assert.Contains(StarterKitComponentSchemaInstaller.ContentLabels, x => x.ElementKey == ComponentSchemaAliases.PricingPlanKey);
+        Assert.Contains(StarterKitComponentSchemaInstaller.ContentLabels, x => x.ElementKey == ComponentSchemaAliases.FeatureItemKey);
     }
 
     [Fact]

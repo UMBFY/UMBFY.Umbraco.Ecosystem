@@ -17,6 +17,8 @@
 | Accessibility | semantic `<section>`/`<h2>`, anchors for buttons, aria-label on action group |
 | Example | See CleanHost `/__umbfy/validation/component-framework/smoke` |
 
-## Implemented vs deferred
+## Status
 
-Implemented: vertical slice with Block Grid schema, theme CSS, multi-button group. SK-06 extends Button Group Element Types and Hero/layout siblings; media-rich Text Section and marketing catalogue remain later.
+Implemented: Block Grid schema, theme CSS, multi-button group, typography (Text Style) and Design & Motion settings.
+For text next to an image use Content + Media ([CONTENT-MEDIA.md](./CONTENT-MEDIA.md)); the rest of the marketing
+catalogue is in [MARKETING-COMPONENTS.md](./MARKETING-COMPONENTS.md).

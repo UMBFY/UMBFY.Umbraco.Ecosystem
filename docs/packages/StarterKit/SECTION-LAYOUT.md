@@ -21,7 +21,7 @@ Bounded nesting only; unbounded recursive layouts are rejected by validation rul
 | Field | Value |
 | --- | --- |
 | Component id | `umbfy.component.columns` |
-| Settings alias | `umbfyColumnsSettings` |
+| Settings alias | `umbfyTwoColumnsSettings` / `umbfyThreeColumnsSettings` (the SK-06 `umbfyColumnsSettings` element was never used and is removed in 0.25.0) |
 | Purpose | Responsive multi-column layout |
 
 ### Layouts

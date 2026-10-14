@@ -1,14 +1,15 @@
 {
   "name": "@umbfy/umbraco-starter-kit",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.37.0",
   "type": "module",
   "scripts": {
     "watch": "tsc && vite build --watch",
     "build": "tsc && vite build",
     "check": "tsc --noEmit",
     "lint": "eslint src --max-warnings=0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "devDependencies": {
     "@umbraco-cms/backoffice": "17.6.2",

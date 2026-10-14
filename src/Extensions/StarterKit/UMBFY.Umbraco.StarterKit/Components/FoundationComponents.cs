@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 
@@ -15,14 +16,19 @@ public sealed class HeaderComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["header", "nav", "logo", "global"];
     public string ContentSchemaReference => "umbfy.content.header/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.HeaderSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.HeaderSettings;
+    // Configured on Header nodes (Navigation folder) and Site Settings › Header & Menu, not as a block.
+    public string ContentElementAlias => SiteBuilderAliases.HeaderDocumentType;
+    public string SettingsElementAlias => SiteBuilderAliases.HeaderDocumentType;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("standard", "Standard", "Logo left, navigation right."),
-        new("centered", "Centered Navigation", "Centered primary navigation."),
-        new("split", "Split Layout", "Logo and CTA flanking navigation."),
-        new("minimal", "Minimal", "Compact header."),
+        new("standard", "Classic", "Logo left, menu right, buttons at the end."),
+        new("floating", "Floating", "A rounded bar floating over the page, with a shadow."),
+        new("centered", "Centered Navigation", "Logo left, menu centred, buttons at the end."),
+        new("split", "Centered Logo", "Logo in the middle with the menu split around it (editorial)."),
+        new("minimal", "Minimal", "Compact bar, up to four menu entries, one focused button."),
+        new("overlay", "Overlay", "Transparent over the opening Hero, solid after scrolling."),
+        new("landing", "Landing", "Logo and buttons only, no menu (landing pages)."),
+        new("navbar", "Navbar", "Full-width bar with a thin bottom border — sticky product/marketing header."),
     ];
     public string DefaultVariantId => "standard";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -51,15 +57,16 @@ public sealed class NavigationComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["navigation", "menu", "links"];
     public string ContentSchemaReference => "umbfy.content.navigation/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.NavigationSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.NavigationSettings;
+    // Menus are Menu nodes (Navigation folder) and Site Settings › Header & Menu, not a block.
+    public string ContentElementAlias => SiteBuilderAliases.MenuDocumentType;
+    public string SettingsElementAlias => SiteBuilderAliases.MenuDocumentType;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("horizontal", "Horizontal", "Inline horizontal navigation."),
         new("dropdown", "Dropdown", "Dropdown nested items."),
         new("vertical", "Vertical", "Stacked vertical navigation."),
         new("mobile", "Mobile drawer", "Mobile navigation drawer."),
-        new("mega", "Mega-menu ready", "Contract for future mega-menu content."),
+        new("mega", "Mega menu", "Wide panel with columns, descriptions, icons and a featured highlight (Menu item › Show as Mega Menu)."),
     ];
     public string DefaultVariantId => "horizontal";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -83,14 +90,20 @@ public sealed class FooterComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["footer", "legal", "social"];
     public string ContentSchemaReference => "umbfy.content.footer/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.FooterSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.FooterSettings;
+    // Configured on Footer nodes (Navigation folder) and Site Settings › Footer, not as a block.
+    public string ContentElementAlias => SiteBuilderAliases.FooterDocumentType;
+    public string SettingsElementAlias => SiteBuilderAliases.FooterDocumentType;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("simple", "Simple", "Single-row footer."),
         new("multi-column", "Multi-column", "Link groups in columns."),
         new("centered", "Centered", "Centered brand and links."),
         new("compact", "Compact", "Minimal legal row."),
+        new("corporate", "Corporate", "Logo, link columns, contact details, social links and a legal bar."),
+        new("agency", "Agency", "A large call-to-action statement, a prominent email and phone, service links and social links."),
+        new("minimal", "Minimal", "A small footer: copyright and essential links."),
+        new("product", "Product", "Link columns for products, documentation and support, with an optional newsletter signup."),
+        new("campaign", "Campaign", "Conversion-focused: a strong call to action and compact legal information."),
     ];
     public string DefaultVariantId => "multi-column";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -155,6 +168,8 @@ public sealed class HeroComponent : IComponentDescriptor
         new("split-right", "Split — Text Right", "Media left, text right."),
         new("background", "Background Image", "Text over media background."),
         new("minimal", "Minimal Hero", "Compact text-only hero."),
+        new("video", "Video Background", "Text over a looping muted video."),
+        new("app-mock", "App Mockup", "Text beside a phone-framed product shot."),
     ];
     public string DefaultVariantId => "centered";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -213,8 +228,8 @@ public sealed class ColumnsComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["columns", "grid", "layout"];
     public string ContentSchemaReference => "umbfy.content.columns/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.ColumnsSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.ColumnsSettings;
+    public string ContentElementAlias => SiteBuilderAliases.TwoColumnsBlock;
+    public string SettingsElementAlias => SiteBuilderAliases.TwoColumnsSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("one", "One column", "Single column."),

@@ -1,0 +1,425 @@
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using Umbraco.Cms.Core;
+using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services.OperationStatus;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Schema;
+
+/// <summary>
+/// SK-08.12 shared design editors: Heading / Text / Card Title Style (the Typography Picker configured per use),
+/// card settings (type, background, title/text style, Design &amp; Motion, image placement and shape, spans) and
+/// the card content additions (icon, buttons). Everything is additive: empty values render exactly as before.
+/// </summary>
+public sealed partial class StarterKitComponentSchemaInstaller
+{
+    /// <summary>Data types created for the shared design editors (used by later steps and by component adoption).</summary>
+    private sealed record DesignDataTypes(IDataType HeadingStyle, IDataType TextStyle, IDataType TitleStyle, IDataType GridLayout);
+
+    private async Task<DesignDataTypes> EnsureDesignEditorsAsync(
+        StarterKitDataTypeSet dts,
+        IDataType buttonGroup,
+        IDataType iconPicker,
+        IDataType aspectRatio,
+        IDataType componentDesign,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        IDataType headingStyle = await TypographyDataTypeAsync(
+            SiteBuilderAliases.HeadingStyleDataTypeKey, "UMBFY - Heading Style", "h1,h2,h3,h4,h5,h6,p", "h2", created, skipped, cancellationToken).ConfigureAwait(false);
+        IDataType textStyle = await TypographyDataTypeAsync(
+            SiteBuilderAliases.TextStyleDataTypeKey, "UMBFY - Text Style", "p,div", "p", created, skipped, cancellationToken).ConfigureAwait(false);
+        IDataType titleStyle = await TypographyDataTypeAsync(
+            SiteBuilderAliases.TitleStyleDataTypeKey, "UMBFY - Card Title Style", "h2,h3,h4,h5,h6,p", "h3", created, skipped, cancellationToken).ConfigureAwait(false);
+
+        // Responsive Layout Picker: the Responsive editor limited to grid fields (columns, gap, alignment per device).
+        IDataType gridLayout = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.GridLayoutDataTypeKey,
+                "UMBFY - Grid Layout",
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.ResponsiveEditor,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object> { ["fields"] = "columns,gap,align" },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType cardType = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.CardTypeDataTypeKey, "UMBFY - Card Type", SchemaFolderCatalog.DtThemeAppearanceKey,
+                ["standard", "icon", "image", "background-image", "featured", "horizontal", "minimal"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType imagePosition = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.CardImagePositionDataTypeKey, "UMBFY - Card Image Position", SchemaFolderCatalog.DtThemeAppearanceKey,
+                ["top", "start", "end", "background"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType columnSpan = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.CardColumnSpanDataTypeKey, "UMBFY - Card Width", SchemaFolderCatalog.DtThemeAppearanceKey,
+                ["1", "2", "3"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        IDataType rowSpan = await _siteDataTypes.EnsureDropdownAsync(
+                SiteBuilderAliases.CardRowSpanDataTypeKey, "UMBFY - Card Height", SchemaFolderCatalog.DtThemeAppearanceKey,
+                ["1", "2"], null, reconcile: true, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        IContentType cardSettings = await EnsureElementAsync(
+                SiteBuilderAliases.CardItemSettingsKey,
+                SiteBuilderAliases.CardItemSettings,
+                "Card Settings",
+                "How this card looks: its type, colours or image, title and text style, borders and size in the grid.",
+                "icon-settings",
+                SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("cardType", "Card Type", cardType, "design", "Design", 0,
+                        "Standard, icon, image, image behind the text, featured, horizontal or minimal."),
+                    Prop("background", "Background", dts.Background, "design", "Design", 1,
+                        "Colour scheme, gradient or image of this card only. Empty: the card follows the grid."),
+                    Prop(SiteBuilderAliases.TitleStyle, "Title Style", titleStyle, "design", "Design", 2,
+                        "Heading level and look of the title (default: Heading 3 in the theme's card size)."),
+                    Prop(SiteBuilderAliases.TextStyle, "Text Style", textStyle, "design", "Design", 3, "Look of the description."),
+                    Prop(SiteBuilderAliases.ComponentDesign, "Border, Shadow & Hover", componentDesign, "design", "Design", 4,
+                        "Panel style, border, corners, shadow, padding and hover effect of this card.") with { LabelOnTop = true },
+                    Prop("imagePosition", "Image Position", imagePosition, "layout", "Layout", 0,
+                        "Top, beside the text (start or end) or behind the text."),
+                    Prop("imageRatio", "Image Shape", aspectRatio, "layout", "Layout", 1, "Crop of the image (auto keeps the grid's shape)."),
+                    Prop("columnSpan", "Width", columnSpan, "layout", "Layout", 2,
+                        "Columns this card spans on desktops (never more than the grid has). Phones always show one card per row."),
+                    Prop("rowSpan", "Height", rowSpan, "layout", "Layout", 3, "Rows this card spans on desktops (bento layouts)."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await _siteDataTypes.EnsureBlockSettingsAsync(
+                StarterKitDataTypeCatalog.CardItemsKey, ComponentSchemaAliases.CardItemKey, cardSettings.Key, created, cancellationToken)
+            .ConfigureAwait(false);
+
+        // SK-08.13: Feature Grid / Icon List items get their own Design settings (background, type styles, panel).
+        IContentType featureSettings = await EnsureElementAsync(
+                SiteBuilderAliases.FeatureItemSettingsKey,
+                SiteBuilderAliases.FeatureItemSettings,
+                "Feature Settings",
+                "How this feature looks: colours, title and text style, border and size in the grid.",
+                "icon-settings",
+                SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("background", "Background", dts.Background, "design", "Design", 0,
+                        "Colour scheme, gradient or image of this feature only. Empty: follows the grid."),
+                    Prop(SiteBuilderAliases.TitleStyle, "Title Style", titleStyle, "design", "Design", 1,
+                        "Heading level and look of the title (default: Heading 3)."),
+                    Prop(SiteBuilderAliases.TextStyle, "Text Style", textStyle, "design", "Design", 2, "Look of the description."),
+                    Prop(SiteBuilderAliases.ComponentDesign, "Border, Shadow & Hover", componentDesign, "design", "Design", 3,
+                        "Panel style, border, corners, shadow, padding and hover of this feature.") with { LabelOnTop = true },
+                    Prop("columnSpan", "Width", columnSpan, "layout", "Layout", 0,
+                        "Columns this feature spans on desktops (never more than the grid has)."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await _siteDataTypes.EnsureBlockSettingsAsync(
+                StarterKitDataTypeCatalog.FeatureItemsKey, ComponentSchemaAliases.FeatureItemKey, featureSettings.Key, created, cancellationToken)
+            .ConfigureAwait(false);
+
+        // SK-08.13.2–3: Statistics, Testimonials and Pricing plans get the same per-item Design settings.
+        await EnsureItemDesignSettingsAsync(
+                SiteBuilderAliases.StatisticItemSettingsKey,
+                SiteBuilderAliases.StatisticItemSettings,
+                "Statistic Settings",
+                "How this statistic looks: colours, number and label style, border and width.",
+                "this statistic",
+                StarterKitDataTypeCatalog.StatisticItemsKey,
+                ComponentSchemaAliases.StatisticItemKey,
+                dts, titleStyle, textStyle, componentDesign, columnSpan, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureItemDesignSettingsAsync(
+                SiteBuilderAliases.TestimonialItemSettingsKey,
+                SiteBuilderAliases.TestimonialItemSettings,
+                "Testimonial Settings",
+                "How this quote looks: colours, text style, border and width in the grid.",
+                "this testimonial",
+                StarterKitDataTypeCatalog.TestimonialItemsKey,
+                ComponentSchemaAliases.TestimonialItemKey,
+                dts, titleStyle, textStyle, componentDesign, columnSpan, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureItemDesignSettingsAsync(
+                SiteBuilderAliases.PricingPlanSettingsKey,
+                SiteBuilderAliases.PricingPlanSettings,
+                "Plan Settings",
+                "How this plan looks: colours, title and text style, border and width. Highlighted still marks the featured plan.",
+                "this plan",
+                StarterKitDataTypeCatalog.PricingPlansKey,
+                ComponentSchemaAliases.PricingPlanKey,
+                dts, titleStyle, textStyle, componentDesign, columnSpan, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (_contentTypes.Get(ComponentSchemaAliases.StatisticItemKey) is { } statisticItem)
+        {
+            await EnsureMissingPropertiesAsync(
+                    statisticItem,
+                    [
+                        Prop("iconKey", "Icon", iconPicker, "content", "Content", 6,
+                            "Optional icon above the number (e.g. users, chart). Leave empty for a plain figure."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.TestimonialItemKey) is { } testimonialItem)
+        {
+            await EnsureMissingPropertiesAsync(
+                    testimonialItem,
+                    [
+                        Prop("logo", "Company Logo", dts.LogoMedia, "content", "Content", 6,
+                            "Optional organisation logo next to the author. Only use logos you have permission to show."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.CardItemKey) is { } cardItem)
+        {
+            await EnsureMissingPropertiesAsync(
+                    cardItem,
+                    [
+                        Prop("iconKey", "Icon", iconPicker, "content", "Content", 6, "Shown above the title (Icon cards)."),
+                        Prop("buttons", "Buttons", buttonGroup, "content", "Content", 7, "Buttons at the bottom of the card. With buttons, the title is not a link."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.CardGridContentKey) is { } cardGrid)
+        {
+            // The renderer has always read these; the schema never offered them.
+            await EnsureMissingPropertiesAsync(
+                    cardGrid,
+                    [
+                        Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 3, "Small line above the heading."),
+                        Prop("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons below the cards."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return new DesignDataTypes(headingStyle, textStyle, titleStyle, gridLayout);
+    }
+
+    /// <summary>Shared Design settings for Feature / Statistic / Testimonial / Pricing list items.</summary>
+    private async Task EnsureItemDesignSettingsAsync(
+        Guid settingsKey,
+        string settingsAlias,
+        string name,
+        string description,
+        string subject,
+        Guid blockListKey,
+        Guid contentElementKey,
+        StarterKitDataTypeSet dts,
+        IDataType titleStyle,
+        IDataType textStyle,
+        IDataType componentDesign,
+        IDataType columnSpan,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        IContentType settings = await EnsureElementAsync(
+                settingsKey,
+                settingsAlias,
+                name,
+                description,
+                "icon-settings",
+                SchemaFolderCatalog.DocComponentSettingsKey,
+                [
+                    Prop("background", "Background", dts.Background, "design", "Design", 0,
+                        $"Colour scheme, gradient or image of {subject} only. Empty: follows the section."),
+                    Prop(SiteBuilderAliases.TitleStyle, "Title Style", titleStyle, "design", "Design", 1,
+                        "Heading level and look of the main text (number, quote attribution or plan name)."),
+                    Prop(SiteBuilderAliases.TextStyle, "Text Style", textStyle, "design", "Design", 2,
+                        "Look of the supporting text (label, quote or plan description)."),
+                    Prop(SiteBuilderAliases.ComponentDesign, "Border, Shadow & Hover", componentDesign, "design", "Design", 3,
+                        $"Panel style, border, corners, shadow, padding and hover of {subject}.") with { LabelOnTop = true },
+                    Prop("columnSpan", "Width", columnSpan, "layout", "Layout", 0,
+                        "Columns this item spans on desktops (never more than the grid has)."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await _siteDataTypes.EnsureBlockSettingsAsync(
+                blockListKey, contentElementKey, settings.Key, created, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Settings elements of blocks with a heading (sections and columns have none of their own).</summary>
+    private static IEnumerable<Guid> HeadedSettingsKeys => ComponentDesignSettingsKeys.Except(
+        [SiteBuilderAliases.SectionBlockSettingsKey, SiteBuilderAliases.TwoColumnsSettingsKey, SiteBuilderAliases.ThreeColumnsSettingsKey,
+         SiteBuilderAliases.SearchResultsSettingsKey]);
+
+    /// <summary>Grids whose columns can be set per device.</summary>
+    private static readonly Guid[] GridSettingsKeys = [ComponentSchemaAliases.CardGridSettingsKey, ComponentSchemaAliases.FeatureGridSettingsKey];
+
+    /// <summary>
+    /// SK-08.12.6: puts the shared editors on the components (Heading Style, Text Style, Grid Layout, CSS class) and
+    /// arranges every settings element in the same tabs: Design, Layout, Responsive, Advanced.
+    /// </summary>
+    private async Task AdoptDesignEditorsAsync(StarterKitDataTypeSet dts, DesignDataTypes design, List<string> created, CancellationToken cancellationToken)
+    {
+        foreach (Guid key in ComponentDesignSettingsKeys)
+        {
+            if (_contentTypes.Get(key) is not { } settings)
+            {
+                continue;
+            }
+
+            List<SchemaPropertyDefinition> props =
+            [
+                Prop(SiteBuilderAliases.CssClass, "CSS Class", dts.TextBox, "advanced", "Advanced", 12,
+                    "Optional extra class names for your own stylesheet (letters, digits and hyphens; up to three; not starting with \"umbfy-\")."),
+            ];
+            if (HeadedSettingsKeys.Contains(key))
+            {
+                props.Add(Prop(SiteBuilderAliases.HeadingStyle, "Heading Style", design.HeadingStyle, "appearance", "Design", 4,
+                    "Heading level (for search engines and screen readers) and its look, chosen separately. Default: Heading 2 in the theme's size."));
+                props.Add(Prop(SiteBuilderAliases.TextStyle, "Intro Text Style", design.TextStyle, "appearance", "Design", 5, "Look of the introduction below the heading."));
+            }
+
+            if (GridSettingsKeys.Contains(key))
+            {
+                props.Add(Prop(SiteBuilderAliases.GridLayout, "Grid Layout", design.GridLayout, "layout", "Layout", 3,
+                    "Columns, gap and alignment per device. Empty: the Columns number on desktops and an automatic layout on smaller screens."));
+            }
+
+            await EnsureMissingPropertiesAsync(settings, [.. props], cancellationToken).ConfigureAwait(false);
+            await ReconcileSettingsTabsAsync(key, created, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Package tab of each settings property (properties in a site's own tab are left where they are).</summary>
+    private static readonly IReadOnlyDictionary<string, string> SettingsTabOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["variant"] = "appearance",
+        ["background"] = "appearance",
+        ["textToken"] = "appearance",
+        ["typography"] = "appearance",
+        [SiteBuilderAliases.HeadingStyle] = "appearance",
+        [SiteBuilderAliases.TextStyle] = "appearance",
+        [SiteBuilderAliases.ComponentDesign] = "appearance",
+        ["alignment"] = "layout",
+        ["spacing"] = "layout",
+        ["gap"] = "layout",
+        [SiteBuilderAliases.GridLayout] = "layout",
+        ["mediaWidth"] = "layout",
+        ["responsive"] = "responsive",
+        [SiteBuilderAliases.AnchorId] = "advanced",
+        [SiteBuilderAliases.CssClass] = "advanced",
+        [SiteBuilderAliases.HideBlock] = "advanced",
+    };
+
+    private static readonly (string Alias, string Name, int Sort)[] SettingsTabs =
+    [
+        ("appearance", "Design", 0),
+        ("layout", "Layout", 1),
+        ("responsive", "Responsive", 2),
+        ("advanced", "Advanced", 3),
+    ];
+
+    private static readonly string[] PackageTabs = ["appearance", "design", "layout", "responsive", "advanced"];
+
+    private async Task ReconcileSettingsTabsAsync(Guid key, List<string> created, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(key) is not { } contentType)
+        {
+            return;
+        }
+
+        bool dirty = false;
+        foreach ((string alias, string name, int sort) in SettingsTabs)
+        {
+            if (!SettingsTabOf.Any(p => p.Value == alias && contentType.PropertyTypeExists(p.Key)))
+            {
+                continue;
+            }
+
+            PropertyGroup? group = contentType.PropertyGroups.FirstOrDefault(g => string.Equals(g.Alias, alias, StringComparison.OrdinalIgnoreCase));
+            if (group is null)
+            {
+                contentType.AddPropertyGroup(alias, name);
+                group = contentType.PropertyGroups.First(g => string.Equals(g.Alias, alias, StringComparison.OrdinalIgnoreCase));
+                dirty = true;
+            }
+
+            if (group.Name != name || group.SortOrder != sort || group.Type != PropertyGroupType.Tab)
+            {
+                group.Name = name;
+                group.SortOrder = sort;
+                group.Type = PropertyGroupType.Tab;
+                dirty = true;
+            }
+        }
+
+        foreach ((string property, string tab) in SettingsTabOf)
+        {
+            PropertyGroup? current = contentType.PropertyGroups.FirstOrDefault(g => g.PropertyTypes?.Any(p => p.Alias == property) == true);
+            if (current is null || string.Equals(current.Alias, tab, StringComparison.OrdinalIgnoreCase) ||
+                !PackageTabs.Contains(current.Alias, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (contentType.MovePropertyType(property, tab))
+            {
+                dirty = true;
+            }
+        }
+
+        // The SK-08.4.6 "Design & Motion" tab is empty once its property moved into Design.
+        if (contentType.PropertyGroups.FirstOrDefault(g => g.Alias == "design") is { } old && old.PropertyTypes?.Count is null or 0)
+        {
+            contentType.RemovePropertyGroup(old.Alias);
+            dirty = true;
+        }
+
+        if (!dirty)
+        {
+            return;
+        }
+
+        Attempt<ContentTypeOperationStatus> update = await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(contentType.Alias + ":tabs");
+        }
+        else
+        {
+            _logger.LogWarning("Could not arrange the settings tabs of {Alias}: {Status}", contentType.Alias, update.Result);
+        }
+    }
+
+    private Task<IDataType> TypographyDataTypeAsync(
+        Guid key,
+        string name,
+        string elements,
+        string defaultElement,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken) =>
+        _siteDataTypes.EnsureConfiguredEditorAsync(
+            key,
+            name,
+            Constants.PropertyEditors.Aliases.PlainJson,
+            PropertyEditorCatalog.TypographyPicker,
+            SchemaFolderCatalog.DtThemeAppearanceKey,
+            ValueStorageType.Ntext,
+            new Dictionary<string, object> { ["elements"] = elements, ["defaultElement"] = defaultElement },
+            created,
+            skipped,
+            cancellationToken);
+}

@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Component id | `umbfy.component.header` |
-| Settings alias | `umbfyHeaderSettings` |
+| Configured on | Header nodes (Global Configuration › Navigation), picked by Site Settings › Header & Menu › Website Header (0.32.0). The SK-06 `umbfyHeaderSettings` element was never used and is removed in 0.25.0 |
 | Category | Navigation and global |
 | Purpose | Site chrome: brand, primary nav, CTA, mobile toggle |
 | Scope | Site-scoped (not Block Grid) |
@@ -21,17 +21,22 @@
 
 | Id | Description |
 | --- | --- |
-| `standard` | Logo left, nav center/right, CTA |
+| `standard` | Classic: logo left, nav right, CTA |
+| `floating` | Floating rounded bar with shadow (0.19) |
 | `centered` | Centered navigation |
-| `split` | Split layout |
-| `minimal` | Compact chrome |
+| `split` | Split layout (logo centred) |
+| `minimal` | Compact, up to four entries, one button |
+| `overlay` | Transparent over the opening Hero (0.19) |
+| `landing` | Logo and buttons only |
+
+Site headers are configured on Website Settings and Header nodes; see [HEADER-STYLES.md](./HEADER-STYLES.md)
+for styles and the Header Design options.
 
 ## Settings
 
-- Variant, logo size, header height preset
-- Container width, background / text tokens
-- Sticky, transparent, CTA visibility
-- Alignment / spacing via appearance inheritance
+- Header Style (variant), Sticky, Transparent Over Hero, Menu, Header Buttons, Top Bar
+- Header Design (0.19): width, height, padding, logo and menu position, menu gap, button position,
+  background, border, radius, shadow, offset, scrolling behaviour, phone menu layout
 
 ## Defaults
 

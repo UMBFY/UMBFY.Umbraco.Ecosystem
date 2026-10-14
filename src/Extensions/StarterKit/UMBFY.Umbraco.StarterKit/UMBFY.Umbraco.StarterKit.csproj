@@ -5,7 +5,7 @@
     <RootNamespace>UMBFY.Umbraco.StarterKit</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.StarterKit</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.9.0</Version>
+    <Version>0.37.0</Version>
     <PackageId>UMBFY.Umbraco.StarterKit</PackageId>
     <Title>UMBFY Starter Kit for Umbraco</Title>
     <Description>Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, component registry, and package installation boundaries. Compatible with Umbraco 17 and 18.</Description>
@@ -31,6 +31,18 @@
       <!-- Compile-only Management API; do not flow Umbraco host deps into package consumers. -->
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="UMBFY.Umbraco.StarterKit.Tests" />
+  </ItemGroup>
+
+  <!-- Starter sites: JSON blueprints + SVG templates are embedded (no files to deploy). -->
+  <ItemGroup>
+    <Content Remove="StarterSites\Kits\**;StarterSites\Media\**" />
+    <None Remove="StarterSites\Kits\**;StarterSites\Media\**" />
+    <EmbeddedResource Include="StarterSites\Kits\*.json" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Kits.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="StarterSites\Media\*.svg" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Media.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

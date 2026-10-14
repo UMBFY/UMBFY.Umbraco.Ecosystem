@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { siteBuilderManifests } from "./site-builder-manifests.js";
+import { SITE_BUILDER_EDITOR_ALIASES } from "../constants.js";
+import { describeVariant, layoutFor } from "../shared/variants.js";
+import { UMBFY_ICONS } from "../shared/icons.generated.js";
+
+describe("site builder editors", () => {
+  it("registers the variant, icon, theme designer, newsletter, header and menu designer editors on built-in schemas", () => {
+    expect(siteBuilderManifests.map((m) => m.alias)).toEqual([...SITE_BUILDER_EDITOR_ALIASES]);
+    const schemas = siteBuilderManifests.map(
+      (m) => (m as { meta?: { propertyEditorSchemaAlias?: string } }).meta?.propertyEditorSchemaAlias,
+    );
+    expect(schemas).toEqual([
+      "Umbraco.DropDown.Flexible",
+      "Umbraco.Plain.String",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.DropDown.Flexible",
+      "Umbraco.Plain.String",
+    ]);
+  });
+
+  it("describes known variants and humanises unknown ones", () => {
+    expect(describeVariant("split-left").name).toBe("Split — Text Left");
+    expect(describeVariant("my-custom-look").name).toBe("My custom look");
+    expect(layoutFor("split-right")).toBe("split-right");
+    expect(layoutFor("background")).toBe("background");
+    // SK-08.4.5 footer layouts get their own schematics.
+    expect(["corporate", "agency", "minimal", "product", "campaign"].map(layoutFor)).toEqual(["grid", "statement", "compact", "grid", "background"]);
+    expect(layoutFor("centered")).toBe("center");
+  });
+
+  it("ships a unique, safe icon catalogue", () => {
+    const ids = UMBFY_ICONS.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const icon of UMBFY_ICONS) {
+      expect(icon.id).toMatch(/^[a-z0-9-]+$/);
+      expect(icon.svg.startsWith("<svg")).toBe(true);
+      expect(icon.svg).not.toMatch(/script|on\w+=/i);
+    }
+  });
+});

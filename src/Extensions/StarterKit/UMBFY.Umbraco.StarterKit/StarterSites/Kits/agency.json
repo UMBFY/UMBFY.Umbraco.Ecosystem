@@ -1,0 +1,1866 @@
+{
+  "id": "agency",
+  "name": "Agency & Studio",
+  "tagline": "For creative agencies, studios and freelancers.",
+  "description": "Showcase services, case studies and expertise, and turn visitors into project enquiries.",
+  "category": "Agencies & studios",
+  "defaultTheme": "umbfy.theme.studio",
+  "siteName": "Northwind Studio",
+  "preview": "preview-agency.svg",
+  "features": [
+    "Services with detail pages",
+    "Case studies grid",
+    "Team & process sections",
+    "Blog",
+    "Client logos & testimonials",
+    "Contact form"
+  ],
+  "media": [
+    {
+      "ref": "logo",
+      "template": "logo.svg",
+      "name": "Logo"
+    },
+    {
+      "ref": "logo-inverse",
+      "template": "logo-inverse.svg",
+      "name": "Logo (dark backgrounds)"
+    },
+    {
+      "ref": "hero",
+      "template": "hero-studio.svg",
+      "name": "Hero illustration"
+    },
+    {
+      "ref": "team",
+      "template": "team.svg",
+      "name": "Team"
+    },
+    {
+      "ref": "workspace",
+      "template": "workspace.svg",
+      "name": "Workspace"
+    },
+    {
+      "ref": "cover-1",
+      "template": "cover-waves.svg",
+      "name": "Article cover — waves"
+    },
+    {
+      "ref": "cover-2",
+      "template": "cover-grid.svg",
+      "name": "Article cover — grid"
+    },
+    {
+      "ref": "cover-3",
+      "template": "cover-circles.svg",
+      "name": "Article cover — circles"
+    },
+    {
+      "ref": "case-1",
+      "template": "cover-lines.svg",
+      "name": "Case study — Northwind"
+    },
+    {
+      "ref": "case-2",
+      "template": "cover-steps.svg",
+      "name": "Case study — Fabrikam"
+    },
+    {
+      "ref": "case-3",
+      "template": "cover-circles.svg",
+      "name": "Case study — Contoso"
+    },
+    {
+      "ref": "client-1",
+      "template": "wordmark.svg",
+      "name": "Client logo — Northwind",
+      "vars": {
+        "label": "Northwind"
+      }
+    },
+    {
+      "ref": "client-2",
+      "template": "wordmark-alt.svg",
+      "name": "Client logo — Contoso",
+      "vars": {
+        "label": "Contoso"
+      }
+    },
+    {
+      "ref": "client-3",
+      "template": "wordmark.svg",
+      "name": "Client logo — Fabrikam",
+      "vars": {
+        "label": "Fabrikam"
+      }
+    },
+    {
+      "ref": "client-4",
+      "template": "wordmark-alt.svg",
+      "name": "Client logo — Tailspin",
+      "vars": {
+        "label": "Tailspin"
+      }
+    },
+    {
+      "ref": "client-5",
+      "template": "wordmark.svg",
+      "name": "Client logo — Litware",
+      "vars": {
+        "label": "Litware"
+      }
+    },
+    {
+      "ref": "avatar-1",
+      "template": "avatar-1.svg",
+      "name": "Avatar — Jane Moreau",
+      "vars": {
+        "initials": "JM"
+      }
+    },
+    {
+      "ref": "avatar-2",
+      "template": "avatar-2.svg",
+      "name": "Avatar — Sam Okafor",
+      "vars": {
+        "initials": "SO"
+      }
+    },
+    {
+      "ref": "avatar-3",
+      "template": "avatar-3.svg",
+      "name": "Avatar — Priya Patel",
+      "vars": {
+        "initials": "PP"
+      }
+    }
+  ],
+  "home": {
+    "ref": "home",
+    "name": "Home",
+    "values": {
+      "logo": "$media:logo",
+      "logoInverse": "$media:logo-inverse",
+      "showBreadcrumbs": true,
+      "stickyHeader": true,
+      "menuDesign": {
+        "preset": "minimal"
+      },
+      "notFoundPage": "$page:not-found",
+      "contactEmail": "hello@example.com",
+      "publicEmail": "hello@example.com",
+      "phone": "+44 20 7946 0000",
+      "metaDescription": "{{siteName}} is an independent studio that designs, builds and grows websites for ambitious brands.",
+      "socialImage": "$media:hero",
+      "headerButtons": [
+        {
+          "label": "Start a project",
+          "style": "primary",
+          "page": "contact"
+        }
+      ],
+      "footerColumns": [
+        {
+          "title": "Studio",
+          "links": [
+            {
+              "label": "About us",
+              "page": "about"
+            },
+            {
+              "label": "Work",
+              "page": "work"
+            },
+            {
+              "label": "Insights",
+              "page": "insights"
+            }
+          ]
+        },
+        {
+          "title": "Services",
+          "links": [
+            {
+              "label": "Brand & strategy",
+              "page": "strategy"
+            },
+            {
+              "label": "Web design",
+              "page": "design"
+            },
+            {
+              "label": "Development",
+              "page": "development"
+            }
+          ]
+        }
+      ],
+      "socialLinks": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/"
+        },
+        {
+          "platform": "x",
+          "url": "https://x.com/"
+        }
+      ],
+      "copyright": "© {year} {{siteName}}. All rights reserved.",
+      "footerVariant": "agency",
+      "footerCtaHeading": "Have a project in mind?",
+      "footerCtaText": "Tell us where you want to go. We reply within one working day.",
+      "footerCtaButtons": [
+        {
+          "label": "Start a project",
+          "style": "primary",
+          "page": "contact"
+        }
+      ],
+      "cookiePolicyLink": {
+        "label": "Cookie policy",
+        "page": "privacy"
+      },
+      "legalLinks": [
+        {
+          "label": "Privacy policy",
+          "page": "privacy"
+        },
+        {
+          "label": "Terms of use",
+          "page": "terms"
+        }
+      ],
+      "footerLayout": [
+        {
+          "type": "footerRow",
+          "internalName": "Statement",
+          "settings": {
+            "columnWidths": "wide-first",
+            "verticalAlign": "end",
+            "spacing": {
+              "preset": "spacious"
+            }
+          },
+          "areas": {
+            "column1": [
+              {
+                "type": "footerText",
+                "style": "statement",
+                "title": "Have a project in mind?",
+                "text": "<p>Tell us where you want to go. We reply within one working day.</p>"
+              },
+              {
+                "type": "footerButtons",
+                "buttons": [
+                  {
+                    "label": "Start a project",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ]
+              }
+            ],
+            "column2": [
+              {
+                "type": "footerContact",
+                "style": "large",
+                "showAddress": false,
+                "showHours": false
+              }
+            ]
+          }
+        },
+        {
+          "type": "footerRow",
+          "internalName": "Links",
+          "settings": {
+            "columnWidths": "wide-first",
+            "divider": true,
+            "phoneLayout": "two"
+          },
+          "areas": {
+            "column1": [
+              {
+                "type": "footerBrand",
+                "tagline": "Brand, web and product design for ambitious teams."
+              }
+            ],
+            "column2": [
+              {
+                "type": "footerLinks",
+                "title": "Studio",
+                "links": [
+                  {
+                    "label": "About us",
+                    "page": "about"
+                  },
+                  {
+                    "label": "Work",
+                    "page": "work"
+                  },
+                  {
+                    "label": "Insights",
+                    "page": "insights"
+                  }
+                ]
+              }
+            ],
+            "column3": [
+              {
+                "type": "footerLinks",
+                "title": "Services",
+                "links": [
+                  {
+                    "label": "Brand & strategy",
+                    "page": "strategy"
+                  },
+                  {
+                    "label": "Web design",
+                    "page": "design"
+                  },
+                  {
+                    "label": "Development",
+                    "page": "development"
+                  }
+                ]
+              }
+            ],
+            "column4": [
+              {
+                "type": "footerSocial",
+                "title": "Follow us",
+                "style": "outline"
+              }
+            ]
+          }
+        },
+        {
+          "type": "footerRow",
+          "internalName": "Bottom bar",
+          "settings": {
+            "divider": true,
+            "spacing": {
+              "preset": "compact"
+            }
+          },
+          "areas": {
+            "column1": [
+              {
+                "type": "footerLegal"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "blocks": [
+      {
+        "type": "hero",
+        "heading": "We build websites that grow your business",
+        "eyebrow": "Design & development studio",
+        "description": "{{siteName}} is an independent studio for strategy, design and Umbraco development. Launched in weeks, improved every month.",
+        "buttons": [
+          {
+            "label": "Start a project",
+            "style": "primary",
+            "page": "contact",
+            "size": "large"
+          },
+          {
+            "label": "See our work",
+            "style": "outline",
+            "page": "work",
+            "size": "large"
+          }
+        ],
+        "media": "$media:hero",
+        "mediaAlt": "Abstract shapes in the studio's brand colours",
+        "settings": {
+          "variant": "split-left"
+        }
+      },
+      {
+        "type": "logos",
+        "heading": "Trusted by teams at",
+        "items": [
+          {
+            "brandName": "Northwind",
+            "logo": "$media:client-1",
+            "altText": "Northwind"
+          },
+          {
+            "brandName": "Contoso",
+            "logo": "$media:client-2",
+            "altText": "Contoso"
+          },
+          {
+            "brandName": "Fabrikam",
+            "logo": "$media:client-3",
+            "altText": "Fabrikam"
+          },
+          {
+            "brandName": "Tailspin",
+            "logo": "$media:client-4",
+            "altText": "Tailspin"
+          },
+          {
+            "brandName": "Litware",
+            "logo": "$media:client-5",
+            "altText": "Litware"
+          }
+        ],
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "spacing": {
+            "preset": "compact"
+          },
+          "variant": "inline-row"
+        }
+      },
+      {
+        "type": "features",
+        "heading": "Everything you need to launch and grow",
+        "columns": 3,
+        "items": [
+          {
+            "title": "Brand & strategy",
+            "description": "Positioning, messaging and a plan everyone in the business understands.",
+            "iconKey": "target"
+          },
+          {
+            "title": "Web design",
+            "description": "Accessible, conversion-focused design systems that scale with you.",
+            "iconKey": "layout"
+          },
+          {
+            "title": "Development",
+            "description": "Fast, secure Umbraco builds with clean, maintainable code.",
+            "iconKey": "code"
+          },
+          {
+            "title": "Content & SEO",
+            "description": "Pages that rank, read well and turn visitors into enquiries.",
+            "iconKey": "search"
+          },
+          {
+            "title": "Hosting & care",
+            "description": "Managed hosting, monitoring and updates — we keep it running.",
+            "iconKey": "cloud"
+          },
+          {
+            "title": "Growth",
+            "description": "Analytics, experiments and monthly improvements based on data.",
+            "iconKey": "trending-up"
+          }
+        ],
+        "eyebrow": "What we do",
+        "description": "One senior team from first workshop to monthly growth — no hand-offs, no surprises.",
+        "buttons": [
+          {
+            "label": "Explore services",
+            "style": "outline",
+            "page": "services"
+          }
+        ],
+        "settings": {
+          "variant": "bordered",
+          "componentDesign": {
+            "animation": "stagger",
+            "hover": "lift"
+          }
+        }
+      },
+      {
+        "type": "process",
+        "heading": "How a project runs",
+        "eyebrow": "Our process",
+        "description": "Four clear stages from first call to ongoing care — with demos every week.",
+        "items": [
+          {
+            "title": "Discover",
+            "description": "Workshops, stakeholder interviews and a shared plan.",
+            "iconKey": "search"
+          },
+          {
+            "title": "Design",
+            "description": "Wireframes, a design system and accessible UI.",
+            "iconKey": "layout"
+          },
+          {
+            "title": "Build",
+            "description": "Umbraco development with weekly demos and training.",
+            "iconKey": "code"
+          },
+          {
+            "title": "Grow",
+            "description": "Launch support, analytics and monthly improvements.",
+            "iconKey": "trending-up"
+          }
+        ],
+        "settings": {
+          "variant": "numbered",
+          "componentDesign": {
+            "animation": "stagger",
+            "hover": "lift"
+          }
+        }
+      },
+      {
+        "type": "textImage",
+        "heading": "A small team with big-agency experience",
+        "body": "<p>We have shipped <strong>120+ websites</strong> for brands in retail, finance, healthcare and the public sector.</p><ul><li>Certified Umbraco partners</li><li>Accessibility (WCAG 2.2 AA) by default</li><li>Fixed prices and weekly demos</li></ul>",
+        "media": "$media:team",
+        "mediaAlt": "The {{siteName}} team",
+        "eyebrow": "About us",
+        "buttons": [
+          {
+            "label": "Meet the team",
+            "style": "secondary",
+            "page": "about"
+          }
+        ],
+        "settings": {
+          "variant": "image-left",
+          "componentDesign": {
+            "animation": "slide-left"
+          }
+        }
+      },
+      {
+        "type": "stats",
+        "heading": "Results that speak for themselves",
+        "items": [
+          {
+            "value": 120,
+            "label": "Websites launched",
+            "suffix": "+"
+          },
+          {
+            "value": 98,
+            "label": "Client retention",
+            "suffix": "%"
+          },
+          {
+            "value": 6,
+            "label": "Weeks to launch (average)"
+          },
+          {
+            "value": 4.9,
+            "label": "Average client rating",
+            "suffix": "/5"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.inverse"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          },
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "variant": "grid"
+        }
+      },
+      {
+        "type": "caseStudy",
+        "heading": "Selected work",
+        "eyebrow": "Case studies",
+        "description": "A few recent projects we are proud of.",
+        "columns": 3,
+        "items": [
+          {
+            "title": "A faster, friendlier store",
+            "summary": "A new storefront that doubled online enquiries in three months.",
+            "category": "Commerce",
+            "client": "Northwind",
+            "image": "$media:case-1",
+            "imageAlt": "Northwind project",
+            "link": { "label": "Read case study", "page": "case-1" }
+          },
+          {
+            "title": "Self-service for 40,000 customers",
+            "summary": "A customer portal that cut support calls by a third.",
+            "category": "Product",
+            "client": "Fabrikam",
+            "image": "$media:case-2",
+            "imageAlt": "Fabrikam project",
+            "link": { "label": "Read case study", "page": "case-2" }
+          },
+          {
+            "title": "A brand refresh that stuck",
+            "summary": "A new identity and website for a fast-growing scale-up.",
+            "category": "Brand",
+            "client": "Contoso",
+            "image": "$media:case-3",
+            "imageAlt": "Contoso project",
+            "link": { "label": "Read case study", "page": "case-3" }
+          }
+        ],
+        "settings": {
+          "variant": "featured",
+          "componentDesign": {
+            "animation": "stagger",
+            "hover": "lift"
+          }
+        }
+      },
+      {
+        "type": "testimonials",
+        "heading": "What our clients say",
+        "items": [
+          {
+            "quote": "They rebuilt our website in five weeks and enquiries doubled within a quarter.",
+            "authorName": "Jane Moreau",
+            "role": "Marketing Director",
+            "organization": "Northwind",
+            "rating": 5,
+            "avatar": "$media:avatar-1"
+          },
+          {
+            "quote": "Clear communication, honest advice and genuinely great Umbraco expertise.",
+            "authorName": "Sam Okafor",
+            "role": "CTO",
+            "organization": "Contoso",
+            "rating": 5,
+            "avatar": "$media:avatar-2"
+          },
+          {
+            "quote": "Our editors finally enjoy updating the website. That alone was worth it.",
+            "authorName": "Priya Patel",
+            "role": "Head of Content",
+            "organization": "Fabrikam",
+            "rating": 5,
+            "avatar": "$media:avatar-3"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
+          },
+          "variant": "grid",
+          "componentDesign": {
+            "preset": "card",
+            "animation": "fade"
+          }
+        }
+      },
+      {
+        "type": "listing",
+        "heading": "Latest insights",
+        "content": "$page:insights",
+        "maxItems": 3
+      },
+      {
+        "type": "cta",
+        "heading": "Have a project in mind?",
+        "description": "Tell us about your goals — we reply within one working day.",
+        "buttons": [
+          {
+            "label": "Start a project",
+            "style": "secondary",
+            "page": "contact",
+            "size": "large"
+          },
+          {
+            "label": "hello@example.com",
+            "style": "outline",
+            "url": "mailto:hello@example.com",
+            "size": "large"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.primary"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          },
+          "componentDesign": {
+            "animation": "slide-up"
+          }
+        }
+      }
+    ],
+    "children": [
+      {
+        "ref": "about",
+        "name": "About",
+        "values": {
+          "metaDescription": "Meet the people behind {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Independent, senior and refreshingly direct",
+            "eyebrow": "About us",
+            "description": "We started {{siteName}} to build the kind of websites we wished our clients already had: fast, accessible and easy to run.",
+            "media": "$media:workspace",
+            "mediaAlt": "A tidy desk with a laptop and plant",
+            "settings": {
+              "variant": "split-right"
+            }
+          },
+          {
+            "type": "threeColumns",
+            "areas": {
+              "first": [
+                {
+                  "type": "text",
+                  "heading": "Our mission",
+                  "body": "<p>Make great websites accessible to every organisation — not just the ones with enterprise budgets.</p>"
+                }
+              ],
+              "second": [
+                {
+                  "type": "text",
+                  "heading": "How we work",
+                  "body": "<p>Small senior teams, weekly demos and fixed prices. You always know what is happening next.</p>"
+                }
+              ],
+              "third": [
+                {
+                  "type": "text",
+                  "heading": "What we value",
+                  "body": "<p>Craft, honesty and long-term partnerships. Most of our clients have been with us for years.</p>"
+                }
+              ]
+            }
+          },
+          {
+            "type": "stats",
+            "heading": "{{siteName}} in numbers",
+            "items": [
+              {
+                "displayText": "2015",
+                "label": "Founded"
+              },
+              {
+                "value": 14,
+                "label": "People"
+              },
+              {
+                "value": 120,
+                "label": "Websites launched",
+                "suffix": "+"
+              },
+              {
+                "value": 9,
+                "label": "Countries served"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "variant": "inline"
+            }
+          },
+          {
+            "type": "image",
+            "image": "$media:team",
+            "altText": "The team at work",
+            "aspectRatio": "21-9",
+            "rounded": true,
+            "caption": "Our studio — come and say hello."
+          },
+          {
+            "type": "team",
+            "heading": "Meet the people",
+            "eyebrow": "The team",
+            "description": "A small senior crew — strategists, designers and Umbraco developers.",
+            "columns": 3,
+            "items": [
+              {
+                "name": "Alex Rivera",
+                "role": "Strategy & partnerships",
+                "bio": "Sets the brief, keeps projects honest and on track.",
+                "photo": "$media:avatar-1",
+                "photoAlt": "Alex Rivera"
+              },
+              {
+                "name": "Sam Chen",
+                "role": "Design lead",
+                "bio": "Turns research into clear, accessible interfaces.",
+                "photo": "$media:avatar-2",
+                "photoAlt": "Sam Chen"
+              },
+              {
+                "name": "Jordan Lee",
+                "role": "Lead developer",
+                "bio": "Umbraco builds that editors actually enjoy using.",
+                "photo": "$media:avatar-3",
+                "photoAlt": "Jordan Lee"
+              }
+            ],
+            "settings": {
+              "variant": "circle",
+              "componentDesign": {
+                "animation": "stagger",
+                "hover": "lift"
+              }
+            }
+          },
+          {
+            "type": "iconList",
+            "heading": "Why clients choose us",
+            "items": [
+              {
+                "title": "Certified Umbraco partners",
+                "iconKey": "award"
+              },
+              {
+                "title": "Accessibility built in",
+                "iconKey": "check-circle"
+              },
+              {
+                "title": "Secure by default",
+                "iconKey": "shield"
+              },
+              {
+                "title": "Fixed, transparent pricing",
+                "iconKey": "dollar"
+              }
+            ],
+            "settings": {
+              "variant": "two-column"
+            }
+          },
+          {
+            "type": "cta",
+            "heading": "Let's build something good together",
+            "buttons": [
+              {
+                "label": "Get in touch",
+                "style": "primary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ref": "services",
+        "name": "Services",
+        "values": {
+          "metaDescription": "Strategy, design, development and growth services."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Services",
+            "eyebrow": "What we do",
+            "description": "Everything you need to plan, launch and grow a high-performing website.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "features",
+            "heading": "How we can help",
+            "columns": 3,
+            "items": [
+              {
+                "title": "Brand & strategy",
+                "description": "Positioning, messaging and a plan everyone in the business understands.",
+                "iconKey": "target"
+              },
+              {
+                "title": "Web design",
+                "description": "Accessible, conversion-focused design systems that scale with you.",
+                "iconKey": "layout"
+              },
+              {
+                "title": "Development",
+                "description": "Fast, secure Umbraco builds with clean, maintainable code.",
+                "iconKey": "code"
+              },
+              {
+                "title": "Content & SEO",
+                "description": "Pages that rank, read well and turn visitors into enquiries.",
+                "iconKey": "search"
+              },
+              {
+                "title": "Hosting & care",
+                "description": "Managed hosting, monitoring and updates — we keep it running.",
+                "iconKey": "cloud"
+              },
+              {
+                "title": "Growth",
+                "description": "Analytics, experiments and monthly improvements based on data.",
+                "iconKey": "trending-up"
+              }
+            ],
+            "settings": {
+              "variant": "icon-left"
+            }
+          },
+          {
+            "type": "listing",
+            "heading": "Explore our services",
+            "content": "$page:services",
+            "maxItems": 6
+          },
+          {
+            "type": "faq",
+            "heading": "Frequently asked questions",
+            "items": [
+              {
+                "question": "How long does a typical project take?",
+                "answer": "<p>Most websites launch in <strong>4–8 weeks</strong>, depending on scope and content readiness.</p>",
+                "initiallyOpen": true
+              },
+              {
+                "question": "Can we update the website ourselves?",
+                "answer": "<p>Yes. Every page is built from flexible blocks in Umbraco — no code needed.</p>"
+              },
+              {
+                "question": "Do you work with in-house teams?",
+                "answer": "<p>Absolutely. We regularly pair with internal marketing and IT teams.</p>"
+              },
+              {
+                "question": "What does it cost?",
+                "answer": "<p>Projects start from €4,900. We always quote a fixed price after a free discovery call.</p>"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "narrow"
+              }
+            }
+          },
+          {
+            "type": "cta",
+            "heading": "Not sure where to start?",
+            "description": "Book a free 30-minute call and we'll help you plan the next step.",
+            "buttons": [
+              {
+                "label": "Book a call",
+                "style": "primary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ],
+        "children": [
+          {
+            "ref": "strategy",
+            "name": "Brand & strategy",
+            "values": {
+              "metaDescription": "Clarity on who you serve, what you offer and how you say it."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Brand & strategy",
+                "eyebrow": "Services",
+                "description": "Clarity on who you serve, what you offer and how you say it.",
+                "buttons": [
+                  {
+                    "label": "Discuss your project",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "variant": "minimal"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "What you get",
+                "body": "<p>Clarity on who you serve, what you offer and how you say it. Every engagement starts with a short discovery so we understand your goals, audience and constraints before we design anything.</p><p>You get a dedicated lead, weekly check-ins and a shared roadmap — no surprises.</p>"
+              },
+              {
+                "type": "iconList",
+                "heading": "Included",
+                "items": [
+                  {
+                    "title": "Stakeholder workshops",
+                    "iconKey": "users"
+                  },
+                  {
+                    "title": "Audience research",
+                    "iconKey": "search"
+                  },
+                  {
+                    "title": "Messaging framework",
+                    "iconKey": "message"
+                  },
+                  {
+                    "title": "Content plan",
+                    "iconKey": "file"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "checklist"
+                }
+              },
+              {
+                "type": "faq",
+                "heading": "Common questions",
+                "items": [
+                  {
+                    "question": "Do we need a strategy phase?",
+                    "answer": "<p>If your audience or offer has changed recently, yes — it saves time later.</p>",
+                    "initiallyOpen": true
+                  },
+                  {
+                    "question": "How long does it take?",
+                    "answer": "<p>Usually two to three weeks.</p>"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  }
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Ready when you are",
+                "description": "Tell us about your goals and we'll reply within one working day.",
+                "buttons": [
+                  {
+                    "label": "Start a project",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ref": "design",
+            "name": "Web design",
+            "values": {
+              "metaDescription": "Accessible, on-brand design that makes the next step obvious."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Web design",
+                "eyebrow": "Services",
+                "description": "Accessible, on-brand design that makes the next step obvious.",
+                "buttons": [
+                  {
+                    "label": "Discuss your project",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "variant": "minimal"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "What you get",
+                "body": "<p>Accessible, on-brand design that makes the next step obvious. Every engagement starts with a short discovery so we understand your goals, audience and constraints before we design anything.</p><p>You get a dedicated lead, weekly check-ins and a shared roadmap — no surprises.</p>"
+              },
+              {
+                "type": "iconList",
+                "heading": "Included",
+                "items": [
+                  {
+                    "title": "Design system & components",
+                    "iconKey": "layers"
+                  },
+                  {
+                    "title": "Responsive layouts",
+                    "iconKey": "smartphone"
+                  },
+                  {
+                    "title": "Accessibility review",
+                    "iconKey": "check-circle"
+                  },
+                  {
+                    "title": "Prototype testing",
+                    "iconKey": "sliders"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "checklist"
+                }
+              },
+              {
+                "type": "faq",
+                "heading": "Common questions",
+                "items": [
+                  {
+                    "question": "Will it work on mobile?",
+                    "answer": "<p>Every design is mobile-first and tested on real devices.</p>",
+                    "initiallyOpen": true
+                  },
+                  {
+                    "question": "Can we keep our brand?",
+                    "answer": "<p>Of course — we extend your brand, we don't replace it.</p>"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  }
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Ready when you are",
+                "description": "Tell us about your goals and we'll reply within one working day.",
+                "buttons": [
+                  {
+                    "label": "Start a project",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ref": "development",
+            "name": "Development",
+            "values": {
+              "metaDescription": "Fast, secure Umbraco websites your editors will love."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Development",
+                "eyebrow": "Services",
+                "description": "Fast, secure Umbraco websites your editors will love.",
+                "buttons": [
+                  {
+                    "label": "Discuss your project",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "variant": "minimal"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "What you get",
+                "body": "<p>Fast, secure Umbraco websites your editors will love. Every engagement starts with a short discovery so we understand your goals, audience and constraints before we design anything.</p><p>You get a dedicated lead, weekly check-ins and a shared roadmap — no surprises.</p>"
+              },
+              {
+                "type": "iconList",
+                "heading": "Included",
+                "items": [
+                  {
+                    "title": "Umbraco CMS build",
+                    "iconKey": "code"
+                  },
+                  {
+                    "title": "Integrations & APIs",
+                    "iconKey": "link"
+                  },
+                  {
+                    "title": "Performance tuning",
+                    "iconKey": "zap"
+                  },
+                  {
+                    "title": "Security hardening",
+                    "iconKey": "lock"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "checklist"
+                }
+              },
+              {
+                "type": "faq",
+                "heading": "Common questions",
+                "items": [
+                  {
+                    "question": "Which version of Umbraco?",
+                    "answer": "<p>Always the latest long-term-supported version.</p>",
+                    "initiallyOpen": true
+                  },
+                  {
+                    "question": "Do you offer hosting?",
+                    "answer": "<p>Yes — managed hosting with monitoring and backups.</p>"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  }
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Ready when you are",
+                "description": "Tell us about your goals and we'll reply within one working day.",
+                "buttons": [
+                  {
+                    "label": "Start a project",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "work",
+        "name": "Work",
+        "values": {
+          "metaDescription": "Selected projects by {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Selected work",
+            "eyebrow": "Case studies",
+            "description": "A few recent projects. Every one launched on time and on budget.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "caseStudy",
+            "heading": "Case studies",
+            "columns": 3,
+            "items": [
+              {
+                "title": "A faster, friendlier store",
+                "summary": "A new storefront that doubled online enquiries in three months.",
+                "category": "Commerce",
+                "client": "Northwind",
+                "image": "$media:case-1",
+                "imageAlt": "Northwind project",
+                "link": { "label": "Read case study", "page": "case-1" }
+              },
+              {
+                "title": "Self-service for 40,000 customers",
+                "summary": "A customer portal that cut support calls by a third.",
+                "category": "Product",
+                "client": "Fabrikam",
+                "image": "$media:case-2",
+                "imageAlt": "Fabrikam project",
+                "link": { "label": "Read case study", "page": "case-2" }
+              },
+              {
+                "title": "A brand refresh that stuck",
+                "summary": "A new identity and website for a fast-growing scale-up.",
+                "category": "Brand",
+                "client": "Contoso",
+                "image": "$media:case-3",
+                "imageAlt": "Contoso project",
+                "link": { "label": "Read case study", "page": "case-3" }
+              }
+            ],
+            "settings": {
+              "variant": "grid",
+              "componentDesign": {
+                "animation": "stagger",
+                "hover": "lift"
+              }
+            }
+          },
+          {
+            "type": "cta",
+            "heading": "Could your project be next?",
+            "buttons": [
+              {
+                "label": "Start a project",
+                "style": "primary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ],
+        "children": [
+          {
+            "ref": "case-1",
+            "name": "A faster, friendlier store",
+            "values": {
+              "metaDescription": "A new storefront that doubled online enquiries in three months.",
+              "socialImage": "$media:case-1"
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "A faster, friendlier store",
+                "eyebrow": "Northwind",
+                "description": "A new storefront that doubled online enquiries in three months.",
+                "media": "$media:case-1",
+                "mediaAlt": "Northwind project illustration",
+                "settings": {
+                  "variant": "split-left"
+                }
+              },
+              {
+                "type": "stats",
+                "heading": "The results",
+                "items": [
+                  {
+                    "value": 2,
+                    "label": "More enquiries",
+                    "suffix": "×"
+                  },
+                  {
+                    "value": 48,
+                    "label": "Faster pages",
+                    "suffix": "%"
+                  },
+                  {
+                    "value": 5,
+                    "label": "Weeks to launch"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "cards"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "The challenge",
+                "body": "<p>Northwind's old website was slow, hard to update and invisible in search.</p>"
+              },
+              {
+                "type": "text",
+                "heading": "What we did",
+                "body": "<p>We rebuilt the site on Umbraco with a fresh design system and content plan.</p><ul><li>Discovery and stakeholder interviews</li><li>New design system and page templates</li><li>Umbraco build with editor training</li></ul>"
+              },
+              {
+                "type": "testimonials",
+                "heading": "What they said",
+                "items": [
+                  {
+                    "quote": "The new website paid for itself within a quarter.",
+                    "authorName": "Jane Moreau",
+                    "role": "Marketing Director",
+                    "organization": "Northwind",
+                    "rating": 5,
+                    "avatar": "$media:avatar-1"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  },
+                  "variant": "single"
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Want results like these?",
+                "buttons": [
+                  {
+                    "label": "Talk to us",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ref": "case-2",
+            "name": "Self-service for 40,000 customers",
+            "values": {
+              "metaDescription": "A customer portal that cut support calls by a third.",
+              "socialImage": "$media:case-2"
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Self-service for 40,000 customers",
+                "eyebrow": "Fabrikam",
+                "description": "A customer portal that cut support calls by a third.",
+                "media": "$media:case-2",
+                "mediaAlt": "Fabrikam project illustration",
+                "settings": {
+                  "variant": "split-left"
+                }
+              },
+              {
+                "type": "stats",
+                "heading": "The results",
+                "items": [
+                  {
+                    "value": 33,
+                    "label": "Fewer support calls",
+                    "suffix": "%"
+                  },
+                  {
+                    "value": 40,
+                    "label": "Customers",
+                    "suffix": "k"
+                  },
+                  {
+                    "value": 99.9,
+                    "label": "Uptime",
+                    "suffix": "%"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "cards"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "The challenge",
+                "body": "<p>Customers had to phone in for simple questions and account changes.</p>"
+              },
+              {
+                "type": "text",
+                "heading": "What we did",
+                "body": "<p>We designed and built a secure self-service portal integrated with Fabrikam's CRM.</p><ul><li>Discovery and stakeholder interviews</li><li>New design system and page templates</li><li>Umbraco build with editor training</li></ul>"
+              },
+              {
+                "type": "testimonials",
+                "heading": "What they said",
+                "items": [
+                  {
+                    "quote": "Our support team can finally focus on the hard problems.",
+                    "authorName": "Priya Patel",
+                    "role": "Head of Content",
+                    "organization": "Fabrikam",
+                    "rating": 5,
+                    "avatar": "$media:avatar-2"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  },
+                  "variant": "single"
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Want results like these?",
+                "buttons": [
+                  {
+                    "label": "Talk to us",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ref": "case-3",
+            "name": "A brand refresh that stuck",
+            "values": {
+              "metaDescription": "A new identity and website for a fast-growing scale-up.",
+              "socialImage": "$media:case-3"
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "A brand refresh that stuck",
+                "eyebrow": "Contoso",
+                "description": "A new identity and website for a fast-growing scale-up.",
+                "media": "$media:case-3",
+                "mediaAlt": "Contoso project illustration",
+                "settings": {
+                  "variant": "split-left"
+                }
+              },
+              {
+                "type": "stats",
+                "heading": "The results",
+                "items": [
+                  {
+                    "value": 3,
+                    "label": "Markets launched"
+                  },
+                  {
+                    "value": 64,
+                    "label": "More organic traffic",
+                    "suffix": "%"
+                  },
+                  {
+                    "value": 100,
+                    "label": "Accessibility score"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "cards"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "The challenge",
+                "body": "<p>Contoso's brand no longer matched the company they had become.</p>"
+              },
+              {
+                "type": "text",
+                "heading": "What we did",
+                "body": "<p>A two-week strategy sprint, new identity and a modular Umbraco site.</p><ul><li>Discovery and stakeholder interviews</li><li>New design system and page templates</li><li>Umbraco build with editor training</li></ul>"
+              },
+              {
+                "type": "testimonials",
+                "heading": "What they said",
+                "items": [
+                  {
+                    "quote": "Exactly the partner we needed while scaling.",
+                    "authorName": "Sam Okafor",
+                    "role": "CTO",
+                    "organization": "Contoso",
+                    "rating": 5,
+                    "avatar": "$media:avatar-3"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  },
+                  "variant": "single"
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Want results like these?",
+                "buttons": [
+                  {
+                    "label": "Talk to us",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "insights",
+        "name": "Insights",
+        "values": {
+          "metaDescription": "Ideas and practical advice from the {{siteName}} team."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Insights",
+            "eyebrow": "Blog",
+            "description": "Practical ideas on websites, content and growth.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "listing",
+            "heading": "Latest articles",
+            "content": "$page:insights",
+            "maxItems": 12
+          },
+          {
+            "type": "newsletter",
+            "heading": "Insights in your inbox",
+            "description": "One email a month with our best articles on websites, speed and accessibility. No spam.",
+            "consentText": "Yes, send me the newsletter. I can unsubscribe at any time.",
+            "buttonLabel": "Subscribe",
+            "settings": {
+              "variant": "card"
+            }
+          }
+        ],
+        "children": [
+          {
+            "ref": "why-page-speed-matters",
+            "name": "Why page speed matters more than ever",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-6",
+              "author": "Jane Moreau",
+              "excerpt": "Slow pages cost you visitors, rankings and revenue. Here's how to fix the biggest problems in an afternoon.",
+              "image": "$media:cover-1",
+              "bodyText": "<p>Every extra second a page takes to load costs you visitors. Search engines notice too: speed is part of how pages are ranked.</p><h2>Start with images</h2><p>Images are usually the heaviest part of a page. Serve modern formats, size them for the screen and lazy-load anything below the fold.</p><h2>Then check your scripts</h2><p>Third-party scripts — chat widgets, trackers, embeds — often slow pages more than your own code. Remove the ones you don't need.</p><blockquote>Measure first: you can't improve what you don't track.</blockquote><h2>Make it a habit</h2><p>Add a performance check to your monthly routine. Small, regular improvements beat a big rebuild every few years.</p>",
+              "metaDescription": "Slow pages cost you visitors, rankings and revenue. Here's how to fix the biggest problems in an afternoon."
+            }
+          },
+          {
+            "ref": "accessibility-checklist",
+            "name": "A practical accessibility checklist",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-19",
+              "author": "Priya Patel",
+              "excerpt": "Ten checks that catch most accessibility problems — no specialist tools required.",
+              "image": "$media:cover-2",
+              "bodyText": "<p>An accessible website works for more people and usually performs better in search. These checks catch the most common issues.</p><ul><li>Every image that carries meaning has alternative text.</li><li>Text has enough contrast against its background.</li><li>Everything can be reached and used with a keyboard.</li><li>Headings follow a logical order.</li><li>Links say where they go — no more \"click here\".</li></ul><h2>Test with real people</h2><p>Automated tools find about a third of problems. Short sessions with real users find the rest.</p>",
+              "metaDescription": "Ten checks that catch most accessibility problems — no specialist tools required."
+            }
+          },
+          {
+            "ref": "choosing-a-cms",
+            "name": "How to choose a CMS your team will actually use",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-41",
+              "author": "Sam Okafor",
+              "excerpt": "The best CMS is the one your editors enjoy. Here's what to look for beyond the feature list.",
+              "image": "$media:cover-3",
+              "bodyText": "<p>Feature lists all look the same. The real difference is how it feels to update a page on a Tuesday afternoon.</p><h2>Test the editing experience</h2><p>Ask for a trial and give your editors real tasks: publish a news item, update a price, add a page.</p><h2>Think about the next five years</h2><p>Look at the roadmap, the community and how upgrades work. A platform you can grow with beats a quick win.</p>",
+              "metaDescription": "The best CMS is the one your editors enjoy. Here's what to look for beyond the feature list."
+            }
+          }
+        ]
+      },
+      {
+        "ref": "contact",
+        "name": "Contact",
+        "values": {
+          "metaDescription": "Get in touch with {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "contactForm",
+            "heading": "Tell us about your project",
+            "description": "Share a few details and we'll reply within one working day. Prefer to talk? Call +31 20 123 4567.",
+            "showPhone": false,
+            "showCompany": true,
+            "showSubject": true,
+            "consentText": "I agree that my details are used to answer my enquiry.",
+            "privacyLink": {
+              "label": "Privacy policy",
+              "page": "privacy"
+            },
+            "submitLabel": "Send enquiry",
+            "successMessage": "Thanks — your message is on its way. We'll reply within one working day.",
+            "settings": {
+              "variant": "split",
+              "anchorId": "contact-form"
+            },
+            "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
+          },
+          {
+            "type": "threeColumns",
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              }
+            },
+            "areas": {
+              "first": [
+                {
+                  "type": "iconList",
+                  "heading": "Email",
+                  "items": [
+                    {
+                      "title": "hello@example.com",
+                      "iconKey": "mail"
+                    }
+                  ]
+                }
+              ],
+              "second": [
+                {
+                  "type": "iconList",
+                  "heading": "Phone",
+                  "items": [
+                    {
+                      "title": "+31 20 123 4567",
+                      "iconKey": "phone"
+                    }
+                  ]
+                }
+              ],
+              "third": [
+                {
+                  "type": "iconList",
+                  "heading": "Studio",
+                  "items": [
+                    {
+                      "title": "Keizersgracht 100, Amsterdam",
+                      "iconKey": "map-pin"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "use": "privacy"
+      },
+      {
+        "use": "terms"
+      },
+      {
+        "use": "not-found"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "ref": "landing-header",
+      "type": "header",
+      "name": "Landing page header",
+      "values": {
+        "headerVariant": "landing",
+        "stickyHeader": true,
+        "headerButtons": [
+          {
+            "label": "Start a project",
+            "style": "primary",
+            "page": "contact"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "minimal-footer",
+      "type": "footer",
+      "name": "Minimal footer",
+      "values": {
+        "footerVariant": "minimal",
+        "showContact": false,
+        "showSocialLinks": false,
+        "legalLinks": [
+          {
+            "label": "Privacy policy",
+            "page": "privacy"
+          },
+          {
+            "label": "Terms of use",
+            "page": "terms"
+          }
+        ]
+      }
+    }
+  ]
+}

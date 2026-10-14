@@ -1,0 +1,216 @@
+# Theme Designer (0.15.0, 2.0 in 0.18.0)
+
+> **0.23.0:** themes live in each site's **Designs** folder (Global Configuration › site › Designs), and the
+> site's Theme is chosen on its **Design** tab. The pre-0.15 selector is labelled **Fallback Style**.
+> See [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
+
+SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
+buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
+their own pages update as they go. Pages can use another Theme, for example for a campaign.
+
+- Editors: [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) § 6, "Change the look".
+- Schema 2 (0.17.0) adds spacing, motion and per-element shapes: [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md), [THEME-MIGRATION.md](./THEME-MIGRATION.md).
+- Underlying engine (tokens, compiler, hashed CSS files): [THEME-ENGINE.md](./THEME-ENGINE.md), [CSS-ASSET-PIPELINE.md](./CSS-ASSET-PIPELINE.md).
+
+---
+
+## 1. Content structure
+
+```
+Website Settings
+└─ ⚙ Acme                        Site Settings  › Theme = "Acme theme"
+    ├─ 🖌 Acme theme              umbfyTheme
+    └─ 🖌 Spring campaign         umbfyTheme   picked on a page's Layout tab
+```
+
+| Type / property | Alias | Notes |
+| --- | --- | --- |
+| Theme | `umbfyTheme` | Allowed under Site Settings (Designs). One property: `design`. |
+| Design | `design` | `Umbraco.Plain.Json` with the **Theme Designer** UI (`Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner`). Stores a *theme recipe*. |
+| Theme (site) | `siteTheme` | On the website's Site Settings, **Design** tab. Picker limited to Theme nodes. |
+| Built-in Theme | `theme` | The pre-0.15 theme selector, now the fallback when no Theme is picked. |
+| Theme (page) | `pageTheme` | **Layout** tab on pages and articles. Applies to the page and the pages below it. |
+
+Picks are checked on save like the 08.2 pickers: a Theme must belong to the same website's settings.
+
+## 2. Which theme a page gets
+
+1. The nearest `pageTheme`: the page itself, then its ancestors up to Home.
+2. The site's `siteTheme`, from the Site Settings its Home picks. Each website's settings are complete on their own
+   (0.33.0: Global Defaults, which used to fill an empty `siteTheme`, was removed and its value copied into each
+   website that used it; see [WEBSITE-SETTINGS.md § 9](./WEBSITE-SETTINGS.md#9-upgrading-from-032-or-earlier)).
+3. The built-in `theme` selector (the 0.14 behaviour), then the active theme.
+
+Only published Themes count. A Theme that cannot be built is logged as an error, and the built-in theme
+(step 3) is used instead, so a page never breaks over its theme.
+Existing sites keep their built-in theme until someone picks a Theme, so upgrading changes nothing visually.
+
+## 3. The recipe
+
+The `design` value is a small JSON document of *choices*, not CSS. Every value is checked and clamped
+(`ThemeRecipe.Normalize`), so a hand-edited or imported recipe can never produce broken CSS.
+
+```json
+{
+  "schemaVersion": 1,
+  "basedOn": "umbfy.theme.studio",
+  "colors": { "primary": "#C2410C", "secondary": null, "accent": "#0F766E", "background": "warm", "text": null, "dark": null },
+  "fonts": { "heading": { "id": "google:fraunces" }, "body": { "id": "google:inter" }, "hosting": "self" },
+  "type": { "baseSize": 17, "scale": "balanced", "headingWeight": 700, "uppercaseHeadings": false, "lineHeight": "normal" },
+  "shape": { "corners": "soft", "buttons": "pill", "buttonCase": "normal", "shadows": "subtle" },
+  "layout": { "width": "standard", "density": "balanced" },
+  "darkMode": "off",
+  "overrides": { "color.status.error": "#B91C1C" },
+  "locks": ["colors", "fonts"]
+}
+```
+
+| Section | Values |
+| --- | --- |
+| `colors` | `primary` (required), `secondary`/`accent`/`text`/`dark` (`null` = derived), `background`: `white`, `warm`, `cool`, `tinted` or a hex colour |
+| `fonts` | Font ids: `system:sans`, `system:serif`, `system:humanist`, `system:geometric`, `system:transitional`, `system:old-style`, `system:mono`, about 35 `google:*` fonts, or `custom` with uploaded `.woff2` files (`/media/…`). `hosting`: `google` or `self` |
+| `type` | `baseSize` 15–20 px; `scale` `compact` (1.2), `balanced` (1.25), `dramatic` (1.333); `headingWeight` 400–800; `lineHeight` `tight`, `normal`, `relaxed` |
+| `shape` | `corners` `sharp`, `soft`, `rounded`, `extra`; `buttons` `square`, `rounded`, `pill`; `buttonCase`; `shadows` `none`, `subtle`, `strong` |
+| `layout` | `width` `narrow`, `standard`, `wide`, `fluid`; `density` `compact`, `balanced`, `airy`; schema 2: `sectionWidth`, `headingAlign` |
+| `spacing`, `motion`, more `type`/`shape` fields | Schema 2 (0.17–0.18), optional. See [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md) |
+| `darkMode` | `off` or `auto` (follows `prefers-color-scheme`) |
+| `overrides` | Token id → value. Wins over everything above. Only known token ids with valid values are kept. |
+| `locks` | Panels only administrators may change: `colors`, `fonts`, `type`, `shape`, `layout`, `advanced` |
+
+`ThemeRecipeBuilder` turns a recipe into a full token set:
+- a palette with derived shades;
+- a fluid modular type scale (`clamp()`, display sizes capped);
+- radii, shadows, spacing and container widths;
+- three extension tokens read by `umbfy-site.css`: `--umbfy-button-radius`, `--umbfy-button-text-transform` and `--umbfy-heading-text-transform`.
+
+The token set is then compiled by the Theme Engine.
+
+## 4. Readability (WCAG)
+
+Every build runs `ThemeContrastChecker`:
+
+| Check | Needs | Blocks publishing |
+| --- | --- | --- |
+| Body text on the page background | 4.5:1 | yes |
+| Text on dark sections and the footer | 4.5:1 | yes |
+| Small grey text on the page | 4.5:1 | no |
+| Button labels on the primary colour | 4.5:1 | no (derived labels always pass) |
+| Links on the page background | 4.5:1 | no |
+| Primary colour as an outline or icon | 3:1 | no |
+
+Derived colours (`null` values) are always chosen to pass. When a chosen colour fails, the check carries a
+suggestion about 20% above the minimum, so the result reads comfortably. **Fix** in the designer applies it.
+Publishing a Theme with a blocking failure is cancelled with a message naming the problem and the suggested colour.
+
+## 5. Delivery
+
+- On first use, each published Theme is compiled once into a hashed file:
+  - The file is `/assets/umbfy/themes/umbfy-theme.{hash}.css`, served with an immutable cache header.
+  - It is cached in memory per recipe hash and rewritten on any server that lacks it (load balancing).
+  - Publishing a change produces a new hash, so no cache purge is needed.
+- The CSS is scoped to `[data-umbfy-theme="umbfy.design.{nodeKey:N}"]`. Page-level Themes therefore apply to one page without affecting the rest of the site.
+- **Google fonts:**
+  - With `hosting: google`, one `<link>` to Google Fonts is added, with `preconnect` hints.
+  - With `hosting: self`, the CSS and `.woff2` files are downloaded once and stored as `fonts/g-{hash}.css` and `fonts/*.woff2` through the asset storage provider, then served from `/assets/umbfy/fonts/`. Visitors' browsers never contact Google (GDPR).
+  - If the download fails, the page links Google instead and logs a warning. The copy is retried after 5 minutes.
+- **Uploaded fonts** become `@font-face` rules pointing at the media files.
+
+## 6. The designer
+
+The **Design** property of a Theme node shows the designer full width:
+
+| Left: choices | Right: live preview |
+| --- | --- |
+| **Start**: presets (Clean, Studio, Launch, Harbor, Advisor, Bold, Minimal), colours from the site logo | The site's own pages (home and up to six top-level pages per site, grouped by site) |
+| **Colours** with readability checks and **Fix** | Desktop, tablet and phone widths |
+| **Fonts**: pairings, all fonts, Google or self-hosted | **Compare with saved** |
+| **Text**, **Spacing**, **Borders & shapes**, **Layout**, **Motion**: visual tiles (2.0, below) | **Open ↗** in a new tab |
+| **Advanced** (Advanced mode): uploaded font, token overrides, copy and import a theme | |
+| **Locks** (administrators only) | |
+
+### Accordion layout (0.21.0)
+
+The left column is an accordion with one row per section (Start, Colours, Fonts, Text, Spacing,
+Borders & shapes, Layout, Motion, Advanced, Locks).
+
+- **One section open at a time** keeps the column short. The open section's header stays visible while
+  its fields scroll, and opening a section brings it into view.
+- **Collapsed rows summarise their values**, for example "Soft corners · Rounded buttons · Subtle
+  shadows" or "Lively". Colours shows the brand swatches. A **Changed** badge marks sections with
+  choices off their defaults, and 🔒 marks locked sections.
+- **Fields are grouped** into titled cards inside each section, e.g. Borders & shapes → Corners,
+  Buttons, Shadows, and (Advanced) Lines & menus.
+- Choices without a picture (speed, feel, hover…) are compact pills; Default says what it means inline.
+- The Header, Menu and Footer designers use the same accordion style, with a summary of each group's
+  chosen values on its collapsed row.
+
+### Theme Designer 2.0 (0.18.0, SK-08.4.2)
+
+The designer exposes the [semantic tokens](./GLOBAL-STYLE-TOKENS.md). Every recipe choice has a panel:
+
+| Panel | Simple mode | Advanced mode adds | Lock |
+| --- | --- | --- | --- |
+| **Text** | Text size, heading sizes, heading weight, heading line and letter spacing, capitals; body line spacing, **text weight**, letter spacing, paragraph rhythm | | `type` |
+| **Spacing** | Overall whitespace, section padding, on phones, card padding, grid gap, page gutters | Stacked blocks, small spacing | `layout` |
+| **Borders & shapes** | Corners, buttons, button text, cards, images, form fields, shadows, card shadow | Border width, menus, menu shadow, header shadow | `shape` |
+| **Layout** | Content width (incl. full width), **section width**, **section headings** alignment | | `layout` |
+| **Motion** | Intensity (None / Calm / Balanced / Lively), transition speed, feel, hover, a "Try it" card | | `motion` |
+
+- **Inheritance in the UI.** Schema 2 choices are optional: the first tile, **Default**, clears the value so the theme inherits, and names what it inherits (for example "Same as corners"). **Reset to defaults** clears every optional choice of a section; the original 0.15 choices stay.
+- **Motion intensity** is a shortcut that sets speed, feel and hover together; changing one of them afterwards shows the intensity as customised.
+- **Locks** are unchanged: Spacing is protected by the *Layout & spacing* lock, Motion by its own lock. The server refuses changes to locked panels on save, including the new fields, from any client.
+- **Accessibility.** Tiles are buttons in labelled groups with `aria-pressed`, visuals are hidden from assistive technology, focus is always visible, and the motion demo respects `prefers-reduced-motion`.
+- **Reveal animations** are configured per component in SK-08.4.6 (they need the motion runtime); the global `motion.reveal` duration is already reserved.
+
+How the preview works:
+
+1. Each change, debounced, is sent to `POST /umbraco/management/api/v1/umbfy/starter-kit/theme-designer/preview`.
+   The server normalises the recipe, compiles it, runs the readability checks and stores the CSS under a
+   random token for 30 minutes (`ThemePreviewStore`, in memory).
+2. The frame loads the real page with `?umbfyThemePreview={token}`. That request:
+   - renders with the preview CSS inline;
+   - bypasses output caching and adds `noindex`;
+   - renders no cookie banner or analytics.
+3. Later changes reuse the token. The designer sends the new CSS to the page with `postMessage`, and the page swaps the stylesheet without reloading.
+
+The preview endpoint requires access to the Content section. The token reveals only CSS, never content
+that is not already published.
+
+`GET …/theme-designer/options?themeKey=` returns presets, fonts, lockable panels, whether the current
+user may manage locks, and the sites and pages to preview.
+
+> The preview frame loads the site's own URL. If the backoffice is served over HTTPS, the site must be
+> too, or the browser blocks the frame as mixed content. Sites with a strict `frame-ancestors` /
+> `X-Frame-Options` policy must allow the backoffice origin.
+
+## 7. Locks
+
+Administrators can lock panels. For other users:
+- locked panels are read-only in the designer, with a notice;
+- the server (`ThemeNotificationHandler`, on save) refuses any change to a locked panel or to the locks themselves, even from a modified client.
+
+Changes made by code (imports, migrations, scheduled jobs), where there is no backoffice user, are not restricted.
+
+A Theme that a site's settings use cannot be moved to the recycle bin. The message names the site.
+
+## 8. Starter sites and upgrades
+
+- New starter sites get a Theme node named "{Site} theme", built from the preset matching the kit's look, and pick it as the site's Theme. Sites imported with a custom Theme Engine theme keep the built-in selector.
+- **Upgrading from 0.14 (automatic):**
+  - The schema moves to site-builder v6, which adds the Theme type, the `siteTheme` and `pageTheme` pickers, and relabels `theme` as "Built-in Theme".
+  - No content is moved, and existing sites render byte-identical HTML (verified on seven sites upgraded from 0.13).
+
+## Colour schemes and button styles (0.34.0)
+
+Two new groups in the designer:
+
+- **Colour schemes**: the 12 built-in schemes of this theme with their AA verdict, and up to 8 custom schemes
+  (name, background, optional text colour; "Auto text" picks a readable one). See
+  [THEME-COLOR-PALETTE.md](./THEME-COLOR-PALETTE.md).
+- **Button styles**: Primary, Secondary, Outline, Ghost, Text link and Destructive are always there; add up to 6
+  of your own (kind filled/outline/ghost/text link, colour scheme, shape, size, letter case, weight). They compile
+  to `.umbfy-btn.umbfy-btn--{id}` with hover and focus states and appear in every Button Style Picker on the
+  websites using this theme ([BUTTON-STYLE-PICKER.md](./BUTTON-STYLE-PICKER.md)).
+
+Both are stored in the recipe (`palette.schemes`, `buttons.styles`) and compiled into the theme's stylesheet;
+the preview API returns the resolved schemes.

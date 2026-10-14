@@ -1,5 +1,7 @@
 using System.Data;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.StarterKit.Core;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
@@ -23,7 +25,7 @@ public sealed record ComponentSchemaInstallationResult(
     IReadOnlyList<string> Skipped,
     IReadOnlyList<string> Diagnostics);
 
-public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSchemaInstaller
+public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComponentSchemaInstaller
 {
     private static readonly SemaphoreSlim InstallGate = new(1, 1);
 
@@ -32,6 +34,10 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
     private readonly IStarterKitSchemaFolderInstaller _folders;
     private readonly IStarterKitDataTypeInstaller _dataTypes;
     private readonly IStarterKitSchemaValidator _validator;
+    private readonly IStarterKitSiteBuilderDataTypes _siteDataTypes;
+    private readonly IComponentRegistry _registry;
+    private readonly IStarterKitSchemaRetirement _retirement;
+    private readonly IOptions<StarterKitOptions> _options;
     private readonly ILogger<StarterKitComponentSchemaInstaller> _logger;
 
     public StarterKitComponentSchemaInstaller(
@@ -40,6 +46,10 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         IStarterKitSchemaFolderInstaller folders,
         IStarterKitDataTypeInstaller dataTypes,
         IStarterKitSchemaValidator validator,
+        IStarterKitSiteBuilderDataTypes siteDataTypes,
+        IComponentRegistry registry,
+        IStarterKitSchemaRetirement retirement,
+        IOptions<StarterKitOptions> options,
         ILogger<StarterKitComponentSchemaInstaller> logger)
     {
         _contentTypes = contentTypes;
@@ -47,6 +57,10 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         _folders = folders;
         _dataTypes = dataTypes;
         _validator = validator;
+        _siteDataTypes = siteDataTypes;
+        _registry = registry;
+        _retirement = retirement;
+        _options = options;
         _logger = logger;
     }
 
@@ -200,6 +214,46 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     cancellationToken)
                 .ConfigureAwait(false);
 
+            IDataType teamMembers = await _dataTypes.EnsureBlockListAsync(
+                    StarterKitDataTypeCatalog.TeamMembersKey,
+                    StarterKitDataTypeCatalog.TeamMembersName,
+                    ComponentSchemaAliases.TeamMemberKey,
+                    SchemaFolderCatalog.DtLinksButtonsKey,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            IDataType stepItems = await _dataTypes.EnsureBlockListAsync(
+                    StarterKitDataTypeCatalog.StepItemsKey,
+                    StarterKitDataTypeCatalog.StepItemsName,
+                    ComponentSchemaAliases.StepItemKey,
+                    SchemaFolderCatalog.DtLinksButtonsKey,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            IDataType scheduleSessions = await _dataTypes.EnsureBlockListAsync(
+                    StarterKitDataTypeCatalog.ScheduleSessionsKey,
+                    StarterKitDataTypeCatalog.ScheduleSessionsName,
+                    ComponentSchemaAliases.ScheduleSessionKey,
+                    SchemaFolderCatalog.DtLinksButtonsKey,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            IDataType caseStudyItems = await _dataTypes.EnsureBlockListAsync(
+                    StarterKitDataTypeCatalog.CaseStudyItemsKey,
+                    StarterKitDataTypeCatalog.CaseStudyItemsName,
+                    ComponentSchemaAliases.CaseStudyItemKey,
+                    SchemaFolderCatalog.DtLinksButtonsKey,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
             IDataType socialLinks = await _dataTypes.EnsureBlockListAsync(
                     StarterKitDataTypeCatalog.SocialLinksKey,
                     StarterKitDataTypeCatalog.SocialLinksName,
@@ -212,7 +266,6 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
 
             await EnsureTextSectionAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
             await EnsureHeroAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
-            await EnsureFoundationSettingsAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
             await EnsureMarketingComponentsAsync(
                     dts,
                     buttonGroup,
@@ -225,6 +278,10 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     pricingPlans,
                     galleryItems,
                     tabItems,
+                    teamMembers,
+                    stepItems,
+                    scheduleSessions,
+                    caseStudyItems,
                     created,
                     skipped,
                     cancellationToken)
@@ -248,6 +305,11 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                         (ComponentSchemaAliases.RelatedContentKey, ComponentSchemaAliases.RelatedContentSettingsKey),
                         (ComponentSchemaAliases.VideoEmbedContentKey, ComponentSchemaAliases.VideoEmbedSettingsKey),
                         (ComponentSchemaAliases.TabsContentKey, ComponentSchemaAliases.TabsSettingsKey),
+                        (ComponentSchemaAliases.TeamContentKey, ComponentSchemaAliases.TeamSettingsKey),
+                        (ComponentSchemaAliases.ProcessContentKey, ComponentSchemaAliases.ProcessSettingsKey),
+                        (ComponentSchemaAliases.CountdownContentKey, ComponentSchemaAliases.CountdownSettingsKey),
+                        (ComponentSchemaAliases.ScheduleContentKey, ComponentSchemaAliases.ScheduleSettingsKey),
+                        (ComponentSchemaAliases.CaseStudyContentKey, ComponentSchemaAliases.CaseStudySettingsKey),
                     ],
                     SchemaFolderCatalog.DtPageBuilderKey,
                     created,
@@ -255,38 +317,51 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            await EnsureDemoDocumentTypeAsync(
-                    ComponentSchemaAliases.DemoDocumentTypeKey,
-                    ComponentSchemaAliases.DemoDocumentType,
-                    "UMBFY SK-05 Demo Page",
-                    "Disposable demo page for Starter Kit component framework validation.",
-                    blockGrid,
-                    created,
-                    skipped,
-                    cancellationToken)
+            await EnsureSiteBuilderAsync(dts, buttonGroup, socialLinks, blockGrid, created, skipped, diagnostics, cancellationToken)
                 .ConfigureAwait(false);
 
-            await EnsureDemoDocumentTypeAsync(
-                    ComponentSchemaAliases.DemoSk06DocumentTypeKey,
-                    ComponentSchemaAliases.DemoSk06DocumentType,
-                    "UMBFY SK-06 Foundation Demo Page",
-                    "Disposable demo page for Header/Hero/Footer foundation validation.",
-                    blockGrid,
-                    created,
-                    skipped,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            if (_options.Value.InstallDemoDocumentTypes)
+            {
+                await EnsureDemoDocumentTypeAsync(
+                        ComponentSchemaAliases.DemoDocumentTypeKey,
+                        ComponentSchemaAliases.DemoDocumentType,
+                        "UMBFY SK-05 Demo Page",
+                        "Disposable demo page for Starter Kit component framework validation.",
+                        blockGrid,
+                        created,
+                        skipped,
+                        cancellationToken)
+                    .ConfigureAwait(false);
 
-            await EnsureDemoDocumentTypeAsync(
-                    ComponentSchemaAliases.DemoSk07DocumentTypeKey,
-                    ComponentSchemaAliases.DemoSk07DocumentType,
-                    "UMBFY SK-07 Marketing Demo Page",
-                    "Disposable demo page for Feature Grid, CTA, and marketing Block Grid validation.",
-                    blockGrid,
-                    created,
-                    skipped,
-                    cancellationToken)
-                .ConfigureAwait(false);
+                await EnsureDemoDocumentTypeAsync(
+                        ComponentSchemaAliases.DemoSk06DocumentTypeKey,
+                        ComponentSchemaAliases.DemoSk06DocumentType,
+                        "UMBFY SK-06 Foundation Demo Page",
+                        "Disposable demo page for Header/Hero/Footer foundation validation.",
+                        blockGrid,
+                        created,
+                        skipped,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                await EnsureDemoDocumentTypeAsync(
+                        ComponentSchemaAliases.DemoSk07DocumentTypeKey,
+                        ComponentSchemaAliases.DemoSk07DocumentType,
+                        "UMBFY SK-07 Marketing Demo Page",
+                        "Disposable demo page for Feature Grid, CTA, and marketing Block Grid validation.",
+                        blockGrid,
+                        created,
+                        skipped,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                diagnostics.Add("demo-document-types:skipped");
+            }
+
+            // SK-10: remove what earlier versions installed but nothing renders (only when unused).
+            await _retirement.RetireAsync(created, diagnostics, cancellationToken).ConfigureAwait(false);
 
             IReadOnlyList<string> validation = await _validator.ValidateAsync(cancellationToken).ConfigureAwait(false);
             diagnostics.AddRange(validation.Select(v => "validate:" + v));
@@ -336,7 +411,6 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     Prop("label", "Label (legacy)", dts.TextBox, "advanced", "Advanced", 90, "Legacy text label. Prefer Link name.", isLegacy: true),
                     Prop("url", "URL (legacy)", dts.TextBox, "advanced", "Advanced", 91, "Legacy URL field. Prefer Link.", isLegacy: true),
                     Prop("styleVariant", "Style", dts.ButtonStyle, "appearance", "Appearance", 0),
-                    Prop("colorToken", "Color Token", dts.ColorToken, "appearance", "Appearance", 1),
                     Prop("size", "Size", dts.ButtonSize, "appearance", "Appearance", 2),
                     Prop("shape", "Shape", dts.ButtonShape, "appearance", "Appearance", 3),
                     Prop("iconKey", "Icon", dts.TextBox, "appearance", "Appearance", 4),
@@ -493,11 +567,78 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 ComponentSchemaAliases.TabItem,
                 "UMBFY Tab Item",
                 "Tab panel item.",
-                "icon-tab",
+                "icon-layout-list",
                 SchemaFolderCatalog.DocSharedItemsKey,
                 [
                     Prop("label", "Label", dts.TextBox, "content", "Content", 0),
                     Prop("content", "Content", dts.RichText, "content", "Content", 1),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                ComponentSchemaAliases.TeamMemberKey,
+                ComponentSchemaAliases.TeamMember,
+                "UMBFY Team Member",
+                "Team member with photo, name and role.",
+                "icon-user",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("name", "Name", dts.TextBox, "content", "Content", 0),
+                    Prop("role", "Role", dts.TextBox, "content", "Content", 1),
+                    Prop("bio", "Bio", dts.Description, "content", "Content", 2),
+                    Prop("photo", "Photo", dts.SingleImage, "content", "Content", 3),
+                    Prop("photoAlt", "Photo Alt", dts.TextBox, "content", "Content", 4),
+                    Prop("link", "Link", dts.SingleLink, "content", "Content", 5),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                ComponentSchemaAliases.StepItemKey,
+                ComponentSchemaAliases.StepItem,
+                "UMBFY Step",
+                "Process step item.",
+                "icon-navigation-horizontal",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("title", "Title", dts.TextBox, "content", "Content", 0),
+                    Prop("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("stepLabel", "Step Label", dts.TextBox, "content", "Content", 2, "Optional number or short label (defaults to the step order)."),
+                    Prop("iconKey", "Icon", dts.TextBox, "content", "Content", 3),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                ComponentSchemaAliases.ScheduleSessionKey,
+                ComponentSchemaAliases.ScheduleSession,
+                "UMBFY Schedule Session",
+                "Agenda session with time and optional speaker.",
+                "icon-calendar-alt",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("day", "Day", dts.TextBox, "content", "Content", 0, "Day label for grouping (e.g. Day one)."),
+                    Prop("time", "Time", dts.TextBox, "content", "Content", 1, "Time range shown to visitors (e.g. 9:30 – 10:30)."),
+                    Prop("title", "Title", dts.TextBox, "content", "Content", 2),
+                    Prop("description", "Description", dts.Description, "content", "Content", 3),
+                    Prop("speaker", "Speaker", dts.TextBox, "content", "Content", 4),
+                    Prop("speakerPhoto", "Speaker Photo", dts.SingleImage, "content", "Content", 5),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                ComponentSchemaAliases.CaseStudyItemKey,
+                ComponentSchemaAliases.CaseStudyItem,
+                "UMBFY Case Study Item",
+                "Portfolio / case study card.",
+                "icon-picture",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("title", "Title", dts.TextBox, "content", "Content", 0),
+                    Prop("summary", "Summary", dts.Description, "content", "Content", 1),
+                    Prop("category", "Category", dts.TextBox, "content", "Content", 2),
+                    Prop("client", "Client", dts.TextBox, "content", "Content", 3),
+                    Prop("image", "Image", dts.SingleImage, "content", "Content", 4),
+                    Prop("imageAlt", "Image Alt", dts.TextBox, "content", "Content", 5),
+                    Prop("link", "Link", dts.SingleLink, "content", "Content", 6),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -567,13 +708,14 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 SchemaFolderCatalog.DocHeroesKey,
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
-                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
+                    Prop("description", "Description", dts.RichText, "content", "Content", 2, "Short supporting copy. Links and basic formatting are allowed."),
                     Prop("supportingText", "Supporting Text", dts.Description, "content", "Content", 3),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 4),
                     Prop("mediaAlt", "Media Alt", dts.TextBox, "content", "Content", 5),
-                    Prop("buttons", "Buttons", buttonGroup, "items", "Items", 0),
-                    Prop("headingLevel", "Heading Level", dts.HeadingLevel, "content", "Content", 6),
+                    Prop("videoUrl", "Video URL", dts.TextBox, "content", "Content", 6, "Site-relative .mp4 or .webm (for Video Background / App Mockup)."),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 7),
+                    Prop("headingLevel", "Heading Level (legacy)", dts.HeadingLevel, "advanced", "Advanced", 89, isLegacy: true),
                     Prop("mediaUrl", "Media URL (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 91, isLegacy: true),
                 ],
@@ -590,74 +732,11 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     Prop("variant", "Variant", dts.HeroVariant, "appearance", "Appearance", 0),
                     Prop("background", "Background", dts.Background, "appearance", "Appearance", 1),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
-                    Prop("textToken", "Text Color", dts.ColorToken, "appearance", "Appearance", 2),
-                    Prop("alignment", "Layout / Alignment", dts.Layout, "appearance", "Appearance", 3),
-                    Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 4),
+                    Prop("textToken", "Text Color (legacy)", dts.ColorToken, "advanced", "Advanced", 92, isLegacy: true),
+                    Prop("alignment", "Layout / Alignment", dts.Layout, "appearance", "Appearance", 2),
+                    Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 3),
                     Prop("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0),
                     Prop("overlay", "Overlay (legacy)", dts.TextBox, "advanced", "Advanced", 91, isLegacy: true),
-                ],
-                created, skipped, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task EnsureFoundationSettingsAsync(
-        StarterKitDataTypeSet dts,
-        List<string> created,
-        List<string> skipped,
-        CancellationToken cancellationToken)
-    {
-        await EnsureElementAsync(
-                ComponentSchemaAliases.HeaderSettingsKey,
-                ComponentSchemaAliases.HeaderSettings,
-                "UMBFY Header Settings",
-                "Site header settings element.",
-                "icon-navigation",
-                SchemaFolderCatalog.DocComponentSettingsKey,
-                [
-                    Prop("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
-                    Prop("sticky", "Sticky", dts.TrueFalse, "content", "Content", 0),
-                    Prop("showCta", "Show CTA", dts.TrueFalse, "content", "Content", 1),
-                ],
-                created, skipped, cancellationToken).ConfigureAwait(false);
-
-        await EnsureElementAsync(
-                ComponentSchemaAliases.FooterSettingsKey,
-                ComponentSchemaAliases.FooterSettings,
-                "UMBFY Footer Settings",
-                "Site footer settings element.",
-                "icon-footer",
-                SchemaFolderCatalog.DocComponentSettingsKey,
-                [
-                    Prop("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
-                    Prop("copyright", "Copyright", dts.TextBox, "content", "Content", 0),
-                ],
-                created, skipped, cancellationToken).ConfigureAwait(false);
-
-        await EnsureElementAsync(
-                ComponentSchemaAliases.ColumnsSettingsKey,
-                ComponentSchemaAliases.ColumnsSettings,
-                "UMBFY Columns Settings",
-                "Column layout settings.",
-                "icon-thumbnail-list",
-                SchemaFolderCatalog.DocComponentSettingsKey,
-                [
-                    Prop("layout", "Layout", dts.Layout, "appearance", "Appearance", 0),
-                    Prop("gap", "Gap", dts.Spacing, "appearance", "Appearance", 1),
-                    Prop("mobileStackOrder", "Mobile Stack Order", dts.TextBox, "responsive", "Responsive", 0),
-                ],
-                created, skipped, cancellationToken).ConfigureAwait(false);
-
-        await EnsureElementAsync(
-                ComponentSchemaAliases.SiteSettingsKey,
-                ComponentSchemaAliases.SiteSettings,
-                "UMBFY Site Settings",
-                "Minimal site-scoped settings for Header/Footer (SK-06).",
-                "icon-settings-alt",
-                SchemaFolderCatalog.DocSiteSettingsKey,
-                [
-                    Prop("siteName", "Site Name", dts.TextBox, "content", "Content", 0),
-                    Prop("brandText", "Brand Text", dts.TextBox, "content", "Content", 1),
-                    Prop("copyright", "Copyright", dts.TextBox, "content", "Content", 2),
-                    Prop("themeId", "Theme", dts.ThemeSelector, "appearance", "Appearance", 0),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
     }
@@ -674,6 +753,10 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         IDataType pricingPlans,
         IDataType galleryItems,
         IDataType tabItems,
+        IDataType teamMembers,
+        IDataType stepItems,
+        IDataType scheduleSessions,
+        IDataType caseStudyItems,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -718,7 +801,6 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 2),
-                    Prop("dataSource", "Data Source", dts.TextBox, "advanced", "Advanced", 0),
                     Prop("items", "Items", cardItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
@@ -727,7 +809,6 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     Prop("background", "Background", dts.Background, "appearance", "Appearance", 1),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("gap", "Gap", dts.Spacing, "appearance", "Appearance", 2),
-                    Prop("equalHeight", "Equal Height", dts.TrueFalse, "appearance", "Appearance", 3),
                     Prop("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0),
                 ],
                 dts,
@@ -914,7 +995,7 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 [
                     Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
-                    Prop("enableLightbox", "Enable Lightbox", dts.TrueFalse, "content", "Content", 2),
+                    Prop("enableLightbox", GalleryZoomName, dts.TrueFalse, "content", "Content", 2, GalleryZoomDescription),
                     Prop("items", "Items", galleryItems, "items", "Items", 0),
                     Prop("images", "Images", dts.MultipleImages, "items", "Items", 1),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -998,7 +1079,7 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 ComponentSchemaAliases.TabsContent,
                 "UMBFY Tabs",
                 "Accessible tabs section.",
-                "icon-tab",
+                "icon-layout-list",
                 SchemaFolderCatalog.DocInteractiveKey,
                 ComponentSchemaAliases.TabsSettingsKey,
                 ComponentSchemaAliases.TabsSettings,
@@ -1010,6 +1091,127 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 AppearanceProps(dts, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.TeamContentKey,
+                ComponentSchemaAliases.TeamContent,
+                "UMBFY Team",
+                "Team / people section.",
+                "icon-users",
+                SchemaFolderCatalog.DocSocialProofKey,
+                ComponentSchemaAliases.TeamSettingsKey,
+                ComponentSchemaAliases.TeamSettings,
+                "UMBFY Team Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("columns", "Columns", dts.Integer, "content", "Content", 3),
+                    Prop("items", "Members", teamMembers, "items", "Items", 0),
+                    Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
+                ],
+                AppearanceProps(dts, includeGap: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.ProcessContentKey,
+                ComponentSchemaAliases.ProcessContent,
+                "UMBFY Process",
+                "Numbered process / how-it-works steps.",
+                "icon-ordered-list",
+                SchemaFolderCatalog.DocFeaturesKey,
+                ComponentSchemaAliases.ProcessSettingsKey,
+                ComponentSchemaAliases.ProcessSettings,
+                "UMBFY Process Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("items", "Steps", stepItems, "items", "Items", 0),
+                    Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
+                ],
+                AppearanceProps(dts, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.CountdownContentKey,
+                ComponentSchemaAliases.CountdownContent,
+                "UMBFY Countdown",
+                "Live countdown to a date and time.",
+                "icon-timer",
+                SchemaFolderCatalog.DocConversionKey,
+                ComponentSchemaAliases.CountdownSettingsKey,
+                ComponentSchemaAliases.CountdownSettings,
+                "UMBFY Countdown Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("targetDate", "Target date", dts.TextBox, "content", "Content", 3, "ISO date/time (e.g. 2026-12-01T09:00:00Z)."),
+                    Prop("expiredMessage", "Expired message", dts.TextBox, "content", "Content", 4),
+                    Prop("daysLabel", "Days label", dts.TextBox, "content", "Content", 5),
+                    Prop("hoursLabel", "Hours label", dts.TextBox, "content", "Content", 6),
+                    Prop("minutesLabel", "Minutes label", dts.TextBox, "content", "Content", 7),
+                    Prop("secondsLabel", "Seconds label", dts.TextBox, "content", "Content", 8),
+                ],
+                AppearanceProps(dts, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.ScheduleContentKey,
+                ComponentSchemaAliases.ScheduleContent,
+                "UMBFY Schedule",
+                "Event agenda / schedule.",
+                "icon-calendar-alt",
+                SchemaFolderCatalog.DocContentTextKey,
+                ComponentSchemaAliases.ScheduleSettingsKey,
+                ComponentSchemaAliases.ScheduleSettings,
+                "UMBFY Schedule Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("items", "Sessions", scheduleSessions, "items", "Items", 0),
+                    Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
+                ],
+                AppearanceProps(dts, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.CaseStudyContentKey,
+                ComponentSchemaAliases.CaseStudyContent,
+                "UMBFY Case Studies",
+                "Portfolio / case study grid.",
+                "icon-picture",
+                SchemaFolderCatalog.DocCardsKey,
+                ComponentSchemaAliases.CaseStudySettingsKey,
+                ComponentSchemaAliases.CaseStudySettings,
+                "UMBFY Case Studies Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("columns", "Columns", dts.Integer, "content", "Content", 3),
+                    Prop("items", "Projects", caseStudyItems, "items", "Items", 0),
+                    Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
+                ],
+                AppearanceProps(dts, includeGap: true),
                 dts,
                 created,
                 skipped,
@@ -1285,7 +1487,17 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
         bool dirty = false;
         foreach (SchemaPropertyDefinition definition in properties)
         {
-            if (existing.PropertyTypeExists(definition.Alias))
+            if (definition.ReconcileSortOrder &&
+                existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { } present &&
+                present.SortOrder != definition.SortOrder)
+            {
+                present.SortOrder = definition.SortOrder;
+                dirty = true;
+                continue;
+            }
+
+            // Legacy (schema v1–v3) fields are only kept where they already exist, never added.
+            if (definition.IsLegacy || existing.PropertyTypeExists(definition.Alias))
             {
                 continue;
             }
@@ -1296,9 +1508,17 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 Description = definition.Description,
                 Mandatory = definition.Mandatory,
                 SortOrder = definition.SortOrder,
+                LabelOnTop = definition.LabelOnTop,
             };
             existing.AddPropertyType(property, definition.GroupAlias, definition.GroupName);
             EnsureGroupIsTab(existing, definition.GroupAlias);
+
+            // Adding to an existing group can renumber the new property; keep the order the package asks for.
+            if (existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { } added)
+            {
+                added.SortOrder = definition.SortOrder;
+            }
+
             dirty = true;
         }
 
@@ -1345,7 +1565,8 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
 
     private void ApplyProperties(IContentType element, SchemaPropertyDefinition[] properties)
     {
-        foreach (SchemaPropertyDefinition definition in properties)
+        // New installs never get legacy free-text JSON/URL fields; upgraded sites keep theirs (still read by the renderers).
+        foreach (SchemaPropertyDefinition definition in properties.Where(p => !p.IsLegacy))
         {
             var property = new PropertyType(_shortStringHelper, definition.DataType, definition.Alias)
             {
@@ -1353,9 +1574,21 @@ public sealed class StarterKitComponentSchemaInstaller : IStarterKitComponentSch
                 Description = definition.Description,
                 Mandatory = definition.Mandatory,
                 SortOrder = definition.SortOrder,
+                LabelOnTop = definition.LabelOnTop,
             };
             element.AddPropertyType(property, definition.GroupAlias, definition.GroupName);
             EnsureGroupIsTab(element, definition.GroupAlias);
+        }
+
+        // Tabs appear in the order the definitions list them.
+        string[] order = properties.Where(p => !p.IsLegacy).Select(p => p.GroupAlias).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        foreach (PropertyGroup group in element.PropertyGroups)
+        {
+            int index = Array.FindIndex(order, a => string.Equals(a, group.Alias, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+            {
+                group.SortOrder = index;
+            }
         }
     }
 

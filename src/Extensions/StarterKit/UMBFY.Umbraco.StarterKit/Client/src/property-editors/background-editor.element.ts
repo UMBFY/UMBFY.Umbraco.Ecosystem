@@ -1,224 +1,255 @@
-import {
-  html,
-  customElement,
-  property,
-  state,
-} from "@umbraco-cms/backoffice/external/lit";
+import { html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import "@umbraco-cms/backoffice/media";
+import type { UmbInputMediaElement } from "@umbraco-cms/backoffice/media";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
-import {
-  SCHEMA_VERSION,
-  type BackgroundKind,
-  type BackgroundStyleValue,
-} from "../shared/contracts.js";
+import { SCHEMA_VERSION, type BackgroundKind, type BackgroundStyleValue } from "../shared/contracts.js";
 import { normalizeValue, withSchemaVersion } from "../shared/base-editor.js";
 import { editorStyles } from "../shared/styles.js";
 import { COLOR_TOKEN_CATALOG } from "../shared/tokens.js";
+import { consumeDesignPalette, contrastLabel } from "../shared/design-palette.js";
+import { contrastRatio, type DesignPalette, type DesignScheme } from "../api/design.api.js";
+import { backgroundSummary, previewBackground, schemeById } from "../shared/background.js";
 
-const DEFAULT: BackgroundStyleValue = {
-  schemaVersion: SCHEMA_VERSION,
-  mode: "inherit",
-  kind: "inherit",
-};
+const DEFAULT: BackgroundStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "inherit", kind: "inherit" };
 
 const KINDS: { id: BackgroundKind; label: string }[] = [
-  { id: "inherit", label: "Inherit" },
+  { id: "inherit", label: "Theme default" },
+  { id: "scheme", label: "Colour scheme (recommended)" },
+  { id: "gradient", label: "Gradient" },
+  { id: "media", label: "Image" },
   { id: "transparent", label: "Transparent" },
-  { id: "semantic", label: "Semantic token" },
-  { id: "custom", label: "Custom color" },
-  { id: "media", label: "Media" },
+  { id: "custom", label: "Custom colour (advanced)" },
 ];
 
-const SURFACE_TOKENS = COLOR_TOKEN_CATALOG.filter(
-  (t) => t.category === "surface" || t.category === "brand",
-);
+const LEGACY_TOKENS = COLOR_TOKEN_CATALOG.filter((t) => t.category === "surface" || t.category === "brand");
+const POSITIONS = [
+  ["", "Centre (or focal point)"],
+  ["top", "Top"],
+  ["bottom", "Bottom"],
+  ["left", "Left"],
+  ["right", "Right"],
+] as const;
 
+/**
+ * UMBFY Background Picker (SK-08.12): a colour scheme (background + matching text colours), a gradient between
+ * two schemes, or an image with an overlay whose scheme also decides the text colour. Older "theme colour" values
+ * keep working and can be switched to a scheme.
+ */
 @customElement("umbfy-sk-background-editor")
 export class UmbfySkBackgroundEditorElement extends UmbLitElement {
   @property({ attribute: false })
   public set value(raw: unknown) {
-    this._value = withSchemaVersion(
-      normalizeValue<BackgroundStyleValue>(raw, DEFAULT),
-    );
+    this._value = withSchemaVersion(normalizeValue<BackgroundStyleValue>(raw, DEFAULT));
   }
 
   public get value(): BackgroundStyleValue {
     return this._value;
   }
 
-  @state()
-  private _value: BackgroundStyleValue = { ...DEFAULT };
+  @property({ type: Boolean, reflect: true })
+  public readonly = false;
+
+  @state() private _value: BackgroundStyleValue = { ...DEFAULT };
+  @state() private _palette?: DesignPalette;
+
+  constructor() {
+    super();
+    consumeDesignPalette(this, (palette) => (this._palette = palette));
+  }
 
   #commit(next: BackgroundStyleValue): void {
-    this._value = withSchemaVersion(next);
+    if (this.readonly) return;
+    const clean: BackgroundStyleValue = { ...next };
+    for (const key of Object.keys(clean) as (keyof BackgroundStyleValue)[]) {
+      if (clean[key] === "" || clean[key] === undefined) delete clean[key];
+    }
+    this._value = withSchemaVersion(clean);
     this.dispatchEvent(new UmbChangeEvent());
   }
 
   #setKind(kind: BackgroundKind): void {
+    const v = this._value;
     const mode = kind === "inherit" ? "inherit" : kind === "custom" ? "custom" : "preset";
-    this.#commit({
-      ...this._value,
-      schemaVersion: SCHEMA_VERSION,
-      mode,
-      kind,
-    });
+    // Keep only what the new kind uses, so stale fields never render.
+    const base: BackgroundStyleValue = { schemaVersion: SCHEMA_VERSION, mode, kind };
+    if (kind === "scheme") base.schemeId = v.schemeId ?? "soft";
+    if (kind === "gradient") {
+      base.gradient = v.gradient ?? { type: "linear", from: "brand", to: "dark", angle: 135 };
+      base.schemeId = v.schemeId;
+    }
+    if (kind === "media") {
+      Object.assign(base, { mediaKey: v.mediaKey, mobileMediaKey: v.mobileMediaKey, fit: v.fit, position: v.position, focalPoint: v.focalPoint });
+      base.schemeId = v.schemeId ?? "dark";
+      base.overlayOpacity = v.overlayOpacity ?? 0.6;
+    }
+    if (kind === "custom") base.customColor = v.customColor ?? "#2563EB";
+    this.#commit(base);
+  }
+
+  #schemes(): DesignScheme[] {
+    return this._palette?.schemes ?? [];
+  }
+
+  #schemeGrid(selected: string | undefined, onPick: (id: string) => void, label: string) {
+    const schemes = this.#schemes();
+    if (schemes.length === 0) {
+      return html`<p class="sk-help">Loading the theme's colour schemes…</p>`;
+    }
+    return html`<div class="sk-field">
+      <span class="sk-label" id="sk-bg-scheme-label">${label}</span>
+      <div class="sk-scheme-grid" role="group" aria-labelledby="sk-bg-scheme-label">
+        ${schemes.map((s) => {
+          const text = s.checks.find((c) => c.pair === "text");
+          return html`<button type="button" class="sk-scheme" ?disabled=${this.readonly} aria-pressed=${selected === s.id ? "true" : "false"}
+            style="background:${s.background};color:${s.foreground}" @click=${() => onPick(s.id)}>
+            <strong>${s.name}</strong>
+            <small style="color:${s.muted}">Text · <span style="color:${s.link};text-decoration:underline">link</span></small>
+            <small>${text ? contrastLabel(text.ratio, text.required) : ""}</small>
+          </button>`;
+        })}
+      </div>
+    </div>`;
+  }
+
+  #schemeSelect(id: string, label: string, current: string | undefined, onChange: (v: string) => void, placeholder?: string) {
+    return html`<div class="sk-field">
+      <label for=${id}>${label}</label>
+      <select id=${id} class="sk-select" ?disabled=${this.readonly} @change=${(e: Event) => onChange((e.target as HTMLSelectElement).value)}>
+        ${placeholder ? html`<option value="">${placeholder}</option>` : nothing}
+        ${this.#schemes().map((s) => html`<option value=${s.id} ?selected=${s.id === current}>${s.name}</option>`)}
+      </select>
+    </div>`;
+  }
+
+  #media(label: string, key: string | undefined, onChange: (key: string | undefined) => void, help: string) {
+    return html`<div class="sk-field">
+      <span class="sk-label">${label}</span>
+      <umb-input-media max="1" .selection=${key ? [key] : []}
+        @change=${(e: Event) => onChange(((e.target as UmbInputMediaElement).selection ?? [])[0] || undefined)}></umb-input-media>
+      <span class="sk-help">${help}</span>
+    </div>`;
   }
 
   override render() {
-    const kind = (this._value.kind ?? "inherit") as BackgroundKind;
-    const previewBg =
-      kind === "transparent"
-        ? "transparent"
-        : kind === "custom"
-          ? this._value.customColor || "#e2e8f0"
-          : kind === "semantic"
-            ? SURFACE_TOKENS.find((t) => t.id === this._value.colorTokenId)
-                ?.preview ?? "#f1f5f9"
-            : kind === "media"
-              ? "linear-gradient(135deg,#cbd5e1,#94a3b8)"
-              : "var(--uui-color-surface)";
+    const v = this._value;
+    const kind = (v.kind ?? "inherit") as BackgroundKind;
+    const scheme = schemeById(this.#schemes(), v.schemeId ?? (kind === "gradient" ? v.gradient?.from : undefined));
+    const opacity = v.overlayOpacity ?? 0;
 
     return html`
       <div class="sk-editor">
-        <div class="sk-header">
-          <span class="sk-label">Background</span>
-          <span class="sk-help"
-            >Configure a section background: inherit, transparent, semantic,
-            custom, or media.</span
-          >
+        <div class="sk-status">
+          <span class="sk-badge">${backgroundSummary(v, this.#schemes())}</span>
+          ${kind === "inherit" ? nothing : html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#setKind("inherit")}>Reset to theme</button>`}
         </div>
 
         <div class="sk-field">
-          <label for="sk-bg-kind">Kind</label>
-          <select
-            id="sk-bg-kind"
-            class="sk-select"
-            .value=${kind}
-            @change=${(e: Event) =>
-              this.#setKind((e.target as HTMLSelectElement).value as BackgroundKind)}
-          >
-            ${KINDS.map(
-              (k) => html`<option value=${k.id}>${k.label}</option>`,
-            )}
+          <label for="sk-bg-kind">Background</label>
+          <select id="sk-bg-kind" class="sk-select" ?disabled=${this.readonly} @change=${(e: Event) => this.#setKind((e.target as HTMLSelectElement).value as BackgroundKind)}>
+            ${KINDS.map((k) => html`<option value=${k.id} ?selected=${k.id === kind}>${k.label}</option>`)}
+            ${kind === "semantic" ? html`<option value="semantic" selected>Theme colour (older setting)</option>` : nothing}
           </select>
         </div>
 
-        ${kind === "semantic"
-          ? html`
-              <div class="sk-field">
-                <label for="sk-bg-token">Color token</label>
-                <select
-                  id="sk-bg-token"
-                  class="sk-select"
-                  .value=${this._value.colorTokenId ?? ""}
-                  @change=${(e: Event) =>
-                    this.#commit({
-                      ...this._value,
-                      mode: "preset",
-                      kind: "semantic",
-                      colorTokenId: (e.target as HTMLSelectElement).value,
-                    })}
-                >
-                  <option value="">Select token…</option>
-                  ${SURFACE_TOKENS.map(
-                    (t) =>
-                      html`<option value=${t.id}>${t.label} (${t.id})</option>`,
-                  )}
-                </select>
-              </div>
-            `
-          : null}
+        ${kind === "scheme"
+          ? this.#schemeGrid(v.schemeId, (id) => this.#commit({ ...v, schemeId: id }), "Colour scheme: text, links and borders follow it")
+          : nothing}
 
-        ${kind === "custom"
-          ? html`
-              <div class="sk-field">
-                <label for="sk-bg-custom">Custom color</label>
-                <input
-                  id="sk-bg-custom"
-                  class="sk-input"
-                  type="color"
-                  .value=${this._value.customColor ?? "#2563eb"}
-                  @input=${(e: Event) =>
-                    this.#commit({
-                      ...this._value,
-                      mode: "custom",
-                      kind: "custom",
-                      customColor: (e.target as HTMLInputElement).value,
-                    })}
-                />
+        ${kind === "gradient"
+          ? html`<div class="sk-row">
+                <div class="sk-field">
+                  <label for="sk-bg-gtype">Type</label>
+                  <select id="sk-bg-gtype" class="sk-select" ?disabled=${this.readonly}
+                    @change=${(e: Event) => this.#commit({ ...v, gradient: { ...v.gradient, type: (e.target as HTMLSelectElement).value as "linear" | "radial" } })}>
+                    <option value="linear" ?selected=${v.gradient?.type !== "radial"}>Linear</option>
+                    <option value="radial" ?selected=${v.gradient?.type === "radial"}>Radial</option>
+                  </select>
+                </div>
+                ${this.#schemeSelect("sk-bg-gfrom", "From", v.gradient?.from, (id) => this.#commit({ ...v, gradient: { ...v.gradient, from: id } }))}
+                ${this.#schemeSelect("sk-bg-gto", "To", v.gradient?.to, (id) => this.#commit({ ...v, gradient: { ...v.gradient, to: id } }))}
+                ${this.#schemeSelect("sk-bg-gtext", "Text colours from", v.schemeId, (id) => this.#commit({ ...v, schemeId: id || undefined }), "The first colour")}
               </div>
-            `
-          : null}
+              ${v.gradient?.type !== "radial"
+                ? html`<div class="sk-field">
+                    <label for="sk-bg-gangle">Direction (${v.gradient?.angle ?? 135}°)</label>
+                    <input id="sk-bg-gangle" class="sk-input" type="range" min="0" max="360" step="15" ?disabled=${this.readonly}
+                      .value=${String(v.gradient?.angle ?? 135)}
+                      @input=${(e: Event) => this.#commit({ ...v, gradient: { ...v.gradient, angle: Number((e.target as HTMLInputElement).value) } })} />
+                  </div>`
+                : nothing}
+              <p class="sk-help">Text is checked against the first colour; make sure it also reads well where the gradient ends.</p>`
+          : nothing}
 
         ${kind === "media"
-          ? html`
-              <div class="sk-field">
-                <label for="sk-bg-media">Media key (GUID)</label>
-                <input
-                  id="sk-bg-media"
-                  class="sk-input"
-                  type="text"
-                  placeholder="00000000-0000-0000-0000-000000000000"
-                  .value=${this._value.mediaKey ?? ""}
-                  @change=${(e: Event) =>
-                    this.#commit({
-                      ...this._value,
-                      mode: "preset",
-                      kind: "media",
-                      mediaKey: (e.target as HTMLInputElement).value || undefined,
-                    })}
-                />
+          ? html`${this.#media("Image", v.mediaKey, (key) => this.#commit({ ...v, mediaKey: key }), "Large landscape photos work best; text sits on top.")}
+              ${this.#media("Phone image (optional)", v.mobileMediaKey, (key) => this.#commit({ ...v, mobileMediaKey: key }), "A portrait crop shown on phones instead.")}
+              <div class="sk-row">
+                <div class="sk-field">
+                  <label for="sk-bg-fit">Fit</label>
+                  <select id="sk-bg-fit" class="sk-select" ?disabled=${this.readonly} @change=${(e: Event) => this.#commit({ ...v, fit: (e.target as HTMLSelectElement).value })}>
+                    <option value="cover" ?selected=${v.fit !== "contain"}>Fill the area (crop)</option>
+                    <option value="contain" ?selected=${v.fit === "contain"}>Show the whole image</option>
+                  </select>
+                </div>
+                <div class="sk-field">
+                  <label for="sk-bg-pos">Position</label>
+                  <select id="sk-bg-pos" class="sk-select" ?disabled=${this.readonly} @change=${(e: Event) => this.#commit({ ...v, position: (e.target as HTMLSelectElement).value || undefined })}>
+                    ${POSITIONS.map(([value, label]) => html`<option value=${value} ?selected=${(v.position ?? "") === value}>${label}</option>`)}
+                  </select>
+                </div>
+                ${this.#schemeSelect("sk-bg-overlay-scheme", "Overlay & text colours", v.schemeId, (id) => this.#commit({ ...v, schemeId: id || undefined }), "No overlay scheme")}
               </div>
               <div class="sk-field">
-                <label for="sk-bg-fit">Fit</label>
-                <select
-                  id="sk-bg-fit"
-                  class="sk-select"
-                  .value=${this._value.fit ?? "cover"}
-                  @change=${(e: Event) =>
-                    this.#commit({
-                      ...this._value,
-                      fit: (e.target as HTMLSelectElement).value,
-                    })}
-                >
-                  <option value="cover">Cover</option>
-                  <option value="contain">Contain</option>
-                  <option value="fill">Fill</option>
+                <label for="sk-bg-overlay">Overlay strength (${Math.round(opacity * 100)}%)</label>
+                <input id="sk-bg-overlay" class="sk-input" type="range" min="0" max="0.95" step="0.05" ?disabled=${this.readonly}
+                  .value=${String(opacity)} @input=${(e: Event) => this.#commit({ ...v, overlayOpacity: Number((e.target as HTMLInputElement).value) })} />
+              </div>
+              ${opacity < 0.6
+                ? html`<p class="sk-warning" role="status">Below 60% the photo decides how readable the text is. Check the page on a phone and a desktop before publishing.</p>`
+                : nothing}`
+          : nothing}
+
+        ${kind === "custom"
+          ? html`<div class="sk-field">
+                <label for="sk-bg-custom">Custom colour</label>
+                <input id="sk-bg-custom" class="sk-input" type="color" ?disabled=${this.readonly} .value=${v.customColor ?? "#2563eb"}
+                  @input=${(e: Event) => this.#commit({ ...v, mode: "custom", kind: "custom", customColor: (e.target as HTMLInputElement).value })} />
+              </div>
+              ${this.#customContrast(v.customColor ?? "#2563eb")}`
+          : nothing}
+
+        ${kind === "semantic"
+          ? html`<div class="sk-field">
+                <label for="sk-bg-token">Theme colour</label>
+                <select id="sk-bg-token" class="sk-select" ?disabled=${this.readonly}
+                  @change=${(e: Event) => this.#commit({ ...v, mode: "preset", kind: "semantic", colorTokenId: (e.target as HTMLSelectElement).value })}>
+                  ${LEGACY_TOKENS.map((t) => html`<option value=${t.id} ?selected=${t.id === v.colorTokenId}>${t.label}</option>`)}
                 </select>
               </div>
-              <div class="sk-field">
-                <label for="sk-bg-overlay"
-                  >Overlay opacity
-                  (${Math.round((this._value.overlayOpacity ?? 0) * 100)}%)</label
-                >
-                <input
-                  id="sk-bg-overlay"
-                  class="sk-input"
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  .value=${String(this._value.overlayOpacity ?? 0)}
-                  @input=${(e: Event) =>
-                    this.#commit({
-                      ...this._value,
-                      overlayOpacity: Number(
-                        (e.target as HTMLInputElement).value,
-                      ),
-                    })}
-                />
-              </div>
-            `
-          : null}
+              <p class="sk-help">This older setting keeps working. Choose "Colour scheme" to get matching link and border colours too.</p>`
+          : nothing}
 
         <div class="sk-preview" aria-live="polite">
-          <div class="sk-preview-caption">Preview · ${kind}</div>
-          <div
-            style="height:4rem;border-radius:var(--uui-border-radius);background:${previewBg};border:1px solid var(--uui-color-border)"
-          ></div>
+          <div class="sk-preview-caption">Preview${this._palette ? ` · ${this._palette.themeName}` : ""}</div>
+          <div style=${previewBackground(v, this.#schemes())}>
+            <strong style="display:block;font-size:1.1rem">Section heading</strong>
+            <span style=${scheme ? `color:${scheme.muted}` : ""}>Supporting text</span> ·
+            <span style="text-decoration:underline;${scheme ? `color:${scheme.link}` : ""}">a link</span>
+          </div>
         </div>
       </div>
     `;
+  }
+
+  #customContrast(colour: string) {
+    const dark = contrastRatio("#111111", colour);
+    const light = contrastRatio("#FFFFFF", colour);
+    const best = Math.max(dark, light);
+    return html`<p class=${best >= 4.5 ? "sk-help" : "sk-warning"} role="status">
+      Text is not adjusted for custom colours. Best text: ${dark >= light ? "dark" : "white"} (${contrastLabel(best)}).
+      ${best >= 4.5 ? "" : "No text colour reaches 4.5:1 on this colour."} A colour scheme does this for you.
+    </p>`;
   }
 
   static override styles = [editorStyles];

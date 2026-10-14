@@ -14,6 +14,7 @@ using UMBFY.Umbraco.StarterKit.Components.BlockGrid;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Global;
 using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Demo;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
@@ -24,11 +25,21 @@ using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
+using UMBFY.Umbraco.StarterKit.StarterSites;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.StarterKit.Composers;
 
@@ -85,15 +96,21 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IFoundationMarkupRenderer, FoundationMarkupRenderer>();
         builder.Services.AddSingleton<IMarketingItemNormalizer, MarketingItemNormalizer>();
         builder.Services.AddSingleton<IMarketingMarkupRenderer, MarketingMarkupRenderer>();
+        builder.Services.AddSingleton<IComponentLibraryDocument, ComponentLibraryDocument>();
         builder.Services.AddSingleton<IBlockGridIntegrationBoundary, BlockGridComponentMapper>();
         builder.Services.AddSingleton<BlockGridComponentMapper>();
         builder.Services.AddSingleton<IStarterKitSchemaFolderInstaller, StarterKitSchemaFolderInstaller>();
-        builder.Services.AddSingleton<IStarterKitDataTypeInstaller, StarterKitDataTypeInstaller>();
+        builder.Services.AddSingleton<StarterKitDataTypeInstaller>();
+        builder.Services.AddSingleton<IStarterKitDataTypeInstaller>(sp => sp.GetRequiredService<StarterKitDataTypeInstaller>());
+        builder.Services.AddSingleton<IStarterKitSiteBuilderDataTypes>(sp => sp.GetRequiredService<StarterKitDataTypeInstaller>());
         builder.Services.AddSingleton<IStarterKitSchemaValidator, StarterKitSchemaValidator>();
+        builder.Services.AddSingleton<IStarterKitSchemaUsageProbe, StarterKitSchemaUsageProbe>();
+        builder.Services.AddSingleton<IStarterKitSchemaRetirement, StarterKitSchemaRetirement>();
         builder.Services.AddSingleton<IStarterKitComponentSchemaInstaller, StarterKitComponentSchemaInstaller>();
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
         builder.Services.AddSingleton<BackofficeRegistrationStrategy>();
         builder.Services.AddSingleton<IThemeProvider, NeutralTestTheme>();
+        builder.Services.AddSingleton<IThemeProvider, BrandThemeProvider>();
 
         // SK-04 asset pipeline
         builder.Services.AddSingleton<AssetPipelineDiagnostics>();
@@ -113,17 +130,112 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<PreviewAssetAccessPolicy>();
         builder.Services.AddSingleton<IThemeAssetRecoveryService, ThemeAssetRecoveryService>();
 
+        // Site Builder: published content -> components -> HTML (request-scoped; uses the published cache).
+        builder.Services.AddSingleton<ISiteBuilderMarkupRenderer, SiteBuilderMarkupRenderer>();
+        builder.Services.AddScoped<IUmbfyMediaResolver, UmbfyMediaResolver>();
+        builder.Services.AddScoped<IBlockAppearanceMapper, BlockAppearanceMapper>();
+        builder.Services.AddScoped<BlockMappingServices>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, TextSectionBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, HeroBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, MarketingBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, LayoutBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, UtilityBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, ContactFormBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Search.SearchResultsBlockMapper>();
+        builder.Services.AddScoped<SiteBuilder.Search.ISiteSearch, SiteBuilder.Search.ExamineSiteSearch>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Marketing.NewsletterBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Footers.FooterBuilderBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, SiteBuilder.Header.HeaderBuilderBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapperRegistry, UmbfyBlockMapperRegistry>();
+        builder.Services.AddScoped<IUmbfyBlockRenderer, UmbfyBlockRenderer>();
+        builder.Services.AddScoped<IUmbfySiteContextFactory, UmbfySiteContextFactory>();
+        builder.Services.AddHttpClient();
+        builder.Services.AddSingleton<SiteBuilder.Themes.IUmbfyThemeAssets, SiteBuilder.Themes.UmbfyThemeAssets>();
+        builder.Services.AddSingleton<SiteBuilder.Themes.ThemePreviewStore>();
+
+        // Site essentials: contact forms, sitemap/robots, per-site 404.
+        builder.Services.AddSingleton<ContactFormTimingTokens>();
+        builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
+        builder.Services.AddScoped<ContactFormSubmissionHandler>();
+        builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();
+
+        // Marketing (SK-09): newsletter/CRM connections from configuration, signups with consent records.
+        builder.Services.AddHttpClient(SiteBuilder.Marketing.NewsletterProviderBase.HttpClientName, (sp, client) =>
+        {
+            int seconds = sp.GetRequiredService<IOptions<StarterKitOptions>>().Value.Marketing.TimeoutSeconds;
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(seconds, 2, 60));
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("UMBFY-StarterKit/1.0");
+        });
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.MailchimpProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.BrevoProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.HubSpotProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.KlaviyoProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.KitProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.ActiveCampaignProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.MailerLiteProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterProvider, SiteBuilder.Marketing.Providers.WebhookProvider>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.IMarketingConnections, SiteBuilder.Marketing.MarketingConnections>();
+        builder.Services.AddSingleton<SiteBuilder.Marketing.INewsletterSignupStore, SiteBuilder.Marketing.NPocoNewsletterSignupStore>();
+        builder.Services.AddScoped<SiteBuilder.Marketing.INewsletterService, SiteBuilder.Marketing.NewsletterService>();
+        builder.Services.AddScoped<SiteBuilder.Marketing.NewsletterSubmissionHandler>();
+        builder.Services.AddHostedService<SiteBuilder.Marketing.NewsletterRetryService>();
+
+        // Website configuration: Site Settings → Home (pre-0.13) → Global Defaults.
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSingleton<IUmbfySiteSettingsService, UmbfySiteSettingsService>();
+        builder.Services.AddSingleton<IWebsiteSettingsProvisioner, WebsiteSettingsProvisioner>();
+        builder.Services.AddSingleton<IHeaderFooterConsolidator, HeaderFooterConsolidator>();
+        builder.Services.AddSingleton<IGlobalDefaultsRetirement, GlobalDefaultsRetirement>();
+        builder.AddNotificationHandler<ContentSavingNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentSavedNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentPublishedNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentUnpublishingNotification, WebsiteSettingsNotificationHandler>();
+        builder.AddNotificationHandler<ContentSavingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
+        builder.AddNotificationHandler<ContentPublishingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
+        builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
+        builder.Services.AddUnique<IContentLastChanceFinder, UmbfyNotFoundContentFinder>();
+
+        // Output caching of UMBFY pages, evicted on every server when content changes.
+        builder.Services.AddUmbfyOutputCache();
+        builder.AddNotificationAsyncHandler<ContentCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<MediaCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<DomainCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<ContentTypeCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<DataTypeCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<DictionaryCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+        builder.AddNotificationAsyncHandler<ThemeAssetCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
+
+        // Starter sites: one-click complete websites.
+        builder.Services.AddSingleton<IStarterSiteCatalog, EmbeddedStarterSiteCatalog>();
+        builder.Services.AddScoped<IStarterSiteImporter, StarterSiteImporter>();
+        builder.Services.AddScoped<SiteBuilder.Provisioning.ISiteProvisioningService, SiteBuilder.Provisioning.SiteProvisioningService>();
+
         builder.CacheRefreshers().Add<ThemeAssetCacheRefresher>();
 
+        builder.Services.AddSingleton<StarterKitProvisioningGate>();
+        builder.Services.AddSingleton<IStarterKitSchemaUpgrader, StarterKitSchemaUpgrader>();
         builder.Services.Configure<UmbracoPipelineOptions>(options =>
         {
+            options.AddFilter(new UmbracoPipelineFilter(nameof(StarterKitProvisioningGate))
+            {
+                PrePipeline = app => app.UseMiddleware<StarterKitProvisioningGateMiddleware>(),
+            });
             options.AddFilter(new UmbracoPipelineFilter(nameof(ThemeAssetEndpointExtensions))
             {
-                Endpoints = app => app.UseEndpoints(endpoints => endpoints.MapUmbfyThemeAssets()),
+                PostRouting = app => app.UseUmbfyOutputCache(),
+                Endpoints = app => app.UseEndpoints(endpoints =>
+                {
+                    endpoints.MapUmbfyThemeAssets();
+                    endpoints.MapUmbfyContactForm();
+                    SiteBuilder.Marketing.NewsletterEndpointExtensions.MapUmbfyNewsletter(endpoints);
+                    endpoints.MapUmbfySiteEssentials();
+                }),
             });
         });
 
         builder.Services.AddHostedService<StarterKitBootstrapHostedService>();
-        builder.Services.AddHostedService<StarterKitComponentSchemaHostedService>();
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, StarterKitSchemaStartupHandler>();
+        builder.AddNotificationHandler<UmbracoApplicationStartingNotification, StarterKitSchemaStartupHandler>();
     }
 }

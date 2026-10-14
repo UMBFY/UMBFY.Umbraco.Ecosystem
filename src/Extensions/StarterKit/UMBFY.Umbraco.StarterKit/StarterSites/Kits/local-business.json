@@ -1,0 +1,1187 @@
+{
+  "id": "local-business",
+  "name": "Local Business",
+  "tagline": "For clinics, salons, trades and local services.",
+  "description": "Everything a local business needs: services, team, prices, opening hours, news and an appointment request form.",
+  "category": "Local & services",
+  "defaultTheme": "umbfy.theme.harbor",
+  "siteName": "Harbor Physio",
+  "preview": "preview-local.svg",
+  "features": [
+    "Services with detail pages",
+    "Team",
+    "Prices & insurance",
+    "Opening hours & map",
+    "Appointment form"
+  ],
+  "media": [
+    {
+      "ref": "logo",
+      "template": "logo.svg",
+      "name": "Logo"
+    },
+    {
+      "ref": "logo-inverse",
+      "template": "logo-inverse.svg",
+      "name": "Logo (dark backgrounds)"
+    },
+    {
+      "ref": "hero",
+      "template": "hero-local.svg",
+      "name": "Our practice"
+    },
+    {
+      "ref": "team",
+      "template": "team.svg",
+      "name": "Our team"
+    },
+    {
+      "ref": "map",
+      "template": "map.svg",
+      "name": "Map — how to find us"
+    },
+    {
+      "ref": "spot",
+      "template": "spot.svg",
+      "name": "Treatment illustration"
+    },
+    {
+      "ref": "cover-1",
+      "template": "cover-waves.svg",
+      "name": "Article cover — waves"
+    },
+    {
+      "ref": "cover-2",
+      "template": "cover-circles.svg",
+      "name": "Article cover — circles"
+    },
+    {
+      "ref": "cover-3",
+      "template": "cover-steps.svg",
+      "name": "Article cover — steps"
+    },
+    {
+      "ref": "avatar-1",
+      "template": "avatar-1.svg",
+      "name": "Avatar — Emma de Vries",
+      "vars": {
+        "initials": "EV"
+      }
+    },
+    {
+      "ref": "avatar-2",
+      "template": "avatar-2.svg",
+      "name": "Avatar — Tom Jansen",
+      "vars": {
+        "initials": "TJ"
+      }
+    },
+    {
+      "ref": "avatar-3",
+      "template": "avatar-3.svg",
+      "name": "Avatar — Lisa Bakker",
+      "vars": {
+        "initials": "LB"
+      }
+    },
+    {
+      "ref": "avatar-4",
+      "template": "avatar-4.svg",
+      "name": "Avatar — Daan Visser",
+      "vars": {
+        "initials": "DV"
+      }
+    }
+  ],
+  "home": {
+    "ref": "home",
+    "name": "Home",
+    "values": {
+      "logo": "$media:logo",
+      "logoInverse": "$media:logo-inverse",
+      "showBreadcrumbs": true,
+      "stickyHeader": true,
+      "notFoundPage": "$page:not-found",
+      "contactEmail": "info@example.com",
+      "metaDescription": "{{siteName}} — friendly, expert physiotherapy in the heart of town. Appointments within 48 hours.",
+      "socialImage": "$media:hero",
+      "headerButtons": [
+        {
+          "label": "Book now",
+          "style": "primary",
+          "page": "contact"
+        }
+      ],
+      "footerColumns": [
+        {
+          "title": "Practice",
+          "links": [
+            {
+              "label": "About us",
+              "page": "team"
+            },
+            {
+              "label": "Treatments",
+              "page": "treatments"
+            },
+            {
+              "label": "Prices",
+              "page": "prices"
+            },
+            {
+              "label": "News",
+              "page": "news"
+            }
+          ]
+        },
+        {
+          "title": "Visit us",
+          "links": [
+            {
+              "label": "Harbour Street 12, Rotterdam",
+              "page": "contact"
+            },
+            {
+              "label": "Mon–Fri 08:00–20:00",
+              "page": "contact"
+            },
+            {
+              "label": "+31 10 123 4567",
+              "url": "tel:+31101234567"
+            }
+          ]
+        }
+      ],
+      "socialLinks": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/"
+        }
+      ],
+      "copyright": "© {year} {{siteName}} · Registered physiotherapists",
+      "cookiePolicyLink": {
+        "label": "Cookie policy",
+        "page": "privacy"
+      },
+      "legalLinks": [
+        {
+          "label": "Privacy policy",
+          "page": "privacy"
+        },
+        {
+          "label": "Terms of use",
+          "page": "terms"
+        }
+      ]
+    },
+    "blocks": [
+      {
+        "type": "hero",
+        "heading": "Move freely again",
+        "eyebrow": "Physiotherapy & rehabilitation",
+        "description": "Friendly, expert physiotherapy in the heart of town. Most patients are seen within 48 hours — no referral needed.",
+        "buttons": [
+          {
+            "label": "Book an appointment",
+            "style": "primary",
+            "page": "contact",
+            "size": "large"
+          },
+          {
+            "label": "Call +31 10 123 4567",
+            "style": "outline",
+            "url": "tel:+31101234567",
+            "size": "large"
+          }
+        ],
+        "media": "$media:hero",
+        "mediaAlt": "Illustration of the {{siteName}} practice",
+        "settings": {
+          "variant": "split-left"
+        }
+      },
+      {
+        "type": "iconList",
+        "heading": "Good to know",
+        "items": [
+          {
+            "title": "Appointments within 48 hours",
+            "iconKey": "clock"
+          },
+          {
+            "title": "No referral needed",
+            "iconKey": "check-circle"
+          },
+          {
+            "title": "Covered by most insurers",
+            "iconKey": "shield"
+          },
+          {
+            "title": "Free parking at the door",
+            "iconKey": "map-pin"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
+          },
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "spacing": {
+            "preset": "compact"
+          },
+          "variant": "inline"
+        }
+      },
+      {
+        "type": "features",
+        "heading": "How we can help",
+        "columns": 3,
+        "items": [
+          {
+            "title": "Sports injuries",
+            "description": "Get back to training safely with a clear, staged plan.",
+            "iconKey": "award"
+          },
+          {
+            "title": "Back & neck pain",
+            "description": "Hands-on treatment and exercises that last.",
+            "iconKey": "heart"
+          },
+          {
+            "title": "Rehabilitation",
+            "description": "Recover strength after surgery or a long break.",
+            "iconKey": "trending-up"
+          },
+          {
+            "title": "Headaches & jaw",
+            "description": "Specialist care for tension headaches and jaw pain.",
+            "iconKey": "lightbulb"
+          },
+          {
+            "title": "Workplace health",
+            "description": "Desk assessments and programmes for teams.",
+            "iconKey": "monitor"
+          },
+          {
+            "title": "Home visits",
+            "description": "Treatment at home when travelling is difficult.",
+            "iconKey": "home"
+          }
+        ],
+        "eyebrow": "Treatments",
+        "description": "Evidence-based care for every stage of recovery.",
+        "buttons": [
+          {
+            "label": "All treatments",
+            "style": "outline",
+            "page": "treatments"
+          }
+        ],
+        "settings": {
+          "variant": "icon-left"
+        }
+      },
+      {
+        "type": "textImage",
+        "heading": "A small team that knows your name",
+        "body": "<p>We are four registered physiotherapists with more than 40 years of combined experience. You'll see the same therapist every visit, so you never have to explain your story twice.</p>",
+        "media": "$media:team",
+        "mediaAlt": "The {{siteName}} team",
+        "eyebrow": "About us",
+        "buttons": [
+          {
+            "label": "Meet the team",
+            "style": "secondary",
+            "page": "team"
+          }
+        ],
+        "settings": {
+          "variant": "image-left"
+        }
+      },
+      {
+        "type": "stats",
+        "heading": "Our patients",
+        "items": [
+          {
+            "value": 4.9,
+            "label": "Google rating",
+            "suffix": "/5"
+          },
+          {
+            "displayText": "12,000+",
+            "label": "Patients treated"
+          },
+          {
+            "value": 48,
+            "label": "Hours to your first appointment",
+            "prefix": "<"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.inverse"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          },
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "variant": "inline"
+        }
+      },
+      {
+        "type": "testimonials",
+        "heading": "Kind words from patients",
+        "items": [
+          {
+            "quote": "After months of back pain I was running again within six weeks. Clear explanations and real results.",
+            "authorName": "Emma de Vries",
+            "role": "Runner",
+            "organization": "",
+            "rating": 5,
+            "avatar": "$media:avatar-1"
+          },
+          {
+            "quote": "Friendly, on time and the exercises actually fit into my day.",
+            "authorName": "Tom Jansen",
+            "role": "Office worker",
+            "organization": "",
+            "rating": 5,
+            "avatar": "$media:avatar-2"
+          },
+          {
+            "quote": "They got me back on the pitch before the end of the season.",
+            "authorName": "Lisa Bakker",
+            "role": "Amateur footballer",
+            "organization": "",
+            "rating": 5,
+            "avatar": "$media:avatar-3"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
+          },
+          "variant": "grid"
+        }
+      },
+      {
+        "type": "listing",
+        "heading": "Tips & news",
+        "content": "$page:news",
+        "maxItems": 3
+      },
+      {
+        "type": "cta",
+        "heading": "Book your first appointment",
+        "description": "Online in two minutes, or call us on +31 10 123 4567.",
+        "buttons": [
+          {
+            "label": "Book online",
+            "style": "secondary",
+            "page": "contact",
+            "size": "large"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.primary"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          }
+        }
+      }
+    ],
+    "children": [
+      {
+        "ref": "treatments",
+        "name": "Treatments",
+        "values": {
+          "metaDescription": "Physiotherapy treatments at {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Treatments",
+            "eyebrow": "What we treat",
+            "description": "Evidence-based physiotherapy for every stage of recovery.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "features",
+            "heading": "Our treatments",
+            "columns": 3,
+            "items": [
+              {
+                "title": "Sports injuries",
+                "description": "Get back to training safely with a clear, staged plan.",
+                "iconKey": "award"
+              },
+              {
+                "title": "Back & neck pain",
+                "description": "Hands-on treatment and exercises that last.",
+                "iconKey": "heart"
+              },
+              {
+                "title": "Rehabilitation",
+                "description": "Recover strength after surgery or a long break.",
+                "iconKey": "trending-up"
+              },
+              {
+                "title": "Headaches & jaw",
+                "description": "Specialist care for tension headaches and jaw pain.",
+                "iconKey": "lightbulb"
+              },
+              {
+                "title": "Workplace health",
+                "description": "Desk assessments and programmes for teams.",
+                "iconKey": "monitor"
+              },
+              {
+                "title": "Home visits",
+                "description": "Treatment at home when travelling is difficult.",
+                "iconKey": "home"
+              }
+            ],
+            "settings": {
+              "variant": "bordered"
+            }
+          },
+          {
+            "type": "listing",
+            "heading": "Learn more",
+            "content": "$page:treatments",
+            "maxItems": 6
+          },
+          {
+            "type": "cta",
+            "heading": "Not sure which treatment you need?",
+            "description": "Book an assessment and we'll recommend the right plan.",
+            "buttons": [
+              {
+                "label": "Book an assessment",
+                "style": "secondary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ],
+        "children": [
+          {
+            "ref": "sports-injuries",
+            "name": "Sports injuries",
+            "values": {
+              "metaDescription": "Get back to training safely with a clear, staged return-to-sport plan."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Sports injuries",
+                "eyebrow": "Treatments",
+                "description": "Get back to training safely with a clear, staged return-to-sport plan.",
+                "buttons": [
+                  {
+                    "label": "Book an appointment",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "media": "$media:spot",
+                "mediaAlt": "Illustration for sports injuries",
+                "settings": {
+                  "variant": "split-right"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "How we help",
+                "body": "<p>Get back to training safely with a clear, staged return-to-sport plan.</p><p>Your first appointment includes a full assessment, a clear explanation of what's going on and a personal plan you can start straight away.</p>"
+              },
+              {
+                "type": "iconList",
+                "heading": "We often treat",
+                "items": [
+                  {
+                    "title": "Sprains & strains",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "Runner's knee",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "Shoulder injuries",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "Achilles problems",
+                    "iconKey": "check"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "two-column"
+                }
+              },
+              {
+                "type": "faq",
+                "heading": "Questions about sports injuries",
+                "items": [
+                  {
+                    "question": "How soon can I train again?",
+                    "answer": "<p>It depends on the injury — we'll give you a clear, staged plan at your first visit.</p>",
+                    "initiallyOpen": true
+                  },
+                  {
+                    "question": "Do you work with clubs?",
+                    "answer": "<p>Yes, we support several local sports clubs.</p>"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  }
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Ready to feel better?",
+                "description": "Most patients are seen within 48 hours.",
+                "buttons": [
+                  {
+                    "label": "Book an appointment",
+                    "style": "secondary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ref": "back-neck-pain",
+            "name": "Back & neck pain",
+            "values": {
+              "metaDescription": "Hands-on treatment and simple exercises that bring lasting relief."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Back & neck pain",
+                "eyebrow": "Treatments",
+                "description": "Hands-on treatment and simple exercises that bring lasting relief.",
+                "buttons": [
+                  {
+                    "label": "Book an appointment",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "media": "$media:spot",
+                "mediaAlt": "Illustration for back & neck pain",
+                "settings": {
+                  "variant": "split-right"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "How we help",
+                "body": "<p>Hands-on treatment and simple exercises that bring lasting relief.</p><p>Your first appointment includes a full assessment, a clear explanation of what's going on and a personal plan you can start straight away.</p>"
+              },
+              {
+                "type": "iconList",
+                "heading": "We often treat",
+                "items": [
+                  {
+                    "title": "Lower back pain",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "Stiff neck",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "Sciatica",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "Posture problems",
+                    "iconKey": "check"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "two-column"
+                }
+              },
+              {
+                "type": "faq",
+                "heading": "Questions about back & neck pain",
+                "items": [
+                  {
+                    "question": "Do I need a scan?",
+                    "answer": "<p>Most back pain doesn't need a scan. We'll refer you if it's ever needed.</p>",
+                    "initiallyOpen": true
+                  },
+                  {
+                    "question": "How many sessions will I need?",
+                    "answer": "<p>Many patients feel better within three to six sessions.</p>"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  }
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Ready to feel better?",
+                "description": "Most patients are seen within 48 hours.",
+                "buttons": [
+                  {
+                    "label": "Book an appointment",
+                    "style": "secondary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ref": "rehabilitation",
+            "name": "Rehabilitation",
+            "values": {
+              "metaDescription": "Rebuild strength and confidence after surgery, illness or a long break."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Rehabilitation",
+                "eyebrow": "Treatments",
+                "description": "Rebuild strength and confidence after surgery, illness or a long break.",
+                "buttons": [
+                  {
+                    "label": "Book an appointment",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "media": "$media:spot",
+                "mediaAlt": "Illustration for rehabilitation",
+                "settings": {
+                  "variant": "split-right"
+                }
+              },
+              {
+                "type": "text",
+                "heading": "How we help",
+                "body": "<p>Rebuild strength and confidence after surgery, illness or a long break.</p><p>Your first appointment includes a full assessment, a clear explanation of what's going on and a personal plan you can start straight away.</p>"
+              },
+              {
+                "type": "iconList",
+                "heading": "We often treat",
+                "items": [
+                  {
+                    "title": "After knee or hip surgery",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "After a fracture",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "Long COVID",
+                    "iconKey": "check"
+                  },
+                  {
+                    "title": "Balance & falls",
+                    "iconKey": "check"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "variant": "two-column"
+                }
+              },
+              {
+                "type": "faq",
+                "heading": "Questions about rehabilitation",
+                "items": [
+                  {
+                    "question": "Can I start before surgery?",
+                    "answer": "<p>Yes — pre-surgery training often speeds up recovery afterwards.</p>",
+                    "initiallyOpen": true
+                  },
+                  {
+                    "question": "Do you offer group classes?",
+                    "answer": "<p>Small group classes run on Tuesday and Thursday evenings.</p>"
+                  }
+                ],
+                "settings": {
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  }
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Ready to feel better?",
+                "description": "Most patients are seen within 48 hours.",
+                "buttons": [
+                  {
+                    "label": "Book an appointment",
+                    "style": "secondary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "team",
+        "name": "Our team",
+        "values": {
+          "navigationTitle": "Team",
+          "metaDescription": "Meet the physiotherapists at {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Meet the team",
+            "eyebrow": "About us",
+            "description": "Registered physiotherapists who take the time to listen.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "cards",
+            "heading": "Our physiotherapists",
+            "columns": 4,
+            "items": [
+              {
+                "title": "Emma de Vries",
+                "description": "Specialist in running injuries and return-to-sport.",
+                "eyebrow": "Founder · Sports physiotherapist",
+                "image": "$media:avatar-1"
+              },
+              {
+                "title": "Tom Jansen",
+                "description": "Back and neck pain, headaches and jaw problems.",
+                "eyebrow": "Manual therapist",
+                "image": "$media:avatar-2"
+              },
+              {
+                "title": "Lisa Bakker",
+                "description": "Post-surgery rehab and strength training.",
+                "eyebrow": "Rehabilitation",
+                "image": "$media:avatar-3"
+              },
+              {
+                "title": "Daan Visser",
+                "description": "Desk assessments and team programmes.",
+                "eyebrow": "Workplace health",
+                "image": "$media:avatar-4"
+              }
+            ],
+            "settings": {
+              "variant": "image-top"
+            }
+          },
+          {
+            "type": "textImage",
+            "heading": "Our practice",
+            "body": "<p>Bright treatment rooms, a fully equipped training area and free parking right outside. The practice is step-free and wheelchair accessible.</p>",
+            "media": "$media:hero",
+            "mediaAlt": "Our practice",
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "variant": "image-right"
+            }
+          },
+          {
+            "type": "cta",
+            "heading": "Come and meet us",
+            "buttons": [
+              {
+                "label": "Book an appointment",
+                "style": "secondary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ref": "prices",
+        "name": "Prices",
+        "values": {
+          "metaDescription": "Physiotherapy prices and insurance at {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Prices & insurance",
+            "eyebrow": "Prices",
+            "description": "Clear prices, no surprises. Most supplementary insurance plans cover physiotherapy.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "pricing",
+            "heading": "Our prices",
+            "plans": [
+              {
+                "name": "First assessment",
+                "features": "Full assessment\nTreatment\nExercise plan",
+                "description": "45 minutes, including a personal plan.",
+                "price": 75,
+                "currencyCode": "EUR",
+                "billingPeriod": "session",
+                "buttons": [
+                  {
+                    "label": "Book",
+                    "style": "outline",
+                    "page": "contact"
+                  }
+                ]
+              },
+              {
+                "name": "Follow-up",
+                "features": "Hands-on treatment\nProgress check\nUpdated exercises",
+                "description": "30-minute treatment session.",
+                "price": 55,
+                "currencyCode": "EUR",
+                "billingPeriod": "session",
+                "badge": "Most booked",
+                "highlighted": true,
+                "buttons": [
+                  {
+                    "label": "Book",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ]
+              },
+              {
+                "name": "Five-session pack",
+                "features": "Five follow-up sessions\nValid for 6 months\nTransferable within your family",
+                "description": "Save when you book a course.",
+                "price": 245,
+                "currencyCode": "EUR",
+                "billingPeriod": "5 sessions",
+                "buttons": [
+                  {
+                    "label": "Book",
+                    "style": "outline",
+                    "page": "contact"
+                  }
+                ]
+              }
+            ],
+            "settings": {
+              "variant": "three-plans"
+            }
+          },
+          {
+            "type": "faq",
+            "heading": "Insurance & payment",
+            "items": [
+              {
+                "question": "Is physiotherapy covered by my insurance?",
+                "answer": "<p>Most supplementary policies cover a number of sessions per year. We bill your insurer directly where possible.</p>",
+                "initiallyOpen": true
+              },
+              {
+                "question": "Do I need a referral?",
+                "answer": "<p>No — you can book directly. Some insurers ask for a referral for full reimbursement.</p>"
+              },
+              {
+                "question": "What if I need to cancel?",
+                "answer": "<p>Please let us know at least 24 hours in advance, otherwise we may charge the session.</p>"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "narrow"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ref": "news",
+        "name": "News",
+        "values": {
+          "metaDescription": "Tips, exercises and news from {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Tips & news",
+            "eyebrow": "News",
+            "description": "Simple exercises, health tips and practice news.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "listing",
+            "heading": "Latest",
+            "content": "$page:news",
+            "maxItems": 12
+          },
+          {
+            "type": "newsletter",
+            "heading": "Health tips and news",
+            "description": "Exercises, seasonal advice and opening-hour changes. About once a month.",
+            "consentText": "Yes, send me the newsletter. I can unsubscribe at any time.",
+            "buttonLabel": "Subscribe",
+            "settings": {
+              "variant": "card"
+            }
+          }
+        ],
+        "children": [
+          {
+            "ref": "desk-stretches",
+            "name": "Five desk stretches you can do in two minutes",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-3",
+              "author": "Daan Visser",
+              "excerpt": "Stiff after a day at your desk? These five quick stretches help — no equipment needed.",
+              "image": "$media:cover-1",
+              "bodyText": "<p>Sitting still for hours makes muscles stiff. Try these every hour or two:</p><ol><li><strong>Neck tilt</strong> — slowly tilt your ear towards your shoulder. Hold 20 seconds each side.</li><li><strong>Shoulder rolls</strong> — ten slow rolls backwards.</li><li><strong>Seated twist</strong> — turn gently to each side, holding the chair back.</li><li><strong>Hip flexor stretch</strong> — stand, step one foot back and tuck your hips.</li><li><strong>Calf raises</strong> — twenty slow raises while waiting for the kettle.</li></ol><p>Pain that doesn't settle within a few weeks? Book an assessment.</p>",
+              "metaDescription": "Stiff after a day at your desk? These five quick stretches help — no equipment needed."
+            }
+          },
+          {
+            "ref": "running-season",
+            "name": "Getting ready for running season",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-18",
+              "author": "Emma de Vries",
+              "excerpt": "Build up gradually and stay injury-free with these simple rules.",
+              "image": "$media:cover-2",
+              "bodyText": "<p>Spring is when we see the most running injuries. Most of them are avoidable.</p><h2>Increase slowly</h2><p>Add no more than 10% distance per week.</p><h2>Strength matters</h2><p>Two short strength sessions a week protect your knees and ankles.</p><h2>Listen to your body</h2><p>Pain that changes how you run is a signal to rest and get it checked.</p>",
+              "metaDescription": "Build up gradually and stay injury-free with these simple rules."
+            }
+          },
+          {
+            "ref": "new-evening-hours",
+            "name": "Now open until 20:00 on weekdays",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-35",
+              "author": "Lisa Bakker",
+              "excerpt": "Good news: we've extended our opening hours so it's easier to fit treatment around work.",
+              "image": "$media:cover-3",
+              "bodyText": "<p>From this month we're open until 20:00 Monday to Friday. Evening appointments can be booked online or by phone.</p>",
+              "metaDescription": "Good news: we've extended our opening hours so it's easier to fit treatment around work."
+            }
+          }
+        ]
+      },
+      {
+        "ref": "contact",
+        "name": "Contact & booking",
+        "values": {
+          "navigationTitle": "Contact",
+          "metaDescription": "Book an appointment or get in touch with {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "contactForm",
+            "heading": "Book an appointment",
+            "description": "Tell us a little about your complaint and when you're available. We'll call you back within one working day to confirm.",
+            "showPhone": true,
+            "showCompany": false,
+            "showSubject": false,
+            "consentText": "I agree that my details are used to answer my enquiry.",
+            "privacyLink": {
+              "label": "Privacy policy",
+              "page": "privacy"
+            },
+            "submitLabel": "Request appointment",
+            "successMessage": "Thank you! We'll call you within one working day to confirm your appointment.",
+            "settings": {
+              "variant": "split",
+              "anchorId": "contact-form"
+            },
+            "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
+          },
+          {
+            "type": "twoColumns",
+            "settings": {
+              "ratio": "50-50",
+              "verticalAlign": "center",
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              }
+            },
+            "areas": {
+              "left": [
+                {
+                  "type": "text",
+                  "heading": "Opening hours",
+                  "body": "<p>Monday – Friday: 08:00 – 20:00<br>Saturday: 09:00 – 13:00<br>Sunday: closed</p><p><strong>Harbour Street 12, Rotterdam</strong><br>Free parking at the door · Step-free access</p>",
+                  "buttons": [
+                    {
+                      "label": "Call +31 10 123 4567",
+                      "style": "outline",
+                      "url": "tel:+31101234567"
+                    }
+                  ]
+                }
+              ],
+              "right": [
+                {
+                  "type": "image",
+                  "image": "$media:map",
+                  "altText": "Map showing the practice location",
+                  "aspectRatio": "4-3",
+                  "rounded": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "use": "privacy"
+      },
+      {
+        "use": "terms"
+      },
+      {
+        "use": "not-found"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "ref": "landing-header",
+      "type": "header",
+      "name": "Landing page header",
+      "values": {
+        "headerVariant": "landing",
+        "stickyHeader": true,
+        "headerButtons": [
+          {
+            "label": "Book now",
+            "style": "primary",
+            "page": "contact"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "minimal-footer",
+      "type": "footer",
+      "name": "Minimal footer",
+      "values": {
+        "footerVariant": "minimal",
+        "showContact": false,
+        "showSocialLinks": false,
+        "legalLinks": [
+          {
+            "label": "Privacy policy",
+            "page": "privacy"
+          },
+          {
+            "label": "Terms of use",
+            "page": "terms"
+          }
+        ]
+      }
+    }
+  ]
+}

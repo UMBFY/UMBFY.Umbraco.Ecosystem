@@ -53,4 +53,9 @@ public sealed record TextSectionRenderModel(
     ResolvedAppearance Appearance,
     ThemeStylesheetReference? Stylesheet,
     string ThemeScopeAttribute,
-    string CssClasses);
+    string CssClasses,
+    string? InlineStyle = null,
+    string? AnchorId = null,
+    int HeadingLevel = 2,
+    UmbfyTextStyle? HeadingStyle = null,
+    UmbfyTextStyle? LeadStyle = null);

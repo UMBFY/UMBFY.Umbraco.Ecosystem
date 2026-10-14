@@ -30,8 +30,91 @@ public sealed class StarterKitOptions
     public string? AssetPublicBaseUrl { get; set; }
 
     /// <summary>
-    /// When true, provision SK-05 Element Types / Block Grid demo schema at runtime start.
-    /// Default false — validation hosts enable explicitly.
+    /// When true (default), the Starter Kit schema — data types, components, layout blocks and the
+    /// Home / Page document types — is provisioned when Umbraco starts. Provisioning is idempotent,
+    /// non-destructive and runs only on the scheduling (or single) server.
     /// </summary>
-    public bool AutoInstallComponentSchema { get; set; }
+    public bool AutoInstallComponentSchema { get; set; } = true;
+
+    /// <summary>
+    /// When true, the disposable SK-05/06/07 demo document types are also installed (validation hosts).
+    /// Default false so production sites only get the real Home / Page document types.
+    /// </summary>
+    public bool InstallDemoDocumentTypes { get; set; }
+
+    /// <summary>Contact form delivery and abuse protection.</summary>
+    public StarterKitFormOptions Forms { get; set; } = new();
+
+    /// <summary>When true (default), /sitemap.xml, /robots.txt and the per-site 404 page are enabled.</summary>
+    public bool EnableSiteEssentials { get; set; } = true;
+
+    /// <summary>Output caching of UMBFY pages (<c>UMBFY:StarterKit:OutputCache</c>).</summary>
+    public StarterKitOutputCacheOptions OutputCache { get; set; } = new();
+
+    /// <summary>Domain behaviour for every website (<c>UMBFY:StarterKit:Hosting</c>).</summary>
+    public StarterKitHostingOptions Hosting { get; set; } = new();
+
+    /// <summary>Newsletter and CRM connections (<c>UMBFY:StarterKit:Marketing</c>).</summary>
+    public SiteBuilder.Marketing.StarterKitMarketingOptions Marketing { get; set; } = new();
+}
+
+/// <summary>Domain behaviour shared by every website in the installation.</summary>
+public sealed class StarterKitHostingOptions
+{
+    /// <summary>Hosts treated as test/staging unless <see cref="IncludeDefaultNonProductionHosts"/> is false.</summary>
+    public static IReadOnlyList<string> DefaultNonProductionHosts { get; } = ["localhost", "127.0.0.1", "*.azurewebsites.net", "*.umbraco.io"];
+
+    /// <summary>
+    /// Extra test and staging hosts for the whole installation ("*.example.com" matches sub-domains). On
+    /// these hosts pages are hidden from search engines, never redirected to the primary domain and never
+    /// tracked. Sites can add their own under Site Settings › Domains.
+    /// </summary>
+    public IList<string> NonProductionHosts { get; set; } = [];
+
+    /// <summary>Also treat <see cref="DefaultNonProductionHosts"/> as test/staging hosts (default true).</summary>
+    public bool IncludeDefaultNonProductionHosts { get; set; } = true;
+
+    /// <summary>The effective list of installation-wide test/staging host patterns.</summary>
+    public IEnumerable<string> EffectiveNonProductionHosts =>
+        IncludeDefaultNonProductionHosts ? DefaultNonProductionHosts.Concat(NonProductionHosts) : NonProductionHosts;
+}
+
+/// <summary>Output caching of pages rendered by the UMBFY page controllers.</summary>
+public sealed class StarterKitOutputCacheOptions
+{
+    /// <summary>Cache anonymous page views in memory. Evicted automatically on publish, on every server.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Maximum age of a cached page; publishing evicts sooner.</summary>
+    public int DurationSeconds { get; set; } = 600;
+
+    /// <summary>
+    /// Adds <c>UseOutputCache()</c> to the Umbraco pipeline. Set to false when the site already
+    /// calls <c>app.UseOutputCache()</c> itself.
+    /// </summary>
+    public bool UseMiddleware { get; set; } = true;
+
+    /// <summary>Requests carrying a cookie that starts with one of these names are never cached (e.g. a cart cookie).</summary>
+    public IList<string> BypassCookies { get; set; } = [];
+}
+
+/// <summary>Contact form configuration (<c>UMBFY:StarterKit:Forms</c>).</summary>
+public sealed class StarterKitFormOptions
+{
+    /// <summary>Fallback recipient when neither the form nor the Home page sets one.</summary>
+    public string? DefaultRecipient { get; set; }
+
+    /// <summary>Sender address. Defaults to Umbraco's <c>Global:Smtp:From</c>.</summary>
+    public string? FromAddress { get; set; }
+
+    /// <summary>Store submissions in the database (shown in the backoffice). Default true.</summary>
+    public bool StoreSubmissions { get; set; } = true;
+
+    /// <summary>Submissions faster than this are treated as bots.</summary>
+    public int MinimumFillSeconds { get; set; } = 3;
+
+    /// <summary>Maximum submissions per visitor (IP) within <see cref="RateLimitWindowMinutes"/>.</summary>
+    public int MaxSubmissionsPerWindow { get; set; } = 5;
+
+    public int RateLimitWindowMinutes { get; set; } = 10;
 }

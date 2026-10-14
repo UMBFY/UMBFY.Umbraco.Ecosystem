@@ -1,4 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.PropertyEditors;
@@ -23,7 +26,9 @@ public interface IStarterKitDataTypeInstaller
         Guid folderKey,
         List<string> created,
         List<string> skipped,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? blockLabel = null,
+        int maxBlocks = 50);
 
     Task<IDataType> EnsureBlockGridAsync(
         IReadOnlyList<(Guid ContentKey, Guid? SettingsKey)> blocks,
@@ -40,12 +45,12 @@ public sealed class StarterKitDataTypeSet
     public required IDataType Description { get; init; }
     public required IDataType RichText { get; init; }
     public required IDataType HeadingLevel { get; init; }
+    public required IDataType Heading { get; init; }
     public required IDataType ComponentVariant { get; init; }
     public required IDataType HeroVariant { get; init; }
     public required IDataType ButtonSize { get; init; }
     public required IDataType ButtonShape { get; init; }
     public required IDataType IconPosition { get; init; }
-    public required IDataType Alignment { get; init; }
     public required IDataType ContainerWidth { get; init; }
     public required IDataType SingleImage { get; init; }
     public required IDataType MultipleImages { get; init; }
@@ -62,13 +67,12 @@ public sealed class StarterKitDataTypeSet
     public required IDataType ButtonStyle { get; init; }
     public required IDataType Spacing { get; init; }
     public required IDataType Layout { get; init; }
-    public required IDataType SectionAppearance { get; init; }
     public required IDataType Responsive { get; init; }
     public required IDataType Tracking { get; init; }
     public required IDataType ThemeSelector { get; init; }
 }
 
-public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
+public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
 {
     private readonly IDataTypeService _dataTypes;
     private readonly IStarterKitSchemaFolderInstaller _folders;
@@ -192,15 +196,6 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
-        IDataType alignment = await EnsureDropdownAsync(
-                StarterKitDataTypeCatalog.AlignmentKey,
-                StarterKitDataTypeCatalog.AlignmentName,
-                SchemaFolderCatalog.DtLayoutResponsiveKey,
-                StarterKitDataTypeCatalog.AlignmentItems,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
 
         IDataType containerWidth = await EnsureDropdownAsync(
                 StarterKitDataTypeCatalog.ContainerWidthKey,
@@ -305,7 +300,7 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
                 StarterKitDataTypeCatalog.RelatedContentPickerKey,
                 StarterKitDataTypeCatalog.RelatedContentPickerName,
                 Constants.PropertyEditors.Aliases.ContentPicker,
-                StarterKitDataTypeCatalog.ContentPickerUiAlias,
+                StarterKitDataTypeCatalog.DocumentPickerUiAlias,
                 SchemaFolderCatalog.DtContentKey,
                 configuration: null,
                 ValueStorageType.Nvarchar,
@@ -327,6 +322,19 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
                 StarterKitDataTypeCatalog.TypographyPickerKey,
                 StarterKitDataTypeCatalog.TypographyPickerName,
                 SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType heading = await EnsureConfiguredEditorAsync(
+                StarterKitDataTypeCatalog.HeadingEditorKey,
+                StarterKitDataTypeCatalog.HeadingEditorName,
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.HeadingEditor,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object> { ["elements"] = "h1,h2,h3,h4,h5,h6,p", ["defaultElement"] = "h2" },
                 created,
                 skipped,
                 cancellationToken)
@@ -368,14 +376,6 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
-        IDataType sectionAppearance = await EnsureUmbFyJsonAsync(
-                StarterKitDataTypeCatalog.SectionAppearanceKey,
-                StarterKitDataTypeCatalog.SectionAppearanceName,
-                SchemaFolderCatalog.DtLayoutResponsiveKey,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
 
         IDataType responsive = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.ResponsiveSettingsKey,
@@ -413,12 +413,12 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
             Description = description,
             RichText = richText,
             HeadingLevel = headingLevel,
+            Heading = heading,
             ComponentVariant = componentVariant,
             HeroVariant = heroVariant,
             ButtonSize = buttonSize,
             ButtonShape = buttonShape,
             IconPosition = iconPosition,
-            Alignment = alignment,
             ContainerWidth = containerWidth,
             SingleImage = singleImage,
             MultipleImages = multipleImages,
@@ -435,7 +435,6 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
             ButtonStyle = buttonStyle,
             Spacing = spacing,
             Layout = layout,
-            SectionAppearance = sectionAppearance,
             Responsive = responsive,
             Tracking = tracking,
             ThemeSelector = themeSelector,
@@ -449,7 +448,9 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
         Guid folderKey,
         List<string> created,
         List<string> skipped,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? blockLabel = null,
+        int maxBlocks = 50)
     {
         cancellationToken.ThrowIfCancellationRequested();
         IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
@@ -467,6 +468,11 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
                 }
             }
 
+            if (blockLabel is not null && !HasBlockLabel(existing, blockLabel))
+            {
+                return await WithBlockLabelAsync(existing, blockLabel, created, cancellationToken).ConfigureAwait(false);
+            }
+
             skipped.Add("datatype:" + name);
             return existing;
         }
@@ -480,10 +486,10 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
                     ContentElementTypeKey = contentElementTypeKey,
                 },
             ],
-            ValidationLimit = new BlockListConfiguration.NumberRange { Min = 0, Max = 50 },
+            ValidationLimit = new BlockListConfiguration.NumberRange { Min = 0, Max = maxBlocks },
         };
 
-        return await CreateDataTypeAsync(
+        IDataType dataType = await CreateDataTypeAsync(
                 key,
                 name,
                 Constants.PropertyEditors.Aliases.BlockList,
@@ -494,6 +500,32 @@ public sealed class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
                 created,
                 cancellationToken)
             .ConfigureAwait(false);
+        return blockLabel is null
+            ? dataType
+            : await WithBlockLabelAsync(dataType, blockLabel, created, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The block label (what each entry shows in the list) is not part of Umbraco 17's typed
+    // BlockListConfiguration, so it is written into the stored JSON configuration.
+    private static JsonArray BlockNodes(IDataType dataType) =>
+        dataType.ConfigurationData.TryGetValue("blocks", out object? blocks) && blocks is not null &&
+        JsonSerializer.SerializeToNode(blocks) is JsonArray array
+            ? array
+            : [];
+
+    private static bool HasBlockLabel(IDataType dataType, string label) =>
+        BlockNodes(dataType).OfType<JsonObject>().All(b => (string?)b["label"] == label);
+
+    private async Task<IDataType> WithBlockLabelAsync(IDataType dataType, string label, List<string> created, CancellationToken cancellationToken)
+    {
+        JsonArray blocks = BlockNodes(dataType);
+        foreach (JsonObject block in blocks.OfType<JsonObject>())
+        {
+            block["label"] = label;
+        }
+
+        Dictionary<string, object> configuration = new(dataType.ConfigurationData) { ["blocks"] = blocks };
+        return await ReplaceConfigurationAsync(dataType, configuration, created, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IDataType> EnsureBlockGridAsync(

@@ -5,6 +5,8 @@ using UMBFY.Umbraco.StarterKit.Components.Tracking;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
+
 namespace UMBFY.Umbraco.StarterKit.Components.Buttons;
 
 /// <summary>
@@ -67,6 +69,7 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
         ButtonStylePreset.VariantOutline,
         ButtonStylePreset.VariantGhost,
         ButtonStylePreset.VariantText,
+        "destructive",
     };
 
     private static readonly HashSet<string> AllowedShapes = new(StringComparer.OrdinalIgnoreCase)
@@ -115,9 +118,20 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
             string variant = string.IsNullOrWhiteSpace(style.Variant)
                 ? ButtonStylePreset.VariantPrimary
                 : style.Variant!;
-            if (!AllowedVariants.Contains(variant))
+            // SK-08.12: a theme's own style renders on top of primary, so a theme without it still shows a button.
+            string variantClass;
+            if (AllowedVariants.Contains(variant))
+            {
+                variantClass = "umbfy-btn--" + variant.ToLowerInvariant();
+            }
+            else if (ColorSchemes.IsValidId(variant.ToLowerInvariant()))
+            {
+                variantClass = "umbfy-btn--primary umbfy-btn--" + variant.ToLowerInvariant();
+            }
+            else
             {
                 variant = ButtonStylePreset.VariantPrimary;
+                variantClass = "umbfy-btn--primary";
             }
 
             string size = string.IsNullOrWhiteSpace(input.Size)
@@ -148,7 +162,8 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
                 Icon: string.IsNullOrWhiteSpace(input.Icon) ? null : SanitizeToken(input.Icon!),
                 IconPosition: iconPosition,
                 Tracking: tracking,
-                CssModifier: "umbfy-btn--" + variant.ToLowerInvariant() + " umbfy-btn--shape-" + shape.ToLowerInvariant()));
+                CssModifier: variantClass + " umbfy-btn--shape-" + shape.ToLowerInvariant() +
+                             (style.FullWidthMobile == true ? " umbfy-btn--full-mobile" : string.Empty)));
         }
 
         return new UmbfyButtonGroup(buttons);

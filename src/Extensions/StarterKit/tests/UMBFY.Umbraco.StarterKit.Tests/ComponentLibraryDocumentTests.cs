@@ -1,0 +1,71 @@
+using UMBFY.Umbraco.StarterKit.AssetPipeline;
+using UMBFY.Umbraco.StarterKit.AssetPipeline.Compilation;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Demo;
+using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using Xunit;
+
+namespace UMBFY.Umbraco.StarterKit.Tests;
+
+public sealed class ComponentLibraryDocumentTests
+{
+    [Fact]
+    public async Task RenderHtml_IncludesEveryCatalogVariant()
+    {
+        ComponentLibraryDocument library = CreateLibrary();
+        string html = await library.RenderHtmlAsync();
+        Assert.Contains("UMBFY Component Library", html, StringComparison.Ordinal);
+
+        IReadOnlyList<(string ComponentId, string VariantId)> expected = library.ExpectedVariants();
+        Assert.True(expected.Count >= 80, $"Expected a full variant matrix, found {expected.Count}");
+
+        foreach ((string componentId, string variantId) in expected)
+        {
+            string key = componentId.StartsWith("umbfy.component.", StringComparison.Ordinal)
+                ? componentId["umbfy.component.".Length..]
+                : componentId;
+            // Each variant has a stable article anchor regardless of markup data-attribute naming.
+            Assert.Contains($"id=\"lib-{key}-{variantId}\"", html, StringComparison.Ordinal);
+            Assert.Contains($"data-umbfy-variant=\"{variantId}\"", html, StringComparison.Ordinal);
+        }
+    }
+
+    private static ComponentLibraryDocument CreateLibrary()
+    {
+        DesignTokenValidator tokenValidator = new();
+        ThemeConfigurationValidator validator = new(tokenValidator);
+        ThemeRegistry registry = new(validator);
+        registry.Register(NeutralTestTheme.Create());
+        ThemeInheritanceResolver inheritance = new(registry, validator);
+        EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
+
+        UmbfyLinkResolver links = new();
+        FoundationMarkupRenderer foundationMarkup = new();
+        return new ComponentLibraryDocument(
+            new MarketingMarkupRenderer(foundationMarkup, links),
+            foundationMarkup,
+            FoundationComponentsTests.CreateFoundationRenderer(),
+            new ComponentVariantResolver(),
+            new StubAssets(),
+            inheritance,
+            new ThemeCssCompiler(new CssVariableGenerator(), new CssOptimizer(), new AssetPipelineDiagnostics()),
+            new ButtonGroupResolver(links, new PropertyEditorValueValidator()));
+    }
+
+    private sealed class StubAssets : IThemeAssetResolver
+    {
+        public Task<ThemeStylesheetReference?> ResolvePublishedAsync(string siteScopeId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ThemeStylesheetReference?>(new ThemeStylesheetReference(
+                siteScopeId, StarterKitConstants.DefaultThemeId, Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"),
+                "themes/n.css", "/assets/umbfy/themes/n.css", "hash", "text/css", null, false));
+
+        public Task<ThemeStylesheetReference?> ResolveForThemeAsync(string themeId, Guid revisionId, CancellationToken cancellationToken = default) =>
+            ResolvePublishedAsync("site:default", cancellationToken);
+    }
+}

@@ -106,6 +106,48 @@ public sealed record TabsContent(
     int DefaultActiveIndex = 0,
     int HeadingLevel = 2);
 
+public sealed record TeamContent(
+    string Heading,
+    IReadOnlyList<TeamMember> Members,
+    string? Eyebrow = null,
+    string? Description = null,
+    int HeadingLevel = 2,
+    int Columns = 3);
+
+public sealed record ProcessContent(
+    string Heading,
+    IReadOnlyList<StepItem> Steps,
+    string? Eyebrow = null,
+    string? Description = null,
+    int HeadingLevel = 2);
+
+public sealed record CountdownContent(
+    string Heading,
+    DateTimeOffset TargetUtc,
+    string? Eyebrow = null,
+    string? Description = null,
+    string? ExpiredMessage = null,
+    string DaysLabel = "Days",
+    string HoursLabel = "Hours",
+    string MinutesLabel = "Minutes",
+    string SecondsLabel = "Seconds",
+    int HeadingLevel = 2);
+
+public sealed record ScheduleContent(
+    string Heading,
+    IReadOnlyList<ScheduleSession> Sessions,
+    string? Eyebrow = null,
+    string? Description = null,
+    int HeadingLevel = 2);
+
+public sealed record CaseStudyContent(
+    string Heading,
+    IReadOnlyList<CaseStudyItem> Items,
+    string? Eyebrow = null,
+    string? Description = null,
+    int HeadingLevel = 2,
+    int Columns = 3);
+
 public sealed record MarketingAppearanceSettings(
     string VariantId,
     ComponentAppearanceSettings Appearance,
@@ -120,4 +162,9 @@ public sealed record MarketingRenderModel<TContent>(
     string ThemeScopeAttribute,
     string CssClasses,
     string? StylesheetUrl = null,
-    bool Rtl = false);
+    bool Rtl = false,
+    string? InlineStyle = null,
+    string? AnchorId = null,
+    string? InstanceId = null,
+    UmbfyTextStyle? HeadingStyle = null,
+    UmbfyTextStyle? LeadStyle = null);

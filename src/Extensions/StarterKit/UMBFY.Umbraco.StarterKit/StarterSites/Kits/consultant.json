@@ -1,0 +1,1235 @@
+{
+  "id": "consultant",
+  "name": "Consultant & Professional Services",
+  "tagline": "For consultants, advisors, accountants and law firms.",
+  "description": "A credible, calm website for professional services: practice areas, partners, case studies, insights and a confidential enquiry form.",
+  "category": "Professional services",
+  "defaultTheme": "umbfy.theme.advisor",
+  "siteName": "Meridian Advisory",
+  "preview": "preview-advisor.svg",
+  "features": [
+    "Practice areas",
+    "Partners",
+    "Case studies",
+    "Insights",
+    "Confidential enquiry form"
+  ],
+  "media": [
+    {
+      "ref": "logo",
+      "template": "logo.svg",
+      "name": "Logo"
+    },
+    {
+      "ref": "logo-inverse",
+      "template": "logo-inverse.svg",
+      "name": "Logo (dark backgrounds)"
+    },
+    {
+      "ref": "hero",
+      "template": "hero-advisor.svg",
+      "name": "Growth chart"
+    },
+    {
+      "ref": "workspace",
+      "template": "workspace.svg",
+      "name": "Office"
+    },
+    {
+      "ref": "team",
+      "template": "team.svg",
+      "name": "Partners"
+    },
+    {
+      "ref": "cover-1",
+      "template": "cover-steps.svg",
+      "name": "Insight cover — steps"
+    },
+    {
+      "ref": "cover-2",
+      "template": "cover-lines.svg",
+      "name": "Insight cover — lines"
+    },
+    {
+      "ref": "cover-3",
+      "template": "cover-grid.svg",
+      "name": "Insight cover — grid"
+    },
+    {
+      "ref": "client-1",
+      "template": "wordmark-alt.svg",
+      "name": "Client logo — Meridian Bank",
+      "vars": {
+        "label": "Meridian"
+      }
+    },
+    {
+      "ref": "client-2",
+      "template": "wordmark.svg",
+      "name": "Client logo — Northgate",
+      "vars": {
+        "label": "Northgate"
+      }
+    },
+    {
+      "ref": "client-3",
+      "template": "wordmark-alt.svg",
+      "name": "Client logo — Halcyon",
+      "vars": {
+        "label": "Halcyon"
+      }
+    },
+    {
+      "ref": "client-4",
+      "template": "wordmark.svg",
+      "name": "Client logo — Vantage",
+      "vars": {
+        "label": "Vantage"
+      }
+    },
+    {
+      "ref": "avatar-1",
+      "template": "avatar-3.svg",
+      "name": "Avatar — Charlotte Reid",
+      "vars": {
+        "initials": "CR"
+      }
+    },
+    {
+      "ref": "avatar-2",
+      "template": "avatar-1.svg",
+      "name": "Avatar — David Kim",
+      "vars": {
+        "initials": "DK"
+      }
+    },
+    {
+      "ref": "avatar-3",
+      "template": "avatar-2.svg",
+      "name": "Avatar — Sofia Rossi",
+      "vars": {
+        "initials": "SR"
+      }
+    }
+  ],
+  "home": {
+    "ref": "home",
+    "name": "Home",
+    "values": {
+      "logo": "$media:logo",
+      "logoInverse": "$media:logo-inverse",
+      "showBreadcrumbs": true,
+      "stickyHeader": false,
+      "notFoundPage": "$page:not-found",
+      "contactEmail": "partners@example.com",
+      "metaDescription": "{{siteName}} is an independent advisory firm helping leadership teams make confident decisions.",
+      "socialImage": "$media:hero",
+      "headerButtons": [
+        {
+          "label": "Arrange a consultation",
+          "style": "primary",
+          "page": "contact"
+        }
+      ],
+      "footerColumns": [
+        {
+          "title": "Firm",
+          "links": [
+            {
+              "label": "About",
+              "page": "about"
+            },
+            {
+              "label": "Case studies",
+              "page": "cases"
+            },
+            {
+              "label": "Insights",
+              "page": "insights"
+            }
+          ]
+        },
+        {
+          "title": "Services",
+          "links": [
+            {
+              "label": "Strategy & growth",
+              "page": "strategy"
+            },
+            {
+              "label": "Finance & risk",
+              "page": "finance"
+            },
+            {
+              "label": "Transformation",
+              "page": "transformation"
+            }
+          ]
+        }
+      ],
+      "socialLinks": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/"
+        }
+      ],
+      "copyright": "© {year} {{siteName}}. Registered in England & Wales.",
+      "footerVariant": "corporate",
+      "cookiePolicyLink": {
+        "label": "Cookie policy",
+        "page": "privacy"
+      },
+      "legalLinks": [
+        {
+          "label": "Privacy policy",
+          "page": "privacy"
+        },
+        {
+          "label": "Terms of use",
+          "page": "terms"
+        }
+      ]
+    },
+    "blocks": [
+      {
+        "type": "hero",
+        "heading": "Clarity for the decisions that matter",
+        "eyebrow": "Independent advisory",
+        "description": "{{siteName}} is an independent advisory firm. We help leadership teams set direction, strengthen performance and lead change with confidence.",
+        "buttons": [
+          {
+            "label": "Arrange a consultation",
+            "style": "primary",
+            "page": "contact",
+            "size": "large"
+          },
+          {
+            "label": "Our services",
+            "style": "outline",
+            "page": "services",
+            "size": "large"
+          }
+        ],
+        "media": "$media:hero",
+        "mediaAlt": "Rising growth chart",
+        "settings": {
+          "variant": "split-left"
+        }
+      },
+      {
+        "type": "logos",
+        "heading": "Advising leadership teams at",
+        "items": [
+          {
+            "brandName": "Meridian",
+            "logo": "$media:client-1",
+            "altText": "Meridian"
+          },
+          {
+            "brandName": "Northgate",
+            "logo": "$media:client-2",
+            "altText": "Northgate"
+          },
+          {
+            "brandName": "Halcyon",
+            "logo": "$media:client-3",
+            "altText": "Halcyon"
+          },
+          {
+            "brandName": "Vantage",
+            "logo": "$media:client-4",
+            "altText": "Vantage"
+          }
+        ],
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "spacing": {
+            "preset": "compact"
+          },
+          "variant": "inline-row"
+        }
+      },
+      {
+        "type": "features",
+        "heading": "How we help",
+        "columns": 3,
+        "items": [
+          {
+            "title": "Strategy & growth",
+            "description": "Clear choices on where to play and how to win.",
+            "iconKey": "target"
+          },
+          {
+            "title": "Finance & risk",
+            "description": "Stronger margins, better forecasts, fewer surprises.",
+            "iconKey": "bar-chart"
+          },
+          {
+            "title": "Transformation",
+            "description": "Change programmes that deliver — and stick.",
+            "iconKey": "layers"
+          },
+          {
+            "title": "Due diligence",
+            "description": "Fast, independent assessment before you commit.",
+            "iconKey": "search"
+          },
+          {
+            "title": "Interim leadership",
+            "description": "Experienced executives when you need them most.",
+            "iconKey": "users"
+          },
+          {
+            "title": "Board advisory",
+            "description": "An outside perspective for critical decisions.",
+            "iconKey": "award"
+          }
+        ],
+        "eyebrow": "Services",
+        "buttons": [
+          {
+            "label": "Explore services",
+            "style": "outline",
+            "page": "services"
+          }
+        ],
+        "settings": {
+          "variant": "minimal"
+        }
+      },
+      {
+        "type": "textImage",
+        "heading": "Senior attention on every engagement",
+        "body": "<p>Every project is led by a partner with at least twenty years of operating and advisory experience. We keep teams small, so you work with the people you met at the start.</p><ul><li>Independent — no software or products to sell</li><li>Outcome-based fees available</li><li>Confidential by default</li></ul>",
+        "media": "$media:team",
+        "mediaAlt": "{{siteName}} partners",
+        "eyebrow": "Our approach",
+        "buttons": [
+          {
+            "label": "About the firm",
+            "style": "secondary",
+            "page": "about"
+          }
+        ],
+        "settings": {
+          "variant": "image-right"
+        }
+      },
+      {
+        "type": "stats",
+        "heading": "Track record",
+        "items": [
+          {
+            "value": 25,
+            "label": "Years advising boards",
+            "suffix": "+"
+          },
+          {
+            "value": 180,
+            "label": "Engagements delivered",
+            "suffix": "+"
+          },
+          {
+            "value": 92,
+            "label": "Clients who return",
+            "suffix": "%"
+          },
+          {
+            "value": 14,
+            "label": "Sectors"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.inverse"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          },
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "wide"
+          },
+          "variant": "grid"
+        }
+      },
+      {
+        "type": "testimonials",
+        "heading": "What clients say",
+        "items": [
+          {
+            "quote": "Their analysis changed how our board thinks about growth. Rigorous, candid and practical.",
+            "authorName": "Charlotte Reid",
+            "role": "Chief Executive",
+            "organization": "Northgate",
+            "rating": 5,
+            "avatar": "$media:avatar-1"
+          },
+          {
+            "quote": "They stayed until the change was delivered — not just until the report was finished.",
+            "authorName": "David Kim",
+            "role": "Chief Financial Officer",
+            "organization": "Halcyon",
+            "rating": 5,
+            "avatar": "$media:avatar-2"
+          },
+          {
+            "quote": "Calm, clear advice at exactly the moment we needed it.",
+            "authorName": "Sofia Rossi",
+            "role": "Chair",
+            "organization": "Vantage",
+            "rating": 5,
+            "avatar": "$media:avatar-3"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
+          },
+          "variant": "highlighted"
+        }
+      },
+      {
+        "type": "listing",
+        "heading": "Latest insights",
+        "content": "$page:insights",
+        "maxItems": 3
+      },
+      {
+        "type": "cta",
+        "heading": "Start with a confidential conversation",
+        "description": "Tell us what's on your mind. We'll be candid about whether — and how — we can help.",
+        "buttons": [
+          {
+            "label": "Arrange a consultation",
+            "style": "secondary",
+            "page": "contact",
+            "size": "large"
+          }
+        ],
+        "settings": {
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.primary"
+          },
+          "textToken": {
+            "tokenId": "color.text.inverse"
+          }
+        }
+      }
+    ],
+    "children": [
+      {
+        "ref": "about",
+        "name": "About",
+        "values": {
+          "metaDescription": "About {{siteName}}: independent, senior and pragmatic."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Independent by design",
+            "eyebrow": "About the firm",
+            "description": "We founded {{siteName}} to give leadership teams senior, unbiased advice — without the overhead of a large consultancy.",
+            "media": "$media:workspace",
+            "mediaAlt": "Our office",
+            "settings": {
+              "variant": "split-right"
+            }
+          },
+          {
+            "type": "threeColumns",
+            "areas": {
+              "first": [
+                {
+                  "type": "text",
+                  "heading": "Independent",
+                  "body": "<p>No products, no software partnerships — our only interest is your outcome.</p>"
+                }
+              ],
+              "second": [
+                {
+                  "type": "text",
+                  "heading": "Senior",
+                  "body": "<p>Every engagement is led by a partner from first meeting to final result.</p>"
+                }
+              ],
+              "third": [
+                {
+                  "type": "text",
+                  "heading": "Practical",
+                  "body": "<p>Recommendations are tested against your reality, then delivered with you.</p>"
+                }
+              ]
+            }
+          },
+          {
+            "type": "cards",
+            "heading": "Partners",
+            "columns": 3,
+            "items": [
+              {
+                "title": "Charlotte Reid",
+                "description": "Former CEO in financial services; leads strategy engagements.",
+                "eyebrow": "Managing Partner",
+                "image": "$media:avatar-1"
+              },
+              {
+                "title": "David Kim",
+                "description": "Twenty years as CFO and audit partner.",
+                "eyebrow": "Partner, Finance & Risk",
+                "image": "$media:avatar-2"
+              },
+              {
+                "title": "Sofia Rossi",
+                "description": "Led large-scale change in healthcare and logistics.",
+                "eyebrow": "Partner, Transformation",
+                "image": "$media:avatar-3"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "variant": "image-top"
+            }
+          },
+          {
+            "type": "cta",
+            "heading": "Work with us",
+            "buttons": [
+              {
+                "label": "Arrange a consultation",
+                "style": "secondary",
+                "page": "contact"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              },
+              "textToken": {
+                "tokenId": "color.text.inverse"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "ref": "services",
+        "name": "Services",
+        "values": {
+          "metaDescription": "Strategy, finance, transformation and board advisory services."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Services",
+            "eyebrow": "What we do",
+            "description": "Senior advice across the decisions that shape your organisation.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "features",
+            "heading": "Our practice areas",
+            "columns": 3,
+            "items": [
+              {
+                "title": "Strategy & growth",
+                "description": "Clear choices on where to play and how to win.",
+                "iconKey": "target"
+              },
+              {
+                "title": "Finance & risk",
+                "description": "Stronger margins, better forecasts, fewer surprises.",
+                "iconKey": "bar-chart"
+              },
+              {
+                "title": "Transformation",
+                "description": "Change programmes that deliver — and stick.",
+                "iconKey": "layers"
+              },
+              {
+                "title": "Due diligence",
+                "description": "Fast, independent assessment before you commit.",
+                "iconKey": "search"
+              },
+              {
+                "title": "Interim leadership",
+                "description": "Experienced executives when you need them most.",
+                "iconKey": "users"
+              },
+              {
+                "title": "Board advisory",
+                "description": "An outside perspective for critical decisions.",
+                "iconKey": "award"
+              }
+            ],
+            "settings": {
+              "variant": "bordered"
+            }
+          },
+          {
+            "type": "listing",
+            "heading": "Explore in detail",
+            "content": "$page:services",
+            "maxItems": 6
+          },
+          {
+            "type": "faq",
+            "heading": "Working with us",
+            "items": [
+              {
+                "question": "How do engagements start?",
+                "answer": "<p>With a free, confidential conversation. If there's a fit, we propose a short diagnostic with a fixed fee.</p>",
+                "initiallyOpen": true
+              },
+              {
+                "question": "How are fees structured?",
+                "answer": "<p>Fixed fees by phase, with outcome-based options where results can be measured.</p>"
+              },
+              {
+                "question": "Do you sign NDAs?",
+                "answer": "<p>Always — confidentiality is the default for every engagement.</p>"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "alignment": {
+                "textAlignment": "center",
+                "containerWidth": "narrow"
+              }
+            }
+          }
+        ],
+        "children": [
+          {
+            "ref": "strategy",
+            "name": "Strategy & growth",
+            "values": {
+              "metaDescription": "Clear choices on where to play and how to win."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Strategy & growth",
+                "eyebrow": "Services",
+                "description": "Clear choices on where to play and how to win.",
+                "buttons": [
+                  {
+                    "label": "Arrange a consultation",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "variant": "minimal"
+                }
+              },
+              {
+                "type": "twoColumns",
+                "settings": {
+                  "ratio": "67-33",
+                  "verticalAlign": "start"
+                },
+                "areas": {
+                  "left": [
+                    {
+                      "type": "text",
+                      "heading": "Our approach",
+                      "body": "<p>Clear choices on where to play and how to win. We start with a short diagnostic, agree measurable outcomes, and work side by side with your leadership team until they are delivered.</p><p>No generic decks — just practical recommendations you can act on.</p>"
+                    }
+                  ],
+                  "right": [
+                    {
+                      "type": "iconList",
+                      "heading": "Typical outcomes",
+                      "items": [
+                        {
+                          "title": "A focused three-year strategy",
+                          "iconKey": "check"
+                        },
+                        {
+                          "title": "Prioritised growth bets",
+                          "iconKey": "check"
+                        },
+                        {
+                          "title": "Board-ready business case",
+                          "iconKey": "check"
+                        }
+                      ],
+                      "settings": {
+                        "variant": "checklist"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "testimonials",
+                "heading": "Client perspective",
+                "items": [
+                  {
+                    "quote": "Pragmatic, rigorous and genuinely invested in our success.",
+                    "authorName": "Charlotte Reid",
+                    "role": "Chief Executive",
+                    "organization": "Northgate",
+                    "rating": 5,
+                    "avatar": "$media:avatar-1"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  },
+                  "variant": "single"
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Discuss your situation in confidence",
+                "description": "An initial conversation is free and without obligation.",
+                "buttons": [
+                  {
+                    "label": "Arrange a consultation",
+                    "style": "secondary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ref": "finance",
+            "name": "Finance & risk",
+            "values": {
+              "metaDescription": "Stronger margins, reliable forecasts and fewer surprises."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Finance & risk",
+                "eyebrow": "Services",
+                "description": "Stronger margins, reliable forecasts and fewer surprises.",
+                "buttons": [
+                  {
+                    "label": "Arrange a consultation",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "variant": "minimal"
+                }
+              },
+              {
+                "type": "twoColumns",
+                "settings": {
+                  "ratio": "67-33",
+                  "verticalAlign": "start"
+                },
+                "areas": {
+                  "left": [
+                    {
+                      "type": "text",
+                      "heading": "Our approach",
+                      "body": "<p>Stronger margins, reliable forecasts and fewer surprises. We start with a short diagnostic, agree measurable outcomes, and work side by side with your leadership team until they are delivered.</p><p>No generic decks — just practical recommendations you can act on.</p>"
+                    }
+                  ],
+                  "right": [
+                    {
+                      "type": "iconList",
+                      "heading": "Typical outcomes",
+                      "items": [
+                        {
+                          "title": "Margin improvement plan",
+                          "iconKey": "check"
+                        },
+                        {
+                          "title": "Rolling forecast model",
+                          "iconKey": "check"
+                        },
+                        {
+                          "title": "Risk register & controls",
+                          "iconKey": "check"
+                        }
+                      ],
+                      "settings": {
+                        "variant": "checklist"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "testimonials",
+                "heading": "Client perspective",
+                "items": [
+                  {
+                    "quote": "Pragmatic, rigorous and genuinely invested in our success.",
+                    "authorName": "Charlotte Reid",
+                    "role": "Chief Executive",
+                    "organization": "Northgate",
+                    "rating": 5,
+                    "avatar": "$media:avatar-1"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  },
+                  "variant": "single"
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Discuss your situation in confidence",
+                "description": "An initial conversation is free and without obligation.",
+                "buttons": [
+                  {
+                    "label": "Arrange a consultation",
+                    "style": "secondary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ref": "transformation",
+            "name": "Transformation",
+            "values": {
+              "metaDescription": "Change programmes that deliver results and stick."
+            },
+            "blocks": [
+              {
+                "type": "hero",
+                "heading": "Transformation",
+                "eyebrow": "Services",
+                "description": "Change programmes that deliver results and stick.",
+                "buttons": [
+                  {
+                    "label": "Arrange a consultation",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "variant": "minimal"
+                }
+              },
+              {
+                "type": "twoColumns",
+                "settings": {
+                  "ratio": "67-33",
+                  "verticalAlign": "start"
+                },
+                "areas": {
+                  "left": [
+                    {
+                      "type": "text",
+                      "heading": "Our approach",
+                      "body": "<p>Change programmes that deliver results and stick. We start with a short diagnostic, agree measurable outcomes, and work side by side with your leadership team until they are delivered.</p><p>No generic decks — just practical recommendations you can act on.</p>"
+                    }
+                  ],
+                  "right": [
+                    {
+                      "type": "iconList",
+                      "heading": "Typical outcomes",
+                      "items": [
+                        {
+                          "title": "Clear operating model",
+                          "iconKey": "check"
+                        },
+                        {
+                          "title": "Programme governance",
+                          "iconKey": "check"
+                        },
+                        {
+                          "title": "Capability built in-house",
+                          "iconKey": "check"
+                        }
+                      ],
+                      "settings": {
+                        "variant": "checklist"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "testimonials",
+                "heading": "Client perspective",
+                "items": [
+                  {
+                    "quote": "Pragmatic, rigorous and genuinely invested in our success.",
+                    "authorName": "Charlotte Reid",
+                    "role": "Chief Executive",
+                    "organization": "Northgate",
+                    "rating": 5,
+                    "avatar": "$media:avatar-1"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.surface.secondary"
+                  },
+                  "alignment": {
+                    "textAlignment": "center",
+                    "containerWidth": "narrow"
+                  },
+                  "variant": "single"
+                }
+              },
+              {
+                "type": "cta",
+                "heading": "Discuss your situation in confidence",
+                "description": "An initial conversation is free and without obligation.",
+                "buttons": [
+                  {
+                    "label": "Arrange a consultation",
+                    "style": "secondary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "background": {
+                    "kind": "semantic",
+                    "colorTokenId": "color.primary"
+                  },
+                  "textToken": {
+                    "tokenId": "color.text.inverse"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ref": "cases",
+        "name": "Case studies",
+        "values": {
+          "metaDescription": "Selected client engagements by {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Case studies",
+            "eyebrow": "Results",
+            "description": "Selected engagements, shared with our clients' permission.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "cards",
+            "heading": "Selected engagements",
+            "columns": 3,
+            "items": [
+              {
+                "title": "Refocusing a regional bank",
+                "description": "A new three-year strategy that lifted return on equity by four points.",
+                "eyebrow": "Strategy · Financial services",
+                "image": "$media:cover-1",
+                "link": {
+                  "label": "Discuss a similar challenge",
+                  "page": "contact"
+                }
+              },
+              {
+                "title": "Turning around a logistics group",
+                "description": "Margin recovery from 1% to 6% in eighteen months.",
+                "eyebrow": "Transformation · Logistics",
+                "image": "$media:cover-2",
+                "link": {
+                  "label": "Discuss a similar challenge",
+                  "page": "contact"
+                }
+              },
+              {
+                "title": "Due diligence in six weeks",
+                "description": "Independent assessment ahead of a €120m acquisition.",
+                "eyebrow": "Due diligence · Healthcare",
+                "image": "$media:cover-3",
+                "link": {
+                  "label": "Discuss a similar challenge",
+                  "page": "contact"
+                }
+              }
+            ],
+            "settings": {
+              "variant": "standard"
+            }
+          },
+          {
+            "type": "stats",
+            "heading": "Across all engagements",
+            "items": [
+              {
+                "value": 4,
+                "label": "Average ROE improvement",
+                "suffix": " pts"
+              },
+              {
+                "value": 18,
+                "label": "Months to full payback"
+              },
+              {
+                "value": 92,
+                "label": "Clients who return",
+                "suffix": "%"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "variant": "cards"
+            }
+          }
+        ]
+      },
+      {
+        "ref": "insights",
+        "name": "Insights",
+        "values": {
+          "metaDescription": "Perspectives on strategy, finance and leadership."
+        },
+        "blocks": [
+          {
+            "type": "hero",
+            "heading": "Insights",
+            "eyebrow": "Thinking",
+            "description": "Perspectives for leadership teams on strategy, finance and change.",
+            "settings": {
+              "variant": "minimal"
+            }
+          },
+          {
+            "type": "listing",
+            "heading": "Recent insights",
+            "content": "$page:insights",
+            "maxItems": 12
+          },
+          {
+            "type": "newsletter",
+            "heading": "Insights, once a month",
+            "description": "Short, practical thinking on strategy and change, straight to your inbox.",
+            "consentText": "Yes, send me the newsletter. I can unsubscribe at any time.",
+            "buttonLabel": "Subscribe",
+            "settings": {
+              "variant": "card"
+            }
+          }
+        ],
+        "children": [
+          {
+            "ref": "strategy-on-a-page",
+            "name": "Strategy on a page: a practical template",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-9",
+              "author": "Charlotte Reid",
+              "excerpt": "If your strategy doesn't fit on a page, your teams can't act on it. Here's the format we use with boards.",
+              "image": "$media:cover-1",
+              "bodyText": "<p>Long strategy documents rarely change behaviour. A single page forces the choices that matter.</p><h2>The five boxes</h2><ol><li><strong>Ambition</strong> — where you want to be in three years.</li><li><strong>Where we play</strong> — customers, markets, channels.</li><li><strong>How we win</strong> — the advantage you will build.</li><li><strong>Must-win battles</strong> — three to five priorities.</li><li><strong>Measures</strong> — how you'll know it's working.</li></ol>",
+              "metaDescription": "If your strategy doesn't fit on a page, your teams can't act on it. Here's the format we use with boards."
+            }
+          },
+          {
+            "ref": "forecasting-in-uncertain-times",
+            "name": "Forecasting in uncertain times",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-24",
+              "author": "David Kim",
+              "excerpt": "Annual budgets break when conditions change monthly. Rolling forecasts keep decisions grounded.",
+              "image": "$media:cover-2",
+              "bodyText": "<p>A rolling forecast replaces a once-a-year budget with a quarterly look ahead. It sounds like more work; in practice it's less.</p><h2>Start with drivers</h2><p>Forecast the handful of drivers that move results, not every line of the P&amp;L.</p><h2>Separate targets from forecasts</h2><p>Targets express ambition. Forecasts express reality. Mixing them hides risk.</p>",
+              "metaDescription": "Annual budgets break when conditions change monthly. Rolling forecasts keep decisions grounded."
+            }
+          },
+          {
+            "ref": "making-change-stick",
+            "name": "Making change stick",
+            "type": "article",
+            "values": {
+              "publishDate": "$date:-47",
+              "author": "Sofia Rossi",
+              "excerpt": "Most transformations fade within a year. Three habits make the difference.",
+              "image": "$media:cover-3",
+              "bodyText": "<p>Research suggests that most change programmes fail to deliver their intended results. The ones that succeed share three habits.</p><ul><li>Leaders change their own behaviour first.</li><li>Progress is measured in outcomes, not activity.</li><li>New ways of working are built into everyday processes.</li></ul>",
+              "metaDescription": "Most transformations fade within a year. Three habits make the difference."
+            }
+          }
+        ]
+      },
+      {
+        "ref": "contact",
+        "name": "Contact",
+        "values": {
+          "metaDescription": "Arrange a confidential consultation with {{siteName}}."
+        },
+        "blocks": [
+          {
+            "type": "contactForm",
+            "heading": "Arrange a consultation",
+            "description": "Share a little context and a partner will contact you personally within one working day. All enquiries are treated in confidence.",
+            "showPhone": true,
+            "showCompany": true,
+            "showSubject": true,
+            "consentText": "I agree that my details are used to answer my enquiry.",
+            "privacyLink": {
+              "label": "Privacy policy",
+              "page": "privacy"
+            },
+            "submitLabel": "Request a consultation",
+            "successMessage": "Thank you. A partner will be in touch within one working day.",
+            "settings": {
+              "variant": "split",
+              "anchorId": "contact-form"
+            },
+            "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
+          },
+          {
+            "type": "threeColumns",
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              }
+            },
+            "areas": {
+              "first": [
+                {
+                  "type": "iconList",
+                  "heading": "London",
+                  "items": [
+                    {
+                      "title": "1 Finsbury Square",
+                      "iconKey": "map-pin"
+                    }
+                  ]
+                }
+              ],
+              "second": [
+                {
+                  "type": "iconList",
+                  "heading": "Email",
+                  "items": [
+                    {
+                      "title": "partners@example.com",
+                      "iconKey": "mail"
+                    }
+                  ]
+                }
+              ],
+              "third": [
+                {
+                  "type": "iconList",
+                  "heading": "Phone",
+                  "items": [
+                    {
+                      "title": "+44 20 1234 5678",
+                      "iconKey": "phone"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "use": "privacy"
+      },
+      {
+        "use": "terms"
+      },
+      {
+        "use": "not-found"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "ref": "landing-header",
+      "type": "header",
+      "name": "Landing page header",
+      "values": {
+        "headerVariant": "landing",
+        "stickyHeader": true,
+        "headerButtons": [
+          {
+            "label": "Arrange a consultation",
+            "style": "primary",
+            "page": "contact"
+          }
+        ]
+      }
+    },
+    {
+      "ref": "minimal-footer",
+      "type": "footer",
+      "name": "Minimal footer",
+      "values": {
+        "footerVariant": "minimal",
+        "showContact": false,
+        "showSocialLinks": false,
+        "legalLinks": [
+          {
+            "label": "Privacy policy",
+            "page": "privacy"
+          },
+          {
+            "label": "Terms of use",
+            "page": "terms"
+          }
+        ]
+      }
+    }
+  ]
+}

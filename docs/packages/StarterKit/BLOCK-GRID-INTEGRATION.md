@@ -27,9 +27,10 @@ Provisioning is optional (`AutoInstallComponentSchema`) and idempotent via deter
 ## Supported
 
 - Block order, allow-at-root, content/settings separation
-- Future category grouping via catalogue ids
+- Block groups in the picker: Layout, Hero, Content, Features, Social Proof, Conversion, Media
 - Allowed-component restrictions via Block Grid configuration
 
-## Deferred
+## Layout blocks
 
-Full corporate Block Grid compositions and nested area libraries (SK-08).
+Section and Two Columns blocks have areas, so editors build page layouts from blocks (SK-08). See
+[BLOCK-GRID-CONFIGURATION.md](./BLOCK-GRID-CONFIGURATION.md).

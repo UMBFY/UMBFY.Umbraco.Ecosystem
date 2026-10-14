@@ -10,15 +10,18 @@ public static class AssetPathValidation
     public const string ThemesPrefix = "themes/";
     public const string PreviewsPrefix = "previews/";
     public const string ManifestsPrefix = "manifests/";
+    public const string FontsPrefix = "fonts/";
 
     private static readonly Regex SafeRelativePath = new(
-        @"^(themes|previews|manifests|active)/[a-zA-Z0-9._\-/]+$",
+        @"^(themes|previews|manifests|active|fonts)/[a-zA-Z0-9._\-/]+$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".css",
         ".json",
+        ".woff2",
+        ".woff",
     };
 
     public static string NormalizeRelativePath(string path)
@@ -45,6 +48,10 @@ public static class AssetPathValidation
 
     public static string ThemeCssRelativePath(string fileName) =>
         NormalizeRelativePath(ThemesPrefix + fileName);
+
+    /// <summary>Self-hosted web fonts (Theme Designer, font hosting "self").</summary>
+    public static string FontRelativePath(string fileName) =>
+        NormalizeRelativePath(FontsPrefix + fileName);
 
     public static string PreviewCssRelativePath(string previewId, string fileName) =>
         NormalizeRelativePath($"{PreviewsPrefix}{SanitizeSegment(previewId)}/{fileName}");

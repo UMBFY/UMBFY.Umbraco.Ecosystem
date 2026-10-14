@@ -16,7 +16,9 @@ public sealed class StarterKitThemePackageMigrationPlan : PackageMigrationPlan
     protected override void DefinePlan()
     {
         From(string.Empty)
-            .To<CreateStarterKitThemeTables>("starter-kit-theme-engine-v1");
+            .To<CreateStarterKitThemeTables>("starter-kit-theme-engine-v1")
+            .To<SiteBuilder.Forms.CreateStarterKitFormTables>("starter-kit-forms-v1")
+            .To<SiteBuilder.Marketing.CreateStarterKitMarketingTables>("starter-kit-marketing-v1");
     }
 }
 

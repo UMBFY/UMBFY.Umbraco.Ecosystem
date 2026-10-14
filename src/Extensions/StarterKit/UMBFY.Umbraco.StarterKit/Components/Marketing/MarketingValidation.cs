@@ -24,7 +24,7 @@ public static class MarketingValidation
     private static readonly Regex SafeIconKey = new(@"^[a-z0-9][a-z0-9._-]{0,63}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly HashSet<string> IsoCurrencies = new(StringComparer.OrdinalIgnoreCase)
     {
-        "USD", "EUR", "GBP", "SEK", "NOK", "DKK", "CHF", "CAD", "AUD", "JPY", "PLN", "CZK",
+        "USD", "EUR", "GBP", "SEK", "NOK", "DKK", "CHF", "CAD", "AUD", "JPY", "PLN", "CZK", "INR", "NZD", "SGD", "AED", "HKD", "ZAR", "BRL", "MXN",
     };
 
     public static IReadOnlyList<T> CapOrdered<T>(IEnumerable<T> items, int max, out bool truncated)

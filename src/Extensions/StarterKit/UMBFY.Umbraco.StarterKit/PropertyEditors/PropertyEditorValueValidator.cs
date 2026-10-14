@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 namespace UMBFY.Umbraco.StarterKit.PropertyEditors;
 
@@ -22,7 +24,7 @@ public sealed class PropertyEditorValueValidator
 
     private static readonly HashSet<string> Alignments = new(StringComparer.OrdinalIgnoreCase)
     {
-        "start", "center", "end", "stretch", "left", "right",
+        "start", "center", "end", "stretch", "left", "right", "justify",
     };
 
     private static readonly HashSet<string> ButtonVariants = new(StringComparer.OrdinalIgnoreCase)
@@ -32,6 +34,7 @@ public sealed class PropertyEditorValueValidator
         ButtonStylePreset.VariantOutline,
         ButtonStylePreset.VariantGhost,
         ButtonStylePreset.VariantText,
+        "destructive",
     };
 
     private static readonly HashSet<string> EventNamePatternAllowed = new(StringComparer.Ordinal);
@@ -121,9 +124,11 @@ public sealed class PropertyEditorValueValidator
         if (value.Mode == StyleValueMode.Preset)
         {
             if (string.IsNullOrWhiteSpace(value.RoleId) ||
-                (!DesignTokenIds.All.Contains(value.RoleId) && !value.RoleId.StartsWith("type.", StringComparison.Ordinal)))
+                (!DesignTokenIds.All.Contains(value.RoleId)
+                 && !value.RoleId.StartsWith("type.", StringComparison.Ordinal)
+                 && !ThemeEngine.Designer.TextStyleCatalog.IsCustomRole(value.RoleId)))
             {
-                errors.Add("Typography role must reference an approved type.* token.");
+                errors.Add("Typography role must reference an approved type.* token or a theme text style.");
             }
         }
 
@@ -132,7 +137,39 @@ public sealed class PropertyEditorValueValidator
             errors.Add($"Unsupported text alignment '{value.Alignment}'.");
         }
 
+        // SK-08.12: element (semantics) and look are chosen separately; every value comes from a fixed list.
+        if (value.Element is not null && value.Element is not ("h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "p" or "span" or "div"))
+        {
+            errors.Add($"Unsupported text element '{value.Element}'.");
+        }
+
+        Choice(errors, "weight", value.Weight, "regular", "medium", "semibold", "bold");
+        Choice(errors, "line height", value.LineHeight, "tight", "normal", "relaxed");
+        Choice(errors, "letter spacing", value.LetterSpacing, "tight", "normal", "wide");
+        Choice(errors, "font family", value.Family, "heading", "body", "mono");
+        Choice(errors, "text transform", value.TextTransform, "none", "uppercase", "capitalize");
+        if (value.ColorTokenId is not null && !UmbfyTextStyle.ColorTokens.Contains(value.ColorTokenId))
+        {
+            errors.Add($"Unsupported text colour '{value.ColorTokenId}'.");
+        }
+
+        foreach (string? role in new[] { value.Responsive?.Tablet, value.Responsive?.Mobile })
+        {
+            if (role is not null && UmbfyTextStyle.Role(role) is null)
+            {
+                errors.Add($"Unsupported typography role '{role}'.");
+            }
+        }
+
         return Result(errors);
+    }
+
+    private static void Choice(List<string> errors, string label, string? value, params string[] allowed)
+    {
+        if (value is not null && !allowed.Contains(value, StringComparer.Ordinal))
+        {
+            errors.Add($"Unsupported {label} '{value}'.");
+        }
     }
 
     public PropertyEditorValidationResult ValidateLayout(LayoutStyleValue value)
@@ -196,6 +233,26 @@ public sealed class PropertyEditorValueValidator
             errors.Add("Media background requires mediaKey.");
         }
 
+        if (string.Equals(value.Kind, BackgroundStyleValue.KindScheme, StringComparison.OrdinalIgnoreCase) &&
+            !ColorSchemes.IsValidId(value.SchemeId))
+        {
+            errors.Add("Scheme background requires a colour scheme.");
+        }
+
+        if (string.Equals(value.Kind, BackgroundStyleValue.KindGradient, StringComparison.OrdinalIgnoreCase) &&
+            (value.Gradient is null || !ColorSchemes.IsValidId(value.Gradient.From) || !ColorSchemes.IsValidId(value.Gradient.To) ||
+             value.Gradient.Type is not (null or "linear" or "radial") || value.Gradient.Angle is < 0 or > 360))
+        {
+            errors.Add("Gradient background requires two colour schemes, a type (linear or radial) and an angle of 0–360.");
+        }
+
+        if (value.SchemeId is not null && !ColorSchemes.IsValidId(value.SchemeId))
+        {
+            errors.Add($"Unknown colour scheme '{value.SchemeId}'.");
+        }
+
+        Choice(errors, "background position", value.Position, "center", "top", "bottom", "left", "right");
+
         if (value.OverlayOpacity is < 0 or > 1)
         {
             errors.Add("Overlay opacity must be between 0 and 1.");
@@ -218,7 +275,8 @@ public sealed class PropertyEditorValueValidator
             return Result(errors);
         }
 
-        if (value.Variant is not null && !ButtonVariants.Contains(value.Variant))
+        // Built-in styles, or a style id the theme defines (SK-08.12; unknown ids render as primary).
+        if (value.Variant is not null && !ButtonVariants.Contains(value.Variant) && !ColorSchemes.IsValidId(value.Variant))
         {
             errors.Add($"Unsupported button variant '{value.Variant}'.");
         }

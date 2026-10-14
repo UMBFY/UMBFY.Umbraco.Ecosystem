@@ -17,7 +17,11 @@ public static class StarterKitDataTypeCatalog
     public const string TextAreaUiAlias = "Umb.PropertyEditorUi.TextArea";
     public const string IntegerUiAlias = "Umb.PropertyEditorUi.Integer";
     public const string DecimalUiAlias = "Umb.PropertyEditorUi.Decimal";
+    /// <summary>UI for <c>Umbraco.MultiNodeTreePicker</c> (value is a list).</summary>
     public const string ContentPickerUiAlias = "Umb.PropertyEditorUi.ContentPicker";
+
+    /// <summary>UI for <c>Umbraco.ContentPicker</c> (single document).</summary>
+    public const string DocumentPickerUiAlias = "Umb.PropertyEditorUi.DocumentPicker";
     public const string RichTextUiAlias = "Umb.PropertyEditorUi.Tiptap";
 
     public const string HeadingLevelName = "UMBFY - Heading Level";
@@ -33,12 +37,14 @@ public static class StarterKitDataTypeCatalog
 
     public const string SingleImageName = "UMBFY - Single Image";
     public const string MultipleImagesName = "UMBFY - Multiple Images";
+    /// <summary>Reserved name; never provisioned (backgrounds use the Background editor).</summary>
     public const string BackgroundMediaName = "UMBFY - Background Media";
     public const string LogoMediaName = "UMBFY - Logo Media";
 
     public const string SingleLinkName = "UMBFY - Single Link";
     public const string ButtonGroupName = "UMBFY - Button Group";
     public const string NavigationLinkListName = "UMBFY - Navigation Link List";
+    /// <summary>Reserved name; never provisioned (social links use <see cref="SocialLinksName"/>).</summary>
     public const string SocialLinkListName = "UMBFY - Social Link List";
 
     public const string PageSectionsName = "UMBFY Starter Kit Block Grid";
@@ -46,6 +52,7 @@ public static class StarterKitDataTypeCatalog
     public const string ThemeSelectorName = "UMBFY - Theme Selector";
     public const string ColorTokenPickerName = "UMBFY - Color Token Picker";
     public const string TypographyPickerName = "UMBFY - Typography Picker";
+    public const string HeadingEditorName = "UMBFY - Heading Editor";
     public const string BackgroundEditorName = "UMBFY - Background Editor";
     public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
     public const string SpacingPickerName = "UMBFY - Spacing Picker";
@@ -63,6 +70,10 @@ public static class StarterKitDataTypeCatalog
     public const string PricingPlansName = "UMBFY - Pricing Plans";
     public const string GalleryItemsName = "UMBFY - Gallery Items";
     public const string TabItemsName = "UMBFY - Tab Items";
+    public const string TeamMembersName = "UMBFY - Team Members";
+    public const string StepItemsName = "UMBFY - Step Items";
+    public const string ScheduleSessionsName = "UMBFY - Schedule Sessions";
+    public const string CaseStudyItemsName = "UMBFY - Case Study Items";
     public const string SocialLinksName = "UMBFY - Social Links";
     public const string RelatedContentPickerName = "UMBFY - Related Content Picker";
     public const string TrueFalseName = "UMBFY - True/False";
@@ -93,6 +104,7 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid ThemeSelectorKey = Guid.Parse("a1000001-4444-4000-8000-000000000031");
     public static readonly Guid ColorTokenPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000032");
     public static readonly Guid TypographyPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000033");
+    public static readonly Guid HeadingEditorKey = Guid.Parse("a1000001-4444-4000-8000-00000000003b");
     public static readonly Guid BackgroundEditorKey = Guid.Parse("a1000001-4444-4000-8000-000000000034");
     public static readonly Guid ButtonStylePickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000035");
     public static readonly Guid SpacingPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000036");
@@ -110,41 +122,45 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid PricingPlansKey = Guid.Parse("a1000001-4444-4000-8000-000000000047");
     public static readonly Guid GalleryItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000048");
     public static readonly Guid TabItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000049");
+    public static readonly Guid TeamMembersKey = Guid.Parse("a1000001-4444-4000-8000-00000000004f");
+    public static readonly Guid StepItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000050");
+    public static readonly Guid ScheduleSessionsKey = Guid.Parse("a1000001-4444-4000-8000-000000000051");
+    public static readonly Guid CaseStudyItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000052");
     public static readonly Guid SocialLinksKey = Guid.Parse("a1000001-4444-4000-8000-00000000004a");
     public static readonly Guid RelatedContentPickerKey = Guid.Parse("a1000001-4444-4000-8000-00000000004b");
     public static readonly Guid TrueFalseKey = Guid.Parse("a1000001-4444-4000-8000-00000000004c");
     public static readonly Guid IntegerKey = Guid.Parse("a1000001-4444-4000-8000-00000000004d");
     public static readonly Guid DecimalKey = Guid.Parse("a1000001-4444-4000-8000-00000000004e");
 
+    /// <summary>
+    /// Data types every install has. Component Variant and Hero Variant are only install scaffolding (settings are
+    /// re-pointed to per-block Style pickers) and Alignment / Section Appearance are no longer installed: all four
+    /// are removed once unused (<see cref="RetiredSchema.DataTypes"/>).
+    /// </summary>
     public static IReadOnlyList<(string Name, Guid Key)> AllNamedKeys { get; } =
     [
         (HeadingLevelName, HeadingLevelKey),
         (RichTextName, RichTextKey),
         (DescriptionName, DescriptionKey),
-        (ComponentVariantName, ComponentVariantKey),
-        (HeroVariantName, HeroVariantKey),
         (ButtonSizeName, ButtonSizeKey),
         (ButtonShapeName, ButtonShapeKey),
         (IconPositionName, IconPositionKey),
-        (AlignmentName, AlignmentKey),
         (ContainerWidthName, ContainerWidthKey),
         (SingleImageName, SingleImageKey),
         (MultipleImagesName, MultipleImagesKey),
-        (BackgroundMediaName, BackgroundMediaKey),
         (LogoMediaName, LogoMediaKey),
         (SingleLinkName, SingleLinkKey),
         (ButtonGroupName, ComponentSchemaAliases.ButtonGroupDataTypeKey),
         (NavigationLinkListName, NavigationLinkListKey),
-        (SocialLinkListName, SocialLinkListKey),
         (PageSectionsName, ComponentSchemaAliases.DemoBlockGridDataTypeKey),
         (ThemeSelectorName, ThemeSelectorKey),
         (ColorTokenPickerName, ColorTokenPickerKey),
         (TypographyPickerName, TypographyPickerKey),
+        (HeadingEditorName, HeadingEditorKey),
         (BackgroundEditorName, BackgroundEditorKey),
         (ButtonStylePickerName, ButtonStylePickerKey),
         (SpacingPickerName, SpacingPickerKey),
         (LayoutPickerName, LayoutPickerKey),
-        (SectionAppearanceName, SectionAppearanceKey),
         (ResponsiveSettingsName, ResponsiveSettingsKey),
         (TrackingSettingsName, TrackingSettingsKey),
         (FeatureItemsName, FeatureItemsKey),
@@ -156,6 +172,10 @@ public static class StarterKitDataTypeCatalog
         (PricingPlansName, PricingPlansKey),
         (GalleryItemsName, GalleryItemsKey),
         (TabItemsName, TabItemsKey),
+        (TeamMembersName, TeamMembersKey),
+        (StepItemsName, StepItemsKey),
+        (ScheduleSessionsName, ScheduleSessionsKey),
+        (CaseStudyItemsName, CaseStudyItemsKey),
         (SocialLinksName, SocialLinksKey),
         (RelatedContentPickerName, RelatedContentPickerKey),
         (TrueFalseName, TrueFalseKey),
@@ -169,16 +189,16 @@ public static class StarterKitDataTypeCatalog
             [ThemeSelectorName] = PropertyEditorCatalog.ThemeSelector,
             [ColorTokenPickerName] = PropertyEditorCatalog.ColorTokenPicker,
             [TypographyPickerName] = PropertyEditorCatalog.TypographyPicker,
+            [HeadingEditorName] = PropertyEditorCatalog.HeadingEditor,
             [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
             [LayoutPickerName] = PropertyEditorCatalog.LayoutPicker,
-            [SectionAppearanceName] = PropertyEditorCatalog.SectionAppearance,
             [ResponsiveSettingsName] = PropertyEditorCatalog.ResponsiveEditor,
             [TrackingSettingsName] = PropertyEditorCatalog.TrackingSettings,
         };
 
-    public static IReadOnlyList<string> HeadingLevelItems { get; } = ["h1", "h2", "h3", "h4"];
+    public static IReadOnlyList<string> HeadingLevelItems { get; } = ["h1", "h2", "h3", "h4", "h5", "h6", "p"];
     public static IReadOnlyList<string> ComponentVariantItems { get; } =
         ["default", "compact", "emphasized", "minimal", "split", "centered", "fullBleed"];
     public static IReadOnlyList<string> HeroVariantItems { get; } =

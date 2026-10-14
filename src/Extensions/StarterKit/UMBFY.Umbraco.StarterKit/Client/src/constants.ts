@@ -12,6 +12,10 @@ export const PE_COLOR_TOKEN_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker";
 export const PE_TYPOGRAPHY_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.TypographyPicker";
+export const PE_HEADING_EDITOR =
+  "Umbfy.StarterKit.PropertyEditorUi.HeadingEditor";
+export const PE_PAGE_LAYOUT_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
 export const PE_SPACING_PICKER = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
 export const PE_LAYOUT_PICKER = "Umbfy.StarterKit.PropertyEditorUi.LayoutPicker";
 export const PE_BACKGROUND_EDITOR =
@@ -29,6 +33,7 @@ export const ALL_PROPERTY_EDITOR_ALIASES = [
   PE_THEME_SELECTOR,
   PE_COLOR_TOKEN_PICKER,
   PE_TYPOGRAPHY_PICKER,
+  PE_HEADING_EDITOR,
   PE_SPACING_PICKER,
   PE_LAYOUT_PICKER,
   PE_BACKGROUND_EDITOR,
@@ -37,3 +42,17 @@ export const ALL_PROPERTY_EDITOR_ALIASES = [
   PE_BUTTON_STYLE_PICKER,
   PE_TRACKING_SETTINGS,
 ] as const;
+
+/** Site Builder editors (non-JSON schemas, so they are listed separately). */
+export const PE_VARIANT_PICKER = "Umbfy.StarterKit.PropertyEditorUi.VariantPicker";
+export const PE_ICON_PICKER = "Umbfy.StarterKit.PropertyEditorUi.IconPicker";
+export const PE_CHOICE = "Umbfy.StarterKit.PropertyEditorUi.Choice";
+export const PE_THEME_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
+export const PE_NEWSLETTER_TARGET = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
+export const PE_HEADER_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
+export const PE_MENU_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.MenuDesigner";
+export const PE_FOOTER_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.FooterDesigner";
+export const PE_COMPONENT_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner";
+export const PE_LAYOUT_PREVIEW = "Umbfy.StarterKit.PropertyEditorUi.LayoutPreview";
+
+export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER, PE_COMPONENT_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_CHOICE] as const;

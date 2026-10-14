@@ -122,13 +122,17 @@ Never delete `src/Platform/UMBFY.Umbraco.Web/umbraco/Data/` or other development
 | App_Plugins JS + `umbraco-package.json` | — | Yes |
 | Restart persistence | Yes | Yes |
 
-## Pending until Corporate Starter Kit (SK-08)
+## Beyond the clean install (0.26)
 
-- Corporate document types
-- Page templates
-- Demo content tree
-- Block Grid compositions
-- Real backoffice **browser UI** automation (programmatic Management API / shell checks are used until then)
+The clean-install validation stays deliberately small: package, schema, assets and restart on an empty site.
+What the "pending" list here used to cover is now in the package and validated elsewhere:
+
+| Item | Where it is now |
+| --- | --- |
+| Document types, page templates, Block Grid compositions | Site Builder (SK-07.5) and Global Configuration (SK-08.4.7); installed automatically, audited in [SCHEMA-AUDIT.md](./SCHEMA-AUDIT.md) |
+| Demo content tree | Starter Sites: five complete kits, one click each ([STARTER-SITES.md](./STARTER-SITES.md)) |
+| Backoffice browser automation | `scripts/sk-backoffice-gallery.mjs`: opens every UMBFY editor on an imported kit (see [TESTING.md](./TESTING.md)) |
+| Corporate package | Still planned as SK-08-CORP (contract only) |
 
 ## Troubleshooting
 

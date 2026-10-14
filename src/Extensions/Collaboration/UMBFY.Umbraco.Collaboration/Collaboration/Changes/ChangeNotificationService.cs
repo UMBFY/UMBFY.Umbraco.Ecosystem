@@ -111,10 +111,19 @@ public sealed class ChangeNotificationService : IChangeNotificationService
             IReadOnlyList<SessionConflictChange> conflictChanges = await _conflicts
                 .EvaluateRemoteChangeAsync(resource.Resource, revision, cancellationToken)
                 .ConfigureAwait(false);
-            if (conflictChanges.Count > 0)
+
+            // Own save/publish is not a "remote" change for the actor's clean tabs — accept
+            // the new revision as baseline so solo editors are not asked to review their own write.
+            // Dirty actor tabs keep ConflictRisk (cross-tab protection).
+            IReadOnlyList<SessionConflictChange> publishableConflicts = await ResolveActorOwnWriteConflictsAsync(
+                    conflictChanges,
+                    actor,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (publishableConflicts.Count > 0)
             {
                 await _conflictPublisher
-                    .PublishChangesAsync(conflictChanges, cancellationToken)
+                    .PublishChangesAsync(publishableConflicts, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -155,6 +164,44 @@ public sealed class ChangeNotificationService : IChangeNotificationService
                 changeType,
                 resource.ResourceKey);
         }
+    }
+
+    private async Task<IReadOnlyList<SessionConflictChange>> ResolveActorOwnWriteConflictsAsync(
+        IReadOnlyList<SessionConflictChange> conflictChanges,
+        CollaborationChangeActor actor,
+        CancellationToken cancellationToken)
+    {
+        if (conflictChanges.Count == 0)
+        {
+            return conflictChanges;
+        }
+
+        List<SessionConflictChange> publishable = new(conflictChanges.Count);
+        foreach (SessionConflictChange change in conflictChanges)
+        {
+            PresenceSession? session = await _store
+                .FindByConnectionIdAsync(change.ConnectionId, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (session is not null
+                && IsActorSession(session, actor)
+                && !session.HasUnsavedChanges)
+            {
+                ConflictMutationResult refreshed = await _conflicts
+                    .RefreshBaselineAsync(session.ConnectionId, cancellationToken)
+                    .ConfigureAwait(false);
+                if (refreshed.Change is not null)
+                {
+                    publishable.Add(refreshed.Change);
+                }
+
+                continue;
+            }
+
+            publishable.Add(change);
+        }
+
+        return publishable;
     }
 
     private static bool IsActorSession(PresenceSession session, CollaborationChangeActor actor)
