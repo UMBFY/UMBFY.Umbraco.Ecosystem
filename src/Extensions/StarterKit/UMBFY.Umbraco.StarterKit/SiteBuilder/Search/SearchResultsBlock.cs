@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Http;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -83,7 +84,7 @@ public sealed class SearchResultsBlockMapper : IUmbfyBlockMapper
             .ToArray();
 
         SearchResultsRenderModel model = new(
-            PublishedValues.Text(c, "heading"),
+            HeadingValue.Read(c, "heading").Text,
             PublishedValues.Text(c, "placeholder") ?? "Search this website",
             PublishedValues.Text(c, "noResultsText") ?? "No pages match your search.",
             actionUrl,

@@ -202,7 +202,7 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
             : PublishedValues.Text(c, "successMessage") ?? "Thanks for subscribing!";
 
         NewsletterRenderModel model = new(
-            PublishedValues.Text(c, "heading"),
+            HeadingValue.Read(c, "heading").Text,
             PublishedValues.Text(c, "description"),
             NameFields(PublishedValues.Text(c, "nameFields")),
             PublishedValues.Text(c, "consentText"),

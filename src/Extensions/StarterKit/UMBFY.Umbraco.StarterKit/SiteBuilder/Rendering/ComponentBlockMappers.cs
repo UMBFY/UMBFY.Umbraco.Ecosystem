@@ -39,11 +39,11 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
         }
 
         IPublishedElement c = context.Content;
-        string heading = PublishedValues.Text(c, "heading") ?? string.Empty;
+        HeadingValue heading = HeadingValue.Read(c, "heading");
         string body = RichText.Sanitize(PublishedValues.Html(c, "body"));
         string? intro = PublishedValues.Text(c, "introduction");
         UmbfyButtonGroup? buttons = _services.ButtonGroup(c);
-        if (heading.Length == 0 && body.Length == 0 && intro is null && buttons is null)
+        if (heading.Text.Length == 0 && body.Length == 0 && intro is null && buttons is null)
         {
             return null;
         }
@@ -53,9 +53,10 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
         ComponentAppearanceSettings defaults = component?.DefaultAppearance ?? ComponentAppearanceSettings.TextSectionDefaults;
         ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: defaults);
         string extra = variant.Id == "centered" ? "umbfy-text-center" : string.Empty;
+        int headingLevel = heading.Level > 0 ? heading.Level : 2;
 
         TextSectionRenderModel model = new(
-            new TextSectionContent(heading, body, intro, buttons),
+            new TextSectionContent(heading.Text, body, intro, buttons),
             new TextSectionSettings(variant.Id, defaults),
             variant,
             context.Render.Theme,
@@ -65,8 +66,8 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
             CssClasses: BlockMappingServices.CssClasses("text-section", look, extra),
             InlineStyle: look.InlineStyle ?? string.Empty,
             AnchorId: look.AnchorId,
-            HeadingLevel: 2,
-            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements),
+            HeadingLevel: headingLevel,
+            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
             LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
 
         return new UmbfyBlockView(component, "TextSection", variant.Id, model, () => _markup.Render(model));
@@ -227,26 +228,30 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     public UmbfyBlockView? Map(UmbfyBlockContext context)
     {
         IPublishedElement c = context.Content;
+        HeadingValue heading = HeadingValue.Read(c, "heading");
+        int headingLevel = heading.Level > 0 ? heading.Level : 2;
         return context.ContentTypeAlias switch
         {
             ComponentSchemaAliases.FeatureGridContent => Build(context, StarterKitConstants.FeatureGridComponentId, "feature-grid",
                 () => new FeatureGridContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     FeatureItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
                     PublishedValues.Text(c, "eyebrow"),
                     PublishedValues.Text(c, "description"),
                     _services.ButtonGroup(c),
+                    HeadingLevel: headingLevel,
                     Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
                 content => content.Items.Count > 0 || content.Heading.Length > 0,
                 _markup.RenderFeatureGrid),
 
             ComponentSchemaAliases.CardGridContent => Build(context, StarterKitConstants.CardGridComponentId, "card-grid",
                 () => new CardGridContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     CardItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
                     PublishedValues.Text(c, "eyebrow"),
                     PublishedValues.Text(c, "description"),
                     _services.ButtonGroup(c),
+                    HeadingLevel: headingLevel,
                     Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
                 content => content.Items.Count > 0,
                 _markup.RenderCardGrid),
@@ -257,12 +262,13 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     string? alt = PublishedValues.Text(c, "mediaAlt");
                     UmbfyImage? image = _services.Media.Image(c, "media", alt);
                     return new ContentMediaContent(
-                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        heading.Text,
                         PublishedValues.Text(c, "eyebrow"),
                         RichText.Sanitize(PublishedValues.Html(c, "body")),
                         image?.Url,
                         image?.Alt ?? alt,
-                        _services.ButtonGroup(c));
+                        _services.ButtonGroup(c),
+                        HeadingLevel: headingLevel);
                 },
                 content => content.Heading.Length > 0 || !string.IsNullOrEmpty(content.RichTextHtml) || content.MediaUrl is not null,
                 _markup.RenderContentMedia),
@@ -272,71 +278,79 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 {
                     UmbfyImage? image = _services.Media.Image(c, "media");
                     return new CtaBannerContent(
-                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        heading.Text,
                         PublishedValues.Text(c, "eyebrow"),
                         PublishedValues.Text(c, "description"),
                         image?.Url,
                         image?.Alt,
-                        _services.ButtonGroup(c, appearance: ButtonGroupAppearance.CtaDefaults));
+                        _services.ButtonGroup(c, appearance: ButtonGroupAppearance.CtaDefaults),
+                        HeadingLevel: headingLevel);
                 },
                 content => content.Heading.Length > 0 || content.Buttons is not null,
                 _markup.RenderCtaBanner),
 
             ComponentSchemaAliases.FaqContent => Build(context, StarterKitConstants.FaqAccordionComponentId, "faq",
                 () => new FaqAccordionContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     FaqItems(c),
                     PublishedValues.Text(c, "introduction"),
-                    PublishedValues.Bool(c, "allowMultipleOpen", defaultValue: true)),
+                    PublishedValues.Bool(c, "allowMultipleOpen", defaultValue: true),
+                    HeadingLevel: headingLevel),
                 content => content.Items.Count > 0,
                 _markup.RenderFaq),
 
             ComponentSchemaAliases.TestimonialsContent => Build(context, StarterKitConstants.TestimonialsComponentId, "testimonials",
                 () => new TestimonialsContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     TestimonialItems(c, BlockMappingServices.DesktopColumns(context.Settings, 3)),
-                    PublishedValues.Text(c, "description")),
+                    PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel),
                 content => content.Items.Count > 0,
                 _markup.RenderTestimonials),
 
             ComponentSchemaAliases.StatisticsContent => Build(context, StarterKitConstants.StatisticsComponentId, "statistics",
                 () => new StatisticsContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     StatisticItems(c, BlockMappingServices.DesktopColumns(context.Settings, 4)),
-                    PublishedValues.Text(c, "description")),
+                    PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel),
                 content => content.Items.Count > 0,
                 _markup.RenderStatistics),
 
             ComponentSchemaAliases.LogoCloudContent => Build(context, StarterKitConstants.LogoCloudComponentId, "logo-cloud",
                 () => new LogoCloudContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     LogoItems(c),
-                    PublishedValues.Text(c, "description")),
+                    PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel),
                 content => content.Items.Count > 0,
                 _markup.RenderLogoCloud),
 
             ComponentSchemaAliases.PricingContent => Build(context, StarterKitConstants.PricingTableComponentId, "pricing",
                 () => new PricingTableContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     PricingPlans(c, BlockMappingServices.DesktopColumns(context.Settings, 3)),
-                    PublishedValues.Text(c, "description")),
+                    PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel),
                 content => content.Plans.Count > 0,
                 _markup.RenderPricing),
 
             ComponentSchemaAliases.ImageGalleryContent => Build(context, StarterKitConstants.ImageGalleryComponentId, "image-gallery",
                 () => new ImageGalleryContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     GalleryItems(c),
                     PublishedValues.Text(c, "description"),
-                    PublishedValues.Bool(c, "enableLightbox")),
+                    PublishedValues.Bool(c, "enableLightbox"),
+                    HeadingLevel: headingLevel),
                 content => content.Items.Count > 0,
                 _markup.RenderGallery),
 
             ComponentSchemaAliases.IconListContent => Build(context, StarterKitConstants.IconListComponentId, "icon-list",
                 () => new IconListContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     FeatureItems(c),
-                    PublishedValues.Text(c, "description")),
+                    PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel),
                 content => content.Items.Count > 0,
                 _markup.RenderIconList),
 
@@ -345,10 +359,11 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 {
                     int max = Math.Clamp(PublishedValues.Int(c, "maxItems") ?? 6, 1, MaxItems);
                     return new RelatedContentSection(
-                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        heading.Text,
                         RelatedItems(c, max),
                         PublishedValues.Text(c, "description"),
-                        max);
+                        max,
+                        HeadingLevel: headingLevel);
                 },
                 content => content.Items.Count > 0,
                 _markup.RenderRelated),
@@ -359,40 +374,44 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     (bool ok, ApprovedVideoProvider provider, string? embed, _) =
                         VideoEmbedValidator.TryResolve(PublishedValues.Text(c, "sourceUrl"));
                     return new VideoEmbedContent(
-                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        heading.Text,
                         ok ? provider : ApprovedVideoProvider.None,
                         ok ? embed : null,
                         _services.Media.Image(c, "poster")?.Url,
                         PublishedValues.Text(c, "caption"),
-                        MarketingMarkupRenderer.SafeAspectRatio(PublishedValues.Text(c, "aspectRatio")));
+                        MarketingMarkupRenderer.SafeAspectRatio(PublishedValues.Text(c, "aspectRatio")),
+                        HeadingLevel: headingLevel);
                 },
                 content => content.EmbedUrl is not null || context.Render.IsPreview,
                 _markup.RenderVideo),
 
             ComponentSchemaAliases.TabsContent => Build(context, StarterKitConstants.TabsComponentId, "tabs",
                 () => new TabsContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     TabItems(c),
-                    Math.Max(0, (PublishedValues.Int(c, "defaultActiveIndex") ?? 1) - 1)),
+                    Math.Max(0, (PublishedValues.Int(c, "defaultActiveIndex") ?? 1) - 1),
+                    HeadingLevel: headingLevel),
                 content => content.Items.Count > 0,
                 _markup.RenderTabs),
 
             ComponentSchemaAliases.TeamContent => Build(context, StarterKitConstants.TeamComponentId, "team",
                 () => new TeamContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     TeamMembers(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
                     PublishedValues.Text(c, "eyebrow"),
                     PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel,
                     Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
                 content => content.Members.Count > 0,
                 _markup.RenderTeam),
 
             ComponentSchemaAliases.ProcessContent => Build(context, StarterKitConstants.ProcessComponentId, "process",
                 () => new ProcessContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     StepItems(c),
                     PublishedValues.Text(c, "eyebrow"),
-                    PublishedValues.Text(c, "description")),
+                    PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel),
                 content => content.Steps.Count > 0,
                 _markup.RenderProcess),
 
@@ -401,7 +420,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 {
                     DateTimeOffset target = ParseCountdownTarget(PublishedValues.Text(c, "targetDate"));
                     return new CountdownContent(
-                        PublishedValues.Text(c, "heading") ?? string.Empty,
+                        heading.Text,
                         target,
                         PublishedValues.Text(c, "eyebrow"),
                         PublishedValues.Text(c, "description"),
@@ -409,26 +428,29 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                         PublishedValues.Text(c, "daysLabel") ?? "Days",
                         PublishedValues.Text(c, "hoursLabel") ?? "Hours",
                         PublishedValues.Text(c, "minutesLabel") ?? "Minutes",
-                        PublishedValues.Text(c, "secondsLabel") ?? "Seconds");
+                        PublishedValues.Text(c, "secondsLabel") ?? "Seconds",
+                        HeadingLevel: headingLevel);
                 },
                 content => content.Heading.Length > 0 || content.TargetUtc > DateTimeOffset.MinValue,
                 _markup.RenderCountdown),
 
             ComponentSchemaAliases.ScheduleContent => Build(context, StarterKitConstants.ScheduleComponentId, "schedule",
                 () => new ScheduleContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     ScheduleSessions(c),
                     PublishedValues.Text(c, "eyebrow"),
-                    PublishedValues.Text(c, "description")),
+                    PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel),
                 content => content.Sessions.Count > 0,
                 _markup.RenderSchedule),
 
             ComponentSchemaAliases.CaseStudyContent => Build(context, StarterKitConstants.CaseStudyComponentId, "case-study",
                 () => new CaseStudyContent(
-                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    heading.Text,
                     CaseStudyItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
                     PublishedValues.Text(c, "eyebrow"),
                     PublishedValues.Text(c, "description"),
+                    HeadingLevel: headingLevel,
                     Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
                 content => content.Items.Count > 0,
                 _markup.RenderCaseStudy),
@@ -468,7 +490,11 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             InlineStyle: look.InlineStyle,
             AnchorId: look.AnchorId,
             InstanceId: context.InstanceId,
-            HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements),
+            HeadingStyle: BlockMappingServices.TextStyle(
+                context.Settings,
+                SiteBuilderAliases.HeadingStyle,
+                HeadingValue.Read(context.Content, "heading").Element,
+                UmbfyTextStyle.HeadingElements),
             LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
 
         string folder = component?.ViewFolder ?? kind;

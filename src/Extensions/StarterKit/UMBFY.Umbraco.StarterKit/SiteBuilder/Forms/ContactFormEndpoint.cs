@@ -8,6 +8,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
@@ -383,8 +384,8 @@ public sealed class ContactFormSubmissionHandler
     private static string FormName(IPublishedContent page, IPublishedElement block)
     {
         string name = PublishedContentCompat.DisplayName(page);
-        string? heading = PublishedValues.Text(block, "heading");
-        return heading is null ? name : name + " — " + heading;
+        string heading = HeadingValue.Read(block, "heading").Text;
+        return heading.Length == 0 ? name : name + " — " + heading;
     }
 
     private static string ReturnUrl(IPublishedContent page, Guid blockKey)

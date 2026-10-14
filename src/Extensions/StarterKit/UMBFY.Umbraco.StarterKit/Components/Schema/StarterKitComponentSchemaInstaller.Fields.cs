@@ -1,6 +1,7 @@
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services.OperationStatus;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 
@@ -26,15 +27,29 @@ public sealed partial class StarterKitComponentSchemaInstaller
     internal static readonly IReadOnlyList<(Guid ElementKey, IReadOnlyDictionary<string, (string Name, string Description)> Labels)> ContentLabels =
     [
         (ComponentSchemaAliases.CardGridContentKey, Labels(
+            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
             ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
             ("eyebrow", "Eyebrow", "Small line above the heading."),
-            ("buttons", "Buttons", "Buttons below the cards."))),
+            ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.FeatureGridContentKey, Labels(
+            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
             ("columns", "Columns", "Features per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
             ("eyebrow", "Eyebrow", "Small line above the heading."),
             ("description", "Description", "Short paragraph under the heading."),
             ("items", "Features", "Each feature can have its own Design settings (background, type styles, width)."),
-            ("buttons", "Buttons", "Buttons below the features."))),
+            ("buttons", "Buttons", "Buttons under the heading and description."))),
+        (ComponentSchemaAliases.TextSectionContentKey, Labels(
+            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("buttons", "Buttons", "Buttons under the heading and body."))),
+        (ComponentSchemaAliases.ContentMediaContentKey, Labels(
+            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("buttons", "Buttons", "Buttons under the heading and body."))),
+        (ComponentSchemaAliases.CtaBannerContentKey, Labels(
+            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("buttons", "Buttons", "Buttons under the heading and description."))),
+        (ComponentSchemaAliases.HeroContentKey, Labels(
+            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.FeatureItemKey, Labels(
             ("title", "Title", "Short name of the feature."),
             ("description", "Description", "One or two sentences under the title."),
@@ -68,7 +83,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("highlighted", "Highlight This Plan", "Gives the plan the featured look."),
             ("badge", "Badge", "Small label, e.g. \"Popular\"."),
             ("features", "Features", "One feature per line. Start a line with \"-\" to show it as not included."),
-            ("buttons", "Buttons", "Call-to-action buttons for this plan."))),
+            ("buttons", "Buttons", "Call-to-action buttons under the plan details."))),
         (ComponentSchemaAliases.TestimonialItemKey, Labels(
             ("quote", "Quote", "The words of the person. Use only quotes you have permission to publish."),
             ("authorName", "Author", "Name of the person quoted."),
@@ -149,6 +164,113 @@ public sealed partial class StarterKitComponentSchemaInstaller
             await EnsurePropertyLabelsAsync(element, labels, created, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// SK-08.15: Heading editor on every section heading, and Buttons on the Content tab under
+    /// heading/description (same constant Content layout as Hero in SK-08.14). Upgrades repoint TextBox
+    /// headings and move Buttons off the Items tab without changing aliases or stored values.
+    /// </summary>
+    private async Task AdoptContentEditorsAsync(StarterKitDataTypeSet dts, List<string> created, CancellationToken cancellationToken)
+    {
+        Guid[] fromTextBox = [dts.TextBox.Key];
+        foreach (Guid element in HeadingEditorElements)
+        {
+            await RepointPropertyAsync(element, "heading", dts.Heading, fromTextBox, created, cancellationToken).ConfigureAwait(false);
+            await EnsurePropertyLabelsAsync(
+                    element,
+                    Labels(("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph).")),
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        foreach ((Guid element, string[] contentOrder) in ContentTabLayouts)
+        {
+            await ReconcileTabsAsync(
+                    element,
+                    [("content", "Content", contentOrder)],
+                    [],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        // Drop empty Items tabs once Buttons moved to Content (list Items such as Features stay).
+        foreach (Guid element in ButtonContentElements)
+        {
+            if (_contentTypes.Get(element) is not { } contentType)
+            {
+                continue;
+            }
+
+            PropertyGroup? items = contentType.PropertyGroups.FirstOrDefault(g =>
+                string.Equals(g.Alias, "items", StringComparison.OrdinalIgnoreCase));
+            if (items is null || (items.PropertyTypes?.Count ?? 0) > 0)
+            {
+                continue;
+            }
+
+            contentType.RemovePropertyGroup(items.Alias);
+            Attempt<ContentTypeOperationStatus> update =
+                await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            if (update.Success)
+            {
+                created.Add(contentType.Alias + ":items-tab-retired");
+            }
+        }
+    }
+
+    private static readonly Guid[] HeadingEditorElements =
+    [
+        ComponentSchemaAliases.TextSectionContentKey,
+        ComponentSchemaAliases.HeroContentKey,
+        ComponentSchemaAliases.FeatureGridContentKey,
+        ComponentSchemaAliases.CardGridContentKey,
+        ComponentSchemaAliases.ContentMediaContentKey,
+        ComponentSchemaAliases.CtaBannerContentKey,
+        ComponentSchemaAliases.FaqContentKey,
+        ComponentSchemaAliases.TestimonialsContentKey,
+        ComponentSchemaAliases.StatisticsContentKey,
+        ComponentSchemaAliases.LogoCloudContentKey,
+        ComponentSchemaAliases.PricingContentKey,
+        ComponentSchemaAliases.ImageGalleryContentKey,
+        ComponentSchemaAliases.IconListContentKey,
+        ComponentSchemaAliases.RelatedContentKey,
+        ComponentSchemaAliases.VideoEmbedContentKey,
+        ComponentSchemaAliases.TabsContentKey,
+        ComponentSchemaAliases.TeamContentKey,
+        ComponentSchemaAliases.ProcessContentKey,
+        ComponentSchemaAliases.CountdownContentKey,
+        ComponentSchemaAliases.ScheduleContentKey,
+        ComponentSchemaAliases.CaseStudyContentKey,
+        SiteBuilderAliases.ContactFormBlockKey,
+        SiteBuilderAliases.NewsletterBlockKey,
+        SiteBuilderAliases.SearchResultsBlockKey,
+    ];
+
+    /// <summary>Elements where Buttons belong on Content (under heading/description), not Items.</summary>
+    private static readonly Guid[] ButtonContentElements =
+    [
+        ComponentSchemaAliases.TextSectionContentKey,
+        ComponentSchemaAliases.HeroContentKey,
+        ComponentSchemaAliases.FeatureGridContentKey,
+        ComponentSchemaAliases.CardGridContentKey,
+        ComponentSchemaAliases.ContentMediaContentKey,
+        ComponentSchemaAliases.CtaBannerContentKey,
+        ComponentSchemaAliases.PricingPlanKey,
+    ];
+
+    /// <summary>Desired Content-tab property order for upgrades (properties not listed stay put).</summary>
+    private static readonly (Guid Element, string[] ContentOrder)[] ContentTabLayouts =
+    [
+        (ComponentSchemaAliases.TextSectionContentKey, ["heading", "introduction", "body", "buttons"]),
+        (ComponentSchemaAliases.HeroContentKey, ["eyebrow", "heading", "description", "supportingText", "media", "mediaAlt", "videoUrl", "buttons"]),
+        (ComponentSchemaAliases.FeatureGridContentKey, ["eyebrow", "heading", "description", "columns", "buttons"]),
+        (ComponentSchemaAliases.CardGridContentKey, ["eyebrow", "heading", "description", "columns", "buttons"]),
+        (ComponentSchemaAliases.ContentMediaContentKey, ["eyebrow", "heading", "body", "media", "mediaAlt", "buttons"]),
+        (ComponentSchemaAliases.CtaBannerContentKey, ["eyebrow", "heading", "description", "media", "buttons"]),
+        (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "buttons"]),
+    ];
 
     private Task<IDataType> ChoiceAsync(
         Guid key, string name, Guid folderKey, string items, bool allowCustom, List<string> created, List<string> skipped, CancellationToken cancellationToken) =>
