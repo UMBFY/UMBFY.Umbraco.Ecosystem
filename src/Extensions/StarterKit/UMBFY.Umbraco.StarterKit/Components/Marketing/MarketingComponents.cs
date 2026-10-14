@@ -424,6 +424,66 @@ public sealed class TabsComponent : IComponentDescriptor
     public int CatalogSortOrder => 26;
 }
 
+public sealed class TeamComponent : IComponentDescriptor
+{
+    public static TeamComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.TeamComponentId;
+    public string Name => "Team";
+    public string Category => ComponentCategory.CardsAndListings.Id;
+    public string Description => "People grid with photo, name, role and optional bio.";
+    public string Icon => "icon-users";
+    public IReadOnlyList<string> Keywords { get; } = ["team", "people", "staff", "about"];
+    public string ContentSchemaReference => "umbfy.content.team/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.TeamContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.TeamSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("grid", "Grid", "Equal photo cards."),
+        new("cards", "Cards", "Elevated member cards."),
+        new("featured", "Featured First", "Lead member emphasized."),
+        new("compact", "Compact", "Dense avatar row."),
+        new("circle", "Circle Photos", "Round portraits."),
+    ];
+    public string DefaultVariantId => "grid";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:team"];
+    public string ViewFolder => "Team";
+    public int CatalogSortOrder => 48;
+}
+
+public sealed class ProcessComponent : IComponentDescriptor
+{
+    public static ProcessComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.ProcessComponentId;
+    public string Name => "Process";
+    public string Category => ComponentCategory.FeaturesAndBenefits.Id;
+    public string Description => "Numbered steps for how it works / process flows.";
+    public string Icon => "icon-ordered-list";
+    public IReadOnlyList<string> Keywords { get; } = ["process", "steps", "how it works", "timeline"];
+    public string ContentSchemaReference => "umbfy.content.process/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.ProcessContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.ProcessSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("numbered", "Numbered", "Large step numbers."),
+        new("horizontal", "Horizontal", "Steps in a row with connectors."),
+        new("vertical", "Vertical", "Stacked timeline."),
+        new("cards", "Cards", "Step cards."),
+        new("icons", "Icons", "Icon-led steps."),
+    ];
+    public string DefaultVariantId => "numbered";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:process"];
+    public string ViewFolder => "Process";
+    public int CatalogSortOrder => 32;
+}
+
 /// <summary>Registers all SK-07 marketing components onto the shared registry.</summary>
 public static class MarketingComponentRegistration
 {
@@ -443,6 +503,8 @@ public static class MarketingComponentRegistration
         RelatedContentComponent.Instance,
         VideoEmbedComponent.Instance,
         TabsComponent.Instance,
+        TeamComponent.Instance,
+        ProcessComponent.Instance,
     ];
 
     public static void RegisterAll(IComponentRegistry registry)

@@ -106,6 +106,21 @@ public sealed record TabsContent(
     int DefaultActiveIndex = 0,
     int HeadingLevel = 2);
 
+public sealed record TeamContent(
+    string Heading,
+    IReadOnlyList<TeamMember> Members,
+    string? Eyebrow = null,
+    string? Description = null,
+    int HeadingLevel = 2,
+    int Columns = 3);
+
+public sealed record ProcessContent(
+    string Heading,
+    IReadOnlyList<StepItem> Steps,
+    string? Eyebrow = null,
+    string? Description = null,
+    int HeadingLevel = 2);
+
 public sealed record MarketingAppearanceSettings(
     string VariantId,
     ComponentAppearanceSettings Appearance,

@@ -45,6 +45,11 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
       options: [{ option: "hover", label: "Cards and items on hover", help: "Also shown when an item has keyboard focus." }],
     },
     {
+      title: "Depth",
+      help: "Scroll-linked movement on media and background images. Skipped when the visitor prefers reduced motion.",
+      options: [{ option: "parallax", label: "Parallax", help: "Moves images and backgrounds slightly as the page scrolls." }],
+    },
+    {
       title: "Position",
       help: "Let this block overlap its neighbour or float as a raised panel. Reading and keyboard order never change.",
       options: [

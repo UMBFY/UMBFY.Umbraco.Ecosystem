@@ -4,7 +4,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 
 /// <summary>A header's current content, as stored (the draft values of Site Settings or a Header node).</summary>
-/// <param name="Variant">The Header Style id (standard, floating, centered, split, minimal, overlay, landing).</param>
+/// <param name="Variant">The Header Style id (standard, floating, centered, split, minimal, overlay, landing, navbar).</param>
 /// <param name="UtilityBar">Whether the utility bar (contact details and secondary links) is on.</param>
 /// <param name="UtilityMenu">The stored Utility Menu picker value (a document UDI), if any.</param>
 /// <param name="Buttons">The stored Header Buttons (Block List value), if any.</param>

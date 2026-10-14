@@ -214,6 +214,26 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     cancellationToken)
                 .ConfigureAwait(false);
 
+            IDataType teamMembers = await _dataTypes.EnsureBlockListAsync(
+                    StarterKitDataTypeCatalog.TeamMembersKey,
+                    StarterKitDataTypeCatalog.TeamMembersName,
+                    ComponentSchemaAliases.TeamMemberKey,
+                    SchemaFolderCatalog.DtLinksButtonsKey,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            IDataType stepItems = await _dataTypes.EnsureBlockListAsync(
+                    StarterKitDataTypeCatalog.StepItemsKey,
+                    StarterKitDataTypeCatalog.StepItemsName,
+                    ComponentSchemaAliases.StepItemKey,
+                    SchemaFolderCatalog.DtLinksButtonsKey,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
             IDataType socialLinks = await _dataTypes.EnsureBlockListAsync(
                     StarterKitDataTypeCatalog.SocialLinksKey,
                     StarterKitDataTypeCatalog.SocialLinksName,
@@ -238,6 +258,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     pricingPlans,
                     galleryItems,
                     tabItems,
+                    teamMembers,
+                    stepItems,
                     created,
                     skipped,
                     cancellationToken)
@@ -261,6 +283,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                         (ComponentSchemaAliases.RelatedContentKey, ComponentSchemaAliases.RelatedContentSettingsKey),
                         (ComponentSchemaAliases.VideoEmbedContentKey, ComponentSchemaAliases.VideoEmbedSettingsKey),
                         (ComponentSchemaAliases.TabsContentKey, ComponentSchemaAliases.TabsSettingsKey),
+                        (ComponentSchemaAliases.TeamContentKey, ComponentSchemaAliases.TeamSettingsKey),
+                        (ComponentSchemaAliases.ProcessContentKey, ComponentSchemaAliases.ProcessSettingsKey),
                     ],
                     SchemaFolderCatalog.DtPageBuilderKey,
                     created,
@@ -527,6 +551,38 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
         await EnsureElementAsync(
+                ComponentSchemaAliases.TeamMemberKey,
+                ComponentSchemaAliases.TeamMember,
+                "UMBFY Team Member",
+                "Team member with photo, name and role.",
+                "icon-user",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("name", "Name", dts.TextBox, "content", "Content", 0),
+                    Prop("role", "Role", dts.TextBox, "content", "Content", 1),
+                    Prop("bio", "Bio", dts.Description, "content", "Content", 2),
+                    Prop("photo", "Photo", dts.SingleImage, "content", "Content", 3),
+                    Prop("photoAlt", "Photo Alt", dts.TextBox, "content", "Content", 4),
+                    Prop("link", "Link", dts.SingleLink, "content", "Content", 5),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
+                ComponentSchemaAliases.StepItemKey,
+                ComponentSchemaAliases.StepItem,
+                "UMBFY Step",
+                "Process step item.",
+                "icon-navigation-horizontal",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop("title", "Title", dts.TextBox, "content", "Content", 0),
+                    Prop("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("stepLabel", "Step Label", dts.TextBox, "content", "Content", 2, "Optional number or short label (defaults to the step order)."),
+                    Prop("iconKey", "Icon", dts.TextBox, "content", "Content", 3),
+                ],
+                created, skipped, cancellationToken).ConfigureAwait(false);
+
+        await EnsureElementAsync(
                 ComponentSchemaAliases.SocialLinkKey,
                 ComponentSchemaAliases.SocialLink,
                 "UMBFY Social Link",
@@ -597,7 +653,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("supportingText", "Supporting Text", dts.Description, "content", "Content", 3),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 4),
                     Prop("mediaAlt", "Media Alt", dts.TextBox, "content", "Content", 5),
-                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 6),
+                    Prop("videoUrl", "Video URL", dts.TextBox, "content", "Content", 6, "Site-relative .mp4 or .webm (for Video Background / App Mockup)."),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 7),
                     Prop("headingLevel", "Heading Level (legacy)", dts.HeadingLevel, "advanced", "Advanced", 89, isLegacy: true),
                     Prop("mediaUrl", "Media URL (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 91, isLegacy: true),
@@ -636,6 +693,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         IDataType pricingPlans,
         IDataType galleryItems,
         IDataType tabItems,
+        IDataType teamMembers,
+        IDataType stepItems,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -967,6 +1026,53 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
                     Prop("defaultActiveIndex", "Default Active Index", dts.Integer, "content", "Content", 1),
                     Prop("items", "Items", tabItems, "items", "Items", 0),
+                    Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
+                ],
+                AppearanceProps(dts, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.TeamContentKey,
+                ComponentSchemaAliases.TeamContent,
+                "UMBFY Team",
+                "Team / people section.",
+                "icon-users",
+                SchemaFolderCatalog.DocSocialProofKey,
+                ComponentSchemaAliases.TeamSettingsKey,
+                ComponentSchemaAliases.TeamSettings,
+                "UMBFY Team Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("columns", "Columns", dts.Integer, "content", "Content", 3),
+                    Prop("items", "Members", teamMembers, "items", "Items", 0),
+                    Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
+                ],
+                AppearanceProps(dts, includeGap: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.ProcessContentKey,
+                ComponentSchemaAliases.ProcessContent,
+                "UMBFY Process",
+                "Numbered process / how-it-works steps.",
+                "icon-ordered-list",
+                SchemaFolderCatalog.DocFeaturesKey,
+                ComponentSchemaAliases.ProcessSettingsKey,
+                ComponentSchemaAliases.ProcessSettings,
+                "UMBFY Process Settings",
+                [
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("items", "Steps", stepItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 AppearanceProps(dts, minimal: true),

@@ -71,6 +71,51 @@ public static class ThemeRecipePresets
                 Shape = new RecipeShape { Corners = "sharp", Buttons = "square", Shadows = "none" },
                 Layout = new RecipeLayout { Width = "narrow", Density = "airy" },
             }),
+        // Around-inspired starting points: same variation system, motion-forward SaaS/agency looks.
+        new("umbfy.preset.around-saas", "Around SaaS", "Product landings: Inter, teal accents, soft cards and smooth scroll motion.",
+            new ThemeRecipe
+            {
+                Colors = new RecipeColors { Primary = "#0D9488", Secondary = "#115E59", Accent = "#F59E0B", Background = "cool", Text = "#0F172A", Dark = "#042F2E" },
+                Fonts = new RecipeFonts { Heading = new RecipeFont { Id = "google:inter" }, Body = new RecipeFont { Id = "google:inter" } },
+                Type = new RecipeType { Scale = "dramatic", HeadingWeight = 700, BaseSize = 16, LineHeight = "relaxed" },
+                Shape = new RecipeShape { Corners = "rounded", Buttons = "rounded", Shadows = "subtle", CardShadow = "soft", BorderWidth = "thin" },
+                Layout = new RecipeLayout { Width = "wide", Density = "airy", HeadingAlign = "center" },
+                Spacing = new RecipeSpacing { Section = "spacious", Gap = "loose", CardPadding = "comfortable" },
+                Motion = new RecipeMotion { Speed = "normal", Easing = "smooth", HoverLift = "subtle" },
+            }),
+        new("umbfy.preset.around-agency", "Around Agency", "Creative studios: bold display type, ink surfaces and a rose accent.",
+            new ThemeRecipe
+            {
+                Colors = new RecipeColors { Primary = "#E11D48", Secondary = "#334155", Accent = "#0EA5E9", Background = "white", Text = "#0F172A", Dark = "#0B1220" },
+                Fonts = new RecipeFonts { Heading = new RecipeFont { Id = "google:syne" }, Body = new RecipeFont { Id = "google:dm-sans" } },
+                Type = new RecipeType { Scale = "dramatic", HeadingWeight = 700, HeadingTracking = "tight" },
+                Shape = new RecipeShape { Corners = "soft", Buttons = "pill", Shadows = "strong", CardShadow = "elevated" },
+                Layout = new RecipeLayout { Width = "wide", Density = "balanced", HeadingAlign = "start" },
+                Spacing = new RecipeSpacing { Section = "spacious", Gap = "standard" },
+                Motion = new RecipeMotion { Speed = "normal", Easing = "snappy", HoverLift = "normal" },
+            }),
+        new("umbfy.preset.around-corporate", "Around Corporate", "Trust-led businesses: navy, IBM Plex and calm spacing.",
+            new ThemeRecipe
+            {
+                Colors = new RecipeColors { Primary = "#1E40AF", Secondary = "#475569", Accent = "#0F766E", Background = "white", Text = "#0F172A", Dark = "#0B1B3A" },
+                Fonts = new RecipeFonts { Heading = new RecipeFont { Id = "google:ibm-plex-sans" }, Body = new RecipeFont { Id = "google:ibm-plex-sans" } },
+                Type = new RecipeType { Scale = "balanced", HeadingWeight = 600, LineHeight = "relaxed" },
+                Shape = new RecipeShape { Corners = "soft", Buttons = "square", Shadows = "subtle", BorderWidth = "thin" },
+                Layout = new RecipeLayout { Width = "standard", Density = "airy", HeadingAlign = "start" },
+                Spacing = new RecipeSpacing { Section = "comfortable", Gap = "standard", CardPadding = "comfortable" },
+                Motion = new RecipeMotion { Speed = "fast", Easing = "gentle", HoverLift = "subtle" },
+            }),
+        new("umbfy.preset.around-event", "Around Event", "Conferences and launches: energetic orange, Space Grotesk and pill CTAs.",
+            new ThemeRecipe
+            {
+                Colors = new RecipeColors { Primary = "#EA580C", Secondary = "#9A3412", Accent = "#2563EB", Background = "warm", Text = "#1C1917", Dark = "#1C1917" },
+                Fonts = new RecipeFonts { Heading = new RecipeFont { Id = "google:space-grotesk" }, Body = new RecipeFont { Id = "google:inter" } },
+                Type = new RecipeType { Scale = "dramatic", HeadingWeight = 700, BaseSize = 17 },
+                Shape = new RecipeShape { Corners = "extra", Buttons = "pill", ButtonCase = "uppercase", Shadows = "strong", CardShadow = "floating" },
+                Layout = new RecipeLayout { Width = "wide", Density = "balanced", HeadingAlign = "center" },
+                Spacing = new RecipeSpacing { Section = "spacious", Gap = "loose", Mobile = "reduced" },
+                Motion = new RecipeMotion { Speed = "normal", Easing = "snappy", HoverLift = "strong" },
+            }),
     ];
 
     public static ThemeRecipePreset Default => All[0];

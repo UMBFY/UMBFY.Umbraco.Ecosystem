@@ -440,11 +440,19 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     {
         ArgumentNullException.ThrowIfNull(model);
         int level = Math.Clamp(model.Content.HeadingLevel, 1, 6);
+        bool videoOverlay = model.Variant.Id == "video" && model.Content.HasVideo;
+        bool imageOverlay = model.Settings.UseOverlay && !videoOverlay && !string.IsNullOrWhiteSpace(model.Content.MediaUrl);
+        bool appMock = model.Variant.Id == "app-mock";
         StringBuilder sb = new();
         sb.Append("<section class=\"").Append(E(model.CssClasses));
-        if (model.Settings.UseOverlay && model.Content.HasMedia)
+        if (imageOverlay)
         {
             sb.Append(" umbfy-has-bg-image");
+        }
+
+        if (videoOverlay)
+        {
+            sb.Append(" umbfy-hero--has-video");
         }
 
         sb.Append('"');
@@ -460,7 +468,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         string style = model.InlineStyle ?? string.Empty;
-        if (model.Settings.UseOverlay && model.Content.HasMedia && SafeCssUrl(model.Content.MediaUrl) is { } bg)
+        if (imageOverlay && SafeCssUrl(model.Content.MediaUrl) is { } bg)
         {
             style = "background-image:url('" + bg + "');" + style;
         }
@@ -471,6 +479,20 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append('>');
+        if (videoOverlay && SafeCssUrl(model.Content.VideoUrl) is { } videoSrc)
+        {
+            sb.Append("<div class=\"umbfy-hero__video umbfy-parallax-target\" aria-hidden=\"true\">")
+                .Append("<video autoplay muted loop playsinline preload=\"metadata\"");
+            if (!string.IsNullOrWhiteSpace(model.Content.MediaUrl) && SafeCssUrl(model.Content.MediaUrl) is { } poster)
+            {
+                sb.Append(" poster=\"").Append(E(poster)).Append('"');
+            }
+
+            sb.Append("><source src=\"").Append(E(videoSrc)).Append("\" type=\"")
+                .Append(videoSrc.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
+                .Append("\"></video></div>");
+        }
+
         sb.Append("<div class=\"umbfy-hero__inner umbfy-container umbfy-align-")
             .Append(E(model.Settings.TextAlignment)).Append("\">");
         if (!string.IsNullOrWhiteSpace(model.Content.Eyebrow))
@@ -518,11 +540,33 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             string loading = model.Settings.PrioritizeImage ? "eager" : "lazy";
             string fetch = model.Settings.PrioritizeImage ? " fetchpriority=\"high\"" : string.Empty;
             sb.Append("<div class=\"umbfy-hero__media umbfy-hero__media--")
-                .Append(E(model.Settings.MediaPosition)).Append("\">");
-            sb.Append("<img src=\"").Append(E(model.Content.MediaUrl)).Append("\" alt=\"")
-                .Append(E(model.Content.MediaAlt ?? string.Empty)).Append('"')
-                .Append(ResponsiveImages.Attributes(model.Content.MediaUrl, ResponsiveImages.Half))
-                .Append(" loading=\"").Append(loading).Append('"').Append(fetch).Append(" width=\"960\" height=\"640\" />");
+                .Append(E(model.Settings.MediaPosition));
+            if (appMock)
+            {
+                sb.Append(" umbfy-hero__media--app-mock");
+            }
+
+            sb.Append("\">");
+            if (appMock)
+            {
+                sb.Append("<div class=\"umbfy-hero__device\" aria-hidden=\"true\"></div>");
+            }
+
+            if (model.Content.HasVideo && SafeCssUrl(model.Content.VideoUrl) is { } inlineVideo)
+            {
+                sb.Append("<video class=\"umbfy-parallax-target\" autoplay muted loop playsinline preload=\"metadata\"")
+                    .Append("><source src=\"").Append(E(inlineVideo)).Append("\" type=\"")
+                    .Append(inlineVideo.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
+                    .Append("\"></video>");
+            }
+            else if (!string.IsNullOrWhiteSpace(model.Content.MediaUrl))
+            {
+                sb.Append("<img src=\"").Append(E(model.Content.MediaUrl)).Append("\" alt=\"")
+                    .Append(E(model.Content.MediaAlt ?? string.Empty)).Append('"')
+                    .Append(ResponsiveImages.Attributes(model.Content.MediaUrl, ResponsiveImages.Half))
+                    .Append(" loading=\"").Append(loading).Append('"').Append(fetch).Append(" width=\"960\" height=\"640\" />");
+            }
+
             sb.Append("</div>");
         }
 

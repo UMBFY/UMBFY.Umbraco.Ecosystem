@@ -127,7 +127,7 @@ public sealed class HeaderDesignTests
     public void HeaderStyles_IncludeClassicFloatingOverlayAndKeepLanding()
     {
         string[] ids = HeaderComponent.Instance.SupportedVariants.Select(v => v.Id).ToArray();
-        Assert.Equal(["standard", "floating", "centered", "split", "minimal", "overlay", "landing"], ids);
+        Assert.Equal(["standard", "floating", "centered", "split", "minimal", "overlay", "landing", "navbar"], ids);
         Assert.Equal("Classic", HeaderComponent.Instance.SupportedVariants[0].Name);
         Assert.Equal("standard", HeaderComponent.Instance.DefaultVariantId);
         Assert.Contains(SiteBuilderAliases.HeaderDesign, SiteBuilderAliases.HeaderProperties);

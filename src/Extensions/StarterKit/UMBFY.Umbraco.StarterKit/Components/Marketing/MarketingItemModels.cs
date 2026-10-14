@@ -116,6 +116,26 @@ public sealed record TabItem(
     string? PanelId = null,
     int SortOrder = 0);
 
+/// <summary>Team member card.</summary>
+public sealed record TeamMember(
+    string Name,
+    string? Role = null,
+    string? Bio = null,
+    string? PhotoUrl = null,
+    string? PhotoAlt = null,
+    UmbfyLinkInput? Link = null,
+    int SortOrder = 0,
+    CardAppearance? Appearance = null);
+
+/// <summary>Process / steps item.</summary>
+public sealed record StepItem(
+    string Title,
+    string? Description = null,
+    string? IconKey = null,
+    string? StepLabel = null,
+    int SortOrder = 0,
+    CardAppearance? Appearance = null);
+
 /// <summary>Bounded related-content data source.</summary>
 public enum CardDataSourceMode
 {

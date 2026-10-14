@@ -28,6 +28,7 @@ public sealed class HeaderComponent : IComponentDescriptor
         new("minimal", "Minimal", "Compact bar, up to four menu entries, one focused button."),
         new("overlay", "Overlay", "Transparent over the opening Hero, solid after scrolling."),
         new("landing", "Landing", "Logo and buttons only, no menu (landing pages)."),
+        new("navbar", "Navbar", "Full-width bar with a thin bottom border — sticky product/marketing header."),
     ];
     public string DefaultVariantId => "standard";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -167,6 +168,8 @@ public sealed class HeroComponent : IComponentDescriptor
         new("split-right", "Split — Text Right", "Media left, text right."),
         new("background", "Background Image", "Text over media background."),
         new("minimal", "Minimal Hero", "Compact text-only hero."),
+        new("video", "Video Background", "Text over a looping muted video."),
+        new("app-mock", "App Mockup", "Text beside a phone-framed product shot."),
     ];
     public string DefaultVariantId => "centered";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

@@ -169,12 +169,15 @@ public sealed class FoundationComponentRenderer : IFoundationComponentRenderer
                 .ResolveAsync(siteScopeId, [component], cancellationToken)
                 .ConfigureAwait(false);
 
+            bool overlay = variant.Id is "background" or "video";
+            bool centered = variant.Id.Contains("centered", StringComparison.Ordinal)
+                            || variant.Id is "background" or "video";
             HeroSettings settings = new(
                 variant.Id,
                 sectionAppearance ?? componentAppearance,
-                TextAlignment: variant.Id.Contains("centered", StringComparison.Ordinal) ? "center" : "start",
+                TextAlignment: centered ? "center" : "start",
                 MediaPosition: variant.Id.Contains("split-right", StringComparison.Ordinal) ? "start" : "end",
-                UseOverlay: variant.Id.Equals("background", StringComparison.OrdinalIgnoreCase),
+                UseOverlay: overlay,
                 PrioritizeImage: true);
 
             string css = string.Join(' ',

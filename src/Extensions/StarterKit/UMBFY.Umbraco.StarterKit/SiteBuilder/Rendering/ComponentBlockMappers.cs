@@ -101,6 +101,8 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
         string? mediaAlt = PublishedValues.Text(c, "mediaAlt");
         UmbfyImage? image = _services.Media.Image(c, "media", mediaAlt);
         string? mediaUrl = image?.Url ?? BlockAppearanceMapper.SafeUrl(PublishedValues.Text(c, "mediaUrl"));
+        string? videoUrl = SafeHeroVideoUrl(PublishedValues.Text(c, "videoUrl"))
+                           ?? (IsVideoUrl(mediaUrl) ? mediaUrl : null);
 
         HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1");
         int headingLevel = heading.Level > 0 ? heading.Level : HeadingLevel(PublishedValues.Text(c, "headingLevel"), 1);
@@ -112,6 +114,12 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             descriptionHtml = string.IsNullOrWhiteSpace(plain) ? null : System.Net.WebUtility.HtmlEncode(plain);
         }
 
+        // When media is a video file, keep it on VideoUrl so the renderer can choose <video>.
+        if (videoUrl is not null && string.Equals(videoUrl, mediaUrl, StringComparison.Ordinal))
+        {
+            mediaUrl = null;
+        }
+
         HeroContent content = new(
             Heading: heading.Text,
             Eyebrow: PublishedValues.Text(c, "eyebrow"),
@@ -119,17 +127,19 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             SupportingText: PublishedValues.Text(c, "supportingText"),
             MediaUrl: mediaUrl,
             MediaAlt: image?.Alt ?? mediaAlt,
+            VideoUrl: videoUrl,
             Buttons: _services.ButtonGroup(c, appearance: ButtonGroupAppearance.HeroDefaults),
             HeadingLevel: headingLevel);
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
-        bool centered = variant.Id.StartsWith("centered", StringComparison.Ordinal) || variant.Id == "background";
+        bool centered = variant.Id.StartsWith("centered", StringComparison.Ordinal)
+                        || variant.Id is "background" or "video";
         HeroSettings settings = new(
             variant.Id,
             component.DefaultAppearance,
             TextAlignment: centered ? "center" : "start",
             MediaPosition: variant.Id == "split-right" ? "start" : "end",
-            UseOverlay: variant.Id == "background",
+            UseOverlay: variant.Id is "background" or "video",
             PrioritizeImage: true);
 
         ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: component.DefaultAppearance);
@@ -160,6 +170,18 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
         string digits = value.Trim().TrimStart('h', 'H');
         return int.TryParse(digits, out int level) ? Math.Clamp(level, 1, 6) : fallback;
     }
+
+    /// <summary>Site-relative .mp4/.webm only — never arbitrary remote video hosts in the hero.</summary>
+    internal static string? SafeHeroVideoUrl(string? value)
+    {
+        string? url = BlockAppearanceMapper.SafeUrl(value);
+        return IsVideoUrl(url) ? url : null;
+    }
+
+    internal static bool IsVideoUrl(string? url) =>
+        url is not null &&
+        (url.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
+         url.EndsWith(".webm", StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>
@@ -194,6 +216,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         ComponentSchemaAliases.RelatedContent,
         ComponentSchemaAliases.VideoEmbedContent,
         ComponentSchemaAliases.TabsContent,
+        ComponentSchemaAliases.TeamContent,
+        ComponentSchemaAliases.ProcessContent,
     ];
 
     public UmbfyBlockView? Map(UmbfyBlockContext context)
@@ -348,6 +372,25 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     Math.Max(0, (PublishedValues.Int(c, "defaultActiveIndex") ?? 1) - 1)),
                 content => content.Items.Count > 0,
                 _markup.RenderTabs),
+
+            ComponentSchemaAliases.TeamContent => Build(context, StarterKitConstants.TeamComponentId, "team",
+                () => new TeamContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    TeamMembers(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description"),
+                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                content => content.Members.Count > 0,
+                _markup.RenderTeam),
+
+            ComponentSchemaAliases.ProcessContent => Build(context, StarterKitConstants.ProcessComponentId, "process",
+                () => new ProcessContent(
+                    PublishedValues.Text(c, "heading") ?? string.Empty,
+                    StepItems(c),
+                    PublishedValues.Text(c, "eyebrow"),
+                    PublishedValues.Text(c, "description")),
+                content => content.Steps.Count > 0,
+                _markup.RenderProcess),
 
             _ => null,
         };
@@ -654,6 +697,59 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<TabItem>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<TeamMember> TeamMembers(IPublishedElement c, int columns = 3)
+    {
+        List<TeamMember> members = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(MaxItems))
+        {
+            string? name = PublishedValues.Text(item, "name");
+            if (name is null)
+            {
+                continue;
+            }
+
+            string? alt = PublishedValues.Text(item, "photoAlt");
+            UmbfyImage? photo = _services.Media.Image(item, "photo", alt);
+            members.Add(new TeamMember(
+                name,
+                PublishedValues.Text(item, "role"),
+                PublishedValues.Text(item, "bio"),
+                photo?.Url,
+                alt ?? photo?.Alt,
+                BlockMappingServices.ItemLink(item),
+                order++,
+                Appearance: _services.CardAppearance(settings, columns)));
+        }
+
+        return members.Count > 0 ? members : BlockMappingServices.LegacyItems<TeamMember>(c, "itemsJson");
+    }
+
+    private IReadOnlyList<StepItem> StepItems(IPublishedElement c)
+    {
+        List<StepItem> steps = [];
+        int order = 0;
+        foreach ((IPublishedElement item, IPublishedElement? settings) in PublishedValues.ElementsWithSettings(c, "items").Take(12))
+        {
+            string? title = PublishedValues.Text(item, "title");
+            if (title is null)
+            {
+                continue;
+            }
+
+            string? icon = PublishedValues.Text(item, "iconKey");
+            steps.Add(new StepItem(
+                title,
+                PublishedValues.Text(item, "description"),
+                MarketingValidation.IsSafeIconKey(icon) ? icon : null,
+                PublishedValues.Text(item, "stepLabel"),
+                order++,
+                Appearance: _services.CardAppearance(settings, 4)));
+        }
+
+        return steps.Count > 0 ? steps : BlockMappingServices.LegacyItems<StepItem>(c, "itemsJson");
     }
 
     /// <summary>

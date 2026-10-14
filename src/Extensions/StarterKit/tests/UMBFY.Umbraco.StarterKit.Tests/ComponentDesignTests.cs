@@ -34,6 +34,9 @@ public sealed partial class ComponentDesignTests
         Assert.Equal(new ComponentDesign { Hover = "lift" }, ComponentDesign.Parse("""{"hover":"lift","duration":"slow","delay":"long"}"""));
         Assert.False(ComponentDesign.Parse("""{"animation":"none","duration":"fast"}""").Animates);
         Assert.Null(ComponentDesign.Parse("""{"animation":"none","duration":"fast"}""").Duration);
+        Assert.True(ComponentDesign.Parse("""{"parallax":"medium"}""").HasParallax);
+        Assert.True(ComponentDesign.Parse("""{"parallax":"strong"}""").NeedsMotion);
+        Assert.False(ComponentDesign.Parse("""{"parallax":"wobble"}""").HasParallax);
         Assert.True(ComponentDesign.Parse("not json").IsEmpty);
         Assert.False(ComponentDesign.Parse("""{"border":"none","radius":"none"}""").HasPanel);
     }
@@ -91,7 +94,7 @@ public sealed partial class ComponentDesignTests
         Assert.Contains(SiteBuilderAliases.NewsletterSettingsKey, keys);
         Assert.DoesNotContain(SiteBuilderAliases.ImageBlockSettingsKey, keys);
         Assert.Equal(keys.Count, keys.Distinct().Count());
-        Assert.Equal(22, keys.Count);
+        Assert.Equal(24, keys.Count);
         Assert.Equal("Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner", PropertyEditorCatalog.ComponentDesigner);
     }
 
