@@ -102,6 +102,12 @@ public sealed class BlueprintValueConverter
         ["contactForm"] = "umbfyContactForm",
         ["searchResults"] = "umbfySearchResults",
         ["newsletter"] = "umbfyNewsletterSignup",
+        ["team"] = "umbfyTeam",
+        ["process"] = "umbfyProcess",
+        ["countdown"] = "umbfyCountdown",
+        ["schedule"] = "umbfySchedule",
+        ["caseStudy"] = "umbfyCaseStudy",
+        ["caseStudies"] = "umbfyCaseStudy",
 
         // Footer Builder (SK-08.6)
         ["footerRow"] = "umbfyFooterRow",
@@ -454,6 +460,37 @@ public sealed class BlueprintValueConverter
                 JsonObject expanded = node.DeepClone().AsObject();
                 Rename(expanded, "url", "sourceUrl");
                 expanded.Remove("provider");
+                return expanded;
+            }
+
+            case "umbfyTeamMember":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "title", "name");
+                Rename(expanded, "image", "photo");
+                return expanded;
+            }
+
+            case "umbfyStepItem":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "icon", "iconKey");
+                Rename(expanded, "label", "stepLabel");
+                return expanded;
+            }
+
+            case "umbfyCaseStudyItem":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "description", "summary");
+                Rename(expanded, "media", "image");
+                return expanded;
+            }
+
+            case "umbfyScheduleSession":
+            {
+                JsonObject expanded = node.DeepClone().AsObject();
+                Rename(expanded, "photo", "speakerPhoto");
                 return expanded;
             }
 
