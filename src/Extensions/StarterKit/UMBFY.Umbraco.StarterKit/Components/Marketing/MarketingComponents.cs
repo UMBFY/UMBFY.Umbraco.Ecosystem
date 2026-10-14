@@ -484,6 +484,94 @@ public sealed class ProcessComponent : IComponentDescriptor
     public int CatalogSortOrder => 32;
 }
 
+public sealed class CountdownComponent : IComponentDescriptor
+{
+    public static CountdownComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.CountdownComponentId;
+    public string Name => "Countdown";
+    public string Category => ComponentCategory.ConversionAndCta.Id;
+    public string Description => "Live countdown to a launch, event or deadline.";
+    public string Icon => "icon-timer";
+    public IReadOnlyList<string> Keywords { get; } = ["countdown", "timer", "launch", "event", "deadline"];
+    public string ContentSchemaReference => "umbfy.content.countdown/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.CountdownContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.CountdownSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("stacked", "Stacked", "Centered units in a row."),
+        new("inline", "Inline", "Compact inline units."),
+        new("cards", "Cards", "Each unit in a card."),
+        new("minimal", "Minimal", "Quiet numbers only."),
+    ];
+    public string DefaultVariantId => "stacked";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults with { Alignment = "center" };
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:countdown", "component:countdown-js"];
+    public string ViewFolder => "Countdown";
+    public int CatalogSortOrder => 62;
+}
+
+public sealed class ScheduleComponent : IComponentDescriptor
+{
+    public static ScheduleComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.ScheduleComponentId;
+    public string Name => "Schedule";
+    public string Category => ComponentCategory.ContentAndText.Id;
+    public string Description => "Event agenda with times, titles and optional speakers.";
+    public string Icon => "icon-calendar-alt";
+    public IReadOnlyList<string> Keywords { get; } = ["schedule", "agenda", "event", "sessions", "conference"];
+    public string ContentSchemaReference => "umbfy.content.schedule/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.ScheduleContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.ScheduleSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("list", "List", "Chronological session list."),
+        new("days", "By Day", "Sessions grouped with day tabs."),
+        new("cards", "Cards", "Session cards."),
+        new("compact", "Compact", "Dense timetable."),
+    ];
+    public string DefaultVariantId => "list";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:schedule", "component:tabs-js"];
+    public string ViewFolder => "Schedule";
+    public int CatalogSortOrder => 27;
+}
+
+public sealed class CaseStudyComponent : IComponentDescriptor
+{
+    public static CaseStudyComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.CaseStudyComponentId;
+    public string Name => "Case Studies";
+    public string Category => ComponentCategory.CardsAndListings.Id;
+    public string Description => "Portfolio / case study grid with image, client and summary.";
+    public string Icon => "icon-picture";
+    public IReadOnlyList<string> Keywords { get; } = ["case study", "portfolio", "projects", "work"];
+    public string ContentSchemaReference => "umbfy.content.case-study/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.CaseStudyContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.CaseStudySettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("grid", "Grid", "Equal project cards."),
+        new("featured", "Featured First", "Lead project emphasized."),
+        new("alternating", "Alternating", "Image left/right alternating rows."),
+        new("compact", "Compact", "Dense project tiles."),
+        new("overlay", "Overlay", "Title over the image."),
+    ];
+    public string DefaultVariantId => "grid";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:case-study"];
+    public string ViewFolder => "CaseStudy";
+    public int CatalogSortOrder => 49;
+}
+
 /// <summary>Registers all SK-07 marketing components onto the shared registry.</summary>
 public static class MarketingComponentRegistration
 {
@@ -505,6 +593,9 @@ public static class MarketingComponentRegistration
         TabsComponent.Instance,
         TeamComponent.Instance,
         ProcessComponent.Instance,
+        CountdownComponent.Instance,
+        ScheduleComponent.Instance,
+        CaseStudyComponent.Instance,
     ];
 
     public static void RegisterAll(IComponentRegistry registry)

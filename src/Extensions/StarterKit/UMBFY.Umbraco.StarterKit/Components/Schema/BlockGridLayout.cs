@@ -65,12 +65,14 @@ public static class BlockGridLayout
         new(SiteBuilderAliases.ImageBlockKey, SiteBuilderAliases.ImageBlockSettingsKey, "Image {=caption}", SiteBuilderAliases.GroupContentKey),
         new(ComponentSchemaAliases.FaqContentKey, ComponentSchemaAliases.FaqSettingsKey, "FAQ: {=heading}", SiteBuilderAliases.GroupContentKey),
         new(ComponentSchemaAliases.TabsContentKey, ComponentSchemaAliases.TabsSettingsKey, "Tabs: {=heading}", SiteBuilderAliases.GroupContentKey),
+        new(ComponentSchemaAliases.ScheduleContentKey, ComponentSchemaAliases.ScheduleSettingsKey, "Schedule: {=heading}", SiteBuilderAliases.GroupContentKey),
 
         // Features & lists
         new(ComponentSchemaAliases.FeatureGridContentKey, ComponentSchemaAliases.FeatureGridSettingsKey, "Features: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.IconListContentKey, ComponentSchemaAliases.IconListSettingsKey, "Icon List: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.ProcessContentKey, ComponentSchemaAliases.ProcessSettingsKey, "Process: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.CardGridContentKey, ComponentSchemaAliases.CardGridSettingsKey, "Cards: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
+        new(ComponentSchemaAliases.CaseStudyContentKey, ComponentSchemaAliases.CaseStudySettingsKey, "Case Studies: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(ComponentSchemaAliases.RelatedContentKey, ComponentSchemaAliases.RelatedContentSettingsKey, "Page Listing: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
         new(SiteBuilderAliases.SearchResultsBlockKey, SiteBuilderAliases.SearchResultsSettingsKey, "Search Results", SiteBuilderAliases.GroupContentKey),
 
@@ -83,6 +85,7 @@ public static class BlockGridLayout
         // Conversion
         new(ComponentSchemaAliases.CtaBannerContentKey, ComponentSchemaAliases.CtaBannerSettingsKey, "Call to Action: {=heading}", SiteBuilderAliases.GroupConversionKey),
         new(ComponentSchemaAliases.PricingContentKey, ComponentSchemaAliases.PricingSettingsKey, "Pricing: {=heading}", SiteBuilderAliases.GroupConversionKey),
+        new(ComponentSchemaAliases.CountdownContentKey, ComponentSchemaAliases.CountdownSettingsKey, "Countdown: {=heading}", SiteBuilderAliases.GroupConversionKey),
         new(SiteBuilderAliases.ContactFormBlockKey, SiteBuilderAliases.ContactFormSettingsKey, "Contact Form: {=heading}", SiteBuilderAliases.GroupConversionKey),
         new(SiteBuilderAliases.NewsletterBlockKey, SiteBuilderAliases.NewsletterSettingsKey, "Newsletter: {=heading}", SiteBuilderAliases.GroupConversionKey),
 
