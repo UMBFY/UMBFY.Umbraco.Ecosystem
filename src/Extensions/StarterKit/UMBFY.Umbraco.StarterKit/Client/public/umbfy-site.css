@@ -1322,8 +1322,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-statistics__list { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); text-align: center; }
 .umbfy-stat__value { font-size: var(--umbfy-type-display-l-size, clamp(2.25rem, 4vw + 1rem, 3.25rem)); font-weight: 800; line-height: 1.1; color: var(--umbfy-color-primary, #2563eb); margin: 0 !important; }
 .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
-/* SK-08.4.7: a long value ("99.95%") shrinks to fit its column instead of pushing the page sideways on tablets. */
-.umbfy-stat { container-type: inline-size; }
+/* SK-08.4.7: a long value ("99.95%") shrinks to fit its column instead of pushing the page sideways on tablets.
+   Size containment zeros flex-item intrinsic width (Chromium) — keep a usable min basis so Inline stats do not overlap. */
+.umbfy-stat { container-type: inline-size; min-inline-size: min(100%, 6.5rem); }
 .umbfy-stat > .umbfy-stat__value { font-size: min(var(--umbfy-type-display-l-size, clamp(2.25rem, 4vw + 1rem, 3.25rem)), 23cqi); }
 .umbfy-stat__label { font-weight: 600; margin: var(--umbfy-space-2, .5rem) 0 0 !important; }
 .umbfy-stat__desc { font-size: .9rem; color: var(--umbfy-color-text-muted, #64748b); }
@@ -1814,7 +1815,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   .umbfy-stat.umbfy-card--span { grid-column: span var(--umbfy-span, 1); }
 }
 .umbfy-component--statistics.umbfy-component--variant-inline .umbfy-statistics__list { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--umbfy-space-6, 1.5rem) var(--umbfy-space-12, 3rem); }
-.umbfy-component--statistics.umbfy-component--variant-inline .umbfy-stat { flex: 0 1 auto; }
+.umbfy-component--statistics.umbfy-component--variant-inline .umbfy-stat { flex: 1 1 8rem; max-inline-size: 14rem; }
 .umbfy-component--statistics.umbfy-component--variant-inline .umbfy-stat > .umbfy-stat__value { font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); }
 .umbfy-component--statistics.umbfy-component--variant-cards .umbfy-stat {
   padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));

@@ -56,6 +56,18 @@ public sealed class AuditCloseoutTests
         Assert.Matches(@":is\(\.umbfy-text-center, \.umbfy-text-end\):not\(\.umbfy-component--variant-icon-left\) \.umbfy-feature-grid__item > :is\(\.umbfy-feature-grid__icon, \.umbfy-badge\) \{ justify-self: center; \}", css);
     }
 
+    [Fact]
+    public void StatisticsInline_KeepsAFlexBasis_DespiteContainerQueries()
+    {
+        // container-type: inline-size on a flex item collapses width to 0 in Chromium unless a min basis is set.
+        string css = File.ReadAllText(Path.Combine(Public, "umbfy-site.css"));
+        Assert.Contains(".umbfy-stat { container-type: inline-size; min-inline-size: min(100%, 6.5rem); }", css, StringComparison.Ordinal);
+        Assert.Contains(
+            ".umbfy-component--statistics.umbfy-component--variant-inline .umbfy-stat { flex: 1 1 8rem; max-inline-size: 14rem; }",
+            css,
+            StringComparison.Ordinal);
+    }
+
     private static string Root()
     {
         string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;
