@@ -58,6 +58,21 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     return index === 0 || this.#visibleOptions(group).some((o) => this._value[o.option] != null);
   }
 
+  /** Override to inject look presets (or similar) above a group's option rows. */
+  protected renderGroupBody(_group: ChoiceGroup, options: ChoiceOption[]): TemplateResult {
+    return html`${options.map((o) => (o.toggle ? this.#toggle(o) : this.#choice(o)))}`;
+  }
+
+  /** Override for a custom collapsed-row summary (e.g. Style look name). */
+  protected groupSummary(group: ChoiceGroup, options: ChoiceOption[]): string {
+    return this.#defaultSummary(options) || group.help || "All on Default";
+  }
+
+  /** Count of changed options shown on the collapsed row badge. */
+  protected groupChangedCount(options: ChoiceOption[]): number {
+    return options.filter((o) => this._value[o.option] != null).length;
+  }
+
   #visibleOptions(group: ChoiceGroup): ChoiceOption[] {
     return group.options.filter((o) => this.optionVisible(o, group));
   }
@@ -72,29 +87,28 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
       </div>
       ${this.groups.map((group, i) => {
         const options = this.#visibleOptions(group);
-        if (options.length === 0) return nothing;
+        // Style (and similar) groups may still render a look strip when fine-tune rows are hidden.
+        const body = this.renderGroupBody(group, options);
+        if (options.length === 0 && group.title !== "Style") return nothing;
+        const changed = this.groupChangedCount(group.options.filter((o) => this.optionVisible(o, group) || this._value[o.option] != null));
         return html`
         <details class="cd-group" ?open=${this.groupOpen(group, i)}>
           <summary>
             <span class="cd-summary-text">
               <span class="cd-summary-title">${group.title}</span>
-              <span class="cd-help">${this.#summary(options) || group.help || "All on Default"}</span>
+              <span class="cd-help">${this.groupSummary(group, options)}</span>
             </span>
-            ${this.#changed(options) ? html`<span class="cd-changed">${this.#changed(options)} changed</span>` : nothing}
+            ${changed ? html`<span class="cd-changed">${changed} changed</span>` : nothing}
             <span class="cd-chevron" aria-hidden="true"></span>
           </summary>
-          <div class="cd-body">${options.map((o) => (o.toggle ? this.#toggle(o) : this.#choice(o)))}</div>
+          <div class="cd-body">${body}</div>
         </details>`;
       })}
     `;
   }
 
-  #changed(options: ChoiceOption[]): number {
-    return options.filter((o) => this._value[o.option] != null).length;
-  }
-
   /** The chosen values of a group in words, e.g. "Floating · Large corners", shown on its collapsed row. */
-  #summary(options: ChoiceOption[]): string {
+  #defaultSummary(options: ChoiceOption[]): string {
     return options
       .filter((o) => this._value[o.option] != null)
       .map((o) => (o.toggle ? o.label : `${o.label}: ${this.catalog[o.option]?.find(([v]) => v === this._value[o.option])?.[1] ?? ""}`))
@@ -105,6 +119,12 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     const value = this._value[option] ?? null;
     const id = `cd-${option}`;
     const fallback = this.defaultLabel(option);
+    const fallbackKey = fallback.trim().toLowerCase();
+    // Hide catalog tiles that only repeat the Default meaning (e.g. "None" next to "Default · None"),
+    // but keep the tile if it is the currently stored value so the selection stays visible.
+    const choices = (this.catalog[option] ?? []).filter(
+      ([choice, name]) => value === choice || name.trim().toLowerCase() !== fallbackKey,
+    );
     return html`<div class="cd-field">
       <span class="cd-label" id=${id}>${label}</span>
       ${help ? html`<span class="cd-help">${help}</span>` : nothing}
@@ -113,7 +133,7 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
           aria-label=${`Default: ${fallback}`} @click=${() => this.set(option, null)}>
           Default <span class="cd-help" aria-hidden="true">${fallback}</span>
         </button>
-        ${(this.catalog[option] ?? []).map(([choice, name]) => html`<button type="button" class="cd-tile" aria-pressed=${value === choice}
+        ${choices.map(([choice, name]) => html`<button type="button" class="cd-tile" aria-pressed=${value === choice}
           @click=${() => this.set(option, choice)}>${name}</button>`)}
       </div>
     </div>`;
@@ -145,6 +165,7 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     .cd-chevron { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: 0 4px 4px; opacity: .7; flex: none; }
     .cd-group[open] .cd-chevron { transform: rotate(-135deg); margin-bottom: -4px; }
     .cd-body { padding: 4px 16px 12px; }
+    .cd-fine { border-top: 1px solid var(--uui-color-border); margin-top: 8px; padding-top: 2px; }
     .cd-field { display: grid; gap: 6px; margin: 14px 0; }
     .cd-label { font-weight: 600; font-size: 13px; }
     .cd-tiles { display: flex; flex-wrap: wrap; gap: 8px; }

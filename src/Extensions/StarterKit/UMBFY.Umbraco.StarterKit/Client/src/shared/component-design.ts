@@ -1,6 +1,34 @@
 /** Component Design model (mirrors SiteBuilder/Design/ComponentDesign.cs). */
 
-import type { ChoiceCatalog } from "./choices.js";
+import type { ChoiceCatalog, ChoiceValue } from "./choices.js";
+
+/** Style look shortcuts applied to panel / border / corners / shadow together. */
+export type StyleLookId = "plain" | "card" | "elevated" | "inverted";
+
+export interface StyleLook {
+  id: StyleLookId;
+  name: string;
+  help: string;
+  /** null clears the option (Default / inherit). */
+  values: { preset: string | null; border: string | null; radius: string | null; shadow: string | null };
+}
+
+export const STYLE_LOOKS: readonly StyleLook[] = [
+  { id: "plain", name: "Plain", help: "No panel", values: { preset: null, border: null, radius: null, shadow: null } },
+  { id: "card", name: "Card", help: "Soft card", values: { preset: "card", border: null, radius: "medium", shadow: "soft" } },
+  { id: "elevated", name: "Elevated", help: "Raised panel", values: { preset: "elevated", border: null, radius: "medium", shadow: "elevated" } },
+  { id: "inverted", name: "Inverted", help: "Dark panel", values: { preset: "inverted", border: null, radius: "medium", shadow: null } },
+];
+
+const STYLE_KEYS = ["preset", "border", "radius", "shadow"] as const;
+
+/** Which look matches the current value, or null when customised. */
+export function matchStyleLook(value: ChoiceValue): StyleLookId | null {
+  for (const look of STYLE_LOOKS) {
+    if (STYLE_KEYS.every((key) => (value[key] ?? null) === look.values[key])) return look.id;
+  }
+  return null;
+}
 
 /** Every choice with its label. Must match ComponentDesign.Choices on the server. */
 export const COMPONENT_CHOICES: ChoiceCatalog = {

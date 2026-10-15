@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseChoices } from "./choices.js";
-import { COMPONENT_CHOICES, componentDefault } from "./component-design.js";
+import { COMPONENT_CHOICES, componentDefault, matchStyleLook } from "./component-design.js";
 
 describe("component design", () => {
   it("matches the server's choices", () => {
@@ -32,5 +32,13 @@ describe("component design", () => {
 
   it("describes every Default", () => {
     for (const option of Object.keys(COMPONENT_CHOICES)) expect(componentDefault(option)).not.toBe("Default");
+  });
+
+  it("matches style look shortcuts", () => {
+    expect(matchStyleLook({})).toBe("plain");
+    expect(matchStyleLook({ preset: "card", radius: "medium", shadow: "soft" })).toBe("card");
+    expect(matchStyleLook({ preset: "elevated", radius: "medium", shadow: "elevated" })).toBe("elevated");
+    expect(matchStyleLook({ preset: "inverted", radius: "medium" })).toBe("inverted");
+    expect(matchStyleLook({ preset: "card", border: "thin" })).toBeNull();
   });
 });
