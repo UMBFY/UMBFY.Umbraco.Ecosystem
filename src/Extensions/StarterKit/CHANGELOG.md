@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.38.0
+
+**Theme Designer & Component Designer clarity** (Simple mode that stays simple).
+
+- **Theme Designer Simple**: brand colours, fonts, type size/weight, spacing, corners/buttons/shadows, layout
+  and motion intensity. Colour schemes, button / text style libraries, per-element shape overrides, motion
+  fine-tune, font hosting and token import stay in **Advanced**. Wider panel, softer groups, clearer mode toggle.
+- **Component Designer**: Style opens by default; Animation timing appears only after an entrance is chosen;
+  overlap amount / phone behaviour appear only with a position; Hover / Depth / Position merge into **Effects**.
+
 ## 0.37.0
 
 SK-08.14 **Editor & theme polish**. Schema `starter-kit-component-schema-v5` /

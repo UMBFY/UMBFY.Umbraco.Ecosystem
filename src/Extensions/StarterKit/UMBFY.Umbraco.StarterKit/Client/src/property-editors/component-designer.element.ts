@@ -1,10 +1,14 @@
 import { html, customElement } from "@umbraco-cms/backoffice/external/lit";
 import { COMPONENT_CHOICES, componentDefault, OVERLAP_OPTIONS, TIMING_OPTIONS } from "../shared/component-design.js";
-import { UmbfyChoiceDesignerElement, type ChoiceGroup } from "./choice-designer.base.js";
+import { UmbfyChoiceDesignerElement, type ChoiceGroup, type ChoiceOption } from "./choice-designer.base.js";
 
 /**
  * Design & Motion (SK-08.4.6) on a section or marketing component: a panel look, spacing, an entrance
  * animation and hover effects. Background, padding, width and visibility stay on the Appearance tab.
+ *
+ * Progressive disclosure: Style opens by default; timing appears only with an entrance animation;
+ * overlap amount / phone behaviour appear only with a position; Hover / Depth / Position stay collapsed
+ * until changed so the editor does not feel crowded.
  */
 @customElement("umbfy-sk-component-designer")
 export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement {
@@ -23,6 +27,7 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
     },
     {
       title: "Spacing",
+      help: "Space around and inside this block.",
       options: [
         { option: "margin", label: "Space above and below" },
         { option: "density", label: "Space inside cards" },
@@ -41,18 +46,11 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
       ],
     },
     {
-      title: "Hover",
-      options: [{ option: "hover", label: "Cards and items on hover", help: "Also shown when an item has keyboard focus." }],
-    },
-    {
-      title: "Depth",
-      help: "Scroll-linked movement on media and background images. Skipped when the visitor prefers reduced motion.",
-      options: [{ option: "parallax", label: "Parallax", help: "Moves images and backgrounds slightly as the page scrolls." }],
-    },
-    {
-      title: "Position",
-      help: "Let this block overlap its neighbour or float as a raised panel. Reading and keyboard order never change.",
+      title: "Effects",
+      help: "Hover, parallax and overlap — optional extras.",
       options: [
+        { option: "hover", label: "Cards and items on hover", help: "Also shown when an item has keyboard focus." },
+        { option: "parallax", label: "Parallax", help: "Moves images and backgrounds slightly as the page scrolls. Skipped when the visitor prefers reduced motion." },
         { option: "overlap", label: "Position", help: "The content rises into the next-door section while this block's background stays in place, so pair it with a panel style (Card, Elevated, Inverted…) above." },
         { option: "overlapSize", label: "Overlap amount" },
         { option: "overlapMobile", label: "On phones" },
@@ -64,7 +62,24 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
     return componentDefault(option);
   }
 
-  /** Timing choices are dropped (and hidden by the server) without an entrance animation. */
+  protected override optionVisible(option: ChoiceOption, _group: ChoiceGroup): boolean {
+    if ((TIMING_OPTIONS as readonly string[]).includes(option.option)) {
+      const anim = this._value.animation;
+      return anim != null && anim !== "none";
+    }
+    if ((OVERLAP_OPTIONS as readonly string[]).includes(option.option)) {
+      return this._value.overlap != null;
+    }
+    return true;
+  }
+
+  /** Style opens by default; other groups only when they already have changes. */
+  protected override groupOpen(group: ChoiceGroup, _index: number): boolean {
+    if (group.title === "Style") return true;
+    return group.options.some((o) => this.optionVisible(o, group) && this._value[o.option] != null);
+  }
+
+  /** Timing choices are dropped (and hidden) without an entrance animation. */
   protected override set(option: string, value: string | boolean | null): void {
     super.set(option, value);
     if (option === "animation" && (value == null || value === "none")) {
