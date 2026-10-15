@@ -313,10 +313,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         <aside class="td-panel">
           <div class="td-head">
             <div class="td-head-row">
-              <strong class="td-title">Theme</strong>
+              <strong class="td-title">Theme Designer</strong>
               <div class="td-mode" role="group" aria-label="Detail level">
-                <button type="button" aria-pressed=${!this._advanced} @click=${() => (this._advanced = false)}>Simple</button>
-                <button type="button" aria-pressed=${this._advanced} @click=${() => (this._advanced = true)}>Advanced</button>
+                <button type="button" aria-pressed=${!this._advanced} @click=${() => this.#setAdvanced(false)}>Simple</button>
+                <button type="button" aria-pressed=${this._advanced} @click=${() => this.#setAdvanced(true)}>Advanced</button>
               </div>
             </div>
             ${this.#contrastSummary()}
@@ -388,11 +388,36 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       this.shadowRoot?.querySelector(`#td-acc-${s}-head`)?.closest(".td-acc")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   }
 
+  #setAdvanced(on: boolean): void {
+    this._advanced = on;
+    // Advanced-only accordion row disappears in Simple — land somewhere useful.
+    if (!on && this._section === "advanced") this._section = "colors";
+  }
+
   #sections(): Section[] {
     const sections: Section[] = ["start", "colors", "fonts", "type", "spacing", "shape", "layout", "motion"];
     if (this._advanced) sections.push("advanced");
     if (this._options?.canManageLocks) sections.push("locks");
     return sections;
+  }
+
+  /** Hint under Simple Colours when libraries exist but are edited in Advanced. */
+  #librariesHint(): TemplateResult | typeof nothing {
+    if (this._advanced) return nothing;
+    const schemes = this._recipe.palette?.schemes?.length ?? 0;
+    const buttons = this._recipe.buttons?.styles?.length ?? 0;
+    const text = this._recipe.text?.styles?.length ?? 0;
+    if (!schemes && !buttons && !text) {
+      return html`<p class="td-help td-more">Colour schemes, button styles and text styles are in
+        <button type="button" class="td-link" @click=${() => this.#setAdvanced(true)}>Advanced</button>.</p>`;
+    }
+    const parts = [
+      schemes ? `${schemes} colour scheme${schemes > 1 ? "s" : ""}` : null,
+      buttons ? `${buttons} button style${buttons > 1 ? "s" : ""}` : null,
+      text ? `${text} text style${text > 1 ? "s" : ""}` : null,
+    ].filter(Boolean);
+    return html`<p class="td-help td-more">${parts.join(" · ")} — edit in
+      <button type="button" class="td-link" @click=${() => this.#setAdvanced(true)}>Advanced</button>.</p>`;
   }
 
   #toolbar(): TemplateResult {
@@ -550,9 +575,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           <button type="button" aria-pressed=${this._recipe.darkMode === "auto"} @click=${() => this.#update((r) => ({ ...r, darkMode: "auto" }))}>Follow visitor's device</button>
         </div>
       </div>`)}
-      ${this.#schemesGroup()}
-      ${this.#buttonStylesGroup()}
-      ${this.#textStylesGroup()}
+      ${this._advanced
+        ? html`${this.#schemesGroup()}${this.#buttonStylesGroup()}${this.#textStylesGroup()}`
+        : this.#librariesHint()}
       ${this.#contrastList()}
     `;
   }
@@ -785,7 +810,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           @click=${() => this.#update((r) => ({ ...r, fonts: { ...r.fonts, heading: { id: p.heading }, body: { id: p.body } } }))}>${p.name}</button>`)}
       </div>`)}
       ${this.#group("Fonts", html`${this.#fontSelect("Headings", "heading")} ${this.#fontSelect("Body text", "body")}`)}
-      ${this.#group("Loading", html`
+      ${this._advanced
+        ? this.#group("Loading", html`
       <div class="td-field">
         <span class="td-label">Google Fonts</span>
         <div class="td-segment" role="group">
@@ -793,7 +819,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           <button type="button" aria-pressed=${f.hosting === "self"} @click=${() => this.#update((r) => ({ ...r, fonts: { ...r.fonts, hosting: "self" } }))}>Host on this website</button>
         </div>
         <span class="td-help">"Host on this website" copies the fonts once, so visitors' browsers never contact Google (privacy-friendly, GDPR).</span>
-      </div>`)}
+      </div>`)
+        : nothing}
     `;
   }
 
@@ -843,6 +870,13 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         ["700", "Bold", html`<span class="td-aa" style="font-weight:700">Aa</span>`],
         ["800", "Heavy", html`<span class="td-aa" style="font-weight:800">Aa</span>`],
       ], (v) => this.#update((r) => ({ ...r, type: { ...r.type, headingWeight: Number(v) } })))}
+      <label class="td-check">
+        <input type="checkbox" .checked=${t.uppercaseHeadings}
+          @change=${(e: Event) => this.#update((r) => ({ ...r, type: { ...r.type, uppercaseHeadings: (e.target as HTMLInputElement).checked } }))} />
+        HEADINGS IN CAPITALS
+      </label>
+      ${this._advanced
+        ? html`
       ${this.#optional("Heading line spacing", "Space between lines of a multi-line heading.", t.headingLineHeight, "Normal", [
         ["tight", "Tight", html`<span class="td-lines" style="gap:1px"><span></span><span></span></span>`],
         ["normal", "Normal", html`<span class="td-lines" style="gap:3px"><span></span><span></span></span>`],
@@ -852,18 +886,16 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         ["tight", "Tight", html`<span class="td-aa" style="letter-spacing:-0.06em">Aa</span>`],
         ["normal", "Normal", html`<span class="td-aa">Aa</span>`],
         ["wide", "Wide", html`<span class="td-aa" style="letter-spacing:0.12em">Aa</span>`],
-      ], (v) => setType("headingTracking", v as ThemeRecipe["type"]["headingTracking"]))}
-      <label class="td-check">
-        <input type="checkbox" .checked=${t.uppercaseHeadings}
-          @change=${(e: Event) => this.#update((r) => ({ ...r, type: { ...r.type, uppercaseHeadings: (e.target as HTMLInputElement).checked } }))} />
-        HEADINGS IN CAPITALS
-      </label>`)}
+      ], (v) => setType("headingTracking", v as ThemeRecipe["type"]["headingTracking"]))} `
+        : nothing}`)}
       ${this.#group("Body text", html`
       ${this.#choice("Line spacing", t.lineHeight, [
         ["tight", "Tight", html`<span class="td-lines" style="gap:2px"><span></span><span></span><span></span></span>`],
         ["normal", "Normal", html`<span class="td-lines" style="gap:4px"><span></span><span></span><span></span></span>`],
         ["relaxed", "Relaxed", html`<span class="td-lines" style="gap:6px"><span></span><span></span><span></span></span>`],
       ], (v) => this.#update((r) => ({ ...r, type: { ...r.type, lineHeight: v as ThemeRecipe["type"]["lineHeight"] } })))}
+      ${this._advanced
+        ? html`
       ${this.#optional("Text weight", "Light body text needs a font that has a light weight.", t.bodyWeight, "Regular", [
         ["light", "Light", html`<span class="td-aa td-body" style="font-weight:300">Aa</span>`],
         ["regular", "Regular", html`<span class="td-aa td-body" style="font-weight:400">Aa</span>`],
@@ -877,7 +909,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         ["compact", "Compact", html`<span class="td-lines" style="gap:3px"><span></span><span></span><span></span></span>`],
         ["normal", "Normal", html`<span class="td-lines" style="gap:6px"><span></span><span></span><span></span></span>`],
         ["relaxed", "Relaxed", html`<span class="td-lines" style="gap:9px"><span></span><span></span><span></span></span>`],
-      ], (v) => setType("paragraphSpacing", v as ThemeRecipe["type"]["paragraphSpacing"]))}`)}
+      ], (v) => setType("paragraphSpacing", v as ThemeRecipe["type"]["paragraphSpacing"]))} `
+        : nothing}`)}
     `;
   }
 
@@ -943,12 +976,15 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       ${this.#group("Corners", html`
       ${this.#choice("Corners", s.corners, corners(["sharp", "subtle", "soft", "rounded", "extra", "pill"]),
         (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, corners: v as ThemeRecipe["shape"]["corners"] } })))}
+      ${this._advanced
+        ? html`
       ${this.#optional("Cards", "Cards, testimonials, pricing plans and framed panels. Leaf rounds two opposite corners.", s.cards,
         "Same as corners", corners(["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]), setShape("cards"))}
       ${this.#optional("Images", "Photos, videos and galleries.", s.images, "Same as corners",
         corners(["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]), setShape("images"))}
       ${this.#optional("Form fields", "Text boxes and drop-down lists in forms.", s.inputs, "Same as corners",
-        corners(["sharp", "subtle", "soft", "rounded", "pill"]), setShape("inputs"))}`)}
+        corners(["sharp", "subtle", "soft", "rounded", "pill"]), setShape("inputs"))} `
+        : nothing}`)}
       ${this.#group("Buttons", html`
       ${this.#choice("Buttons", s.buttons, (["square", "rounded", "pill"] as const).map((v) => [
         v, title(v), html`<span class="td-button" style="border-radius:${buttonRadius[v]};background:${primary}"></span>`,
@@ -960,8 +996,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       ${this.#group("Shadows", html`
       ${this.#choice("Shadows", s.shadows, shadows(["none", "subtle", "strong"]),
         (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, shadows: v as ThemeRecipe["shape"]["shadows"] } })))}
-      ${this.#optional("Card shadow", "Linked cards get the next level up when hovered.", s.cardShadow, "From shadows",
-        shadows(elementShadows), setShape("cardShadow"))}`)}
+      ${this._advanced
+        ? this.#optional("Card shadow", "Linked cards get the next level up when hovered.", s.cardShadow, "From shadows",
+          shadows(elementShadows), setShape("cardShadow"))
+        : nothing}`)}
       ${this._advanced
         ? this.#group("Lines & menus", html`
             ${this.#optional("Border width", "Lines around fields, menus and the header.", s.borderWidth, "Thin", (["none", "thin", "medium", "thick"] as const).map((v) => [
@@ -1014,7 +1052,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           </button>`)}
         </div>
       </div>`)}
-      ${this.#group("Fine-tune", html`
+      ${this._advanced
+        ? this.#group("Fine-tune", html`
       ${this.#optional("Transition speed", "Menus open and cards react at this speed.", m.speed, "Normal", (["instant", "fast", "normal", "slow"] as const).map((v) => [
         v, title(v), nothing,
       ]), set("speed"))}
@@ -1023,7 +1062,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       ], set("easing"))}
       ${this.#optional("Hover", "How far linked cards rise when hovered.", m.hoverLift, "Normal", (["none", "subtle", "normal", "strong"] as const).map((v) => [
         v, v === "none" ? "Stay still" : title(v), nothing,
-      ]), set("hoverLift"))}`)}
+      ]), set("hoverLift"))}`)
+        : nothing}
       ${this.#group("Try it", html`
       <div class="td-field">
         <span class="td-help">Hover or focus the card to feel the motion.</span>
@@ -1170,57 +1210,61 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-btn-preview { display: inline-flex; align-items: center; padding: 0.45rem 1rem; font-weight: 600; font-size: 0.8125rem; }
 
     :host { display: block; font-family: var(--uui-font-family), sans-serif; color: var(--uui-color-text); }
-    .td { display: grid; grid-template-columns: minmax(360px, 420px) 1fr; gap: var(--uui-size-space-5); min-height: 720px; height: calc(100vh - 240px); }
+    .td { display: grid; grid-template-columns: minmax(400px, 480px) 1fr; gap: var(--uui-size-space-6); min-height: 720px; height: calc(100vh - 220px); }
     @media (max-width: 1100px) { .td { grid-template-columns: 1fr; height: auto; } .td-preview { height: 640px; } }
-    .td-panel { overflow-y: auto; padding-right: var(--uui-size-space-3); display: flex; flex-direction: column; gap: var(--uui-size-space-3); }
-    .td-head { display: grid; gap: var(--uui-size-space-2); padding-bottom: var(--uui-size-space-3); background: var(--uui-color-surface); }
-    .td-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .td-title { font-size: 15px; }
+    .td-panel { overflow-y: auto; padding: 4px 12px 16px 2px; display: flex; flex-direction: column; gap: 14px; }
+    .td-head { display: grid; gap: 8px; padding: 4px 2px 12px; background: var(--uui-color-surface); border-bottom: 1px solid var(--uui-color-border); }
+    .td-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .td-title { font-size: 17px; letter-spacing: -0.01em; }
 
     /* Accordion: one row per section with a live summary; one open at a time. */
-    .td-accordion { display: grid; gap: 8px; }
-    .td-acc { border: 1px solid var(--uui-color-border); border-radius: 10px; background: var(--uui-color-surface); scroll-margin-top: 4px; }
-    .td-acc[data-open] { border-color: var(--uui-color-border-emphasis); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .td-accordion { display: grid; gap: 10px; }
+    .td-acc { border: 1px solid var(--uui-color-border); border-radius: 12px; background: var(--uui-color-surface); scroll-margin-top: 4px; }
+    .td-acc[data-open] { border-color: var(--uui-color-border-emphasis); box-shadow: 0 1px 0 rgba(0,0,0,.04); }
     .td-acc-heading { margin: 0; font-size: inherit; }
     /* The open section's header stays visible while its fields scroll. */
-    .td-acc[data-open] .td-acc-heading { position: sticky; top: 0; z-index: 2; background: var(--uui-color-surface); border-radius: 10px 10px 0 0; }
+    .td-acc[data-open] .td-acc-heading { position: sticky; top: 0; z-index: 2; background: var(--uui-color-surface); border-radius: 12px 12px 0 0; }
     .td-acc-head {
-      display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 0; background: none;
-      color: inherit; text-align: left; cursor: pointer; border-radius: 10px;
+      display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none;
+      color: inherit; text-align: left; cursor: pointer; border-radius: 12px;
     }
     .td-acc-head:hover { background: var(--uui-color-surface-alt); }
     .td-acc[data-open] .td-acc-head { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 1px solid var(--uui-color-border); }
     .td-acc-head:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: -2px; }
-    .td-acc-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+    .td-acc-text { display: grid; gap: 3px; flex: 1; min-width: 0; }
     .td-acc-title { font-weight: 700; font-size: 14px; }
-    .td-acc-summary { font-size: 12px; color: var(--uui-color-text-alt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .td-acc-summary { font-size: 12.5px; color: var(--uui-color-text-alt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .td-acc-swatches { display: flex; }
     .td-acc-swatches span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--uui-color-surface); margin-left: -6px; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
     .td-acc-swatches span:first-child { margin-left: 0; }
-    .td-acc-changed { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--uui-color-selected) 12%, transparent); color: var(--uui-color-selected); font-weight: 600; }
+    .td-acc-changed { font-size: 11px; padding: 3px 9px; border-radius: 6px; background: color-mix(in srgb, var(--uui-color-selected) 12%, transparent); color: var(--uui-color-selected); font-weight: 600; }
     .td-acc-chevron { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: 0 4px 4px; transition: transform .15s; opacity: .7; flex: none; }
     .td-acc[data-open] .td-acc-chevron { transform: rotate(-135deg); margin-bottom: -4px; }
     @media (prefers-reduced-motion: reduce) { .td-acc-chevron { transition: none; } }
-    .td-acc-body { padding: 12px 14px 14px; display: grid; gap: 10px; }
+    .td-acc-body { padding: 16px 16px 18px; display: grid; gap: 14px; }
     .td-acc-tools { display: flex; justify-content: flex-end; margin-bottom: -4px; }
-    .td-group { border: 1px solid var(--uui-color-border); border-radius: 8px; padding: 10px 12px 2px; background: var(--uui-color-surface-alt); }
-    .td-group > h4 { margin: 0 0 8px; }
+    /* Soft groups: less nested "card in card" noise than bordered boxes. */
+    .td-group { border: 0; border-radius: 0; padding: 0 0 4px; background: transparent; border-bottom: 1px solid var(--uui-color-border); }
+    .td-group:last-child { border-bottom: 0; padding-bottom: 0; }
+    .td-group > h4 { margin: 0 0 10px; }
     .td-group .td-tile, .td-group .td-preset, .td-group select, .td-group input[type="text"], .td-group textarea { background: var(--uui-color-surface); }
+    .td-more { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--uui-color-surface-alt); line-height: 1.45; }
     .td-mode button, .td-devices button, .td-segment button, .td-pill, .td-compare {
-      font: inherit; padding: 6px 12px; border: 1px solid var(--uui-color-border); border-radius: 999px; background: var(--uui-color-surface); color: inherit; cursor: pointer;
+      font: inherit; padding: 7px 14px; border: 1px solid var(--uui-color-border); border-radius: 8px; background: var(--uui-color-surface); color: inherit; cursor: pointer;
     }
     .td-mode button[aria-pressed="true"], .td-devices button[aria-pressed="true"],
     .td-segment button[aria-pressed="true"], .td-pill[aria-pressed="true"], .td-compare[aria-pressed="true"] {
       background: var(--uui-color-selected); color: var(--uui-color-selected-contrast); border-color: var(--uui-color-selected);
     }
-    .td-mode { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--uui-color-border); border-radius: 999px; }
-    .td-mode button { border: 0; padding: 4px 12px; font-size: 13px; }
+    .td-mode { display: inline-flex; gap: 0; padding: 3px; border: 1px solid var(--uui-color-border); border-radius: 10px; background: var(--uui-color-surface-alt); }
+    .td-mode button { border: 0; padding: 6px 14px; font-size: 13px; font-weight: 600; border-radius: 7px; background: transparent; }
+    .td-mode button[aria-pressed="true"] { background: var(--uui-color-surface); color: var(--uui-color-text); border-color: transparent; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
     .td-lock { margin-left: 4px; font-size: 11px; }
     
     fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
     fieldset:disabled { opacity: .55; }
     .td-help { color: var(--uui-color-text-alt); font-size: 12px; display: block; }
-    .td-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--uui-size-space-3); }
+    .td-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
     .td-label { font-weight: 600; font-size: 13px; }
     .td-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: var(--uui-size-space-3); }
     .td-colour { display: flex; gap: 6px; align-items: center; }
@@ -1234,7 +1278,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
     /* Choices without a picture are compact pills; Default shows what it means inline. */
     .td-tiles--text { display: flex; flex-wrap: wrap; }
-    .td-tiles--text .td-tile { flex-direction: row; gap: 4px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; }
+    .td-tiles--text .td-tile { flex-direction: row; gap: 4px; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; }
     .td-tiles--text .td-default-mark { font-size: 13px; line-height: 1; }
     .td-tiles--text .td-tile--default .td-help { font-size: 11px; }
     .td-tiles--text .td-tile--default .td-help::before { content: "· "; }
@@ -1303,8 +1347,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-locked { padding: 8px 10px; border-radius: 8px; background: var(--uui-color-surface-alt); }
     .td-error { color: var(--uui-color-danger); }
     .td-overrides { margin: 0 0 8px; padding-left: 18px; font-size: 12px; }
-    .td-preview { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--uui-color-border); border-radius: 12px; overflow: hidden; background: var(--uui-color-surface-alt); }
-    .td-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--uui-color-border); background: var(--uui-color-surface); }
+    .td-preview { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--uui-color-border); border-radius: 14px; overflow: hidden; background: var(--uui-color-surface-alt); }
+    .td-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--uui-color-border); background: var(--uui-color-surface); }
     .td-page { flex: 1 1 200px; }
     .td-devices { display: inline-flex; gap: 4px; }
     .td-open { color: var(--uui-color-interactive); }

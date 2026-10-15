@@ -150,11 +150,13 @@ The designer exposes the [semantic tokens](./GLOBAL-STYLE-TOKENS.md). Every reci
 
 | Panel | Simple mode | Advanced mode adds | Lock |
 | --- | --- | --- | --- |
-| **Text** | Text size, heading sizes, heading weight, heading line and letter spacing, capitals; body line spacing, **text weight**, letter spacing, paragraph rhythm | | `type` |
+| **Colours** | Brand colours, page background, dark mode, readability | Text / dark-section colours; **colour schemes**, **button styles**, **text styles** libraries | `colors` |
+| **Fonts** | Pairings, heading and body fonts | Google Fonts vs self-host | `fonts` |
+| **Text** | Text size, heading sizes, heading weight, capitals; body line spacing | Heading line / letter spacing; body weight, letter spacing, paragraph rhythm | `type` |
 | **Spacing** | Overall whitespace, section padding, on phones, card padding, grid gap, page gutters | Stacked blocks, small spacing | `layout` |
-| **Borders & shapes** | Corners, buttons, button text, cards, images, form fields, shadows, card shadow | Border width, menus, menu shadow, header shadow | `shape` |
+| **Borders & shapes** | Corners, buttons, button text, shadows | Per-element corners (cards / images / fields), card shadow, border width, menus, menu / header shadow | `shape` |
 | **Layout** | Content width (incl. full width), **section width**, **section headings** alignment | | `layout` |
-| **Motion** | Intensity (None / Calm / Balanced / Lively), transition speed, feel, hover, a "Try it" card | | `motion` |
+| **Motion** | Intensity (None / Calm / Balanced / Lively), a "Try it" card | Transition speed, feel, hover lift | `motion` |
 
 - **Inheritance in the UI.** Schema 2 choices are optional: the first tile, **Default**, clears the value so the theme inherits, and names what it inherits (for example "Same as corners"). **Reset to defaults** clears every optional choice of a section; the original 0.15 choices stay.
 - **Motion intensity** is a shortcut that sets speed, feel and hover together; changing one of them afterwards shows the intensity as customised.
@@ -202,7 +204,7 @@ A Theme that a site's settings use cannot be moved to the recycle bin. The messa
 
 ## Colour schemes and button styles (0.34.0)
 
-Two new groups in the designer:
+Two libraries live under **Colours → Advanced** (Simple mode links across so everyday brand editing stays short):
 
 - **Colour schemes**: the 12 built-in schemes of this theme with their AA verdict, and up to 8 custom schemes
   (name, background, optional text colour; "Auto text" picks a readable one). See
@@ -211,6 +213,7 @@ Two new groups in the designer:
   of your own (kind filled/outline/ghost/text link, colour scheme, shape, size, letter case, weight). They compile
   to `.umbfy-btn.umbfy-btn--{id}` with hover and focus states and appear in every Button Style Picker on the
   websites using this theme ([BUTTON-STYLE-PICKER.md](./BUTTON-STYLE-PICKER.md)).
+- **Text styles** (0.37+): named heading / paragraph looks; also Advanced-only in the designer.
 
 Both are stored in the recipe (`palette.schemes`, `buttons.styles`) and compiled into the theme's stylesheet;
 the preview API returns the resolved schemes.
