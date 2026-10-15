@@ -73,7 +73,7 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
         string? result = http.Request.Query[ContactFormFields.ResultQuery];
 
         ContactFormRenderModel model = new(
-            PublishedValues.Text(c, "heading"),
+            HeadingValue.Read(c, "heading").Text,
             PublishedValues.Text(c, "description"),
             PublishedValues.Bool(c, "showPhone"),
             PublishedValues.Bool(c, "showCompany"),

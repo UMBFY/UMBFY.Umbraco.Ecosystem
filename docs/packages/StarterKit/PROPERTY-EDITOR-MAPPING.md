@@ -2,7 +2,7 @@
 
 | Requirement | Editor alias | UI alias | Data Type |
 |---|---|---|---|
-| Short heading | `Umbraco.TextBox` | TextBox | Built-in Textstring |
+| Section heading | `Umbraco.Plain.Json` | Heading Editor | Title + h1–h6/p (`UMBFY - Heading Editor`) |
 | Description | `Umbraco.TextArea` | TextArea | UMBFY - Description |
 | Formatted body | `Umbraco.RichText` | Tiptap (host default) | UMBFY - Rich Text |
 | Single image | `Umbraco.MediaPicker3` | MediaPicker | UMBFY - Single Image |

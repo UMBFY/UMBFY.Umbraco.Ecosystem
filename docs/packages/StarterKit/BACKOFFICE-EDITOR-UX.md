@@ -4,16 +4,29 @@ Element Types use Umbraco **tabs** (`PropertyGroupType.Tab`):
 
 | Tab | Typical fields |
 |---|---|
-| Content | Headings, descriptions, media, links, toggles |
-| Items | Block List collections (buttons, features, FAQ, …) |
-| Appearance | Variant dropdowns, UMBFY background/color/typography/spacing/layout |
+| Content | Eyebrow, **Heading** (Heading Editor), description/body, media, **Buttons** |
+| Items | Block List collections (features, cards, FAQ, team, …) — not section CTAs |
+| Design | Variant, background, typography styles, Component Design |
+| Layout | Alignment, spacing, grid layout |
 | Responsive | UMBFY Responsive Settings |
 | Tracking | UMBFY Tracking Settings (buttons) |
 | Advanced | Legacy JSON/URL fields, interaction ids |
 
+## Constant Content tab (SK-08.15)
+
+Every marketing section shares the same Content order where those fields exist:
+
+1. Eyebrow (optional)
+2. **Heading** — UMBFY Heading Editor (title + h1–h6/p)
+3. Description / introduction / body
+4. Other content fields (media, columns, …)
+5. **Buttons** — Button Group under the heading and description
+
+List collections stay on **Items**. Settings (variant, background, Design & Motion) stay on Design / Layout / Responsive.
+
 Editors should not need to author raw JSON for new content. Legacy fields remain visible under Advanced for migration/rollback.
 
-## Theme Designer & Component Designer (0.38)
+## Theme Designer & Component Designer (0.39)
 
 - **Theme Designer** defaults to **Simple**: brand colours, fonts, type size/weight, spacing, corners /
   buttons / shadows, layout and motion intensity. Switch to **Advanced** for colour schemes, button /

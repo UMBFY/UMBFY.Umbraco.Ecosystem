@@ -242,7 +242,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "A ready-to-use enquiry form. Submissions are emailed and saved in the backoffice.", "icon-message",
                 SchemaFolderCatalog.DocFormsKey,
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Intro Text", dts.Description, "content", "Content", 1, "Short text above the form, e.g. how quickly you reply."),
                     Prop("showPhone", "Ask for Phone Number", dts.TrueFalse, "fields", "Fields", 0),
                     Prop("showCompany", "Ask for Company", dts.TrueFalse, "fields", "Fields", 1),
@@ -271,7 +271,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.SearchResultsBlockKey, SiteBuilderAliases.SearchResultsBlock, "Search Results",
                 SearchResultsDescription, "icon-search", SchemaFolderCatalog.DocInteractiveKey,
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0, "Optional. The page title already shows above the block."),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Optional. The page title already shows above the block."),
                     Prop("placeholder", "Search Box Placeholder", dts.TextBox, "content", "Content", 1, "Defaults to \"Search this website\"."),
                     Prop("pageSize", "Results per Page", dts.Integer, "content", "Content", 2, "1 to 50. Defaults to 10."),
                     Prop("noResultsText", "No Results Text", dts.Description, "content", "Content", 3, "Shown when nothing matches. Defaults to \"No pages match your search.\""),
@@ -365,6 +365,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         await AdoptDesignEditorsAsync(dts, design, created, cancellationToken).ConfigureAwait(false);
         await RefineComponentFieldsAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
+        await AdoptContentEditorsAsync(dts, created, cancellationToken).ConfigureAwait(false);
 
         // Friendly names, descriptions and icons for the "Add block" catalogue (package-owned types only).
         foreach ((Guid key, string name, string description, string icon) in FriendlyElements)
