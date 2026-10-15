@@ -26,11 +26,15 @@ List collections stay on **Items**. Settings (variant, background, Design & Moti
 
 Editors should not need to author raw JSON for new content. Legacy fields remain visible under Advanced for migration/rollback.
 
-## Theme Designer & Component Designer (0.39)
+## Theme Designer & Component Designer (0.39–0.40)
 
 - **Theme Designer** defaults to **Simple**: brand colours, fonts, type size/weight, spacing, corners /
   buttons / shadows, layout and motion intensity. Switch to **Advanced** for colour schemes, button /
   text style libraries, per-element shape overrides, motion fine-tune, font hosting and token import.
-- **Component Designer** (Design & Motion): Style opens first; animation timing shows only after an
-  entrance is chosen; overlap extras show only with a position; Hover / Parallax / Position live under
-  **Effects** and stay collapsed until used.
+  Simple/Advanced is remembered in the browser. Readability checks sit in a collapsed details block
+  (opens when something fails); the green AA banner stays in the header. Advanced Colours uses
+  Brand · Schemes · Buttons · Text styles sub-tabs.
+- **Component Designer** (Design & Motion): Style opens first with **Look** presets (Plain / Card /
+  Elevated / Inverted) and optional Customise; animation timing shows only after an entrance is chosen;
+  overlap extras show only with a position; Hover / Parallax / Position live under **Effects** and stay
+  collapsed until used. Catalog tiles that only duplicate Default are hidden.

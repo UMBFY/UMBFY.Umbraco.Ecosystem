@@ -150,7 +150,7 @@ The designer exposes the [semantic tokens](./GLOBAL-STYLE-TOKENS.md). Every reci
 
 | Panel | Simple mode | Advanced mode adds | Lock |
 | --- | --- | --- | --- |
-| **Colours** | Brand colours, page background, dark mode, readability | Text / dark-section colours; **colour schemes**, **button styles**, **text styles** libraries | `colors` |
+| **Colours** | Brand colours, page background, dark mode; readability collapsed (opens on failures) | Text / dark-section colours; **Brand · Schemes · Buttons · Text styles** sub-tabs for libraries | `colors` |
 | **Fonts** | Pairings, heading and body fonts | Google Fonts vs self-host | `fonts` |
 | **Text** | Text size, heading sizes, heading weight, capitals; body line spacing | Heading line / letter spacing; body weight, letter spacing, paragraph rhythm | `type` |
 | **Spacing** | Overall whitespace, section padding, on phones, card padding, grid gap, page gutters | Stacked blocks, small spacing | `layout` |

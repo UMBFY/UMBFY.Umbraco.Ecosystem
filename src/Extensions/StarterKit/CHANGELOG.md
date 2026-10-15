@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.40.0
+
+**Theme / Component Designer polish** (follow-up to 0.39 validation).
+
+- **Readability** details collapse under Colours (open only when checks fail); green AA banner stays in the header.
+- **Advanced Colours** sub-tabs: Brand · Schemes · Buttons · Text styles.
+- **Simple/Advanced** preference remembered in the browser.
+- **Component Style looks**: Plain / Card / Elevated / Inverted (+ Customise for fine-tune rows).
+- Choice tiles no longer repeat a catalog value that only duplicates Default (e.g. Default · None beside None).
+
 ## 0.39.0
 
 **Theme Designer & Component Designer clarity** (Simple mode that stays simple).

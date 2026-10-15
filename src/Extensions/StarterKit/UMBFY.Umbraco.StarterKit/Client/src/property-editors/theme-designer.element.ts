@@ -58,8 +58,11 @@ import {
 type Section = DesignerSection;
 type Device = "desktop" | "tablet" | "mobile";
 type Option = readonly [string, string, TemplateResult | typeof nothing];
+type ColourTab = "brand" | "schemes" | "buttons" | "text";
 
 const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobile: 390 };
+/** Remember Simple/Advanced across Theme Designer sessions in this browser. */
+const ADVANCED_MODE_KEY = "umbfy.themeDesigner.advanced";
 const PANEL_TITLES: Record<Section, string> = {
   start: "Start",
   colors: "Colours",
@@ -131,7 +134,14 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   @state() private _preview?: ThemeDesignerPreview;
   /** The open accordion section (one at a time keeps the panel short); null when all are closed. */
   @state() private _section: Section | null = "start";
-  @state() private _advanced = false;
+  @state() private _advanced = (() => {
+    try {
+      return globalThis.localStorage?.getItem(ADVANCED_MODE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })();
+  @state() private _colourTab: ColourTab = "brand";
   @state() private _device: Device = "desktop";
   @state() private _page?: string;
   @state() private _frameSrc?: string;
@@ -390,8 +400,14 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #setAdvanced(on: boolean): void {
     this._advanced = on;
+    try {
+      globalThis.localStorage?.setItem(ADVANCED_MODE_KEY, on ? "1" : "0");
+    } catch {
+      /* private mode / blocked storage */
+    }
     // Advanced-only accordion row disappears in Simple — land somewhere useful.
     if (!on && this._section === "advanced") this._section = "colors";
+    if (on) this._colourTab = "brand";
   }
 
   #sections(): Section[] {
@@ -532,7 +548,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     </div>`;
   }
 
-  #colorsSection(): TemplateResult {
+  #brandColoursBody(): TemplateResult {
     const c = this._recipe.colors;
     const backgrounds: Array<[string, string, string]> = [
       ["white", "White", "#FFFFFF"],
@@ -575,10 +591,37 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           <button type="button" aria-pressed=${this._recipe.darkMode === "auto"} @click=${() => this.#update((r) => ({ ...r, darkMode: "auto" }))}>Follow visitor's device</button>
         </div>
       </div>`)}
-      ${this._advanced
-        ? html`${this.#schemesGroup()}${this.#buttonStylesGroup()}${this.#textStylesGroup()}`
-        : this.#librariesHint()}
-      ${this.#contrastList()}
+    `;
+  }
+
+  #colorsSection(): TemplateResult {
+    if (!this._advanced) {
+      return html`
+        ${this.#brandColoursBody()}
+        ${this.#librariesHint()}
+        ${this.#contrastList()}
+      `;
+    }
+    const tabs: Array<[ColourTab, string]> = [
+      ["brand", "Brand"],
+      ["schemes", "Schemes"],
+      ["buttons", "Buttons"],
+      ["text", "Text styles"],
+    ];
+    return html`
+      <div class="td-subtabs" role="tablist" aria-label="Colour libraries">
+        ${tabs.map(
+          ([id, label]) => html`<button type="button" role="tab" aria-selected=${this._colourTab === id}
+            @click=${() => (this._colourTab = id)}>${label}</button>`,
+        )}
+      </div>
+      ${this._colourTab === "brand"
+        ? html`${this.#brandColoursBody()}${this.#contrastList()}`
+        : this._colourTab === "schemes"
+          ? this.#schemesGroup()
+          : this._colourTab === "buttons"
+            ? this.#buttonStylesGroup()
+            : this.#textStylesGroup()}
     `;
   }
 
@@ -761,7 +804,13 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #contrastList(): TemplateResult | typeof nothing {
     const checks = this._preview?.contrast ?? [];
     if (checks.length === 0) return nothing;
-    return this.#group("Readability", html`
+    const failing = checks.filter((c) => !c.passes);
+    // Keep the green AA banner in the header; details stay collapsed unless something fails.
+    const summary = failing.length
+      ? `${failing.length} readability tip${failing.length > 1 ? "s" : ""} to review`
+      : "Readability details · all pass";
+    return html`<details class="td-readability" ?open=${failing.length > 0}>
+      <summary>${summary}</summary>
       <ul class="td-checks">
         ${checks.map(
           (check) => html`<li class=${check.passes ? "pass" : check.blocking ? "fail" : "warn"}>
@@ -775,7 +824,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
               : html`<span aria-label=${check.passes ? "passes" : "warning"}>${check.passes ? "✓" : "!"}</span>`}
           </li>`,
         )}
-      </ul>`);
+      </ul>
+    </details>`;
   }
 
   #setColour(key: keyof ThemeRecipe["colors"], value: string | null): void {
@@ -1249,6 +1299,24 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-group > h4 { margin: 0 0 10px; }
     .td-group .td-tile, .td-group .td-preset, .td-group select, .td-group input[type="text"], .td-group textarea { background: var(--uui-color-surface); }
     .td-more { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--uui-color-surface-alt); line-height: 1.45; }
+    .td-subtabs {
+      display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin-bottom: 12px;
+      border: 1px solid var(--uui-color-border); border-radius: 10px; background: var(--uui-color-surface-alt);
+    }
+    .td-subtabs button {
+      font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border: 0; border-radius: 7px;
+      background: transparent; color: inherit; cursor: pointer;
+    }
+    .td-subtabs button[aria-selected="true"] {
+      background: var(--uui-color-surface); box-shadow: 0 1px 2px rgba(0,0,0,.08);
+    }
+    .td-readability { border: 1px solid var(--uui-color-border); border-radius: 8px; padding: 0; background: var(--uui-color-surface-alt); }
+    .td-readability > summary {
+      cursor: pointer; list-style: none; padding: 10px 12px; font-size: 12.5px; font-weight: 600; color: var(--uui-color-text-alt);
+    }
+    .td-readability > summary::-webkit-details-marker { display: none; }
+    .td-readability[open] > summary { border-bottom: 1px solid var(--uui-color-border); }
+    .td-readability .td-checks { margin: 0; padding: 8px 10px 10px; }
     .td-mode button, .td-devices button, .td-segment button, .td-pill, .td-compare {
       font: inherit; padding: 7px 14px; border: 1px solid var(--uui-color-border); border-radius: 8px; background: var(--uui-color-surface); color: inherit; cursor: pointer;
     }
