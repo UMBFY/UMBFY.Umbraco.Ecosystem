@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.38.0
+
+SK-08.15 **Content tab simplification**. Schema `starter-kit-component-schema-v8` (additive).
+
+- **Heading Editor everywhere**: Section headings (Hero, Text, Feature Grid, CTA, Team, Process, … plus
+  Contact / Newsletter / Search) use the Heading Editor (title + h1–h6/p). Upgrades repoint TextBox → Heading;
+  plain-string values keep working.
+- **Buttons on Content**: Button Group sits under heading/description on the Content tab for Text Section,
+  Feature Grid, Card Grid, Content + Media, CTA Banner, Hero and Pricing Plans (no more Items-tab hop for CTAs).
+  Feature/card list Items stay on Items.
+- Renderers read `HeadingValue` so JSON headings and legacy strings both render; heading tag feeds Heading Style.
+
 ## 0.37.0
 
 SK-08.14 **Editor & theme polish**. Schema `starter-kit-component-schema-v5` /

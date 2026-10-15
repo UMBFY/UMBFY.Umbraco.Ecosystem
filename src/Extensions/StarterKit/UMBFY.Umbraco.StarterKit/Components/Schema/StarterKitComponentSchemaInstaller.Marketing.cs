@@ -45,7 +45,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 NewsletterDescription, "icon-message-unopened",
                 SchemaFolderCatalog.DocFormsKey,
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Intro Text", dts.Description, "content", "Content", 1, "Why subscribe, e.g. \"One email a month with our best tips. No spam.\""),
                     Prop("nameFields", "Ask for Name", nameFields, "fields", "Fields", 0, "Fewer fields means more signups. Leave on \"No name\" unless you personalise your emails."),
                     Prop("consentText", "Consent Checkbox Text", dts.TextBox, "fields", "Fields", 1, "Recommended (GDPR). When filled in, visitors must tick it, e.g. \"Yes, send me the newsletter. I can unsubscribe at any time.\""),
