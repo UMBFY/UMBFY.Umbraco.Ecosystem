@@ -54,6 +54,6 @@ Accordion open/closed is UI-only (not stored).
 ## Test requirements
 
 - Unit: normalize tag, single-select, eyebrow none, line + width, align, legacy plain text, empty/invalid.
-- Block label assertion uses UFM `${heading?.text || …}`.
+- Block label assertion uses UFM `${heading.text || 'Untitled'}` (no `?.` / `typeof` — Heximal cannot parse them).
 - Client vitest for `normalizeHeadingValue`.
 - Manual backoffice + frontend when host available; capture real screenshots.
