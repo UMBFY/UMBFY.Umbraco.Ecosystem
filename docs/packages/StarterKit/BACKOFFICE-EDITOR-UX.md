@@ -16,11 +16,10 @@ Element Types use Umbraco **tabs** (`PropertyGroupType.Tab`):
 
 Every marketing section shares the same Content order where those fields exist:
 
-1. Eyebrow (optional on most sections; **Hero** stores eyebrow inside Heading)
-2. **Heading** — UMBFY Heading Editor (title + h1–h6/p; Hero also weight / line / eyebrow position)
-3. Description / introduction / body
-4. Other content fields (media / Media Source, columns, …)
-5. **Buttons** — Button Group under the heading and description
+1. **Heading** — UMBFY Heading Editor (editable preview on top; level dropdown + chrome chips below). Eyebrow is inside Heading (legacy Content eyebrow moved to Advanced).
+2. Description / introduction / body
+3. Other content fields (media / Media Source, columns, …)
+4. **Buttons** — Button Group under the heading and description (Appearance Size/Shape/Icon Position use visual chips)
 
 List collections stay on **Items**. Settings (variant, background, Design & Motion) stay on Design / Layout / Responsive.
 

@@ -10,7 +10,7 @@
 
 **Not a slider.** One Hero block = one slide (one heading + one media item). Multiple heroes on a page are separate Block Grid items.
 
-## Content fields (0.44 / schema v9)
+## Content fields (0.45 / schema v10)
 
 | Property | Type | Notes |
 | --- | --- | --- |
@@ -38,12 +38,12 @@ Stored on the Heading JSON value:
 
 | Kind | Required | Optional |
 | --- | --- | --- |
-| Image | Image URL | Alt |
-| Video file | Site-relative `.mp4` / `.webm` | Alt, poster URL |
-| YouTube | Share / watch URL | Poster URL |
-| Vimeo | Page / player URL | Poster URL |
+| Image | Media picker (`mediaKey`) | Alt |
+| Video file | Media picker (`.mp4` / `.webm`) | Alt, poster media picker |
+| YouTube | Share / watch URL | Poster media picker (else YouTube cover) |
+| Vimeo | Page / player URL | Poster media picker (recommended — no public cover fallback) |
 
-URLs are entered as text (Media › copy link, or paste a share link). Embeds resolve through `VideoEmbedValidator` (https YouTube/Vimeo only).
+Image / video / poster use Umbraco’s media picker. Share links stay as text for YouTube / Vimeo. Embeds resolve through `VideoEmbedValidator` (https YouTube/Vimeo only).
 
 ## Settings
 

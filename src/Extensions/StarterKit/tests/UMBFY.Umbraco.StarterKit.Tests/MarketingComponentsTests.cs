@@ -48,7 +48,7 @@ public sealed class MarketingComponentsTests
         Assert.Equal("umbfySchedule", ComponentSchemaAliases.ScheduleContent);
         Assert.Equal("umbfyCaseStudy", ComponentSchemaAliases.CaseStudyContent);
         Assert.Equal("umbfySk07DemoPage", ComponentSchemaAliases.DemoSk07DocumentType);
-        Assert.Equal("starter-kit-component-schema-v9", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v10", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", StarterKitSchemaVersions.ComponentSchemaInstaller);
     }
 
@@ -77,6 +77,7 @@ public sealed class MarketingComponentsTests
         Assert.True(yt.Ok);
         Assert.Equal(ApprovedVideoProvider.YouTube, yt.Provider);
         Assert.Contains("youtube-nocookie.com", yt.EmbedUrl, StringComparison.Ordinal);
+        Assert.Contains("ytimg.com", yt.ThumbnailUrl, StringComparison.OrdinalIgnoreCase);
 
         var bad = VideoEmbedValidator.TryResolve("javascript:alert(1)");
         Assert.False(bad.Ok);

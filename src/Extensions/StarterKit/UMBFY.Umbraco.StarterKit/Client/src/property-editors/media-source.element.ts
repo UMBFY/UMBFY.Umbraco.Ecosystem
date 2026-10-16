@@ -1,5 +1,7 @@
 import { html, customElement, property, state, css, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import "@umbraco-cms/backoffice/media";
+import type { UmbInputMediaElement } from "@umbraco-cms/backoffice/media";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { SCHEMA_VERSION } from "../shared/contracts.js";
 import { editorStyles } from "../shared/styles.js";
@@ -9,24 +11,30 @@ export type MediaSourceKind = "none" | "image" | "video" | "youtube" | "vimeo";
 export interface MediaSourceValue {
   schemaVersion: string;
   kind: MediaSourceKind;
+  /** YouTube / Vimeo share URL (always text). Legacy image/video URLs also land here. */
   url?: string;
   alt?: string;
+  /** Legacy poster URL when no posterKey. */
   posterUrl?: string;
   embedUrl?: string;
+  /** Media library key for Image / Video file. */
+  mediaKey?: string;
+  /** Media library key for poster (Video file / YouTube / Vimeo). */
+  posterKey?: string;
 }
 
 const DEFAULT: MediaSourceValue = { schemaVersion: SCHEMA_VERSION, kind: "none" };
 
 const KINDS: Array<{ id: MediaSourceKind; title: string; help: string }> = [
-  { id: "image", title: "Image", help: "Still image from the media library URL" },
-  { id: "video", title: "Video file", help: "Site-relative .mp4 or .webm" },
+  { id: "image", title: "Image", help: "Still image from the media library" },
+  { id: "video", title: "Video file", help: "Local .mp4 / .webm from Media" },
   { id: "youtube", title: "YouTube", help: "YouTube watch or share link" },
   { id: "vimeo", title: "Vimeo", help: "Vimeo page or player link" },
 ];
 
 /**
- * Typed media for Hero (and similar): pick Image / Video file / YouTube / Vimeo, then the fields
- * that kind needs. Stored as Plain.Json. Click the selected card again to clear.
+ * Typed media for Hero (and similar): Image / Video file use the media picker; YouTube / Vimeo take a
+ * share URL plus an optional poster from Media (server falls back to the provider cover when empty).
  */
 @customElement("umbfy-sk-media-source")
 export class UmbfySkMediaSourceElement extends UmbLitElement {
@@ -58,19 +66,36 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
       this._value = {
         ...DEFAULT,
         kind,
-        url: this._value.kind === kind ? this._value.url : "",
+        url: kind === "youtube" || kind === "vimeo" ? this._value.url ?? "" : "",
         alt: this._value.alt ?? "",
-        posterUrl: this._value.posterUrl ?? "",
+        mediaKey: kind === "image" || kind === "video" ? this._value.mediaKey : undefined,
+        posterKey: kind === "video" || kind === "youtube" || kind === "vimeo" ? this._value.posterKey : undefined,
       };
     }
     this.dispatchEvent(new UmbChangeEvent());
+  }
+
+  #mediaPicker(label: string, key: string | undefined, onChange: (key: string | undefined) => void, help: string) {
+    return html`
+      <div class="field">
+        <span class="label">${label}</span>
+        <umb-input-media
+          max="1"
+          ?readonly=${this.readonly}
+          .selection=${key ? [key] : []}
+          @change=${(e: Event) =>
+            onChange(((e.target as UmbInputMediaElement).selection ?? [])[0] || undefined)}
+        ></umb-input-media>
+        <span class="hint">${help}</span>
+      </div>
+    `;
   }
 
   override render() {
     const kind = this._value.kind;
     return html`
       <div class="sk-editor">
-        <p class="sk-help">Pick one media type. Click again to clear. Image and video file use a URL from Media (copy link); YouTube / Vimeo accept a normal share link.</p>
+        <p class="sk-help">Pick one media type. Click again to clear. Image and video open the media picker; YouTube / Vimeo need a share link (poster optional — cover image is used when empty).</p>
         <div class="grid" role="group" aria-label="Media type">
           ${KINDS.map((k) => {
             const checked = kind === k.id;
@@ -97,38 +122,41 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
   }
 
   #fields(kind: MediaSourceKind) {
-    const urlLabel =
-      kind === "image"
-        ? "Image URL"
-        : kind === "video"
-          ? "Video file URL"
-          : kind === "youtube"
-            ? "YouTube URL"
-            : "Vimeo URL";
-    const urlHelp =
-      kind === "image"
-        ? "Paste the media URL (Media › … › Copy link), or a site-relative path."
-        : kind === "video"
-          ? "Site-relative path ending in .mp4 or .webm, e.g. /media/….mp4"
-          : "Full https link to the video page.";
-
     return html`
       <div class="fields">
-        <label>
-          <span>${urlLabel}</span>
-          <input
-            class="sk-input"
-            type="url"
-            ?disabled=${this.readonly}
-            .value=${this._value.url ?? ""}
-            placeholder=${kind === "video" ? "/media/…" : "https://…"}
-            @input=${(e: Event) => this.#commit({ url: (e.target as HTMLInputElement).value })}
-          />
-          <span class="hint">${urlHelp}</span>
-        </label>
+        ${kind === "image"
+          ? this.#mediaPicker(
+              "Image",
+              this._value.mediaKey,
+              (mediaKey) => this.#commit({ mediaKey, url: undefined }),
+              "Pick an image from the media library.",
+            )
+          : nothing}
+        ${kind === "video"
+          ? this.#mediaPicker(
+              "Video file",
+              this._value.mediaKey,
+              (mediaKey) => this.#commit({ mediaKey, url: undefined }),
+              "Pick a .mp4 or .webm file from Media.",
+            )
+          : nothing}
+        ${kind === "youtube" || kind === "vimeo"
+          ? html`<label class="field">
+              <span class="label">${kind === "youtube" ? "YouTube URL" : "Vimeo URL"}</span>
+              <input
+                class="sk-input"
+                type="url"
+                ?disabled=${this.readonly}
+                .value=${this._value.url ?? ""}
+                placeholder="https://…"
+                @input=${(e: Event) => this.#commit({ url: (e.target as HTMLInputElement).value })}
+              />
+              <span class="hint">Full https link to the video page.</span>
+            </label>`
+          : nothing}
         ${kind === "image" || kind === "video"
-          ? html`<label>
-              <span>Alt text</span>
+          ? html`<label class="field">
+              <span class="label">Alt text</span>
               <input
                 class="sk-input"
                 type="text"
@@ -139,17 +167,14 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
             </label>`
           : nothing}
         ${kind === "video" || kind === "youtube" || kind === "vimeo"
-          ? html`<label>
-              <span>Poster image URL (optional)</span>
-              <input
-                class="sk-input"
-                type="url"
-                ?disabled=${this.readonly}
-                .value=${this._value.posterUrl ?? ""}
-                placeholder="/media/… or https://…"
-                @input=${(e: Event) => this.#commit({ posterUrl: (e.target as HTMLInputElement).value })}
-              />
-            </label>`
+          ? this.#mediaPicker(
+              "Poster image (optional)",
+              this._value.posterKey,
+              (posterKey) => this.#commit({ posterKey, posterUrl: undefined }),
+              kind === "video"
+                ? "Shown before the file plays. Optional."
+                : "Shown before play. If empty, the provider cover image is used when available.",
+            )
           : nothing}
       </div>
     `;
@@ -192,9 +217,11 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
         display: grid;
         gap: var(--uui-size-space-3);
       }
-      .fields label {
+      .field {
         display: grid;
         gap: 0.25rem;
+      }
+      .label {
         font-weight: 600;
       }
       .sk-input {
@@ -234,6 +261,8 @@ function normalize(raw: unknown): MediaSourceValue {
     alt: typeof o.alt === "string" ? o.alt : "",
     posterUrl: typeof o.posterUrl === "string" ? o.posterUrl : "",
     embedUrl: typeof o.embedUrl === "string" ? o.embedUrl : "",
+    mediaKey: typeof o.mediaKey === "string" && o.mediaKey.length > 0 ? o.mediaKey : undefined,
+    posterKey: typeof o.posterKey === "string" && o.posterKey.length > 0 ? o.posterKey : undefined,
   };
 }
 

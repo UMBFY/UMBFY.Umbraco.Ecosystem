@@ -125,6 +125,8 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
                 legacyVideoUrl ?? PublishedValues.Text(c, "videoUrl"));
         }
 
+        media = media.ResolveUrls(_services.Media);
+
         string? mediaUrl = media.Kind is MediaSourceKind.Image ? media.Url : media.PosterUrl;
         string? videoUrl = media.Kind is MediaSourceKind.Video ? media.Url : null;
         string? embedUrl = media.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo ? media.EmbedUrl : null;
@@ -241,15 +243,16 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     public UmbfyBlockView? Map(UmbfyBlockContext context)
     {
         IPublishedElement c = context.Content;
-        HeadingValue heading = HeadingValue.Read(c, "heading");
+        HeadingValue heading = HeadingValue.Read(c, "heading", legacyEyebrowAlias: "eyebrow");
         int headingLevel = heading.Level > 0 ? heading.Level : 2;
+        string? eyebrow = heading.Eyebrow;
         return context.ContentTypeAlias switch
         {
             ComponentSchemaAliases.FeatureGridContent => Build(context, StarterKitConstants.FeatureGridComponentId, "feature-grid",
                 () => new FeatureGridContent(
                     heading.Text,
                     FeatureItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     _services.ButtonGroup(c),
                     HeadingLevel: headingLevel,
@@ -261,7 +264,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new CardGridContent(
                     heading.Text,
                     CardItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     _services.ButtonGroup(c),
                     HeadingLevel: headingLevel,
@@ -276,7 +279,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     UmbfyImage? image = _services.Media.Image(c, "media", alt);
                     return new ContentMediaContent(
                         heading.Text,
-                        PublishedValues.Text(c, "eyebrow"),
+                        eyebrow,
                         RichText.Sanitize(PublishedValues.Html(c, "body")),
                         image?.Url,
                         image?.Alt ?? alt,
@@ -292,7 +295,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     UmbfyImage? image = _services.Media.Image(c, "media");
                     return new CtaBannerContent(
                         heading.Text,
-                        PublishedValues.Text(c, "eyebrow"),
+                        eyebrow,
                         PublishedValues.Text(c, "description"),
                         image?.Url,
                         image?.Alt,
@@ -384,13 +387,14 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.VideoEmbedContent => Build(context, StarterKitConstants.VideoEmbedComponentId, "video-embed",
                 () =>
                 {
-                    (bool ok, ApprovedVideoProvider provider, string? embed, _) =
+                    (bool ok, ApprovedVideoProvider provider, string? embed, string? thumb, _) =
                         VideoEmbedValidator.TryResolve(PublishedValues.Text(c, "sourceUrl"));
+                    string? poster = _services.Media.Image(c, "poster")?.Url ?? thumb;
                     return new VideoEmbedContent(
                         heading.Text,
                         ok ? provider : ApprovedVideoProvider.None,
                         ok ? embed : null,
-                        _services.Media.Image(c, "poster")?.Url,
+                        poster,
                         PublishedValues.Text(c, "caption"),
                         MarketingMarkupRenderer.SafeAspectRatio(PublishedValues.Text(c, "aspectRatio")),
                         HeadingLevel: headingLevel);
@@ -411,7 +415,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new TeamContent(
                     heading.Text,
                     TeamMembers(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel,
                     Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
@@ -422,7 +426,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new ProcessContent(
                     heading.Text,
                     StepItems(c),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel),
                 content => content.Steps.Count > 0,
@@ -435,7 +439,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     return new CountdownContent(
                         heading.Text,
                         target,
-                        PublishedValues.Text(c, "eyebrow"),
+                        eyebrow,
                         PublishedValues.Text(c, "description"),
                         PublishedValues.Text(c, "expiredMessage"),
                         PublishedValues.Text(c, "daysLabel") ?? "Days",
@@ -451,7 +455,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new ScheduleContent(
                     heading.Text,
                     ScheduleSessions(c),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel),
                 content => content.Sessions.Count > 0,
@@ -461,7 +465,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new CaseStudyContent(
                     heading.Text,
                     CaseStudyItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel,
                     Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
