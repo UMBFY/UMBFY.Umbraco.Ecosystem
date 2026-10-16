@@ -464,12 +464,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", toggleOn, "site", "Website", 0, "Show the \"Home › Section › Page\" trail on sub pages."),
                     Prop(SiteBuilderAliases.BreadcrumbPlacement, "Breadcrumb Placement", await _siteDataTypes.EnsureDropdownAsync(
                         SiteBuilderAliases.BreadcrumbPlacementDataTypeKey, "UMBFY - Breadcrumb Placement", SchemaFolderCatalog.DtLayoutResponsiveKey,
-                        SiteBuilderAliases.BreadcrumbPlacementLabels, null, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
-                        "site", "Website", 1, "Where the trail appears: after the header, over the hero banner, after the banner, or before the footer."),
+                        SiteBuilderAliases.BreadcrumbPlacementLabels, PropertyEditorCatalog.BreadcrumbPlacementPicker, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
+                        "site", "Website", 1, "Toggle where the trail appears (click again to reset to After header)."),
                     Prop(SiteBuilderAliases.BreadcrumbStyle, "Breadcrumb Style", await _siteDataTypes.EnsureDropdownAsync(
                         SiteBuilderAliases.BreadcrumbStyleDataTypeKey, "UMBFY - Breadcrumb Style", SchemaFolderCatalog.DtLayoutResponsiveKey,
                         SiteBuilderAliases.BreadcrumbStyleLabels, PropertyEditorCatalog.BreadcrumbStylePicker, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
-                        "site", "Website", 2, "Look of the trail: simple text, pill chips, or underlined links."),
+                        "site", "Website", 2, "Toggle the look of the trail (click again to reset to Simple)."),
                     Prop(SiteBuilderAliases.CommonNotice, "Common Page Notice", dts.Description, "site", "Website", 3, "Optional short notice shown on every page (above the footer). Leave empty for none."),
                     Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 4, "Page shown when a visitor opens a link that does not exist (404)."),
                     Prop(SiteBuilderAliases.ContactEmail, "Form Notification Email", dts.TextBox, "site", "Website", 5, ContactEmailDescription),

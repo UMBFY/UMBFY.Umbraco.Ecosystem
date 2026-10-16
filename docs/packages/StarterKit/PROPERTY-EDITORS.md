@@ -63,8 +63,9 @@ Same schema as Umbraco’s dropdown (`Umbraco.DropDown.Flexible`); only the Prop
 | Alias | Use |
 | --- | --- |
 | `Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker` | Page Layout (width sketches) |
-| `Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker` | Privacy & Analytics provider cards |
-| `Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker` | Breadcrumb Style sketches |
+| `Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker` | Privacy & Analytics provider cards (toggle / clear) |
+| `Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker` | Breadcrumb Style sketches (toggle; default Simple) |
+| `Umbfy.StarterKit.PropertyEditorUi.BreadcrumbPlacementPicker` | Breadcrumb Placement sketches (toggle; default After header) |
 
 ### Component field review (0.34.0)
 
