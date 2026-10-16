@@ -46,6 +46,7 @@ public sealed class StarterKitDataTypeSet
     public required IDataType RichText { get; init; }
     public required IDataType HeadingLevel { get; init; }
     public required IDataType Heading { get; init; }
+    public required IDataType MediaSource { get; init; }
     public required IDataType ComponentVariant { get; init; }
     public required IDataType HeroVariant { get; init; }
     public required IDataType ButtonSize { get; init; }
@@ -340,6 +341,19 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
+        IDataType mediaSource = await EnsureConfiguredEditorAsync(
+                StarterKitDataTypeCatalog.MediaSourceKey,
+                StarterKitDataTypeCatalog.MediaSourceName,
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.MediaSource,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IDataType background = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.BackgroundEditorKey,
                 StarterKitDataTypeCatalog.BackgroundEditorName,
@@ -414,6 +428,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             RichText = richText,
             HeadingLevel = headingLevel,
             Heading = heading,
+            MediaSource = mediaSource,
             ComponentVariant = componentVariant,
             HeroVariant = heroVariant,
             ButtonSize = buttonSize,

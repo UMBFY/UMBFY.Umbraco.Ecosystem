@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.44.0
+
+**Hero Heading + typed Media.** Schema `starter-kit-component-schema-v9` (additive).
+
+- **Heading Editor**: eyebrow lives inside the Heading value (no separate Content field on Hero).
+  Tag row (h1–h6/p) on top; weight S/M/L; eyebrow Top/Bottom + Left/Center/Right; decorative line on
+  title or eyebrow. Editable title in the preview; small `Preview · <h5>` caption under it.
+- **Media Source** PE: Image / Video file / YouTube / Vimeo cards with the fields each kind needs.
+  Hero Content uses one media item — **not a slider**. Legacy media / video URL / eyebrow stay on Advanced
+  for existing content.
+- Front-end: heading chrome classes + YouTube/Vimeo iframe embed in the Hero media slot.
+
 ## 0.43.0
 
 **Marketing / breadcrumb toggle pickers.** Schema `starter-kit-site-builder-v29`.

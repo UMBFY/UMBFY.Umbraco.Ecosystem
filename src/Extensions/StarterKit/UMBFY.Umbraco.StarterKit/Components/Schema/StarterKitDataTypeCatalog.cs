@@ -53,6 +53,7 @@ public static class StarterKitDataTypeCatalog
     public const string ColorTokenPickerName = "UMBFY - Color Token Picker";
     public const string TypographyPickerName = "UMBFY - Typography Picker";
     public const string HeadingEditorName = "UMBFY - Heading Editor";
+    public const string MediaSourceName = "UMBFY - Media Source";
     public const string BackgroundEditorName = "UMBFY - Background Editor";
     public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
     public const string SpacingPickerName = "UMBFY - Spacing Picker";
@@ -105,6 +106,7 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid ColorTokenPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000032");
     public static readonly Guid TypographyPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000033");
     public static readonly Guid HeadingEditorKey = Guid.Parse("a1000001-4444-4000-8000-00000000003b");
+    public static readonly Guid MediaSourceKey = Guid.Parse("a1000001-4444-4000-8000-00000000003c");
     public static readonly Guid BackgroundEditorKey = Guid.Parse("a1000001-4444-4000-8000-000000000034");
     public static readonly Guid ButtonStylePickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000035");
     public static readonly Guid SpacingPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000036");
@@ -157,6 +159,7 @@ public static class StarterKitDataTypeCatalog
         (ColorTokenPickerName, ColorTokenPickerKey),
         (TypographyPickerName, TypographyPickerKey),
         (HeadingEditorName, HeadingEditorKey),
+        (MediaSourceName, MediaSourceKey),
         (BackgroundEditorName, BackgroundEditorKey),
         (ButtonStylePickerName, ButtonStylePickerKey),
         (SpacingPickerName, SpacingPickerKey),
@@ -190,6 +193,7 @@ public static class StarterKitDataTypeCatalog
             [ColorTokenPickerName] = PropertyEditorCatalog.ColorTokenPicker,
             [TypographyPickerName] = PropertyEditorCatalog.TypographyPicker,
             [HeadingEditorName] = PropertyEditorCatalog.HeadingEditor,
+            [MediaSourceName] = PropertyEditorCatalog.MediaSource,
             [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,

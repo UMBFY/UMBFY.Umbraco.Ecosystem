@@ -102,11 +102,11 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
         IPublishedElement c = context.Content;
         string? mediaAlt = PublishedValues.Text(c, "mediaAlt");
         UmbfyImage? image = _services.Media.Image(c, "media", mediaAlt);
-        string? mediaUrl = image?.Url ?? BlockAppearanceMapper.SafeUrl(PublishedValues.Text(c, "mediaUrl"));
-        string? videoUrl = SafeHeroVideoUrl(PublishedValues.Text(c, "videoUrl"))
-                           ?? (IsVideoUrl(mediaUrl) ? mediaUrl : null);
+        string? legacyMediaUrl = image?.Url ?? BlockAppearanceMapper.SafeUrl(PublishedValues.Text(c, "mediaUrl"));
+        string? legacyVideoUrl = SafeHeroVideoUrl(PublishedValues.Text(c, "videoUrl"))
+                                 ?? (IsVideoUrl(legacyMediaUrl) ? legacyMediaUrl : null);
 
-        HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1");
+        HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1", legacyEyebrowAlias: "eyebrow");
         int headingLevel = heading.Level > 0 ? heading.Level : HeadingLevel(PublishedValues.Text(c, "headingLevel"), 1);
         string? descriptionHtml = RichText.Sanitize(PublishedValues.Html(c, "description"));
         if (string.IsNullOrEmpty(descriptionHtml))
@@ -116,22 +116,35 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             descriptionHtml = string.IsNullOrWhiteSpace(plain) ? null : System.Net.WebUtility.HtmlEncode(plain);
         }
 
-        // When media is a video file, keep it on VideoUrl so the renderer can choose <video>.
-        if (videoUrl is not null && string.Equals(videoUrl, mediaUrl, StringComparison.Ordinal))
+        MediaSourceValue media = MediaSourceValue.Read(c, "mediaSource");
+        if (media.Kind is MediaSourceKind.None)
         {
-            mediaUrl = null;
+            media = MediaSourceValue.FromLegacy(
+                legacyMediaUrl,
+                image?.Alt ?? mediaAlt,
+                legacyVideoUrl ?? PublishedValues.Text(c, "videoUrl"));
         }
+
+        string? mediaUrl = media.Kind is MediaSourceKind.Image ? media.Url : media.PosterUrl;
+        string? videoUrl = media.Kind is MediaSourceKind.Video ? media.Url : null;
+        string? embedUrl = media.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo ? media.EmbedUrl : null;
 
         HeroContent content = new(
             Heading: heading.Text,
-            Eyebrow: PublishedValues.Text(c, "eyebrow"),
+            Eyebrow: heading.Eyebrow,
             Description: descriptionHtml,
             SupportingText: PublishedValues.Text(c, "supportingText"),
             MediaUrl: mediaUrl,
-            MediaAlt: image?.Alt ?? mediaAlt,
+            MediaAlt: media.Alt ?? image?.Alt ?? mediaAlt,
             VideoUrl: videoUrl,
+            EmbedUrl: embedUrl,
             Buttons: _services.ButtonGroup(c, appearance: ButtonGroupAppearance.HeroDefaults),
-            HeadingLevel: headingLevel);
+            HeadingLevel: headingLevel,
+            EyebrowPosition: heading.EyebrowPosition,
+            EyebrowAlign: heading.EyebrowAlign,
+            HeadingWeight: heading.Weight,
+            HeadingLine: heading.Line,
+            MediaKind: media.Kind);
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
         bool centered = variant.Id.StartsWith("centered", StringComparison.Ordinal)

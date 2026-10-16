@@ -20,6 +20,7 @@ public static class PropertyEditorCatalog
     public const string ColorTokenPicker = "Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker";
     public const string TypographyPicker = "Umbfy.StarterKit.PropertyEditorUi.TypographyPicker";
     public const string HeadingEditor = "Umbfy.StarterKit.PropertyEditorUi.HeadingEditor";
+    public const string MediaSource = "Umbfy.StarterKit.PropertyEditorUi.MediaSource";
     public const string SpacingPicker = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
     public const string LayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.LayoutPicker";
     public const string PageLayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
@@ -47,7 +48,8 @@ public static class PropertyEditorCatalog
         new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
         new(ColorTokenPicker, "Color Token Picker", GroupColors, "icon-colorpicker", "colorToken", "Choose a semantic color token."),
         new(TypographyPicker, "Typography Picker", GroupTypography, "icon-font", "typography", "Choose a typography role and alignment."),
-        new(HeadingEditor, "Heading Editor", GroupTypography, "icon-heading-1", "heading", "Title text and HTML heading tag (h1–h6 or p)."),
+        new(HeadingEditor, "Heading Editor", GroupTypography, "icon-heading-1", "heading", "Title, tag, eyebrow and heading chrome."),
+        new(MediaSource, "Media Source", GroupBackground, "icon-picture", "mediaSource", "Image, video file, YouTube or Vimeo for a hero (or similar)."),
         new(SpacingPicker, "Spacing Picker", GroupSpacing, "icon-indentation", "spacing", "Choose spacing presets or linked sides."),
         new(LayoutPicker, "Layout Picker", GroupLayout, "icon-layout", "layout", "Configure container width and layout presets."),
         new(BackgroundEditor, "Background Editor", GroupBackground, "icon-picture", "background", "Configure section backgrounds and overlays."),

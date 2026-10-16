@@ -6,19 +6,44 @@
 | Content alias | `umbfyHero` |
 | Settings alias | `umbfyHeroSettings` |
 | Category | Heroes and introductions |
-| Purpose | Introductory section with text, media, and button group |
+| Purpose | Introductory section with heading chrome, typed media, and button group |
 
-## Content fields
+**Not a slider.** One Hero block = one slide (one heading + one media item). Multiple heroes on a page are separate Block Grid items.
+
+## Content fields (0.44 / schema v9)
 
 | Property | Type | Notes |
 | --- | --- | --- |
-| Eyebrow | text | Optional |
-| Heading | text | Required |
-| Description | text | Optional |
+| Heading | Heading Editor | Title, HTML tag, **eyebrow** (top/bottom + L/C/R), weight S/M/L, decorative line |
+| Description | Rich Text | Optional supporting copy |
 | Supporting text | text | Optional |
-| Media | media / URL | Alt required when present |
+| Media | Media Source | Image / video file / YouTube / Vimeo — one item |
 | Buttons | Button Group | 0–3 via `ButtonGroupAppearance.HeroDefaults` |
-| Heading level | int | Contextual; not forced to H1 |
+
+Legacy fields (eyebrow textbox, media picker, mediaAlt, videoUrl, headingLevel, mediaUrl) remain on **Advanced** so existing content keeps rendering.
+
+### Heading chrome
+
+Stored on the Heading JSON value:
+
+| Key | Values | Front-end |
+| --- | --- | --- |
+| `eyebrow` | string | `.umbfy-hero__eyebrow` |
+| `eyebrowPosition` | `top` \| `bottom` | Order relative to title |
+| `eyebrowAlign` | `start` \| `center` \| `end` | Alignment classes |
+| `weight` | `s` \| `m` \| `l` | `.umbfy-heading--weight-*` |
+| `line` | `none` \| `top` \| `bottom` \| `eyebrow-top` \| `eyebrow-bottom` | Decorative inset line |
+
+### Media Source kinds
+
+| Kind | Required | Optional |
+| --- | --- | --- |
+| Image | Image URL | Alt |
+| Video file | Site-relative `.mp4` / `.webm` | Alt, poster URL |
+| YouTube | Share / watch URL | Poster URL |
+| Vimeo | Page / player URL | Poster URL |
+
+URLs are entered as text (Media › copy link, or paste a share link). Embeds resolve through `VideoEmbedValidator` (https YouTube/Vimeo only).
 
 ## Settings
 
@@ -38,18 +63,18 @@ One canonical `HeroContent` / `HeroSettings` pair; variants are settings, not du
 
 ## SEO & media
 
-- Configurable heading level (avoid duplicate page H1 when inappropriate)
+- Configurable heading tag via Heading Editor (avoid duplicate page H1 when inappropriate)
 - Does not duplicate page SEO metadata
 - Image alt handling; LCP-friendly priority for above-the-fold media (`PrioritizeImage`)
 - Avoid indiscriminate lazy-loading of the main hero image
 
 ## Theme / CSS
 
-Assets: `theme-css`, `component:hero`, `component:button-group`. Classes such as `umbfy-btn--primary` / `umbfy-btn--outline`.
+Assets: `theme-css`, `component:hero`, `component:button-group`. Classes such as `umbfy-btn--primary` / `umbfy-btn--outline`. Heading chrome and `.umbfy-hero__embed` live in `umbfy-site.css`.
 
 ## Accessibility
 
-Semantic section, heading hierarchy, button group as links for navigation actions, focus styles.
+Semantic section, heading hierarchy, button group as links for navigation actions, focus styles; iframe title from media alt when embedding.
 
 ## Example
 

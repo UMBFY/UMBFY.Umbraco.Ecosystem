@@ -7,6 +7,8 @@ Ten reusable Umbraco property editor UIs for Starter Kit styling configuration.
 | `Umbfy.StarterKit.PropertyEditorUi.ThemeSelector` | Theme Selector | Theme |
 | `Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker` | Color Token Picker | Colors |
 | `Umbfy.StarterKit.PropertyEditorUi.TypographyPicker` | Typography Picker | Typography |
+| `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` | Heading Editor | Typography |
+| `Umbfy.StarterKit.PropertyEditorUi.MediaSource` | Media Source | Media |
 | `Umbfy.StarterKit.PropertyEditorUi.SpacingPicker` | Spacing Picker | Spacing |
 | `Umbfy.StarterKit.PropertyEditorUi.LayoutPicker` | Layout Picker | Layout |
 | `Umbfy.StarterKit.PropertyEditorUi.BackgroundEditor` | Background Editor | Background |
@@ -55,6 +57,15 @@ New editors and data types:
 A dropdown on `Umbraco.Plain.String` (nvarchar, like Textstring), so a free-text field can become a choice
 without touching stored values. Configuration: `items` ("value|Label" per line or comma separated) and
 `allowCustom` (adds "Other…"). A stored value that is not an option is shown as "Other…" and stays editable.
+
+### Heading Editor + Media Source (0.44)
+
+| Alias | Use |
+| --- | --- |
+| `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` | Title + tag row + eyebrow chrome (position/align/weight/line); editable preview with small caption |
+| `Umbfy.StarterKit.PropertyEditorUi.MediaSource` | Typed media cards: Image / Video file / YouTube / Vimeo (Hero — single item, not a slider) |
+
+See [HERO.md](./HERO.md).
 
 ### Visual DropDown.Flexible pickers (0.41)
 

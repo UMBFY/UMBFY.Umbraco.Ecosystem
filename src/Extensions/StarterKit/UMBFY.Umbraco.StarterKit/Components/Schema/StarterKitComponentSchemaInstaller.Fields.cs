@@ -264,7 +264,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private static readonly (Guid Element, string[] ContentOrder)[] ContentTabLayouts =
     [
         (ComponentSchemaAliases.TextSectionContentKey, ["heading", "introduction", "body", "buttons"]),
-        (ComponentSchemaAliases.HeroContentKey, ["eyebrow", "heading", "description", "supportingText", "media", "mediaAlt", "videoUrl", "buttons"]),
+        (ComponentSchemaAliases.HeroContentKey, ["heading", "description", "supportingText", "mediaSource", "buttons"]),
         (ComponentSchemaAliases.FeatureGridContentKey, ["eyebrow", "heading", "description", "columns", "buttons"]),
         (ComponentSchemaAliases.CardGridContentKey, ["eyebrow", "heading", "description", "columns", "buttons"]),
         (ComponentSchemaAliases.ContentMediaContentKey, ["eyebrow", "heading", "body", "media", "mediaAlt", "buttons"]),
