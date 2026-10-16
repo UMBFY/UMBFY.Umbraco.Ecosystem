@@ -6,7 +6,7 @@
 2. Edits update the store → immediate `umbfy-visual-patch` + debounced `draft-render/block`.
 3. Canvas is an isolated `iframe[srcdoc]` document (Starter Kit CSS + theme stylesheet).
 4. **Apply** → `setContentPropertyValue` / `setSettingsPropertyValue` on the parent block entry.
-5. **Cancel / Close** → confirm if dirty → discard store (parent draft untouched).
+5. **Cancel / Close / Escape** → confirm if dirty → discard store (parent draft untouched).
 
 No database writes occur during preview.
 

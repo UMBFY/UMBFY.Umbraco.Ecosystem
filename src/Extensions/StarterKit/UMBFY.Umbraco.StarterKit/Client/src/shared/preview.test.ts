@@ -5,7 +5,9 @@ import {
   debounce,
   loadEditorPanelRatio,
   parsePreviewMessage,
+  postToPreview,
   PREVIEW_DEVICE_WIDTH,
+  PREVIEW_MESSAGE,
   previewScale,
   saveEditorPanelRatio,
   visualEditPreviewUrl,
@@ -90,5 +92,19 @@ describe("shared preview helpers", () => {
     vi.advanceTimersByTime(100);
     expect(fn).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it("posts to preview with a scoped origin (never open * when origin is known)", () => {
+    const postMessage = vi.fn();
+    const frame = {
+      contentWindow: { postMessage },
+      getAttribute: () => "https://preview.example/page",
+      src: "https://preview.example/page",
+    } as unknown as HTMLIFrameElement;
+    postToPreview(frame, { type: PREVIEW_MESSAGE.themeCss, css: ":root{}", fontsHref: null });
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: "umbfy-theme-preview", css: ":root{}", fontsHref: null },
+      "https://preview.example",
+    );
   });
 });
