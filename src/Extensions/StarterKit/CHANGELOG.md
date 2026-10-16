@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.49.0
+
+**SK-THEME-UX-01 — Premium Theme Designer layout.**
+
+- **Category navigation**: compact left nav (Overview, Colours, Fonts, Typography, Spacing,
+  Components, Layout, Effects, Advanced, Locks) with one active pane — no accordion stack.
+- **Resizable** config/preview split (ratio persisted); preview status + Refresh + clearer empty /
+  error / loading states (empty preview was usually missing sites/pages or URL issues — not a missing renderer).
+- **Preset cards** with mini website thumbnails; shared device widths via `preview.ts`.
+- Retains Simple/Advanced, compare-with-saved, locks, contrast checks, and existing ThemeRecipe model.
+
+Depends on shared preview helpers from **0.48.0 / SK-VE-01**.
+
 ## 0.48.0
 
 **SK-VE-01 — Full-screen Visual Block Editor (MVP) + shared preview foundation.**

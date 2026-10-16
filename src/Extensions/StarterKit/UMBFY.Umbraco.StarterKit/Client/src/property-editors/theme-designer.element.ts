@@ -54,7 +54,7 @@ import {
   type Spacing,
   type ThemeRecipe,
 } from "../shared/theme-designer.js";
-import { PREVIEW_DEVICE_WIDTH, type PreviewDevice } from "../shared/preview.js";
+import { PREVIEW_DEVICE_WIDTH, clampEditorRatio, type PreviewDevice } from "../shared/preview.js";
 
 type Section = DesignerSection;
 type Device = PreviewDevice;
@@ -64,15 +64,17 @@ type ColourTab = "brand" | "schemes" | "buttons" | "text";
 const DEVICE_WIDTH = PREVIEW_DEVICE_WIDTH;
 /** Remember Simple/Advanced across Theme Designer sessions in this browser. */
 const ADVANCED_MODE_KEY = "umbfy.themeDesigner.advanced";
+/** Config panel width as a fraction of the designer (mirrors Visual Editor prefs key family). */
+const CONFIG_RATIO_KEY = "umbfy.themeDesigner.configRatio";
 const PANEL_TITLES: Record<Section, string> = {
-  start: "Start",
+  start: "Overview",
   colors: "Colours",
   fonts: "Fonts",
-  type: "Text",
+  type: "Typography",
   spacing: "Spacing",
-  shape: "Borders & shapes",
+  shape: "Components",
   layout: "Layout",
-  motion: "Motion",
+  motion: "Effects",
   advanced: "Advanced",
   locks: "Locks",
 };
@@ -133,8 +135,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   @state() private _saved: ThemeRecipe = toRecipe(null);
   @state() private _options?: ThemeDesignerOptions;
   @state() private _preview?: ThemeDesignerPreview;
-  /** The open accordion section (one at a time keeps the panel short); null when all are closed. */
-  @state() private _section: Section | null = "start";
+  /** Active category in the compact nav (one pane at a time). */
+  @state() private _section: Section = "start";
   @state() private _advanced = (() => {
     try {
       return globalThis.localStorage?.getItem(ADVANCED_MODE_KEY) === "1";
@@ -148,12 +150,23 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   @state() private _frameSrc?: string;
   @state() private _compare = false;
   @state() private _error?: string;
+  @state() private _previewStatus: "idle" | "loading" | "ready" | "empty" | "error" = "idle";
   @state() private _logoColours: string[] = [];
   @state() private _importText = "";
   @state() private _scale = 1;
+  @state() private _configRatio = (() => {
+    try {
+      const raw = globalThis.localStorage?.getItem(CONFIG_RATIO_KEY);
+      const n = raw ? Number.parseFloat(raw) : Number.NaN;
+      return Number.isFinite(n) ? clampEditorRatio(Math.min(0.48, Math.max(0.28, n))) : 0.38;
+    } catch {
+      return 0.38;
+    }
+  })();
 
   @query("iframe") private _frame?: HTMLIFrameElement;
   @query(".td-stage") private _stage?: HTMLElement;
+  @query(".td") private _shell?: HTMLElement;
 
   #initialised = false;
   #getConfig?: StarterKitAuthConfigProvider;
@@ -220,8 +233,14 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   async #refreshPreview(): Promise<void> {
     if (!this.#getConfig) return;
+    if (!this._page) {
+      this._previewStatus = this._options && this._options.sites.length === 0 ? "empty" : "empty";
+      this._frameSrc = undefined;
+      return;
+    }
     this.#abort?.abort();
     this.#abort = new AbortController();
+    this._previewStatus = "loading";
     const recipe = this._compare ? this._saved : this._recipe;
     try {
       const preview = await requestThemePreview(this.#getConfig, recipe, this.#themeKey, this._preview?.token, this.#abort.signal);
@@ -230,28 +249,59 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       this.#show(preview);
     } catch (error) {
       if ((error as Error)?.name === "AbortError") return;
+      this._previewStatus = "error";
       this._error = serverErrorMessage(error) ?? "The preview could not be updated.";
     }
   }
 
   /** Same page and token: swap the CSS in place (instant). Otherwise (re)load the page with the token. */
   #show(preview: ThemeDesignerPreview): void {
-    if (!this._page) return;
+    if (!this._page) {
+      this._previewStatus = "empty";
+      return;
+    }
     const src = previewUrl(this._page, preview.queryKey, preview.token);
     if (this.#frameLoaded && this.#frameToken === preview.token && this._frameSrc === src) {
       this._frame?.contentWindow?.postMessage({ type: "umbfy-theme-preview", css: preview.css, fontsHref: preview.fontsHref ?? null }, "*");
+      this._previewStatus = "ready";
       return;
     }
 
     this.#frameToken = preview.token;
     this.#frameLoaded = false;
+    this._previewStatus = "loading";
     this._frameSrc = src;
   }
 
   #onFrameLoad(): void {
     this.#frameLoaded = true;
+    this._previewStatus = "ready";
     // The page was rendered with the latest design already; re-send in case it changed during loading.
     if (this._preview && !this._compare) this.#show(this._preview);
+  }
+
+  #onConfigDividerDown(event: PointerEvent): void {
+    const shell = this._shell;
+    if (!shell) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const start = this._configRatio;
+    const width = shell.clientWidth || 1;
+    const move = (e: PointerEvent) => {
+      const next = Math.min(0.48, Math.max(0.28, start + (e.clientX - startX) / width));
+      this._configRatio = next;
+      try {
+        globalThis.localStorage?.setItem(CONFIG_RATIO_KEY, String(next));
+      } catch {
+        /* ignore */
+      }
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   }
 
   #fit(): void {
@@ -319,9 +369,18 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   // ------------------------------------------------------------------ render
 
   override render() {
+    const configPct = Math.round(this._configRatio * 100);
+    const previewPct = 100 - configPct;
+    const active = this._section;
+    const canManage = this._options?.canManageLocks ?? false;
+    const resettable = RESETTABLE[active];
+    const changed = resettable ? hasOverrides(this._recipe, resettable) : false;
+    const preset = this._options?.presets.find((p) => p.id === this._recipe.basedOn)?.name;
+    const fontName = (id: string) => this._options?.fonts.find((f) => f.id === id)?.name ?? id.replace(/^[a-z]+:/, "");
+
     return html`
-      <div class="td">
-        <aside class="td-panel">
+      <div class="td" style="--td-config:${configPct}%;--td-preview:${previewPct}%">
+        <aside class="td-panel" aria-label="Theme configuration">
           <div class="td-head">
             <div class="td-head-row">
               <strong class="td-title">Theme Designer</strong>
@@ -333,70 +392,113 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             ${this.#contrastSummary()}
           </div>
           ${this._error ? html`<p class="td-error" role="alert">${this._error}</p>` : nothing}
-          <div class="td-accordion">${this.#sections().map((s) => this.#accordionItem(s))}</div>
+          <div class="td-config">
+            <nav class="td-nav" aria-label="Theme categories">
+              ${this.#sections().map((s) => {
+                const itemLocked = s !== "start" && s !== "locks" && isLocked(this._recipe, lockOf(s), canManage);
+                const itemChanged = RESETTABLE[s] ? hasOverrides(this._recipe, RESETTABLE[s]!) : false;
+                return html`<button
+                  type="button"
+                  class="td-nav-item"
+                  aria-current=${active === s ? "page" : "false"}
+                  @click=${() => this.#selectSection(s)}
+                >
+                  ${s === "colors"
+                    ? html`<span class="td-nav-swatches" aria-hidden="true">${[this._recipe.colors.primary, this._recipe.colors.secondary, this._recipe.colors.accent]
+                        .filter((c): c is string => !!c)
+                        .map((c) => html`<span style="background:${c}"></span>`)}</span>`
+                    : nothing}
+                  <span class="td-nav-text">
+                    <span class="td-nav-title">${PANEL_TITLES[s]}${itemLocked ? html`<span class="td-lock" title="Locked by an administrator">🔒</span>` : nothing}</span>
+                    <span class="td-nav-summary">${sectionSummary(this._recipe, s, fontName, preset)}</span>
+                  </span>
+                  ${itemChanged ? html`<span class="td-nav-changed" title="Changed from the defaults">•</span>` : nothing}
+                </button>`;
+              })}
+            </nav>
+            <div class="td-pane" role="region" aria-label=${PANEL_TITLES[active]}>
+              <div class="td-pane-head">
+                <div>
+                  <h3 class="td-pane-title">${PANEL_TITLES[active]}</h3>
+                  <p class="td-help">${HINTS[active]}</p>
+                </div>
+                ${resettable && changed
+                  ? html`<button type="button" class="td-link" @click=${() => this.#update((r) => resetSection(r, resettable))}>Reset to defaults</button>`
+                  : nothing}
+              </div>
+              <div class="td-pane-body">${this.#renderSection(active)}</div>
+            </div>
+          </div>
         </aside>
-        <section class="td-preview" aria-label="Live preview">
+        <div
+          class="td-divider"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize theme configuration"
+          @pointerdown=${(e: PointerEvent) => this.#onConfigDividerDown(e)}
+        ></div>
+        <section class="td-preview" aria-label="Live website preview">
           ${this.#toolbar()}
           <div class="td-stage">
-            ${this._frameSrc
-              ? html`<iframe
-                  title="Preview of your website with this theme"
-                  src=${this._frameSrc}
-                  style="width:${DEVICE_WIDTH[this._device]}px;height:${Math.round(100 / this._scale)}%;transform:scale(${this._scale})"
-                  @load=${() => this.#onFrameLoad()}
-                ></iframe>`
-              : html`<p class="td-help td-empty">${this._options && this._options.sites.length === 0
-                  ? "Create a website first: the preview shows your own pages."
-                  : "Loading preview…"}</p>`}
+            ${this.#previewBody()}
           </div>
+          <p class="td-preview-status" role="status">${this.#previewStatusLabel()}</p>
         </section>
       </div>
     `;
   }
 
-  #accordionItem(s: Section): TemplateResult {
-    const open = this._section === s;
-    const canManage = this._options?.canManageLocks ?? false;
-    const locked = s !== "start" && s !== "locks" && isLocked(this._recipe, lockOf(s), canManage);
-    const resettable = RESETTABLE[s];
-    const changed = resettable ? hasOverrides(this._recipe, resettable) : false;
-    const preset = this._options?.presets.find((p) => p.id === this._recipe.basedOn)?.name;
-    const fontName = (id: string) => this._options?.fonts.find((f) => f.id === id)?.name ?? id.replace(/^[a-z]+:/, "");
-    const id = `td-acc-${s}`;
-    return html`<section class="td-acc" ?data-open=${open}>
-      <h3 class="td-acc-heading">
-        <button type="button" class="td-acc-head" id=${`${id}-head`} aria-expanded=${open ? "true" : "false"} aria-controls=${id}
-          @click=${() => this.#toggle(s, open)}>
-          ${s === "colors"
-            ? html`<span class="td-acc-swatches" aria-hidden="true">${[this._recipe.colors.primary, this._recipe.colors.secondary, this._recipe.colors.accent]
-                .filter((c): c is string => !!c)
-                .map((c) => html`<span style="background:${c}"></span>`)}</span>`
-            : nothing}
-          <span class="td-acc-text">
-            <span class="td-acc-title">${PANEL_TITLES[s]}${locked ? html`<span class="td-lock" title="Locked by an administrator">🔒</span>` : nothing}</span>
-            <span class="td-acc-summary">${open ? HINTS[s] : sectionSummary(this._recipe, s, fontName, preset)}</span>
-          </span>
-          ${changed ? html`<span class="td-acc-changed" title="Changed from the defaults">Changed</span>` : nothing}
-          <span class="td-acc-chevron" aria-hidden="true"></span>
-        </button>
-      </h3>
-      ${open
-        ? html`<div class="td-acc-body" id=${id} role="region" aria-labelledby=${`${id}-head`}>
-            ${resettable && changed
-              ? html`<div class="td-acc-tools"><button type="button" class="td-link" @click=${() => this.#update((r) => resetSection(r, resettable))}>Reset to defaults</button></div>`
-              : nothing}
-            ${this.#renderSection(s)}
-          </div>`
-        : nothing}
-    </section>`;
+  #selectSection(s: Section): void {
+    this._section = s;
   }
 
-  #toggle(s: Section, open: boolean): void {
-    this._section = open ? null : s;
-    if (open) return;
-    // Bring the opened section to the top of the panel (the one above it just collapsed).
-    void this.updateComplete.then(() =>
-      this.shadowRoot?.querySelector(`#td-acc-${s}-head`)?.closest(".td-acc")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  #previewStatusLabel(): string {
+    switch (this._previewStatus) {
+      case "loading":
+        return this._compare ? "Loading saved theme…" : "Updating preview…";
+      case "ready":
+        return this._compare ? "Showing last saved theme" : "Live preview ready";
+      case "empty":
+        return "No page to preview";
+      case "error":
+        return "Preview failed";
+      default:
+        return "";
+    }
+  }
+
+  #previewBody(): TemplateResult {
+    if (this._frameSrc) {
+      return html`<iframe
+        title="Preview of your website with this theme"
+        src=${this._frameSrc}
+        style="width:${DEVICE_WIDTH[this._device]}px;height:${Math.round(100 / this._scale)}%;transform:scale(${this._scale})"
+        @load=${() => this.#onFrameLoad()}
+      ></iframe>`;
+    }
+    if (this._options && this._options.sites.length === 0) {
+      return html`<div class="td-empty-state" role="status">
+        <strong>No website pages yet</strong>
+        <p class="td-help">Create a site with the Starter Kit first. The Theme Designer previews your real pages — not a mockup.</p>
+      </div>`;
+    }
+    if (this._previewStatus === "error") {
+      return html`<div class="td-empty-state" role="alert">
+        <strong>Preview unavailable</strong>
+        <p class="td-help">${this._error ?? "Check that the selected page URL is reachable from the backoffice (same host / HTTPS)."}</p>
+        <button type="button" class="td-pill" @click=${() => void this.#refreshPreview()}>Try again</button>
+      </div>`;
+    }
+    if (!this._page) {
+      return html`<div class="td-empty-state" role="status">
+        <strong>Choose a page</strong>
+        <p class="td-help">Pick a page in the toolbar to see this theme on your live site.</p>
+      </div>`;
+    }
+    return html`<div class="td-empty-state" role="status">
+      <strong>Loading preview…</strong>
+      <p class="td-help">Compiling theme CSS for the selected page.</p>
+    </div>`;
   }
 
   #setAdvanced(on: boolean): void {
@@ -439,16 +541,23 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #toolbar(): TemplateResult {
     const sites = this._options?.sites ?? [];
+    const pageCount = sites.reduce((n, s) => n + s.pages.length, 0);
     return html`
       <div class="td-toolbar">
         <label class="td-page">
           <span class="td-visually-hidden">Page</span>
-          <select @change=${(e: Event) => this.#setPage((e.target as HTMLSelectElement).value)}>
-            ${sites.map(
-              (site) => html`<optgroup label=${site.name}>
-                ${site.pages.map((p) => html`<option value=${p.url} ?selected=${p.url === this._page}>${p.name}</option>`)}
-              </optgroup>`,
-            )}
+          <select
+            aria-label="Preview page"
+            ?disabled=${pageCount === 0}
+            @change=${(e: Event) => this.#setPage((e.target as HTMLSelectElement).value)}
+          >
+            ${pageCount === 0
+              ? html`<option value="">No pages available</option>`
+              : sites.map(
+                  (site) => html`<optgroup label=${site.name}>
+                    ${site.pages.map((p) => html`<option value=${p.url} ?selected=${p.url === this._page}>${p.name}</option>`)}
+                  </optgroup>`,
+                )}
           </select>
         </label>
         <div class="td-devices" role="group" aria-label="Screen size">
@@ -458,11 +567,14 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             </button>`,
           )}
         </div>
+        <button type="button" class="td-pill" ?disabled=${!this._page} @click=${() => void this.#refreshPreview()} title="Reload the preview page">
+          Refresh
+        </button>
         <button type="button" class="td-compare" aria-pressed=${this._compare} @click=${() => this.#toggleCompare()}
           title="Show the last saved version of this theme">
           ${this._compare ? "Showing saved version" : "Compare with saved"}
         </button>
-        ${this._frameSrc ? html`<a class="td-open" href=${this._frameSrc} target="_blank" rel="noopener">Open ↗</a>` : nothing}
+        ${this._frameSrc ? html`<a class="td-open" href=${this._frameSrc} target="_blank" rel="noopener">Open full preview ↗</a>` : nothing}
       </div>
     `;
   }
@@ -507,12 +619,17 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #startSection(): TemplateResult {
     const logos = (this._options?.sites ?? []).filter((s) => s.logoUrl);
     return html`
-      ${this.#group("Start from a look", html`
-      <p class="td-help">Pick a starting point, then make it yours. You can change everything afterwards.</p>
-      <div class="td-presets">
+      ${this.#group("Theme presets", html`
+      <p class="td-help">Pick a starting point, then make it yours. Preset identities stay compatible with existing themes.</p>
+      <div class="td-presets td-presets--grid">
         ${(this._options?.presets ?? []).map(
           (p) => html`<button type="button" class="td-preset" aria-pressed=${this._recipe.basedOn === p.id}
               @click=${() => this.#update((r) => applyPreset(r, p.recipe, p.id))}>
+            <span class="td-preset-thumb" aria-hidden="true" style="--td-p:${p.recipe.colors.primary};--td-b:${p.recipe.colors.background};--td-a:${p.recipe.colors.accent ?? p.recipe.colors.secondary ?? p.recipe.colors.primary}">
+              <span class="td-preset-chrome"></span>
+              <span class="td-preset-hero"></span>
+              <span class="td-preset-lines"><i></i><i></i><i></i></span>
+            </span>
             <span class="td-swatches" aria-hidden="true">
               ${[p.recipe.colors.primary, p.recipe.colors.accent ?? p.recipe.colors.secondary, p.recipe.colors.dark]
                 .filter(Boolean)
@@ -1261,39 +1378,84 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-btn-preview { display: inline-flex; align-items: center; padding: 0.45rem 1rem; font-weight: 600; font-size: 0.8125rem; }
 
     :host { display: block; font-family: var(--uui-font-family), sans-serif; color: var(--uui-color-text); }
-    .td { display: grid; grid-template-columns: minmax(400px, 480px) 1fr; gap: var(--uui-size-space-6); min-height: 720px; height: calc(100vh - 220px); }
-    @media (max-width: 1100px) { .td { grid-template-columns: 1fr; height: auto; } .td-preview { height: 640px; } }
-    .td-panel { overflow-y: auto; padding: 4px 12px 16px 2px; display: flex; flex-direction: column; gap: 14px; }
-    .td-head { display: grid; gap: 8px; padding: 4px 2px 12px; background: var(--uui-color-surface); border-bottom: 1px solid var(--uui-color-border); }
+    .td {
+      display: grid;
+      grid-template-columns: minmax(300px, var(--td-config, 38%)) 6px minmax(0, var(--td-preview, 62%));
+      gap: 0;
+      min-height: 720px;
+      height: calc(100vh - 220px);
+      background:
+        radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--uui-color-selected) 8%, transparent), transparent 42%),
+        var(--uui-color-surface);
+      border: 1px solid var(--uui-color-border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    @media (max-width: 1100px) {
+      .td { grid-template-columns: 1fr; height: auto; }
+      .td-divider { display: none; }
+      .td-preview { height: 640px; border-top: 1px solid var(--uui-color-border); }
+    }
+    .td-panel { min-width: 0; min-height: 0; overflow: hidden; padding: 0; display: flex; flex-direction: column; gap: 0; background: var(--uui-color-surface); }
+    .td-head { display: grid; gap: 8px; padding: 12px 14px; background: var(--uui-color-surface); border-bottom: 1px solid var(--uui-color-border); }
     .td-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .td-title { font-size: 17px; letter-spacing: -0.01em; }
-
-    /* Accordion: one row per section with a live summary; one open at a time. */
-    .td-accordion { display: grid; gap: 10px; }
-    .td-acc { border: 1px solid var(--uui-color-border); border-radius: 12px; background: var(--uui-color-surface); scroll-margin-top: 4px; }
-    .td-acc[data-open] { border-color: var(--uui-color-border-emphasis); box-shadow: 0 1px 0 rgba(0,0,0,.04); }
-    .td-acc-heading { margin: 0; font-size: inherit; }
-    /* The open section's header stays visible while its fields scroll. */
-    .td-acc[data-open] .td-acc-heading { position: sticky; top: 0; z-index: 2; background: var(--uui-color-surface); border-radius: 12px 12px 0 0; }
-    .td-acc-head {
-      display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none;
-      color: inherit; text-align: left; cursor: pointer; border-radius: 12px;
+    .td-divider {
+      cursor: col-resize;
+      background: linear-gradient(90deg, transparent, rgba(0,0,0,.06), transparent);
+      border-left: 1px solid var(--uui-color-border);
+      border-right: 1px solid var(--uui-color-border);
     }
-    .td-acc-head:hover { background: var(--uui-color-surface-alt); }
-    .td-acc[data-open] .td-acc-head { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 1px solid var(--uui-color-border); }
-    .td-acc-head:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: -2px; }
-    .td-acc-text { display: grid; gap: 3px; flex: 1; min-width: 0; }
-    .td-acc-title { font-weight: 700; font-size: 14px; }
-    .td-acc-summary { font-size: 12.5px; color: var(--uui-color-text-alt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .td-acc-swatches { display: flex; }
-    .td-acc-swatches span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--uui-color-surface); margin-left: -6px; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
-    .td-acc-swatches span:first-child { margin-left: 0; }
-    .td-acc-changed { font-size: 11px; padding: 3px 9px; border-radius: 6px; background: color-mix(in srgb, var(--uui-color-selected) 12%, transparent); color: var(--uui-color-selected); font-weight: 600; }
-    .td-acc-chevron { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: 0 4px 4px; transition: transform .15s; opacity: .7; flex: none; }
-    .td-acc[data-open] .td-acc-chevron { transform: rotate(-135deg); margin-bottom: -4px; }
-    @media (prefers-reduced-motion: reduce) { .td-acc-chevron { transition: none; } }
-    .td-acc-body { padding: 16px 16px 18px; display: grid; gap: 14px; }
-    .td-acc-tools { display: flex; justify-content: flex-end; margin-bottom: -4px; }
+    .td-divider:hover, .td-divider:focus-visible { background: color-mix(in srgb, var(--uui-color-focus) 35%, transparent); }
+
+    /* Category nav + one active pane (SK-THEME-UX-01). */
+    .td-config { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(7.5rem, 9.75rem) minmax(0, 1fr); }
+    .td-nav {
+      overflow-y: auto; padding: 8px 6px; border-right: 1px solid var(--uui-color-border);
+      background: linear-gradient(180deg, var(--uui-color-surface-alt), var(--uui-color-surface));
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .td-nav-item {
+      display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left;
+      padding: 8px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; font: inherit;
+    }
+    .td-nav-item:hover { background: color-mix(in srgb, var(--uui-color-selected) 6%, transparent); }
+    .td-nav-item[aria-current="page"] {
+      background: color-mix(in srgb, var(--uui-color-selected) 12%, transparent);
+      box-shadow: inset 2px 0 0 var(--uui-color-selected);
+    }
+    .td-nav-item:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: -2px; }
+    .td-nav-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+    .td-nav-title { font-weight: 700; font-size: 12.5px; }
+    .td-nav-summary { font-size: 10.5px; color: var(--uui-color-text-alt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .td-nav-swatches { display: flex; margin-top: 2px; }
+    .td-nav-swatches span { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--uui-color-surface); margin-left: -3px; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+    .td-nav-swatches span:first-child { margin-left: 0; }
+    .td-nav-changed { color: var(--uui-color-selected); font-weight: 700; line-height: 1; margin-top: 2px; }
+    .td-pane { min-width: 0; min-height: 0; overflow-y: auto; padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .td-pane-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .td-pane-title { margin: 0 0 2px; font-size: 15px; letter-spacing: -0.01em; }
+    .td-pane-body { display: grid; gap: 14px; }
+    .td-empty-state {
+      align-self: center; max-width: 22rem; text-align: center; padding: 1.5rem 1rem;
+      display: grid; gap: 0.5rem; justify-items: center;
+    }
+    .td-empty-state strong { font-size: 0.95rem; }
+    .td-preview-status {
+      margin: 0; padding: 6px 12px; font-size: 11.5px; color: var(--uui-color-text-alt);
+      border-top: 1px solid var(--uui-color-border); background: var(--uui-color-surface);
+    }
+    .td-preset-thumb {
+      display: grid; gap: 4px; padding: 8px; border-radius: 8px; background: var(--td-b, #fff);
+      border: 1px solid color-mix(in srgb, var(--td-p) 25%, var(--uui-color-border));
+      margin-bottom: 2px;
+    }
+    .td-preset-chrome { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--td-p) 55%, #fff); }
+    .td-preset-hero { height: 28px; border-radius: 4px; background: linear-gradient(120deg, var(--td-p), var(--td-a)); opacity: 0.9; }
+    .td-preset-lines { display: grid; gap: 3px; }
+    .td-preset-lines i { display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--td-p) 22%, #999); opacity: 0.55; }
+    .td-preset-lines i:nth-child(2) { width: 78%; }
+    .td-preset-lines i:nth-child(3) { width: 55%; }
     /* Soft groups: less nested "card in card" noise than bordered boxes. */
     .td-group { border: 0; border-radius: 0; padding: 0 0 4px; background: transparent; border-bottom: 1px solid var(--uui-color-border); }
     .td-group:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -1416,12 +1578,13 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-locked { padding: 8px 10px; border-radius: 8px; background: var(--uui-color-surface-alt); }
     .td-error { color: var(--uui-color-danger); }
     .td-overrides { margin: 0 0 8px; padding-left: 18px; font-size: 12px; }
-    .td-preview { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--uui-color-border); border-radius: 14px; overflow: hidden; background: var(--uui-color-surface-alt); }
+    .td-preview { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background:
+      linear-gradient(180deg, #eef1f6 0%, #e4e8ef 100%); }
     .td-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--uui-color-border); background: var(--uui-color-surface); }
     .td-page { flex: 1 1 200px; }
     .td-devices { display: inline-flex; gap: 4px; }
-    .td-open { color: var(--uui-color-interactive); }
-    .td-stage { flex: 1; position: relative; overflow: hidden; display: flex; justify-content: center; padding: 12px; min-height: 0; }
+    .td-open { color: var(--uui-color-interactive); font-size: 12.5px; }
+    .td-stage { flex: 1; position: relative; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; padding: 12px; min-height: 0; }
     iframe { border: 0; background: #fff; transform-origin: top center; box-shadow: 0 4px 24px rgba(0,0,0,.12); border-radius: 6px; flex: none; }
     .td-empty { align-self: center; }
     .td-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
