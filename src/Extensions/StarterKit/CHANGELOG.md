@@ -8,6 +8,9 @@
 - **Analytics Provider Picker**: card grid with monograms, consent / cookieless badges, and ID hints —
   replaces the plain dropdown on Home › Privacy & Analytics (same DropDown.Flexible storage).
 - **Breadcrumb Style Picker**: sketched Simple / Pills / Underline cards on Website settings.
+- **Package must include App_Plugins 0.41**: schema v27 points those data types at the new PE UIs. Hosts
+  still on 0.39/0.40 static assets show “property editor UI could not be found” until the 0.41 package
+  (DLL + App_Plugins) is restored/rebuilt. `umbraco-package.json` version bumped to 0.41.0.
 
 ## 0.40.0
 
