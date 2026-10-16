@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.42.0
+
+**Newsletter credentials in the backoffice.** Editors pick Mailchimp / Brevo / HubSpot / Klaviyo / Kit /
+ActiveCampaign / MailerLite / Webhook on Website Settings › Marketing, enter the API key (and any
+extra fields), then load lists — no `UMBFY:StarterKit:Marketing:Connections` appsettings required.
+Named appsettings connections remain as an optional fallback. Retries re-read Website Settings when
+credentials are stored on content.
+
 ## 0.41.0
 
 **Visual dropdown replacements** (Privacy & Analytics, breadcrumbs). Schema

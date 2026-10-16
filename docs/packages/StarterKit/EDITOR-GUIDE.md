@@ -347,13 +347,12 @@ publish.
 
 ### Newsletter and marketing tools
 
-**Collect newsletter signups.** A developer connects your newsletter tool once: Mailchimp, Brevo,
-HubSpot, Klaviyo, Kit, ActiveCampaign, MailerLite, or Zapier and other automation tools through a webhook.
-Then:
+**Collect newsletter signups.** Choose the tool and enter its API key in the backoffice (no appsettings):
 
-1. Open **Global Configuration › your site › Marketing › Newsletter**. Choose the **Tool**, then pick your
-   list (it's read straight from the tool). Leave **Send a confirmation email first** on: it's
-   recommended in the EU, and it stops anyone signing up someone else.
+1. Open **Global Configuration › your site › Marketing › Newsletter**. Toggle a tool (Mailchimp, Brevo,
+   HubSpot, Klaviyo, Kit, ActiveCampaign, MailerLite, or Webhook), paste the **API key** (and any extra
+   fields the card asks for), then **Load lists** and pick one. Leave **Send a confirmation email first**
+   on when the tool supports it — recommended in the EU.
 2. Add a **Newsletter Signup** block to any page (in **Conversion**). Choose a style: stacked, inline
    (email and button on one line), card or banner. Fill in a consent text, e.g. "Yes, send me the
    newsletter. I can unsubscribe at any time."

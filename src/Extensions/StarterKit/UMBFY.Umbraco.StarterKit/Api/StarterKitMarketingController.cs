@@ -11,8 +11,8 @@ using Umbraco.Cms.Web.Common.Authorization;
 namespace UMBFY.Umbraco.StarterKit.Api;
 
 /// <summary>
-/// Marketing (SK-09) for the backoffice: the configured connections (never their keys), the lists of a
-/// connection for the Newsletter picker, and recent signups.
+/// Marketing (SK-09) for the backoffice: available providers, optional appsettings connections,
+/// list probing with editor-supplied credentials, and recent signups.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -32,7 +32,24 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
         _logger = logger;
     }
 
-    /// <summary>Configured connections with their status; API keys are never returned.</summary>
+    /// <summary>All shipped providers editors can configure in Website Settings (no API keys).</summary>
+    [HttpGet("providers")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(IReadOnlyList<MarketingProviderInfo>), StatusCodes.Status200OK)]
+    public IActionResult Providers()
+    {
+        Dictionary<string, INewsletterProvider> live = _connections.Providers.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
+        return Ok(MarketingProviderCatalog.All.Select(d =>
+        {
+            live.TryGetValue(d.Id, out INewsletterProvider? provider);
+            string doi = provider is null
+                ? "none"
+                : DoubleOptInId(provider.DoubleOptIn(new MarketingConnectionOptions { Provider = d.Id, ApiKey = "x", Url = "https://example.com", PortalId = "1" }));
+            return new MarketingProviderInfo(d.Id, d.Name, d.ListLabel, d.Accent, d.Help, doi, d.Fields);
+        }).ToArray());
+    }
+
+    /// <summary>Optional named connections from appsettings (never their keys).</summary>
     [HttpGet("connections")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(IReadOnlyList<MarketingConnectionInfo>), StatusCodes.Status200OK)]
@@ -47,7 +64,7 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
             c.Problem,
             c.Provider is null ? "none" : DoubleOptInId(c.Provider.DoubleOptIn(c.Options)))).ToArray());
 
-    /// <summary>The lists (audiences, forms, groups) of a connection, read live from the tool.</summary>
+    /// <summary>Lists for a named appsettings connection.</summary>
     [HttpGet("lists")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(MarketingListsResult), StatusCodes.Status200OK)]
@@ -59,30 +76,36 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
             return Ok(new MarketingListsResult([], $"No connection named \"{connection}\" is configured."));
         }
 
+        return Ok(await LoadListsAsync(found, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>Lists for editor-supplied credentials (Website Settings › Marketing — no appsettings).</summary>
+    [HttpPost("lists")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(MarketingListsResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListsFromCredentials([FromBody] MarketingCredentialsRequest? body, CancellationToken cancellationToken)
+    {
+        if (body is null || string.IsNullOrWhiteSpace(body.Provider))
+        {
+            return Ok(new MarketingListsResult([], "Choose a newsletter tool first."));
+        }
+
+        MarketingConnectionOptions options = new()
+        {
+            Provider = body.Provider.Trim(),
+            ApiKey = body.ApiKey,
+            Url = body.Url,
+            PortalId = body.PortalId,
+            Secret = body.Secret,
+            DoubleOptInTemplateId = body.DoubleOptInTemplateId,
+        };
+        MarketingConnection found = _connections.FromOptions(body.Provider.Trim(), options);
         if (!found.IsUsable)
         {
             return Ok(new MarketingListsResult([], found.Problem));
         }
 
-        try
-        {
-            IReadOnlyList<NewsletterList> lists = await found.Provider!.GetListsAsync(found.Options, cancellationToken).ConfigureAwait(false);
-            string? message = lists.Count > 0
-                ? null
-                : found.Provider.Id == "webhook"
-                    ? "Type any list name; it is sent with each signup so your automation can route it."
-                    : $"No {found.Provider.ListLabel.ToLowerInvariant()}s found: enter the id yourself.";
-            return Ok(new MarketingListsResult(lists, message));
-        }
-        catch (MarketingApiException ex)
-        {
-            return Ok(new MarketingListsResult([], $"{found.Provider!.Name} answered {ex.Summary}. Check the connection's API key and permissions."));
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            _logger.LogWarning(ex, "Could not read lists of marketing connection {Connection}", connection);
-            return Ok(new MarketingListsResult([], $"{found.Provider!.Name} could not be reached. Enter the id yourself or try again."));
-        }
+        return Ok(await LoadListsAsync(found, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Most recent signups (newest first) with their delivery status.</summary>
@@ -96,6 +119,34 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
         return Ok(new MarketingSignupPage(total, items));
     }
 
+    private async Task<MarketingListsResult> LoadListsAsync(MarketingConnection found, CancellationToken cancellationToken)
+    {
+        if (!found.IsUsable)
+        {
+            return new MarketingListsResult([], found.Problem);
+        }
+
+        try
+        {
+            IReadOnlyList<NewsletterList> lists = await found.Provider!.GetListsAsync(found.Options, cancellationToken).ConfigureAwait(false);
+            string? message = lists.Count > 0
+                ? null
+                : found.Provider.Id == "webhook"
+                    ? "Type any list name; it is sent with each signup so your automation can route it."
+                    : $"No {found.Provider.ListLabel.ToLowerInvariant()}s found: enter the id yourself.";
+            return new MarketingListsResult(lists, message);
+        }
+        catch (MarketingApiException ex)
+        {
+            return new MarketingListsResult([], $"{found.Provider!.Name} answered {ex.Summary}. Check the API key and permissions.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read lists of marketing provider {Provider}", found.Provider?.Id);
+            return new MarketingListsResult([], $"{found.Provider!.Name} could not be reached. Enter the id yourself or try again.");
+        }
+    }
+
     private static string DoubleOptInId(DoubleOptInSupport support) => support switch
     {
         DoubleOptInSupport.OnRequest => "on-request",
@@ -103,6 +154,23 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
         _ => "none",
     };
 }
+
+public sealed record MarketingProviderInfo(
+    string Id,
+    string Name,
+    string ListLabel,
+    string Accent,
+    string Help,
+    string DoubleOptIn,
+    IReadOnlyList<NewsletterProviderField> Fields);
+
+public sealed record MarketingCredentialsRequest(
+    string? Provider,
+    string? ApiKey,
+    string? Url,
+    string? PortalId,
+    string? Secret,
+    string? DoubleOptInTemplateId);
 
 public sealed record MarketingConnectionInfo(
     string Name,

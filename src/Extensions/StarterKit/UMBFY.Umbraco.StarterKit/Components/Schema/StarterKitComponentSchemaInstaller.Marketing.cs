@@ -76,7 +76,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private static IEnumerable<SchemaPropertyDefinition> MarketingDefinitions(StarterKitDataTypeSet dts, IDataType newsletterTarget) =>
     [
         Prop(SiteBuilderAliases.NewsletterTarget, "Newsletter", newsletterTarget, "marketing", "Marketing", 0,
-            "Where newsletter signups go. Used by every Newsletter Signup block and by contact forms that offer the newsletter."),
+            "Pick a tool, enter its API key, then choose a list. Used by every Newsletter Signup block and by contact forms that offer the newsletter."),
         Prop(SiteBuilderAliases.MetaPixelId, "Meta (Facebook) Pixel ID", dts.TextBox, "marketing", "Marketing", 1,
             "Numbers only, e.g. 123456789012345. Loads only after a visitor accepts marketing cookies."),
         Prop(SiteBuilderAliases.GoogleAdsId, "Google Ads Tag ID", dts.TextBox, "marketing", "Marketing", 2,
