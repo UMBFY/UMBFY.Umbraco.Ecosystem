@@ -35,7 +35,7 @@ public sealed class Umbraco18CompatibilityTests
     [Fact]
     public void PropertyEditors_AndSecuredGate_CompatibleWithUmbraco18()
     {
-        Assert.Equal(11, PropertyEditorCatalog.All.Count);
+        Assert.Equal(12, PropertyEditorCatalog.All.Count);
         Assert.True(typeof(BackofficeThemeMutationGate).IsSealed);
         Assert.Equal(StarterKitSchemaVersions.PropertyEditorValue, "umbfy.starterkit.property-editor-value/1");
     }

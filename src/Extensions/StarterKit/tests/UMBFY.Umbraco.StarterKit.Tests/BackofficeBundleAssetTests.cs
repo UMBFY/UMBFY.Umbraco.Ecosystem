@@ -14,10 +14,11 @@ public sealed class BackofficeBundleAssetTests
     {
         string root = FindAppPluginsRoot();
         string packageJson = File.ReadAllText(Path.Combine(root, "umbraco-package.json"));
-        Assert.Contains("\"version\": \"0.46.0\"", packageJson, StringComparison.Ordinal);
+        Assert.Contains("\"version\": \"0.47.0\"", packageJson, StringComparison.Ordinal);
 
         string bundle = Directory.EnumerateFiles(root, "bundle.manifests*.js").Single();
         string js = File.ReadAllText(bundle);
+        Assert.Contains(PropertyEditorCatalog.HeadingEditor, js, StringComparison.Ordinal);
         Assert.Contains(PropertyEditorCatalog.AnalyticsProviderPicker, js, StringComparison.Ordinal);
         Assert.Contains(PropertyEditorCatalog.BreadcrumbStylePicker, js, StringComparison.Ordinal);
         Assert.Contains(PropertyEditorCatalog.BreadcrumbPlacementPicker, js, StringComparison.Ordinal);

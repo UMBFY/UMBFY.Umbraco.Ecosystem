@@ -145,7 +145,8 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             EyebrowPosition: heading.EyebrowPosition,
             EyebrowAlign: heading.EyebrowAlign,
             HeadingWeight: heading.Weight,
-            HeadingLine: heading.Line,
+            HeadingLine: heading.EffectiveLine,
+            HeadingLineWidth: heading.LineWidth,
             MediaKind: media.Kind);
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);

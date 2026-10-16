@@ -58,15 +58,15 @@ A dropdown on `Umbraco.Plain.String` (nvarchar, like Textstring), so a free-text
 without touching stored values. Configuration: `items` ("value|Label" per line or comma separated) and
 `allowCustom` (adds "Other…"). A stored value that is not an option is shown as "Other…" and stays editable.
 
-### Heading Editor + Media Source (0.44–0.45)
+### Heading Editor + Media Source (0.44–0.47)
 
 | Alias | Use |
 | --- | --- |
-| `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` | Editable preview on top; level dropdown + eyebrow/weight/line chips underneath |
+| `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` | Compact live preview + one **Heading Settings** accordion (H1–H6/P, typography, eyebrow Top/Bottom/None, line + Short/Medium/Long width, alignment) |
 | `Umbfy.StarterKit.PropertyEditorUi.MediaSource` | Typed media cards: Image / Video (media picker) / YouTube / Vimeo + poster picker (Hero — single item) |
 | `Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker` | Visual checkbox/chip UI for DropDown.Flexible (Button Size / Shape / Icon Position) |
 
-See [HERO.md](./HERO.md).
+See [HERO.md](./HERO.md) and [SK-UX-HEADING-01-AUDIT.md](./SK-UX-HEADING-01-AUDIT.md).
 
 ### Visual DropDown.Flexible pickers (0.41)
 

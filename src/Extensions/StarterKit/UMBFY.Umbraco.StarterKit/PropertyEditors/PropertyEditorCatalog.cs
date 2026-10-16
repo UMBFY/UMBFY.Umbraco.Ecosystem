@@ -50,7 +50,7 @@ public static class PropertyEditorCatalog
         new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
         new(ColorTokenPicker, "Color Token Picker", GroupColors, "icon-colorpicker", "colorToken", "Choose a semantic color token."),
         new(TypographyPicker, "Typography Picker", GroupTypography, "icon-font", "typography", "Choose a typography role and alignment."),
-        new(HeadingEditor, "Heading Editor", GroupTypography, "icon-heading-1", "heading", "Title, tag, eyebrow and heading chrome."),
+        new(HeadingEditor, "Heading Editor", GroupTypography, "icon-heading-1", "heading", "Compact preview and Heading Settings (tag, typography, eyebrow, line)."),
         new(MediaSource, "Media Source", GroupBackground, "icon-picture", "mediaSource", "Image, video file, YouTube or Vimeo for a hero (or similar)."),
         new(SpacingPicker, "Spacing Picker", GroupSpacing, "icon-indentation", "spacing", "Choose spacing presets or linked sides."),
         new(LayoutPicker, "Layout Picker", GroupLayout, "icon-layout", "layout", "Configure container width and layout presets."),
