@@ -6,7 +6,8 @@ using Umbraco.Cms.Core.Models.PublishedContent;
 namespace UMBFY.Umbraco.StarterKit.Components;
 
 /// <summary>
-/// Stored value of the Heading editor: title, HTML tag, optional eyebrow, weight and decorative line.
+/// Stored value of the Heading editor: title, HTML tag, optional eyebrow, typography weight,
+/// decorative line placement and width.
 /// </summary>
 public sealed record HeadingValue(
     string Text,
@@ -15,13 +16,19 @@ public sealed record HeadingValue(
     string EyebrowPosition = "top",
     string EyebrowAlign = "start",
     string Weight = "m",
-    string Line = "none")
+    string Line = "none",
+    string LineWidth = "m")
 {
     public static readonly IReadOnlyList<string> Elements = ["h1", "h2", "h3", "h4", "h5", "h6", "p"];
-    public static readonly IReadOnlyList<string> Positions = ["top", "bottom"];
+    public static readonly IReadOnlyList<string> Positions = ["top", "bottom", "none"];
     public static readonly IReadOnlyList<string> Aligns = ["start", "center", "end"];
-    public static readonly IReadOnlyList<string> Weights = ["s", "m", "l"];
+    public static readonly IReadOnlyList<string> Weights = ["s", "m", "l", "d"];
     public static readonly IReadOnlyList<string> Lines = ["none", "top", "bottom", "eyebrow-top", "eyebrow-bottom"];
+    public static readonly IReadOnlyList<string> LineWidths = ["s", "m", "l"];
+
+    /// <summary>UFM fragment for Block Grid / Block List labels (avoids [object Object] on Plain.Json).</summary>
+    public const string LabelExpression =
+        "${heading?.text || (typeof heading === 'string' ? heading : 'Untitled')}";
 
     public int Level =>
         Element.Length == 2 && Element[0] == 'h' && char.IsAsciiDigit(Element[1])
@@ -30,14 +37,34 @@ public sealed record HeadingValue(
 
     public bool HasEyebrow => !string.IsNullOrWhiteSpace(Eyebrow);
 
+    /// <summary>Eyebrow is shown when text exists and position is not <c>none</c>.</summary>
+    public bool ShowsEyebrow => HasEyebrow && !string.Equals(EyebrowPosition, "none", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Line placement after resolving eyebrow-disabled cases (eyebrow lines become <c>none</c>).
+    /// </summary>
+    public string EffectiveLine
+    {
+        get
+        {
+            if (!ShowsEyebrow && Line is "eyebrow-top" or "eyebrow-bottom")
+            {
+                return "none";
+            }
+
+            return Lines.Contains(Line) ? Line : "none";
+        }
+    }
+
     public string WeightClass => Weight switch
     {
         "s" => "umbfy-heading--weight-s",
         "l" => "umbfy-heading--weight-l",
+        "d" => "umbfy-heading--weight-d",
         _ => "umbfy-heading--weight-m",
     };
 
-    public string LineClass => Line switch
+    public string LineClass => EffectiveLine switch
     {
         "top" => "umbfy-heading--line-top",
         "bottom" => "umbfy-heading--line-bottom",
@@ -46,11 +73,28 @@ public sealed record HeadingValue(
         _ => string.Empty,
     };
 
+    public string LineWidthClass =>
+        EffectiveLine is "none" or ""
+            ? string.Empty
+            : LineWidth switch
+            {
+                "s" => "umbfy-heading--line-width-s",
+                "l" => "umbfy-heading--line-width-l",
+                _ => "umbfy-heading--line-width-m",
+            };
+
     public string EyebrowAlignClass => EyebrowAlign switch
     {
         "center" => "umbfy-heading__eyebrow--center",
         "end" => "umbfy-heading__eyebrow--end",
         _ => "umbfy-heading__eyebrow--start",
+    };
+
+    public string AlignClass => EyebrowAlign switch
+    {
+        "center" => "umbfy-heading--align-center",
+        "end" => "umbfy-heading--align-end",
+        _ => "umbfy-heading--align-start",
     };
 
     /// <summary>
@@ -137,9 +181,18 @@ public sealed record HeadingValue(
         string align = Pick(dto.EyebrowAlign, Aligns, "start");
         string weight = Pick(dto.Weight, Weights, "m");
         string line = Pick(dto.Line, Lines, "none");
+        string lineWidth = Pick(dto.LineWidth, LineWidths, "m");
         string? eyebrow = string.IsNullOrWhiteSpace(dto.Eyebrow) ? null : dto.Eyebrow.Trim();
 
-        return new HeadingValue((dto.Text ?? string.Empty).Trim(), tag, eyebrow, position, align, weight, line);
+        return new HeadingValue(
+            (dto.Text ?? string.Empty).Trim(),
+            tag,
+            eyebrow,
+            position,
+            align,
+            weight,
+            line,
+            lineWidth);
     }
 
     private static string Pick(string? raw, IReadOnlyList<string> allowed, string fallback)
@@ -156,5 +209,6 @@ public sealed record HeadingValue(
         string? EyebrowAlign = null,
         string? Weight = null,
         string? Line = null,
+        string? LineWidth = null,
         string? SchemaVersion = null);
 }

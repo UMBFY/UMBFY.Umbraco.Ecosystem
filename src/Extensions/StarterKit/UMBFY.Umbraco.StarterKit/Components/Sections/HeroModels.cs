@@ -18,6 +18,7 @@ public sealed record HeroContent(
     string EyebrowAlign = "start",
     string HeadingWeight = "m",
     string HeadingLine = "none",
+    string HeadingLineWidth = "m",
     MediaSourceKind MediaKind = MediaSourceKind.None)
 {
     public bool HasMedia =>

@@ -496,18 +496,33 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         sb.Append("<div class=\"umbfy-hero__inner umbfy-container umbfy-align-")
             .Append(E(model.Settings.TextAlignment)).Append("\">");
 
+        bool showEyebrow = !string.IsNullOrWhiteSpace(model.Content.Eyebrow)
+            && !string.Equals(model.Content.EyebrowPosition, "none", StringComparison.Ordinal);
+        string headingLine = model.Content.HeadingLine;
+        if (!showEyebrow && headingLine is "eyebrow-top" or "eyebrow-bottom")
+        {
+            headingLine = "none";
+        }
+
         string headingChrome = string.Join(
             ' ',
             new[]
             {
                 "umbfy-hero__heading-block",
+                model.Content.EyebrowAlign switch
+                {
+                    "center" => "umbfy-heading--align-center",
+                    "end" => "umbfy-heading--align-end",
+                    _ => "umbfy-heading--align-start",
+                },
                 model.Content.HeadingWeight switch
                 {
                     "s" => "umbfy-heading--weight-s",
                     "l" => "umbfy-heading--weight-l",
+                    "d" => "umbfy-heading--weight-d",
                     _ => "umbfy-heading--weight-m",
                 },
-                model.Content.HeadingLine switch
+                headingLine switch
                 {
                     "top" => "umbfy-heading--line-top",
                     "bottom" => "umbfy-heading--line-bottom",
@@ -515,11 +530,19 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                     "eyebrow-bottom" => "umbfy-heading--line-eyebrow-bottom",
                     _ => string.Empty,
                 },
+                headingLine is "none" or ""
+                    ? string.Empty
+                    : model.Content.HeadingLineWidth switch
+                    {
+                        "s" => "umbfy-heading--line-width-s",
+                        "l" => "umbfy-heading--line-width-l",
+                        _ => "umbfy-heading--line-width-m",
+                    },
             }.Where(static s => s.Length > 0));
 
         void AppendEyebrow()
         {
-            if (string.IsNullOrWhiteSpace(model.Content.Eyebrow))
+            if (!showEyebrow)
             {
                 return;
             }

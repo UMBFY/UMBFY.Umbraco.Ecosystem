@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.47.0
+
+**SK-UX-HEADING-01 — Compact Heading Editor.** Schema `starter-kit-component-schema-v11` (additive labels).
+
+- **One accordion**: live preview on top; a single **Heading Settings** disclosure with summary
+  (`H2 · Large · Below heading`). Accordion open/closed is UI-only.
+- **HTML tag** chips: H1–H6 and P (semantics independent of typography size).
+- **Typography**: Small / Medium / Large / **Display** (`weight` `s`|`m`|`l`|`d`).
+- **Eyebrow**: Top / Bottom / **None**; decorative line Above/Below heading or eyebrow.
+- **Line width**: Short / Medium / Long (40 / 80 / 120px via `--umbfy-heading-line-*` tokens);
+  short rules never stretch full width. Line width UI only when a line is enabled.
+- **Alignment** applies to heading, eyebrow and line together.
+- **Block labels**: UFM `${heading?.text || …}` fixes `Edit Hero: [object Object]` for Plain.Json headings.
+- Backward compatible: unknown values degrade; existing JSON keys unchanged; `lineWidth` optional.
+
 ## 0.46.0
 
 **Media Source uses the media picker.**

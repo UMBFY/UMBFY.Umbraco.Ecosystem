@@ -56,43 +56,46 @@ public static class BlockGridLayout
             EditorSize: "large"),
         new(SiteBuilderAliases.SpacerBlockKey, null, "Spacer ({=size})", SiteBuilderAliases.GroupLayoutKey, EditorSize: "small"),
 
-        // Heroes
-        new(ComponentSchemaAliases.HeroContentKey, ComponentSchemaAliases.HeroSettingsKey, "Hero: {=heading}", SiteBuilderAliases.GroupHeroKey, AllowInAreas: false),
+        // Heroes — Heading Editor is Plain.Json; use UFM so labels show text, not [object Object]
+        new(ComponentSchemaAliases.HeroContentKey, ComponentSchemaAliases.HeroSettingsKey, WithHeading("Hero"), SiteBuilderAliases.GroupHeroKey, AllowInAreas: false),
 
         // Content
-        new(ComponentSchemaAliases.TextSectionContentKey, ComponentSchemaAliases.TextSectionSettingsKey, "Text: {=heading}", SiteBuilderAliases.GroupContentKey),
-        new(ComponentSchemaAliases.ContentMediaContentKey, ComponentSchemaAliases.ContentMediaSettingsKey, "Text + Image: {=heading}", SiteBuilderAliases.GroupContentKey),
+        new(ComponentSchemaAliases.TextSectionContentKey, ComponentSchemaAliases.TextSectionSettingsKey, WithHeading("Text"), SiteBuilderAliases.GroupContentKey),
+        new(ComponentSchemaAliases.ContentMediaContentKey, ComponentSchemaAliases.ContentMediaSettingsKey, WithHeading("Text + Image"), SiteBuilderAliases.GroupContentKey),
         new(SiteBuilderAliases.ImageBlockKey, SiteBuilderAliases.ImageBlockSettingsKey, "Image {=caption}", SiteBuilderAliases.GroupContentKey),
-        new(ComponentSchemaAliases.FaqContentKey, ComponentSchemaAliases.FaqSettingsKey, "FAQ: {=heading}", SiteBuilderAliases.GroupContentKey),
-        new(ComponentSchemaAliases.TabsContentKey, ComponentSchemaAliases.TabsSettingsKey, "Tabs: {=heading}", SiteBuilderAliases.GroupContentKey),
-        new(ComponentSchemaAliases.ScheduleContentKey, ComponentSchemaAliases.ScheduleSettingsKey, "Schedule: {=heading}", SiteBuilderAliases.GroupContentKey),
+        new(ComponentSchemaAliases.FaqContentKey, ComponentSchemaAliases.FaqSettingsKey, WithHeading("FAQ"), SiteBuilderAliases.GroupContentKey),
+        new(ComponentSchemaAliases.TabsContentKey, ComponentSchemaAliases.TabsSettingsKey, WithHeading("Tabs"), SiteBuilderAliases.GroupContentKey),
+        new(ComponentSchemaAliases.ScheduleContentKey, ComponentSchemaAliases.ScheduleSettingsKey, WithHeading("Schedule"), SiteBuilderAliases.GroupContentKey),
 
         // Features & lists
-        new(ComponentSchemaAliases.FeatureGridContentKey, ComponentSchemaAliases.FeatureGridSettingsKey, "Features: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
-        new(ComponentSchemaAliases.IconListContentKey, ComponentSchemaAliases.IconListSettingsKey, "Icon List: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
-        new(ComponentSchemaAliases.ProcessContentKey, ComponentSchemaAliases.ProcessSettingsKey, "Process: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
-        new(ComponentSchemaAliases.CardGridContentKey, ComponentSchemaAliases.CardGridSettingsKey, "Cards: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
-        new(ComponentSchemaAliases.CaseStudyContentKey, ComponentSchemaAliases.CaseStudySettingsKey, "Case Studies: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
-        new(ComponentSchemaAliases.RelatedContentKey, ComponentSchemaAliases.RelatedContentSettingsKey, "Page Listing: {=heading}", SiteBuilderAliases.GroupFeaturesKey),
+        new(ComponentSchemaAliases.FeatureGridContentKey, ComponentSchemaAliases.FeatureGridSettingsKey, WithHeading("Features"), SiteBuilderAliases.GroupFeaturesKey),
+        new(ComponentSchemaAliases.IconListContentKey, ComponentSchemaAliases.IconListSettingsKey, WithHeading("Icon List"), SiteBuilderAliases.GroupFeaturesKey),
+        new(ComponentSchemaAliases.ProcessContentKey, ComponentSchemaAliases.ProcessSettingsKey, WithHeading("Process"), SiteBuilderAliases.GroupFeaturesKey),
+        new(ComponentSchemaAliases.CardGridContentKey, ComponentSchemaAliases.CardGridSettingsKey, WithHeading("Cards"), SiteBuilderAliases.GroupFeaturesKey),
+        new(ComponentSchemaAliases.CaseStudyContentKey, ComponentSchemaAliases.CaseStudySettingsKey, WithHeading("Case Studies"), SiteBuilderAliases.GroupFeaturesKey),
+        new(ComponentSchemaAliases.RelatedContentKey, ComponentSchemaAliases.RelatedContentSettingsKey, WithHeading("Page Listing"), SiteBuilderAliases.GroupFeaturesKey),
         new(SiteBuilderAliases.SearchResultsBlockKey, SiteBuilderAliases.SearchResultsSettingsKey, "Search Results", SiteBuilderAliases.GroupContentKey),
 
         // Social proof
-        new(ComponentSchemaAliases.TestimonialsContentKey, ComponentSchemaAliases.TestimonialsSettingsKey, "Testimonials: {=heading}", SiteBuilderAliases.GroupSocialProofKey),
-        new(ComponentSchemaAliases.StatisticsContentKey, ComponentSchemaAliases.StatisticsSettingsKey, "Statistics: {=heading}", SiteBuilderAliases.GroupSocialProofKey),
-        new(ComponentSchemaAliases.LogoCloudContentKey, ComponentSchemaAliases.LogoCloudSettingsKey, "Logos: {=heading}", SiteBuilderAliases.GroupSocialProofKey),
-        new(ComponentSchemaAliases.TeamContentKey, ComponentSchemaAliases.TeamSettingsKey, "Team: {=heading}", SiteBuilderAliases.GroupSocialProofKey),
+        new(ComponentSchemaAliases.TestimonialsContentKey, ComponentSchemaAliases.TestimonialsSettingsKey, WithHeading("Testimonials"), SiteBuilderAliases.GroupSocialProofKey),
+        new(ComponentSchemaAliases.StatisticsContentKey, ComponentSchemaAliases.StatisticsSettingsKey, WithHeading("Statistics"), SiteBuilderAliases.GroupSocialProofKey),
+        new(ComponentSchemaAliases.LogoCloudContentKey, ComponentSchemaAliases.LogoCloudSettingsKey, WithHeading("Logos"), SiteBuilderAliases.GroupSocialProofKey),
+        new(ComponentSchemaAliases.TeamContentKey, ComponentSchemaAliases.TeamSettingsKey, WithHeading("Team"), SiteBuilderAliases.GroupSocialProofKey),
 
         // Conversion
-        new(ComponentSchemaAliases.CtaBannerContentKey, ComponentSchemaAliases.CtaBannerSettingsKey, "Call to Action: {=heading}", SiteBuilderAliases.GroupConversionKey),
-        new(ComponentSchemaAliases.PricingContentKey, ComponentSchemaAliases.PricingSettingsKey, "Pricing: {=heading}", SiteBuilderAliases.GroupConversionKey),
-        new(ComponentSchemaAliases.CountdownContentKey, ComponentSchemaAliases.CountdownSettingsKey, "Countdown: {=heading}", SiteBuilderAliases.GroupConversionKey),
-        new(SiteBuilderAliases.ContactFormBlockKey, SiteBuilderAliases.ContactFormSettingsKey, "Contact Form: {=heading}", SiteBuilderAliases.GroupConversionKey),
-        new(SiteBuilderAliases.NewsletterBlockKey, SiteBuilderAliases.NewsletterSettingsKey, "Newsletter: {=heading}", SiteBuilderAliases.GroupConversionKey),
+        new(ComponentSchemaAliases.CtaBannerContentKey, ComponentSchemaAliases.CtaBannerSettingsKey, WithHeading("Call to Action"), SiteBuilderAliases.GroupConversionKey),
+        new(ComponentSchemaAliases.PricingContentKey, ComponentSchemaAliases.PricingSettingsKey, WithHeading("Pricing"), SiteBuilderAliases.GroupConversionKey),
+        new(ComponentSchemaAliases.CountdownContentKey, ComponentSchemaAliases.CountdownSettingsKey, WithHeading("Countdown"), SiteBuilderAliases.GroupConversionKey),
+        new(SiteBuilderAliases.ContactFormBlockKey, SiteBuilderAliases.ContactFormSettingsKey, WithHeading("Contact Form"), SiteBuilderAliases.GroupConversionKey),
+        new(SiteBuilderAliases.NewsletterBlockKey, SiteBuilderAliases.NewsletterSettingsKey, WithHeading("Newsletter"), SiteBuilderAliases.GroupConversionKey),
 
         // Media
-        new(ComponentSchemaAliases.ImageGalleryContentKey, ComponentSchemaAliases.ImageGallerySettingsKey, "Gallery: {=heading}", SiteBuilderAliases.GroupMediaKey),
-        new(ComponentSchemaAliases.VideoEmbedContentKey, ComponentSchemaAliases.VideoEmbedSettingsKey, "Video: {=heading}", SiteBuilderAliases.GroupMediaKey),
+        new(ComponentSchemaAliases.ImageGalleryContentKey, ComponentSchemaAliases.ImageGallerySettingsKey, WithHeading("Gallery"), SiteBuilderAliases.GroupMediaKey),
+        new(ComponentSchemaAliases.VideoEmbedContentKey, ComponentSchemaAliases.VideoEmbedSettingsKey, WithHeading("Video"), SiteBuilderAliases.GroupMediaKey),
     ];
+
+    private static string WithHeading(string prefix) =>
+        prefix + ": " + global::UMBFY.Umbraco.StarterKit.Components.HeadingValue.LabelExpression;
 
     /// <summary>Content element keys owned by the package grid.</summary>
     public static IReadOnlyCollection<Guid> PackageBlockKeys { get; } = Blocks.Select(b => b.ContentKey).ToArray();

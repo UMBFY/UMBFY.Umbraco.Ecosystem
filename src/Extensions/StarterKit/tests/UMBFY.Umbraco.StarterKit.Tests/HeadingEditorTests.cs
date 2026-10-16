@@ -9,7 +9,7 @@ using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
 
-/// <summary>SK-08.14/15: Heading editor value shape and Content-tab adoption lists.</summary>
+/// <summary>SK-08.14/15 + SK-UX-HEADING-01: Heading editor value shape and Content-tab adoption.</summary>
 public sealed class HeadingEditorTests
 {
     [Fact]
@@ -48,6 +48,7 @@ public sealed class HeadingEditorTests
             eyebrowAlign = "center",
             weight = "l",
             line = "top",
+            lineWidth = "s",
         });
 
         HeadingValue rich = HeadingValue.Read(Fake.Element("hero", ("heading", json)), "heading");
@@ -56,19 +57,103 @@ public sealed class HeadingEditorTests
         Assert.Equal("center", rich.EyebrowAlign);
         Assert.Equal("l", rich.Weight);
         Assert.Equal("top", rich.Line);
+        Assert.Equal("s", rich.LineWidth);
         Assert.Contains("weight-l", rich.WeightClass, StringComparison.Ordinal);
+        Assert.Contains("line-width-s", rich.LineWidthClass, StringComparison.Ordinal);
+        Assert.True(rich.ShowsEyebrow);
+    }
 
-        HeadingValue legacy = HeadingValue.Read(
-            Fake.Element("hero", ("heading", "Only title"), ("eyebrow", "From field")),
-            "heading",
-            legacyEyebrowAlias: "eyebrow");
-        Assert.Equal("From field", legacy.Eyebrow);
+    [Fact]
+    public void HeadingValue_EyebrowNone_HidesEyebrow_AndClearsEyebrowLines()
+    {
+        string json = JsonSerializer.Serialize(new
+        {
+            schemaVersion = StarterKitSchemaVersions.PropertyEditorValue,
+            text = "Title",
+            element = "h1",
+            eyebrow = "Hidden",
+            eyebrowPosition = "none",
+            line = "eyebrow-top",
+            lineWidth = "l",
+            weight = "d",
+        });
+
+        HeadingValue value = HeadingValue.Read(Fake.Element("hero", ("heading", json)), "heading");
+        Assert.Equal("none", value.EyebrowPosition);
+        Assert.True(value.HasEyebrow);
+        Assert.False(value.ShowsEyebrow);
+        Assert.Equal("none", value.EffectiveLine);
+        Assert.Equal(string.Empty, value.LineClass);
+        Assert.Equal(string.Empty, value.LineWidthClass);
+        Assert.Contains("weight-d", value.WeightClass, StringComparison.Ordinal);
+        Assert.Equal(1, value.Level);
+    }
+
+    [Fact]
+    public void HeadingValue_InvalidAndEmpty_DegradeSafely()
+    {
+        string junk = JsonSerializer.Serialize(new
+        {
+            schemaVersion = StarterKitSchemaVersions.PropertyEditorValue,
+            text = "",
+            element = "div",
+            eyebrowPosition = "sideways",
+            weight = "xxl",
+            line = "diagonal",
+            lineWidth = "full",
+            eyebrowAlign = "justify",
+        });
+
+        HeadingValue value = HeadingValue.Read(Fake.Element("hero", ("heading", junk)), "heading");
+        Assert.Equal("", value.Text);
+        Assert.Equal("h2", value.Element);
+        Assert.Equal("top", value.EyebrowPosition);
+        Assert.Equal("m", value.Weight);
+        Assert.Equal("none", value.Line);
+        Assert.Equal("m", value.LineWidth);
+        Assert.Equal("start", value.EyebrowAlign);
+        Assert.Equal("none", value.EffectiveLine);
+
+        HeadingValue empty = HeadingValue.Read(Fake.Element("hero"), "heading");
+        Assert.Equal("", empty.Text);
+        Assert.False(empty.ShowsEyebrow);
+    }
+
+    [Fact]
+    public void HeadingValue_LineWidths_AndAlignmentClasses()
+    {
+        foreach ((string width, string expected) in new[] { ("s", "line-width-s"), ("m", "line-width-m"), ("l", "line-width-l") })
+        {
+            string json = JsonSerializer.Serialize(new
+            {
+                text = "A",
+                element = "p",
+                line = "bottom",
+                lineWidth = width,
+                eyebrowAlign = "end",
+            });
+            HeadingValue v = HeadingValue.Read(Fake.Element("hero", ("heading", json)), "heading");
+            Assert.Equal("p", v.Element);
+            Assert.Equal(0, v.Level);
+            Assert.Equal("bottom", v.EffectiveLine);
+            Assert.Contains(expected, v.LineWidthClass, StringComparison.Ordinal);
+            Assert.Contains("align-end", v.AlignClass, StringComparison.Ordinal);
+            Assert.Contains("eyebrow--end", v.EyebrowAlignClass, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void HeadingValue_LabelExpression_UsesUfmTextAccess()
+    {
+        Assert.Contains("heading?.text", HeadingValue.LabelExpression, StringComparison.Ordinal);
+        Assert.Contains("Untitled", HeadingValue.LabelExpression, StringComparison.Ordinal);
+        Assert.Contains("typeof heading", HeadingValue.LabelExpression, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Schema_AdoptsHeadingEditorAndContentButtons_OnConstantTab()
     {
-        Assert.Equal("starter-kit-component-schema-v10", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v11", ComponentSchemaAliases.SchemaInstallerVersion);
 
         Type installer = typeof(StarterKitComponentSchemaInstaller);
         FieldInfo headings = installer.GetField("HeadingEditorElements", BindingFlags.NonPublic | BindingFlags.Static)!;

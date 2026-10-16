@@ -359,7 +359,7 @@ public sealed class SiteBuilderTests
 
         Assert.Contains(blocks, b => b!["contentElementTypeKey"]!.GetValue<string>() == custom.ToString());
         JsonNode hero = Assert.Single(blocks, b => b!["contentElementTypeKey"]!.GetValue<string>() == ComponentSchemaAliases.HeroContentKey.ToString())!;
-        Assert.Equal("Hero: {=heading}", hero["label"]!.GetValue<string>());
+        Assert.Equal("Hero: " + HeadingValue.LabelExpression, hero["label"]!.GetValue<string>());
         Assert.Equal(7, ((JsonArray)config["blockGroups"]).Count);
 
         // Columns accept content blocks only — never layout blocks or heroes.

@@ -10,11 +10,11 @@
 
 **Not a slider.** One Hero block = one slide (one heading + one media item). Multiple heroes on a page are separate Block Grid items.
 
-## Content fields (0.45 / schema v10)
+## Content fields (0.47 / schema v11)
 
 | Property | Type | Notes |
 | --- | --- | --- |
-| Heading | Heading Editor | Title, HTML tag, **eyebrow** (top/bottom + L/C/R), weight S/M/L, decorative line |
+| Heading | Heading Editor | Compact preview + one **Heading Settings** accordion (tag chips, typography, eyebrow, line, width, align) |
 | Description | Rich Text | Optional supporting copy |
 | Supporting text | text | Optional |
 | Media | Media Source | Image / video file / YouTube / Vimeo — one item |
@@ -24,15 +24,20 @@ Legacy fields (eyebrow textbox, media picker, mediaAlt, videoUrl, headingLevel, 
 
 ### Heading chrome
 
-Stored on the Heading JSON value:
+Stored on the Heading JSON value (PE alias unchanged):
 
 | Key | Values | Front-end |
 | --- | --- | --- |
-| `eyebrow` | string | `.umbfy-hero__eyebrow` |
-| `eyebrowPosition` | `top` \| `bottom` | Order relative to title |
-| `eyebrowAlign` | `start` \| `center` \| `end` | Alignment classes |
-| `weight` | `s` \| `m` \| `l` | `.umbfy-heading--weight-*` |
-| `line` | `none` \| `top` \| `bottom` \| `eyebrow-top` \| `eyebrow-bottom` | Decorative inset line |
+| `text` | string | Heading copy |
+| `element` | `h1`–`h6` \| `p` | Semantic tag (independent of size) |
+| `eyebrow` | string | `.umbfy-hero__eyebrow` (hidden when position is `none`) |
+| `eyebrowPosition` | `top` \| `bottom` \| `none` | Order relative to title |
+| `eyebrowAlign` | `start` \| `center` \| `end` | Aligns heading, eyebrow and line |
+| `weight` | `s` \| `m` \| `l` \| `d` | Small / Medium / Large / Display |
+| `line` | `none` \| `top` \| `bottom` \| `eyebrow-top` \| `eyebrow-bottom` | Short decorative rule |
+| `lineWidth` | `s` \| `m` \| `l` | 40 / 80 / 120px (`--umbfy-heading-line-*`) |
+
+Block Grid labels use UFM `Hero: ${heading?.text || …}` so the sidebar title shows heading text, not `[object Object]`.
 
 ### Media Source kinds
 
