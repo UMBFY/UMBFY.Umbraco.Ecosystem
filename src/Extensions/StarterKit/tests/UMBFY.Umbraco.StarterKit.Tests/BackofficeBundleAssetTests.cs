@@ -14,7 +14,7 @@ public sealed class BackofficeBundleAssetTests
     {
         string root = FindAppPluginsRoot();
         string packageJson = File.ReadAllText(Path.Combine(root, "umbraco-package.json"));
-        Assert.Contains("\"version\": \"0.49.0\"", packageJson, StringComparison.Ordinal);
+        Assert.Contains("\"version\": \"0.51.0\"", packageJson, StringComparison.Ordinal);
 
         string bundle = Directory.EnumerateFiles(root, "bundle.manifests*.js").Single();
         string js = File.ReadAllText(bundle);

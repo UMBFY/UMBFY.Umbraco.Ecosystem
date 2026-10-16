@@ -169,6 +169,73 @@ public sealed record HeadingValue(
             : value with { Eyebrow = legacy.Trim() };
     }
 
+    /// <summary>
+    /// Parses a Heading editor value from JSON (draft Visual Editor payloads) or a plain string.
+    /// Does not touch content storage.
+    /// </summary>
+    public static HeadingValue Parse(JsonElement raw, string defaultElement = "h2")
+    {
+        if (raw.ValueKind == JsonValueKind.String)
+        {
+            return new HeadingValue(raw.GetString()?.Trim() ?? string.Empty, defaultElement);
+        }
+
+        if (raw.ValueKind != JsonValueKind.Object)
+        {
+            return new HeadingValue(string.Empty, defaultElement);
+        }
+
+        HeadingValueDto? dto = JsonSerializer.Deserialize<HeadingValueDto>(raw.GetRawText(), PropertyEditorJson.Options);
+        return dto is null ? new HeadingValue(string.Empty, defaultElement) : Normalize(dto, defaultElement);
+    }
+
+    /// <summary>Parses an untyped bag (string or object) from a draft property editor value.</summary>
+    public static HeadingValue Parse(object? raw, string defaultElement = "h2")
+    {
+        if (raw is null)
+        {
+            return new HeadingValue(string.Empty, defaultElement);
+        }
+
+        if (raw is string s)
+        {
+            string trimmed = s.Trim();
+            if (trimmed.StartsWith('{'))
+            {
+                try
+                {
+                    HeadingValueDto? dto = JsonSerializer.Deserialize<HeadingValueDto>(trimmed, PropertyEditorJson.Options);
+                    if (dto is not null)
+                    {
+                        return Normalize(dto, defaultElement);
+                    }
+                }
+                catch (JsonException)
+                {
+                    // plain text
+                }
+            }
+
+            return new HeadingValue(trimmed, defaultElement);
+        }
+
+        if (raw is JsonElement el)
+        {
+            return Parse(el, defaultElement);
+        }
+
+        try
+        {
+            string json = JsonSerializer.Serialize(raw, PropertyEditorJson.Options);
+            HeadingValueDto? dto = JsonSerializer.Deserialize<HeadingValueDto>(json, PropertyEditorJson.Options);
+            return dto is null ? new HeadingValue(string.Empty, defaultElement) : Normalize(dto, defaultElement);
+        }
+        catch (JsonException)
+        {
+            return new HeadingValue(raw.ToString()?.Trim() ?? string.Empty, defaultElement);
+        }
+    }
+
     private static HeadingValue Normalize(HeadingValueDto dto, string defaultElement)
     {
         string tag = (dto.Element ?? defaultElement).Trim().ToLowerInvariant();

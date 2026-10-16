@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.51.0
+
+**SK-THEME-UX-01 — Theme Designer on shared Visual Draft foundation.**
+
+- Keeps category navigation, resizable split, preset thumbnails, Simple/Advanced.
+- Theme unsaved CSS continues via `ThemePreviewStore` + secure `postToPreview` (origin-scoped).
+- Integrates with SK-VE-01 draft-render / VisualDraftStore shared contracts from **0.50.0**.
+- Sample Hero draft canvas fallback when no site pages exist (uses draft-render + theme CSS).
+
+## 0.50.0
+
+**SK-VE-01 — True unsaved Visual Draft Canvas.**
+
+- **VisualDraftStore**: isolated overlay draft from Block Grid content/settings; Apply → Umbraco draft;
+  Cancel/Close/Escape confirm and rollback overlay-only changes.
+- **Authenticated `POST …/draft-render/block`**: ephemeral Hero JSON → Foundation `RenderHero` HTML
+  (no save/publish); noindex document wrapper; revision-aware client refresh.
+- **Immediate canvas updates**: heading/eyebrow/description patch via `umbfy-visual-patch` while typing;
+  structural/variant changes re-render through the draft endpoint (stale responses cancelled).
+- **Hero layout variants**: visual tiles (Centered / Split Left / Split Right / Background / Minimal) —
+  no free-text variant id.
+- **Rich text**: description preserves object `{ markup }` shape through edit/Apply.
+- **postMessage**: origin-scoped (no unrestricted `*` when origin is known).
+
 ## 0.49.0
 
 **SK-THEME-UX-01 — Premium Theme Designer layout.**
@@ -12,6 +36,7 @@
 - Retains Simple/Advanced, compare-with-saved, locks, contrast checks, and existing ThemeRecipe model.
 
 Depends on shared preview helpers from **0.48.0 / SK-VE-01**.
+
 
 ## 0.48.0
 

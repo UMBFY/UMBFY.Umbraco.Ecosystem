@@ -40,6 +40,12 @@ describe("shared preview helpers", () => {
       label: null,
     });
     expect(parsePreviewMessage({ type: "umbfy-visual-ready" })).toEqual({ type: "umbfy-visual-ready" });
+    expect(parsePreviewMessage({ type: "umbfy-visual-patch", headingText: "Hi" })).toEqual({
+      type: "umbfy-visual-patch",
+      headingText: "Hi",
+      eyebrowText: undefined,
+      descriptionHtml: undefined,
+    });
     expect(parsePreviewMessage({ type: "evil", css: "x" })).toBeNull();
     expect(parsePreviewMessage("string")).toBeNull();
   });
