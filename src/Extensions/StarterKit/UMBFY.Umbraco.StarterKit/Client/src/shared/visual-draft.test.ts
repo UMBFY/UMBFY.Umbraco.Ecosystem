@@ -4,6 +4,7 @@ import {
   VisualDraftStore,
   normalizeHeroVariant,
   readRichTextMarkup,
+  sampleHeroDraft,
   writeRichTextMarkup,
 } from "./visual-draft.js";
 
@@ -47,5 +48,12 @@ describe("visual-draft", () => {
     store.setVariant("minimal");
     expect(revs).toEqual([1, 2]);
     expect(store.getVariant()).toBe("minimal");
+  });
+
+  it("provides a sample Hero draft for Theme Designer canvas fallback", () => {
+    const sample = sampleHeroDraft();
+    expect(sample.settings.variant).toBe("centered");
+    expect((sample.content.heading as { text: string }).text).toContain("Theme");
+    expect(readRichTextMarkup(sample.content.description)).toContain("canvas");
   });
 });

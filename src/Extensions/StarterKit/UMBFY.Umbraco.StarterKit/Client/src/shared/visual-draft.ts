@@ -46,6 +46,31 @@ export function normalizeHeroVariant(raw: unknown): HeroVariantId {
   return "centered";
 }
 
+/** Sample Hero used by Theme Designer when no site pages exist (draft-render canvas). */
+export function sampleHeroDraft(): VisualDraftSnapshot {
+  return {
+    content: {
+      heading: {
+        text: "Theme preview",
+        tag: "h1",
+        weight: "d",
+        eyebrow: "Unsaved design",
+        eyebrowPosition: "above",
+        linePosition: "below-heading",
+        lineWidth: "m",
+        align: "center",
+      },
+      description: {
+        markup: "<p>Change colours, fonts and spacing — this canvas updates before you save the Theme node.</p>",
+      },
+      supportingText: "Uses the same draft-render path as the Visual Block Editor.",
+    },
+    settings: {
+      variant: "centered",
+    },
+  };
+}
+
 export function fingerprintDraft(snapshot: VisualDraftSnapshot): string {
   try {
     return JSON.stringify(snapshot);

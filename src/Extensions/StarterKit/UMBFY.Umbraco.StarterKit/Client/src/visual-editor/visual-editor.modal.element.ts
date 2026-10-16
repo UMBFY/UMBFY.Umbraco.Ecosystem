@@ -91,6 +91,7 @@ export class UmbfySkVisualEditorModalElement extends UmbModalBaseElement<
       this.#schedulePatch();
       this.#scheduleServerRender();
     });
+    this.addEventListener("keydown", this.#onKeyDown);
     void this.#initAuthAndRender();
   }
 
@@ -103,6 +104,7 @@ export class UmbfySkVisualEditorModalElement extends UmbModalBaseElement<
   }
 
   override disconnectedCallback(): void {
+    this.removeEventListener("keydown", this.#onKeyDown);
     this.#resizeObs?.disconnect();
     this.#scheduleServerRender.cancel();
     this.#schedulePatch.cancel();
@@ -110,6 +112,13 @@ export class UmbfySkVisualEditorModalElement extends UmbModalBaseElement<
     this.#unsub?.();
     super.disconnectedCallback();
   }
+
+  #onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    void this.#close();
+  };
 
   async #initAuthAndRender(): Promise<void> {
     try {

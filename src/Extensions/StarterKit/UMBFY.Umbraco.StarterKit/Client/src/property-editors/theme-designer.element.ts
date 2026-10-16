@@ -21,6 +21,7 @@ import {
   type ThemeDesignerOptions,
   type ThemeDesignerPreview,
 } from "../api/theme-designer.api.js";
+import { requestDraftBlockRender } from "../api/draft-render.api.js";
 import {
   applyPreset,
   CORNER_PREVIEW,
@@ -54,7 +55,14 @@ import {
   type Spacing,
   type ThemeRecipe,
 } from "../shared/theme-designer.js";
-import { PREVIEW_DEVICE_WIDTH, clampEditorRatio, type PreviewDevice } from "../shared/preview.js";
+import {
+  PREVIEW_DEVICE_WIDTH,
+  PREVIEW_MESSAGE,
+  clampEditorRatio,
+  postToPreview,
+  type PreviewDevice,
+} from "../shared/preview.js";
+import { sampleHeroDraft } from "../shared/visual-draft.js";
 
 type Section = DesignerSection;
 type Device = PreviewDevice;
@@ -148,6 +156,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   @state() private _device: Device = "desktop";
   @state() private _page?: string;
   @state() private _frameSrc?: string;
+  /** srcdoc Visual Draft Canvas when no published page is available. */
+  @state() private _documentHtml?: string;
   @state() private _compare = false;
   @state() private _error?: string;
   @state() private _previewStatus: "idle" | "loading" | "ready" | "empty" | "error" = "idle";
@@ -175,6 +185,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #abort?: AbortController;
   #frameToken?: string;
   #frameLoaded = false;
+  /** True when the preview iframe is the draft-render srcdoc canvas (not a live page). */
+  #canvasMode = false;
+  #canvasRevision = 0;
   #resize?: ResizeObserver;
 
   constructor() {
@@ -233,11 +246,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   async #refreshPreview(): Promise<void> {
     if (!this.#getConfig) return;
-    if (!this._page) {
-      this._previewStatus = this._options && this._options.sites.length === 0 ? "empty" : "empty";
-      this._frameSrc = undefined;
-      return;
-    }
     this.#abort?.abort();
     this.#abort = new AbortController();
     this._previewStatus = "loading";
@@ -246,7 +254,11 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       const preview = await requestThemePreview(this.#getConfig, recipe, this.#themeKey, this._preview?.token, this.#abort.signal);
       this._error = undefined;
       if (!this._compare) this._preview = preview;
-      this.#show(preview);
+      if (this._page) {
+        this.#showPage(preview);
+      } else {
+        await this.#showDraftCanvas(preview);
+      }
     } catch (error) {
       if ((error as Error)?.name === "AbortError") return;
       this._previewStatus = "error";
@@ -255,14 +267,16 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   }
 
   /** Same page and token: swap the CSS in place (instant). Otherwise (re)load the page with the token. */
-  #show(preview: ThemeDesignerPreview): void {
-    if (!this._page) {
-      this._previewStatus = "empty";
-      return;
-    }
-    const src = previewUrl(this._page, preview.queryKey, preview.token);
+  #showPage(preview: ThemeDesignerPreview): void {
+    this.#canvasMode = false;
+    this._documentHtml = undefined;
+    const src = previewUrl(this._page!, preview.queryKey, preview.token);
     if (this.#frameLoaded && this.#frameToken === preview.token && this._frameSrc === src) {
-      this._frame?.contentWindow?.postMessage({ type: "umbfy-theme-preview", css: preview.css, fontsHref: preview.fontsHref ?? null }, "*");
+      postToPreview(this._frame, {
+        type: PREVIEW_MESSAGE.themeCss,
+        css: preview.css,
+        fontsHref: preview.fontsHref ?? null,
+      });
       this._previewStatus = "ready";
       return;
     }
@@ -273,11 +287,67 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     this._frameSrc = src;
   }
 
+  /**
+   * No site page available — render a sample Hero via the shared draft-render endpoint
+   * with the unsaved theme CSS injected (same foundation as the Visual Block Editor).
+   */
+  async #showDraftCanvas(preview: ThemeDesignerPreview): Promise<void> {
+    if (!this.#getConfig) return;
+    this.#canvasMode = true;
+    this._frameSrc = undefined;
+    // Instant CSS swap when the canvas document is already loaded.
+    if (this.#frameLoaded && this._documentHtml) {
+      postToPreview(this._frame, {
+        type: PREVIEW_MESSAGE.themeCss,
+        css: preview.css,
+        fontsHref: preview.fontsHref ?? null,
+      });
+      this._previewStatus = "ready";
+      return;
+    }
+
+    const revision = ++this.#canvasRevision;
+    const sample = sampleHeroDraft();
+    try {
+      const result = await requestDraftBlockRender(
+        this.#getConfig,
+        {
+          contentTypeAlias: "umbfyHero",
+          content: sample.content,
+          settings: sample.settings,
+          blockKey: "theme-designer-sample",
+          themeCss: preview.css,
+          revision,
+        },
+        this.#abort?.signal,
+      );
+      if (revision !== this.#canvasRevision) return;
+      if (result.error && !result.documentHtml) {
+        this._previewStatus = "error";
+        this._error = result.error;
+        return;
+      }
+      this.#frameLoaded = false;
+      this._documentHtml = result.documentHtml;
+      this._previewStatus = "ready";
+    } catch (error) {
+      if ((error as Error)?.name === "AbortError") return;
+      this._previewStatus = "error";
+      this._error = serverErrorMessage(error) ?? "The draft canvas could not be rendered.";
+    }
+  }
+
   #onFrameLoad(): void {
     this.#frameLoaded = true;
     this._previewStatus = "ready";
-    // The page was rendered with the latest design already; re-send in case it changed during loading.
-    if (this._preview && !this._compare) this.#show(this._preview);
+    // Re-send latest CSS in case it changed while the frame was loading.
+    if (this._preview && !this._compare) {
+      postToPreview(this._frame, {
+        type: PREVIEW_MESSAGE.themeCss,
+        css: this._preview.css,
+        fontsHref: this._preview.fontsHref ?? null,
+      });
+    }
   }
 
   #onConfigDividerDown(event: PointerEvent): void {
@@ -316,8 +386,11 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   }
 
   #setPage(url: string): void {
-    this._page = url;
-    if (this._preview) this.#show(this._preview);
+    this._page = url || undefined;
+    this.#canvasMode = !this._page;
+    this._documentHtml = undefined;
+    this.#frameLoaded = false;
+    void this.#refreshPreview();
   }
 
   #toggleCompare(): void {
@@ -457,7 +530,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       case "loading":
         return this._compare ? "Loading saved theme…" : "Updating preview…";
       case "ready":
-        return this._compare ? "Showing last saved theme" : "Live preview ready";
+        if (this._compare) return "Showing last saved theme";
+        return this.#canvasMode || this._documentHtml
+          ? "Draft canvas ready (unsaved theme CSS)"
+          : "Live preview ready";
       case "empty":
         return "No page to preview";
       case "error":
@@ -476,11 +552,13 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         @load=${() => this.#onFrameLoad()}
       ></iframe>`;
     }
-    if (this._options && this._options.sites.length === 0) {
-      return html`<div class="td-empty-state" role="status">
-        <strong>No website pages yet</strong>
-        <p class="td-help">Create a site with the Starter Kit first. The Theme Designer previews your real pages — not a mockup.</p>
-      </div>`;
+    if (this._documentHtml) {
+      return html`<iframe
+        title="Theme draft canvas"
+        .srcdoc=${this._documentHtml}
+        style="width:${DEVICE_WIDTH[this._device]}px;height:${Math.round(100 / this._scale)}%;transform:scale(${this._scale})"
+        @load=${() => this.#onFrameLoad()}
+      ></iframe>`;
     }
     if (this._previewStatus === "error") {
       return html`<div class="td-empty-state" role="alert">
@@ -489,15 +567,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         <button type="button" class="td-pill" @click=${() => void this.#refreshPreview()}>Try again</button>
       </div>`;
     }
-    if (!this._page) {
-      return html`<div class="td-empty-state" role="status">
-        <strong>Choose a page</strong>
-        <p class="td-help">Pick a page in the toolbar to see this theme on your live site.</p>
-      </div>`;
-    }
     return html`<div class="td-empty-state" role="status">
       <strong>Loading preview…</strong>
-      <p class="td-help">Compiling theme CSS for the selected page.</p>
+      <p class="td-help">${this._page ? "Compiling theme CSS for the selected page." : "Building draft canvas with unsaved theme CSS…"}</p>
     </div>`;
   }
 
@@ -567,7 +639,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             </button>`,
           )}
         </div>
-        <button type="button" class="td-pill" ?disabled=${!this._page} @click=${() => void this.#refreshPreview()} title="Reload the preview page">
+        <button type="button" class="td-pill" @click=${() => void this.#refreshPreview()} title="Reload the preview">
           Refresh
         </button>
         <button type="button" class="td-compare" aria-pressed=${this._compare} @click=${() => this.#toggleCompare()}

@@ -5,19 +5,22 @@ Improves the existing Theme Designer inside the Umbraco Theme content workspace.
 ## Layout
 
 - **Config (~35–45%)**: category nav + one active pane (compact groups/accordions inside the pane where useful).
-- **Preview (~55–65%)**: live site iframe with page selector, Desktop/Tablet/Phone, Refresh, Compare with saved, Open full preview, status line.
+- **Preview (~55–65%)**: live site iframe **or** shared Visual Draft Canvas, with page selector, Desktop/Tablet/Phone, Refresh, Compare with saved, Open full preview, status line.
 - Resizable divider; preferred ratio persisted in `localStorage`.
 
-## Empty preview (root causes)
+## Live preview (unsaved)
 
-The preview panel is empty when:
+1. Recipe edits call `theme-designer/preview` → CSS compiled into `ThemePreviewStore` (no publish).
+2. **With a page**: iframe loads `?umbfyThemePreview=token`; subsequent edits use origin-scoped `postToPreview` (`umbfy-theme-preview`) — no open `*`.
+3. **Without a page**: sample Hero is rendered via authenticated `draft-render/block` (same path as SK-VE-01) with unsaved `themeCss` injected into an `iframe[srcdoc]` canvas. CSS updates patch in place.
 
-1. No Starter Kit sites/pages exist yet.
-2. Options loaded but no page URL was selected.
-3. Mixed content / unreachable absolute URL from the backoffice host.
-4. Preview API error (shown with Try again).
+Published pages are never mutated by preview CSS.
 
-It is **not** caused by a missing CSS renderer — `ThemePreviewStore` + `?umbfyThemePreview=` remain the path.
+## Empty / error states
+
+- Preview API error → Try again.
+- Mixed content / unreachable page URL → error state (page mode).
+- No sites/pages → **draft canvas fallback** (not a blank panel).
 
 ## Modes
 
@@ -25,5 +28,5 @@ Simple and Advanced still share one `ThemeRecipe`. Switching modes never discard
 
 ## Dependency
 
-Uses shared device widths and preview URL helpers from SK-VE-01 (`Client/src/shared/preview.ts`).
-Stack Theme Designer PRs on or after the Visual Editor foundation when both land on `feature/starter-kit`.
+Stacks on SK-VE-01 (`0.50.0`): `Client/src/shared/preview.ts`, `visual-draft.ts`, `draft-render` API.
+Package **0.51.0** merges Theme UX layout with the shared draft canvas foundation.
