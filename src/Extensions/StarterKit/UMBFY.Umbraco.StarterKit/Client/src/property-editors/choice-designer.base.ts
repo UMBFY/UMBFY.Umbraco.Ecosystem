@@ -45,6 +45,38 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     this.dispatchEvent(new UmbChangeEvent());
   }
 
+  /** Hide options that do not apply yet (e.g. timing without an animation). */
+  protected optionVisible(_option: ChoiceOption, _group: ChoiceGroup): boolean {
+    return true;
+  }
+
+  /**
+   * Which groups start open. Default: the first group, plus any with changes.
+   * Subclasses can prefer a named group (e.g. Style only).
+   */
+  protected groupOpen(group: ChoiceGroup, index: number): boolean {
+    return index === 0 || this.#visibleOptions(group).some((o) => this._value[o.option] != null);
+  }
+
+  /** Override to inject look presets (or similar) above a group's option rows. */
+  protected renderGroupBody(_group: ChoiceGroup, options: ChoiceOption[]): TemplateResult {
+    return html`${options.map((o) => (o.toggle ? this.#toggle(o) : this.#choice(o)))}`;
+  }
+
+  /** Override for a custom collapsed-row summary (e.g. Style look name). */
+  protected groupSummary(group: ChoiceGroup, options: ChoiceOption[]): string {
+    return this.#defaultSummary(options) || group.help || "All on Default";
+  }
+
+  /** Count of changed options shown on the collapsed row badge. */
+  protected groupChangedCount(options: ChoiceOption[]): number {
+    return options.filter((o) => this._value[o.option] != null).length;
+  }
+
+  #visibleOptions(group: ChoiceGroup): ChoiceOption[] {
+    return group.options.filter((o) => this.optionVisible(o, group));
+  }
+
   override render() {
     return html`
       <div class="cd-head">
@@ -53,28 +85,31 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
           ? html`<button type="button" class="cd-link" @click=${() => { this._value = {}; this.dispatchEvent(new UmbChangeEvent()); }}>Reset all to default</button>`
           : nothing}
       </div>
-      ${this.groups.map((group, i) => html`
-        <details class="cd-group" ?open=${i === 0 || group.options.some((o) => this._value[o.option] != null)}>
+      ${this.groups.map((group, i) => {
+        const options = this.#visibleOptions(group);
+        // Style (and similar) groups may still render a look strip when fine-tune rows are hidden.
+        const body = this.renderGroupBody(group, options);
+        if (options.length === 0 && group.title !== "Style") return nothing;
+        const changed = this.groupChangedCount(group.options.filter((o) => this.optionVisible(o, group) || this._value[o.option] != null));
+        return html`
+        <details class="cd-group" ?open=${this.groupOpen(group, i)}>
           <summary>
             <span class="cd-summary-text">
               <span class="cd-summary-title">${group.title}</span>
-              <span class="cd-help">${this.#summary(group) || group.help || "All on Default"}</span>
+              <span class="cd-help">${this.groupSummary(group, options)}</span>
             </span>
-            ${this.#changed(group) ? html`<span class="cd-changed">${this.#changed(group)} changed</span>` : nothing}
+            ${changed ? html`<span class="cd-changed">${changed} changed</span>` : nothing}
             <span class="cd-chevron" aria-hidden="true"></span>
           </summary>
-          <div class="cd-body">${group.options.map((o) => (o.toggle ? this.#toggle(o) : this.#choice(o)))}</div>
-        </details>`)}
+          <div class="cd-body">${body}</div>
+        </details>`;
+      })}
     `;
   }
 
-  #changed(group: ChoiceGroup): number {
-    return group.options.filter((o) => this._value[o.option] != null).length;
-  }
-
   /** The chosen values of a group in words, e.g. "Floating · Large corners", shown on its collapsed row. */
-  #summary(group: ChoiceGroup): string {
-    return group.options
+  #defaultSummary(options: ChoiceOption[]): string {
+    return options
       .filter((o) => this._value[o.option] != null)
       .map((o) => (o.toggle ? o.label : `${o.label}: ${this.catalog[o.option]?.find(([v]) => v === this._value[o.option])?.[1] ?? ""}`))
       .join(" · ");
@@ -84,6 +119,12 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     const value = this._value[option] ?? null;
     const id = `cd-${option}`;
     const fallback = this.defaultLabel(option);
+    const fallbackKey = fallback.trim().toLowerCase();
+    // Hide catalog tiles that only repeat the Default meaning (e.g. "None" next to "Default · None"),
+    // but keep the tile if it is the currently stored value so the selection stays visible.
+    const choices = (this.catalog[option] ?? []).filter(
+      ([choice, name]) => value === choice || name.trim().toLowerCase() !== fallbackKey,
+    );
     return html`<div class="cd-field">
       <span class="cd-label" id=${id}>${label}</span>
       ${help ? html`<span class="cd-help">${help}</span>` : nothing}
@@ -92,7 +133,7 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
           aria-label=${`Default: ${fallback}`} @click=${() => this.set(option, null)}>
           Default <span class="cd-help" aria-hidden="true">${fallback}</span>
         </button>
-        ${(this.catalog[option] ?? []).map(([choice, name]) => html`<button type="button" class="cd-tile" aria-pressed=${value === choice}
+        ${choices.map(([choice, name]) => html`<button type="button" class="cd-tile" aria-pressed=${value === choice}
           @click=${() => this.set(option, choice)}>${name}</button>`)}
       </div>
     </div>`;
@@ -108,33 +149,34 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
 
   static override styles = css`
     :host { display: block; font-family: var(--uui-font-family), sans-serif; }
-    .cd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-    .cd-help { display: block; color: var(--uui-color-text-alt); font-size: 12px; font-weight: 400; }
-    .cd-link { background: none; border: 0; padding: 0; color: var(--uui-color-interactive); text-decoration: underline; cursor: pointer; font: inherit; }
-    .cd-group { border: 1px solid var(--uui-color-border); border-radius: 10px; margin-bottom: 8px; background: var(--uui-color-surface); }
+    .cd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+    .cd-help { display: block; color: var(--uui-color-text-alt); font-size: 12.5px; font-weight: 400; line-height: 1.4; }
+    .cd-link { background: none; border: 0; padding: 0; color: var(--uui-color-interactive); text-decoration: underline; cursor: pointer; font: inherit; white-space: nowrap; }
+    .cd-group { border: 1px solid var(--uui-color-border); border-radius: 12px; margin-bottom: 10px; background: var(--uui-color-surface); }
     .cd-group[open] { border-color: var(--uui-color-border-emphasis); }
-    summary { cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 14px; list-style: none; border-radius: 10px; }
+    summary { cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 12px 16px; list-style: none; border-radius: 12px; }
     summary::-webkit-details-marker { display: none; }
     summary:hover { background: var(--uui-color-surface-alt); }
-    .cd-group[open] > summary { border-bottom: 1px solid var(--uui-color-border); border-radius: 10px 10px 0 0; }
-    .cd-summary-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-    .cd-summary-title { font-weight: 700; }
+    .cd-group[open] > summary { border-bottom: 1px solid var(--uui-color-border); border-radius: 12px 12px 0 0; }
+    .cd-summary-text { display: grid; gap: 3px; flex: 1; min-width: 0; }
+    .cd-summary-title { font-weight: 700; font-size: 13.5px; }
     .cd-summary-text .cd-help { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cd-changed { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--uui-color-selected) 12%, transparent); color: var(--uui-color-selected); font-weight: 600; white-space: nowrap; }
+    .cd-changed { font-size: 11px; padding: 3px 9px; border-radius: 6px; background: color-mix(in srgb, var(--uui-color-selected) 12%, transparent); color: var(--uui-color-selected); font-weight: 600; white-space: nowrap; }
     .cd-chevron { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: 0 4px 4px; opacity: .7; flex: none; }
     .cd-group[open] .cd-chevron { transform: rotate(-135deg); margin-bottom: -4px; }
-    .cd-body { padding: 2px 14px 6px; }
-    .cd-field { display: grid; gap: 4px; margin: 10px 0; }
-    .cd-label { font-weight: 600; }
-    .cd-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cd-body { padding: 4px 16px 12px; }
+    .cd-fine { border-top: 1px solid var(--uui-color-border); margin-top: 8px; padding-top: 2px; }
+    .cd-field { display: grid; gap: 6px; margin: 14px 0; }
+    .cd-label { font-weight: 600; font-size: 13px; }
+    .cd-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
     .cd-tile {
-      font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--uui-color-border); border-radius: 999px;
+      font: inherit; font-size: 13px; padding: 7px 12px; border: 1px solid var(--uui-color-border); border-radius: 8px;
       background: var(--uui-color-surface); color: inherit; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline;
     }
     .cd-tile[aria-pressed="true"] { background: var(--uui-color-selected); color: var(--uui-color-selected-contrast); border-color: var(--uui-color-selected); }
     .cd-tile[aria-pressed="true"] .cd-help { color: inherit; opacity: .85; }
     .cd-tile--default .cd-help { display: inline; font-size: 11px; }
     .cd-tile:focus-visible, .cd-link:focus-visible, summary:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }
-    .cd-check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; }
+    .cd-check { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0; }
   `;
 }

@@ -242,7 +242,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "A ready-to-use enquiry form. Submissions are emailed and saved in the backoffice.", "icon-message",
                 SchemaFolderCatalog.DocFormsKey,
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Intro Text", dts.Description, "content", "Content", 1, "Short text above the form, e.g. how quickly you reply."),
                     Prop("showPhone", "Ask for Phone Number", dts.TrueFalse, "fields", "Fields", 0),
                     Prop("showCompany", "Ask for Company", dts.TrueFalse, "fields", "Fields", 1),
@@ -271,7 +271,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.SearchResultsBlockKey, SiteBuilderAliases.SearchResultsBlock, "Search Results",
                 SearchResultsDescription, "icon-search", SchemaFolderCatalog.DocInteractiveKey,
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0, "Optional. The page title already shows above the block."),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Optional. The page title already shows above the block."),
                     Prop("placeholder", "Search Box Placeholder", dts.TextBox, "content", "Content", 1, "Defaults to \"Search this website\"."),
                     Prop("pageSize", "Results per Page", dts.Integer, "content", "Content", 2, "1 to 50. Defaults to 10."),
                     Prop("noResultsText", "No Results Text", dts.Description, "content", "Content", 3, "Shown when nothing matches. Defaults to \"No pages match your search.\""),
@@ -365,6 +365,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         await AdoptDesignEditorsAsync(dts, design, created, cancellationToken).ConfigureAwait(false);
         await RefineComponentFieldsAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
+        await AdoptContentEditorsAsync(dts, created, cancellationToken).ConfigureAwait(false);
 
         // Friendly names, descriptions and icons for the "Add block" catalogue (package-owned types only).
         foreach ((Guid key, string name, string description, string icon) in FriendlyElements)
@@ -409,7 +410,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         IDataType analyticsProvider = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.AnalyticsProviderDataTypeKey, "UMBFY - Analytics Provider", SchemaFolderCatalog.DtContentKey,
-                SiteBuilder.Privacy.AnalyticsProviders.Options, null, reconcile: true, created, skipped, cancellationToken)
+                SiteBuilder.Privacy.AnalyticsProviders.Options, PropertyEditorCatalog.AnalyticsProviderPicker, reconcile: true, created, skipped, cancellationToken)
             .ConfigureAwait(false);
         IDataType date = await _siteDataTypes.EnsureDateAsync(
                 SiteBuilderAliases.DateDataTypeKey, "UMBFY - Date", SchemaFolderCatalog.DtContentKey, created, skipped, cancellationToken)
@@ -467,7 +468,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "site", "Website", 1, "Where the trail appears: after the header, over the hero banner, after the banner, or before the footer."),
                     Prop(SiteBuilderAliases.BreadcrumbStyle, "Breadcrumb Style", await _siteDataTypes.EnsureDropdownAsync(
                         SiteBuilderAliases.BreadcrumbStyleDataTypeKey, "UMBFY - Breadcrumb Style", SchemaFolderCatalog.DtLayoutResponsiveKey,
-                        SiteBuilderAliases.BreadcrumbStyleLabels, null, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
+                        SiteBuilderAliases.BreadcrumbStyleLabels, PropertyEditorCatalog.BreadcrumbStylePicker, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
                         "site", "Website", 2, "Look of the trail: simple text, pill chips, or underlined links."),
                     Prop(SiteBuilderAliases.CommonNotice, "Common Page Notice", dts.Description, "site", "Website", 3, "Optional short notice shown on every page (above the footer). Leave empty for none."),
                     Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 4, "Page shown when a visitor opens a link that does not exist (404)."),
@@ -481,7 +482,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.RedirectToPrimaryDomain, "Redirect Other Domains", toggleOn, "domains", "Domains", 1, "Send visitors on any other domain of this site (e.g. example.com without www) to the primary domain."),
                     Prop(SiteBuilderAliases.StagingDomains, "Test & Staging Domains", dts.TextArea, "domains", "Domains", 2, "One per line, e.g. staging.example.com or *.azurewebsites.net. These domains are hidden from search engines, never redirected and never tracked."),
                     .. MarketingDefinitions(dts, newsletterTarget),
-                    Prop(SiteBuilderAliases.AnalyticsProvider, "Analytics", analyticsProvider, "privacy", "Privacy & Analytics", 0, "Which analytics tool to load. Google Analytics, Tag Manager and Matomo only load after a visitor accepts cookies; Plausible is cookieless and loads straight away."),
+                    Prop(SiteBuilderAliases.AnalyticsProvider, "Analytics", analyticsProvider, "privacy", "Privacy & Analytics", 0, "Pick a provider. Tools that set cookies load only after consent; Plausible is cookieless."),
                     Prop(SiteBuilderAliases.AnalyticsId, "Analytics ID", dts.TextBox, "privacy", "Privacy & Analytics", 1, "Google Analytics: G-XXXXXXX · Tag Manager: GTM-XXXXXXX · Plausible: your site's domain · Matomo: the site ID number."),
                     Prop(SiteBuilderAliases.AnalyticsHost, "Analytics Server", dts.TextBox, "privacy", "Privacy & Analytics", 2, "Matomo only: your Matomo address, e.g. https://analytics.example.com/. Self-hosted Plausible: its address. Leave empty otherwise."),
                     Prop(SiteBuilderAliases.CookieBanner, "Always Show Cookie Banner", dts.TrueFalse, "privacy", "Privacy & Analytics", 3, "The banner appears automatically when the analytics tool needs consent. Switch this on if you add other cookies yourself (e.g. a chat widget)."),

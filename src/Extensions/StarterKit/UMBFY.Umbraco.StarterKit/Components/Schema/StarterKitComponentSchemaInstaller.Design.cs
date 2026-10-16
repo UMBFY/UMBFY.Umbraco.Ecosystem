@@ -196,12 +196,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         if (_contentTypes.Get(ComponentSchemaAliases.CardGridContentKey) is { } cardGrid)
         {
-            // The renderer has always read these; the schema never offered them.
+            // Pre-0.38 installs may still lack eyebrow/buttons on Card Grid content.
             await EnsureMissingPropertiesAsync(
                     cardGrid,
                     [
-                        Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 3, "Small line above the heading."),
-                        Prop("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons below the cards."),
+                        Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0, "Small line above the heading."),
+                        Prop("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons under the heading and description."),
                     ],
                     cancellationToken)
                 .ConfigureAwait(false);

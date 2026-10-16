@@ -117,7 +117,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     "icon-bill",
                     SchemaFolderCatalog.DocSharedItemsKey,
                     [
-                        Prop("buttons", "Buttons", buttonGroup, "items", "Items", 0),
+                        Prop("buttons", "Buttons", buttonGroup, "content", "Content", 8, "Call-to-action buttons for this plan."),
                     ],
                     created,
                     skipped,
@@ -673,10 +673,10 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "icon-article",
                 SchemaFolderCatalog.DocContentTextKey,
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("introduction", "Introduction", dts.Description, "content", "Content", 1),
                     Prop("body", "Body", dts.RichText, "content", "Content", 2),
-                    Prop("buttons", "Buttons", buttonGroup, "items", "Items", 0),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 3, "Buttons under the heading and body."),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -714,7 +714,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 4),
                     Prop("mediaAlt", "Media Alt", dts.TextBox, "content", "Content", 5),
                     Prop("videoUrl", "Video URL", dts.TextBox, "content", "Content", 6, "Site-relative .mp4 or .webm (for Video Background / App Mockup)."),
-                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 7),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 7, "Buttons under the heading and description."),
                     Prop("headingLevel", "Heading Level (legacy)", dts.HeadingLevel, "advanced", "Advanced", 89, isLegacy: true),
                     Prop("mediaUrl", "Media URL (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 91, isLegacy: true),
@@ -773,11 +773,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY Feature Grid Settings",
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 2),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 3),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons under the heading and description."),
                     Prop("items", "Items", featureItems, "items", "Items", 0),
-                    Prop("buttons", "Buttons", buttonGroup, "items", "Items", 1),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 91, isLegacy: true),
                 ],
@@ -798,9 +798,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.CardGridSettings,
                 "UMBFY Card Grid Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
-                    Prop("description", "Description", dts.Description, "content", "Content", 1),
-                    Prop("columns", "Columns", dts.Integer, "content", "Content", 2),
+                    Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0, "Small line above the heading."),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
+                    Prop("description", "Description", dts.Description, "content", "Content", 2),
+                    Prop("columns", "Columns", dts.Integer, "content", "Content", 3),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons under the heading and description."),
                     Prop("items", "Items", cardItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
@@ -828,11 +830,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY Content + Media Settings",
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("body", "Body", dts.RichText, "content", "Content", 2),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 3),
                     Prop("mediaAlt", "Media Alt", dts.TextBox, "content", "Content", 4),
-                    Prop("buttons", "Buttons", buttonGroup, "items", "Items", 0),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 5, "Buttons under the heading and body."),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 [
@@ -859,10 +861,10 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY CTA Banner Settings",
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 2),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 3),
-                    Prop("buttons", "Buttons", buttonGroup, "items", "Items", 0),
+                    Prop("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons under the heading and description."),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 AppearanceProps(dts),
@@ -882,7 +884,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.FaqSettings,
                 "UMBFY FAQ Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("introduction", "Introduction", dts.Description, "content", "Content", 1),
                     Prop("allowMultipleOpen", "Allow Multiple Open", dts.TrueFalse, "content", "Content", 2),
                     Prop("items", "Items", faqItems, "items", "Items", 0),
@@ -905,7 +907,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.TestimonialsSettings,
                 "UMBFY Testimonials Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Items", testimonialItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -927,7 +929,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.StatisticsSettings,
                 "UMBFY Statistics Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Items", statisticItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -949,7 +951,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.LogoCloudSettings,
                 "UMBFY Logo Cloud Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Items", logoItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -971,7 +973,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.PricingSettings,
                 "UMBFY Pricing Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("plans", "Plans", pricingPlans, "items", "Items", 0),
                     Prop("plansJson", "Plans (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -993,7 +995,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.ImageGallerySettings,
                 "UMBFY Image Gallery Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("enableLightbox", GalleryZoomName, dts.TrueFalse, "content", "Content", 2, GalleryZoomDescription),
                     Prop("items", "Items", galleryItems, "items", "Items", 0),
@@ -1017,7 +1019,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.IconListSettings,
                 "UMBFY Icon List Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Items", featureItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -1039,7 +1041,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.RelatedContentSettings,
                 "UMBFY Related Content Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("maxItems", "Max Items", dts.Integer, "content", "Content", 2),
                     Prop("content", "Content", dts.RelatedContent, "items", "Items", 0),
@@ -1062,7 +1064,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.VideoEmbedSettings,
                 "UMBFY Video Embed Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("sourceUrl", "Source URL", dts.TextBox, "content", "Content", 1, "YouTube or Vimeo URL only."),
                     Prop("poster", "Poster", dts.SingleImage, "content", "Content", 2),
                     Prop("caption", "Caption", dts.TextBox, "content", "Content", 3),
@@ -1085,7 +1087,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.TabsSettings,
                 "UMBFY Tabs Settings",
                 [
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 0),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("defaultActiveIndex", "Default Active Index", dts.Integer, "content", "Content", 1),
                     Prop("items", "Items", tabItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -1108,7 +1110,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY Team Settings",
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 2),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 3),
                     Prop("items", "Members", teamMembers, "items", "Items", 0),
@@ -1132,7 +1134,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY Process Settings",
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 2),
                     Prop("items", "Steps", stepItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -1155,7 +1157,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY Countdown Settings",
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 2),
                     Prop("targetDate", "Target date", dts.TextBox, "content", "Content", 3, "ISO date/time (e.g. 2026-12-01T09:00:00Z)."),
                     Prop("expiredMessage", "Expired message", dts.TextBox, "content", "Content", 4),
@@ -1182,7 +1184,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY Schedule Settings",
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 2),
                     Prop("items", "Sessions", scheduleSessions, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -1205,7 +1207,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY Case Studies Settings",
                 [
                     Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0),
-                    Prop("heading", "Heading", dts.TextBox, "content", "Content", 1),
+                    Prop("heading", "Heading", dts.Heading, "content", "Content", 1, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Description", dts.Description, "content", "Content", 2),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 3),
                     Prop("items", "Projects", caseStudyItems, "items", "Items", 0),

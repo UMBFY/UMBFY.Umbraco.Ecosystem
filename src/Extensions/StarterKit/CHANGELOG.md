@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.41.0
+
+**Visual dropdown replacements** (Privacy & Analytics, breadcrumbs). Schema
+`starter-kit-site-builder-v27` (reconciles data-type UIs).
+
+- **Analytics Provider Picker**: card grid with monograms, consent / cookieless badges, and ID hints —
+  replaces the plain dropdown on Home › Privacy & Analytics (same DropDown.Flexible storage).
+- **Breadcrumb Style Picker**: sketched Simple / Pills / Underline cards on Website settings.
+
+## 0.40.0
+
+**Theme / Component Designer polish** (follow-up to 0.39 validation).
+
+- **Readability** details collapse under Colours (open only when checks fail); green AA banner stays in the header.
+- **Advanced Colours** sub-tabs: Brand · Schemes · Buttons · Text styles.
+- **Simple/Advanced** preference remembered in the browser.
+- **Component Style looks**: Plain / Card / Elevated / Inverted (+ Customise for fine-tune rows).
+- Choice tiles no longer repeat a catalog value that only duplicates Default (e.g. Default · None beside None).
+
+## 0.39.0
+
+**Theme Designer & Component Designer clarity** (Simple mode that stays simple).
+
+- **Theme Designer Simple**: brand colours, fonts, type size/weight, spacing, corners/buttons/shadows, layout
+  and motion intensity. Colour schemes, button / text style libraries, per-element shape overrides, motion
+  fine-tune, font hosting and token import stay in **Advanced**. Wider panel, softer groups, clearer mode toggle.
+- **Component Designer**: Style opens by default; Animation timing appears only after an entrance is chosen;
+  overlap amount / phone behaviour appear only with a position; Hover / Depth / Position merge into **Effects**.
+
+## 0.38.0
+
+SK-08.15 **Content tab simplification**. Schema `starter-kit-component-schema-v8` (additive).
+
+- **Heading Editor everywhere**: Section headings (Hero, Text, Feature Grid, CTA, Team, Process, … plus
+  Contact / Newsletter / Search) use the Heading Editor (title + h1–h6/p). Upgrades repoint TextBox → Heading;
+  plain-string values keep working.
+- **Buttons on Content**: Button Group sits under heading/description on the Content tab for Text Section,
+  Feature Grid, Card Grid, Content + Media, CTA Banner, Hero and Pricing Plans (no more Items-tab hop for CTAs).
+  Feature/card list Items stay on Items.
+- Renderers read `HeadingValue` so JSON headings and legacy strings both render; heading tag feeds Heading Style.
+
 ## 0.37.0
 
 SK-08.14 **Editor & theme polish**. Schema `starter-kit-component-schema-v5` /
