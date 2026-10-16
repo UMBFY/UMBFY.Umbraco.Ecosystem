@@ -25,13 +25,28 @@ public static class AnalyticsProviders
     public const string PlausibleLabel = "Plausible (cookieless)";
     public const string MatomoLabel = "Matomo";
 
+    /// <summary>Selectable providers in the editor (no explicit "None" — empty value means off).</summary>
     public static IReadOnlyList<string> Options { get; } =
-        [NoneLabel, GoogleAnalyticsLabel, GoogleTagManagerLabel, PlausibleLabel, MatomoLabel];
+        [GoogleAnalyticsLabel, GoogleTagManagerLabel, PlausibleLabel, MatomoLabel];
 
     public static AnalyticsProvider Parse(string? value)
     {
         string v = (value ?? string.Empty).Trim();
-        if (v.Length == 0)
+        // DropDown.Flexible may store a JSON array; take the first label.
+        if (v.StartsWith('[') && v.EndsWith(']'))
+        {
+            try
+            {
+                string[]? labels = JsonSerializer.Deserialize<string[]>(v);
+                v = labels is { Length: > 0 } ? (labels[0] ?? string.Empty).Trim() : string.Empty;
+            }
+            catch (JsonException)
+            {
+                v = string.Empty;
+            }
+        }
+
+        if (v.Length == 0 || v.Equals(NoneLabel, StringComparison.OrdinalIgnoreCase))
         {
             return AnalyticsProvider.None;
         }

@@ -330,8 +330,8 @@ stay as agreed. Other parts can still be changed.
 
 Open **Global Configuration › your site › Privacy & Analytics** (each website has its own):
 
-1. Pick your **Analytics** tool from the card grid (provider monograms; consent / cookieless badges) and
-   paste its **Analytics ID** (the hint under the cards shows the format). Matomo also needs its
+1. Toggle your **Analytics** tool on the card grid (click again to clear — leave none selected for off).
+   Paste its **Analytics ID** (the hint under the cards shows the format). Matomo also needs its
    **Analytics Server** address.
 2. Publish. For Google Analytics, Tag Manager and Matomo a cookie banner now appears for visitors, and
    nothing is tracked until they click **Accept**. Plausible needs no banner.

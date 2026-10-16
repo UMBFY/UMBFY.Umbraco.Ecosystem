@@ -25,16 +25,29 @@ public sealed class PrivacyAndCachingTests
     [InlineData("Plausible (cookieless)", AnalyticsProvider.Plausible)]
     [InlineData("Matomo", AnalyticsProvider.Matomo)]
     [InlineData("None", AnalyticsProvider.None)]
+    [InlineData("", AnalyticsProvider.None)]
     [InlineData(null, AnalyticsProvider.None)]
+    [InlineData("[]", AnalyticsProvider.None)]
+    [InlineData("[\"Plausible (cookieless)\"]", AnalyticsProvider.Plausible)]
     [InlineData("something else", AnalyticsProvider.None)]
     public void AnalyticsProvider_ParsesLabelsAndIds(string? value, AnalyticsProvider expected) =>
         Assert.Equal(expected, AnalyticsProviders.Parse(value));
 
     [Fact]
-    public void AnalyticsProvider_EveryOptionParses() =>
+    public void AnalyticsProvider_OptionsExcludeNone_AndEveryOptionParses()
+    {
+        Assert.DoesNotContain(AnalyticsProviders.NoneLabel, AnalyticsProviders.Options);
+        Assert.All(AnalyticsProviders.Options, o => Assert.NotEqual(AnalyticsProvider.None, AnalyticsProviders.Parse(o)));
         Assert.Equal(
-            Enum.GetValues<AnalyticsProvider>().OrderBy(p => p),
+            new[]
+            {
+                AnalyticsProvider.GoogleAnalytics,
+                AnalyticsProvider.GoogleTagManager,
+                AnalyticsProvider.Plausible,
+                AnalyticsProvider.Matomo,
+            }.OrderBy(p => p),
             AnalyticsProviders.Options.Select(AnalyticsProviders.Parse).OrderBy(p => p));
+    }
 
     [Theory]
     [InlineData(AnalyticsProvider.GoogleAnalytics, " g-abc123xyz ", null, "G-ABC123XYZ", null)]
