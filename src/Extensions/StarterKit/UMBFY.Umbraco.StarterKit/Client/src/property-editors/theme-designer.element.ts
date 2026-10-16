@@ -54,13 +54,14 @@ import {
   type Spacing,
   type ThemeRecipe,
 } from "../shared/theme-designer.js";
+import { PREVIEW_DEVICE_WIDTH, type PreviewDevice } from "../shared/preview.js";
 
 type Section = DesignerSection;
-type Device = "desktop" | "tablet" | "mobile";
+type Device = PreviewDevice;
 type Option = readonly [string, string, TemplateResult | typeof nothing];
 type ColourTab = "brand" | "schemes" | "buttons" | "text";
 
-const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobile: 390 };
+const DEVICE_WIDTH = PREVIEW_DEVICE_WIDTH;
 /** Remember Simple/Advanced across Theme Designer sessions in this browser. */
 const ADVANCED_MODE_KEY = "umbfy.themeDesigner.advanced";
 const PANEL_TITLES: Record<Section, string> = {

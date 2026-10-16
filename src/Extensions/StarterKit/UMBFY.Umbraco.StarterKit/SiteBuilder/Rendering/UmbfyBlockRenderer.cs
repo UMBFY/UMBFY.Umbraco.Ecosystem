@@ -183,7 +183,7 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             try
             {
                 IHtmlContent rendered = await html.PartialAsync(path, view.Model).ConfigureAwait(false);
-                return ToString(rendered);
+                return AnnotateBlockKey(ToString(rendered), key);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -195,13 +195,60 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
 
         try
         {
-            return view.RenderFallback();
+            return AnnotateBlockKey(view.RenderFallback(), key);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "UMBFY built-in markup failed for block {Alias} ({Key})", alias, key);
             return string.Empty;
         }
+    }
+
+    /// <summary>
+    /// SK-VE-01: stamp the Block Grid content key onto the root element so the Visual Editor
+    /// can highlight and scroll to the selected block without wrapping markup.
+    /// </summary>
+    internal static string AnnotateBlockKey(string html, Guid key)
+    {
+        if (string.IsNullOrEmpty(html) || key == Guid.Empty)
+        {
+            return html;
+        }
+
+        int start = 0;
+        while (start < html.Length && char.IsWhiteSpace(html[start]))
+        {
+            start++;
+        }
+
+        if (start >= html.Length || html[start] != '<')
+        {
+            return html;
+        }
+
+        ReadOnlySpan<char> slice = html.AsSpan(start);
+        if (slice.StartsWith("<!--", StringComparison.Ordinal) ||
+            slice.StartsWith("<!", StringComparison.Ordinal) ||
+            slice.StartsWith("<?", StringComparison.Ordinal))
+        {
+            return html;
+        }
+
+        int gt = html.IndexOf('>', start);
+        if (gt < 0)
+        {
+            return html;
+        }
+
+        ReadOnlySpan<char> tag = html.AsSpan(start, gt - start);
+        if (tag.Contains("data-umbfy-block-key=", StringComparison.Ordinal))
+        {
+            return html;
+        }
+
+        string attr = " data-umbfy-block-key=\"" + key.ToString("D") + "\"";
+        int insertAt = gt > start && html[gt - 1] == '/' ? gt - 1 : gt;
+        return html.Insert(insertAt, attr);
     }
 
     private static IEnumerable<string> CandidateViews(UmbfyBlockView view)

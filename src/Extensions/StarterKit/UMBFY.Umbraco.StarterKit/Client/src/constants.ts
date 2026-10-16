@@ -66,4 +66,8 @@ export const PE_FOOTER_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.FooterDesig
 export const PE_COMPONENT_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner";
 export const PE_LAYOUT_PREVIEW = "Umbfy.StarterKit.PropertyEditorUi.LayoutPreview";
 
+/** SK-VE-01 — Visual Block Editor modal + Block Grid custom view. */
+export const VE_MODAL_ALIAS = "UMBFY.StarterKit.Modal.VisualEditor";
+export const VE_BLOCK_CUSTOM_VIEW_ALIAS = "Umbfy.StarterKit.BlockEditorCustomView.VisualEdit";
+
 export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER, PE_COMPONENT_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_CHOICE, PE_DROPDOWN_CHIP_PICKER] as const;

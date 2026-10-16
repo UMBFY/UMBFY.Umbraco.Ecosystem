@@ -47,7 +47,8 @@ public sealed class UmbfyOutputCachePolicy : IOutputCachePolicy
         bool cacheable = IsCacheableRequest(context.HttpContext.Request, options) &&
                          context.HttpContext.User.Identity?.IsAuthenticated != true &&
                          !InPreview(context.HttpContext) &&
-                         !context.HttpContext.Request.Query.ContainsKey(Themes.ThemePreviewStore.QueryKey);
+                         !context.HttpContext.Request.Query.ContainsKey(Themes.ThemePreviewStore.QueryKey) &&
+                         !context.HttpContext.Request.Query.ContainsKey(Themes.VisualEditPreview.QueryKey);
 
         context.EnableOutputCaching = true;
         context.AllowCacheLookup = cacheable;

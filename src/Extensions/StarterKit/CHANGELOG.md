@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.48.0
+
+**SK-VE-01 — Full-screen Visual Block Editor (MVP) + shared preview foundation.**
+
+- **Block Grid custom view** for supported Starter Kit elements (Hero, Text Section, Feature/Card
+  Grid, CTA, and other marketing blocks): compact summary + **Visual Edit** CTA. Native Content /
+  Settings edit remains the fallback.
+- **Visual Editor modal**: ~70/30 live page preview + editor panel, resizable divider (ratio
+  persisted), Desktop/Tablet/Mobile, authorized page picker (Theme Designer site/page list),
+  draft-only badge, Cancel / Apply Changes with discard confirmation.
+- **Shared preview helpers** (`Client/src/shared/preview.ts`): device widths, debounce,
+  origin-aware messaging contracts, visual-edit query URL, panel ratio prefs — reused by Theme
+  Designer device widths.
+- **Live highlight**: `data-umbfy-block-key` stamped on rendered blocks; `?umbfyVisualEdit=1`
+  enables parent→iframe `umbfy-visual-select` messaging (outline + label + scroll). Preview
+  responses are noindex and excluded from output cache.
+- **MVP limits**: preview uses published page HTML (draft session bridge is follow-up); Content
+  tab covers heading / description / supporting text via existing Heading Editor; full PE hosting
+  and targeted block refresh land in later increments. Theme Designer premium UX is SK-THEME-UX-01.
+
 ## 0.47.0
 
 **SK-UX-HEADING-01 — Compact Heading Editor.** Schema `starter-kit-component-schema-v11` (additive labels).

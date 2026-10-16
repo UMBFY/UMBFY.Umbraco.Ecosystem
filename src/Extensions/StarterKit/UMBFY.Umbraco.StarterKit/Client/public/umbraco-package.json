@@ -1,7 +1,7 @@
 {
   "id": "UMBFY.Umbraco.StarterKit",
   "name": "UMBFY Starter Kit for Umbraco",
-  "version": "0.47.0",
+  "version": "0.48.0",
   "allowTelemetry": true,
   "extensions": [
     {

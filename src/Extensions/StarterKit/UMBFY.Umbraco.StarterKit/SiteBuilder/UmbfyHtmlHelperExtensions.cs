@@ -112,7 +112,8 @@ public static class UmbfyHtmlHelperExtensions
         }
 
         bool themePreview = html.ViewContext.HttpContext.Items.ContainsKey(Themes.ThemePreviewStore.QueryKey);
-        if (seo.NoIndex || site.IsNonPublic || themePreview)
+        bool visualEdit = html.ViewContext.HttpContext.Request.Query.ContainsKey(Themes.VisualEditPreview.QueryKey);
+        if (seo.NoIndex || site.IsNonPublic || themePreview || visualEdit)
         {
             sb.Append("<meta name=\"robots\" content=\"noindex, nofollow\" />\n");
         }
@@ -142,14 +143,33 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<meta name=\"twitter:card\" content=\"summary_large_image\" />\n");
         }
 
-        if (themePreview)
+        if (themePreview || visualEdit)
         {
-            // Theme Designer: the designer posts each change; swap the theme CSS and fonts in place.
-            sb.Append("<script>addEventListener(\"message\",function(e){if(e.source!==parent||!e.data||e.data.type!==\"umbfy-theme-preview\")return;")
+            // Shared preview bridge (Theme Designer CSS + Visual Editor block highlight).
+            // Only accepts messages from the parent frame; payloads are typed and validated.
+            sb.Append("<script>(function(){")
+              .Append("function clearSel(){document.querySelectorAll(\"[data-umbfy-ve-selected]\").forEach(function(n){n.removeAttribute(\"data-umbfy-ve-selected\");});")
+              .Append("var old=document.getElementById(\"umbfy-ve-label\");if(old)old.remove();}")
+              .Append("function selectBlock(d){clearSel();var el=null;")
+              .Append("if(d.blockKey)el=document.querySelector('[data-umbfy-block-key=\"'+String(d.blockKey).replace(/\"/g,\"\")+'\"]');")
+              .Append("if(!el&&d.component)el=document.querySelector('[data-umbfy-component=\"'+String(d.component).replace(/\"/g,\"\")+'\"]');")
+              .Append("if(!el)return;el.setAttribute(\"data-umbfy-ve-selected\",\"1\");")
+              .Append("var lab=document.createElement(\"div\");lab.id=\"umbfy-ve-label\";lab.textContent=d.label||d.component||\"Selected\";")
+              .Append("lab.setAttribute(\"role\",\"status\");document.body.appendChild(lab);")
+              .Append("try{el.scrollIntoView({block:\"center\",behavior:\"smooth\"});}catch(x){el.scrollIntoView(true);}}")
+              .Append("addEventListener(\"message\",function(e){if(e.source!==parent||!e.data||typeof e.data.type!==\"string\")return;")
+              .Append("if(e.data.type===\"umbfy-theme-preview\"){")
               .Append("var s=document.querySelector(\"style[data-umbfy-theme-css]\");if(s&&typeof e.data.css===\"string\")s.textContent=e.data.css;")
               .Append("var f=document.getElementById(\"umbfy-preview-fonts\");if(e.data.fontsHref){if(!f){f=document.createElement(\"link\");f.rel=\"stylesheet\";f.id=\"umbfy-preview-fonts\";document.head.appendChild(f);}if(f.href!==e.data.fontsHref)f.href=e.data.fontsHref;}else if(f){f.remove();}")
-              .Append("});</script>\n");
-            if (site.ThemeStylesheet.FontsHref is { } previewFonts)
+              .Append("return;}")
+              .Append("if(e.data.type===\"umbfy-visual-select\")selectBlock(e.data);")
+              .Append("});")
+              .Append("if(parent!==window)try{parent.postMessage({type:\"umbfy-visual-ready\"},\"*\");}catch(x){}")
+              .Append("})();</script>\n")
+              .Append("<style id=\"umbfy-ve-chrome\">[data-umbfy-ve-selected]{outline:2px solid #3879ff;outline-offset:4px;}")
+              .Append("#umbfy-ve-label{position:fixed;z-index:2147483646;left:12px;top:12px;padding:.35rem .65rem;border-radius:4px;")
+              .Append("background:#1b264f;color:#fff;font:600 12px/1.2 system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}</style>\n");
+            if (themePreview && site.ThemeStylesheet.FontsHref is { } previewFonts)
             {
                 sb.Append("<link rel=\"stylesheet\" id=\"umbfy-preview-fonts\" href=\"").Append(E(previewFonts)).Append("\" />\n");
             }

@@ -14,7 +14,7 @@ public sealed class BackofficeBundleAssetTests
     {
         string root = FindAppPluginsRoot();
         string packageJson = File.ReadAllText(Path.Combine(root, "umbraco-package.json"));
-        Assert.Contains("\"version\": \"0.47.0\"", packageJson, StringComparison.Ordinal);
+        Assert.Contains("\"version\": \"0.48.0\"", packageJson, StringComparison.Ordinal);
 
         string bundle = Directory.EnumerateFiles(root, "bundle.manifests*.js").Single();
         string js = File.ReadAllText(bundle);
@@ -23,10 +23,14 @@ public sealed class BackofficeBundleAssetTests
         Assert.Contains(PropertyEditorCatalog.BreadcrumbStylePicker, js, StringComparison.Ordinal);
         Assert.Contains(PropertyEditorCatalog.BreadcrumbPlacementPicker, js, StringComparison.Ordinal);
         Assert.Contains(PropertyEditorCatalog.PageLayoutPicker, js, StringComparison.Ordinal);
+        Assert.Contains("Umbfy.StarterKit.BlockEditorCustomView.VisualEdit", js, StringComparison.Ordinal);
+        Assert.Contains("UMBFY.StarterKit.Modal.VisualEditor", js, StringComparison.Ordinal);
 
         Assert.True(Directory.EnumerateFiles(root, "analytics-provider-picker.element*.js").Any());
         Assert.True(Directory.EnumerateFiles(root, "breadcrumb-style-picker.element*.js").Any());
         Assert.True(Directory.EnumerateFiles(root, "breadcrumb-placement-picker.element*.js").Any());
+        Assert.True(Directory.EnumerateFiles(root, "visual-editor.modal.element*.js").Any()
+            || Directory.EnumerateFiles(root, "block-visual-view.element*.js").Any());
     }
 
     private static string FindAppPluginsRoot()
