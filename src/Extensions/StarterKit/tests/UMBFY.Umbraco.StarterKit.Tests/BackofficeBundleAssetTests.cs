@@ -14,16 +14,18 @@ public sealed class BackofficeBundleAssetTests
     {
         string root = FindAppPluginsRoot();
         string packageJson = File.ReadAllText(Path.Combine(root, "umbraco-package.json"));
-        Assert.Contains("\"version\": \"0.42.0\"", packageJson, StringComparison.Ordinal);
+        Assert.Contains("\"version\": \"0.43.0\"", packageJson, StringComparison.Ordinal);
 
         string bundle = Directory.EnumerateFiles(root, "bundle.manifests*.js").Single();
         string js = File.ReadAllText(bundle);
         Assert.Contains(PropertyEditorCatalog.AnalyticsProviderPicker, js, StringComparison.Ordinal);
         Assert.Contains(PropertyEditorCatalog.BreadcrumbStylePicker, js, StringComparison.Ordinal);
+        Assert.Contains(PropertyEditorCatalog.BreadcrumbPlacementPicker, js, StringComparison.Ordinal);
         Assert.Contains(PropertyEditorCatalog.PageLayoutPicker, js, StringComparison.Ordinal);
 
         Assert.True(Directory.EnumerateFiles(root, "analytics-provider-picker.element*.js").Any());
         Assert.True(Directory.EnumerateFiles(root, "breadcrumb-style-picker.element*.js").Any());
+        Assert.True(Directory.EnumerateFiles(root, "breadcrumb-placement-picker.element*.js").Any());
     }
 
     private static string FindAppPluginsRoot()

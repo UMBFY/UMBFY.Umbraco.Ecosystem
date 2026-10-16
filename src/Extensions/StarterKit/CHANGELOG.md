@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.43.0
+
+**Marketing / breadcrumb toggle pickers.** Schema `starter-kit-site-builder-v29`.
+
+- **Newsletter**: visual provider cards for every integrated tool; API key (and other) fields appear
+  on selection; click again to clear. Credentials stay on the content value (from 0.42).
+- **Analytics**: clearing a selected provider now persists (empty value is `undefined`, not `[]`).
+- **Breadcrumb Style**: checkbox-style cards; clearing falls back to Simple.
+- **Breadcrumb Placement**: new visual picker for After header / In banner / After banner / Before
+  footer; clearing falls back to After header.
+
 ## 0.42.0
 
 **Newsletter credentials in the backoffice.** Editors pick Mailchimp / Brevo / HubSpot / Klaviyo / Kit /

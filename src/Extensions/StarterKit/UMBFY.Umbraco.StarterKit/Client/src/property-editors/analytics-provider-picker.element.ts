@@ -8,31 +8,31 @@ import {
   describeAnalyticsProvider,
   isNoneAnalyticsLabel,
 } from "../shared/analytics-providers.js";
+import {
+  dropdownFlexibleValue,
+  readConfigItems,
+  readDropdownLabel,
+} from "../shared/dropdown-flexible.js";
 
 /**
  * Toggleable Analytics provider cards. Same DropDown.Flexible storage (string array of labels).
- * Empty array = no analytics (no explicit "None" option). Click again to clear.
+ * Cleared selection is `undefined` (not `[]`) so analytics can be turned off again after a pick.
  */
 @customElement("umbfy-sk-analytics-provider-picker")
 export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
   @property({ attribute: false })
   public set value(raw: unknown) {
-    const label = readLabel(raw);
+    const label = readDropdownLabel(raw);
     this._selected = label && !isNoneAnalyticsLabel(label) ? label : undefined;
   }
 
-  public get value(): string[] {
-    return this._selected ? [this._selected] : [];
+  public get value(): string[] | undefined {
+    return dropdownFlexibleValue(this._selected);
   }
 
   @property({ attribute: false })
   public set config(config: UmbPropertyEditorConfigCollection | undefined) {
-    const items = config?.getValueByAlias<unknown>("items");
-    this._items = Array.isArray(items)
-      ? items
-          .map((i) => (typeof i === "string" ? i : (i as { value?: string })?.value))
-          .filter((i): i is string => typeof i === "string" && i.length > 0)
-      : [];
+    this._items = readConfigItems(config);
   }
 
   @property({ type: Boolean, reflect: true })
@@ -44,6 +44,8 @@ export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
   #toggle(label: string): void {
     if (this.readonly) return;
     this._selected = this._selected === label ? undefined : label;
+    // Assign through the property so Lit + the workspace both see the cleared value.
+    this.value = dropdownFlexibleValue(this._selected);
     this.dispatchEvent(new UmbChangeEvent());
   }
 
@@ -62,7 +64,7 @@ export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
       <div class="sk-editor">
         <p class="sk-help">
           Pick a tool to load, or leave none selected. Tools that set cookies only run after a visitor accepts;
-          Plausible is cookieless and loads straight away.
+          Plausible is cookieless and loads straight away. Click the selected card again to turn analytics off.
         </p>
         <div class="grid" role="group" aria-label="Analytics provider">
           ${catalog.map((provider) => {
@@ -80,7 +82,7 @@ export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
                   <span class="mark" style="--ap-accent:${provider.accent}" aria-hidden="true">
                     ${monogram(provider.label)}
                   </span>
-                  <span class="tick" aria-hidden="true">${checked ? checkSvg() : emptyCheckSvg()}</span>
+                  <span class="tick" aria-hidden="true">${checked ? checkSvg() : nothing}</span>
                 </span>
                 <strong>${provider.title}</strong>
                 <span class="meta">${provider.help}</span>
@@ -223,29 +225,6 @@ function monogram(label: string) {
 
 function checkSvg() {
   return svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 11.4 2.8 8l1.1-1.1 2.3 2.3 5-5L12.3 5.3 6.2 11.4Z"/></svg>`;
-}
-
-function emptyCheckSvg() {
-  return nothing;
-}
-
-function readLabel(raw: unknown): string | undefined {
-  if (Array.isArray(raw)) {
-    return typeof raw[0] === "string" ? raw[0] : undefined;
-  }
-  if (typeof raw === "string" && raw.length > 0) {
-    return raw.startsWith("[") ? safeFirst(raw) : raw;
-  }
-  return undefined;
-}
-
-function safeFirst(json: string): string | undefined {
-  try {
-    const parsed = JSON.parse(json) as unknown;
-    return Array.isArray(parsed) && typeof parsed[0] === "string" ? parsed[0] : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 export default UmbfySkAnalyticsProviderPickerElement;

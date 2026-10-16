@@ -42,19 +42,20 @@ Editors should not need to author raw JSON for new content. Legacy fields remain
 ## Visual dropdown replacements (0.41)
 
 Plain DropDown.Flexible fields that editors pick often now use **card pickers** (same storage — switching
-back to the standard dropdown never loses values). Schema `starter-kit-site-builder-v28` reconciles the
-data-type UI aliases and Analytics options on upgrade.
+back to the standard dropdown never loses values). Schema `starter-kit-site-builder-v29` reconciles the
+data-type UI aliases (including Breadcrumb Placement) on upgrade.
 
 | Field | Where | Editor |
 | --- | --- | --- |
-| **Analytics** | Site Settings › Privacy & Analytics | **Analytics Provider Picker** — toggleable monogram cards (no None); empty = off |
-| **Breadcrumb Style** | Site Settings › Website | **Breadcrumb Style Picker** — Simple / Pills / Underline sketches |
+| **Analytics** | Site Settings › Privacy & Analytics | **Analytics Provider Picker** — toggleable monogram cards (no None); click again to clear |
+| **Breadcrumb Style** | Site Settings › Website | **Breadcrumb Style Picker** — toggleable Simple / Pills / Underline; empty → Simple |
+| **Breadcrumb Placement** | Site Settings › Website | **Breadcrumb Placement Picker** — toggleable placement sketches; empty → After header |
 | **Page Layout** | Page › Layout (earlier) | **Page Layout Picker** — width sketches |
 
-Still plain dropdowns (good candidates for a later visual PE): **Breadcrumb Placement**, **Contact Form Style**,
-and long option lists that do not benefit from a sketch (e.g. currency codes — keep Choice / dropdown).
+Still plain dropdowns (good candidates for a later visual PE): **Contact Form Style**, and long option lists
+that do not benefit from a sketch (e.g. currency codes — keep Choice / dropdown).
 
-## Newsletter credentials in backoffice (0.42)
+## Newsletter credentials in backoffice (0.42+)
 
 **Marketing › Newsletter** shows every shipped provider as toggleable cards. Selecting one reveals API key
 (and provider-specific) fields, then **Load lists**. Credentials are stored on the content value; named
