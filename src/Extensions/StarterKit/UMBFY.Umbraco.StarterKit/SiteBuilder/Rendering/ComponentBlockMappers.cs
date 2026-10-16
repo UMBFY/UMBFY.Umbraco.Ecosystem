@@ -125,6 +125,8 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
                 legacyVideoUrl ?? PublishedValues.Text(c, "videoUrl"));
         }
 
+        media = media.ResolveUrls(_services.Media);
+
         string? mediaUrl = media.Kind is MediaSourceKind.Image ? media.Url : media.PosterUrl;
         string? videoUrl = media.Kind is MediaSourceKind.Video ? media.Url : null;
         string? embedUrl = media.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo ? media.EmbedUrl : null;
@@ -385,13 +387,14 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.VideoEmbedContent => Build(context, StarterKitConstants.VideoEmbedComponentId, "video-embed",
                 () =>
                 {
-                    (bool ok, ApprovedVideoProvider provider, string? embed, _) =
+                    (bool ok, ApprovedVideoProvider provider, string? embed, string? thumb, _) =
                         VideoEmbedValidator.TryResolve(PublishedValues.Text(c, "sourceUrl"));
+                    string? poster = _services.Media.Image(c, "poster")?.Url ?? thumb;
                     return new VideoEmbedContent(
                         heading.Text,
                         ok ? provider : ApprovedVideoProvider.None,
                         ok ? embed : null,
-                        _services.Media.Image(c, "poster")?.Url,
+                        poster,
                         PublishedValues.Text(c, "caption"),
                         MarketingMarkupRenderer.SafeAspectRatio(PublishedValues.Text(c, "aspectRatio")),
                         HeadingLevel: headingLevel);

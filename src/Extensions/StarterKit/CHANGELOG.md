@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.46.0
+
+**Media Source uses the media picker.**
+
+- Image and Video file open Umbraco’s media picker (`mediaKey`) instead of a URL text box.
+- YouTube / Vimeo poster is a media picker (`posterKey`); when empty, YouTube uses the public
+  cover (`i.ytimg.com`). Vimeo has no stable public cover without their API — pick a poster there.
+- Hero embeds with a poster/cover use click-to-play (player loads on press), matching marketing video.
+
 ## 0.45.0
 
 **Heading UX polish + visual button dropdowns.** Schema `starter-kit-component-schema-v10` (additive).

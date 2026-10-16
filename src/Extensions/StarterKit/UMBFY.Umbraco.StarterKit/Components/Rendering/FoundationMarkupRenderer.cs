@@ -601,9 +601,20 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
             if (model.Content.HasEmbed && SafeCssUrl(model.Content.EmbedUrl) is { } embed)
             {
-                sb.Append("<div class=\"umbfy-hero__embed\"><iframe src=\"").Append(E(embed))
-                    .Append("\" title=\"").Append(E(model.Content.MediaAlt ?? "Video"))
-                    .Append("\" loading=\"lazy\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen></iframe></div>");
+                string title = model.Content.MediaAlt ?? "Video";
+                sb.Append("<div class=\"umbfy-hero__embed\"><iframe");
+                // Poster / provider cover: player loads only when the visitor presses play.
+                if (SafeCssUrl(model.Content.MediaUrl) is { } poster)
+                {
+                    sb.Append(" srcdoc=\"").Append(E(HeroEmbedPosterDocument(embed, poster, title))).Append('"');
+                }
+                else
+                {
+                    sb.Append(" src=\"").Append(E(embed)).Append('"');
+                }
+
+                sb.Append(" title=\"").Append(E(title))
+                    .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe></div>");
             }
             else if (model.Content.HasVideo && SafeCssUrl(model.Content.VideoUrl) is { } inlineVideo)
             {
@@ -1071,6 +1082,19 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         {
             sb.Append(" rel=\"").Append(E(link.Rel)).Append('"');
         }
+    }
+
+    /// <summary>Click-to-play poster document for Hero YouTube/Vimeo iframes (same idea as marketing video).</summary>
+    private static string HeroEmbedPosterDocument(string embedUrl, string posterUrl, string title)
+    {
+        string separator = embedUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
+        return "<style>*{margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#000}"
+            + "a,img{position:absolute;inset:0;width:100%;height:100%}img{object-fit:cover}"
+            + "a{display:flex;align-items:center;justify-content:center}"
+            + "span{width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:32px/72px sans-serif;text-align:center}"
+            + "a:focus-visible span,a:hover span{background:#000}</style>"
+            + "<a href=\"" + E(embedUrl + separator + "autoplay=1") + "\" aria-label=\"Play video: " + E(title) + "\">"
+            + "<img src=\"" + E(posterUrl) + "\" alt=\"\"><span aria-hidden=\"true\">&#9654;</span></a>";
     }
 
     /// <summary>Only same-origin paths or http(s) URLs without characters that could break out of url('').</summary>

@@ -63,7 +63,7 @@ without touching stored values. Configuration: `items` ("value|Label" per line o
 | Alias | Use |
 | --- | --- |
 | `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` | Editable preview on top; level dropdown + eyebrow/weight/line chips underneath |
-| `Umbfy.StarterKit.PropertyEditorUi.MediaSource` | Typed media cards: Image / Video file / YouTube / Vimeo (Hero — single item, not a slider) |
+| `Umbfy.StarterKit.PropertyEditorUi.MediaSource` | Typed media cards: Image / Video (media picker) / YouTube / Vimeo + poster picker (Hero — single item) |
 | `Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker` | Visual checkbox/chip UI for DropDown.Flexible (Button Size / Shape / Icon Position) |
 
 See [HERO.md](./HERO.md).

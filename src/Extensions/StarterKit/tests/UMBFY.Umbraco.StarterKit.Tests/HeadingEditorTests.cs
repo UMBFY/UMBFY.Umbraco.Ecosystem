@@ -3,6 +3,8 @@ using System.Text.Json;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -113,6 +115,23 @@ public sealed class HeadingEditorTests
         Assert.False(string.IsNullOrWhiteSpace(fromJson.EmbedUrl));
         Assert.Contains("youtube", fromJson.EmbedUrl!, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("/embed/", fromJson.EmbedUrl!, StringComparison.OrdinalIgnoreCase);
+        Assert.False(string.IsNullOrWhiteSpace(fromJson.ThumbnailUrl));
+        Assert.Contains("ytimg.com", fromJson.ThumbnailUrl!, StringComparison.OrdinalIgnoreCase);
+
+        MediaSourceValue withPoster = fromJson.ResolveUrls(new StubMedia());
+        Assert.Equal(fromJson.ThumbnailUrl, withPoster.PosterUrl);
+
+        string keyed = JsonSerializer.Serialize(new
+        {
+            schemaVersion = StarterKitSchemaVersions.PropertyEditorValue,
+            kind = "image",
+            mediaKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            alt = "Studio",
+        });
+        MediaSourceValue fromKey = MediaSourceValue.Read(Fake.Element("hero", ("mediaSource", keyed)), "mediaSource")
+            .ResolveUrls(new StubMedia());
+        Assert.Equal(MediaSourceKind.Image, fromKey.Kind);
+        Assert.Equal("/media/stub.jpg", fromKey.Url);
 
         MediaSourceValue image = MediaSourceValue.FromLegacy("/media/hero.svg", "Alt", videoUrl: null);
         Assert.Equal(MediaSourceKind.Image, image.Kind);
@@ -123,5 +142,12 @@ public sealed class HeadingEditorTests
         Assert.Equal("/media/clip.mp4", file.Url);
 
         Assert.Equal(MediaSourceKind.None, MediaSourceValue.Read(Fake.Element("hero"), "mediaSource").Kind);
+    }
+
+    private sealed class StubMedia : IUmbfyMediaResolver
+    {
+        public UmbfyImage? Image(IPublishedElement? element, string alias, string? altOverride = null) => null;
+        public IReadOnlyList<UmbfyImage> Images(IPublishedElement? element, string alias) => [];
+        public string? UrlForKey(Guid mediaKey) => mediaKey == Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee") ? "/media/stub.jpg" : null;
     }
 }

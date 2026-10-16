@@ -77,6 +77,7 @@ public sealed class MarketingComponentsTests
         Assert.True(yt.Ok);
         Assert.Equal(ApprovedVideoProvider.YouTube, yt.Provider);
         Assert.Contains("youtube-nocookie.com", yt.EmbedUrl, StringComparison.Ordinal);
+        Assert.Contains("ytimg.com", yt.ThumbnailUrl, StringComparison.OrdinalIgnoreCase);
 
         var bad = VideoEmbedValidator.TryResolve("javascript:alert(1)");
         Assert.False(bad.Ok);
