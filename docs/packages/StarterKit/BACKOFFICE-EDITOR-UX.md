@@ -38,3 +38,18 @@ Editors should not need to author raw JSON for new content. Legacy fields remain
   Elevated / Inverted) and optional Customise; animation timing shows only after an entrance is chosen;
   overlap extras show only with a position; Hover / Parallax / Position live under **Effects** and stay
   collapsed until used. Catalog tiles that only duplicate Default are hidden.
+
+## Visual dropdown replacements (0.41)
+
+Plain DropDown.Flexible fields that editors pick often now use **card pickers** (same storage — switching
+back to the standard dropdown never loses values). Schema `starter-kit-site-builder-v27` reconciles the
+data-type UI aliases on upgrade.
+
+| Field | Where | Editor |
+| --- | --- | --- |
+| **Analytics** | Site Settings › Privacy & Analytics | **Analytics Provider Picker** — monogram cards, Needs consent / Cookieless badges, ID hint |
+| **Breadcrumb Style** | Site Settings › Website | **Breadcrumb Style Picker** — Simple / Pills / Underline sketches |
+| **Page Layout** | Page › Layout (earlier) | **Page Layout Picker** — width sketches |
+
+Still plain dropdowns (good candidates for a later visual PE): **Breadcrumb Placement**, **Contact Form Style**,
+and long option lists that do not benefit from a sketch (e.g. currency codes — keep Choice / dropdown).
