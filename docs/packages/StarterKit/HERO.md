@@ -37,7 +37,7 @@ Stored on the Heading JSON value (PE alias unchanged):
 | `line` | `none` \| `top` \| `bottom` \| `eyebrow-top` \| `eyebrow-bottom` | Short decorative rule |
 | `lineWidth` | `s` \| `m` \| `l` | 40 / 80 / 120px (`--umbfy-heading-line-*`) |
 
-Block Grid labels use UFM `Hero: ${heading?.text || …}` so the sidebar title shows heading text, not `[object Object]`.
+Block Grid labels use UFM `Hero: ${heading.text || 'Untitled'}` so the sidebar title shows heading text, not `[object Object]` (Heximal/UFM does not support `?.` or `typeof`).
 
 ### Media Source kinds
 

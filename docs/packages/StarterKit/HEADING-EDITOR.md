@@ -5,7 +5,7 @@
 | Alias | `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` |
 | Schema | `Umbraco.Plain.Json` |
 | Data type | `UMBFY - Heading Editor` |
-| Package | 0.47.0 / schema `starter-kit-component-schema-v11` |
+| Package | 0.47.1 / schema `starter-kit-component-schema-v12` |
 
 ## Layout
 
@@ -45,7 +45,7 @@ Preview and front-end use theme colour (`--umbfy-color-primary`) and type scale 
 - Existing JSON keys unchanged; `lineWidth` and `eyebrowPosition: none` / `weight: d` are additive.
 - Unknown values fall back to defaults.
 - Legacy plain-string headings and Advanced eyebrow textbox still resolve via `HeadingValue.Read`.
-- Block labels use UFM so Plain.Json headings show `Edit Hero: We build…` instead of `[object Object]`.
+- Block labels use UFM `${heading.text || 'Untitled'}` so Plain.Json headings show `Edit Hero: We build…` instead of `[object Object]` or an empty label.
 
 ## Related
 

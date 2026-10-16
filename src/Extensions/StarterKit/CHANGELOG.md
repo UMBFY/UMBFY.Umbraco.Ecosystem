@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.47.1
+
+**Block label UFM fix.** Schema `starter-kit-component-schema-v12`.
+
+- Heading Editor block labels used `${heading?.text || …}` / `typeof`, which Heximal (Umbraco UFM)
+  cannot parse — labels rendered empty (`Text: ` with no title).
+- Labels now use `${heading.text || 'Untitled'}` so Hero / Text / CTA / etc. show the heading again.
+
 ## 0.47.0
 
 **SK-UX-HEADING-01 — Compact Heading Editor.** Schema `starter-kit-component-schema-v11` (additive labels).
@@ -12,7 +20,7 @@
 - **Line width**: Short / Medium / Long (40 / 80 / 120px via `--umbfy-heading-line-*` tokens);
   short rules never stretch full width. Line width UI only when a line is enabled.
 - **Alignment** applies to heading, eyebrow and line together.
-- **Block labels**: UFM `${heading?.text || …}` fixes `Edit Hero: [object Object]` for Plain.Json headings.
+- **Block labels**: UFM for Plain.Json headings (refined in 0.47.1).
 - Backward compatible: unknown values degrade; existing JSON keys unchanged; `lineWidth` optional.
 
 ## 0.46.0

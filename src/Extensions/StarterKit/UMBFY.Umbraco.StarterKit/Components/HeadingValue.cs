@@ -26,9 +26,12 @@ public sealed record HeadingValue(
     public static readonly IReadOnlyList<string> Lines = ["none", "top", "bottom", "eyebrow-top", "eyebrow-bottom"];
     public static readonly IReadOnlyList<string> LineWidths = ["s", "m", "l"];
 
-    /// <summary>UFM fragment for Block Grid / Block List labels (avoids [object Object] on Plain.Json).</summary>
-    public const string LabelExpression =
-        "${heading?.text || (typeof heading === 'string' ? heading : 'Untitled')}";
+    /// <summary>
+    /// UFM fragment for Block Grid / Block List labels (avoids [object Object] on Plain.Json).
+    /// Heximal expressions (Umbraco UFM) do not support optional chaining (<c>?.</c>) or <c>typeof</c>;
+    /// those parse failures render as an empty label.
+    /// </summary>
+    public const string LabelExpression = "${heading.text || 'Untitled'}";
 
     public int Level =>
         Element.Length == 2 && Element[0] == 'h' && char.IsAsciiDigit(Element[1])
