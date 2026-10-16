@@ -3,6 +3,7 @@ import {
   PE_BUTTON_STYLE_PICKER,
   PE_COLOR_TOKEN_PICKER,
   PE_HEADING_EDITOR,
+  PE_MEDIA_SOURCE,
   PE_LAYOUT_PICKER,
   PE_RESPONSIVE_EDITOR,
   PE_SECTION_APPEARANCE,
@@ -71,6 +72,19 @@ export const manifests: Array<UmbExtensionManifest> = [
           { alias: "defaultElement", label: "Default tag", description: "Used when nothing is chosen.", propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox" },
         ],
       },
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_MEDIA_SOURCE,
+    name: "UMBFY Media Source",
+    elementName: "umbfy-sk-media-source",
+    element: () => import("./media-source.element.js"),
+    meta: {
+      label: "Media Source",
+      icon: "icon-picture",
+      group: "Media",
+      propertyEditorSchemaAlias: SCHEMA,
     },
   },
   {

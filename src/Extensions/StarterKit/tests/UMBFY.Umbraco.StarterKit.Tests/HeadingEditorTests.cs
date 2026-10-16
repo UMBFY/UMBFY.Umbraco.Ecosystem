@@ -34,9 +34,39 @@ public sealed class HeadingEditorTests
     }
 
     [Fact]
+    public void HeadingValue_ReadsEyebrowChrome_AndFallsBackToLegacyEyebrow()
+    {
+        string json = JsonSerializer.Serialize(new
+        {
+            schemaVersion = StarterKitSchemaVersions.PropertyEditorValue,
+            text = "Title",
+            element = "h2",
+            eyebrow = "Studio",
+            eyebrowPosition = "bottom",
+            eyebrowAlign = "center",
+            weight = "l",
+            line = "top",
+        });
+
+        HeadingValue rich = HeadingValue.Read(Fake.Element("hero", ("heading", json)), "heading");
+        Assert.Equal("Studio", rich.Eyebrow);
+        Assert.Equal("bottom", rich.EyebrowPosition);
+        Assert.Equal("center", rich.EyebrowAlign);
+        Assert.Equal("l", rich.Weight);
+        Assert.Equal("top", rich.Line);
+        Assert.Contains("weight-l", rich.WeightClass, StringComparison.Ordinal);
+
+        HeadingValue legacy = HeadingValue.Read(
+            Fake.Element("hero", ("heading", "Only title"), ("eyebrow", "From field")),
+            "heading",
+            legacyEyebrowAlias: "eyebrow");
+        Assert.Equal("From field", legacy.Eyebrow);
+    }
+
+    [Fact]
     public void Schema_AdoptsHeadingEditorAndContentButtons_OnConstantTab()
     {
-        Assert.Equal("starter-kit-component-schema-v8", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v9", ComponentSchemaAliases.SchemaInstallerVersion);
 
         Type installer = typeof(StarterKitComponentSchemaInstaller);
         FieldInfo headings = installer.GetField("HeadingEditorElements", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -56,5 +86,37 @@ public sealed class HeadingEditorTests
         (Guid Element, string[] ContentOrder) cta = Assert.Single(tabs, t => t.Element == ComponentSchemaAliases.CtaBannerContentKey);
         Assert.Equal(["eyebrow", "heading", "description", "media", "buttons"], cta.ContentOrder);
         Assert.True(Array.IndexOf(cta.ContentOrder, "heading") < Array.IndexOf(cta.ContentOrder, "buttons"));
+
+        (Guid Element, string[] ContentOrder) hero = Assert.Single(tabs, t => t.Element == ComponentSchemaAliases.HeroContentKey);
+        Assert.Equal(["heading", "description", "supportingText", "mediaSource", "buttons"], hero.ContentOrder);
+        Assert.DoesNotContain("eyebrow", hero.ContentOrder);
+    }
+
+    [Fact]
+    public void MediaSourceValue_ResolvesKinds_AndLegacyFallback()
+    {
+        string yt = JsonSerializer.Serialize(new
+        {
+            schemaVersion = StarterKitSchemaVersions.PropertyEditorValue,
+            kind = "youtube",
+            url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            alt = "Demo",
+        });
+
+        MediaSourceValue fromJson = MediaSourceValue.Read(Fake.Element("hero", ("mediaSource", yt)), "mediaSource");
+        Assert.Equal(MediaSourceKind.YouTube, fromJson.Kind);
+        Assert.False(string.IsNullOrWhiteSpace(fromJson.EmbedUrl));
+        Assert.Contains("youtube", fromJson.EmbedUrl!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/embed/", fromJson.EmbedUrl!, StringComparison.OrdinalIgnoreCase);
+
+        MediaSourceValue image = MediaSourceValue.FromLegacy("/media/hero.svg", "Alt", videoUrl: null);
+        Assert.Equal(MediaSourceKind.Image, image.Kind);
+        Assert.Equal("/media/hero.svg", image.Url);
+
+        MediaSourceValue file = MediaSourceValue.FromLegacy(null, "Clip", "/media/clip.mp4");
+        Assert.Equal(MediaSourceKind.Video, file.Kind);
+        Assert.Equal("/media/clip.mp4", file.Url);
+
+        Assert.Equal(MediaSourceKind.None, MediaSourceValue.Read(Fake.Element("hero"), "mediaSource").Kind);
     }
 }

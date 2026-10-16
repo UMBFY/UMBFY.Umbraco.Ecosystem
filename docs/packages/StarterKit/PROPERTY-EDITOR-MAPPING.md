@@ -2,7 +2,8 @@
 
 | Requirement | Editor alias | UI alias | Data Type |
 |---|---|---|---|
-| Section heading | `Umbraco.Plain.Json` | Heading Editor | Title + h1–h6/p (`UMBFY - Heading Editor`) |
+| Section heading | `Umbraco.Plain.Json` | Heading Editor | Title + h1–h6/p + optional eyebrow chrome (`UMBFY - Heading Editor`) |
+| Hero / typed media | `Umbraco.Plain.Json` | Media Source | Image / video file / YouTube / Vimeo (`UMBFY - Media Source`) |
 | Description | `Umbraco.TextArea` | TextArea | UMBFY - Description |
 | Formatted body | `Umbraco.RichText` | Tiptap (host default) | UMBFY - Rich Text |
 | Single image | `Umbraco.MediaPicker3` | MediaPicker | UMBFY - Single Image |

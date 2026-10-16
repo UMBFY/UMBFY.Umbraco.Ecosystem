@@ -495,9 +495,49 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
         sb.Append("<div class=\"umbfy-hero__inner umbfy-container umbfy-align-")
             .Append(E(model.Settings.TextAlignment)).Append("\">");
-        if (!string.IsNullOrWhiteSpace(model.Content.Eyebrow))
+
+        string headingChrome = string.Join(
+            ' ',
+            new[]
+            {
+                "umbfy-hero__heading-block",
+                model.Content.HeadingWeight switch
+                {
+                    "s" => "umbfy-heading--weight-s",
+                    "l" => "umbfy-heading--weight-l",
+                    _ => "umbfy-heading--weight-m",
+                },
+                model.Content.HeadingLine switch
+                {
+                    "top" => "umbfy-heading--line-top",
+                    "bottom" => "umbfy-heading--line-bottom",
+                    "eyebrow-top" => "umbfy-heading--line-eyebrow-top",
+                    "eyebrow-bottom" => "umbfy-heading--line-eyebrow-bottom",
+                    _ => string.Empty,
+                },
+            }.Where(static s => s.Length > 0));
+
+        void AppendEyebrow()
         {
-            sb.Append("<p class=\"umbfy-hero__eyebrow\">").Append(E(model.Content.Eyebrow)).Append("</p>");
+            if (string.IsNullOrWhiteSpace(model.Content.Eyebrow))
+            {
+                return;
+            }
+
+            string align = model.Content.EyebrowAlign switch
+            {
+                "center" => "umbfy-heading__eyebrow--center",
+                "end" => "umbfy-heading__eyebrow--end",
+                _ => "umbfy-heading__eyebrow--start",
+            };
+            sb.Append("<p class=\"umbfy-hero__eyebrow ").Append(align).Append("\">")
+                .Append(E(model.Content.Eyebrow)).Append("</p>");
+        }
+
+        sb.Append("<div class=\"").Append(headingChrome).Append("\">");
+        if (model.Content.EyebrowPosition != "bottom")
+        {
+            AppendEyebrow();
         }
 
         if (!string.IsNullOrWhiteSpace(model.Content.Heading))
@@ -512,6 +552,13 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                     .Append(E(model.Content.Heading)).Append("</h").Append(level).Append('>');
             }
         }
+
+        if (model.Content.EyebrowPosition == "bottom")
+        {
+            AppendEyebrow();
+        }
+
+        sb.Append("</div>");
         if (!string.IsNullOrWhiteSpace(model.Content.Description))
         {
             // Description is already sanitised HTML (or HTML-encoded plain text from legacy content).
@@ -552,10 +599,21 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 sb.Append("<div class=\"umbfy-hero__device\" aria-hidden=\"true\"></div>");
             }
 
-            if (model.Content.HasVideo && SafeCssUrl(model.Content.VideoUrl) is { } inlineVideo)
+            if (model.Content.HasEmbed && SafeCssUrl(model.Content.EmbedUrl) is { } embed)
             {
-                sb.Append("<video class=\"umbfy-parallax-target\" autoplay muted loop playsinline preload=\"metadata\"")
-                    .Append("><source src=\"").Append(E(inlineVideo)).Append("\" type=\"")
+                sb.Append("<div class=\"umbfy-hero__embed\"><iframe src=\"").Append(E(embed))
+                    .Append("\" title=\"").Append(E(model.Content.MediaAlt ?? "Video"))
+                    .Append("\" loading=\"lazy\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen></iframe></div>");
+            }
+            else if (model.Content.HasVideo && SafeCssUrl(model.Content.VideoUrl) is { } inlineVideo)
+            {
+                sb.Append("<video class=\"umbfy-parallax-target\" autoplay muted loop playsinline preload=\"metadata\"");
+                if (SafeCssUrl(model.Content.MediaUrl) is { } poster)
+                {
+                    sb.Append(" poster=\"").Append(E(poster)).Append('"');
+                }
+
+                sb.Append("><source src=\"").Append(E(inlineVideo)).Append("\" type=\"")
                     .Append(inlineVideo.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
                     .Append("\"></video>");
             }

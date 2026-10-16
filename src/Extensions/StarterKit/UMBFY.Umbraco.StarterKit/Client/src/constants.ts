@@ -14,6 +14,8 @@ export const PE_TYPOGRAPHY_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.TypographyPicker";
 export const PE_HEADING_EDITOR =
   "Umbfy.StarterKit.PropertyEditorUi.HeadingEditor";
+export const PE_MEDIA_SOURCE =
+  "Umbfy.StarterKit.PropertyEditorUi.MediaSource";
 export const PE_PAGE_LAYOUT_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
 export const PE_ANALYTICS_PROVIDER_PICKER =
@@ -40,6 +42,7 @@ export const ALL_PROPERTY_EDITOR_ALIASES = [
   PE_COLOR_TOKEN_PICKER,
   PE_TYPOGRAPHY_PICKER,
   PE_HEADING_EDITOR,
+  PE_MEDIA_SOURCE,
   PE_SPACING_PICKER,
   PE_LAYOUT_PICKER,
   PE_BACKGROUND_EDITOR,
