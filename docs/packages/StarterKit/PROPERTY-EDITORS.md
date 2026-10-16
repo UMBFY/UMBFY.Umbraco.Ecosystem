@@ -56,6 +56,16 @@ A dropdown on `Umbraco.Plain.String` (nvarchar, like Textstring), so a free-text
 without touching stored values. Configuration: `items` ("value|Label" per line or comma separated) and
 `allowCustom` (adds "Other…"). A stored value that is not an option is shown as "Other…" and stays editable.
 
+### Visual DropDown.Flexible pickers (0.41)
+
+Same schema as Umbraco’s dropdown (`Umbraco.DropDown.Flexible`); only the Property Editor UI changes:
+
+| Alias | Use |
+| --- | --- |
+| `Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker` | Page Layout (width sketches) |
+| `Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker` | Privacy & Analytics provider cards |
+| `Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker` | Breadcrumb Style sketches |
+
 ### Component field review (0.34.0)
 
 Aliases unchanged; only properties still on the package's original data type are re-pointed.

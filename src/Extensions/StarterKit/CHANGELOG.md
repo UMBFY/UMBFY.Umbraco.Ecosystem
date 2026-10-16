@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.41.0
+
+**Visual dropdown replacements** (Privacy & Analytics, breadcrumbs). Schema
+`starter-kit-site-builder-v27` (reconciles data-type UIs).
+
+- **Analytics Provider Picker**: card grid with monograms, consent / cookieless badges, and ID hints —
+  replaces the plain dropdown on Home › Privacy & Analytics (same DropDown.Flexible storage).
+- **Breadcrumb Style Picker**: sketched Simple / Pills / Underline cards on Website settings.
+
 ## 0.40.0
 
 **Theme / Component Designer polish** (follow-up to 0.39 validation).

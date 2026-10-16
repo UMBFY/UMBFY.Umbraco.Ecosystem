@@ -23,6 +23,8 @@ public static class PropertyEditorCatalog
     public const string SpacingPicker = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
     public const string LayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.LayoutPicker";
     public const string PageLayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
+    public const string AnalyticsProviderPicker = "Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker";
+    public const string BreadcrumbStylePicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker";
     public const string BackgroundEditor = "Umbfy.StarterKit.PropertyEditorUi.BackgroundEditor";
     public const string ResponsiveEditor = "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
     public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";

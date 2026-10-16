@@ -21,6 +21,8 @@ describe("site builder editors", () => {
       "Umbraco.Plain.Json",
       "Umbraco.Plain.Json",
       "Umbraco.DropDown.Flexible",
+      "Umbraco.DropDown.Flexible",
+      "Umbraco.DropDown.Flexible",
       "Umbraco.Plain.String",
     ]);
   });
