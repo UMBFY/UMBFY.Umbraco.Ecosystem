@@ -13,14 +13,34 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
 
 /// <summary>
 /// Stored value of the Newsletter editor (Website Settings › Marketing, or a block's own override):
-/// which connection and list, double opt-in, and tags added to every signup.
+/// provider credentials (or a legacy named appsettings connection), list, double opt-in, and tags.
 /// </summary>
 public sealed record NewsletterTargetValue
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Legacy named connection in <c>UMBFY:StarterKit:Marketing:Connections</c>, or the provider id when credentials are inline.</summary>
     [JsonPropertyName("connection")]
     public string? Connection { get; init; }
+
+    /// <summary>Provider id when credentials are stored on this content (<c>mailchimp</c>, <c>brevo</c>, …).</summary>
+    [JsonPropertyName("provider")]
+    public string? Provider { get; init; }
+
+    [JsonPropertyName("apiKey")]
+    public string? ApiKey { get; init; }
+
+    [JsonPropertyName("url")]
+    public string? Url { get; init; }
+
+    [JsonPropertyName("portalId")]
+    public string? PortalId { get; init; }
+
+    [JsonPropertyName("secret")]
+    public string? Secret { get; init; }
+
+    [JsonPropertyName("doubleOptInTemplateId")]
+    public string? DoubleOptInTemplateId { get; init; }
 
     [JsonPropertyName("listId")]
     public string? ListId { get; init; }
@@ -34,13 +54,37 @@ public sealed record NewsletterTargetValue
     [JsonPropertyName("tags")]
     public IReadOnlyList<string>? Tags { get; init; }
 
-    public bool IsSet => !string.IsNullOrWhiteSpace(Connection) && !string.IsNullOrWhiteSpace(ListId);
+    public bool HasInlineCredentials =>
+        !string.IsNullOrWhiteSpace(Provider) &&
+        (!string.IsNullOrWhiteSpace(ApiKey) || !string.IsNullOrWhiteSpace(Url) || !string.IsNullOrWhiteSpace(PortalId));
+
+    public bool IsSet =>
+        !string.IsNullOrWhiteSpace(ListId) &&
+        (HasInlineCredentials || !string.IsNullOrWhiteSpace(Connection));
+
+    /// <summary>Name stored on signups / used for appsettings lookup.</summary>
+    public string ConnectionKey =>
+        !string.IsNullOrWhiteSpace(Connection)
+            ? Connection.Trim()
+            : (Provider ?? string.Empty).Trim();
+
+    public MarketingConnectionOptions ToConnectionOptions() => new()
+    {
+        Provider = (Provider ?? Connection ?? string.Empty).Trim(),
+        ApiKey = ApiKey,
+        Url = Url,
+        PortalId = PortalId,
+        Secret = Secret,
+        DoubleOptInTemplateId = DoubleOptInTemplateId,
+        DisplayName = MarketingProviderCatalog.Find(Provider)?.Name,
+    };
 
     public NewsletterTarget ToTarget(IEnumerable<string>? extraTags = null) => new(
-        Connection!.Trim(),
+        ConnectionKey,
         ListId!.Trim(),
         DoubleOptIn,
-        NewsletterBlockFields.CleanTags((Tags ?? []).Concat(extraTags ?? [])));
+        NewsletterBlockFields.CleanTags((Tags ?? []).Concat(extraTags ?? [])),
+        HasInlineCredentials ? ToConnectionOptions() : null);
 
     public static NewsletterTargetValue? Parse(string? json)
     {
@@ -266,13 +310,13 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
     {
         if (target is null)
         {
-            return "Choose a newsletter list in Settings › Marketing (or on this block) before this form appears on the website.";
+            return "Choose a newsletter tool and list in Settings › Marketing (or on this block) before this form appears on the website.";
         }
 
-        MarketingConnection? connection = _connections.Find(target.Connection);
+        MarketingConnection? connection = _connections.Resolve(target);
         if (connection is null)
         {
-            return $"The marketing connection \"{target.Connection}\" is not configured on this server (UMBFY:StarterKit:Marketing:Connections).";
+            return $"The marketing connection \"{target.ConnectionKey}\" is not configured. Pick a tool and API key under Settings › Marketing.";
         }
 
         return connection.Problem is null ? null : $"The \"{connection.DisplayName}\" connection needs attention: {connection.Problem}";

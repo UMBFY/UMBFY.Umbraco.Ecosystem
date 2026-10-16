@@ -18,10 +18,21 @@ public interface IMarketingConnections
 {
     IReadOnlyList<MarketingConnection> All { get; }
 
+    IReadOnlyList<INewsletterProvider> Providers { get; }
+
     MarketingConnection? Find(string? name);
+
+    /// <summary>Builds a connection from Website Settings credentials, or falls back to a named appsettings entry.</summary>
+    MarketingConnection? Resolve(NewsletterTargetValue? target);
+
+    /// <summary>Builds a connection from inline options (provider id + API key, etc.).</summary>
+    MarketingConnection FromOptions(string name, MarketingConnectionOptions options);
 }
 
-/// <summary>Reads connections from configuration on every call, so changes apply without a restart.</summary>
+/// <summary>
+/// Connections from appsettings and from Website Settings › Marketing (inline credentials).
+/// Appsettings remain optional for hosts that prefer secrets outside content.
+/// </summary>
 public sealed class MarketingConnections : IMarketingConnections
 {
     private readonly IOptionsMonitor<StarterKitOptions> _options;
@@ -32,6 +43,8 @@ public sealed class MarketingConnections : IMarketingConnections
         _options = options;
         _providers = providers.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
     }
+
+    public IReadOnlyList<INewsletterProvider> Providers => _providers.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray();
 
     public IReadOnlyList<MarketingConnection> All =>
         _options.CurrentValue.Marketing.Connections
@@ -51,6 +64,23 @@ public sealed class MarketingConnections : IMarketingConnections
             .FirstOrDefault(c => string.Equals(c.Key, name.Trim(), StringComparison.OrdinalIgnoreCase));
         return match.Value is null ? null : Create(match.Key, match.Value);
     }
+
+    public MarketingConnection? Resolve(NewsletterTargetValue? target)
+    {
+        if (target is null)
+        {
+            return null;
+        }
+
+        if (target.HasInlineCredentials)
+        {
+            return FromOptions(target.ConnectionKey, target.ToConnectionOptions());
+        }
+
+        return Find(target.Connection);
+    }
+
+    public MarketingConnection FromOptions(string name, MarketingConnectionOptions options) => Create(name, options);
 
     private MarketingConnection Create(string name, MarketingConnectionOptions options)
     {

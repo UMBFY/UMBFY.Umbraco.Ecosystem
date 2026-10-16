@@ -53,3 +53,9 @@ data-type UI aliases and Analytics options on upgrade.
 
 Still plain dropdowns (good candidates for a later visual PE): **Breadcrumb Placement**, **Contact Form Style**,
 and long option lists that do not benefit from a sketch (e.g. currency codes — keep Choice / dropdown).
+
+## Newsletter credentials in backoffice (0.42)
+
+**Marketing › Newsletter** shows every shipped provider as toggleable cards. Selecting one reveals API key
+(and provider-specific) fields, then **Load lists**. Credentials are stored on the content value; named
+`UMBFY:StarterKit:Marketing:Connections` entries remain optional for secrets outside content.
