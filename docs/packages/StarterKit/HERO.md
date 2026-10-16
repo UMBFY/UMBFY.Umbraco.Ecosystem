@@ -10,7 +10,7 @@
 
 **Not a slider.** One Hero block = one slide (one heading + one media item). Multiple heroes on a page are separate Block Grid items.
 
-## Content fields (0.44 / schema v9)
+## Content fields (0.45 / schema v10)
 
 | Property | Type | Notes |
 | --- | --- | --- |

@@ -27,6 +27,8 @@ public static class PropertyEditorCatalog
     public const string AnalyticsProviderPicker = "Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker";
     public const string BreadcrumbStylePicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker";
     public const string BreadcrumbPlacementPicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbPlacementPicker";
+    /// <summary>Visual checkbox/chip UI for DropDown.Flexible (Button Size / Shape / Icon Position, etc.).</summary>
+    public const string DropdownChipPicker = "Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker";
     public const string BackgroundEditor = "Umbfy.StarterKit.PropertyEditorUi.BackgroundEditor";
     public const string ResponsiveEditor = "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
     public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";

@@ -167,11 +167,14 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // Button Size / Shape / Icon Position: DropDown.Flexible storage + visual chip/checkbox UI.
         IDataType buttonSize = await EnsureDropdownAsync(
                 StarterKitDataTypeCatalog.ButtonSizeKey,
                 StarterKitDataTypeCatalog.ButtonSizeName,
                 SchemaFolderCatalog.DtContentKey,
                 StarterKitDataTypeCatalog.ButtonSizeItems,
+                PropertyEditorCatalog.DropdownChipPicker,
+                reconcile: true,
                 created,
                 skipped,
                 cancellationToken)
@@ -182,6 +185,8 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.ButtonShapeName,
                 SchemaFolderCatalog.DtContentKey,
                 StarterKitDataTypeCatalog.ButtonShapeItems,
+                PropertyEditorCatalog.DropdownChipPicker,
+                reconcile: true,
                 created,
                 skipped,
                 cancellationToken)
@@ -192,6 +197,8 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.IconPositionName,
                 SchemaFolderCatalog.DtContentKey,
                 StarterKitDataTypeCatalog.IconPositionItems,
+                PropertyEditorCatalog.DropdownChipPicker,
+                reconcile: true,
                 created,
                 skipped,
                 cancellationToken)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.45.0
+
+**Heading UX polish + visual button dropdowns.** Schema `starter-kit-component-schema-v10` (additive).
+
+- **Heading Editor**: editable preview (eyebrow + title) on top; settings underneath. Heading level is a
+  dropdown; weight / eyebrow position / line use clear chips.
+- **Eyebrow field removed** from Content on Hero, Feature/Card Grid, Content+Media, CTA, Team, Process,
+  Countdown, Schedule, Case Study — use Heading’s eyebrow. Legacy textbox stays on Advanced.
+- **Button Size / Shape / Icon Position**: DropDown.Flexible with visual checkbox/chip cards
+  (`DropdownChipPicker`) instead of native dropdowns.
+
 ## 0.44.0
 
 **Hero Heading + typed Media.** Schema `starter-kit-component-schema-v9` (additive).

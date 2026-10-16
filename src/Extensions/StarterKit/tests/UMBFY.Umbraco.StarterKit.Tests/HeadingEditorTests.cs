@@ -66,7 +66,7 @@ public sealed class HeadingEditorTests
     [Fact]
     public void Schema_AdoptsHeadingEditorAndContentButtons_OnConstantTab()
     {
-        Assert.Equal("starter-kit-component-schema-v9", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v10", ComponentSchemaAliases.SchemaInstallerVersion);
 
         Type installer = typeof(StarterKitComponentSchemaInstaller);
         FieldInfo headings = installer.GetField("HeadingEditorElements", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -84,12 +84,17 @@ public sealed class HeadingEditorTests
         Assert.Contains(ComponentSchemaAliases.TextSectionContentKey, buttonKeys);
 
         (Guid Element, string[] ContentOrder) cta = Assert.Single(tabs, t => t.Element == ComponentSchemaAliases.CtaBannerContentKey);
-        Assert.Equal(["eyebrow", "heading", "description", "media", "buttons"], cta.ContentOrder);
+        Assert.Equal(["heading", "description", "media", "buttons"], cta.ContentOrder);
         Assert.True(Array.IndexOf(cta.ContentOrder, "heading") < Array.IndexOf(cta.ContentOrder, "buttons"));
+        Assert.DoesNotContain("eyebrow", cta.ContentOrder);
 
         (Guid Element, string[] ContentOrder) hero = Assert.Single(tabs, t => t.Element == ComponentSchemaAliases.HeroContentKey);
         Assert.Equal(["heading", "description", "supportingText", "mediaSource", "buttons"], hero.ContentOrder);
         Assert.DoesNotContain("eyebrow", hero.ContentOrder);
+
+        (Guid Element, string[] ContentOrder) feature = Assert.Single(tabs, t => t.Element == ComponentSchemaAliases.FeatureGridContentKey);
+        Assert.Equal(["heading", "description", "columns", "buttons"], feature.ContentOrder);
+        Assert.DoesNotContain("eyebrow", feature.ContentOrder);
     }
 
     [Fact]
