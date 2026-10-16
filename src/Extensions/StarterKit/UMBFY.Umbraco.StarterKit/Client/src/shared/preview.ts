@@ -25,6 +25,7 @@ export const PREVIEW_MESSAGE = {
   themeCss: "umbfy-theme-preview",
   visualSelect: "umbfy-visual-select",
   visualReady: "umbfy-visual-ready",
+  visualPatch: "umbfy-visual-patch",
 } as const;
 
 export type ThemePreviewMessage = {
@@ -44,7 +45,15 @@ export type VisualReadyMessage = {
   type: typeof PREVIEW_MESSAGE.visualReady;
 };
 
-export type PreviewMessage = ThemePreviewMessage | VisualSelectMessage | VisualReadyMessage;
+/** Immediate client-side text patches (no server round-trip). */
+export type VisualPatchMessage = {
+  type: typeof PREVIEW_MESSAGE.visualPatch;
+  headingText?: string;
+  eyebrowText?: string;
+  descriptionHtml?: string;
+};
+
+export type PreviewMessage = ThemePreviewMessage | VisualSelectMessage | VisualReadyMessage | VisualPatchMessage;
 
 const PANEL_RATIO_KEY = "umbfy.preview.panelRatio";
 const MIN_EDITOR_RATIO = 0.22;
@@ -96,10 +105,25 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
   if (type === PREVIEW_MESSAGE.visualReady) {
     return { type: PREVIEW_MESSAGE.visualReady };
   }
+  if (type === PREVIEW_MESSAGE.visualPatch) {
+    const headingText = (data as { headingText?: unknown }).headingText;
+    const eyebrowText = (data as { eyebrowText?: unknown }).eyebrowText;
+    const descriptionHtml = (data as { descriptionHtml?: unknown }).descriptionHtml;
+    return {
+      type: PREVIEW_MESSAGE.visualPatch,
+      headingText: typeof headingText === "string" ? headingText : undefined,
+      eyebrowText: typeof eyebrowText === "string" ? eyebrowText : undefined,
+      descriptionHtml: typeof descriptionHtml === "string" ? descriptionHtml : undefined,
+    };
+  }
   return null;
 }
 
-/** Post a typed message to the preview iframe; targetOrigin defaults to the frame's origin. */
+/**
+ * Post a typed message to the preview iframe.
+ * Prefer an explicit origin; for srcdoc canvases use the parent window origin.
+ * Never falls back to unrestricted "*" when a safer origin is known.
+ */
 export function postToPreview(
   frame: HTMLIFrameElement | null | undefined,
   message: PreviewMessage,
@@ -107,12 +131,18 @@ export function postToPreview(
 ): void {
   const win = frame?.contentWindow;
   if (!win) return;
-  let origin = targetOrigin ?? "*";
-  if (!targetOrigin && frame?.src) {
-    try {
-      origin = new URL(frame.src, window.location.origin).origin;
-    } catch {
-      origin = "*";
+  let origin = targetOrigin;
+  if (!origin) {
+    const src = frame?.getAttribute("src") || frame?.src || "";
+    if (src.startsWith("http://") || src.startsWith("https://")) {
+      try {
+        origin = new URL(src, window.location.origin).origin;
+      } catch {
+        origin = window.location.origin;
+      }
+    } else {
+      // srcdoc / blob / about:blank canvases — same browsing context origin.
+      origin = window.location.origin;
     }
   }
   win.postMessage(message, origin);

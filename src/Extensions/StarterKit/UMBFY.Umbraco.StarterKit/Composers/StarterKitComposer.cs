@@ -149,6 +149,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddScoped<IUmbfyBlockMapperRegistry, UmbfyBlockMapperRegistry>();
         builder.Services.AddScoped<IUmbfyBlockRenderer, UmbfyBlockRenderer>();
         builder.Services.AddScoped<IUmbfySiteContextFactory, UmbfySiteContextFactory>();
+        builder.Services.AddScoped<SiteBuilder.VisualEdit.IDraftBlockRenderService, SiteBuilder.VisualEdit.DraftBlockRenderService>();
         builder.Services.AddHttpClient();
         builder.Services.AddSingleton<SiteBuilder.Themes.IUmbfyThemeAssets, SiteBuilder.Themes.UmbfyThemeAssets>();
         builder.Services.AddSingleton<SiteBuilder.Themes.ThemePreviewStore>();

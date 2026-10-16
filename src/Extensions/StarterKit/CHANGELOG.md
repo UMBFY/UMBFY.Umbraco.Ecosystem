@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.50.0
+
+**SK-VE-01 — True unsaved Visual Draft Canvas.**
+
+- **VisualDraftStore**: isolated overlay draft from Block Grid content/settings; Apply → Umbraco draft;
+  Cancel/Close/Escape confirm and rollback overlay-only changes.
+- **Authenticated `POST …/draft-render/block`**: ephemeral Hero JSON → Foundation `RenderHero` HTML
+  (no save/publish); noindex document wrapper; revision-aware client refresh.
+- **Immediate canvas updates**: heading/eyebrow/description patch via `umbfy-visual-patch` while typing;
+  structural/variant changes re-render through the draft endpoint (stale responses cancelled).
+- **Hero layout variants**: visual tiles (Centered / Split Left / Split Right / Background / Minimal) —
+  no free-text variant id.
+- **Rich text**: description preserves object `{ markup }` shape through edit/Apply.
+- **postMessage**: origin-scoped (no unrestricted `*` when origin is known).
+
 ## 0.48.0
 
 **SK-VE-01 — Full-screen Visual Block Editor (MVP) + shared preview foundation.**
