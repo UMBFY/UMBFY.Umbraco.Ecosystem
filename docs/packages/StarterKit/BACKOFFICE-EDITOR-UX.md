@@ -42,12 +42,12 @@ Editors should not need to author raw JSON for new content. Legacy fields remain
 ## Visual dropdown replacements (0.41)
 
 Plain DropDown.Flexible fields that editors pick often now use **card pickers** (same storage — switching
-back to the standard dropdown never loses values). Schema `starter-kit-site-builder-v27` reconciles the
-data-type UI aliases on upgrade.
+back to the standard dropdown never loses values). Schema `starter-kit-site-builder-v28` reconciles the
+data-type UI aliases and Analytics options on upgrade.
 
 | Field | Where | Editor |
 | --- | --- | --- |
-| **Analytics** | Site Settings › Privacy & Analytics | **Analytics Provider Picker** — monogram cards, Needs consent / Cookieless badges, ID hint |
+| **Analytics** | Site Settings › Privacy & Analytics | **Analytics Provider Picker** — toggleable monogram cards (no None); empty = off |
 | **Breadcrumb Style** | Site Settings › Website | **Breadcrumb Style Picker** — Simple / Pills / Underline sketches |
 | **Page Layout** | Page › Layout (earlier) | **Page Layout Picker** — width sketches |
 

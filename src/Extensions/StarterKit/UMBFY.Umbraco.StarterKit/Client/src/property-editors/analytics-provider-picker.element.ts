@@ -3,23 +3,22 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { editorStyles } from "../shared/styles.js";
-import { analyticsProviderCatalog, describeAnalyticsProvider } from "../shared/analytics-providers.js";
+import {
+  analyticsProviderCatalog,
+  describeAnalyticsProvider,
+  isNoneAnalyticsLabel,
+} from "../shared/analytics-providers.js";
 
 /**
- * Visual Analytics provider picker. Same storage as DropDown.Flexible (string array of labels),
- * so switching back to the standard dropdown never loses data.
+ * Toggleable Analytics provider cards. Same DropDown.Flexible storage (string array of labels).
+ * Empty array = no analytics (no explicit "None" option). Click again to clear.
  */
 @customElement("umbfy-sk-analytics-provider-picker")
 export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
   @property({ attribute: false })
   public set value(raw: unknown) {
-    if (Array.isArray(raw)) {
-      this._selected = typeof raw[0] === "string" ? raw[0] : undefined;
-    } else if (typeof raw === "string" && raw.length > 0) {
-      this._selected = raw.startsWith("[") ? safeFirst(raw) : raw;
-    } else {
-      this._selected = undefined;
-    }
+    const label = readLabel(raw);
+    this._selected = label && !isNoneAnalyticsLabel(label) ? label : undefined;
   }
 
   public get value(): string[] {
@@ -42,57 +41,59 @@ export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
   @state() private _items: string[] = [];
   @state() private _selected?: string;
 
-  #select(label: string): void {
+  #toggle(label: string): void {
     if (this.readonly) return;
-    this._selected = label;
+    this._selected = this._selected === label ? undefined : label;
     this.dispatchEvent(new UmbChangeEvent());
   }
 
   override render() {
-    if (this._items.length === 0) {
+    const catalog = analyticsProviderCatalog(this._items);
+    if (catalog.length === 0) {
       return html`<p class="sk-help">No analytics providers are configured.</p>`;
     }
 
-    const catalog = analyticsProviderCatalog(this._items);
-    const activeLabel =
-      this._selected && this._items.includes(this._selected) ? this._selected : this._items[0];
-    const active = describeAnalyticsProvider(activeLabel);
+    const active =
+      this._selected && catalog.some((p) => p.label === this._selected)
+        ? describeAnalyticsProvider(this._selected)
+        : undefined;
 
     return html`
       <div class="sk-editor">
         <p class="sk-help">
-          Which analytics tool to load. Tools that set cookies only run after a visitor accepts; Plausible is
-          cookieless and loads straight away.
+          Pick a tool to load, or leave none selected. Tools that set cookies only run after a visitor accepts;
+          Plausible is cookieless and loads straight away.
         </p>
-        <div class="grid" role="radiogroup" aria-label="Analytics provider">
+        <div class="grid" role="group" aria-label="Analytics provider">
           ${catalog.map((provider) => {
-            const checked = provider.label === activeLabel;
+            const checked = provider.label === this._selected;
             return html`
               <button
                 type="button"
-                role="radio"
+                role="checkbox"
                 aria-checked=${checked ? "true" : "false"}
                 class="card ${checked ? "is-selected" : ""}"
                 ?disabled=${this.readonly}
-                @click=${() => this.#select(provider.label)}
+                @click=${() => this.#toggle(provider.label)}
               >
-                <span class="mark" style="--ap-accent:${provider.accent}" aria-hidden="true">
-                  ${monogram(provider.label)}
+                <span class="card-top">
+                  <span class="mark" style="--ap-accent:${provider.accent}" aria-hidden="true">
+                    ${monogram(provider.label)}
+                  </span>
+                  <span class="tick" aria-hidden="true">${checked ? checkSvg() : emptyCheckSvg()}</span>
                 </span>
                 <strong>${provider.title}</strong>
                 <span class="meta">${provider.help}</span>
                 ${provider.needsConsent
                   ? html`<span class="badge">Needs consent</span>`
-                  : provider.label !== "None"
-                    ? html`<span class="badge badge--ok">Cookieless</span>`
-                    : nothing}
+                  : html`<span class="badge badge--ok">Cookieless</span>`}
               </button>
             `;
           })}
         </div>
-        ${active.label !== "None" && active.idHint
+        ${active?.idHint
           ? html`<p class="sk-help tip">Analytics ID example: <code>${active.idHint}</code></p>`
-          : nothing}
+          : html`<p class="sk-help tip">No provider selected — analytics stays off.</p>`}
       </div>
     `;
   }
@@ -131,6 +132,13 @@ export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
         border-color: var(--uui-color-selected);
         box-shadow: 0 0 0 1px var(--uui-color-selected);
       }
+      .card-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.15rem;
+      }
       .mark {
         width: 2.5rem;
         height: 2.5rem;
@@ -139,11 +147,31 @@ export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
         place-items: center;
         background: color-mix(in srgb, var(--ap-accent) 14%, var(--uui-color-surface));
         color: var(--ap-accent);
-        margin-bottom: 0.15rem;
       }
       .mark svg {
         width: 1.35rem;
         height: 1.35rem;
+        fill: currentColor;
+      }
+      .tick {
+        width: 1.15rem;
+        height: 1.15rem;
+        border-radius: 4px;
+        border: 1.5px solid var(--uui-color-border);
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        background: var(--uui-color-surface);
+        color: var(--uui-color-selected);
+      }
+      .card.is-selected .tick {
+        border-color: var(--uui-color-selected);
+        background: var(--uui-color-selected);
+        color: var(--uui-color-selected-contrast, #fff);
+      }
+      .tick svg {
+        width: 0.75rem;
+        height: 0.75rem;
         fill: currentColor;
       }
       .meta {
@@ -176,12 +204,8 @@ export class UmbfySkAnalyticsProviderPickerElement extends UmbLitElement {
   ];
 }
 
-/** Simple monograms — not official trademarks; brand colours only for recognition. */
 function monogram(label: string) {
   const lower = label.toLowerCase();
-  if (lower === "none") {
-    return svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.95 14.95a1 1 0 0 1-1.4 0L12 13.41l-3.54 3.54a1 1 0 0 1-1.4-1.4L10.59 12 7.05 8.46a1 1 0 0 1 1.4-1.4L12 10.59l3.54-3.53a1 1 0 1 1 1.4 1.4L13.41 12l3.54 3.54a1 1 0 0 1 0 1.41Z"/></svg>`;
-  }
   if (lower.includes("analytics")) {
     return svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16v2H2V3h2v16Zm4-2H6V9h2v8Zm4 0h-2V5h2v12Zm4 0h-2v-6h2v6Zm4 0h-2V7h2v10Z"/></svg>`;
   }
@@ -195,6 +219,24 @@ function monogram(label: string) {
     return svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10h-10V2Zm2 0v8h8a8 8 0 0 0-8-8Z"/></svg>`;
   }
   return svg`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>`;
+}
+
+function checkSvg() {
+  return svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 11.4 2.8 8l1.1-1.1 2.3 2.3 5-5L12.3 5.3 6.2 11.4Z"/></svg>`;
+}
+
+function emptyCheckSvg() {
+  return nothing;
+}
+
+function readLabel(raw: unknown): string | undefined {
+  if (Array.isArray(raw)) {
+    return typeof raw[0] === "string" ? raw[0] : undefined;
+  }
+  if (typeof raw === "string" && raw.length > 0) {
+    return raw.startsWith("[") ? safeFirst(raw) : raw;
+  }
+  return undefined;
 }
 
 function safeFirst(json: string): string | undefined {

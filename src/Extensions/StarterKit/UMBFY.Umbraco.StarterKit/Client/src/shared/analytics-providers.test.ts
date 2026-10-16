@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { analyticsProviderCatalog, describeAnalyticsProvider } from "./analytics-providers.js";
+import {
+  analyticsProviderCatalog,
+  describeAnalyticsProvider,
+  isNoneAnalyticsLabel,
+} from "./analytics-providers.js";
 
 describe("analytics providers", () => {
-  it("describes every shipped label", () => {
+  it("describes every selectable label", () => {
     const labels = [
-      "None",
       "Google Analytics 4",
       "Google Tag Manager",
       "Plausible (cookieless)",
@@ -19,7 +22,15 @@ describe("analytics providers", () => {
     expect(describeAnalyticsProvider("Google Analytics 4").needsConsent).toBe(true);
   });
 
-  it("keeps catalog order from the data type items", () => {
-    expect(analyticsProviderCatalog(["Matomo", "None"]).map((p) => p.label)).toEqual(["Matomo", "None"]);
+  it("drops legacy None from the catalog and falls back to shipped providers", () => {
+    expect(isNoneAnalyticsLabel("None")).toBe(true);
+    expect(isNoneAnalyticsLabel("")).toBe(true);
+    expect(analyticsProviderCatalog(["None", "Matomo"]).map((p) => p.label)).toEqual(["Matomo"]);
+    expect(analyticsProviderCatalog([]).map((p) => p.label)).toEqual([
+      "Google Analytics 4",
+      "Google Tag Manager",
+      "Plausible (cookieless)",
+      "Matomo",
+    ]);
   });
 });
