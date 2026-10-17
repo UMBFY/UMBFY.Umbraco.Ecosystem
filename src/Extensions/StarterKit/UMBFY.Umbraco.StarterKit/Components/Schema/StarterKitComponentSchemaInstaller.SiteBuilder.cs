@@ -298,16 +298,20 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 continue;
             }
 
-            await EnsureMissingPropertiesAsync(
-                    settings,
-                    [
-                        Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 2, "Leave on \"inherit\" — text switches to a readable colour automatically on dark backgrounds."),
-                        Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
-                        Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing."),
-                        Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the block on the website without deleting it."),
-                    ],
-                    cancellationToken)
-                .ConfigureAwait(false);
+            // Hero: skip Text Colour — Content › Heading Editor + Background/overlay cover contrast;
+            // Design Text Colour / Heading Style / Intro Text Style were overlapping and are retired.
+            List<SchemaPropertyDefinition> shared =
+            [
+                Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
+                Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing."),
+                Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the block on the website without deleting it."),
+            ];
+            if (settingsKey != ComponentSchemaAliases.HeroSettingsKey)
+            {
+                shared.Insert(0, Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 2, "Leave on \"inherit\" — text switches to a readable colour automatically on dark backgrounds."));
+            }
+
+            await EnsureMissingPropertiesAsync(settings, [.. shared], cancellationToken).ConfigureAwait(false);
 
             await EnsurePropertyLabelsAsync(settingsKey, SettingsLabels, created, cancellationToken).ConfigureAwait(false);
 

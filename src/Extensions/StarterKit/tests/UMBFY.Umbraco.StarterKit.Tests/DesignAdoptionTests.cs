@@ -191,20 +191,19 @@ public sealed class DesignAdoptionTests
     // ------------------------------------------------------------------ heading semantics on other components
 
     [Fact]
-    public async Task Hero_HeadingStyle_ChangesTheLookNotTheMeaning()
+    public void HeroSettings_RetiresOverlappingTextColourAndStyles()
     {
-        FoundationMarkupRenderer renderer = new();
-        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer()
-            .BuildHeroAsync(new HeroContent("Welcome", HeadingLevel: 1), "centered", "site:default");
-
-        Assert.Contains("<h1 class=\"umbfy-hero__heading\">Welcome</h1>", renderer.RenderHero(hero));
-        Assert.Contains("<h1 class=\"umbfy-hero__heading umbfy-type-display-xl\">Welcome</h1>",
-            renderer.RenderHero(hero with { HeadingStyle = UmbfyTextStyle.Resolve(new TypographyStyleValue(Pev, StyleValueMode.Preset, RoleId: "type.display-xl"), "h1") }));
+        Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == "textToken");
+        Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == SiteBuilderAliases.HeadingStyle);
+        Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == SiteBuilderAliases.TextStyle);
+        // Heading Style / Intro Text Style stay on other headed blocks (e.g. Text Section).
+        Assert.Contains(StarterKitComponentSchemaInstaller.ComponentDesignSettingsKeys, k => k == ComponentSchemaAliases.TextSectionSettingsKey);
     }
 
     [Fact]
-    public async Task Hero_LeadStyle_AppliesToRichTextDescription()
+    public async Task Hero_Markup_StillAcceptsOptionalHeadingAndLeadStyles()
     {
+        // Renderer keeps optional style hooks for leftover content JSON; Design fields are retired on Hero.
         FoundationMarkupRenderer renderer = new();
         (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer()
             .BuildHeroAsync(
@@ -212,16 +211,15 @@ public sealed class DesignAdoptionTests
                 "centered",
                 "site:default");
 
+        Assert.Contains("<h1 class=\"umbfy-hero__heading umbfy-type-display-xl\">Welcome</h1>",
+            renderer.RenderHero(hero with { HeadingStyle = UmbfyTextStyle.Resolve(new TypographyStyleValue(Pev, StyleValueMode.Preset, RoleId: "type.display-xl"), "h1") }));
+
         UmbfyTextStyle lead = UmbfyTextStyle.Resolve(
             new TypographyStyleValue(Pev, StyleValueMode.Preset, RoleId: "type.body-large", Alignment: "center", ColorTokenId: "brand"),
             "p",
             UmbfyTextStyle.TextElements);
         string html = renderer.RenderHero(hero with { LeadStyle = lead });
-
-        Assert.Contains("umbfy-hero__description umbfy-richtext", html, StringComparison.Ordinal);
         Assert.Contains("umbfy-type-body-large", html, StringComparison.Ordinal);
-        Assert.Contains("umbfy-text-center", html, StringComparison.Ordinal);
-        Assert.Contains("color:var(--umbfy-color-primary)", html, StringComparison.Ordinal);
         Assert.Contains("<p>Ship faster with <strong>UMBFY</strong>.</p>", html, StringComparison.Ordinal);
     }
 

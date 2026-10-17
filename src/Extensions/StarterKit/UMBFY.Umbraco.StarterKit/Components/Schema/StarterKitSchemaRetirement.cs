@@ -356,5 +356,11 @@ public static class RetiredSchema
 
         // Never read: overlay strength lives on Style → Background (and Hero background/video variants).
         new(ComponentSchemaAliases.HeroSettingsKey, "overlay"),
+
+        // Hero Design clutter: Content › Heading Editor owns heading look; Background handles contrast.
+        // These three overlapped each other and were unused / confusing next to the Heading Editor.
+        new(ComponentSchemaAliases.HeroSettingsKey, "textToken"),
+        new(ComponentSchemaAliases.HeroSettingsKey, SiteBuilderAliases.HeadingStyle),
+        new(ComponentSchemaAliases.HeroSettingsKey, SiteBuilderAliases.TextStyle),
     ];
 }

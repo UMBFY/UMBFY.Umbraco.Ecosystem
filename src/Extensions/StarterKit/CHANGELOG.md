@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.59.0
+
+**Hero unmute corner + Design field cleanup.** Schema `starter-kit-component-schema-v17`.
+
+- **Unmute** is always in the **top-right corner** (full-bleed and floating Card); background video ignores pointer events so native controls never cover the button.
+- **Removed from Hero Settings:** Text Colour (`textToken`), Heading Style, Intro Text Style — they overlapped Content › Heading Editor and Background contrast, and were unused / confusing. Other components keep those Design fields.
+
 ## 0.58.0
 
 **Hero floating panel video + height presets.** Schema `starter-kit-component-schema-v16`.
