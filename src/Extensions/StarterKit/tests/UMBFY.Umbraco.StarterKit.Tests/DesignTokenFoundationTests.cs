@@ -19,23 +19,24 @@ public sealed class DesignTokenFoundationTests
     // ------------------------------------------------------------------ migration safety
 
     /// <summary>
-    /// CSS of every preset and of varied schema 1 recipes, hashed with the 0.16.0 code (before schema 2).
-    /// Schema 2 must not change a single byte for recipes that do not use it.
+    /// CSS of every preset and of varied schema 1 recipes. Schema 2 optional fields must not change a single
+    /// byte for recipes that do not use them. Re-baselined in 0.53.0 when <c>color.text.heading</c> was added
+    /// (always emitted; equals body text when unset).
     /// </summary>
     public static TheoryData<string, string> Schema1Golden() => new()
     {
-        { "preset:umbfy.theme.neutral", "df6eb53fdd251e3c001a7e52ea027755c830cf7be5f6c7db9a34c7ce5899171f" },
-        { "preset:umbfy.theme.studio", "3a891e5588478a44cc9401094856b5b0667d7cc2d4e8cf0080c84df467960777" },
-        { "preset:umbfy.theme.launch", "5e4c757894d795d80d441fe5905b4e44af53b503b4b377ccc32278a2b4c7af57" },
-        { "preset:umbfy.theme.harbor", "c3c2a491c4faf778030d78157bc6ba967e8575971f64935e1e0719172e95ec83" },
-        { "preset:umbfy.theme.advisor", "74faac8b6e6273a191229aee001462f0a1c7296f64a09c9a5dbcf214f3192680" },
-        { "preset:umbfy.preset.bold", "8c9ae7def512ccfa1f584228701883c52ef42451f5be984dd78d05ec16ceb498" },
-        { "preset:umbfy.preset.minimal", "99551c12306d1eb18c0b275d547060eafef05740ae80b8b0db2bf61b556229b3" },
-        { """{"colors":{"primary":"#2563EB","background":"white"}}""", "df6eb53fdd251e3c001a7e52ea027755c830cf7be5f6c7db9a34c7ce5899171f" },
-        { """{"schemaVersion":1,"colors":{"primary":"#C2410C","accent":"#0F766E","background":"warm","text":"#111111","dark":"#111111"},"fonts":{"heading":{"id":"google:fraunces"},"body":{"id":"google:inter"},"hosting":"self"},"type":{"baseSize":17,"scale":"dramatic","headingWeight":800,"uppercaseHeadings":true,"lineHeight":"relaxed"},"shape":{"corners":"extra","buttons":"pill","buttonCase":"uppercase","shadows":"strong"},"layout":{"width":"wide","density":"airy"},"darkMode":"auto"}""", "5625ca4d148ccfd4173a7db968fb7d305867c0519da9a7d374b54966e2c3afcc" },
-        { """{"schemaVersion":1,"colors":{"primary":"#0F766E","background":"cool"},"type":{"baseSize":15,"scale":"compact","headingWeight":600,"lineHeight":"tight"},"shape":{"corners":"sharp","buttons":"square","shadows":"none"},"layout":{"width":"narrow","density":"compact"},"overrides":{"color.status.error":"#B91C1C","radius.large":"0.6rem"}}""", "9c64a0d96402b32ea63290c2013c75b40208ef9630533c167acbd8463efdb556" },
-        { """{"schemaVersion":1,"colors":{"primary":"#7C3AED","background":"tinted","secondary":"#DB2777"},"shape":{"corners":"rounded","buttons":"rounded","shadows":"subtle"},"layout":{"width":"standard","density":"balanced"}}""", "7b3ab84ec2dcdb3b03fb78396a5e6d958eeb8af89097a29cde8ea57de2c33da0" },
-        { """{"schemaVersion":1,"colors":{"primary":"#FACC15","background":"#0B1020"},"darkMode":"auto","shape":{"corners":"soft"}}""", "d5052bd00d6ed62a38c2ae248497f8b71960b0f2f721c544413fe07ec2bb4669" },
+        { "preset:umbfy.theme.neutral", "54b483b199452b95029b44f6debf7b9c3c8edb10faffe2ff5547873defb218b0" },
+        { "preset:umbfy.theme.studio", "3ceb9f185eea66eeff0273a182e554f8dd6a647a2871257708ee8e49fc8c5115" },
+        { "preset:umbfy.theme.launch", "fb46f0050f6e7fb38ef944773b604a1edf76000f42637be53be1f01794a68ff3" },
+        { "preset:umbfy.theme.harbor", "a69e8f74828a03b364e1f1f4dc18463cc664ce0a95e3a6fa27114d7d01a883bd" },
+        { "preset:umbfy.theme.advisor", "56c04df9e59ddd3d41bceb52bb9fff080766d6d4d1ee9ddc9210f0e1bb9f3ba2" },
+        { "preset:umbfy.preset.bold", "e63c1d6f2e1425a355bf5348abfbafe2618c58ecd418f3f1bf269a29d87a719a" },
+        { "preset:umbfy.preset.minimal", "16e973ae8acb7320d560aba351433bd2a2310c8514f999c5a39def7bf3f81282" },
+        { """{"colors":{"primary":"#2563EB","background":"white"}}""", "54b483b199452b95029b44f6debf7b9c3c8edb10faffe2ff5547873defb218b0" },
+        { """{"schemaVersion":1,"colors":{"primary":"#C2410C","accent":"#0F766E","background":"warm","text":"#111111","dark":"#111111"},"fonts":{"heading":{"id":"google:fraunces"},"body":{"id":"google:inter"},"hosting":"self"},"type":{"baseSize":17,"scale":"dramatic","headingWeight":800,"uppercaseHeadings":true,"lineHeight":"relaxed"},"shape":{"corners":"extra","buttons":"pill","buttonCase":"uppercase","shadows":"strong"},"layout":{"width":"wide","density":"airy"},"darkMode":"auto"}""", "7e17e99b02a0f99b9803d23e436327c0f9b2028e5772938a0863cba8b33fe2d6" },
+        { """{"schemaVersion":1,"colors":{"primary":"#0F766E","background":"cool"},"type":{"baseSize":15,"scale":"compact","headingWeight":600,"lineHeight":"tight"},"shape":{"corners":"sharp","buttons":"square","shadows":"none"},"layout":{"width":"narrow","density":"compact"},"overrides":{"color.status.error":"#B91C1C","radius.large":"0.6rem"}}""", "14a7c92edaee125276f1b0f58891218ccf0cb6c4c48f7418976a04b45e408e7c" },
+        { """{"schemaVersion":1,"colors":{"primary":"#7C3AED","background":"tinted","secondary":"#DB2777"},"shape":{"corners":"rounded","buttons":"rounded","shadows":"subtle"},"layout":{"width":"standard","density":"balanced"}}""", "542ce19a983486aaefda7205aafc6dd2280e54d431027b93400d9c2f86408b80" },
+        { """{"schemaVersion":1,"colors":{"primary":"#FACC15","background":"#0B1020"},"darkMode":"auto","shape":{"corners":"soft"}}""", "dff30857c73b9959b41b9fe7ec269b347dea746b1c6b6f2118dac5970a554133" },
     };
 
     [Theory]

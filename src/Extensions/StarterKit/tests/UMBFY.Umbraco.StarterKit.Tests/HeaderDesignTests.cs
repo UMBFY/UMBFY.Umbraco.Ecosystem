@@ -164,11 +164,25 @@ public sealed class HeaderDesignTests
         Assert.Contains("gap: var(--umbfy-header-menu-gap, var(--umbfy-space-6, 1.5rem))", css, StringComparison.Ordinal);
         Assert.Contains("background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff))", css, StringComparison.Ordinal);
 
+        // Transparent + floating must clear the pill bar background (not keep a solid surface).
+        Assert.Contains(
+            ".umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__inner {\n  background: transparent;",
+            css,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            ".umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {\n  background: transparent;",
+            css,
+            StringComparison.Ordinal);
+
         // A backdrop-filter on the header would trap the fixed phone menu inside it: blur only on pseudo-elements.
+        // (Hero unmute and similar controls may blur themselves — only header rules are constrained.)
         foreach (Match m in Regex.Matches(css, "[^}]*backdrop-filter[^}]*"))
         {
             string selector = css[..m.Index][(css[..m.Index].LastIndexOf('}') + 1)..] + m.Value;
-            Assert.Contains("::before", selector, StringComparison.Ordinal);
+            if (selector.Contains("umbfy-header", StringComparison.Ordinal) || selector.Contains("umbfy-component--header", StringComparison.Ordinal))
+            {
+                Assert.Contains("::before", selector, StringComparison.Ordinal);
+            }
         }
     }
 

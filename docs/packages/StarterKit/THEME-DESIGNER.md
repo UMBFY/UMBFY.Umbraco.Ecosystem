@@ -67,7 +67,7 @@ The `design` value is a small JSON document of *choices*, not CSS. Every value i
 
 | Section | Values |
 | --- | --- |
-| `colors` | `primary` (required), `secondary`/`accent`/`text`/`dark` (`null` = derived), `background`: `white`, `warm`, `cool`, `tinted` or a hex colour |
+| `colors` | `primary` (required), `secondary`/`accent`/`text`/`heading`/`primaryHover`/`linkHover`/`dark` (`null` = derived), `background`: `white`, `warm`, `cool`, `tinted` or a hex colour |
 | `fonts` | Font ids: `system:sans`, `system:serif`, `system:humanist`, `system:geometric`, `system:transitional`, `system:old-style`, `system:mono`, about 35 `google:*` fonts, or `custom` with uploaded `.woff2` files (`/media/…`). `hosting`: `google` or `self` |
 | `type` | `baseSize` 15–20 px; `scale` `compact` (1.2), `balanced` (1.25), `dramatic` (1.333); `headingWeight` 400–800; `lineHeight` `tight`, `normal`, `relaxed` |
 | `shape` | `corners` `sharp`, `soft`, `rounded`, `extra`; `buttons` `square`, `rounded`, `pill`; `buttonCase`; `shadows` `none`, `subtle`, `strong` |

@@ -124,7 +124,7 @@ const SECTION_GROUPS: ReadonlyArray<{ title: string; sections: Section[] }> = [
 ];
 
 const SEARCH_TERMS: Partial<Record<Section, string>> = {
-  colors: "primary secondary accent background dark mode text contrast",
+  colors: "primary secondary accent background dark mode text heading hover link contrast",
   schemes: "palette background foreground muted link border",
   fonts: "heading body family google self hosted pairing",
   type: "size weight line height tracking letter paragraph uppercase",
@@ -330,6 +330,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     const colour = check.suggestion;
     this.#update((r) => {
       if (check.field === "colors.text") r.colors.text = colour;
+      if (check.field === "colors.heading") r.colors.heading = colour;
+      if (check.field === "colors.linkHover") r.colors.linkHover = colour;
       if (check.field === "colors.background") r.colors.background = colour;
       if (check.field === "colors.dark") r.colors.dark = colour;
       if (check.field === "colors.primary") r.colors.primary = colour;
@@ -599,7 +601,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       ${this.#group("Brand colours", html`
       ${this.#colour("Main colour", "Buttons, links and highlights.", c.primary, (v) => this.#setColour("primary", v ?? "#2563EB"), false)}
       ${this.#colour("Second colour", "Optional. Leave on Auto to derive it from the main colour.", c.secondary, (v) => this.#setColour("secondary", v))}
-      ${this.#colour("Accent", "Optional. Small highlights such as eyebrows and icons.", c.accent, (v) => this.#setColour("accent", v))}`)}
+      ${this.#colour("Accent", "Optional. Small highlights such as eyebrows and icons.", c.accent, (v) => this.#setColour("accent", v))}
+      ${this.#colour("Main colour hover", "Optional. Leave on Auto for a slightly darker (or lighter) shade of the main colour.", c.primaryHover, (v) => this.#setColour("primaryHover", v))}`)}
       ${this.#group("Background & text", html`
       <div class="td-field">
         <span class="td-label">Page background</span>
@@ -617,9 +620,11 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           </label>
         </div>
       </div>
+      ${this.#colour("Headings", "Optional. Leave on Auto to match body text.", c.heading, (v) => this.#setColour("heading", v))}
       ${this._advanced
         ? html`
             ${this.#colour("Text", "Leave on Auto: we pick the most readable near-black for your brand.", c.text, (v) => this.#setColour("text", v))}
+            ${this.#colour("Link hover", "Optional. Colour of links when hovered.", c.linkHover, (v) => this.#setColour("linkHover", v))}
             ${this.#colour("Dark sections & footer", "Background of dark sections and the footer.", c.dark, (v) => this.#setColour("dark", v))}`
         : nothing}`)}
       ${this.#group("Dark mode", html`

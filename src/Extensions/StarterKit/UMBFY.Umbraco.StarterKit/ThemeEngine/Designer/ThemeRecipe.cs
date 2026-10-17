@@ -145,6 +145,15 @@ public sealed class RecipeColors
     /// <summary>Body text colour (optional; a near-black tinted with the brand colour).</summary>
     public string? Text { get; init; }
 
+    /// <summary>Heading colour (optional; defaults to the body text colour).</summary>
+    public string? Heading { get; init; }
+
+    /// <summary>Hover shade of the main brand colour (optional; derived by darkening the primary).</summary>
+    public string? PrimaryHover { get; init; }
+
+    /// <summary>Hover colour of links (optional; derived from the link colour).</summary>
+    public string? LinkHover { get; init; }
+
     /// <summary>Background of dark sections and the footer (optional; a deep shade of the primary).</summary>
     public string? Dark { get; init; }
 
@@ -157,6 +166,9 @@ public sealed class RecipeColors
             ? Background
             : ColorMath.Normalize(Background) ?? "white",
         Text = ColorMath.Normalize(Text),
+        Heading = ColorMath.Normalize(Heading),
+        PrimaryHover = ColorMath.Normalize(PrimaryHover),
+        LinkHover = ColorMath.Normalize(LinkHover),
         Dark = ColorMath.Normalize(Dark),
     };
 }

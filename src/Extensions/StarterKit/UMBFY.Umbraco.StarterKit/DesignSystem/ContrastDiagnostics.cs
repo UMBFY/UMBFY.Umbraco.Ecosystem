@@ -23,10 +23,12 @@ public static class ContrastDiagnostics
         [
             (DesignTokenIds.ColorTextPrimary, DesignTokenIds.ColorSurfacePage),
             (DesignTokenIds.ColorTextPrimary, DesignTokenIds.ColorSurfacePrimary),
+            (DesignTokenIds.ColorTextHeading, DesignTokenIds.ColorSurfacePage),
             (DesignTokenIds.ColorTextMuted, DesignTokenIds.ColorSurfacePage),
             (DesignTokenIds.ColorButtonPrimaryFg, DesignTokenIds.ColorButtonPrimaryBg),
             (DesignTokenIds.ColorTextInverse, DesignTokenIds.ColorSurfaceInverse),
             (DesignTokenIds.ColorTextLink, DesignTokenIds.ColorSurfacePage),
+            (DesignTokenIds.ColorTextLinkHover, DesignTokenIds.ColorSurfacePage),
         ];
 
         List<Finding> findings = [];

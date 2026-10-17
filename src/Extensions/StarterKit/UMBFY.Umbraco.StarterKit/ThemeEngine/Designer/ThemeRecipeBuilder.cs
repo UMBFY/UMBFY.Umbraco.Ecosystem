@@ -186,6 +186,7 @@ public static class ThemeRecipeBuilder
         string Text,
         string TextSecondary,
         string TextMuted,
+        string Heading,
         string Link,
         string LinkHover,
         string Border,
@@ -202,7 +203,7 @@ public static class ThemeRecipeBuilder
             AccentForeground: ColorMath.BestOn(Accent),
             Brand: new BrandColorTokens(Primary, PrimaryHover, PrimaryActive, Secondary, SecondaryHover, Accent, AccentHover),
             Surfaces: new SurfaceColorTokens(Page, Surface, SurfaceSecondary, Surface, SurfaceMuted, Dark),
-            Text: new TextColorTokens(Text, TextSecondary, TextMuted, OnDark, Link, LinkHover),
+            Text: new TextColorTokens(Text, TextSecondary, TextMuted, OnDark, Link, LinkHover, Heading),
             Borders: new BorderColorTokens(Border, BorderStrong, BorderSubtle, Link),
             Status: StatusColorTokens.NeutralDefaults,
             Buttons: new ButtonColorTokens(
@@ -238,17 +239,20 @@ public static class ThemeRecipeBuilder
         string text = c.Text ?? ColorMath.EnsureContrast(darkPage ? "#F5F5F7" : ColorMath.Mix(NearBlack, primary, 0.08), page, 12);
         string textSecondary = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.22), page, 7);
         string textMuted = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.42), page, 4.5);
+        string heading = c.Heading ?? text;
 
         string link = ColorMath.EnsureContrast(primary, page, 4.5);
         string secondary = c.Secondary ?? ColorMath.Mix(primary, text, 0.55);
         string accent = c.Accent ?? c.Secondary ?? ColorMath.Mix(primary, "#F59E0B", 0.35);
+        string primaryHover = c.PrimaryHover ?? ColorMath.Shade(primary, 0.14);
+        string linkHover = c.LinkHover ?? ColorMath.EnsureContrast(ColorMath.Shade(link, 0.18), page, 4.5);
 
         string dark = c.Dark ?? ColorMath.EnsureContrast(ColorMath.Mix(primary, NearBlack, 0.72), "#FFFFFF", 12);
         string onDark = ColorMath.EnsureContrast("#F8FAFC", dark, 7);
 
         return new Palette(
             Primary: primary,
-            PrimaryHover: ColorMath.Shade(primary, 0.14),
+            PrimaryHover: primaryHover,
             PrimaryActive: ColorMath.Shade(primary, 0.24),
             OnPrimary: ColorMath.BestOn(primary),
             Secondary: secondary,
@@ -264,8 +268,9 @@ public static class ThemeRecipeBuilder
             Text: text,
             TextSecondary: textSecondary,
             TextMuted: textMuted,
+            Heading: heading,
             Link: link,
-            LinkHover: ColorMath.EnsureContrast(ColorMath.Shade(link, 0.18), page, 4.5),
+            LinkHover: linkHover,
             Border: ColorMath.Mix(page, text, 0.16),
             BorderStrong: ColorMath.Mix(page, text, 0.38),
             BorderSubtle: ColorMath.Mix(page, text, 0.09));
