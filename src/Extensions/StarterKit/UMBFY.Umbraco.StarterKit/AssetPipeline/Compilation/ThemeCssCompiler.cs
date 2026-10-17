@@ -205,10 +205,12 @@ public sealed class ThemeCssCompiler : IThemeCssCompiler
                  presets.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             string layout = SanitizeCssIdent(pair.Value.LayoutPreset ?? "default");
+            // padding-block (not the padding shorthand) so site-css horizontal rules and later
+            // umbfy-site.css component chrome stay intact — the shorthand was crushing Hero to space-6.
             builder.Append(".umbfy-component--").Append(layout).AppendLine(" {");
             builder.Append("  background: var(--").Append(CssVariableGenerator.ToCssName(pair.Value.BackgroundTokenId)).AppendLine(");");
             builder.Append("  color: var(--").Append(CssVariableGenerator.ToCssName(pair.Value.TextTokenId)).AppendLine(");");
-            builder.Append("  padding: var(--").Append(CssVariableGenerator.ToCssName(pair.Value.PaddingTokenId)).AppendLine(");");
+            builder.Append("  padding-block: var(--").Append(CssVariableGenerator.ToCssName(pair.Value.PaddingTokenId)).AppendLine(");");
             if (pair.Value.BorderRadius is BorderRadiusPreset radius)
             {
                 builder.Append("  border-radius: var(--").Append(CssVariableGenerator.ToCssName(MapRadius(radius))).AppendLine(");");

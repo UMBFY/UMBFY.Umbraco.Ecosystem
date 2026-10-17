@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.0
+
+**Component Playground preview styles.**
+
+- Playground iframes no longer re-emit theme component contracts after `umbfy-site.css` (that crushed Hero padding to `space-6`).
+- Theme compiler writes `padding-block` for component presets; Hero default padding token is `space-20` to match site chrome.
+- Preview documents set `data-umbfy-theme`, load tokens before site CSS, and post natural height so the playground iframe is not clipped.
+
 ## 0.55.0
 
 **SK-NEXT-02 Theme Designer 2.0 information architecture.**
