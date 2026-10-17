@@ -257,10 +257,14 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
     }
 
-    /// <summary>Settings elements of blocks with a heading (sections and columns have none of their own).</summary>
+    /// <summary>
+    /// Settings elements of blocks with a heading (sections and columns have none of their own).
+    /// Hero is excluded: Content › Heading Editor already owns heading look; Design Text Colour / Style
+    /// fields were overlapping and unused on Hero (retired in schema v17).
+    /// </summary>
     private static IEnumerable<Guid> HeadedSettingsKeys => ComponentDesignSettingsKeys.Except(
         [SiteBuilderAliases.SectionBlockSettingsKey, SiteBuilderAliases.TwoColumnsSettingsKey, SiteBuilderAliases.ThreeColumnsSettingsKey,
-         SiteBuilderAliases.SearchResultsSettingsKey]);
+         SiteBuilderAliases.SearchResultsSettingsKey, ComponentSchemaAliases.HeroSettingsKey]);
 
     /// <summary>Grids whose columns can be set per device.</summary>
     private static readonly Guid[] GridSettingsKeys = [ComponentSchemaAliases.CardGridSettingsKey, ComponentSchemaAliases.FeatureGridSettingsKey];

@@ -88,7 +88,7 @@ public static class ComponentSchemaAliases
     public const string CaseStudySettings = "umbfyCaseStudySettings";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v16";
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v17";
 
     // Element compositions (shared Block Grid fields — aliases stay stable for content JSON)
     public const string BlockHeadingComposition = "umbfyBlockHeading";

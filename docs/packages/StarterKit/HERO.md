@@ -78,12 +78,12 @@ One canonical `HeroContent` / `HeroSettings` pair; variants are settings, not du
 | Field | Notes |
 | --- | --- |
 | Height | Layout › Height: Small / Medium / Large / Fit to viewport — sizes the floating panel (panel look) or the full section band |
-| Text Colour | Token on the hero surface (section band, or floating panel when Design & Motion uses a panel look) |
-| Heading Style | HTML element + Look (type role), alignment, colour shortcuts — applied to the heading |
-| Intro Text Style | Same pattern for the description (including Rich Text / TipTap wrappers) |
 | Design & Motion | Panel look (Card / Elevated / Inverted), spacing, animation, effects |
+| Background | Style › Background (image/colour/overlay) — contrast for text on media |
 
-**Panel + media (0.57+ / 0.58+):** with Card / Elevated / Inverted and Width not Full, background colour / image / video and text colour apply on `.umbfy-hero__inner` (`umbfy-hero--panel-surface`). Outside the card is the page background. Full width keeps the full-section band. With video/image, the panel fill stays transparent/dark so media is visible; unmute is top-right of the panel.
+**Not on Hero (0.59+):** Text Colour, Heading Style, and Intro Text Style were removed from Hero Settings. Use **Content › Heading Editor** for heading look; Background/overlay handles readable contrast on photo/video. Other blocks still have those Design fields.
+
+**Panel + media (0.57+ / 0.58+):** with Card / Elevated / Inverted and Width not Full, background colour / image / video paint `.umbfy-hero__inner` (`umbfy-hero--panel-surface`). Outside the card is the page background. Full width keeps the full-section band. With video/image, the panel fill stays transparent/dark so media is visible; unmute is top-right of the panel.
 
 ## Theme / CSS
 

@@ -1707,12 +1707,13 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > :not(.umbfy-hero__video):not(.umbfy-hero__sound) {
   position: relative; z-index: 2;
 }
-/* Keep unmute off the CTAs — top-right of the floating panel. */
+/* Unmute stays top-right of the floating panel (same corner as full-bleed heroes). */
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__sound {
-  z-index: 3;
-  inset-inline-end: 0.75rem;
+  z-index: 5;
   top: 0.75rem;
+  inset-inline-end: 0.75rem;
   bottom: auto;
+  inset-inline-start: auto;
 }
 .umbfy-component--hero.umbfy-hero--panel-surface .umbfy-hero__description,
 .umbfy-component--hero.umbfy-hero--panel-surface .umbfy-hero__support,
@@ -2148,18 +2149,22 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--hero.umbfy-component--variant-background.umbfy-hero--has-video .umbfy-hero__description,
 .umbfy-component--hero.umbfy-component--variant-background.umbfy-hero--has-video .umbfy-hero__support,
 .umbfy-component--hero.umbfy-component--variant-background.umbfy-hero--has-video .umbfy-hero__eyebrow { color: inherit; }
-/* Icon-only unmute — visitor gesture required before sound (autoplay policy). */
+/* Icon-only unmute — top-right corner, clear of CTAs (autoplay stays muted until gesture). */
+.umbfy-component--hero.umbfy-hero--has-video { position: relative; }
+.umbfy-component--hero .umbfy-hero__video video {
+  pointer-events: none; /* no native controls over the custom unmute */
+}
 .umbfy-hero__sound {
-  position: absolute !important; z-index: 3;
-  inset-inline-end: var(--umbfy-space-4, 1rem); bottom: var(--umbfy-space-4, 1rem);
-  inset-inline-start: auto; top: auto;
+  position: absolute !important; z-index: 5;
+  top: var(--umbfy-space-4, 1rem); inset-inline-end: var(--umbfy-space-4, 1rem);
+  bottom: auto; inset-inline-start: auto;
   display: inline-flex; align-items: center; justify-content: center;
   width: 2.75rem; height: 2.75rem; margin: 0; padding: 0;
   border: 1px solid rgba(248, 250, 252, .4);
   border-radius: var(--umbfy-radius-medium, .5rem);
   background: rgba(15, 23, 42, .78); color: #f8fafc;
   cursor: pointer; backdrop-filter: blur(6px);
-  pointer-events: auto; justify-self: end; align-self: end;
+  pointer-events: auto; justify-self: end; align-self: start;
 }
 .umbfy-hero__sound:hover, .umbfy-hero__sound:focus-visible { background: rgba(15, 23, 42, .95); outline: 2px solid #f8fafc; outline-offset: 2px; }
 .umbfy-hero__sound::before { content: ""; width: 1.15rem; height: 1.15rem; flex: none; background: currentColor;
@@ -2171,7 +2176,9 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='11 5 6 9 2 9 2 15 6 15 11 19 11 5'/%3E%3Cpath d='M19.07 4.93a10 10 0 0 1 0 14.14'/%3E%3Cpath d='M15.54 8.46a5 5 0 0 1 0 7.07'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .umbfy-hero__media { position: relative; }
-.umbfy-hero__media > .umbfy-hero__sound { inset-inline-end: .75rem; bottom: .75rem; }
+.umbfy-hero__media > .umbfy-hero__sound {
+  top: .75rem; inset-inline-end: .75rem; bottom: auto;
+}
 
 .umbfy-hero__media--app-mock { position: relative; max-width: 18rem; margin-inline: auto; padding: 0.75rem; background: linear-gradient(160deg, #1e293b, #0f172a); border-radius: 1.75rem; box-shadow: var(--umbfy-shadow-large, 0 20px 40px rgba(15,23,42,.2)); }
 .umbfy-hero__media--app-mock img, .umbfy-hero__media--app-mock video { border-radius: 1.25rem; box-shadow: none; display: block; width: 100%; height: auto; }
