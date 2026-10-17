@@ -92,6 +92,7 @@ public static class ThemeRecipeBuilder
             Radii = radii,
             Shadows = shadows,
             Motion = Motion(r.Motion),
+            Breakpoints = Breakpoints(r.Breakpoints),
             FocusRingColor = palette.Link,
             Extensions = extensions,
             ResponsiveOverrides = ResponsiveOverrides(r.Spacing?.Gutter),
@@ -482,6 +483,33 @@ public static class ThemeRecipeBuilder
 
         return motionSettings;
     }
+
+    /// <summary>
+    /// Named breakpoint scales for Theme Designer 2.0. Null / unset keeps
+    /// <see cref="BreakpointSettings.NeutralDefaults"/> so existing recipes are unchanged.
+    /// </summary>
+    internal static BreakpointSettings Breakpoints(RecipeBreakpoints? breakpoints) => breakpoints?.Preset switch
+    {
+        "compact" => new(
+            Small: "36rem",
+            Medium: "44rem",
+            Large: "56rem",
+            ExtraLarge: "72rem",
+            Mobile: "0",
+            Tablet: "36rem",
+            Desktop: "56rem",
+            WideDesktop: "72rem"),
+        "wide" => new(
+            Small: "48rem",
+            Medium: "56rem",
+            Large: "72rem",
+            ExtraLarge: "90rem",
+            Mobile: "0",
+            Tablet: "48rem",
+            Desktop: "72rem",
+            WideDesktop: "90rem"),
+        _ => BreakpointSettings.NeutralDefaults,
+    };
 
     // ------------------------------------------------------------------ semantic tokens
 

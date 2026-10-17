@@ -4,13 +4,13 @@
 
 | Phase | ID | Goal | Depends on |
 | --- | --- | --- | --- |
-| **1 (current)** | SK-NEXT-01 | Backoffice Component Catalog / Playground | Audit docs |
-| 2 | SK-NEXT-02 | Theme Designer 2.0 IA | Phase 1 |
+| 1 | SK-NEXT-01 | Backoffice Component Catalog / Playground | Done (0.54 / PR #210) |
+| **2 (current)** | SK-NEXT-02 | Theme Designer 2.0 IA | Phase 1 |
 | 3 | SK-NEXT-03 | Maps + trusted embeds + missing variants | Phase 1 inventory |
 | 4 | SK-NEXT-04 | Install wizard + Help Center | Phase 1–2 polish |
 | 5 | SK-NEXT-05 | Reusable sections / templates | Phase 1 |
 
-Do not start phases 2–5 until Phase 1 PR is ready and documented.
+Phase 1 is complete. SK-NEXT-02 ships as 0.55.0; start phases 3–5 only after the 0.55 PR is ready.
 
 ## SK-NEXT-01 acceptance criteria
 

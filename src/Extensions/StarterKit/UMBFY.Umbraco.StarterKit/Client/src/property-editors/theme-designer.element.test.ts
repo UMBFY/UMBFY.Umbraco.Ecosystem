@@ -56,6 +56,31 @@ describe("Theme Designer settings navigation", () => {
     expect(editor.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain("No matching sections");
   });
 
+  it("exposes Theme Designer 2.0 groups for backgrounds and breakpoints", async () => {
+    const groups = [...editor.shadowRoot!.querySelectorAll(".td-nav-group h3")].map((h) => h.textContent?.trim());
+    expect(groups).toEqual(expect.arrayContaining([
+      "Global colours & palettes",
+      "Backgrounds & gradients",
+      "Responsive breakpoints",
+      "Containers & layout",
+      "Borders & shadows",
+      "Animations & transitions",
+    ]));
+    await open("Page & surfaces");
+    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Page & surfaces");
+    expect(editor.shadowRoot!.textContent).toContain("Page background");
+    await open("Breakpoints");
+    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Breakpoints");
+    const changed = vi.fn();
+    editor.addEventListener("change", changed);
+    const compact = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-preset")]
+      .find((button) => button.textContent?.includes("Compact"));
+    compact!.click();
+    await editor.updateComplete;
+    expect(editor.value.breakpoints?.preset).toBe("compact");
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
   it("keeps button appearance locked independently from reusable styles", async () => {
     editor.value = { ...toRecipe(null), locks: ["shape"] };
     await open("Button styles");

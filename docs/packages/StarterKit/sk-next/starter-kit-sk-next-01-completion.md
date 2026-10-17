@@ -37,4 +37,4 @@ https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/210
 
 ## Recommended next phase
 
-**SK-NEXT-02 — Theme Designer 2.0 IA** (regroup panels; breakpoints UI), using the audit in `starter-kit-theme-designer-review.md`.
+**SK-NEXT-02 — Theme Designer 2.0 IA** — see `starter-kit-sk-next-02-completion.md` (0.55.0).

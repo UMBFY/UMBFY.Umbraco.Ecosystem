@@ -23,6 +23,7 @@ import {
 } from "../api/theme-designer.api.js";
 import {
   applyPreset,
+  BREAKPOINT_PRESETS,
   CORNER_PREVIEW,
   extractPalette,
   FONT_PAIRINGS,
@@ -36,6 +37,7 @@ import {
   previewUrl,
   resetSection,
   sectionSummary,
+  setBreakpoints,
   setLogo,
   setMotion,
   setOptional,
@@ -68,70 +70,90 @@ const PANEL_TITLES: Record<Section, string> = {
   start: "Starting look",
   colors: "Brand colours",
   schemes: "Colour schemes",
+  backgrounds: "Page & surfaces",
   buttons: "Button styles",
   textStyles: "Text styles",
   fonts: "Fonts",
   type: "Text sizes & spacing",
-  spacing: "Spacing",
-  shape: "Corners & shadows",
-  layout: "Layout",
-  motion: "Motion",
+  spacing: "Spacing & sizing",
+  shape: "Borders & shadows",
+  layout: "Containers & layout",
+  breakpoints: "Breakpoints",
+  motion: "Animations & transitions",
   advanced: "Developer settings",
   locks: "Editor permissions",
 };
 
-/** Lock names: spacing is part of the layout lock (it refines layout). */
+/** Lock names: spacing / breakpoints refine layout; backgrounds sit with colours. */
 const LOCK_TITLES: Record<Panel, string> = {
-  colors: "Brand colours, colour schemes & reusable styles",
+  colors: "Brand colours, schemes, backgrounds & reusable styles",
   fonts: "Fonts",
   type: "Text",
-  shape: "Borders & shapes",
-  layout: "Layout & spacing",
-  motion: "Motion",
+  shape: "Borders & shadows",
+  layout: "Containers, layout, spacing & breakpoints",
+  motion: "Animations & transitions",
   advanced: "Developer settings",
 };
 
 const HINTS: Record<Section, string> = {
   start: "Presets and logo colours",
-  colors: "Brand colours, background, readability",
+  colors: "Brand colours, text, links and readability",
   schemes: "Reusable backgrounds with matching text and links",
-  buttons: "Reusable button styles for calls to action",
+  backgrounds: "Page background, dark sections and footer",
+  buttons: "Button shape and reusable call-to-action styles",
   textStyles: "Named heading and paragraph styles",
   fonts: "Heading and body fonts",
   type: "Sizes, weights and spacing of text",
   spacing: "Whitespace around and inside sections",
-  shape: "Corners, buttons and shadows",
+  shape: "Corners, borders and shadows",
   layout: "Page width, logo size and headings",
+  breakpoints: "When layouts switch between phone, tablet and desktop",
   motion: "Transitions and hover effects",
   advanced: "Own font, tokens, copy & import",
   locks: "What editors may change",
 };
 
-const RESETTABLE: Partial<Record<Section, ResettableSection>> = { type: "type", spacing: "spacing", shape: "shape", layout: "layout", motion: "motion" };
+const RESETTABLE: Partial<Record<Section, ResettableSection>> = {
+  type: "type",
+  spacing: "spacing",
+  shape: "shape",
+  layout: "layout",
+  motion: "motion",
+  breakpoints: "breakpoints",
+};
 
 /** The lock that protects a designer section. */
 const lockOf = (section: Exclude<Section, "start" | "locks">): Panel =>
-  section === "spacing" ? "layout"
-  : section === "schemes" || section === "buttons" || section === "textStyles" ? "colors"
+  section === "spacing" || section === "breakpoints" ? "layout"
+  : section === "schemes" || section === "buttons" || section === "textStyles" || section === "backgrounds" ? "colors"
   : section;
 
+/** SK-NEXT-02 Theme Designer 2.0 information architecture (10 groups + get started). */
 const SECTION_GROUPS: ReadonlyArray<{ title: string; sections: Section[] }> = [
   { title: "Get started", sections: ["start"] },
-  { title: "Brand & colour", sections: ["colors", "schemes"] },
+  { title: "Global colours & palettes", sections: ["colors", "schemes"] },
   { title: "Typography", sections: ["fonts", "type", "textStyles"] },
-  { title: "Layout & appearance", sections: ["layout", "spacing", "shape", "buttons", "motion"] },
-  { title: "Administration", sections: ["advanced", "locks"] },
+  { title: "Containers & layout", sections: ["layout"] },
+  { title: "Spacing & sizing", sections: ["spacing"] },
+  { title: "Buttons & links", sections: ["buttons"] },
+  { title: "Borders & shadows", sections: ["shape"] },
+  { title: "Backgrounds & gradients", sections: ["backgrounds"] },
+  { title: "Responsive breakpoints", sections: ["breakpoints"] },
+  { title: "Animations & transitions", sections: ["motion"] },
+  { title: "Advanced settings", sections: ["advanced", "locks"] },
 ];
 
 const SEARCH_TERMS: Partial<Record<Section, string>> = {
-  colors: "primary secondary accent background dark mode text heading hover link contrast",
+  colors: "primary secondary accent dark mode text heading hover link contrast",
   schemes: "palette background foreground muted link border",
+  backgrounds: "page background surface dark footer warm cool tinted",
   fonts: "heading body family google self hosted pairing",
   type: "size weight line height tracking letter paragraph uppercase",
   textStyles: "heading paragraph gradient display caption eyebrow",
-  spacing: "padding gap gutter mobile density whitespace rhythm",
+  spacing: "padding gap gutter mobile density whitespace rhythm sizing",
   shape: "radius rounded border cards images inputs dropdown shadow",
   layout: "container width full fluid logo alignment",
+  breakpoints: "responsive tablet desktop phone mobile wide rem media query",
   buttons: "cta filled outline ghost link size shape weight uppercase",
   motion: "animation transition speed easing hover lift",
   advanced: "token variable override custom font import export json",
@@ -461,7 +483,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   }
 
   #sections(): Section[] {
-    const sections: Section[] = ["start", "colors", "schemes", "fonts", "type", "textStyles", "spacing", "shape", "layout", "buttons", "motion"];
+    const sections: Section[] = [
+      "start", "colors", "schemes", "fonts", "type", "textStyles",
+      "layout", "spacing", "buttons", "shape", "backgrounds", "breakpoints", "motion",
+    ];
     if (this._advanced) sections.push("advanced");
     if (this._options?.canManageLocks) sections.push("locks");
     return sections;
@@ -528,6 +553,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         const body =
           section === "colors" ? this.#colorsSection()
           : section === "schemes" ? this.#schemesGroup()
+          : section === "backgrounds" ? this.#backgroundsSection()
+          : section === "breakpoints" ? this.#breakpointsSection()
           : section === "textStyles" ? this.#textStylesGroup()
           : section === "fonts" ? this.#fontsSection()
           : section === "type" ? this.#typeSection()
@@ -590,6 +617,37 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #brandColoursBody(): TemplateResult {
     const c = this._recipe.colors;
+    return html`
+      ${this.#group("Brand colours", html`
+      ${this.#colour("Main colour", "Buttons, links and highlights.", c.primary, (v) => this.#setColour("primary", v ?? "#2563EB"), false)}
+      ${this.#colour("Second colour", "Optional. Leave on Auto to derive it from the main colour.", c.secondary, (v) => this.#setColour("secondary", v))}
+      ${this.#colour("Accent", "Optional. Small highlights such as eyebrows and icons.", c.accent, (v) => this.#setColour("accent", v))}
+      ${this.#colour("Main colour hover", "Optional. Leave on Auto for a slightly darker (or lighter) shade of the main colour.", c.primaryHover, (v) => this.#setColour("primaryHover", v))}`)}
+      ${this.#group("Text & links", html`
+      ${this.#colour("Headings", "Optional. Leave on Auto to match body text.", c.heading, (v) => this.#setColour("heading", v))}
+      ${this._advanced
+        ? html`
+            ${this.#colour("Text", "Leave on Auto: we pick the most readable near-black for your brand.", c.text, (v) => this.#setColour("text", v))}
+            ${this.#colour("Link hover", "Optional. Colour of links when hovered.", c.linkHover, (v) => this.#setColour("linkHover", v))}`
+        : html`<p class="td-help">Page background and dark sections are under
+            <button type="button" class="td-link" @click=${() => (this._section = "backgrounds")}>Page &amp; surfaces</button>.
+            Link hover is under All settings.</p>`}`)}
+      ${this.#group("Dark mode", html`
+      <div class="td-field">
+        <div class="td-segment" role="group">
+          <button type="button" aria-pressed=${this._recipe.darkMode === "off"} @click=${() => this.#update((r) => ({ ...r, darkMode: "off" }))}>Always light</button>
+          <button type="button" aria-pressed=${this._recipe.darkMode === "auto"} @click=${() => this.#update((r) => ({ ...r, darkMode: "auto" }))}>Follow visitor's device</button>
+        </div>
+      </div>`)}
+    `;
+  }
+
+  #colorsSection(): TemplateResult {
+    return html`${this.#brandColoursBody()}${this.#contrastList()}`;
+  }
+
+  #backgroundsSection(): TemplateResult {
+    const c = this._recipe.colors;
     const backgrounds: Array<[string, string, string]> = [
       ["white", "White", "#FFFFFF"],
       ["warm", "Warm", "#FFFBF5"],
@@ -598,12 +656,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     ];
     const custom = c.background.startsWith("#");
     return html`
-      ${this.#group("Brand colours", html`
-      ${this.#colour("Main colour", "Buttons, links and highlights.", c.primary, (v) => this.#setColour("primary", v ?? "#2563EB"), false)}
-      ${this.#colour("Second colour", "Optional. Leave on Auto to derive it from the main colour.", c.secondary, (v) => this.#setColour("secondary", v))}
-      ${this.#colour("Accent", "Optional. Small highlights such as eyebrows and icons.", c.accent, (v) => this.#setColour("accent", v))}
-      ${this.#colour("Main colour hover", "Optional. Leave on Auto for a slightly darker (or lighter) shade of the main colour.", c.primaryHover, (v) => this.#setColour("primaryHover", v))}`)}
-      ${this.#group("Background & text", html`
+      ${this.#group("Page background", html`
       <div class="td-field">
         <span class="td-label">Page background</span>
         <div class="td-tiles">
@@ -619,26 +672,43 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             Custom
           </label>
         </div>
-      </div>
-      ${this.#colour("Headings", "Optional. Leave on Auto to match body text.", c.heading, (v) => this.#setColour("heading", v))}
-      ${this._advanced
-        ? html`
-            ${this.#colour("Text", "Leave on Auto: we pick the most readable near-black for your brand.", c.text, (v) => this.#setColour("text", v))}
-            ${this.#colour("Link hover", "Optional. Colour of links when hovered.", c.linkHover, (v) => this.#setColour("linkHover", v))}
-            ${this.#colour("Dark sections & footer", "Background of dark sections and the footer.", c.dark, (v) => this.#setColour("dark", v))}`
-        : nothing}`)}
-      ${this.#group("Dark mode", html`
-      <div class="td-field">
-        <div class="td-segment" role="group">
-          <button type="button" aria-pressed=${this._recipe.darkMode === "off"} @click=${() => this.#update((r) => ({ ...r, darkMode: "off" }))}>Always light</button>
-          <button type="button" aria-pressed=${this._recipe.darkMode === "auto"} @click=${() => this.#update((r) => ({ ...r, darkMode: "auto" }))}>Follow visitor's device</button>
-        </div>
       </div>`)}
+      ${this.#group("Dark surfaces", html`
+      ${this.#colour("Dark sections & footer", "Background of dark sections and the footer. Leave on Auto to derive from the brand.", c.dark, (v) => this.#setColour("dark", v))}
+      <p class="td-help">Reusable colour schemes (with matching text) are under
+        <button type="button" class="td-link" @click=${() => (this._section = "schemes")}>Colour schemes</button>.
+        Gradient text styles are under
+        <button type="button" class="td-link" @click=${() => (this._section = "textStyles")}>Text styles</button>.</p>`)}
     `;
   }
 
-  #colorsSection(): TemplateResult {
-    return html`${this.#brandColoursBody()}${this.#contrastList()}`;
+  #breakpointsSection(): TemplateResult {
+    const active = this._recipe.breakpoints?.preset ?? null;
+    const effective = BREAKPOINT_PRESETS.find((p) => p.id === (active ?? "standard")) ?? BREAKPOINT_PRESETS[1];
+    return html`
+      ${this.#group("Scale", html`
+      <p class="td-help">Choose when layouts switch between phone, tablet and desktop. Theme-generated spacing
+        media queries follow this scale. The shared site stylesheet still uses the standard 40 / 64 rem steps for most component layout.</p>
+      <div class="td-field">
+        <div class="td-presets td-presets--grid" role="group" aria-label="Breakpoint scale">
+          <button type="button" class="td-preset" aria-pressed=${active == null}
+            @click=${() => this.#update((r) => setBreakpoints(r, null))}>
+            <strong>Default</strong><span class="td-help">Same as Standard — inherit design-system values.</span>
+          </button>
+          ${BREAKPOINT_PRESETS.map((p) => html`<button type="button" class="td-preset" aria-pressed=${active === p.id}
+              @click=${() => this.#update((r) => setBreakpoints(r, p.id))}>
+            <strong>${p.name}</strong><span class="td-help">${p.help}</span>
+          </button>`)}
+        </div>
+      </div>`)}
+      ${this.#group("Effective widths", html`
+      <ul class="td-overrides">
+        <li><code>tablet</code> ≥ <code>${effective.tablet}</code></li>
+        <li><code>desktop</code> ≥ <code>${effective.desktop}</code></li>
+        <li><code>wide</code> ≥ <code>${effective.wide}</code></li>
+      </ul>
+      <p class="td-help">Preview widths (Desktop / Tablet / Phone in the toolbar) stay fixed so you can compare layouts quickly.</p>`)}
+    `;
   }
 
   // SK-08.12: colour schemes (background + derived text colours) components pick instead of raw colours.
@@ -716,7 +786,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         </select></label>`;
     return this.#group("Button styles", html`
       <p class="td-help">Primary, Secondary, Outline, Ghost, Text link and Destructive are always available. Add styles of your own
-        (for example a large call-to-action); editors pick them on every button.</p>
+        (for example a large call-to-action); editors pick them on every button.
+        Link hover colour is under
+        <button type="button" class="td-link" @click=${() => { this._advanced = true; this._section = "colors"; }}>Brand colours</button>
+        (All settings).</p>
       ${styles.map((style, index) => {
         const scheme = schemes.find((s) => s.id === style.scheme);
         const solid = style.base === "solid";

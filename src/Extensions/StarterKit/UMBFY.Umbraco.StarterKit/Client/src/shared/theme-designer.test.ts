@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyPreset,
+  BREAKPOINT_PRESETS,
   CORNER_PREVIEW,
   DEFAULT_RECIPE,
   extractPalette,
@@ -14,6 +15,7 @@ import {
   normalizeHex,
   previewUrl,
   resetSection,
+  setBreakpoints,
   setLogo,
   setMotion,
   setOptional,
@@ -109,6 +111,15 @@ describe("theme designer 2.0 editing (schema 2)", () => {
     expect(setMotion(toRecipe(null), "speed", null).motion).toBeNull();
   });
 
+  it("sets and clears breakpoint presets without changing other recipe fields", () => {
+    expect(BREAKPOINT_PRESETS.map((p) => p.id)).toEqual(["compact", "standard", "wide"]);
+    const withBp = setBreakpoints(toRecipe(null), "compact");
+    expect(withBp.breakpoints).toEqual({ preset: "compact" });
+    expect(hasOverrides(withBp, "breakpoints")).toBe(true);
+    expect(setBreakpoints(withBp, null).breakpoints).toBeNull();
+    expect(hasOverrides(resetSection(withBp, "breakpoints"), "breakpoints")).toBe(false);
+  });
+
   it("sets logo size, custom height and show-name, and clears an empty logo section", () => {
     expect(LOGO_SIZES.map((s) => s.id)).toEqual(["small", "medium", "large", "xlarge"]);
     let r = setLogo(toRecipe(null), { size: "large" });
@@ -173,7 +184,10 @@ describe("sectionSummary", () => {
   const recipe = toRecipe({ colors: { primary: "#c2410c", background: "warm" }, fonts: { heading: { id: "google:fraunces" }, body: { id: "google:dm-sans" } } });
 
   it("summarises each section in words", () => {
-    expect(sectionSummary(recipe, "colors")).toBe("#C2410C · Warm background");
+    expect(sectionSummary(recipe, "colors")).toBe("#C2410C");
+    expect(sectionSummary(recipe, "backgrounds")).toBe("Warm page");
+    expect(sectionSummary(recipe, "breakpoints")).toBe("Default (40 / 64 / 80 rem)");
+    expect(sectionSummary({ ...recipe, breakpoints: { preset: "wide" } }, "breakpoints")).toBe("Wide · 48rem / 72rem / 90rem");
     expect(sectionSummary(recipe, "fonts", (id) => ({ "google:fraunces": "Fraunces", "google:dm-sans": "DM Sans" })[id] ?? id)).toBe("Fraunces / DM Sans");
     expect(sectionSummary(recipe, "type")).toBe("16px · Balanced headings");
     expect(sectionSummary(recipe, "shape")).toBe("Soft corners · Rounded buttons · Subtle shadows");
