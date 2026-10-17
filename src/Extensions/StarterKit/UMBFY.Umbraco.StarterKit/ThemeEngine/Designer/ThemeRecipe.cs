@@ -13,10 +13,11 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 public sealed class ThemeRecipe
 {
     /// <summary>
-    /// 2 (SK-08.4.1) adds spacing, motion and per-element shape/type choices. Every new value is optional:
-    /// <c>null</c> means "inherit", so a version 1 recipe builds exactly the same theme.
+    /// 2 (SK-08.4.1) adds spacing, motion and per-element shape/type choices.
+    /// 3 (THEME-R03+) adds Content/Button Style registries with sequential IDs, defaults, and <c>nextId</c>.
+    /// Optional schema-2 fields still use <c>null</c> = inherit.
     /// </summary>
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
 
@@ -28,11 +29,20 @@ public sealed class ThemeRecipe
     /// <summary>SK-08.12: custom colour schemes (null: only the built-in schemes).</summary>
     public RecipePalette? Palette { get; init; }
 
-    /// <summary>SK-08.12: the theme's own button styles (null: only the built-in styles).</summary>
+    /// <summary>THEME-R04: Button Style registry (always includes <c>umbfy-button-default</c> after normalize).</summary>
     public RecipeButtons? Buttons { get; init; }
 
-    /// <summary>SK-08.14: the theme's own heading and paragraph styles (null: only the built-in type roles).</summary>
+    /// <summary>THEME-R03: Content Style registry (always includes <c>umbfy-content-default</c> after normalize).</summary>
     public RecipeTextStyles? Text { get; init; }
+
+    /// <summary>THEME-R07: Section Style registry (null until used; normalize injects default when present).</summary>
+    public RecipeSectionStyles? Sections { get; init; }
+
+    /// <summary>THEME-R06: Header appearance palette (null inherits chrome defaults).</summary>
+    public RecipeHeaderAppearance? Header { get; init; }
+
+    /// <summary>THEME-R06: Footer appearance palette (null inherits chrome defaults).</summary>
+    public RecipeFooterAppearance? Footer { get; init; }
 
     public RecipeFonts Fonts { get; init; } = new();
 
@@ -42,11 +52,20 @@ public sealed class ThemeRecipe
 
     public RecipeLayout Layout { get; init; } = new();
 
+    /// <summary>Header/footer logo size and whether the site name sits beside the image.</summary>
+    public RecipeLogo? Logo { get; init; }
+
     /// <summary>Spacing beyond the overall density (schema 2). Null values inherit.</summary>
     public RecipeSpacing? Spacing { get; init; }
 
     /// <summary>Transition speed and feel (schema 2). Null values inherit.</summary>
     public RecipeMotion? Motion { get; init; }
+
+    /// <summary>
+    /// Responsive breakpoint scale (SK-NEXT-02). Null inherits the design-system defaults
+    /// (tablet 40rem / desktop 64rem / wide 80rem). Optional so existing recipes stay unchanged.
+    /// </summary>
+    public RecipeBreakpoints? Breakpoints { get; init; }
 
     /// <summary><c>off</c> (always light) or <c>auto</c> (follow the visitor's device).</summary>
     public string DarkMode { get; init; } = "off";
@@ -95,14 +114,19 @@ public sealed class ThemeRecipe
         BasedOn = string.IsNullOrWhiteSpace(BasedOn) ? null : BasedOn.Trim(),
         Colors = (Colors ?? new RecipeColors()).Normalize(),
         Palette = Palette?.Normalize() is { IsEmpty: false } palette ? palette : null,
-        Buttons = Buttons?.Normalize() is { IsEmpty: false } buttons ? buttons : null,
-        Text = Text?.Normalize() is { IsEmpty: false } text ? text : null,
+        Buttons = (Buttons ?? new RecipeButtons()).Normalize(),
+        Text = (Text ?? new RecipeTextStyles()).Normalize(),
+        Sections = (Sections ?? new RecipeSectionStyles()).Normalize(),
+        Header = Header?.Normalize() is { IsEmpty: false } header ? header : null,
+        Footer = Footer?.Normalize() is { IsEmpty: false } footer ? footer : null,
         Fonts = (Fonts ?? new RecipeFonts()).Normalize(),
         Type = (Type ?? new RecipeType()).Normalize(),
         Shape = (Shape ?? new RecipeShape()).Normalize(),
         Layout = (Layout ?? new RecipeLayout()).Normalize(),
+        Logo = Logo?.Normalize() is { IsEmpty: false } logo ? logo : null,
         Spacing = Spacing?.Normalize() is { IsEmpty: false } spacing ? spacing : null,
         Motion = Motion?.Normalize() is { IsEmpty: false } motion ? motion : null,
+        Breakpoints = Breakpoints?.Normalize() is { IsEmpty: false } breakpoints ? breakpoints : null,
         DarkMode = DarkMode == "auto" ? "auto" : "off",
         Overrides = Overrides?
             .Where(o => (DesignTokenIds.All.Contains(o.Key, StringComparer.Ordinal) || SemanticTokens.IsSemantic(o.Key))
@@ -141,6 +165,15 @@ public sealed class RecipeColors
     /// <summary>Body text colour (optional; a near-black tinted with the brand colour).</summary>
     public string? Text { get; init; }
 
+    /// <summary>Heading colour (optional; defaults to the body text colour).</summary>
+    public string? Heading { get; init; }
+
+    /// <summary>Hover shade of the main brand colour (optional; derived by darkening the primary).</summary>
+    public string? PrimaryHover { get; init; }
+
+    /// <summary>Hover colour of links (optional; derived from the link colour).</summary>
+    public string? LinkHover { get; init; }
+
     /// <summary>Background of dark sections and the footer (optional; a deep shade of the primary).</summary>
     public string? Dark { get; init; }
 
@@ -153,6 +186,9 @@ public sealed class RecipeColors
             ? Background
             : ColorMath.Normalize(Background) ?? "white",
         Text = ColorMath.Normalize(Text),
+        Heading = ColorMath.Normalize(Heading),
+        PrimaryHover = ColorMath.Normalize(PrimaryHover),
+        LinkHover = ColorMath.Normalize(LinkHover),
         Dark = ColorMath.Normalize(Dark),
     };
 }
@@ -363,6 +399,32 @@ public sealed class RecipeLayout
 }
 
 /// <summary>
+/// Logo presentation in the header and footer. The image itself lives on Site Settings › Company;
+/// this only controls size and whether the site name appears beside it.
+/// </summary>
+public sealed class RecipeLogo
+{
+    /// <summary>Preset height: <c>small</c>, <c>medium</c>, <c>large</c> or <c>xlarge</c> (null inherits: medium).</summary>
+    public string? Size { get; init; }
+
+    /// <summary>Custom height in pixels (20–120). When set, overrides <see cref="Size"/>.</summary>
+    public int? Height { get; init; }
+
+    /// <summary>Show the site name beside the logo image (the name always shows when there is no image).</summary>
+    public bool ShowName { get; init; }
+
+    [JsonIgnore]
+    public bool IsEmpty => Size is null && Height is null && !ShowName;
+
+    public RecipeLogo Normalize() => new()
+    {
+        Height = Height is int px ? Math.Clamp(px, 20, 120) : null,
+        Size = Height is null ? ThemeRecipe.Optional(Size, "small", "medium", "large", "xlarge") : null,
+        ShowName = ShowName,
+    };
+}
+
+/// <summary>
 /// Spacing choices (schema 2). <see cref="RecipeLayout.Density"/> scales the large steps (sections);
 /// <see cref="Unit"/> scales the small ones (inside components). Null values inherit.
 /// </summary>
@@ -424,5 +486,26 @@ public sealed class RecipeMotion
         Speed = ThemeRecipe.Optional(Speed, "instant", "fast", "normal", "slow"),
         Easing = ThemeRecipe.Optional(Easing, "standard", "smooth", "snappy", "gentle"),
         HoverLift = ThemeRecipe.Optional(HoverLift, "none", "subtle", "normal", "strong"),
+    };
+}
+
+/// <summary>
+/// Named responsive breakpoint scales (SK-NEXT-02). Null / empty inherits
+/// <see cref="BreakpointSettings.NeutralDefaults"/>.
+/// </summary>
+public sealed class RecipeBreakpoints
+{
+    /// <summary>
+    /// <c>compact</c> (earlier tablet/desktop), <c>standard</c> (design-system defaults),
+    /// or <c>wide</c> (later tablet/desktop).
+    /// </summary>
+    public string? Preset { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => Preset is null;
+
+    public RecipeBreakpoints Normalize() => new()
+    {
+        Preset = ThemeRecipe.Optional(Preset, "compact", "standard", "wide"),
     };
 }

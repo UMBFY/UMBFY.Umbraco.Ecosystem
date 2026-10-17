@@ -169,7 +169,8 @@ public sealed record DesignPalette(
     IReadOnlyList<DesignButtonStyle> ButtonStyles,
     IReadOnlyList<DesignTextPreset> TextPresets,
     string HeadingFont,
-    string BodyFont)
+    string BodyFont,
+    IReadOnlyList<DesignSectionStyle>? SectionStyles = null)
 {
     public static DesignPalette From(IContent? theme, ThemeBuildResult built, ThemeRecipe recipe) =>
         From(theme?.Key, theme?.Name ?? "Default theme", TokenReferenceResolver.Resolve(built.Effective.Tokens.ToFlatTokenMap(), out _), built.Schemes ?? [], recipe);
@@ -191,8 +192,24 @@ public sealed record DesignPalette(
             ButtonStyleCatalog.For(recipe),
             TextPresetsFor(recipe, tokens),
             T("font.family.heading", "inherit"),
-            T("font.family.body", "inherit"));
+            T("font.family.body", "inherit"),
+            SectionStylesFor(recipe));
     }
+
+    private static IReadOnlyList<DesignSectionStyle> SectionStylesFor(ThemeRecipe recipe) =>
+        (recipe.Sections?.Styles ?? [SectionStyleCatalog.CreateDefault()])
+            .Select(s => new DesignSectionStyle(
+                s.Id,
+                s.Name,
+                s.Id == StyleRegistry.SectionDefaultId,
+                s.Scheme,
+                s.GradientFrom,
+                s.GradientTo,
+                s.GradientAngle,
+                s.Shadow,
+                s.Radius,
+                s.Padding))
+            .ToArray();
 
     private static IReadOnlyList<DesignTextPreset> TextPresetsFor(
         ThemeRecipe recipe,
@@ -252,6 +269,19 @@ public sealed record DesignScheme(
     IReadOnlyList<DesignContrast> Checks);
 
 public sealed record DesignContrast(string Pair, double Ratio, double Required, bool Passes, bool Blocking);
+
+/// <summary>THEME-R07: a Section Style as pickers list it.</summary>
+public sealed record DesignSectionStyle(
+    string Id,
+    string Name,
+    bool IsDefault = false,
+    string? Scheme = null,
+    string? GradientFrom = null,
+    string? GradientTo = null,
+    int? GradientAngle = null,
+    string? Shadow = null,
+    string? Radius = null,
+    string? Padding = null);
 
 /// <summary>A typography preset as editors see it, the theme role it applies and (in a palette) how that role looks.</summary>
 public sealed record DesignTextPreset(

@@ -47,12 +47,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         FeatureGridContent c = model.Content;
         StringBuilder sb = OpenSection(model, "feature-grid", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
-        sb.Append("<ul class=\"umbfy-feature-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+        // Div grid (not ul/li): these are layout cards, not a semantic list — same pattern as pricing plans.
+        sb.Append("<div class=\"umbfy-feature-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
         foreach (FeatureItem item in c.Items)
         {
             // SK-08.13: a feature with its own settings carries classes/style; others match the grid as before.
             CardAppearance? look = item.Appearance;
-            sb.Append("<li class=\"umbfy-feature-grid__item");
+            sb.Append("<div class=\"umbfy-feature-grid__item");
             if (!string.IsNullOrWhiteSpace(look?.Classes))
             {
                 sb.Append(' ').Append(E(look.Classes));
@@ -85,10 +86,10 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append(text.Open()).Append(E(item.Description)).Append(text.Close());
             }
 
-            sb.Append("</li>");
+            sb.Append("</div>");
         }
 
-        sb.Append("</ul>");
+        sb.Append("</div>");
         AppendButtons(sb, c.Buttons);
         return Close(sb);
     }
@@ -97,12 +98,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         CardGridContent c = model.Content;
         StringBuilder sb = OpenSection(model, "card-grid", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
-        sb.Append("<ul class=\"umbfy-card-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+        // Div + article (not ul/li): card grids are layout, not lists — matches pricing / HTML best practice.
+        sb.Append("<div class=\"umbfy-card-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
         foreach (CardItem item in c.Items)
         {
             // SK-08.12: a card with its own settings carries its classes and style; others render exactly as before.
             CardAppearance? look = item.Appearance;
-            sb.Append("<li class=\"umbfy-card");
+            sb.Append("<article class=\"umbfy-card");
             if (!string.IsNullOrWhiteSpace(look?.Classes))
             {
                 sb.Append(' ').Append(E(look.Classes));
@@ -156,10 +158,10 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             }
 
             AppendButtons(sb, item.Buttons);
-            sb.Append("</li>");
+            sb.Append("</article>");
         }
 
-        sb.Append("</ul>");
+        sb.Append("</div>");
         AppendButtons(sb, c.Buttons);
         return Close(sb);
     }
@@ -922,7 +924,6 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         string? eyebrow,
         string? description)
     {
-        int level = Math.Clamp(headingLevel, 1, 6);
         StringBuilder sb = new();
         string rtl = model.Rtl ? " rtl" : string.Empty;
         sb.Append("<section class=\"").Append(E(model.CssClasses)).Append(rtl).Append('"');
@@ -945,40 +946,17 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         sb.Append('>');
         sb.Append("<div class=\"umbfy-container\">");
-        bool hasIntro = !string.IsNullOrWhiteSpace(eyebrow) || !string.IsNullOrWhiteSpace(heading) || !string.IsNullOrWhiteSpace(description);
-        if (hasIntro)
-        {
-            sb.Append("<header class=\"umbfy-section-header\">");
-        }
 
-        if (!string.IsNullOrWhiteSpace(eyebrow))
-        {
-            sb.Append("<p class=\"umbfy-eyebrow\">").Append(E(eyebrow)).Append("</p>");
-        }
-
-        if (!string.IsNullOrWhiteSpace(heading))
-        {
-            // SK-08.12: Heading Style sets the element (semantics) and the look separately.
-            if (model.HeadingStyle is { } headingStyle)
-            {
-                sb.Append(headingStyle.Open("umbfy-section-heading")).Append(E(heading)).Append(headingStyle.Close());
-            }
-            else
-            {
-                sb.Append("<h").Append(level).Append(" class=\"umbfy-section-heading\">").Append(E(heading)).Append("</h").Append(level).Append('>');
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(description))
-        {
-            UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
-            sb.Append(lead.Open("umbfy-lead")).Append(E(description)).Append(lead.Close());
-        }
-
-        if (hasIntro)
-        {
-            sb.Append("</header>");
-        }
+        // Shared heading chrome (composition): eyebrow position/align, weight, line — one path for every block.
+        HeadingValue chrome = model.Heading ?? HeadingMarkup.FromParts(heading, headingLevel, eyebrow);
+        string? lead = string.IsNullOrWhiteSpace(description) ? null : E(description);
+        sb.Append(HeadingMarkup.RenderIntro(
+            chrome,
+            new HeadingMarkup.Options(
+                HeadingStyle: model.HeadingStyle,
+                LeadStyle: model.LeadStyle,
+                LeadHtml: lead,
+                LeadIsEncoded: true)));
 
         return sb;
     }

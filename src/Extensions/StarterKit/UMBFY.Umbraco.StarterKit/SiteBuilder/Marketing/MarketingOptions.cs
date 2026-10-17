@@ -1,9 +1,9 @@
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
 
 /// <summary>
-/// Marketing integrations (<c>UMBFY:StarterKit:Marketing</c>). Connections hold the API keys, so they
-/// live in configuration (appsettings, environment variables, Key Vault), never in content: editors
-/// only choose a connection and a list.
+/// Marketing integrations (<c>UMBFY:StarterKit:Marketing</c>).
+/// Editors normally enter the API key in Website Settings › Marketing. Named
+/// <see cref="Connections"/> remain optional for hosts that prefer secrets in appsettings / Key Vault.
 /// </summary>
 /// <example>
 /// <code>
@@ -15,7 +15,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
 /// </example>
 public sealed class StarterKitMarketingOptions
 {
-    /// <summary>Named connections; the name is what editors choose in Website Settings › Marketing.</summary>
+    /// <summary>Optional named connections (legacy / secrets outside content).</summary>
     public IDictionary<string, MarketingConnectionOptions> Connections { get; set; } =
         new Dictionary<string, MarketingConnectionOptions>(StringComparer.OrdinalIgnoreCase);
 

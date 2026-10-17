@@ -88,7 +88,12 @@ public static class ComponentSchemaAliases
     public const string CaseStudySettings = "umbfyCaseStudySettings";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v8";
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v16";
+
+    // Element compositions (shared Block Grid fields — aliases stay stable for content JSON)
+    public const string BlockHeadingComposition = "umbfyBlockHeading";
+    public const string BlockActionsComposition = "umbfyBlockActions";
+    public const string BlockChromeComposition = "umbfyBlockChrome";
 
     public static readonly Guid TextSectionContentKey = Guid.Parse("a1000001-0005-4000-8000-000000000001");
     public static readonly Guid TextSectionSettingsKey = Guid.Parse("a1000001-0005-4000-8000-000000000002");
@@ -159,4 +164,8 @@ public static class ComponentSchemaAliases
     public static readonly Guid CaseStudyItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000032");
     public static readonly Guid CaseStudyContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000033");
     public static readonly Guid CaseStudySettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000034");
+
+    public static readonly Guid BlockHeadingCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000040");
+    public static readonly Guid BlockActionsCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000041");
+    public static readonly Guid BlockChromeCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000042");
 }

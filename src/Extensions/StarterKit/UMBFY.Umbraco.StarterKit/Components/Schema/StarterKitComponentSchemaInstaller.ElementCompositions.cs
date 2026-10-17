@@ -1,0 +1,364 @@
+using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Exceptions;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services.OperationStatus;
+
+namespace UMBFY.Umbraco.StarterKit.Components.Schema;
+
+/// <summary>
+/// Shared Block Grid element compositions (heading, actions, section chrome) and full-width
+/// property appearance upgrades for visual editors.
+/// </summary>
+public sealed partial class StarterKitComponentSchemaInstaller
+{
+    /// <summary>Property aliases that should render label-on-top (full editor width).</summary>
+    private static readonly HashSet<string> FullWidthPropertyAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "heading",
+        "description",
+        "body",
+        "buttons",
+        "mediaSource",
+        "variant",
+        "background",
+        "alignment",
+        "spacing",
+        "gap",
+        "typography",
+        "textToken",
+        "responsive",
+        "design",
+        "appearance",
+    };
+
+    private static readonly Guid[] HeadingCompositionTargets =
+    [
+        ComponentSchemaAliases.HeroContentKey,
+        ComponentSchemaAliases.TextSectionContentKey,
+        ComponentSchemaAliases.FeatureGridContentKey,
+        ComponentSchemaAliases.CardGridContentKey,
+        ComponentSchemaAliases.ContentMediaContentKey,
+        ComponentSchemaAliases.CtaBannerContentKey,
+        ComponentSchemaAliases.FaqContentKey,
+        ComponentSchemaAliases.TestimonialsContentKey,
+        ComponentSchemaAliases.StatisticsContentKey,
+        ComponentSchemaAliases.LogoCloudContentKey,
+        ComponentSchemaAliases.PricingContentKey,
+        ComponentSchemaAliases.ImageGalleryContentKey,
+        ComponentSchemaAliases.IconListContentKey,
+        ComponentSchemaAliases.RelatedContentKey,
+        ComponentSchemaAliases.VideoEmbedContentKey,
+        ComponentSchemaAliases.TabsContentKey,
+        ComponentSchemaAliases.TeamContentKey,
+        ComponentSchemaAliases.ProcessContentKey,
+        ComponentSchemaAliases.CountdownContentKey,
+        ComponentSchemaAliases.ScheduleContentKey,
+        ComponentSchemaAliases.CaseStudyContentKey,
+    ];
+
+    private static readonly Guid[] ActionsCompositionTargets =
+    [
+        ComponentSchemaAliases.HeroContentKey,
+        ComponentSchemaAliases.TextSectionContentKey,
+        ComponentSchemaAliases.FeatureGridContentKey,
+        ComponentSchemaAliases.CardGridContentKey,
+        ComponentSchemaAliases.ContentMediaContentKey,
+        ComponentSchemaAliases.CtaBannerContentKey,
+        ComponentSchemaAliases.PricingContentKey,
+    ];
+
+    private static readonly Guid[] ChromeCompositionTargets =
+    [
+        ComponentSchemaAliases.TextSectionSettingsKey,
+        ComponentSchemaAliases.FeatureGridSettingsKey,
+        ComponentSchemaAliases.CardGridSettingsKey,
+        ComponentSchemaAliases.ContentMediaSettingsKey,
+        ComponentSchemaAliases.CtaBannerSettingsKey,
+        ComponentSchemaAliases.FaqSettingsKey,
+        ComponentSchemaAliases.TestimonialsSettingsKey,
+        ComponentSchemaAliases.StatisticsSettingsKey,
+        ComponentSchemaAliases.LogoCloudSettingsKey,
+        ComponentSchemaAliases.PricingSettingsKey,
+        ComponentSchemaAliases.ImageGallerySettingsKey,
+        ComponentSchemaAliases.IconListSettingsKey,
+        ComponentSchemaAliases.RelatedContentSettingsKey,
+        ComponentSchemaAliases.VideoEmbedSettingsKey,
+        ComponentSchemaAliases.TabsSettingsKey,
+        ComponentSchemaAliases.TeamSettingsKey,
+        ComponentSchemaAliases.ProcessSettingsKey,
+        ComponentSchemaAliases.CountdownSettingsKey,
+        ComponentSchemaAliases.ScheduleSettingsKey,
+        ComponentSchemaAliases.CaseStudySettingsKey,
+        // Hero keeps its own variant DT (HeroVariant) but shares chrome fields.
+        ComponentSchemaAliases.HeroSettingsKey,
+    ];
+
+    private async Task EnsureElementCompositionsAsync(
+        StarterKitDataTypeSet dts,
+        IDataType buttonGroup,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        IContentType heading = await EnsureElementAsync(
+                ComponentSchemaAliases.BlockHeadingCompositionKey,
+                ComponentSchemaAliases.BlockHeadingComposition,
+                "UMBFY Block Heading",
+                "Shared heading field for marketing blocks (composition).",
+                "icon-font",
+                SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    FullWidthProp(
+                        "heading",
+                        "Heading",
+                        dts.Heading,
+                        "content",
+                        "Content",
+                        0,
+                        "Title, HTML tag, optional eyebrow, weight and line."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IContentType actions = await EnsureElementAsync(
+                ComponentSchemaAliases.BlockActionsCompositionKey,
+                ComponentSchemaAliases.BlockActionsComposition,
+                "UMBFY Block Actions",
+                "Shared button group for marketing blocks (composition).",
+                "icon-link",
+                SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    FullWidthProp(
+                        "buttons",
+                        "Buttons",
+                        buttonGroup,
+                        "content",
+                        "Content",
+                        0,
+                        "Call-to-action buttons for this block."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IContentType chrome = await EnsureElementAsync(
+                ComponentSchemaAliases.BlockChromeCompositionKey,
+                ComponentSchemaAliases.BlockChromeComposition,
+                "UMBFY Block Chrome",
+                "Shared background, spacing and responsive settings (composition). Variant stays on each block.",
+                "icon-palette",
+                SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    FullWidthProp("background", "Background", dts.Background, "appearance", "Appearance", 0),
+                    FullWidthProp("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 1),
+                    FullWidthProp("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (Guid key in HeadingCompositionTargets)
+        {
+            await AttachCompositionAsync(key, heading, ["heading"], created, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (Guid key in ActionsCompositionTargets)
+        {
+            await AttachCompositionAsync(key, actions, ["buttons"], created, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (Guid key in ChromeCompositionTargets)
+        {
+            await AttachCompositionAsync(key, chrome, ["background", "spacing", "responsive"], created, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Moves locally defined shared properties onto a composition. Content JSON aliases are unchanged.
+    /// Umbraco requires local duplicates to be removed <em>and saved</em> before AddContentType,
+    /// otherwise InvalidCompositionException is thrown for the same alias.
+    /// </summary>
+    private async Task AttachCompositionAsync(
+        Guid elementKey,
+        IContentType composition,
+        IReadOnlyList<string> ownedAliases,
+        List<string> created,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IContentType? element = _contentTypes.Get(elementKey);
+        if (element is null)
+        {
+            return;
+        }
+
+        if (element.ContentTypeCompositionExists(composition.Alias))
+        {
+            return;
+        }
+
+        // Phase 1 — strip locally owned aliases, then persist (AddContentType validates against saved state).
+        bool removedLocal = false;
+        foreach (string alias in ownedAliases)
+        {
+            if (!IsLocallyDefinedProperty(element, alias))
+            {
+                continue;
+            }
+
+            element.RemovePropertyType(alias);
+            removedLocal = true;
+        }
+
+        if (removedLocal)
+        {
+            Attempt<ContentTypeOperationStatus> strip =
+                await _contentTypes.UpdateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            if (!strip.Success)
+            {
+                _logger.LogWarning(
+                    "Could not remove local properties before attaching {Composition} to {Element}: {Status}",
+                    composition.Alias,
+                    element.Alias,
+                    strip.Result);
+                return;
+            }
+
+            element = _contentTypes.Get(elementKey);
+            if (element is null || element.ContentTypeCompositionExists(composition.Alias))
+            {
+                return;
+            }
+        }
+
+        // Another composition (or a failed strip) still owns an alias — do not attach.
+        foreach (string alias in ownedAliases)
+        {
+            if (element.PropertyTypeExists(alias))
+            {
+                created.Add(element.Alias + ":" + composition.Alias + ":skipped-alias-" + alias);
+                return;
+            }
+        }
+
+        // Phase 2 — attach composition and persist.
+        try
+        {
+            if (!element.AddContentType(composition))
+            {
+                return;
+            }
+        }
+        catch (InvalidCompositionException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Skipping composition {Composition} on {Element} due to property alias conflict.",
+                composition.Alias,
+                element.Alias);
+            created.Add(element.Alias + ":" + composition.Alias + ":conflict");
+            return;
+        }
+
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(element.Alias + ":" + composition.Alias + ":composition");
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Could not attach composition {Composition} to {Element}: {Status}",
+                composition.Alias,
+                element.Alias,
+                update.Result);
+        }
+    }
+
+    /// <summary>True when the alias exists on this element type itself (not only via a composition).</summary>
+    private static bool IsLocallyDefinedProperty(IContentType element, string alias)
+    {
+        if (!element.PropertyTypeExists(alias))
+        {
+            return false;
+        }
+
+        // CompositionPropertyTypes = inherited only; local declarations are the remainder.
+        return element.CompositionPropertyTypes.All(p =>
+            !string.Equals(p.Alias, alias, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Ensures visual / appearance property editors use label-on-top (full width) on existing elements.
+    /// </summary>
+    private async Task EnsureVisualEditorsFullWidthAsync(List<string> created, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        HashSet<Guid> keys = HeadingCompositionTargets
+            .Concat(ActionsCompositionTargets)
+            .Concat(ChromeCompositionTargets)
+            .Concat(
+            [
+                ComponentSchemaAliases.ButtonElementKey,
+                ComponentSchemaAliases.BlockHeadingCompositionKey,
+                ComponentSchemaAliases.BlockActionsCompositionKey,
+                ComponentSchemaAliases.BlockChromeCompositionKey,
+            ])
+            .ToHashSet();
+
+        foreach (Guid key in keys)
+        {
+            IContentType? type = _contentTypes.Get(key);
+            if (type is null)
+            {
+                continue;
+            }
+
+            bool dirty = false;
+            foreach (PropertyGroup group in type.PropertyGroups)
+            {
+                bool visualGroup = string.Equals(group.Alias, "appearance", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(group.Alias, "responsive", StringComparison.OrdinalIgnoreCase);
+
+                foreach (IPropertyType property in group.PropertyTypes ?? Enumerable.Empty<IPropertyType>())
+                {
+                    if (property.LabelOnTop)
+                    {
+                        continue;
+                    }
+
+                    if (!visualGroup && !FullWidthPropertyAliases.Contains(property.Alias))
+                    {
+                        continue;
+                    }
+
+                    property.LabelOnTop = true;
+                    dirty = true;
+                }
+            }
+
+            if (!dirty)
+            {
+                continue;
+            }
+
+            Attempt<ContentTypeOperationStatus> update =
+                await _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            if (update.Success)
+            {
+                created.Add(type.Alias + ":full-width");
+            }
+            else
+            {
+                _logger.LogWarning("Could not set full-width editors on {Alias}: {Status}", type.Alias, update.Result);
+            }
+        }
+    }
+}

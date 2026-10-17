@@ -55,7 +55,8 @@ public sealed record BrandIdentity(
     string TextFallback,
     string? AltText,
     string? HomeUrl,
-    string LogoSize = "medium")
+    string LogoSize = "medium",
+    bool ShowNameWithLogo = false)
 {
     public static BrandIdentity CreateDemo() =>
         new(null, null, "UMBFY", "UMBFY", "/", "medium");

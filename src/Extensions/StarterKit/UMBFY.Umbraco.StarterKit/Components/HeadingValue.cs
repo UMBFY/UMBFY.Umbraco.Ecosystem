@@ -5,73 +5,213 @@ using Umbraco.Cms.Core.Models.PublishedContent;
 
 namespace UMBFY.Umbraco.StarterKit.Components;
 
-/// <summary>Stored value of the Heading editor (SK-08.14): title text plus the HTML element.</summary>
-public sealed record HeadingValue(string Text, string Element = "h2")
+/// <summary>
+/// Stored value of the Heading editor: title, HTML tag, optional eyebrow, typography weight,
+/// decorative line placement and width.
+/// </summary>
+public sealed record HeadingValue(
+    string Text,
+    string Element = "h2",
+    string? Eyebrow = null,
+    string EyebrowPosition = "top",
+    string EyebrowAlign = "start",
+    string Weight = "m",
+    string Line = "none",
+    string LineWidth = "m")
 {
     public static readonly IReadOnlyList<string> Elements = ["h1", "h2", "h3", "h4", "h5", "h6", "p"];
+    public static readonly IReadOnlyList<string> Positions = ["top", "bottom", "none"];
+    public static readonly IReadOnlyList<string> Aligns = ["start", "center", "end"];
+    public static readonly IReadOnlyList<string> Weights = ["s", "m", "l", "d"];
+    public static readonly IReadOnlyList<string> Lines = ["none", "top", "bottom", "eyebrow-top", "eyebrow-bottom"];
+    public static readonly IReadOnlyList<string> LineWidths = ["s", "m", "l"];
+
+    /// <summary>
+    /// UFM fragment for Block Grid / Block List labels (avoids [object Object] on Plain.Json).
+    /// Heximal expressions (Umbraco UFM) do not support optional chaining (<c>?.</c>) or <c>typeof</c>;
+    /// those parse failures render as an empty label.
+    /// </summary>
+    public const string LabelExpression = "${heading.text || 'Untitled'}";
 
     public int Level =>
         Element.Length == 2 && Element[0] == 'h' && char.IsAsciiDigit(Element[1])
             ? Element[1] - '0'
             : 0;
 
+    public bool HasEyebrow => !string.IsNullOrWhiteSpace(Eyebrow);
+
+    /// <summary>Eyebrow is shown when text exists and position is not <c>none</c>.</summary>
+    public bool ShowsEyebrow => HasEyebrow && !string.Equals(EyebrowPosition, "none", StringComparison.Ordinal);
+
     /// <summary>
-    /// Reads a heading property: JSON from the Heading editor, or a legacy plain string (with optional
-    /// legacy <paramref name="levelAlias"/> dropdown).
+    /// Line placement after resolving eyebrow-disabled cases (eyebrow lines become <c>none</c>).
     /// </summary>
-    public static HeadingValue Read(IPublishedElement content, string alias, string? levelAlias = null, string defaultElement = "h2")
+    public string EffectiveLine
     {
-        if (PublishedValues.Json<HeadingValueDto>(content, alias) is { } dto)
+        get
         {
-            return Normalize(dto.Text, dto.Element, defaultElement);
+            if (!ShowsEyebrow && Line is "eyebrow-top" or "eyebrow-bottom")
+            {
+                return "none";
+            }
+
+            return Lines.Contains(Line) ? Line : "none";
         }
-
-        string? raw = PublishedValues.JsonText(content, alias) ?? PublishedValues.Text(content, alias);
-        if (raw is { Length: > 0 } && raw.TrimStart().StartsWith('{'))
-        {
-            try
-            {
-                HeadingValueDto? parsed = JsonSerializer.Deserialize<HeadingValueDto>(raw, PropertyEditorJson.Options);
-                if (parsed is not null)
-                {
-                    return Normalize(parsed.Text, parsed.Element, defaultElement);
-                }
-            }
-            catch (JsonException)
-            {
-                // Fall through to plain text.
-            }
-        }
-
-        string text = (raw ?? string.Empty).Trim();
-        string element = defaultElement;
-        if (levelAlias is not null && PublishedValues.Text(content, levelAlias) is { Length: > 0 } level)
-        {
-            string tag = level.Trim().ToLowerInvariant();
-            if (tag.Length == 1 && char.IsAsciiDigit(tag[0]))
-            {
-                tag = "h" + tag;
-            }
-
-            if (Elements.Contains(tag))
-            {
-                element = tag;
-            }
-        }
-
-        return new HeadingValue(text, element);
     }
 
-    private static HeadingValue Normalize(string? text, string? element, string defaultElement)
+    public string WeightClass => Weight switch
     {
-        string tag = (element ?? defaultElement).Trim().ToLowerInvariant();
+        "s" => "umbfy-heading--weight-s",
+        "l" => "umbfy-heading--weight-l",
+        "d" => "umbfy-heading--weight-d",
+        _ => "umbfy-heading--weight-m",
+    };
+
+    public string LineClass => EffectiveLine switch
+    {
+        "top" => "umbfy-heading--line-top",
+        "bottom" => "umbfy-heading--line-bottom",
+        "eyebrow-top" => "umbfy-heading--line-eyebrow-top",
+        "eyebrow-bottom" => "umbfy-heading--line-eyebrow-bottom",
+        _ => string.Empty,
+    };
+
+    public string LineWidthClass =>
+        EffectiveLine is "none" or ""
+            ? string.Empty
+            : LineWidth switch
+            {
+                "s" => "umbfy-heading--line-width-s",
+                "l" => "umbfy-heading--line-width-l",
+                _ => "umbfy-heading--line-width-m",
+            };
+
+    public string EyebrowAlignClass => EyebrowAlign switch
+    {
+        "center" => "umbfy-heading__eyebrow--center",
+        "end" => "umbfy-heading__eyebrow--end",
+        _ => "umbfy-heading__eyebrow--start",
+    };
+
+    public string AlignClass => EyebrowAlign switch
+    {
+        "center" => "umbfy-heading--align-center",
+        "end" => "umbfy-heading--align-end",
+        _ => "umbfy-heading--align-start",
+    };
+
+    /// <summary>
+    /// Reads a heading property: JSON from the Heading editor, or a legacy plain string (with optional
+    /// legacy <paramref name="levelAlias"/> dropdown). When <paramref name="legacyEyebrowAlias"/> is set,
+    /// a separate eyebrow TextBox fills in if the JSON has none.
+    /// </summary>
+    public static HeadingValue Read(
+        IPublishedElement content,
+        string alias,
+        string? levelAlias = null,
+        string defaultElement = "h2",
+        string? legacyEyebrowAlias = null)
+    {
+        HeadingValue value;
+        if (PublishedValues.Json<HeadingValueDto>(content, alias) is { } dto)
+        {
+            value = Normalize(dto, defaultElement);
+        }
+        else
+        {
+            string? raw = PublishedValues.JsonText(content, alias) ?? PublishedValues.Text(content, alias);
+            if (raw is { Length: > 0 } && raw.TrimStart().StartsWith('{'))
+            {
+                try
+                {
+                    HeadingValueDto? parsed = JsonSerializer.Deserialize<HeadingValueDto>(raw, PropertyEditorJson.Options);
+                    if (parsed is not null)
+                    {
+                        value = Normalize(parsed, defaultElement);
+                        return WithLegacyEyebrow(value, content, legacyEyebrowAlias);
+                    }
+                }
+                catch (JsonException)
+                {
+                    // Fall through to plain text.
+                }
+            }
+
+            string text = (raw ?? string.Empty).Trim();
+            string element = defaultElement;
+            if (levelAlias is not null && PublishedValues.Text(content, levelAlias) is { Length: > 0 } level)
+            {
+                string tag = level.Trim().ToLowerInvariant();
+                if (tag.Length == 1 && char.IsAsciiDigit(tag[0]))
+                {
+                    tag = "h" + tag;
+                }
+
+                if (Elements.Contains(tag))
+                {
+                    element = tag;
+                }
+            }
+
+            value = new HeadingValue(text, element);
+        }
+
+        return WithLegacyEyebrow(value, content, legacyEyebrowAlias);
+    }
+
+    private static HeadingValue WithLegacyEyebrow(HeadingValue value, IPublishedElement content, string? legacyEyebrowAlias)
+    {
+        if (value.HasEyebrow || string.IsNullOrWhiteSpace(legacyEyebrowAlias))
+        {
+            return value;
+        }
+
+        string? legacy = PublishedValues.Text(content, legacyEyebrowAlias);
+        return string.IsNullOrWhiteSpace(legacy)
+            ? value
+            : value with { Eyebrow = legacy.Trim() };
+    }
+
+    private static HeadingValue Normalize(HeadingValueDto dto, string defaultElement)
+    {
+        string tag = (dto.Element ?? defaultElement).Trim().ToLowerInvariant();
         if (!Elements.Contains(tag))
         {
             tag = defaultElement;
         }
 
-        return new HeadingValue((text ?? string.Empty).Trim(), tag);
+        string position = Pick(dto.EyebrowPosition, Positions, "top");
+        string align = Pick(dto.EyebrowAlign, Aligns, "start");
+        string weight = Pick(dto.Weight, Weights, "m");
+        string line = Pick(dto.Line, Lines, "none");
+        string lineWidth = Pick(dto.LineWidth, LineWidths, "m");
+        string? eyebrow = string.IsNullOrWhiteSpace(dto.Eyebrow) ? null : dto.Eyebrow.Trim();
+
+        return new HeadingValue(
+            (dto.Text ?? string.Empty).Trim(),
+            tag,
+            eyebrow,
+            position,
+            align,
+            weight,
+            line,
+            lineWidth);
     }
 
-    private sealed record HeadingValueDto(string? Text = null, string? Element = null, string? SchemaVersion = null);
+    private static string Pick(string? raw, IReadOnlyList<string> allowed, string fallback)
+    {
+        string v = (raw ?? string.Empty).Trim().ToLowerInvariant();
+        return allowed.Contains(v) ? v : fallback;
+    }
+
+    private sealed record HeadingValueDto(
+        string? Text = null,
+        string? Element = null,
+        string? Eyebrow = null,
+        string? EyebrowPosition = null,
+        string? EyebrowAlign = null,
+        string? Weight = null,
+        string? Line = null,
+        string? LineWidth = null,
+        string? SchemaVersion = null);
 }

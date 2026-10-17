@@ -167,7 +167,7 @@ or a SaaS catalogue). The importer only depends on the interface.
 | **`/sitemap.xml`** | Per site (resolved from the request host), all published pages except *Hide From Search Engines*, with `lastmod`. |
 | **`/robots.txt`** | Per UMBFY site, points at the sitemap and disallows `/umbraco/`. A physical `wwwroot/robots.txt` still wins. |
 | **Responsive images** | Raster media gets `srcset`/`sizes` via Umbraco's ImageSharp (`?width=`); SVG and external images are left alone. |
-| **Favicon** | Generated from the site's initials and the theme colour; add your own `<link rel="icon">` to override. |
+| **Favicon** | Site Settings › Company › Favicon (ICO, PNG or SVG). When empty, a generated icon uses the site initials and theme colour. |
 | **Universal "Width & Alignment"** | Every component's Settings now has it (centre a FAQ, narrow a logo row…). |
 
 ### Contact form security
@@ -220,7 +220,7 @@ Editors set it up on **Website Settings › Privacy & Analytics** (each website 
 
 | Property | Notes |
 | --- | --- |
-| **Analytics** | Visual **Analytics Provider Picker**: None, Google Analytics 4, Google Tag Manager, Plausible (cookieless) or Matomo. |
+| **Analytics** | Visual **Analytics Provider Picker**: Google Analytics 4, Google Tag Manager, Plausible (cookieless) or Matomo. Leave none selected to keep analytics off. |
 | **Analytics ID** | `G-…`, `GTM-…`, the Plausible domain(s), or the Matomo site ID. Validated on the server: an invalid value switches analytics **off** and preview shows why. |
 | **Analytics Server** | Matomo URL, or a self-hosted Plausible. `https://` only (`http://` only for localhost). |
 | **Always Show Cookie Banner** | The banner appears automatically for GA4, GTM and Matomo. Switch this on for cookies you add yourself. |

@@ -1,4 +1,8 @@
-# Theme Designer (0.15.0, 2.0 in 0.18.0)
+# Theme Designer (0.15.0, 2.0 in 0.18.0, IA 2.0 in 0.55.0)
+
+> **Theme Engine Refinement:** target IA and gap inventory —
+> [theme-engine/theme-designer-architecture.md](./theme-engine/theme-designer-architecture.md),
+> [theme-engine/theme-engine-audit.md](./theme-engine/theme-engine-audit.md).
 
 > **0.23.0:** themes live in each site's **Designs** folder (Global Configuration › site › Designs), and the
 > site's Theme is chosen on its **Design** tab. The pre-0.15 selector is labelled **Fallback Style**.
@@ -11,6 +15,7 @@ their own pages update as they go. Pages can use another Theme, for example for 
 - Editors: [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) § 6, "Change the look".
 - Schema 2 (0.17.0) adds spacing, motion and per-element shapes: [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md), [THEME-MIGRATION.md](./THEME-MIGRATION.md).
 - Underlying engine (tokens, compiler, hashed CSS files): [THEME-ENGINE.md](./THEME-ENGINE.md), [CSS-ASSET-PIPELINE.md](./CSS-ASSET-PIPELINE.md).
+- **SK-NEXT-02 (0.55.0):** left-nav regroup into ten groups, dedicated Backgrounds and Breakpoints panels.
 
 ---
 
@@ -67,12 +72,14 @@ The `design` value is a small JSON document of *choices*, not CSS. Every value i
 
 | Section | Values |
 | --- | --- |
-| `colors` | `primary` (required), `secondary`/`accent`/`text`/`dark` (`null` = derived), `background`: `white`, `warm`, `cool`, `tinted` or a hex colour |
+| `colors` | `primary` (required), `secondary`/`accent`/`text`/`heading`/`primaryHover`/`linkHover`/`dark` (`null` = derived), `background`: `white`, `warm`, `cool`, `tinted` or a hex colour |
 | `fonts` | Font ids: `system:sans`, `system:serif`, `system:humanist`, `system:geometric`, `system:transitional`, `system:old-style`, `system:mono`, about 35 `google:*` fonts, or `custom` with uploaded `.woff2` files (`/media/…`). `hosting`: `google` or `self` |
 | `type` | `baseSize` 15–20 px; `scale` `compact` (1.2), `balanced` (1.25), `dramatic` (1.333); `headingWeight` 400–800; `lineHeight` `tight`, `normal`, `relaxed` |
 | `shape` | `corners` `sharp`, `soft`, `rounded`, `extra`; `buttons` `square`, `rounded`, `pill`; `buttonCase`; `shadows` `none`, `subtle`, `strong` |
 | `layout` | `width` `narrow`, `standard`, `wide`, `fluid`; `density` `compact`, `balanced`, `airy`; schema 2: `sectionWidth`, `headingAlign` |
+| `logo` | Optional. `size` `small`/`medium`/`large`/`xlarge`, or `height` (20–120 px); `showName` shows Site Name beside the logo image. Emits `--umbfy-logo-height`. Site name always shows when Company › Logo is empty. |
 | `spacing`, `motion`, more `type`/`shape` fields | Schema 2 (0.17–0.18), optional. See [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md) |
+| `breakpoints` | Optional (0.55). `preset`: `compact`, `standard` or `wide`. Null inherits design-system defaults (tablet 40rem / desktop 64rem / wide 80rem). |
 | `darkMode` | `off` or `auto` (follows `prefers-color-scheme`) |
 | `overrides` | Token id → value. Wins over everything above. Only known token ids with valid values are kept. |
 | `locks` | Panels only administrators may change: `colors`, `fonts`, `type`, `shape`, `layout`, `advanced` |
@@ -119,48 +126,56 @@ Publishing a Theme with a blocking failure is cancelled with a message naming th
 
 The **Design** property of a Theme node shows the designer full width:
 
-| Left: choices | Right: live preview |
+| Left: choices | Centre: selected panel | Right: live preview |
+| --- | --- | --- |
+| Searchable left-nav groups (below) | One section at a time with a live summary | The site's own pages (home and up to six top-level pages per site) |
+| Essentials / All settings | Readability tips and **Fix** | Desktop, tablet and phone widths; **Compare with saved**; **Open ↗** |
+
+### Left-nav layout (0.52+, IA 2.0 in 0.55.0)
+
+The left column is a **grouped navigation** (not an accordion). Each group lists its panels; the
+selected panel opens in the centre column. Collapsed rows are not used — each nav item shows a
+one-line **summary** of the current values (for example "Soft corners · Rounded buttons · Subtle
+shadows"). 🔒 marks locked sections. A search field filters panels by title and familiar terms.
+
+**THEME-R02 groups** (target 10-section IA; Header/Footer palettes deferred to R06):
+
+| Group | Panels |
 | --- | --- |
-| **Start**: presets (Clean, Studio, Launch, Harbor, Advisor, Bold, Minimal), colours from the site logo | The site's own pages (home and up to six top-level pages per site, grouped by site) |
-| **Colours** with readability checks and **Fix** | Desktop, tablet and phone widths |
-| **Fonts**: pairings, all fonts, Google or self-hosted | **Compare with saved** |
-| **Text**, **Spacing**, **Borders & shapes**, **Layout**, **Motion**: visual tiles (2.0, below) | **Open ↗** in a new tab |
-| **Advanced** (Advanced mode): uploaded font, token overrides, copy and import a theme | |
-| **Locks** (administrators only) | |
+| 01. General | General (presets + logo colours) |
+| 02. Colors | Main colour palette, Colour schemes, Page & surfaces |
+| 03. Typography | Font families, Body & headings |
+| 04. Content Styles | Content Styles (named text surfaces; sequential IDs in R03) |
+| 05. Button Styles | Button Styles (shape + reusable styles; sequential IDs in R04) |
+| 08. Section Styles | Borders & shadows, Motion & transitions (Section Style registry in R07) |
+| 09. Layout & Responsive | Containers & widths, Section spacing, Breakpoints |
+| 10. Advanced | CSS & developer (All settings), Editor permissions (administrators) |
 
-### Accordion layout (0.21.0)
+Header, Menu and Footer **layout** designers stay separate; Theme Designer Header/Footer **appearance** palettes arrive in R06.
 
-The left column is an accordion with one row per section (Start, Colours, Fonts, Text, Spacing,
-Borders & shapes, Layout, Motion, Advanced, Locks).
-
-- **One section open at a time** keeps the column short. The open section's header stays visible while
-  its fields scroll, and opening a section brings it into view.
-- **Collapsed rows summarise their values**, for example "Soft corners · Rounded buttons · Subtle
-  shadows" or "Lively". Colours shows the brand swatches. A **Changed** badge marks sections with
-  choices off their defaults, and 🔒 marks locked sections.
-- **Fields are grouped** into titled cards inside each section, e.g. Borders & shapes → Corners,
-  Buttons, Shadows, and (Advanced) Lines & menus.
-- Choices without a picture (speed, feel, hover…) are compact pills; Default says what it means inline.
-- The Header, Menu and Footer designers use the same accordion style, with a summary of each group's
-  chosen values on its collapsed row.
-
-### Theme Designer 2.0 (0.18.0, SK-08.4.2)
+### Theme Designer 2.0 panels (0.18.0 tokens + 0.55.0 IA)
 
 The designer exposes the [semantic tokens](./GLOBAL-STYLE-TOKENS.md). Every recipe choice has a panel:
 
 | Panel | Simple mode | Advanced mode adds | Lock |
 | --- | --- | --- | --- |
-| **Colours** | Brand colours, page background, dark mode; readability collapsed (opens on failures) | Text / dark-section colours; **Brand · Schemes · Buttons · Text styles** sub-tabs for libraries | `colors` |
+| **Brand colours** | Brand colours, headings, dark mode; readability collapsed (opens on failures) | Body text, link hover | `colors` |
+| **Colour schemes** | Built-in + custom schemes | | `colors` |
+| **Page & surfaces** | Page background, dark sections & footer | | `colors` |
 | **Fonts** | Pairings, heading and body fonts | Google Fonts vs self-host | `fonts` |
-| **Text** | Text size, heading sizes, heading weight, capitals; body line spacing | Heading line / letter spacing; body weight, letter spacing, paragraph rhythm | `type` |
-| **Spacing** | Overall whitespace, section padding, on phones, card padding, grid gap, page gutters | Stacked blocks, small spacing | `layout` |
-| **Borders & shapes** | Corners, buttons, button text, shadows | Per-element corners (cards / images / fields), card shadow, border width, menus, menu / header shadow | `shape` |
-| **Layout** | Content width (incl. full width), **section width**, **section headings** alignment | | `layout` |
-| **Motion** | Intensity (None / Calm / Balanced / Lively), a "Try it" card | Transition speed, feel, hover lift | `motion` |
+| **Text sizes & spacing** | Text size, heading sizes, heading weight, capitals; body line spacing | Heading line / letter spacing; body weight, letter spacing, paragraph rhythm | `type` |
+| **Text styles** | Named heading / paragraph styles (incl. gradients) | | `colors` |
+| **Spacing & sizing** | Overall whitespace, section padding, on phones, card padding, grid gap, page gutters | Stacked blocks, small spacing | `layout` |
+| **Borders & shadows** | Corners, shadows | Per-element corners, card shadow, border width, menus, menu / header shadow | `shape` |
+| **Containers & layout** | Content width, section width, logo, section headings | Custom logo height | `layout` |
+| **Breakpoints** | Compact / Standard / Wide presets (or Default inherit) | | `layout` |
+| **Button styles** | Default button shape / case + reusable styles | | `shape` + `colors` |
+| **Animations & transitions** | Intensity (None / Calm / Balanced / Lively), a "Try it" card | Transition speed, feel, hover lift | `motion` |
 
-- **Inheritance in the UI.** Schema 2 choices are optional: the first tile, **Default**, clears the value so the theme inherits, and names what it inherits (for example "Same as corners"). **Reset to defaults** clears every optional choice of a section; the original 0.15 choices stay.
+- **Inheritance in the UI.** Schema 2 choices are optional: the first tile, **Default**, clears the value so the theme inherits, and names what it inherits (for example "Same as corners"). **Reset adjustments to defaults** clears every optional choice of a section; the original 0.15 choices stay.
 - **Motion intensity** is a shortcut that sets speed, feel and hover together; changing one of them afterwards shows the intensity as customised.
-- **Locks** are unchanged: Spacing is protected by the *Layout & spacing* lock, Motion by its own lock. The server refuses changes to locked panels on save, including the new fields, from any client.
+- **Breakpoints** are optional named presets. Theme-generated responsive spacing media queries follow the chosen scale. Most component layout in the shared site stylesheet still uses the standard 40 / 64 rem steps.
+- **Locks:** Spacing and Breakpoints are protected by the *Containers, layout, spacing & breakpoints* lock; Backgrounds by the colours lock; Motion by its own lock. The server refuses changes to locked panels on save from any client.
 - **Accessibility.** Tiles are buttons in labelled groups with `aria-pressed`, visuals are hidden from assistive technology, focus is always visible, and the motion demo respects `prefers-reduced-motion`.
 - **Reveal animations** are configured per component in SK-08.4.6 (they need the motion runtime); the global `motion.reveal` duration is already reserved.
 

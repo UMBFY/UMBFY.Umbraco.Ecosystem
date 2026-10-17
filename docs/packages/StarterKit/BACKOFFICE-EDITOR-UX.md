@@ -4,7 +4,7 @@ Element Types use Umbraco **tabs** (`PropertyGroupType.Tab`):
 
 | Tab | Typical fields |
 |---|---|
-| Content | Eyebrow, **Heading** (Heading Editor), description/body, media, **Buttons** |
+| Content | **Heading** (Heading Editor — includes eyebrow chrome), description/body, media / Media Source, **Buttons** |
 | Items | Block List collections (features, cards, FAQ, team, …) — not section CTAs |
 | Design | Variant, background, typography styles, Component Design |
 | Layout | Alignment, spacing, grid layout |
@@ -16,11 +16,10 @@ Element Types use Umbraco **tabs** (`PropertyGroupType.Tab`):
 
 Every marketing section shares the same Content order where those fields exist:
 
-1. Eyebrow (optional)
-2. **Heading** — UMBFY Heading Editor (title + h1–h6/p)
-3. Description / introduction / body
-4. Other content fields (media, columns, …)
-5. **Buttons** — Button Group under the heading and description
+1. **Heading** — UMBFY Heading Editor (compact live preview + one Heading Settings accordion). Eyebrow is inside Heading (legacy Content eyebrow moved to Advanced).
+2. Description / introduction / body
+3. Other content fields (media / Media Source, columns, …)
+4. **Buttons** — Button Group under the heading and description (Appearance Size/Shape/Icon Position use visual chips)
 
 List collections stay on **Items**. Settings (variant, background, Design & Motion) stay on Design / Layout / Responsive.
 
@@ -42,14 +41,21 @@ Editors should not need to author raw JSON for new content. Legacy fields remain
 ## Visual dropdown replacements (0.41)
 
 Plain DropDown.Flexible fields that editors pick often now use **card pickers** (same storage — switching
-back to the standard dropdown never loses values). Schema `starter-kit-site-builder-v27` reconciles the
-data-type UI aliases on upgrade.
+back to the standard dropdown never loses values). Schema `starter-kit-site-builder-v29` reconciles the
+data-type UI aliases (including Breadcrumb Placement) on upgrade.
 
 | Field | Where | Editor |
 | --- | --- | --- |
-| **Analytics** | Site Settings › Privacy & Analytics | **Analytics Provider Picker** — monogram cards, Needs consent / Cookieless badges, ID hint |
-| **Breadcrumb Style** | Site Settings › Website | **Breadcrumb Style Picker** — Simple / Pills / Underline sketches |
+| **Analytics** | Site Settings › Privacy & Analytics | **Analytics Provider Picker** — toggleable monogram cards (no None); click again to clear |
+| **Breadcrumb Style** | Site Settings › Website | **Breadcrumb Style Picker** — toggleable Simple / Pills / Underline; empty → Simple |
+| **Breadcrumb Placement** | Site Settings › Website | **Breadcrumb Placement Picker** — toggleable placement sketches; empty → After header |
 | **Page Layout** | Page › Layout (earlier) | **Page Layout Picker** — width sketches |
 
-Still plain dropdowns (good candidates for a later visual PE): **Breadcrumb Placement**, **Contact Form Style**,
-and long option lists that do not benefit from a sketch (e.g. currency codes — keep Choice / dropdown).
+Still plain dropdowns (good candidates for a later visual PE): **Contact Form Style**, and long option lists
+that do not benefit from a sketch (e.g. currency codes — keep Choice / dropdown).
+
+## Newsletter credentials in backoffice (0.42+)
+
+**Marketing › Newsletter** shows every shipped provider as toggleable cards. Selecting one reveals API key
+(and provider-specific) fields, then **Load lists**. Credentials are stored on the content value; named
+`UMBFY:StarterKit:Marketing:Connections` entries remain optional for secrets outside content.

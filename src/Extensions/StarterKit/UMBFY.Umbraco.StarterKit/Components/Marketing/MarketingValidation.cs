@@ -78,17 +78,17 @@ public static class MarketingValidation
 /// <summary>Allow-listed video embed URL builder. Rejects arbitrary iframe HTML.</summary>
 public static class VideoEmbedValidator
 {
-    public static (bool Ok, ApprovedVideoProvider Provider, string? EmbedUrl, string? Diagnostic) TryResolve(string? inputUrl)
+    public static (bool Ok, ApprovedVideoProvider Provider, string? EmbedUrl, string? ThumbnailUrl, string? Diagnostic) TryResolve(string? inputUrl)
     {
         if (string.IsNullOrWhiteSpace(inputUrl))
         {
-            return (false, ApprovedVideoProvider.None, null, "video-empty");
+            return (false, ApprovedVideoProvider.None, null, null, "video-empty");
         }
 
         if (!Uri.TryCreate(inputUrl.Trim(), UriKind.Absolute, out Uri? uri) ||
             (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            return (false, ApprovedVideoProvider.None, null, "video-invalid-uri");
+            return (false, ApprovedVideoProvider.None, null, null, "video-invalid-uri");
         }
 
         string host = uri.Host.ToLowerInvariant();
@@ -100,12 +100,14 @@ public static class VideoEmbedValidator
 
             if (string.IsNullOrWhiteSpace(id) || id.Length > 32 || id.Any(c => !(char.IsLetterOrDigit(c) || c is '-' or '_')))
             {
-                return (false, ApprovedVideoProvider.None, null, "video-youtube-id");
+                return (false, ApprovedVideoProvider.None, null, null, "video-youtube-id");
             }
 
             // Privacy-conscious youtube-nocookie host; lazy loading left to renderer.
             string embed = $"https://www.youtube-nocookie.com/embed/{id}?rel=0";
-            return (true, ApprovedVideoProvider.YouTube, embed, null);
+            // Public cover image (no API). Used when editors skip the poster media picker.
+            string thumb = $"https://i.ytimg.com/vi/{id}/hqdefault.jpg";
+            return (true, ApprovedVideoProvider.YouTube, embed, thumb, null);
         }
 
         if (host is "vimeo.com" or "www.vimeo.com" or "player.vimeo.com")
@@ -113,13 +115,14 @@ public static class VideoEmbedValidator
             string id = uri.AbsolutePath.Trim('/').Split('/').LastOrDefault() ?? string.Empty;
             if (!Regex.IsMatch(id, @"^\d{6,12}$"))
             {
-                return (false, ApprovedVideoProvider.None, null, "video-vimeo-id");
+                return (false, ApprovedVideoProvider.None, null, null, "video-vimeo-id");
             }
 
-            return (true, ApprovedVideoProvider.Vimeo, $"https://player.vimeo.com/video/{id}", null);
+            // Vimeo has no stable public cover URL without their API — editors should pick a poster.
+            return (true, ApprovedVideoProvider.Vimeo, $"https://player.vimeo.com/video/{id}", null, null);
         }
 
-        return (false, ApprovedVideoProvider.None, null, "video-provider-not-allowed");
+        return (false, ApprovedVideoProvider.None, null, null, "video-provider-not-allowed");
     }
 
     private static string? ExtractQueryValue(string query, string key)

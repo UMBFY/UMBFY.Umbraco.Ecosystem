@@ -64,6 +64,7 @@ internal static class BlockGridConfigurationBuilder
             ["blocks"] = blockNodes,
             ["blockGroups"] = groupNodes,
             ["gridColumns"] = 12,
+            ["maxPropertyWidth"] = "100%",
             ["validationLimit"] = new JsonObject(),
             ["createLabel"] = createLabel,
         };

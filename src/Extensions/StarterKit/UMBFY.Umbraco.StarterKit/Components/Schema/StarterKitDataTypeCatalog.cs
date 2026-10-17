@@ -29,6 +29,7 @@ public static class StarterKitDataTypeCatalog
     public const string DescriptionName = "UMBFY - Description";
     public const string ComponentVariantName = "UMBFY - Component Variant";
     public const string HeroVariantName = "UMBFY - Hero Variant";
+    public const string HeroHeightName = "UMBFY - Hero Height";
     public const string ButtonSizeName = "UMBFY - Button Size";
     public const string ButtonShapeName = "UMBFY - Button Shape";
     public const string IconPositionName = "UMBFY - Icon Position";
@@ -53,8 +54,11 @@ public static class StarterKitDataTypeCatalog
     public const string ColorTokenPickerName = "UMBFY - Color Token Picker";
     public const string TypographyPickerName = "UMBFY - Typography Picker";
     public const string HeadingEditorName = "UMBFY - Heading Editor";
+    public const string MediaSourceName = "UMBFY - Media Source";
     public const string BackgroundEditorName = "UMBFY - Background Editor";
     public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
+    public const string ContentStylePickerName = "UMBFY - Content Style Picker";
+    public const string SectionStylePickerName = "UMBFY - Section Style Picker";
     public const string SpacingPickerName = "UMBFY - Spacing Picker";
     public const string LayoutPickerName = "UMBFY - Layout Picker";
     public const string SectionAppearanceName = "UMBFY - Section Appearance";
@@ -86,6 +90,7 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid DescriptionKey = Guid.Parse("a1000001-4444-4000-8000-000000000003");
     public static readonly Guid ComponentVariantKey = Guid.Parse("a1000001-4444-4000-8000-000000000004");
     public static readonly Guid HeroVariantKey = Guid.Parse("a1000001-4444-4000-8000-000000000005");
+    public static readonly Guid HeroHeightKey = Guid.Parse("a1000001-4444-4000-8000-00000000005d");
     public static readonly Guid ButtonSizeKey = Guid.Parse("a1000001-4444-4000-8000-000000000006");
     public static readonly Guid ButtonShapeKey = Guid.Parse("a1000001-4444-4000-8000-000000000007");
     public static readonly Guid IconPositionKey = Guid.Parse("a1000001-4444-4000-8000-000000000008");
@@ -105,8 +110,11 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid ColorTokenPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000032");
     public static readonly Guid TypographyPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000033");
     public static readonly Guid HeadingEditorKey = Guid.Parse("a1000001-4444-4000-8000-00000000003b");
+    public static readonly Guid MediaSourceKey = Guid.Parse("a1000001-4444-4000-8000-00000000003c");
     public static readonly Guid BackgroundEditorKey = Guid.Parse("a1000001-4444-4000-8000-000000000034");
     public static readonly Guid ButtonStylePickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000035");
+    public static readonly Guid ContentStylePickerKey = Guid.Parse("a1000001-4444-4000-8000-00000000003d");
+    public static readonly Guid SectionStylePickerKey = Guid.Parse("a1000001-4444-4000-8000-00000000003e");
     public static readonly Guid SpacingPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000036");
     public static readonly Guid LayoutPickerKey = Guid.Parse("a1000001-4444-4000-8000-000000000037");
     public static readonly Guid SectionAppearanceKey = Guid.Parse("a1000001-4444-4000-8000-000000000038");
@@ -145,6 +153,7 @@ public static class StarterKitDataTypeCatalog
         (ButtonSizeName, ButtonSizeKey),
         (ButtonShapeName, ButtonShapeKey),
         (IconPositionName, IconPositionKey),
+        (HeroHeightName, HeroHeightKey),
         (ContainerWidthName, ContainerWidthKey),
         (SingleImageName, SingleImageKey),
         (MultipleImagesName, MultipleImagesKey),
@@ -157,8 +166,11 @@ public static class StarterKitDataTypeCatalog
         (ColorTokenPickerName, ColorTokenPickerKey),
         (TypographyPickerName, TypographyPickerKey),
         (HeadingEditorName, HeadingEditorKey),
+        (MediaSourceName, MediaSourceKey),
         (BackgroundEditorName, BackgroundEditorKey),
         (ButtonStylePickerName, ButtonStylePickerKey),
+        (ContentStylePickerName, ContentStylePickerKey),
+        (SectionStylePickerName, SectionStylePickerKey),
         (SpacingPickerName, SpacingPickerKey),
         (LayoutPickerName, LayoutPickerKey),
         (ResponsiveSettingsName, ResponsiveSettingsKey),
@@ -190,8 +202,11 @@ public static class StarterKitDataTypeCatalog
             [ColorTokenPickerName] = PropertyEditorCatalog.ColorTokenPicker,
             [TypographyPickerName] = PropertyEditorCatalog.TypographyPicker,
             [HeadingEditorName] = PropertyEditorCatalog.HeadingEditor,
+            [MediaSourceName] = PropertyEditorCatalog.MediaSource,
             [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
+            [ContentStylePickerName] = PropertyEditorCatalog.ContentStylePicker,
+            [SectionStylePickerName] = PropertyEditorCatalog.SectionStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
             [LayoutPickerName] = PropertyEditorCatalog.LayoutPicker,
             [ResponsiveSettingsName] = PropertyEditorCatalog.ResponsiveEditor,
@@ -203,6 +218,9 @@ public static class StarterKitDataTypeCatalog
         ["default", "compact", "emphasized", "minimal", "split", "centered", "fullBleed"];
     public static IReadOnlyList<string> HeroVariantItems { get; } =
         ["default", "centered", "split", "mediaBackground", "minimal"];
+    /// <summary>Stored values for Hero Height (Layout). Labels are set on the property description.</summary>
+    public static IReadOnlyList<string> HeroHeightItems { get; } =
+        ["small", "medium", "large", "viewport"];
     public static IReadOnlyList<string> ButtonSizeItems { get; } = ["sm", "md", "lg"];
     public static IReadOnlyList<string> ButtonShapeItems { get; } = ["rounded", "pill", "square"];
     public static IReadOnlyList<string> IconPositionItems { get; } = ["none", "start", "end"];

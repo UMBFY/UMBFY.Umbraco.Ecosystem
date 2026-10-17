@@ -34,6 +34,9 @@ public static class ThemeRecipeBuilder
     public const string ButtonRadiusToken = "button.radius";
     public const string ButtonTextTransformToken = "button.text-transform";
     public const string HeadingTextTransformToken = "heading.text-transform";
+    public const string LogoHeightToken = "logo.height";
+    /// <summary>Value <c>1</c> when the theme shows the site name beside the logo image.</summary>
+    public const string LogoShowNameToken = "logo.show-name";
 
     private const string NearBlack = "#0B0D12";
 
@@ -65,7 +68,12 @@ public static class ThemeRecipeBuilder
             },
             [ButtonTextTransformToken] = r.Shape.ButtonCase == "uppercase" ? "uppercase" : "none",
             [HeadingTextTransformToken] = r.Type.UppercaseHeadings ? "uppercase" : "none",
+            [LogoHeightToken] = LogoHeight(r.Logo),
         };
+        if (r.Logo?.ShowName == true)
+        {
+            extensions[LogoShowNameToken] = "1";
+        }
 
         // Semantic tokens (SK-08.4.1) are only emitted for choices the editor made, so a schema 1 recipe
         // compiles to exactly the same CSS as before.
@@ -84,6 +92,7 @@ public static class ThemeRecipeBuilder
             Radii = radii,
             Shadows = shadows,
             Motion = Motion(r.Motion),
+            Breakpoints = Breakpoints(r.Breakpoints),
             FocusRingColor = palette.Link,
             Extensions = extensions,
             ResponsiveOverrides = ResponsiveOverrides(r.Spacing?.Gutter),
@@ -178,6 +187,7 @@ public static class ThemeRecipeBuilder
         string Text,
         string TextSecondary,
         string TextMuted,
+        string Heading,
         string Link,
         string LinkHover,
         string Border,
@@ -194,7 +204,7 @@ public static class ThemeRecipeBuilder
             AccentForeground: ColorMath.BestOn(Accent),
             Brand: new BrandColorTokens(Primary, PrimaryHover, PrimaryActive, Secondary, SecondaryHover, Accent, AccentHover),
             Surfaces: new SurfaceColorTokens(Page, Surface, SurfaceSecondary, Surface, SurfaceMuted, Dark),
-            Text: new TextColorTokens(Text, TextSecondary, TextMuted, OnDark, Link, LinkHover),
+            Text: new TextColorTokens(Text, TextSecondary, TextMuted, OnDark, Link, LinkHover, Heading),
             Borders: new BorderColorTokens(Border, BorderStrong, BorderSubtle, Link),
             Status: StatusColorTokens.NeutralDefaults,
             Buttons: new ButtonColorTokens(
@@ -230,17 +240,20 @@ public static class ThemeRecipeBuilder
         string text = c.Text ?? ColorMath.EnsureContrast(darkPage ? "#F5F5F7" : ColorMath.Mix(NearBlack, primary, 0.08), page, 12);
         string textSecondary = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.22), page, 7);
         string textMuted = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.42), page, 4.5);
+        string heading = c.Heading ?? text;
 
         string link = ColorMath.EnsureContrast(primary, page, 4.5);
         string secondary = c.Secondary ?? ColorMath.Mix(primary, text, 0.55);
         string accent = c.Accent ?? c.Secondary ?? ColorMath.Mix(primary, "#F59E0B", 0.35);
+        string primaryHover = c.PrimaryHover ?? ColorMath.Shade(primary, 0.14);
+        string linkHover = c.LinkHover ?? ColorMath.EnsureContrast(ColorMath.Shade(link, 0.18), page, 4.5);
 
         string dark = c.Dark ?? ColorMath.EnsureContrast(ColorMath.Mix(primary, NearBlack, 0.72), "#FFFFFF", 12);
         string onDark = ColorMath.EnsureContrast("#F8FAFC", dark, 7);
 
         return new Palette(
             Primary: primary,
-            PrimaryHover: ColorMath.Shade(primary, 0.14),
+            PrimaryHover: primaryHover,
             PrimaryActive: ColorMath.Shade(primary, 0.24),
             OnPrimary: ColorMath.BestOn(primary),
             Secondary: secondary,
@@ -256,8 +269,9 @@ public static class ThemeRecipeBuilder
             Text: text,
             TextSecondary: textSecondary,
             TextMuted: textMuted,
+            Heading: heading,
             Link: link,
-            LinkHover: ColorMath.EnsureContrast(ColorMath.Shade(link, 0.18), page, 4.5),
+            LinkHover: linkHover,
             Border: ColorMath.Mix(page, text, 0.16),
             BorderStrong: ColorMath.Mix(page, text, 0.38),
             BorderSubtle: ColorMath.Mix(page, text, 0.09));
@@ -469,6 +483,33 @@ public static class ThemeRecipeBuilder
 
         return motionSettings;
     }
+
+    /// <summary>
+    /// Named breakpoint scales for Theme Designer 2.0. Null / unset keeps
+    /// <see cref="BreakpointSettings.NeutralDefaults"/> so existing recipes are unchanged.
+    /// </summary>
+    internal static BreakpointSettings Breakpoints(RecipeBreakpoints? breakpoints) => breakpoints?.Preset switch
+    {
+        "compact" => new(
+            Small: "36rem",
+            Medium: "44rem",
+            Large: "56rem",
+            ExtraLarge: "72rem",
+            Mobile: "0",
+            Tablet: "36rem",
+            Desktop: "56rem",
+            WideDesktop: "72rem"),
+        "wide" => new(
+            Small: "48rem",
+            Medium: "56rem",
+            Large: "72rem",
+            ExtraLarge: "90rem",
+            Mobile: "0",
+            Tablet: "48rem",
+            Desktop: "72rem",
+            WideDesktop: "90rem"),
+        _ => BreakpointSettings.NeutralDefaults,
+    };
 
     // ------------------------------------------------------------------ semantic tokens
 
@@ -697,6 +738,8 @@ public static class ThemeRecipeBuilder
 
         css.Append(ButtonStyleCatalog.Css(r.Buttons));
         css.Append(TextStyleCatalog.Css(r.Text));
+        css.Append(SectionStyleCatalog.Css(r.Sections));
+        css.Append(ChromeAppearanceCss.Css(r.Header, r.Footer));
 
         if (r.Overrides is { Count: > 0 } overrides)
         {
@@ -737,6 +780,17 @@ public static class ThemeRecipeBuilder
             _ => value == "0" || CssValueValidation.IsCssLength(value),
         };
     }
+
+    /// <summary>CSS length for the header/footer logo (theme default 2.5rem / medium).</summary>
+    internal static string LogoHeight(RecipeLogo? logo) => logo?.Height is int px
+        ? Rem(px)
+        : logo?.Size switch
+        {
+            "small" => "2rem",
+            "large" => "3.25rem",
+            "xlarge" => "4.5rem",
+            _ => "2.5rem",
+        };
 
     private static string Rem(double px) => Num(px / 16) + "rem";
 

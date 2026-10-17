@@ -183,7 +183,10 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<script type=\"application/ld+json\">").Append(jsonLd).Append("</script>\n");
         }
 
-        sb.Append("<link rel=\"icon\" href=\"").Append(E(Favicon(seo.SiteName, site.Render.Theme.Tokens.Colors.ResolvedBrand.Primary))).Append("\" />\n");
+        string faviconHref = !string.IsNullOrWhiteSpace(seo.FaviconUrl)
+            ? seo.FaviconUrl!
+            : Favicon(seo.SiteName, site.Render.Theme.Tokens.Colors.ResolvedBrand.Primary);
+        sb.Append("<link rel=\"icon\" href=\"").Append(E(faviconHref)).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(ComponentsStylesheet).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(IconsStylesheet).Append("\" />\n");
         // SK-08.4.6: only pages with an animated block load the motion runtime (the body renders first).
@@ -318,13 +321,14 @@ public static class UmbfyHtmlHelperExtensions
         return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
     }
 
-    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown). Place before &lt;/body&gt;.</summary>
+    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown, hero video). Place before &lt;/body&gt;.</summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-tabs.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-countdown.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-forms.js\"></script>\n");
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-forms.js\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-hero-video.js\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add

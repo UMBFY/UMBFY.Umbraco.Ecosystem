@@ -7,6 +7,8 @@ Ten reusable Umbraco property editor UIs for Starter Kit styling configuration.
 | `Umbfy.StarterKit.PropertyEditorUi.ThemeSelector` | Theme Selector | Theme |
 | `Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker` | Color Token Picker | Colors |
 | `Umbfy.StarterKit.PropertyEditorUi.TypographyPicker` | Typography Picker | Typography |
+| `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` | Heading Editor | Typography |
+| `Umbfy.StarterKit.PropertyEditorUi.MediaSource` | Media Source | Media |
 | `Umbfy.StarterKit.PropertyEditorUi.SpacingPicker` | Spacing Picker | Spacing |
 | `Umbfy.StarterKit.PropertyEditorUi.LayoutPicker` | Layout Picker | Layout |
 | `Umbfy.StarterKit.PropertyEditorUi.BackgroundEditor` | Background Editor | Background |
@@ -56,6 +58,16 @@ A dropdown on `Umbraco.Plain.String` (nvarchar, like Textstring), so a free-text
 without touching stored values. Configuration: `items` ("value|Label" per line or comma separated) and
 `allowCustom` (adds "Other…"). A stored value that is not an option is shown as "Other…" and stays editable.
 
+### Heading Editor + Media Source (0.44–0.47)
+
+| Alias | Use |
+| --- | --- |
+| `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` | Compact live preview + one **Heading Settings** accordion (H1–H6/P, typography, eyebrow Top/Bottom/None, line + Short/Medium/Long width, alignment) |
+| `Umbfy.StarterKit.PropertyEditorUi.MediaSource` | Typed media cards: Image / Video (media picker) / YouTube / Vimeo + poster picker (Hero — single item) |
+| `Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker` | Visual checkbox/chip UI for DropDown.Flexible (Button Size / Shape / Icon Position) |
+
+See [HERO.md](./HERO.md) and [SK-UX-HEADING-01-AUDIT.md](./SK-UX-HEADING-01-AUDIT.md).
+
 ### Visual DropDown.Flexible pickers (0.41)
 
 Same schema as Umbraco’s dropdown (`Umbraco.DropDown.Flexible`); only the Property Editor UI changes:
@@ -63,8 +75,9 @@ Same schema as Umbraco’s dropdown (`Umbraco.DropDown.Flexible`); only the Prop
 | Alias | Use |
 | --- | --- |
 | `Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker` | Page Layout (width sketches) |
-| `Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker` | Privacy & Analytics provider cards |
-| `Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker` | Breadcrumb Style sketches |
+| `Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker` | Privacy & Analytics provider cards (toggle / clear) |
+| `Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker` | Breadcrumb Style sketches (toggle; default Simple) |
+| `Umbfy.StarterKit.PropertyEditorUi.BreadcrumbPlacementPicker` | Breadcrumb Placement sketches (toggle; default After header) |
 
 ### Component field review (0.34.0)
 

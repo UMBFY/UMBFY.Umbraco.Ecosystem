@@ -367,7 +367,7 @@ public static class FooterBuilderMarkup
                 .Append(alt).Append("\" width=\"160\" height=\"40\" loading=\"lazy\" decoding=\"async\" />");
         }
 
-        if (!main && !inverse)
+        if ((!main && !inverse || brand.ShowNameWithLogo) && !string.IsNullOrWhiteSpace(brand.TextFallback))
         {
             sb.Append("<span class=\"umbfy-brand__text\">").Append(E(brand.TextFallback)).Append("</span>");
         }

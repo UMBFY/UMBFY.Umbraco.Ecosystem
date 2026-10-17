@@ -1,13 +1,215 @@
 # Changelog
 
+## Unreleased
+
+**Theme Engine refinement (THEME-R01 … R09 programme).**
+
+- Docs: `docs/packages/StarterKit/theme-engine/` — audit, target IA, and completed R03–R09 programme docs (schema, registries, pickers, chrome palettes, CSS generation, migration, validation checklist).
+- Theme Designer left-nav: 10-section target (General → Advanced), including Header Styles, Footer Styles, Content / Button / Section style registries.
+- **Schema version 3:** `ThemeRecipe` registries `text` / `buttons` / `sections` with monotonic `nextId`; `Normalize()` upgrades older recipes and injects Default styles.
+- **Sequential style IDs:** `umbfy-cN`, `umbfy-btn-N`, `umbfy-sN` (soft max 48 per registry). Defaults `umbfy-content-default`, `umbfy-button-default`, `umbfy-section-default` are non-deletable. Legacy slug customs are retained for content compatibility.
+- **Chrome palettes (R06):** `RecipeHeaderAppearance` / `RecipeFooterAppearance` emit `--umbfy-header-*` / `--umbfy-footer-*` via ExtraCss; layout stays in Header/Footer designers.
+- **Property editors:** Content / Button / Section Style Pickers (`…ContentStylePicker`, `…ButtonStylePicker`, `…SectionStylePicker`) with inherit/preset, Theme Default cards, and stable style-id storage. Design palette API exposes `sectionStyles`.
+- **CSS:** `umbfy-site.css` remains the published layout chrome; optional `css/core/` modules document the R08 split. Header/footer chrome CSS vars (`--umbfy-header-*` / `--umbfy-footer-*`) wire into site chrome. Theme ExtraCss (registries, palettes, schemes, fonts) publishes to content-hashed `themes/` assets under `/assets/umbfy/`.
+
+## 0.58.0
+
+**Hero floating panel video + height presets.** Schema `starter-kit-component-schema-v16`.
+
+- **Card / Elevated / Inverted + video/image:** the floating panel no longer paints an opaque Card fill over media; video shows inside the panel with a dark fallback under loading media.
+- **Unmute** sits top-right of the panel (no longer over the primary CTA).
+- **Layout › Height:** Small / Medium / Large / Fit to viewport (`UMBFY - Hero Height`) — sizes the floating panel when panel-surface, otherwise the full section band.
+- **Cleanup:** retires unused Hero Settings `overlay` (overlay strength lives on Style → Background); drops unused Advanced `textToken` / `overlay` props from `EnsureHero` (Text Colour remains on Design via SiteBuilder).
+
+## 0.57.0
+
+**Hero Design tab: text styles + panel media.**
+
+- **Intro Text Style** now applies to Rich Text / TipTap descriptions (Look, alignment, colour).
+- **Heading Style** Look sizes are no longer crushed by Hero default/`weight` `!important` font-size rules.
+- **Text Colour** and description colour inherit correctly on panel looks (Card / Elevated / Inverted).
+- **Design & Motion panel** (Card / Elevated / Inverted, not full-width): background colour / image / video paint the floating panel; the band uses the page background. Plain or Width = Full keeps the full-section band.
+
+## 0.56.0
+
+**Component Playground preview styles.**
+
+- Playground iframes no longer re-emit theme component contracts after `umbfy-site.css` (that crushed Hero padding to `space-6`).
+- Theme compiler writes `padding-block` for component presets; Hero default padding token is `space-20` to match site chrome.
+- Preview documents set `data-umbfy-theme`, load tokens before site CSS, and post natural height so the playground iframe is not clipped.
+
+## 0.55.0
+
+**SK-NEXT-02 Theme Designer 2.0 information architecture.**
+
+- Left-nav regrouped into ten groups (Global colours, Typography, Containers & layout, Spacing & sizing, Buttons & links, Borders & shadows, Backgrounds & gradients, Responsive breakpoints, Animations & transitions, Advanced settings) plus Get started.
+- New **Page & surfaces** panel (page background + dark sections) and **Breakpoints** panel with Compact / Standard / Wide presets.
+- Optional recipe `breakpoints.preset` (null inherits design-system defaults); `ThemeRecipeBuilder` applies the scale to theme tokens.
+- Docs: `THEME-DESIGNER.md` updated from stale accordion description to left-nav IA 2.0.
+
+## 0.54.0
+
+**SK-NEXT-01 Component Catalog / Playground.**
+
+- Backoffice dashboard **Content → Component Playground**: searchable catalogue by Layout / Content / Media / Navigation / Interactive / Forms / Integrations / Commerce.
+- Management API `umbfy/starter-kit/components` (catalog, detail, HTML preview).
+- `IComponentPlayground` maps registry components plus utility/planned entries; preview reuses `IComponentLibraryDocument` sample markup (not a Visual Editor).
+- Audit deliverables under `docs/packages/StarterKit/sk-next/`.
+
+## 0.53.0
+
+**Theme colours: heading + hover; transparent floating headers.**
+
+- **Theme Designer › Colours**: optional **Headings** colour (`color.text.heading`), **Main colour hover** (`color.primary-hover`), and **Link hover** (`color.text.link-hover`). Unset values still derive automatically.
+- Site CSS applies `--umbfy-color-text-heading` to `h1`–`h6` (schemes and dark sections remap it with text).
+- **Header**: transparent + floating no longer paints a solid pill background before scroll (preset and custom floating rows).
+
+## 0.52.0
+
+**Hero background video autoplay + unmute + Style overlay.**
+
+- **Background** and **Video Background** heroes play file / YouTube / Vimeo media as a full-bleed muted autoplay loop (no longer freeze on a poster image when YouTube/Vimeo is set).
+- CSS fix: background heroes no longer force every child to `position: relative` (that collapsed the video layer and stretched Unmute full-width).
+- Unmute is an icon-only control (`data-umbfy-hero-sound`); `umbfy-hero-video.js` wires HTML5, YouTube, and Vimeo.
+- **Style → Background** overlay strength applies to Style images and to Hero Content photo/video (default ~45% when unset).
+
+## 0.51.0
+
+**TipTap Rich Text for component Body.** Schema `starter-kit-component-schema-v15`.
+
+- **`UMBFY - Rich Text`** always uses TipTap (`Umb.PropertyEditorUi.Tiptap`). Upgrades no longer
+  inherit TinyMCE from the site’s default Rich Text data type.
+- **Body fields** on Text Section and Content + Media (plus Hero description, FAQ answers, tab
+  content, article body, footer text) are repointed to that TipTap data type when they still use
+  TextArea / Description.
+- Existing content aliases are unchanged; plain text remains editable after the upgrade.
+
+## 0.50.0
+
+**Shared heading / button markup (composition).** Schema unchanged (`starter-kit-component-schema-v14`).
+
+- **`HeadingMarkup`**: one HTML path for `umbfyBlockHeading` (title, eyebrow position/align, weight,
+  decorative line) used by Hero, Text Section and every marketing section intro.
+- **Eyebrow on front**: FAQ, testimonials, statistics and other blocks that only had the Heading
+  composition (no legacy eyebrow string) now render the composition eyebrow on the site.
+- **Shared Razor partials**: `Views/Partials/Umbfy/Shared/_Heading.cshtml` and `_Buttons.cshtml` —
+  override once to customise every block heading / CTA.
+- **CSS**: heading weight and line chrome apply to `.umbfy-section-heading` and
+  `.umbfy-text-section__heading`, not only Hero.
+
+## 0.49.0
+
+**Theme logo style + favicon; card markup.** Schema `starter-kit-component-schema-v14`.
+
+- **Theme Designer › Layout › Logo**: size presets (Small / Medium / Large / Extra large), optional custom
+  height (20–120px in Advanced), and “Show site name beside the logo”. Emits `--umbfy-logo-height`.
+- **Logo CSS fix**: `.umbfy-site img { height: auto }` no longer overrides brand logos (specificity +
+  `max-height` / `object-fit`), so oversized SVGs/PNGs stay at the theme height.
+- **Site name fallback**: when Company › Logo is empty, the header/footer show Site Name; with a logo,
+  the theme can show the name beside it.
+- **Favicon**: Site Settings › Company › Favicon (ICO/PNG/SVG). When empty, the generated initials icon
+  is still used.
+- **Card / Feature Grid markup**: layout grids use `<div>` / `<article>` instead of `<ul>` / `<li>`
+  (same approach as pricing plans). Navigation and real lists keep `ul`/`li`.
+
+## 0.48.0
+
+**Element compositions + full-width appearance editors.** Schema `starter-kit-component-schema-v13`.
+
+- **Compositions** (element types): `umbfyBlockHeading` (`heading`), `umbfyBlockActions` (`buttons`),
+  `umbfyBlockChrome` (`background`, `spacing`, `responsive`). Marketing blocks opt in; Hero keeps its
+  own variant data type. Property **aliases are unchanged** — existing content JSON keeps working.
+- **Upgrade path**: local duplicates are removed and saved before `AddContentType` (avoids
+  `InvalidCompositionException` for duplicate `heading` / `buttons` / chrome aliases).
+- **Full width**: Appearance / responsive / Heading / Buttons / Background (and related visual PEs) use
+  Umbraco **label on top** so editors fill the panel width. Upgrades flip existing properties.
+- Block Grid data type sets `maxPropertyWidth` to `100%`.
+
+## 0.47.1
+
+**Block label UFM fix.** Schema `starter-kit-component-schema-v12`.
+
+- Heading Editor block labels used `${heading?.text || …}` / `typeof`, which Heximal (Umbraco UFM)
+  cannot parse — labels rendered empty (`Text: ` with no title).
+- Labels now use `${heading.text || 'Untitled'}` so Hero / Text / CTA / etc. show the heading again.
+
+## 0.47.0
+
+**SK-UX-HEADING-01 — Compact Heading Editor.** Schema `starter-kit-component-schema-v11` (additive labels).
+
+- **One accordion**: live preview on top; a single **Heading Settings** disclosure with summary
+  (`H2 · Large · Below heading`). Accordion open/closed is UI-only.
+- **HTML tag** chips: H1–H6 and P (semantics independent of typography size).
+- **Typography**: Small / Medium / Large / **Display** (`weight` `s`|`m`|`l`|`d`).
+- **Eyebrow**: Top / Bottom / **None**; decorative line Above/Below heading or eyebrow.
+- **Line width**: Short / Medium / Long (40 / 80 / 120px via `--umbfy-heading-line-*` tokens);
+  short rules never stretch full width. Line width UI only when a line is enabled.
+- **Alignment** applies to heading, eyebrow and line together.
+- **Block labels**: UFM for Plain.Json headings (refined in 0.47.1).
+- Backward compatible: unknown values degrade; existing JSON keys unchanged; `lineWidth` optional.
+
+## 0.46.0
+
+**Media Source uses the media picker.**
+
+- Image and Video file open Umbraco’s media picker (`mediaKey`) instead of a URL text box.
+- YouTube / Vimeo poster is a media picker (`posterKey`); when empty, YouTube uses the public
+  cover (`i.ytimg.com`). Vimeo has no stable public cover without their API — pick a poster there.
+- Hero embeds with a poster/cover use click-to-play (player loads on press), matching marketing video.
+
+## 0.45.0
+
+**Heading UX polish + visual button dropdowns.** Schema `starter-kit-component-schema-v10` (additive).
+
+- **Heading Editor**: editable preview (eyebrow + title) on top; settings underneath. Heading level is a
+  dropdown; weight / eyebrow position / line use clear chips.
+- **Eyebrow field removed** from Content on Hero, Feature/Card Grid, Content+Media, CTA, Team, Process,
+  Countdown, Schedule, Case Study — use Heading’s eyebrow. Legacy textbox stays on Advanced.
+- **Button Size / Shape / Icon Position**: DropDown.Flexible with visual checkbox/chip cards
+  (`DropdownChipPicker`) instead of native dropdowns.
+
+## 0.44.0
+
+**Hero Heading + typed Media.** Schema `starter-kit-component-schema-v9` (additive).
+
+- **Heading Editor**: eyebrow lives inside the Heading value (no separate Content field on Hero).
+  Tag row (h1–h6/p) on top; weight S/M/L; eyebrow Top/Bottom + Left/Center/Right; decorative line on
+  title or eyebrow. Editable title in the preview; small `Preview · <h5>` caption under it.
+- **Media Source** PE: Image / Video file / YouTube / Vimeo cards with the fields each kind needs.
+  Hero Content uses one media item — **not a slider**. Legacy media / video URL / eyebrow stay on Advanced
+  for existing content.
+- Front-end: heading chrome classes + YouTube/Vimeo iframe embed in the Hero media slot.
+
+## 0.43.0
+
+**Marketing / breadcrumb toggle pickers.** Schema `starter-kit-site-builder-v29`.
+
+- **Newsletter**: visual provider cards for every integrated tool; API key (and other) fields appear
+  on selection; click again to clear. Credentials stay on the content value (from 0.42).
+- **Analytics**: clearing a selected provider now persists (empty value is `undefined`, not `[]`).
+- **Breadcrumb Style**: checkbox-style cards; clearing falls back to Simple.
+- **Breadcrumb Placement**: new visual picker for After header / In banner / After banner / Before
+  footer; clearing falls back to After header.
+
+## 0.42.0
+
+**Newsletter credentials in the backoffice.** Editors pick Mailchimp / Brevo / HubSpot / Klaviyo / Kit /
+ActiveCampaign / MailerLite / Webhook on Website Settings › Marketing, enter the API key (and any
+extra fields), then load lists — no `UMBFY:StarterKit:Marketing:Connections` appsettings required.
+Named appsettings connections remain as an optional fallback. Retries re-read Website Settings when
+credentials are stored on content.
+
 ## 0.41.0
 
 **Visual dropdown replacements** (Privacy & Analytics, breadcrumbs). Schema
-`starter-kit-site-builder-v27` (reconciles data-type UIs).
+`starter-kit-site-builder-v28` (reconciles data-type UIs and Analytics options).
 
-- **Analytics Provider Picker**: card grid with monograms, consent / cookieless badges, and ID hints —
-  replaces the plain dropdown on Home › Privacy & Analytics (same DropDown.Flexible storage).
+- **Analytics Provider Picker**: toggleable cards (GA4 / GTM / Plausible / Matomo) with monograms and
+  consent / cookieless badges — no “None” card; empty value means analytics off (click again to clear).
 - **Breadcrumb Style Picker**: sketched Simple / Pills / Underline cards on Website settings.
+- **Package must include App_Plugins 0.41**: schema points those data types at the new PE UIs. Hosts
+  still on 0.39/0.40 static assets show “property editor UI could not be found” until the 0.41 package
+  (DLL + App_Plugins) is restored/rebuilt. `umbraco-package.json` version bumped to 0.41.0.
 
 ## 0.40.0
 

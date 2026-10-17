@@ -17,14 +17,6 @@ export interface AnalyticsProviderInfo {
 
 const PROVIDERS: AnalyticsProviderInfo[] = [
   {
-    label: "None",
-    title: "None",
-    help: "No analytics scripts.",
-    accent: "#64748B",
-    needsConsent: false,
-    idHint: "",
-  },
-  {
     label: "Google Analytics 4",
     title: "Google Analytics 4",
     help: "Loads after cookie consent.",
@@ -58,6 +50,12 @@ const PROVIDERS: AnalyticsProviderInfo[] = [
   },
 ];
 
+const NONE_LABELS = new Set(["none", ""]);
+
+export function isNoneAnalyticsLabel(label: string | undefined): boolean {
+  return !label || NONE_LABELS.has(label.trim().toLowerCase());
+}
+
 export function describeAnalyticsProvider(label: string): AnalyticsProviderInfo {
   const found = PROVIDERS.find((p) => p.label === label);
   if (found) return found;
@@ -71,6 +69,11 @@ export function describeAnalyticsProvider(label: string): AnalyticsProviderInfo 
   };
 }
 
+/** Cards to show — drops legacy "None" if still present on an old data type. */
 export function analyticsProviderCatalog(items: string[]): AnalyticsProviderInfo[] {
-  return items.map(describeAnalyticsProvider);
+  const selectable = items.filter((i) => !isNoneAnalyticsLabel(i));
+  if (selectable.length > 0) {
+    return selectable.map(describeAnalyticsProvider);
+  }
+  return PROVIDERS.map((p) => p);
 }

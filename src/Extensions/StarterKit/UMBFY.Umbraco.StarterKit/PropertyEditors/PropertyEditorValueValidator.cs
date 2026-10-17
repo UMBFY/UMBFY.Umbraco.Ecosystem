@@ -275,8 +275,11 @@ public sealed class PropertyEditorValueValidator
             return Result(errors);
         }
 
-        // Built-in styles, or a style id the theme defines (SK-08.12; unknown ids render as primary).
-        if (value.Variant is not null && !ButtonVariants.Contains(value.Variant) && !ColorSchemes.IsValidId(value.Variant))
+        // Built-ins, registry ids (THEME-R04: umbfy-button-default / umbfy-btn-N), or legacy slug ids.
+        if (value.Variant is not null
+            && !ButtonVariants.Contains(value.Variant)
+            && !StyleRegistry.IsButtonId(value.Variant)
+            && !ColorSchemes.IsValidId(value.Variant))
         {
             errors.Add($"Unsupported button variant '{value.Variant}'.");
         }
@@ -285,6 +288,45 @@ public sealed class PropertyEditorValueValidator
             value.Size is not (ButtonStylePreset.SizeSmall or ButtonStylePreset.SizeMedium or ButtonStylePreset.SizeLarge))
         {
             errors.Add($"Unsupported button size '{value.Size}'.");
+        }
+
+        return Result(errors);
+    }
+
+    public PropertyEditorValidationResult ValidateContentStyle(ContentStyleValue value)
+    {
+        List<string> errors = [];
+        EnsureSchema(value.SchemaVersion, errors);
+        if (value.Mode == StyleValueMode.Inherit)
+        {
+            return Result(errors);
+        }
+
+        if (value.StyleId is not null
+            && !StyleRegistry.IsContentId(value.StyleId)
+            && !ColorSchemes.IsValidId(value.StyleId)
+            && !TextStyleCatalog.BuiltInIds.Contains(value.StyleId))
+        {
+            errors.Add($"Unsupported content style '{value.StyleId}'.");
+        }
+
+        return Result(errors);
+    }
+
+    public PropertyEditorValidationResult ValidateSectionStyle(SectionStyleValue value)
+    {
+        List<string> errors = [];
+        EnsureSchema(value.SchemaVersion, errors);
+        if (value.Mode == StyleValueMode.Inherit)
+        {
+            return Result(errors);
+        }
+
+        if (value.StyleId is not null
+            && !StyleRegistry.IsSectionId(value.StyleId)
+            && !ColorSchemes.IsValidId(value.StyleId))
+        {
+            errors.Add($"Unsupported section style '{value.StyleId}'.");
         }
 
         return Result(errors);

@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services.OperationStatus;
@@ -27,28 +28,28 @@ public sealed partial class StarterKitComponentSchemaInstaller
     internal static readonly IReadOnlyList<(Guid ElementKey, IReadOnlyDictionary<string, (string Name, string Description)> Labels)> ContentLabels =
     [
         (ComponentSchemaAliases.CardGridContentKey, Labels(
-            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
             ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
-            ("eyebrow", "Eyebrow", "Small line above the heading."),
             ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.FeatureGridContentKey, Labels(
-            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
             ("columns", "Columns", "Features per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
-            ("eyebrow", "Eyebrow", "Small line above the heading."),
             ("description", "Description", "Short paragraph under the heading."),
             ("items", "Features", "Each feature can have its own Design settings (background, type styles, width)."),
             ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.TextSectionContentKey, Labels(
             ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("body", "Body", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.ContentMediaContentKey, Labels(
             ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("body", "Body", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.CtaBannerContentKey, Labels(
             ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
             ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.HeroContentKey, Labels(
-            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
             ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.FeatureItemKey, Labels(
             ("title", "Title", "Short name of the feature."),
@@ -99,7 +100,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("link", "Link", "Optional link when the visitor clicks the logo."))),
         (ComponentSchemaAliases.FaqItemKey, Labels(
             ("question", "Question", "The question visitors see."),
-            ("answer", "Answer", "The answer. Keep it short and accurate."),
+            ("answer", "Answer", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("initiallyOpen", "Open by Default", "Show this answer open when the page loads."),
             ("anchorId", "Anchor Id", "Lets you link straight to this question, e.g. \"refunds\" → page#refunds."))),
         (ComponentSchemaAliases.RelatedContentKey, Labels(
@@ -113,7 +114,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("defaultActiveIndex", "Open Tab", "Number of the tab that is open first (1 = first tab)."))),
         (ComponentSchemaAliases.TabItemKey, Labels(
             ("label", "Tab Label", "Short label on the tab button."),
-            ("content", "Panel Content", "Content shown when this tab is open."))),
+            ("content", "Panel Content", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."))),
         (ComponentSchemaAliases.ImageGalleryContentKey, Labels(
             ("items", "Images with Captions", "Images with their own alt text and caption, shown first."),
             ("images", "More Images", "Quick add: images without captions (alt text comes from the media item)."),
@@ -169,9 +170,25 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// SK-08.15: Heading editor on every section heading, and Buttons on the Content tab under
     /// heading/description (same constant Content layout as Hero in SK-08.14). Upgrades repoint TextBox
     /// headings and move Buttons off the Items tab without changing aliases or stored values.
+    /// Also ensures component <c>body</c> (and Hero description) use TipTap Rich Text, not TextArea.
     /// </summary>
     private async Task AdoptContentEditorsAsync(StarterKitDataTypeSet dts, List<string> created, CancellationToken cancellationToken)
     {
+        // Body / rich supporting copy: TextArea or Description → TipTap Rich Text (alias unchanged).
+        Guid[] fromPlainText = [dts.Description.Key, dts.TextArea.Key, dts.TextBox.Key];
+        foreach ((Guid element, string alias, string name) in RichTextBodyProperties)
+        {
+            await RepointPropertyAsync(element, alias, dts.RichText, fromPlainText, created, cancellationToken)
+                .ConfigureAwait(false);
+            await EnsurePropertyLabelsAsync(
+                    element,
+                    Labels((alias, name,
+                        "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed.")),
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         Guid[] fromTextBox = [dts.TextBox.Key];
         foreach (Guid element in HeadingEditorElements)
         {
@@ -186,10 +203,54 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         foreach ((Guid element, string[] contentOrder) in ContentTabLayouts)
         {
+            // Move Content-tab eyebrow onto Advanced when Heading owns eyebrow chrome.
+            bool retireEyebrow = EyebrowInHeadingElements.Contains(element);
             await ReconcileTabsAsync(
                     element,
-                    [("content", "Content", contentOrder)],
+                    [
+                        ("content", "Content", contentOrder),
+                        ..(retireEyebrow
+                            ? new (string, string, string[])[] { ("advanced", "Advanced", ["eyebrow"]) }
+                            : []),
+                    ],
                     [],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (retireEyebrow)
+            {
+                await EnsurePropertyLabelsAsync(
+                        element,
+                        Labels(("eyebrow", "Eyebrow (legacy)", "Prefer the eyebrow inside Heading. Kept for existing content.")),
+                        created,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        // Sections that use Heading but are not in ContentTabLayouts (Team, Process, …).
+        foreach (Guid element in EyebrowInHeadingElements)
+        {
+            if (ContentTabLayouts.Any(t => t.Element == element))
+            {
+                continue;
+            }
+
+            await ReconcileTabsAsync(
+                    element,
+                    [
+                        ("content", "Content", ["heading"]),
+                        ("advanced", "Advanced", ["eyebrow"]),
+                    ],
+                    [],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            await EnsurePropertyLabelsAsync(
+                    element,
+                    Labels(
+                        ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
+                        ("eyebrow", "Eyebrow (legacy)", "Prefer the eyebrow inside Heading. Kept for existing content.")),
                     created,
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -219,6 +280,21 @@ public sealed partial class StarterKitComponentSchemaInstaller
             }
         }
     }
+
+    /// <summary>
+    /// Component fields that should use TipTap Rich Text (Body and equivalent long copy).
+    /// Upgrades repoint TextArea/Description/TextBox; schema definitions use <c>dts.RichText</c>.
+    /// </summary>
+    internal static readonly (Guid Element, string Alias, string Name)[] RichTextBodyProperties =
+    [
+        (ComponentSchemaAliases.TextSectionContentKey, "body", "Body"),
+        (ComponentSchemaAliases.ContentMediaContentKey, "body", "Body"),
+        (ComponentSchemaAliases.HeroContentKey, "description", "Description"),
+        (ComponentSchemaAliases.FaqItemKey, "answer", "Answer"),
+        (ComponentSchemaAliases.TabItemKey, "content", "Panel Content"),
+        (SiteBuilderAliases.ArticleDocumentTypeKey, SiteBuilderAliases.ArticleBody, "Article Text"),
+        (FooterBuilderAliases.TextKey, "text", "Text"),
+    ];
 
     private static readonly Guid[] HeadingEditorElements =
     [
@@ -260,15 +336,32 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ComponentSchemaAliases.PricingPlanKey,
     ];
 
+    /// <summary>
+    /// Section content types where eyebrow lives in the Heading editor; the separate field is Advanced/legacy.
+    /// </summary>
+    private static readonly Guid[] EyebrowInHeadingElements =
+    [
+        ComponentSchemaAliases.HeroContentKey,
+        ComponentSchemaAliases.FeatureGridContentKey,
+        ComponentSchemaAliases.CardGridContentKey,
+        ComponentSchemaAliases.ContentMediaContentKey,
+        ComponentSchemaAliases.CtaBannerContentKey,
+        ComponentSchemaAliases.TeamContentKey,
+        ComponentSchemaAliases.ProcessContentKey,
+        ComponentSchemaAliases.CountdownContentKey,
+        ComponentSchemaAliases.ScheduleContentKey,
+        ComponentSchemaAliases.CaseStudyContentKey,
+    ];
+
     /// <summary>Desired Content-tab property order for upgrades (properties not listed stay put).</summary>
     private static readonly (Guid Element, string[] ContentOrder)[] ContentTabLayouts =
     [
         (ComponentSchemaAliases.TextSectionContentKey, ["heading", "introduction", "body", "buttons"]),
-        (ComponentSchemaAliases.HeroContentKey, ["eyebrow", "heading", "description", "supportingText", "media", "mediaAlt", "videoUrl", "buttons"]),
-        (ComponentSchemaAliases.FeatureGridContentKey, ["eyebrow", "heading", "description", "columns", "buttons"]),
-        (ComponentSchemaAliases.CardGridContentKey, ["eyebrow", "heading", "description", "columns", "buttons"]),
-        (ComponentSchemaAliases.ContentMediaContentKey, ["eyebrow", "heading", "body", "media", "mediaAlt", "buttons"]),
-        (ComponentSchemaAliases.CtaBannerContentKey, ["eyebrow", "heading", "description", "media", "buttons"]),
+        (ComponentSchemaAliases.HeroContentKey, ["heading", "description", "supportingText", "mediaSource", "buttons"]),
+        (ComponentSchemaAliases.FeatureGridContentKey, ["heading", "description", "columns", "buttons"]),
+        (ComponentSchemaAliases.CardGridContentKey, ["heading", "description", "columns", "buttons"]),
+        (ComponentSchemaAliases.ContentMediaContentKey, ["heading", "body", "media", "mediaAlt", "buttons"]),
+        (ComponentSchemaAliases.CtaBannerContentKey, ["heading", "description", "media", "buttons"]),
         (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "buttons"]),
     ];
 

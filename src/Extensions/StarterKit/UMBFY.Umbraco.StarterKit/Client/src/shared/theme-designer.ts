@@ -6,6 +6,12 @@ export interface RecipeColors {
   accent?: string | null;
   background: string;
   text?: string | null;
+  /** Heading colour (optional; defaults to body text). */
+  heading?: string | null;
+  /** Hover shade of the main brand colour (optional; derived when unset). */
+  primaryHover?: string | null;
+  /** Hover colour of links (optional; derived when unset). */
+  linkHover?: string | null;
   dark?: string | null;
 }
 
@@ -55,9 +61,135 @@ export interface RecipeTextStyle {
   gradientAngle?: number | null;
 }
 
+/** THEME-R07: a Section Style preset (background scheme/gradient plus optional spacing tokens). */
+export interface RecipeSectionStyle {
+  id: string;
+  name: string;
+  scheme?: string | null;
+  gradientFrom?: string | null;
+  gradientTo?: string | null;
+  gradientAngle?: number | null;
+  shadow?: "none" | "subtle" | "soft" | "elevated" | null;
+  radius?: "none" | "small" | "medium" | "large" | null;
+  padding?: "compact" | "normal" | "spacious" | null;
+}
+
+/** THEME-R06: Header appearance palette (layout stays in Header Designer). */
+export interface RecipeHeaderAppearance {
+  background?: string | null;
+  navText?: string | null;
+  navHover?: string | null;
+  navActive?: string | null;
+  dropdownBackground?: string | null;
+  dropdownText?: string | null;
+  dropdownHoverBackground?: string | null;
+  stickyBackground?: string | null;
+  stickyNavText?: string | null;
+  logoVariant?: "light" | "dark" | null;
+  ctaButtonStyleId?: string | null;
+}
+
+/** THEME-R06: Footer appearance palette (layout stays in Footer Designer). */
+export interface RecipeFooterAppearance {
+  background?: string | null;
+  headingText?: string | null;
+  bodyText?: string | null;
+  link?: string | null;
+  linkHover?: string | null;
+  mutedText?: string | null;
+  bottomBarBackground?: string | null;
+  bottomBarText?: string | null;
+  newsletterBackground?: string | null;
+  newsletterButtonStyleId?: string | null;
+}
+
 export const MAX_CUSTOM_SCHEMES = 8;
-export const MAX_BUTTON_STYLES = 6;
-export const MAX_TEXT_STYLES = 8;
+/** Practical soft limit per style registry (mirrors server StyleRegistry.SoftMaxStyles). */
+export const SOFT_STYLE_LIMIT = 48;
+/** @deprecated Use SOFT_STYLE_LIMIT — kept for existing imports. */
+export const MAX_BUTTON_STYLES = SOFT_STYLE_LIMIT;
+/** @deprecated Use SOFT_STYLE_LIMIT — kept for existing imports. */
+export const MAX_TEXT_STYLES = SOFT_STYLE_LIMIT;
+
+export const CONTENT_DEFAULT_ID = "umbfy-content-default";
+export const BUTTON_DEFAULT_ID = "umbfy-button-default";
+export const SECTION_DEFAULT_ID = "umbfy-section-default";
+
+const CONTENT_PREFIX = "umbfy-c";
+const BUTTON_PREFIX = "umbfy-btn-";
+const SECTION_PREFIX = "umbfy-s";
+
+function parseSequentialStyleNumber(id: string, prefix: string): number | null {
+  if (!id.startsWith(prefix)) return null;
+  const n = Number.parseInt(id.slice(prefix.length), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function allocateStyleId(prefix: string, nextId: number, taken: string[]): { id: string; nextId: number } {
+  let floor = Math.max(1, nextId);
+  for (const id of taken) {
+    const n = parseSequentialStyleNumber(id, prefix);
+    if (n != null) floor = Math.max(floor, n + 1);
+  }
+  return { id: `${prefix}${floor}`, nextId: floor + 1 };
+}
+
+export function allocateContentStyleId(nextId: number, taken: string[]): { id: string; nextId: number } {
+  return allocateStyleId(CONTENT_PREFIX, nextId, taken);
+}
+
+export function allocateButtonStyleId(nextId: number, taken: string[]): { id: string; nextId: number } {
+  return allocateStyleId(BUTTON_PREFIX, nextId, taken);
+}
+
+export function allocateSectionStyleId(nextId: number, taken: string[]): { id: string; nextId: number } {
+  return allocateStyleId(SECTION_PREFIX, nextId, taken);
+}
+
+export function ensureDefaultButtonStyles(
+  buttons?: { styles?: RecipeButtonStyle[] | null; nextId?: number } | null,
+): { styles: RecipeButtonStyle[]; nextId: number } {
+  const styles = [...(buttons?.styles ?? [])];
+  let next = Math.max(1, buttons?.nextId ?? 1);
+  if (!styles.some((s) => s.id === BUTTON_DEFAULT_ID)) {
+    styles.unshift({ id: BUTTON_DEFAULT_ID, name: "Default Button", base: "solid", scheme: "brand" });
+  }
+  for (const s of styles) {
+    const n = parseSequentialStyleNumber(s.id, BUTTON_PREFIX);
+    if (n != null) next = Math.max(next, n + 1);
+  }
+  return { styles, nextId: next };
+}
+
+export function ensureDefaultContentStyles(
+  text?: { styles?: RecipeTextStyle[] | null; nextId?: number } | null,
+): { styles: RecipeTextStyle[]; nextId: number } {
+  const styles = [...(text?.styles ?? [])];
+  let next = Math.max(1, text?.nextId ?? 1);
+  if (!styles.some((s) => s.id === CONTENT_DEFAULT_ID)) {
+    styles.unshift({ id: CONTENT_DEFAULT_ID, name: "Default Content", roleId: "type.body", group: "Body" });
+  }
+  for (const s of styles) {
+    const n = parseSequentialStyleNumber(s.id, CONTENT_PREFIX);
+    if (n != null) next = Math.max(next, n + 1);
+  }
+  return { styles, nextId: next };
+}
+
+export function ensureDefaultSectionStyles(
+  sections?: { styles?: RecipeSectionStyle[] | null; nextId?: number } | null,
+): { styles: RecipeSectionStyle[]; nextId: number } {
+  const styles = [...(sections?.styles ?? [])];
+  let next = Math.max(1, sections?.nextId ?? 1);
+  if (!styles.some((s) => s.id === SECTION_DEFAULT_ID)) {
+    styles.unshift({ id: SECTION_DEFAULT_ID, name: "Default Section", padding: "normal" });
+  }
+  for (const s of styles) {
+    const n = parseSequentialStyleNumber(s.id, SECTION_PREFIX);
+    if (n != null) next = Math.max(next, n + 1);
+  }
+  return { styles, nextId: next };
+}
 const BUILT_IN_SCHEMES = ["page", "surface", "soft", "muted", "light", "brand", "brand-secondary", "accent", "dark", "success", "warning", "error"];
 const BUILT_IN_BUTTONS = ["primary", "secondary", "outline", "ghost", "text", "destructive"];
 const BUILT_IN_TEXT = ["display-xl", "display-l", "display-m", "heading-xl", "heading-l", "heading-m", "heading-s", "body-l", "body-m", "body-s", "caption", "eyebrow"];
@@ -78,10 +210,16 @@ export interface ThemeRecipe {
   colors: RecipeColors;
   /** SK-08.12: custom colour schemes. */
   palette?: { schemes?: RecipeScheme[] | null } | null;
-  /** SK-08.12: the theme's own button styles. */
-  buttons?: { styles?: RecipeButtonStyle[] | null } | null;
-  /** SK-08.14: the theme's own heading and paragraph styles. */
-  text?: { styles?: RecipeTextStyle[] | null } | null;
+  /** SK-08.12 / THEME-R04: Button Style registry. */
+  buttons?: { styles?: RecipeButtonStyle[] | null; nextId?: number } | null;
+  /** SK-08.14 / THEME-R03: Content Style registry. */
+  text?: { styles?: RecipeTextStyle[] | null; nextId?: number } | null;
+  /** THEME-R07: Section Style registry. */
+  sections?: { styles?: RecipeSectionStyle[] | null; nextId?: number } | null;
+  /** THEME-R06: Header appearance palette. */
+  header?: RecipeHeaderAppearance | null;
+  /** THEME-R06: Footer appearance palette. */
+  footer?: RecipeFooterAppearance | null;
   fonts: { heading: RecipeFont; body: RecipeFont; hosting: "google" | "self" };
   type: {
     baseSize: number;
@@ -118,6 +256,14 @@ export interface ThemeRecipe {
     sectionWidth?: "standard" | "wide" | "extra-wide" | "full" | null;
     headingAlign?: "start" | "center" | null;
   };
+  /** Logo size and whether the site name sits beside the image. */
+  logo?: {
+    size?: "small" | "medium" | "large" | "xlarge" | null;
+    /** Custom height in px (20–120); overrides size when set. */
+    height?: number | null;
+    /** Show site name beside the logo image (name always shows when there is no image). */
+    showName?: boolean;
+  } | null;
   /** Schema 2 (SK-08.4.1): spacing beyond density; null/undefined inherits. */
   spacing?: {
     unit?: "compact" | "standard" | "roomy" | null;
@@ -134,6 +280,13 @@ export interface ThemeRecipe {
     easing?: "standard" | "smooth" | "snappy" | "gentle" | null;
     hoverLift?: "none" | "subtle" | "normal" | "strong" | null;
   } | null;
+  /**
+   * SK-NEXT-02: named responsive breakpoint scale; null/undefined inherits design-system defaults
+   * (tablet 40rem / desktop 64rem / wide 80rem).
+   */
+  breakpoints?: {
+    preset?: "compact" | "standard" | "wide" | null;
+  } | null;
   darkMode: "off" | "auto";
   overrides?: Record<string, string> | null;
   locks?: string[] | null;
@@ -146,6 +299,29 @@ export type Panel = "colors" | "fonts" | "type" | "shape" | "layout" | "motion" 
 
 export type Spacing = NonNullable<ThemeRecipe["spacing"]>;
 export type Motion = NonNullable<ThemeRecipe["motion"]>;
+export type Breakpoints = NonNullable<ThemeRecipe["breakpoints"]>;
+export type Logo = NonNullable<ThemeRecipe["logo"]>;
+
+/** Named breakpoint scales shown in Theme Designer 2.0 (mirrors ThemeRecipeBuilder). */
+export const BREAKPOINT_PRESETS: ReadonlyArray<{
+  id: NonNullable<Breakpoints["preset"]>;
+  name: string;
+  help: string;
+  tablet: string;
+  desktop: string;
+  wide: string;
+}> = [
+  { id: "compact", name: "Compact", help: "Layouts switch earlier — good for content-heavy sites.", tablet: "36rem", desktop: "56rem", wide: "72rem" },
+  { id: "standard", name: "Standard", help: "Design-system defaults used by the site stylesheet.", tablet: "40rem", desktop: "64rem", wide: "80rem" },
+  { id: "wide", name: "Wide", help: "Layouts switch later — keeps columns longer on mid-size screens.", tablet: "48rem", desktop: "72rem", wide: "90rem" },
+];
+
+export const LOGO_SIZES: ReadonlyArray<{ id: NonNullable<Logo["size"]>; name: string; rem: string }> = [
+  { id: "small", name: "Small", rem: "2rem" },
+  { id: "medium", name: "Medium", rem: "2.5rem" },
+  { id: "large", name: "Large", rem: "3.25rem" },
+  { id: "xlarge", name: "Extra large", rem: "4.5rem" },
+];
 
 export const DEFAULT_RECIPE: ThemeRecipe = {
   schemaVersion: 2,
@@ -182,6 +358,17 @@ export function toRecipe(raw: unknown): ThemeRecipe {
     type: { ...DEFAULT_RECIPE.type, ...(v.type ?? {}) },
     shape: { ...DEFAULT_RECIPE.shape, ...(v.shape ?? {}) },
     layout: { ...DEFAULT_RECIPE.layout, ...(v.layout ?? {}) },
+    buttons: v.buttons
+      ? { styles: v.buttons.styles ?? null, ...(v.buttons.nextId != null ? { nextId: v.buttons.nextId } : {}) }
+      : undefined,
+    text: v.text
+      ? { styles: v.text.styles ?? null, ...(v.text.nextId != null ? { nextId: v.text.nextId } : {}) }
+      : undefined,
+    sections: v.sections
+      ? { styles: v.sections.styles ?? null, ...(v.sections.nextId != null ? { nextId: v.sections.nextId } : {}) }
+      : undefined,
+    header: v.header ?? undefined,
+    footer: v.footer ?? undefined,
   };
 }
 
@@ -281,6 +468,23 @@ export function setMotion<K extends keyof Motion>(recipe: ThemeRecipe, key: K, v
   return { ...recipe, motion: compact({ ...(recipe.motion ?? {}), [key]: value }) };
 }
 
+/** Sets the breakpoint preset; null clears the section (inherits design-system defaults). */
+export function setBreakpoints(recipe: ThemeRecipe, preset: Breakpoints["preset"] | null): ThemeRecipe {
+  return { ...recipe, breakpoints: preset ? { preset } : null };
+}
+
+/** Sets a logo choice; an empty logo section is removed (inherits everything). */
+export function setLogo(recipe: ThemeRecipe, patch: Partial<Logo>): ThemeRecipe {
+  const next = { ...(recipe.logo ?? {}), ...patch } as Logo;
+  if (patch.height != null) delete (next as { size?: unknown }).size;
+  if (patch.size != null) delete (next as { height?: unknown }).height;
+  const cleaned: Logo = {};
+  if (next.size) cleaned.size = next.size;
+  if (typeof next.height === "number") cleaned.height = Math.min(120, Math.max(20, Math.round(next.height)));
+  if (next.showName) cleaned.showName = true;
+  return { ...recipe, logo: Object.keys(cleaned).length ? cleaned : null };
+}
+
 function compact<T extends object>(value: T): T | null {
   const entries = Object.entries(value).filter(([, v]) => v != null);
   return entries.length ? (Object.fromEntries(entries) as T) : null;
@@ -301,7 +505,7 @@ export function motionIntensity(recipe: ThemeRecipe): string | null {
 }
 
 /** Panels whose inheritable choices can be reset in one go. */
-export type ResettableSection = "type" | "spacing" | "shape" | "layout" | "motion";
+export type ResettableSection = "type" | "spacing" | "shape" | "layout" | "motion" | "breakpoints";
 
 const OPTIONAL_FIELDS: Record<"type" | "shape" | "layout", string[]> = {
   type: ["headingLineHeight", "headingTracking", "bodyTracking", "paragraphSpacing", "bodyWeight"],
@@ -313,15 +517,28 @@ const OPTIONAL_FIELDS: Record<"type" | "shape" | "layout", string[]> = {
 export function resetSection(recipe: ThemeRecipe, section: ResettableSection): ThemeRecipe {
   if (section === "spacing") return { ...recipe, spacing: null };
   if (section === "motion") return { ...recipe, motion: null };
+  if (section === "breakpoints") return { ...recipe, breakpoints: null };
+  if (section === "layout") return { ...recipe, layout: resetOptional(recipe.layout, OPTIONAL_FIELDS.layout), logo: null };
   const next = { ...recipe[section] } as Record<string, unknown>;
   for (const key of OPTIONAL_FIELDS[section]) delete next[key];
   return { ...recipe, [section]: next };
+}
+
+function resetOptional<T extends object>(section: T, keys: string[]): T {
+  const next = { ...section } as Record<string, unknown>;
+  for (const key of keys) delete next[key];
+  return next as T;
 }
 
 /** True when a section has inheritable choices set (shows "Reset to defaults"). */
 export function hasOverrides(recipe: ThemeRecipe, section: ResettableSection): boolean {
   if (section === "spacing") return Object.values(recipe.spacing ?? {}).some((v) => v != null);
   if (section === "motion") return Object.values(recipe.motion ?? {}).some((v) => v != null);
+  if (section === "breakpoints") return recipe.breakpoints?.preset != null;
+  if (section === "layout") {
+    const values = recipe.layout as Record<string, unknown>;
+    return OPTIONAL_FIELDS.layout.some((key) => values[key] != null) || !!recipe.logo;
+  }
   const values = recipe[section] as Record<string, unknown>;
   return OPTIONAL_FIELDS[section].some((key) => values[key] != null);
 }
@@ -361,8 +578,17 @@ export function motionPreview(recipe: ThemeRecipe): { duration: string; easing: 
   return { duration, easing, lift };
 }
 
-/** Designer sections, in display order (SK-08.4.5 accordion). */
-export type DesignerSection = "start" | Panel | "spacing" | "locks";
+/** Designer sections (SK-NEXT-02 Theme Designer 2.0 left-nav). */
+export type DesignerSection =
+  | "start"
+  | Panel
+  | "spacing"
+  | "backgrounds"
+  | "breakpoints"
+  | "locks"
+  | "sections"
+  | "headerChrome"
+  | "footerChrome";
 
 const cap = (v: string) => v[0].toUpperCase() + v.slice(1).replace("-", " ");
 const BACKGROUNDS: Record<string, string> = { white: "White", warm: "Warm", cool: "Cool", tinted: "Tinted" };
@@ -381,7 +607,15 @@ export function sectionSummary(
     case "start":
       return presetName ? `Based on ${presetName}` : "Pick a starting look";
     case "colors":
-      return `${recipe.colors.primary.toUpperCase()} · ${BACKGROUNDS[recipe.colors.background] ?? "Custom"} background${recipe.darkMode === "auto" ? " · dark mode" : ""}`;
+      return `${recipe.colors.primary.toUpperCase()}${recipe.darkMode === "auto" ? " · dark mode" : ""}`;
+    case "backgrounds":
+      return `${BACKGROUNDS[recipe.colors.background] ?? "Custom"} page${recipe.colors.dark ? " · custom dark" : ""}`;
+    case "breakpoints": {
+      const preset = recipe.breakpoints?.preset;
+      if (!preset) return "Default (40 / 64 / 80 rem)";
+      const named = BREAKPOINT_PRESETS.find((p) => p.id === preset);
+      return named ? `${named.name} · ${named.tablet} / ${named.desktop} / ${named.wide}` : "Default";
+    }
     case "fonts": {
       const heading = recipe.fonts.heading.id === "custom" ? recipe.fonts.heading.name ?? "Custom" : fontName(recipe.fonts.heading.id);
       const body = recipe.fonts.body.id === "custom" ? recipe.fonts.body.name ?? "Custom" : fontName(recipe.fonts.body.id);
@@ -393,8 +627,19 @@ export function sectionSummary(
       return `${cap(recipe.layout.density)} whitespace${recipe.spacing?.section ? ` · ${cap(recipe.spacing.section)} sections` : ""}`;
     case "shape":
       return `${cap(recipe.shape.corners)} corners · ${cap(recipe.shape.buttons)} buttons · ${cap(recipe.shape.shadows)} shadows`;
-    case "layout":
-      return `${recipe.layout.width === "fluid" ? "Full" : cap(recipe.layout.width)} width${recipe.layout.headingAlign === "center" ? " · centred headings" : ""}`;
+    case "layout": {
+      const logo = recipe.logo?.height
+        ? `${recipe.logo.height}px logo`
+        : recipe.logo?.size
+          ? `${cap(recipe.logo.size)} logo`
+          : null;
+      return [
+        `${recipe.layout.width === "fluid" ? "Full" : cap(recipe.layout.width)} width`,
+        recipe.layout.headingAlign === "center" ? "centred headings" : null,
+        logo,
+        recipe.logo?.showName ? "name with logo" : null,
+      ].filter(Boolean).join(" · ");
+    }
     case "motion": {
       const id = motionIntensity(recipe);
       if (id) return MOTION_INTENSITIES.find((p) => p.id === id)!.name;
@@ -409,5 +654,13 @@ export function sectionSummary(
       const n = recipe.locks?.length ?? 0;
       return n ? `${n} locked` : "Nothing locked";
     }
+    case "sections": {
+      const n = ensureDefaultSectionStyles(recipe.sections).styles.filter((s) => s.id !== SECTION_DEFAULT_ID).length;
+      return n ? `${n} custom style${n === 1 ? "" : "s"}` : "Default section style";
+    }
+    case "headerChrome":
+      return recipe.header ? "Custom header palette" : "Default";
+    case "footerChrome":
+      return recipe.footer ? "Custom footer palette" : "Default";
   }
 }

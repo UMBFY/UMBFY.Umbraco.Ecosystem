@@ -83,8 +83,8 @@ public sealed class DesignAdoptionTests
         string html = renderer.RenderCardGrid(new MarketingRenderModel<CardGridContent>(
             new CardGridContent("Cards", [plain, styled]), "standard", string.Empty, "umbfy-component"));
 
-        Assert.Contains("<li class=\"umbfy-card\"><h3 class=\"umbfy-card__title\">Plain</h3><p>Text</p></li>", html);
-        Assert.Contains("<li class=\"umbfy-card umbfy-scheme umbfy-scheme--brand\" style=\"--umbfy-span:2;\"><span class=\"umbfy-card__icon\" data-icon=\"rocket\" aria-hidden=\"true\"></span>", html);
+        Assert.Contains("<article class=\"umbfy-card\"><h3 class=\"umbfy-card__title\">Plain</h3><p>Text</p></article>", html);
+        Assert.Contains("<article class=\"umbfy-card umbfy-scheme umbfy-scheme--brand\" style=\"--umbfy-span:2;\"><span class=\"umbfy-card__icon\" data-icon=\"rocket\" aria-hidden=\"true\"></span>", html);
         Assert.Contains("<h4 class=\"umbfy-card__title umbfy-type-h2\">Styled</h4><p class=\"umbfy-type-body-small\">Text</p>", html);
     }
 
@@ -99,8 +99,8 @@ public sealed class DesignAdoptionTests
         string html = renderer.RenderFeatureGrid(new MarketingRenderModel<FeatureGridContent>(
             new FeatureGridContent("Features", [plain, styled]), "icon-top", string.Empty, "umbfy-component"));
 
-        Assert.Contains("<li class=\"umbfy-feature-grid__item\"><span class=\"umbfy-feature-grid__icon\" data-icon=\"bolt\"", html);
-        Assert.Contains("<h3 class=\"umbfy-feature-grid__title\">Plain</h3><p>Text</p></li>", html);
+        Assert.Contains("<div class=\"umbfy-feature-grid__item\"><span class=\"umbfy-feature-grid__icon\" data-icon=\"bolt\"", html);
+        Assert.Contains("<h3 class=\"umbfy-feature-grid__title\">Plain</h3><p>Text</p></div>", html);
         Assert.Contains("umbfy-feature-grid__item umbfy-scheme umbfy-scheme--brand umbfy-cd--border-dashed\" style=\"--umbfy-span:2;\"", html);
         Assert.Contains("<h4 class=\"umbfy-feature-grid__title umbfy-type-h2\">Styled</h4><p class=\"umbfy-type-body-small\">Text</p>", html);
     }
@@ -200,6 +200,114 @@ public sealed class DesignAdoptionTests
         Assert.Contains("<h1 class=\"umbfy-hero__heading\">Welcome</h1>", renderer.RenderHero(hero));
         Assert.Contains("<h1 class=\"umbfy-hero__heading umbfy-type-display-xl\">Welcome</h1>",
             renderer.RenderHero(hero with { HeadingStyle = UmbfyTextStyle.Resolve(new TypographyStyleValue(Pev, StyleValueMode.Preset, RoleId: "type.display-xl"), "h1") }));
+    }
+
+    [Fact]
+    public async Task Hero_LeadStyle_AppliesToRichTextDescription()
+    {
+        FoundationMarkupRenderer renderer = new();
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer()
+            .BuildHeroAsync(
+                new HeroContent("Welcome", Description: "<p>Ship faster with <strong>UMBFY</strong>.</p>", HeadingLevel: 1),
+                "centered",
+                "site:default");
+
+        UmbfyTextStyle lead = UmbfyTextStyle.Resolve(
+            new TypographyStyleValue(Pev, StyleValueMode.Preset, RoleId: "type.body-large", Alignment: "center", ColorTokenId: "brand"),
+            "p",
+            UmbfyTextStyle.TextElements);
+        string html = renderer.RenderHero(hero with { LeadStyle = lead });
+
+        Assert.Contains("umbfy-hero__description umbfy-richtext", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-type-body-large", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-text-center", html, StringComparison.Ordinal);
+        Assert.Contains("color:var(--umbfy-color-primary)", html, StringComparison.Ordinal);
+        Assert.Contains("<p>Ship faster with <strong>UMBFY</strong>.</p>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Hero_PanelLook_PutsOverlayMediaOnFloatingSurface()
+    {
+        FoundationMarkupRenderer renderer = new();
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer()
+            .BuildHeroAsync(
+                new HeroContent(
+                    "Welcome",
+                    Description: "Hello",
+                    VideoUrl: "/media/demo.mp4",
+                    MediaUrl: "/media/poster.jpg",
+                    HeadingLevel: 1),
+                "video",
+                "site:default");
+
+        string panelClasses = hero.CssClasses + " umbfy-cd--panel umbfy-cd--preset-inverted";
+        string html = renderer.RenderHero(hero with
+        {
+            CssClasses = panelClasses,
+            InlineStyle = "background-color:var(--umbfy-color-primary);color:var(--umbfy-color-text-inverse);",
+        });
+
+        Assert.Contains("umbfy-hero--panel-surface", html, StringComparison.Ordinal);
+        Assert.Contains(
+            "umbfy-hero__inner umbfy-container umbfy-align-center\" style=\"background-color:var(--umbfy-color-primary);color:var(--umbfy-color-text-inverse);\"",
+            html,
+            StringComparison.Ordinal);
+        // Section band has no inline paint — only the floating panel does.
+        Assert.DoesNotContain("data-umbfy-variant=\"video\" style=", html, StringComparison.Ordinal);
+        // Video is inside the panel, not a section sibling before the inner.
+        int videoAt = html.IndexOf("umbfy-hero__video", StringComparison.Ordinal);
+        int innerAt = html.IndexOf("umbfy-hero__inner", StringComparison.Ordinal);
+        Assert.True(videoAt > innerAt, "Background video must render inside the floating panel");
+
+        string fullWidth = renderer.RenderHero(hero with
+        {
+            CssClasses = panelClasses + " umbfy-width-full",
+            InlineStyle = "background-color:var(--umbfy-color-primary);",
+        });
+        Assert.DoesNotContain("umbfy-hero--panel-surface", fullWidth, StringComparison.Ordinal);
+        int fullVideo = fullWidth.IndexOf("umbfy-hero__video", StringComparison.Ordinal);
+        int fullInner = fullWidth.IndexOf("umbfy-hero__inner", StringComparison.Ordinal);
+        Assert.True(fullVideo < fullInner, "Full-width keeps video on the section band");
+    }
+
+    [Theory]
+    [InlineData("umbfy-cd--panel umbfy-cd--preset-card", true)]
+    [InlineData("umbfy-cd--panel umbfy-width-full", false)]
+    [InlineData("umbfy-component--hero", false)]
+    public void HeroUsesPanelSurface_RespectsFullWidth(string classes, bool expected) =>
+        Assert.Equal(expected, FoundationMarkupRenderer.HeroUsesPanelSurface(classes));
+
+    [Theory]
+    [InlineData("small", "umbfy-hero--height-small")]
+    [InlineData("medium", "umbfy-hero--height-medium")]
+    [InlineData("large", "umbfy-hero--height-large")]
+    [InlineData("viewport", "umbfy-hero--height-viewport")]
+    [InlineData("huge", null)]
+    [InlineData(null, null)]
+    public void HeroHeightClass_MapsPresets(string? stored, string? expected) =>
+        Assert.Equal(expected, HeroBlockMapper.HeroHeightClass(stored));
+
+    [Fact]
+    public async Task Hero_PanelSurface_KeepsVideoInside_AndHeightClassOnSection()
+    {
+        FoundationMarkupRenderer renderer = new();
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer()
+            .BuildHeroAsync(
+                new HeroContent("Welcome", VideoUrl: "/media/demo.mp4", MediaUrl: "/media/poster.jpg", HeadingLevel: 1),
+                "video",
+                "site:default");
+
+        string html = renderer.RenderHero(hero with
+        {
+            CssClasses = hero.CssClasses + " umbfy-cd--panel umbfy-cd--preset-card umbfy-hero--height-large umbfy-hero--has-video",
+        });
+
+        Assert.Contains("umbfy-hero--panel-surface", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-hero--height-large", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-cd--preset-card", html, StringComparison.Ordinal);
+        int videoAt = html.IndexOf("umbfy-hero__video", StringComparison.Ordinal);
+        int innerAt = html.IndexOf("umbfy-hero__inner", StringComparison.Ordinal);
+        Assert.True(videoAt > innerAt);
     }
 
     // ------------------------------------------------------------------ component field review

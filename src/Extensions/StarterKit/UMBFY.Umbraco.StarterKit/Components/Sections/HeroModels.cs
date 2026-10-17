@@ -11,11 +11,28 @@ public sealed record HeroContent(
     string? MediaUrl = null,
     string? MediaAlt = null,
     string? VideoUrl = null,
+    string? EmbedUrl = null,
     UmbfyButtonGroup? Buttons = null,
-    int HeadingLevel = 2)
+    int HeadingLevel = 2,
+    string EyebrowPosition = "top",
+    string EyebrowAlign = "start",
+    string HeadingWeight = "m",
+    string HeadingLine = "none",
+    string HeadingLineWidth = "m",
+    MediaSourceKind MediaKind = MediaSourceKind.None)
 {
-    public bool HasMedia => !string.IsNullOrWhiteSpace(MediaUrl) || !string.IsNullOrWhiteSpace(VideoUrl);
-    public bool HasVideo => !string.IsNullOrWhiteSpace(VideoUrl);
+    public bool HasMedia =>
+        MediaKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo
+            ? !string.IsNullOrWhiteSpace(EmbedUrl)
+            : !string.IsNullOrWhiteSpace(MediaUrl) || !string.IsNullOrWhiteSpace(VideoUrl) || !string.IsNullOrWhiteSpace(EmbedUrl);
+
+    public bool HasVideo => MediaKind is MediaSourceKind.Video
+        ? !string.IsNullOrWhiteSpace(VideoUrl)
+        : MediaKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo
+            ? !string.IsNullOrWhiteSpace(EmbedUrl)
+            : !string.IsNullOrWhiteSpace(VideoUrl);
+
+    public bool HasEmbed => MediaKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && !string.IsNullOrWhiteSpace(EmbedUrl);
     public bool HasButtons => Buttons is { Buttons.Count: > 0 };
 }
 

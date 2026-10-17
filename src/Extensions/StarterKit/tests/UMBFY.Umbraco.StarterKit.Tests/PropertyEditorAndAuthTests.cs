@@ -11,9 +11,11 @@ public sealed class PropertyEditorAndAuthTests
     [Fact]
     public void Catalog_RegistersTenEditors()
     {
-        Assert.Equal(11, PropertyEditorCatalog.All.Count);
+        Assert.Equal(14, PropertyEditorCatalog.All.Count);
         Assert.Contains(PropertyEditorCatalog.All, d => d.Alias == PropertyEditorCatalog.ColorTokenPicker);
         Assert.Contains(PropertyEditorCatalog.All, d => d.Alias == PropertyEditorCatalog.SectionAppearance);
+        Assert.Contains(PropertyEditorCatalog.All, d => d.Alias == PropertyEditorCatalog.ContentStylePicker);
+        Assert.Contains(PropertyEditorCatalog.All, d => d.Alias == PropertyEditorCatalog.SectionStylePicker);
     }
 
     [Fact]

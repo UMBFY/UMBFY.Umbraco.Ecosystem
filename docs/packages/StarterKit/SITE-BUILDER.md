@@ -114,7 +114,12 @@ Sites rendering with Umbraco's own `GetBlockGridHtmlAsync()` also work: the pack
    `Views/Partials/Umbfy/Components/Hero/SplitLeft.cshtml` (one variant) or
    `Views/Partials/Umbfy/Components/FeatureGrid/Default.cshtml` (all variants). The model type is
    declared at the top of each packaged view.
-4. **Layout.** Copy `Views/Umbfy/Layout.cshtml` / `Page.cshtml`, or assign your own template to the
+4. **Shared heading / buttons.** Prefer overriding
+   `Views/Partials/Umbfy/Shared/_Heading.cshtml` or `_Buttons.cshtml` when you want one change to
+   apply to every block that uses the `umbfyBlockHeading` / `umbfyBlockActions` compositions.
+   Packaged component views call `HeadingMarkup` / `IFoundationMarkupRenderer` so eyebrow, weight
+   and line stay consistent on Hero, Text Section and marketing sections.
+5. **Layout.** Copy `Views/Umbfy/Layout.cshtml` / `Page.cshtml`, or assign your own template to the
    document type (the controller then uses it).
 
 View existence is cached per process: restart the site after adding an override.

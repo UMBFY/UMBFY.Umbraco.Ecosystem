@@ -200,8 +200,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
             await EnsureMissingPropertiesAsync(
                     cardGrid,
                     [
-                        Prop("eyebrow", "Eyebrow", dts.TextBox, "content", "Content", 0, "Small line above the heading."),
                         Prop("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons under the heading and description."),
+                        Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, "Prefer the eyebrow inside Heading.", isLegacy: true),
                     ],
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -312,6 +312,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         [SiteBuilderAliases.TextStyle] = "appearance",
         [SiteBuilderAliases.ComponentDesign] = "appearance",
         ["alignment"] = "layout",
+        ["heroHeight"] = "layout",
         ["spacing"] = "layout",
         ["gap"] = "layout",
         [SiteBuilderAliases.GridLayout] = "layout",

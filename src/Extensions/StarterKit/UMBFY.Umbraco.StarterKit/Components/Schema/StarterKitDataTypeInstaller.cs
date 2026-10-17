@@ -46,8 +46,10 @@ public sealed class StarterKitDataTypeSet
     public required IDataType RichText { get; init; }
     public required IDataType HeadingLevel { get; init; }
     public required IDataType Heading { get; init; }
+    public required IDataType MediaSource { get; init; }
     public required IDataType ComponentVariant { get; init; }
     public required IDataType HeroVariant { get; init; }
+    public required IDataType HeroHeight { get; init; }
     public required IDataType ButtonSize { get; init; }
     public required IDataType ButtonShape { get; init; }
     public required IDataType IconPosition { get; init; }
@@ -166,11 +168,26 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
+        IDataType heroHeight = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.HeroHeightKey,
+                StarterKitDataTypeCatalog.HeroHeightName,
+                SchemaFolderCatalog.DtContentKey,
+                StarterKitDataTypeCatalog.HeroHeightItems,
+                PropertyEditorCatalog.DropdownChipPicker,
+                reconcile: true,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // Button Size / Shape / Icon Position: DropDown.Flexible storage + visual chip/checkbox UI.
         IDataType buttonSize = await EnsureDropdownAsync(
                 StarterKitDataTypeCatalog.ButtonSizeKey,
                 StarterKitDataTypeCatalog.ButtonSizeName,
                 SchemaFolderCatalog.DtContentKey,
                 StarterKitDataTypeCatalog.ButtonSizeItems,
+                PropertyEditorCatalog.DropdownChipPicker,
+                reconcile: true,
                 created,
                 skipped,
                 cancellationToken)
@@ -181,6 +198,8 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.ButtonShapeName,
                 SchemaFolderCatalog.DtContentKey,
                 StarterKitDataTypeCatalog.ButtonShapeItems,
+                PropertyEditorCatalog.DropdownChipPicker,
+                reconcile: true,
                 created,
                 skipped,
                 cancellationToken)
@@ -191,6 +210,8 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.IconPositionName,
                 SchemaFolderCatalog.DtContentKey,
                 StarterKitDataTypeCatalog.IconPositionItems,
+                PropertyEditorCatalog.DropdownChipPicker,
+                reconcile: true,
                 created,
                 skipped,
                 cancellationToken)
@@ -340,6 +361,19 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
+        IDataType mediaSource = await EnsureConfiguredEditorAsync(
+                StarterKitDataTypeCatalog.MediaSourceKey,
+                StarterKitDataTypeCatalog.MediaSourceName,
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.MediaSource,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IDataType background = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.BackgroundEditorKey,
                 StarterKitDataTypeCatalog.BackgroundEditorName,
@@ -352,6 +386,24 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         IDataType buttonStyle = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.ButtonStylePickerKey,
                 StarterKitDataTypeCatalog.ButtonStylePickerName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        _ = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.ContentStylePickerKey,
+                StarterKitDataTypeCatalog.ContentStylePickerName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        _ = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.SectionStylePickerKey,
+                StarterKitDataTypeCatalog.SectionStylePickerName,
                 SchemaFolderCatalog.DtThemeAppearanceKey,
                 created,
                 skipped,
@@ -414,8 +466,10 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             RichText = richText,
             HeadingLevel = headingLevel,
             Heading = heading,
+            MediaSource = mediaSource,
             ComponentVariant = componentVariant,
             HeroVariant = heroVariant,
+            HeroHeight = heroHeight,
             ButtonSize = buttonSize,
             ButtonShape = buttonShape,
             IconPosition = iconPosition,
@@ -817,16 +871,30 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         return existing;
     }
 
+    /// <summary>
+    /// Resolves the property editor UI for a value editor. For Rich Text we always prefer TipTap
+    /// (<paramref name="preferredUiAlias"/>) — copying the first site RichText UI often inherited
+    /// TinyMCE on upgraded installs, so component Body fields never showed TipTap.
+    /// </summary>
     private async Task<string> ResolveEditorUiAliasAsync(
         string editorAlias,
-        string fallbackUiAlias,
+        string preferredUiAlias,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IDataType? template = (await _dataTypes.GetByEditorAliasAsync(editorAlias).ConfigureAwait(false))
-            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.EditorUiAlias));
-        return !string.IsNullOrWhiteSpace(template?.EditorUiAlias)
-            ? template!.EditorUiAlias!
-            : fallbackUiAlias;
+        IDataType[] existing = (await _dataTypes.GetByEditorAliasAsync(editorAlias).ConfigureAwait(false)).ToArray();
+        if (existing.Any(t => string.Equals(t.EditorUiAlias, preferredUiAlias, StringComparison.Ordinal)))
+        {
+            return preferredUiAlias;
+        }
+
+        // Prefer the package choice (TipTap). Do not inherit TinyMCE / other host RichText UIs.
+        if (!string.IsNullOrWhiteSpace(preferredUiAlias))
+        {
+            return preferredUiAlias;
+        }
+
+        IDataType? template = existing.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.EditorUiAlias));
+        return template?.EditorUiAlias ?? preferredUiAlias;
     }
 }

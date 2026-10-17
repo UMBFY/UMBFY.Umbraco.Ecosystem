@@ -10,11 +10,15 @@ public sealed record TextSectionContent(
     string Heading,
     string BodyHtml,
     string? Introduction = null,
-    UmbfyButtonGroup? Buttons = null)
+    UmbfyButtonGroup? Buttons = null,
+    HeadingValue? Title = null)
 {
     public bool HasIntroduction => !string.IsNullOrWhiteSpace(Introduction);
 
     public bool HasButtons => Buttons is { Buttons.Count: > 0 };
+
+    /// <summary>Heading composition value, or a simple title synthesized from <see cref="Heading"/>.</summary>
+    public HeadingValue ResolvedTitle => Title ?? new HeadingValue(Heading);
 }
 
 /// <summary>

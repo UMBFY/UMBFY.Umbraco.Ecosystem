@@ -14,12 +14,16 @@ export const PE_TYPOGRAPHY_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.TypographyPicker";
 export const PE_HEADING_EDITOR =
   "Umbfy.StarterKit.PropertyEditorUi.HeadingEditor";
+export const PE_MEDIA_SOURCE =
+  "Umbfy.StarterKit.PropertyEditorUi.MediaSource";
 export const PE_PAGE_LAYOUT_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
 export const PE_ANALYTICS_PROVIDER_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker";
 export const PE_BREADCRUMB_STYLE_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker";
+export const PE_BREADCRUMB_PLACEMENT_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbPlacementPicker";
 export const PE_SPACING_PICKER = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
 export const PE_LAYOUT_PICKER = "Umbfy.StarterKit.PropertyEditorUi.LayoutPicker";
 export const PE_BACKGROUND_EDITOR =
@@ -30,6 +34,10 @@ export const PE_SECTION_APPEARANCE =
   "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
 export const PE_BUTTON_STYLE_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
+export const PE_CONTENT_STYLE_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.ContentStylePicker";
+export const PE_SECTION_STYLE_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker";
 export const PE_TRACKING_SETTINGS =
   "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
 
@@ -38,12 +46,15 @@ export const ALL_PROPERTY_EDITOR_ALIASES = [
   PE_COLOR_TOKEN_PICKER,
   PE_TYPOGRAPHY_PICKER,
   PE_HEADING_EDITOR,
+  PE_MEDIA_SOURCE,
   PE_SPACING_PICKER,
   PE_LAYOUT_PICKER,
   PE_BACKGROUND_EDITOR,
   PE_RESPONSIVE_EDITOR,
   PE_SECTION_APPEARANCE,
   PE_BUTTON_STYLE_PICKER,
+  PE_CONTENT_STYLE_PICKER,
+  PE_SECTION_STYLE_PICKER,
   PE_TRACKING_SETTINGS,
 ] as const;
 
@@ -51,6 +62,8 @@ export const ALL_PROPERTY_EDITOR_ALIASES = [
 export const PE_VARIANT_PICKER = "Umbfy.StarterKit.PropertyEditorUi.VariantPicker";
 export const PE_ICON_PICKER = "Umbfy.StarterKit.PropertyEditorUi.IconPicker";
 export const PE_CHOICE = "Umbfy.StarterKit.PropertyEditorUi.Choice";
+export const PE_DROPDOWN_CHIP_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker";
 export const PE_THEME_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
 export const PE_NEWSLETTER_TARGET = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
 export const PE_HEADER_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
@@ -59,4 +72,4 @@ export const PE_FOOTER_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.FooterDesig
 export const PE_COMPONENT_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner";
 export const PE_LAYOUT_PREVIEW = "Umbfy.StarterKit.PropertyEditorUi.LayoutPreview";
 
-export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER, PE_COMPONENT_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_CHOICE] as const;
+export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER, PE_COMPONENT_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_CHOICE, PE_DROPDOWN_CHIP_PICKER] as const;

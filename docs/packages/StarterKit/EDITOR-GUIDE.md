@@ -330,8 +330,8 @@ stay as agreed. Other parts can still be changed.
 
 Open **Global Configuration › your site › Privacy & Analytics** (each website has its own):
 
-1. Pick your **Analytics** tool from the card grid (provider monograms; consent / cookieless badges) and
-   paste its **Analytics ID** (the hint under the cards shows the format). Matomo also needs its
+1. Toggle your **Analytics** tool on the card grid (click again to clear — leave none selected for off).
+   Paste its **Analytics ID** (the hint under the cards shows the format). Matomo also needs its
    **Analytics Server** address.
 2. Publish. For Google Analytics, Tag Manager and Matomo a cookie banner now appears for visitors, and
    nothing is tracked until they click **Accept**. Plausible needs no banner.
@@ -347,13 +347,12 @@ publish.
 
 ### Newsletter and marketing tools
 
-**Collect newsletter signups.** A developer connects your newsletter tool once: Mailchimp, Brevo,
-HubSpot, Klaviyo, Kit, ActiveCampaign, MailerLite, or Zapier and other automation tools through a webhook.
-Then:
+**Collect newsletter signups.** Choose the tool and enter its API key in the backoffice (no appsettings):
 
-1. Open **Global Configuration › your site › Marketing › Newsletter**. Choose the **Tool**, then pick your
-   list (it's read straight from the tool). Leave **Send a confirmation email first** on: it's
-   recommended in the EU, and it stops anyone signing up someone else.
+1. Open **Global Configuration › your site › Marketing › Newsletter**. Toggle a tool (Mailchimp, Brevo,
+   HubSpot, Klaviyo, Kit, ActiveCampaign, MailerLite, or Webhook), paste the **API key** (and any extra
+   fields the card asks for), then **Load lists** and pick one. Leave **Send a confirmation email first**
+   on when the tool supports it — recommended in the EU.
 2. Add a **Newsletter Signup** block to any page (in **Conversion**). Choose a style: stacked, inline
    (email and button on one line), card or banner. Fill in a consent text, e.g. "Yes, send me the
    newsletter. I can unsubscribe at any time."

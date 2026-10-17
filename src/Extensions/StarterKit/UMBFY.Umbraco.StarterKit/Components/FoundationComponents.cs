@@ -166,9 +166,9 @@ public sealed class HeroComponent : IComponentDescriptor
         new("centered", "Centered Hero", "Centered text and actions."),
         new("split-left", "Split — Text Left", "Text left, media right."),
         new("split-right", "Split — Text Right", "Media left, text right."),
-        new("background", "Background Image", "Text over media background."),
+        new("background", "Background Image", "Text over an image or autoplaying muted video (file, YouTube, Vimeo)."),
         new("minimal", "Minimal Hero", "Compact text-only hero."),
-        new("video", "Video Background", "Text over a looping muted video."),
+        new("video", "Video Background", "Text over a looping muted video with an unmute control."),
         new("app-mock", "App Mockup", "Text beside a phone-framed product shot."),
     ];
     public string DefaultVariantId => "centered";

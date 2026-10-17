@@ -1,0 +1,33 @@
+/* THEME-R08: component layout chrome — structure + token hooks for theme palettes. */
+.umbfy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--umbfy-space-2, .5rem);
+  border: 1px solid transparent;
+  border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem));
+  text-decoration: none;
+  cursor: pointer;
+}
+.umbfy-btn-group { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-3, .75rem); }
+.umbfy-component--header {
+  position: relative;
+  z-index: 50;
+  background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff));
+  color: var(--umbfy-header-fg, var(--umbfy-color-text-primary, #0f172a));
+}
+.umbfy-header--sticky { position: sticky; top: 0; }
+.umbfy-header__inner {
+  display: flex;
+  align-items: center;
+  gap: var(--umbfy-space-6, 1.5rem);
+  min-height: var(--umbfy-header-min-height, 4.5rem);
+}
+.umbfy-component--footer {
+  margin-top: auto;
+  background: var(--umbfy-footer-bg, var(--umbfy-color-surface-inverse, #0f172a));
+  color: var(--umbfy-footer-text, var(--umbfy-footer-fg, var(--umbfy-color-text-inverse, #f8fafc)));
+}
+/* Section Style class hooks (filled by theme ExtraCss). */
+.umbfy-section--umbfy-section-default,
+[class^="umbfy-section--umbfy-s"] { display: block; }

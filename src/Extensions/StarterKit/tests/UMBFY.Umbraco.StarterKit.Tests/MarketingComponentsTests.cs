@@ -48,7 +48,7 @@ public sealed class MarketingComponentsTests
         Assert.Equal("umbfySchedule", ComponentSchemaAliases.ScheduleContent);
         Assert.Equal("umbfyCaseStudy", ComponentSchemaAliases.CaseStudyContent);
         Assert.Equal("umbfySk07DemoPage", ComponentSchemaAliases.DemoSk07DocumentType);
-        Assert.Equal("starter-kit-component-schema-v8", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v16", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", StarterKitSchemaVersions.ComponentSchemaInstaller);
     }
 
@@ -77,6 +77,7 @@ public sealed class MarketingComponentsTests
         Assert.True(yt.Ok);
         Assert.Equal(ApprovedVideoProvider.YouTube, yt.Provider);
         Assert.Contains("youtube-nocookie.com", yt.EmbedUrl, StringComparison.Ordinal);
+        Assert.Contains("ytimg.com", yt.ThumbnailUrl, StringComparison.OrdinalIgnoreCase);
 
         var bad = VideoEmbedValidator.TryResolve("javascript:alert(1)");
         Assert.False(bad.Ok);
@@ -156,9 +157,13 @@ public sealed class MarketingComponentsTests
                 AllowMultipleOpen: false),
             "single-column",
             StarterKitConstants.DefaultThemeId,
-            "umbfy-component umbfy-component--faq"));
+            "umbfy-component umbfy-component--faq",
+            Heading: new HeadingValue("FAQ", "h2", Eyebrow: "Support")));
         Assert.Contains("<details", faqHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>", faqHtml, StringComparison.OrdinalIgnoreCase);
+        // FAQ content has no Eyebrow string field — shared Heading composition still renders it.
+        Assert.Contains("umbfy-eyebrow", faqHtml, StringComparison.Ordinal);
+        Assert.Contains("Support", faqHtml, StringComparison.Ordinal);
 
         string tabsHtml = renderer.RenderTabs(new MarketingRenderModel<TabsContent>(
             new TabsContent("Tabs", [new TabItem("One", "<p>A</p>"), new TabItem("Two", "<p>B</p>")]),

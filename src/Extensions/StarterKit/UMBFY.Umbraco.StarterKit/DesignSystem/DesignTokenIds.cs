@@ -37,6 +37,7 @@ public static class DesignTokenIds
     public const string ColorTextSecondary = "color.text.secondary";
     public const string ColorTextMuted = "color.text.muted";
     public const string ColorTextInverse = "color.text.inverse";
+    public const string ColorTextHeading = "color.text.heading";
     public const string ColorTextLink = "color.text.link";
     public const string ColorTextLinkHover = "color.text.link-hover";
 
@@ -164,7 +165,7 @@ public static class DesignTokenIds
         ColorBackground, ColorSurface, ColorForeground, ColorMuted, ColorBorder, ColorAccent, ColorAccentForeground,
         ColorPrimary, ColorPrimaryHover, ColorPrimaryActive, ColorSecondary, ColorSecondaryHover, ColorAccentHover,
         ColorSurfacePage, ColorSurfacePrimary, ColorSurfaceSecondary, ColorSurfaceElevated, ColorSurfaceMuted, ColorSurfaceInverse,
-        ColorTextPrimary, ColorTextSecondary, ColorTextMuted, ColorTextInverse, ColorTextLink, ColorTextLinkHover,
+        ColorTextPrimary, ColorTextSecondary, ColorTextMuted, ColorTextInverse, ColorTextHeading, ColorTextLink, ColorTextLinkHover,
         ColorBorderDefault, ColorBorderStrong, ColorBorderSubtle, ColorBorderFocus,
         ColorStatusSuccess, ColorStatusWarning, ColorStatusError, ColorStatusInfo,
         ColorButtonPrimaryBg, ColorButtonPrimaryFg, ColorButtonPrimaryHover,

@@ -1,38 +1,34 @@
-import { html, css, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { html, css, svg, customElement, property, state, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { editorStyles } from "../shared/styles.js";
+import {
+  dropdownFlexibleValue,
+  readConfigItems,
+  readDropdownLabel,
+} from "../shared/dropdown-flexible.js";
+
+const DEFAULT_STYLE = "Simple";
 
 /**
- * Visual Breadcrumb Style picker (simple / pills / underline). Same DropDown.Flexible storage as the
- * previous dropdown, so values stay compatible.
+ * Toggleable Breadcrumb Style cards (simple / pills / underline).
+ * Click again to clear; empty selection falls back to Simple.
  */
 @customElement("umbfy-sk-breadcrumb-style-picker")
 export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
   @property({ attribute: false })
   public set value(raw: unknown) {
-    if (Array.isArray(raw)) {
-      this._selected = typeof raw[0] === "string" ? raw[0] : undefined;
-    } else if (typeof raw === "string" && raw.length > 0) {
-      this._selected = raw.startsWith("[") ? safeFirst(raw) : raw;
-    } else {
-      this._selected = undefined;
-    }
+    this._selected = readDropdownLabel(raw);
   }
 
-  public get value(): string[] {
-    return this._selected ? [this._selected] : [];
+  public get value(): string[] | undefined {
+    return dropdownFlexibleValue(this.#effective());
   }
 
   @property({ attribute: false })
   public set config(config: UmbPropertyEditorConfigCollection | undefined) {
-    const items = config?.getValueByAlias<unknown>("items");
-    this._items = Array.isArray(items)
-      ? items
-          .map((i) => (typeof i === "string" ? i : (i as { value?: string })?.value))
-          .filter((i): i is string => typeof i === "string" && i.length > 0)
-      : [];
+    this._items = readConfigItems(config);
   }
 
   @property({ type: Boolean, reflect: true })
@@ -41,9 +37,22 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
   @state() private _items: string[] = [];
   @state() private _selected?: string;
 
-  #select(label: string): void {
+  #defaultLabel(): string {
+    return this._items.find((i) => styleKind(i) === "simple") ?? this._items[0] ?? DEFAULT_STYLE;
+  }
+
+  #effective(): string | undefined {
+    if (this._items.length === 0) return this._selected;
+    if (this._selected && this._items.includes(this._selected)) return this._selected;
+    return this.#defaultLabel();
+  }
+
+  #toggle(label: string): void {
     if (this.readonly) return;
-    this._selected = label;
+    const current = this.#effective();
+    // Uncheck → default. Selecting default when already default keeps it.
+    this._selected = current === label ? this.#defaultLabel() : label;
+    this.value = dropdownFlexibleValue(this._selected);
     this.dispatchEvent(new UmbChangeEvent());
   }
 
@@ -51,29 +60,35 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
     if (this._items.length === 0) {
       return html`<p class="sk-help">No breadcrumb styles are configured.</p>`;
     }
-    const active = this._selected && this._items.includes(this._selected) ? this._selected : this._items[0];
+    const active = this.#effective();
     return html`
-      <div class="grid" role="radiogroup" aria-label="Breadcrumb style">
-        ${this._items.map((label) => {
-          const kind = styleKind(label);
-          const checked = label === active;
-          return html`
-            <button
-              type="button"
-              role="radio"
-              aria-checked=${checked ? "true" : "false"}
-              class="card ${checked ? "is-selected" : ""}"
-              ?disabled=${this.readonly}
-              @click=${() => this.#select(label)}
-            >
-              <div class="sketch sketch--${kind}" aria-hidden="true">
-                <span></span><span></span><span></span>
-              </div>
-              <strong>${titleFor(label)}</strong>
-              <span class="meta">${helpFor(kind)}</span>
-            </button>
-          `;
-        })}
+      <div class="sk-editor">
+        <p class="sk-help">Look of the trail: simple text, pill chips, or underlined links. Click again to reset to Simple.</p>
+        <div class="grid" role="group" aria-label="Breadcrumb style">
+          ${this._items.map((label) => {
+            const kind = styleKind(label);
+            const checked = label === active;
+            return html`
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked=${checked ? "true" : "false"}
+                class="card ${checked ? "is-selected" : ""}"
+                ?disabled=${this.readonly}
+                @click=${() => this.#toggle(label)}
+              >
+                <span class="card-top">
+                  <div class="sketch sketch--${kind}" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                  </div>
+                  <span class="tick" aria-hidden="true">${checked ? checkSvg() : nothing}</span>
+                </span>
+                <strong>${titleFor(label)}</strong>
+                <span class="meta">${helpFor(kind)}</span>
+              </button>
+            `;
+          })}
+        </div>
       </div>
     `;
   }
@@ -99,6 +114,9 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
         font: inherit;
         color: inherit;
       }
+      .card:hover {
+        border-color: var(--uui-color-border-emphasis);
+      }
       .card:focus-visible {
         outline: 2px solid var(--uui-color-focus);
         outline-offset: 2px;
@@ -107,11 +125,18 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
         border-color: var(--uui-color-selected);
         box-shadow: 0 0 0 1px var(--uui-color-selected);
       }
+      .card-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
       .sketch {
         display: flex;
         align-items: center;
         gap: 0.35rem;
         min-height: 2.25rem;
+        flex: 1;
         padding: 0.4rem;
         border-radius: 6px;
         background: var(--uui-color-surface-alt);
@@ -126,9 +151,6 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
       .sketch--simple span {
         border-radius: 1px;
       }
-      .sketch--simple span + span::before {
-        content: "";
-      }
       .sketch--pills span {
         border-radius: 999px;
         background: color-mix(in srgb, var(--uui-color-selected) 35%, var(--uui-color-surface));
@@ -142,6 +164,27 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
         border-bottom: 2px solid var(--uui-color-selected);
         height: 0.9rem;
         width: 1.8rem;
+      }
+      .tick {
+        width: 1.15rem;
+        height: 1.15rem;
+        border-radius: 4px;
+        border: 1.5px solid var(--uui-color-border);
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        background: var(--uui-color-surface);
+        color: var(--uui-color-selected);
+      }
+      .card.is-selected .tick {
+        border-color: var(--uui-color-selected);
+        background: var(--uui-color-selected);
+        color: var(--uui-color-selected-contrast, #fff);
+      }
+      .tick svg {
+        width: 0.75rem;
+        height: 0.75rem;
+        fill: currentColor;
       }
       .meta {
         font-size: var(--uui-type-small-size);
@@ -167,13 +210,8 @@ function helpFor(kind: "simple" | "pills" | "underline"): string {
   return kind === "pills" ? "Rounded crumbs" : kind === "underline" ? "Active link underlined" : "Text with separators";
 }
 
-function safeFirst(json: string): string | undefined {
-  try {
-    const parsed = JSON.parse(json) as unknown;
-    return Array.isArray(parsed) && typeof parsed[0] === "string" ? parsed[0] : undefined;
-  } catch {
-    return undefined;
-  }
+function checkSvg() {
+  return svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.2 11.4 2.8 8l1.1-1.1 2.3 2.3 5-5L12.3 5.3 6.2 11.4Z"/></svg>`;
 }
 
 export default UmbfySkBreadcrumbStylePickerElement;

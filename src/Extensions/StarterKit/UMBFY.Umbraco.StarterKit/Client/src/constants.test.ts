@@ -22,6 +22,6 @@ describe("starter kit constants", () => {
     expect(PE_COLOR_TOKEN_PICKER).toBe(
       "Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker",
     );
-    expect(ALL_PROPERTY_EDITOR_ALIASES).toHaveLength(11);
+    expect(ALL_PROPERTY_EDITOR_ALIASES).toHaveLength(14);
   });
 });

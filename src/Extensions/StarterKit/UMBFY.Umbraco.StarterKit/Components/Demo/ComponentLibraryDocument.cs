@@ -20,6 +20,9 @@ public interface IComponentLibraryDocument
 {
     Task<string> RenderHtmlAsync(string? themeId = null, CancellationToken cancellationToken = default);
 
+    /// <summary>SK-NEXT-01: one component (optional variant) as a self-contained HTML document for playground iframes.</summary>
+    Task<string?> RenderComponentHtmlAsync(string componentId, string? variantId = null, string? themeId = null, CancellationToken cancellationToken = default);
+
     IReadOnlyList<(string ComponentId, string VariantId)> ExpectedVariants();
 }
 
@@ -60,6 +63,74 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
 
     public IReadOnlyList<(string ComponentId, string VariantId)> ExpectedVariants() =>
         Catalog().SelectMany(c => c.SupportedVariants.Select(v => (c.Id, v.Id))).ToArray();
+
+    public async Task<string?> RenderComponentHtmlAsync(
+        string componentId,
+        string? variantId = null,
+        string? themeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(componentId))
+        {
+            return null;
+        }
+
+        IComponentDescriptor? component = Catalog()
+            .FirstOrDefault(c => string.Equals(c.Id, componentId.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (component is null)
+        {
+            return null;
+        }
+
+        string theme = string.IsNullOrWhiteSpace(themeId) ? StarterKitConstants.DefaultThemeId : themeId.Trim();
+        ThemeStylesheetReference? sheet = await _assets
+            .ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId, cancellationToken)
+            .ConfigureAwait(false);
+        EffectiveTheme effective = _inheritance.ResolveEffective(theme);
+        // Token CSS only — umbfy-site.css owns component chrome. Re-emitting component contracts
+        // after the site stylesheet crushed Hero padding back to space-6 in playground iframes.
+        CssCompilationResult compiled = _css.Compile(
+            effective,
+            new ThemeCssCompileOptions(IncludeComponentContracts: false, Minify: false));
+        UmbfyButtonGroup cta = SampleButtons();
+
+        ComponentVariant resolved = _variants.Resolve(component, variantId);
+        string markup = await RenderVariantAsync(component, resolved, theme, cta, cancellationToken).ConfigureAwait(false);
+
+        StringBuilder html = new();
+        html.Append("<!doctype html><html lang=\"en\" data-umbfy-theme=\"")
+            .Append(WebUtility.HtmlEncode(theme))
+            .Append("\"><head><meta charset=\"utf-8\"/>")
+            .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>")
+            .Append("<base href=\"/\"/>")
+            .Append("<title>").Append(WebUtility.HtmlEncode(component.Name)).Append(" preview</title>");
+        // Design tokens first…
+        html.Append("<style>\n").Append(compiled.Css).Append('\n')
+            .Append("html,body{margin:0;background:#f8fafc;color:var(--umbfy-color-foreground,#0f172a)}")
+            .Append("body{padding:1rem;font-family:var(--umbfy-font-body,system-ui,sans-serif)}\n")
+            .Append("</style>");
+        // …then published theme (if any) and site chrome last so component layout wins.
+        if (!string.IsNullOrWhiteSpace(sheet?.PublicUrl))
+        {
+            html.Append("<link rel=\"stylesheet\" href=\"").Append(WebUtility.HtmlEncode(sheet.PublicUrl)).Append("\"/>");
+        }
+
+        html.Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-site.css\"/>")
+            .Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-icons.css\"/>")
+            .Append("</head><body class=\"umbfy-site\" data-umbfy-theme=\"")
+            .Append(WebUtility.HtmlEncode(theme))
+            .Append("\">");
+        html.Append(markup);
+        html.Append(_marketing.RenderTabsScriptTag());
+        html.Append(_marketing.RenderCountdownScriptTag());
+        html.Append(_foundation.RenderMobileNavScriptTag());
+        // Tell the playground parent the natural height so the iframe is not clipped.
+        html.Append("<script>(function(){function s(){var h=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);")
+            .Append("parent.postMessage({type:'umbfy-playground-preview-size',height:h},'*')}s();")
+            .Append("addEventListener('load',s);new ResizeObserver(s).observe(document.body)})();</script>");
+        html.Append("</body></html>");
+        return html.ToString();
+    }
 
     public async Task<string> RenderHtmlAsync(string? themeId = null, CancellationToken cancellationToken = default)
     {

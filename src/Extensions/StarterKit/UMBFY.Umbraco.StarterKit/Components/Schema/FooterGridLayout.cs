@@ -48,7 +48,7 @@ public static class FooterGridLayout
         Item(FooterBuilderAliases.TextKey, "Text: {=title}"),
         Item(FooterBuilderAliases.ButtonsKey, "Buttons"),
         Item(FooterBuilderAliases.ImageKey, "Image {=altText}"),
-        new(SiteBuilderAliases.NewsletterBlockKey, SiteBuilderAliases.NewsletterSettingsKey, "Newsletter: {=heading}", FooterBuilderAliases.GroupItemsKey,
+        new(SiteBuilderAliases.NewsletterBlockKey, SiteBuilderAliases.NewsletterSettingsKey, "Newsletter: " + global::UMBFY.Umbraco.StarterKit.Components.HeadingValue.LabelExpression, FooterBuilderAliases.GroupItemsKey,
             AllowAtRoot: false, AllowInAreas: true, []),
         Item(FooterBuilderAliases.LegalKey, "Copyright & Legal Links"),
     ];

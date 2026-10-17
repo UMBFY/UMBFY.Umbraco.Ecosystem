@@ -6,19 +6,49 @@
 | Content alias | `umbfyHero` |
 | Settings alias | `umbfyHeroSettings` |
 | Category | Heroes and introductions |
-| Purpose | Introductory section with text, media, and button group |
+| Purpose | Introductory section with heading chrome, typed media, and button group |
 
-## Content fields
+**Not a slider.** One Hero block = one slide (one heading + one media item). Multiple heroes on a page are separate Block Grid items.
+
+## Content fields (0.47 / schema v11)
 
 | Property | Type | Notes |
 | --- | --- | --- |
-| Eyebrow | text | Optional |
-| Heading | text | Required |
-| Description | text | Optional |
+| Heading | Heading Editor | Compact preview + one **Heading Settings** accordion (tag chips, typography, eyebrow, line, width, align) |
+| Description | Rich Text | Optional supporting copy |
 | Supporting text | text | Optional |
-| Media | media / URL | Alt required when present |
+| Media | Media Source | Image / video file / YouTube / Vimeo — one item |
 | Buttons | Button Group | 0–3 via `ButtonGroupAppearance.HeroDefaults` |
-| Heading level | int | Contextual; not forced to H1 |
+
+Legacy fields (eyebrow textbox, media picker, mediaAlt, videoUrl, headingLevel, mediaUrl) remain on **Advanced** so existing content keeps rendering.
+
+### Heading chrome
+
+Stored on the Heading JSON value (PE alias unchanged):
+
+| Key | Values | Front-end |
+| --- | --- | --- |
+| `text` | string | Heading copy |
+| `element` | `h1`–`h6` \| `p` | Semantic tag (independent of size) |
+| `eyebrow` | string | `.umbfy-hero__eyebrow` (hidden when position is `none`) |
+| `eyebrowPosition` | `top` \| `bottom` \| `none` | Order relative to title |
+| `eyebrowAlign` | `start` \| `center` \| `end` | Aligns heading, eyebrow and line |
+| `weight` | `s` \| `m` \| `l` \| `d` | Small / Medium / Large / Display |
+| `line` | `none` \| `top` \| `bottom` \| `eyebrow-top` \| `eyebrow-bottom` | Short decorative rule |
+| `lineWidth` | `s` \| `m` \| `l` | 40 / 80 / 120px (`--umbfy-heading-line-*`) |
+
+Block Grid labels use UFM `Hero: ${heading.text || 'Untitled'}` so the sidebar title shows heading text, not `[object Object]` (Heximal/UFM does not support `?.` or `typeof`).
+
+### Media Source kinds
+
+| Kind | Required | Optional |
+| --- | --- | --- |
+| Image | Media picker (`mediaKey`) | Alt |
+| Video file | Media picker (`.mp4` / `.webm`) | Alt, poster media picker |
+| YouTube | Share / watch URL | Poster media picker (else YouTube cover) |
+| Vimeo | Page / player URL | Poster media picker (recommended — no public cover fallback) |
+
+Image / video / poster use Umbraco’s media picker. Share links stay as text for YouTube / Vimeo. Embeds resolve through `VideoEmbedValidator` (https YouTube/Vimeo only).
 
 ## Settings
 
@@ -38,18 +68,30 @@ One canonical `HeroContent` / `HeroSettings` pair; variants are settings, not du
 
 ## SEO & media
 
-- Configurable heading level (avoid duplicate page H1 when inappropriate)
+- Configurable heading tag via Heading Editor (avoid duplicate page H1 when inappropriate)
 - Does not duplicate page SEO metadata
 - Image alt handling; LCP-friendly priority for above-the-fold media (`PrioritizeImage`)
 - Avoid indiscriminate lazy-loading of the main hero image
 
+## Design tab (settings)
+
+| Field | Notes |
+| --- | --- |
+| Height | Layout › Height: Small / Medium / Large / Fit to viewport — sizes the floating panel (panel look) or the full section band |
+| Text Colour | Token on the hero surface (section band, or floating panel when Design & Motion uses a panel look) |
+| Heading Style | HTML element + Look (type role), alignment, colour shortcuts — applied to the heading |
+| Intro Text Style | Same pattern for the description (including Rich Text / TipTap wrappers) |
+| Design & Motion | Panel look (Card / Elevated / Inverted), spacing, animation, effects |
+
+**Panel + media (0.57+ / 0.58+):** with Card / Elevated / Inverted and Width not Full, background colour / image / video and text colour apply on `.umbfy-hero__inner` (`umbfy-hero--panel-surface`). Outside the card is the page background. Full width keeps the full-section band. With video/image, the panel fill stays transparent/dark so media is visible; unmute is top-right of the panel.
+
 ## Theme / CSS
 
-Assets: `theme-css`, `component:hero`, `component:button-group`. Classes such as `umbfy-btn--primary` / `umbfy-btn--outline`.
+Assets: `theme-css`, `component:hero`, `component:button-group`. Classes such as `umbfy-btn--primary` / `umbfy-btn--outline`. Heading chrome and `.umbfy-hero__embed` live in `umbfy-site.css`.
 
 ## Accessibility
 
-Semantic section, heading hierarchy, button group as links for navigation actions, focus styles.
+Semantic section, heading hierarchy, button group as links for navigation actions, focus styles; iframe title from media alt when embedding.
 
 ## Example
 

@@ -224,6 +224,18 @@ public sealed class MarketingProvidersTests
         Assert.Contains("Unknown Provider", connections.Find("typo")!.Problem, StringComparison.Ordinal);
         Assert.Null(connections.Find("missing"));
         Assert.Equal("j***@example.com", NewsletterProviderBase.Mask("jane@example.com"));
+
+        NewsletterTargetValue inline = new()
+        {
+            Provider = "mailchimp",
+            ApiKey = "abcdef0123456789-us21",
+            ListId = "aud-1",
+            Connection = "mailchimp",
+        };
+        MarketingConnection? fromContent = connections.Resolve(inline);
+        Assert.NotNull(fromContent);
+        Assert.True(fromContent!.IsUsable);
+        Assert.Equal("mailchimp", fromContent.Options.Provider);
     }
 
     private static MarketingConnectionOptions Mc() => new() { Provider = "mailchimp", ApiKey = "abcdef0123456789-us21" };

@@ -80,7 +80,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     [
         ("company", "Company",
         [
-            SiteBuilderAliases.SiteName, SiteBuilderAliases.Logo, SiteBuilderAliases.LogoAlt, SiteBuilderAliases.LogoInverse, SiteBuilderAliases.PublicEmail,
+            SiteBuilderAliases.SiteName, SiteBuilderAliases.Logo, SiteBuilderAliases.LogoAlt, SiteBuilderAliases.LogoInverse, SiteBuilderAliases.Favicon, SiteBuilderAliases.PublicEmail,
             SiteBuilderAliases.Phone, SiteBuilderAliases.Address, SiteBuilderAliases.OpeningHours, SiteBuilderAliases.SocialLinks,
         ]),
         ("site", "Website", [SiteBuilderAliases.ShowBreadcrumbs, SiteBuilderAliases.BreadcrumbPlacement, SiteBuilderAliases.BreadcrumbStyle, SiteBuilderAliases.CommonNotice, SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail]),

@@ -2,14 +2,28 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Sync;
+using Umbraco.Cms.Core.Web;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
 
 /// <summary>Where a signup goes: a connection, one of its lists, and how.</summary>
-public sealed record NewsletterTarget(string Connection, string ListId, bool DoubleOptIn, IReadOnlyList<string> Tags);
+/// <param name="Connection">Named appsettings connection, or the provider id when credentials are inline.</param>
+/// <param name="ListId">Audience / list / form id in the tool.</param>
+/// <param name="DoubleOptIn">Whether to ask the tool for a confirmation email.</param>
+/// <param name="Tags">Tags applied to every signup.</param>
+/// <param name="Credentials">When set, delivered with these options instead of looking up appsettings.</param>
+public sealed record NewsletterTarget(
+    string Connection,
+    string ListId,
+    bool DoubleOptIn,
+    IReadOnlyList<string> Tags,
+    MarketingConnectionOptions? Credentials = null);
 
 /// <summary>A visitor's signup, already validated.</summary>
 public sealed record NewsletterRequest(
@@ -57,19 +71,28 @@ public sealed class NewsletterService : INewsletterService
     private readonly IOptionsMonitor<StarterKitOptions> _options;
     private readonly ILogger<NewsletterService> _logger;
     private readonly TimeProvider _time;
+    private readonly IUmbracoContextFactory? _umbraco;
+    private readonly IPublishedContentCache? _content;
+    private readonly IUmbfySiteSettingsService? _sites;
 
     public NewsletterService(
         IMarketingConnections connections,
         INewsletterSignupStore store,
         IOptionsMonitor<StarterKitOptions> options,
         ILogger<NewsletterService> logger,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IUmbracoContextFactory? umbraco = null,
+        IPublishedContentCache? content = null,
+        IUmbfySiteSettingsService? sites = null)
     {
         _connections = connections;
         _store = store;
         _options = options;
         _logger = logger;
         _time = time ?? TimeProvider.System;
+        _umbraco = umbraco;
+        _content = content;
+        _sites = sites;
     }
 
     public async Task<NewsletterSubmitOutcome> SubscribeAsync(NewsletterRequest request, CancellationToken cancellationToken = default)
@@ -114,7 +137,8 @@ public sealed class NewsletterService : INewsletterService
         // The visitor is waiting: deliver now, but never longer than the configured timeout.
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 2, 60)));
-        NewsletterResult result = await DeliverAsync(signup, request.IpAddress, request.TrackingToken, timeout.Token).ConfigureAwait(false);
+        NewsletterResult result = await DeliverAsync(signup, request.Target.Credentials, request.IpAddress, request.TrackingToken, timeout.Token)
+            .ConfigureAwait(false);
         if (stored)
         {
             await UpdateAsync(signup.Key, result, 1).ConfigureAwait(false);
@@ -144,7 +168,7 @@ public sealed class NewsletterService : INewsletterService
         foreach (NewsletterSignup signup in due)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            NewsletterResult result = await DeliverAsync(signup, null, null, cancellationToken).ConfigureAwait(false);
+            NewsletterResult result = await DeliverAsync(signup, null, null, null, cancellationToken).ConfigureAwait(false);
             await UpdateAsync(signup.Key, result, signup.Attempts + 1).ConfigureAwait(false);
             if (result.Outcome == NewsletterOutcome.Delivered)
             {
@@ -160,12 +184,19 @@ public sealed class NewsletterService : INewsletterService
         return delivered;
     }
 
-    private async Task<NewsletterResult> DeliverAsync(NewsletterSignup signup, string? ip, string? trackingToken, CancellationToken cancellationToken)
+    private async Task<NewsletterResult> DeliverAsync(
+        NewsletterSignup signup,
+        MarketingConnectionOptions? credentials,
+        string? ip,
+        string? trackingToken,
+        CancellationToken cancellationToken)
     {
-        MarketingConnection? connection = _connections.Find(signup.Connection);
+        MarketingConnection? connection = await ResolveConnectionAsync(signup, credentials, cancellationToken).ConfigureAwait(false);
         if (connection is null)
         {
-            return NewsletterResult.Failed($"No marketing connection named \"{signup.Connection}\" is configured.");
+            return NewsletterResult.Failed(
+                $"No marketing connection named \"{signup.Connection}\" is configured. " +
+                "Choose a tool and API key under Website Settings › Marketing, or add UMBFY:StarterKit:Marketing:Connections.");
         }
 
         if (!connection.IsUsable)
@@ -224,6 +255,53 @@ public sealed class NewsletterService : INewsletterService
         }
 
         return result;
+    }
+
+    private async Task<MarketingConnection?> ResolveConnectionAsync(
+        NewsletterSignup signup,
+        MarketingConnectionOptions? credentials,
+        CancellationToken cancellationToken)
+    {
+        if (credentials is not null)
+        {
+            return _connections.FromOptions(signup.Connection, credentials);
+        }
+
+        MarketingConnection? named = _connections.Find(signup.Connection);
+        if (named is not null)
+        {
+            return named;
+        }
+
+        // Retries: re-read Website Settings › Marketing for inline API keys (no appsettings).
+        if (_umbraco is null || _content is null || _sites is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using UmbracoContextReference context = _umbraco.EnsureUmbracoContext();
+            IPublishedContent? home = await _content.GetByIdAsync(signup.SiteKey).ConfigureAwait(false);
+            if (home is null)
+            {
+                return null;
+            }
+
+            UmbfySiteSettings site = await _sites.ForHomeAsync(home).ConfigureAwait(false);
+            NewsletterTargetValue? target = NewsletterTargetValue.Resolve(null, site.Values);
+            cancellationToken.ThrowIfCancellationRequested();
+            return _connections.Resolve(target);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogDebug(ex, "Could not re-resolve newsletter credentials for site {SiteKey}", signup.SiteKey);
+            return null;
+        }
     }
 
     private async Task UpdateAsync(Guid key, NewsletterResult result, int attempts)

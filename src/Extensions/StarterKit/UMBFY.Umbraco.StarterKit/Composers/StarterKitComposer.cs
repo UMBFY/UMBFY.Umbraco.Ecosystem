@@ -79,6 +79,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IInteractionTrackingExtensionPoint, NullInteractionTrackingExtensionPoint>();
         builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         builder.Services.AddSingleton<IComponentCatalog, ComponentCatalog>();
+        builder.Services.AddSingleton<IComponentPlayground, ComponentPlayground>();
         builder.Services.AddSingleton<IComponentVariantResolver, ComponentVariantResolver>();
         builder.Services.AddSingleton<IUmbfyLinkResolver, UmbfyLinkResolver>();
         builder.Services.AddSingleton<IButtonGroupResolver, ButtonGroupResolver>();
@@ -92,7 +93,8 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ComponentRenderingDiagnostics>();
         builder.Services.AddSingleton<IComponentRenderer, ComponentRenderer>();
         builder.Services.AddSingleton<IFoundationComponentRenderer, FoundationComponentRenderer>();
-        builder.Services.AddSingleton<ITextSectionMarkupRenderer, TextSectionMarkupRenderer>();
+        builder.Services.AddSingleton<ITextSectionMarkupRenderer>(sp =>
+            new TextSectionMarkupRenderer(sp.GetRequiredService<IFoundationMarkupRenderer>()));
         builder.Services.AddSingleton<IFoundationMarkupRenderer, FoundationMarkupRenderer>();
         builder.Services.AddSingleton<IMarketingItemNormalizer, MarketingItemNormalizer>();
         builder.Services.AddSingleton<IMarketingMarkupRenderer, MarketingMarkupRenderer>();

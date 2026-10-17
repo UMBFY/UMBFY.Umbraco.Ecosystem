@@ -439,12 +439,20 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     public string RenderHero(HeroRenderModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        int level = Math.Clamp(model.Content.HeadingLevel, 1, 6);
-        bool videoOverlay = model.Variant.Id == "video" && model.Content.HasVideo;
+        // Background + Video Background variants: play file / YouTube / Vimeo as the full-bleed media plane.
+        bool videoOverlay = model.Settings.UseOverlay && model.Content.HasVideo;
         bool imageOverlay = model.Settings.UseOverlay && !videoOverlay && !string.IsNullOrWhiteSpace(model.Content.MediaUrl);
         bool appMock = model.Variant.Id == "app-mock";
+        // Card / Elevated / Inverted (panel): paint media + colour on the floating panel. Plain or
+        // full-width keeps the band (full section). See COMPONENT-MOTION.md §2 / HERO.md.
+        bool panelSurface = HeroUsesPanelSurface(model.CssClasses);
         StringBuilder sb = new();
         sb.Append("<section class=\"").Append(E(model.CssClasses));
+        if (panelSurface)
+        {
+            sb.Append(" umbfy-hero--panel-surface");
+        }
+
         if (imageOverlay)
         {
             sb.Append(" umbfy-has-bg-image");
@@ -453,6 +461,14 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         if (videoOverlay)
         {
             sb.Append(" umbfy-hero--has-video");
+        }
+
+        // Content media (image/video) behind text: Style → Background overlay controls the dim layer.
+        // Default on when Style has not set one yet so copy stays readable.
+        if ((imageOverlay || videoOverlay) &&
+            !model.CssClasses.Contains("umbfy-has-overlay", StringComparison.Ordinal))
+        {
+            sb.Append(" umbfy-has-overlay");
         }
 
         sb.Append('"');
@@ -473,58 +489,73 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             style = "background-image:url('" + bg + "');" + style;
         }
 
-        if (style.Length > 0)
+        string sectionStyle = style;
+        string panelStyle = string.Empty;
+        if (panelSurface && style.Length > 0)
         {
-            sb.Append(" style=\"").Append(E(style)).Append('"');
+            (sectionStyle, panelStyle) = SplitHeroSurfaceStyles(style);
+        }
+
+        if (sectionStyle.Length > 0)
+        {
+            sb.Append(" style=\"").Append(E(sectionStyle)).Append('"');
         }
 
         sb.Append('>');
-        if (videoOverlay && SafeCssUrl(model.Content.VideoUrl) is { } videoSrc)
+        // Full-bleed band: video is a section sibling. Panel surface: video lives inside the card.
+        if (videoOverlay && !panelSurface)
         {
-            sb.Append("<div class=\"umbfy-hero__video umbfy-parallax-target\" aria-hidden=\"true\">")
-                .Append("<video autoplay muted loop playsinline preload=\"metadata\"");
-            if (!string.IsNullOrWhiteSpace(model.Content.MediaUrl) && SafeCssUrl(model.Content.MediaUrl) is { } poster)
-            {
-                sb.Append(" poster=\"").Append(E(poster)).Append('"');
-            }
-
-            sb.Append("><source src=\"").Append(E(videoSrc)).Append("\" type=\"")
-                .Append(videoSrc.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
-                .Append("\"></video></div>");
+            AppendHeroBackgroundVideo(sb, model.Content);
         }
 
         sb.Append("<div class=\"umbfy-hero__inner umbfy-container umbfy-align-")
-            .Append(E(model.Settings.TextAlignment)).Append("\">");
-        if (!string.IsNullOrWhiteSpace(model.Content.Eyebrow))
+            .Append(E(model.Settings.TextAlignment)).Append('"');
+        if (panelStyle.Length > 0)
         {
-            sb.Append("<p class=\"umbfy-hero__eyebrow\">").Append(E(model.Content.Eyebrow)).Append("</p>");
+            sb.Append(" style=\"").Append(E(panelStyle)).Append('"');
         }
 
-        if (!string.IsNullOrWhiteSpace(model.Content.Heading))
+        sb.Append('>');
+        if (videoOverlay && panelSurface)
         {
-            if (model.HeadingStyle is { } headingStyle)
-            {
-                sb.Append(headingStyle.Open("umbfy-hero__heading")).Append(E(model.Content.Heading)).Append(headingStyle.Close());
-            }
-            else
-            {
-                sb.Append("<h").Append(level).Append(" class=\"umbfy-hero__heading\">")
-                    .Append(E(model.Content.Heading)).Append("</h").Append(level).Append('>');
-            }
+            AppendHeroBackgroundVideo(sb, model.Content);
         }
+
+        // Shared heading chrome (same composition path as section headers / Text Section).
+        string element = model.Content.HeadingLevel is >= 1 and <= 6 ? "h" + model.Content.HeadingLevel : "h2";
+        HeadingValue heroHeading = new(
+            model.Content.Heading,
+            element,
+            model.Content.Eyebrow,
+            model.Content.EyebrowPosition,
+            model.Content.EyebrowAlign,
+            model.Content.HeadingWeight,
+            model.Content.HeadingLine,
+            model.Content.HeadingLineWidth);
+        sb.Append(HeadingMarkup.RenderChrome(
+            heroHeading,
+            new HeadingMarkup.Options(
+                BlockClass: "umbfy-heading umbfy-hero__heading-block",
+                HeadingClass: "umbfy-hero__heading",
+                EyebrowClass: "umbfy-hero__eyebrow umbfy-eyebrow",
+                HeaderClass: null,
+                HeadingStyle: model.HeadingStyle)));
         if (!string.IsNullOrWhiteSpace(model.Content.Description))
         {
             // Description is already sanitised HTML (or HTML-encoded plain text from legacy content).
-            // Wrap in a div when the markup already has block tags so we never nest <p> inside <p>.
+            // Always apply Intro Text Style (LeadStyle) on the wrapper — rich TipTap HTML must not skip it.
             bool rich = model.Content.Description.Contains('<', StringComparison.Ordinal);
+            UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle(rich ? "div" : "p");
             if (rich)
             {
-                sb.Append("<div class=\"umbfy-hero__description umbfy-richtext\">")
-                    .Append(model.Content.Description).Append("</div>");
+                // Force a div wrapper so we never nest <p> inside <p> when TipTap emits blocks.
+                UmbfyTextStyle wrapper = lead with { Tag = "div" };
+                sb.Append(wrapper.Open("umbfy-hero__description umbfy-richtext"))
+                    .Append(model.Content.Description)
+                    .Append(wrapper.Close());
             }
             else
             {
-                UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
                 sb.Append(lead.Open("umbfy-hero__description")).Append(model.Content.Description).Append(lead.Close());
             }
         }
@@ -552,12 +583,43 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 sb.Append("<div class=\"umbfy-hero__device\" aria-hidden=\"true\"></div>");
             }
 
-            if (model.Content.HasVideo && SafeCssUrl(model.Content.VideoUrl) is { } inlineVideo)
+            if (model.Content.HasEmbed && SafeCssUrl(model.Content.EmbedUrl) is { } embed)
             {
-                sb.Append("<video class=\"umbfy-parallax-target\" autoplay muted loop playsinline preload=\"metadata\"")
-                    .Append("><source src=\"").Append(E(inlineVideo)).Append("\" type=\"")
+                string title = model.Content.MediaAlt ?? "Video";
+                // Split / centered heroes with embed: autoplay muted (same UX as background), not click-to-play poster.
+                if (HeroBackgroundEmbedUrl(embed) is { } autoplayEmbed)
+                {
+                    AppendHeroEmbedPlayer(sb, autoplayEmbed, title, background: false);
+                    AppendHeroSoundToggle(sb);
+                }
+                else
+                {
+                    sb.Append("<div class=\"umbfy-hero__embed\"><iframe");
+                    if (SafeCssUrl(model.Content.MediaUrl) is { } poster)
+                    {
+                        sb.Append(" srcdoc=\"").Append(E(HeroEmbedPosterDocument(embed, poster, title))).Append('"');
+                    }
+                    else
+                    {
+                        sb.Append(" src=\"").Append(E(embed)).Append('"');
+                    }
+
+                    sb.Append(" title=\"").Append(E(title))
+                        .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe></div>");
+                }
+            }
+            else if (model.Content.HasVideo && SafeCssUrl(model.Content.VideoUrl) is { } inlineVideo)
+            {
+                sb.Append("<video class=\"umbfy-parallax-target\" autoplay muted loop playsinline preload=\"metadata\"");
+                if (SafeCssUrl(model.Content.MediaUrl) is { } poster)
+                {
+                    sb.Append(" poster=\"").Append(E(poster)).Append('"');
+                }
+
+                sb.Append("><source src=\"").Append(E(inlineVideo)).Append("\" type=\"")
                     .Append(inlineVideo.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
                     .Append("\"></video>");
+                AppendHeroSoundToggle(sb);
             }
             else if (!string.IsNullOrWhiteSpace(model.Content.MediaUrl))
             {
@@ -577,6 +639,166 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
         sb.Append("</div></section>");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Card / Elevated / Inverted (or any <c>umbfy-cd--panel</c>) without full-width: media and colour
+    /// belong on the floating panel. Full-width keeps the full-section band.
+    /// </summary>
+    internal static bool HeroUsesPanelSurface(string? cssClasses)
+    {
+        if (string.IsNullOrWhiteSpace(cssClasses))
+        {
+            return false;
+        }
+
+        bool panel = cssClasses.Contains("umbfy-cd--panel", StringComparison.Ordinal);
+        bool fullWidth = cssClasses.Contains("umbfy-width-full", StringComparison.Ordinal);
+        return panel && !fullWidth;
+    }
+
+    /// <summary>
+    /// Moves band paint (background / overlay / text colour vars) onto the panel for panel-surface heroes.
+    /// Leaves nothing on the section so the page background shows around the card.
+    /// </summary>
+    internal static (string SectionStyle, string PanelStyle) SplitHeroSurfaceStyles(string style)
+    {
+        if (string.IsNullOrWhiteSpace(style))
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        StringBuilder panel = new();
+        foreach (string raw in style.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int colon = raw.IndexOf(':');
+            if (colon <= 0)
+            {
+                continue;
+            }
+
+            string property = raw[..colon].Trim();
+            if (IsHeroPanelSurfaceProperty(property))
+            {
+                panel.Append(property).Append(':').Append(raw[(colon + 1)..].Trim()).Append(';');
+            }
+        }
+
+        return (string.Empty, panel.ToString());
+    }
+
+    private static bool IsHeroPanelSurfaceProperty(string property) =>
+        property.Equals("background", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-color", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-image", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-size", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-position", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("color", StringComparison.OrdinalIgnoreCase)
+        || property.StartsWith("--umbfy-overlay-", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("--umbfy-bg-image-sm", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("--umbfy-color-text-primary", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("--umbfy-color-text-secondary", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Full-bleed muted autoplay background for Hero overlay variants (file, YouTube, or Vimeo) plus unmute control.
+    /// </summary>
+    private static void AppendHeroBackgroundVideo(StringBuilder sb, HeroContent content)
+    {
+        sb.Append("<div class=\"umbfy-hero__video umbfy-parallax-target\">");
+        string title = content.MediaAlt ?? "Background video";
+        if (content.HasEmbed && HeroBackgroundEmbedUrl(content.EmbedUrl) is { } embed)
+        {
+            AppendHeroEmbedPlayer(sb, embed, title, background: true);
+        }
+        else if (SafeCssUrl(content.VideoUrl) is { } videoSrc)
+        {
+            sb.Append("<video autoplay muted loop playsinline preload=\"metadata\"");
+            if (!string.IsNullOrWhiteSpace(content.MediaUrl) && SafeCssUrl(content.MediaUrl) is { } poster)
+            {
+                sb.Append(" poster=\"").Append(E(poster)).Append('"');
+            }
+
+            sb.Append("><source src=\"").Append(E(videoSrc)).Append("\" type=\"")
+                .Append(videoSrc.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
+                .Append("\"></video>");
+        }
+        else if (SafeCssUrl(content.MediaUrl) is { } fallbackPoster)
+        {
+            // Poster-only fallback when the file URL/embed failed validation.
+            sb.Append("<img src=\"").Append(E(fallbackPoster)).Append("\" alt=\"\" aria-hidden=\"true\" />");
+        }
+
+        sb.Append("</div>");
+        AppendHeroSoundToggle(sb);
+    }
+
+    private static void AppendHeroEmbedPlayer(StringBuilder sb, string embedUrl, string title, bool background)
+    {
+        sb.Append(background ? "<iframe" : "<div class=\"umbfy-hero__embed\"><iframe");
+        sb.Append(" src=\"").Append(E(embedUrl)).Append("\" title=\"").Append(E(title))
+            .Append("\" loading=\"eager\" referrerpolicy=\"strict-origin-when-cross-origin\"")
+            .Append(" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\"")
+            .Append(" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"");
+        if (background)
+        {
+            sb.Append(" tabindex=\"-1\" aria-hidden=\"true\"");
+        }
+
+        sb.Append("></iframe>");
+        if (!background)
+        {
+            sb.Append("</div>");
+        }
+    }
+
+    private static void AppendHeroSoundToggle(StringBuilder sb) =>
+        sb.Append("<button type=\"button\" class=\"umbfy-hero__sound\" data-umbfy-hero-sound")
+            .Append(" aria-pressed=\"false\" aria-label=\"Unmute video\" title=\"Unmute video\">")
+            .Append("<span class=\"umbfy-visually-hidden\" data-umbfy-hero-sound-label>Unmute</span>")
+            .Append("</button>");
+
+    /// <summary>
+    /// Builds a muted autoplay/loop embed URL for YouTube or Vimeo background (and inline autoplay) heroes.
+    /// Enables the JS API so the unmute control can turn sound on after a visitor gesture.
+    /// </summary>
+    internal static string? HeroBackgroundEmbedUrl(string? embedUrl)
+    {
+        if (SafeCssUrl(embedUrl) is not { } safe ||
+            !Uri.TryCreate(safe, UriKind.Absolute, out Uri? uri))
+        {
+            return null;
+        }
+
+        string host = uri.Host.ToLowerInvariant();
+        if (host is "www.youtube-nocookie.com" or "www.youtube.com" or "youtube.com" or "youtube-nocookie.com")
+        {
+            string id = uri.AbsolutePath.Trim('/').Split('/').LastOrDefault() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(id) ||
+                id.Length > 32 ||
+                id.Any(c => !(char.IsLetterOrDigit(c) || c is '-' or '_')))
+            {
+                return null;
+            }
+
+            // Base path only — drop any prior query so we control autoplay/mute/loop params.
+            return "https://www.youtube-nocookie.com/embed/" + id
+                + "?rel=0&autoplay=1&mute=1&controls=0&playsinline=1&loop=1&playlist=" + id
+                + "&modestbranding=1&enablejsapi=1";
+        }
+
+        if (host is "player.vimeo.com" or "vimeo.com" or "www.vimeo.com")
+        {
+            string id = uri.AbsolutePath.Trim('/').Split('/').LastOrDefault() ?? string.Empty;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"^\d{6,12}$"))
+            {
+                return null;
+            }
+
+            return "https://player.vimeo.com/video/" + id
+                + "?autoplay=1&muted=1&background=1&loop=1&api=1";
+        }
+
+        return null;
     }
 
     public string RenderNavigation(ResolvedNavigation nav, string? id = null) => NavigationMarkup(nav, id, "Primary");
@@ -619,16 +841,19 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         ArgumentNullException.ThrowIfNull(brand);
         bool alternate = preferAlternate && !string.IsNullOrWhiteSpace(brand.AlternateLogoUrl);
         string? logo = alternate ? brand.AlternateLogoUrl : brand.LogoUrl;
+        bool hasLogo = !string.IsNullOrWhiteSpace(logo);
         StringBuilder sb = new();
         sb.Append("<a class=\"umbfy-brand umbfy-brand--").Append(E(brand.LogoSize)).Append("\" href=\"")
             .Append(E(brand.HomeUrl ?? "/")).Append("\">");
-        if (!string.IsNullOrWhiteSpace(logo))
+        if (hasLogo)
         {
             sb.Append("<img class=\"umbfy-brand__logo").Append(alternate ? " umbfy-brand__logo--alt" : string.Empty).Append("\" src=\"").Append(E(logo))
                 .Append("\" alt=\"").Append(E(brand.AltText ?? brand.TextFallback))
-                .Append("\" width=\"160\" height=\"40\" loading=\"eager\" />");
+                .Append("\" width=\"160\" height=\"40\" loading=\"eager\" decoding=\"async\" />");
         }
-        else if (!string.IsNullOrWhiteSpace(brand.TextFallback))
+
+        // Site name when there is no logo, or beside the logo when the theme asks for it.
+        if ((!hasLogo || brand.ShowNameWithLogo) && !string.IsNullOrWhiteSpace(brand.TextFallback))
         {
             sb.Append("<span class=\"umbfy-brand__text\">").Append(E(brand.TextFallback)).Append("</span>");
         }
@@ -1013,6 +1238,19 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         {
             sb.Append(" rel=\"").Append(E(link.Rel)).Append('"');
         }
+    }
+
+    /// <summary>Click-to-play poster document for Hero YouTube/Vimeo iframes (same idea as marketing video).</summary>
+    private static string HeroEmbedPosterDocument(string embedUrl, string posterUrl, string title)
+    {
+        string separator = embedUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
+        return "<style>*{margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#000}"
+            + "a,img{position:absolute;inset:0;width:100%;height:100%}img{object-fit:cover}"
+            + "a{display:flex;align-items:center;justify-content:center}"
+            + "span{width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:32px/72px sans-serif;text-align:center}"
+            + "a:focus-visible span,a:hover span{background:#000}</style>"
+            + "<a href=\"" + E(embedUrl + separator + "autoplay=1") + "\" aria-label=\"Play video: " + E(title) + "\">"
+            + "<img src=\"" + E(posterUrl) + "\" alt=\"\"><span aria-hidden=\"true\">&#9654;</span></a>";
     }
 
     /// <summary>Only same-origin paths or http(s) URLs without characters that could break out of url('').</summary>

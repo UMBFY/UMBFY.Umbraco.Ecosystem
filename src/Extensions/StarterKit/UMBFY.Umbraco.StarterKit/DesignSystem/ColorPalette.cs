@@ -66,7 +66,8 @@ public sealed record ColorPalette(
                 Muted: "#64748B",
                 Inverse: "#F8FAFC",
                 Link: "#2563EB",
-                LinkHover: "#1D4ED8"),
+                LinkHover: "#1D4ED8",
+                Heading: "#0F172A"),
             Borders: new BorderColorTokens(
                 Default: "#CBD5E1",
                 Strong: "#64748B",
@@ -105,7 +106,8 @@ public sealed record ColorPalette(
                 Muted: "#94A3B8",
                 Inverse: "#0F172A",
                 Link: "#93C5FD",
-                LinkHover: "#BFDBFE"),
+                LinkHover: "#BFDBFE",
+                Heading: "#F8FAFC"),
             Borders: new BorderColorTokens(
                 Default: "#334155",
                 Strong: "#94A3B8",
@@ -152,6 +154,7 @@ public sealed record ColorPalette(
             [DesignTokenIds.ColorTextSecondary] = text.Secondary,
             [DesignTokenIds.ColorTextMuted] = text.Muted,
             [DesignTokenIds.ColorTextInverse] = text.Inverse,
+            [DesignTokenIds.ColorTextHeading] = text.ResolvedHeading,
             [DesignTokenIds.ColorTextLink] = text.Link,
             [DesignTokenIds.ColorTextLinkHover] = text.LinkHover,
             // Borders
@@ -221,8 +224,12 @@ public sealed record TextColorTokens(
     string Muted,
     string Inverse,
     string Link,
-    string LinkHover)
+    string LinkHover,
+    string? Heading = null)
 {
+    /// <summary>Heading colour; falls back to body text when unset (JSON BC).</summary>
+    public string ResolvedHeading => string.IsNullOrWhiteSpace(Heading) ? Primary : Heading;
+
     public static TextColorTokens FromLegacy(string foreground, string muted, string accent) =>
         new(
             Primary: foreground,
@@ -230,7 +237,8 @@ public sealed record TextColorTokens(
             Muted: muted,
             Inverse: "#FFFFFF",
             Link: accent,
-            LinkHover: accent);
+            LinkHover: accent,
+            Heading: foreground);
 }
 
 public sealed record BorderColorTokens(

@@ -4,7 +4,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "agency": { name: "Agency", description: "A large call-to-action statement, a prominent email and phone, service links and social links." },
   "alternating": { name: "Alternating", description: "Image left/right alternating rows." },
   "app-mock": { name: "App Mockup", description: "Text beside a phone-framed product shot." },
-  "background": { name: "Background Image", description: "Text over media background." },
+  "background": { name: "Background Image", description: "Text over an image or autoplaying muted video (file, YouTube, Vimeo)." },
   "bordered": { name: "Bordered", description: "" },
   "campaign": { name: "Campaign", description: "Conversion-focused: a strong call to action and compact legal information." },
   "cards": { name: "Cards", description: "" },
@@ -69,5 +69,5 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "two-equal": { name: "Two equal", description: "50/50 columns." },
   "two-plans": { name: "Two Plans", description: "Two columns." },
   "vertical": { name: "Vertical", description: "" },
-  "video": { name: "Video Background", description: "Text over a looping muted video." },
+  "video": { name: "Video Background", description: "Text over a looping muted video with an unmute control." },
 };

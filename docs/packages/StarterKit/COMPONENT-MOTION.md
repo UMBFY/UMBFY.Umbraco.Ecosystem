@@ -42,8 +42,13 @@ Sections and marketing components get a **Design & Motion** tab on their setting
 - Speed, delay, feel and trigger are dropped when there is no entrance animation.
 
 **How the style options render:**
-- The panel styles the component's content (its `.umbfy-container`), not the full-width band. A card
-  therefore sits inside the page width while the Background still spans the window.
+- The panel styles the component's content (its `.umbfy-container`), not the full-width band.
+- **Hero (0.57+ / 0.58+):** Card / Elevated / Inverted (any `umbfy-cd--panel`) without full-width paints
+  Background colour / image / video on the **floating panel**; the band around it uses the page
+  background. Video/image panels keep a transparent/dark fill so media is not covered by the Card
+  colour. Layout › Height (Small / Medium / Large / Fit to viewport) sizes that panel. Plain, or
+  Width = Full (`umbfy-width-full`), keeps media on the full section band.
+- Other components: a card sits inside the page width while Background still spans the window.
 - Corners and colours come from the theme's tokens, so a square-cornered theme keeps square cards.
 
 ## 3. How it renders

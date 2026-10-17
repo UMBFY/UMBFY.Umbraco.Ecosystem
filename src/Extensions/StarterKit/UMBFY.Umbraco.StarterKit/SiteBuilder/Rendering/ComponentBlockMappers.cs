@@ -56,7 +56,7 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
         int headingLevel = heading.Level > 0 ? heading.Level : 2;
 
         TextSectionRenderModel model = new(
-            new TextSectionContent(heading.Text, body, intro, buttons),
+            new TextSectionContent(heading.Text, body, intro, buttons, Title: heading),
             new TextSectionSettings(variant.Id, defaults),
             variant,
             context.Render.Theme,
@@ -68,7 +68,8 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
             AnchorId: look.AnchorId,
             HeadingLevel: headingLevel,
             HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
-            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
+            Heading: heading);
 
         return new UmbfyBlockView(component, "TextSection", variant.Id, model, () => _markup.Render(model));
     }
@@ -102,11 +103,11 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
         IPublishedElement c = context.Content;
         string? mediaAlt = PublishedValues.Text(c, "mediaAlt");
         UmbfyImage? image = _services.Media.Image(c, "media", mediaAlt);
-        string? mediaUrl = image?.Url ?? BlockAppearanceMapper.SafeUrl(PublishedValues.Text(c, "mediaUrl"));
-        string? videoUrl = SafeHeroVideoUrl(PublishedValues.Text(c, "videoUrl"))
-                           ?? (IsVideoUrl(mediaUrl) ? mediaUrl : null);
+        string? legacyMediaUrl = image?.Url ?? BlockAppearanceMapper.SafeUrl(PublishedValues.Text(c, "mediaUrl"));
+        string? legacyVideoUrl = SafeHeroVideoUrl(PublishedValues.Text(c, "videoUrl"))
+                                 ?? (IsVideoUrl(legacyMediaUrl) ? legacyMediaUrl : null);
 
-        HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1");
+        HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1", legacyEyebrowAlias: "eyebrow");
         int headingLevel = heading.Level > 0 ? heading.Level : HeadingLevel(PublishedValues.Text(c, "headingLevel"), 1);
         string? descriptionHtml = RichText.Sanitize(PublishedValues.Html(c, "description"));
         if (string.IsNullOrEmpty(descriptionHtml))
@@ -116,22 +117,38 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             descriptionHtml = string.IsNullOrWhiteSpace(plain) ? null : System.Net.WebUtility.HtmlEncode(plain);
         }
 
-        // When media is a video file, keep it on VideoUrl so the renderer can choose <video>.
-        if (videoUrl is not null && string.Equals(videoUrl, mediaUrl, StringComparison.Ordinal))
+        MediaSourceValue media = MediaSourceValue.Read(c, "mediaSource");
+        if (media.Kind is MediaSourceKind.None)
         {
-            mediaUrl = null;
+            media = MediaSourceValue.FromLegacy(
+                legacyMediaUrl,
+                image?.Alt ?? mediaAlt,
+                legacyVideoUrl ?? PublishedValues.Text(c, "videoUrl"));
         }
+
+        media = media.ResolveUrls(_services.Media);
+
+        string? mediaUrl = media.Kind is MediaSourceKind.Image ? media.Url : media.PosterUrl;
+        string? videoUrl = media.Kind is MediaSourceKind.Video ? media.Url : null;
+        string? embedUrl = media.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo ? media.EmbedUrl : null;
 
         HeroContent content = new(
             Heading: heading.Text,
-            Eyebrow: PublishedValues.Text(c, "eyebrow"),
+            Eyebrow: heading.Eyebrow,
             Description: descriptionHtml,
             SupportingText: PublishedValues.Text(c, "supportingText"),
             MediaUrl: mediaUrl,
-            MediaAlt: image?.Alt ?? mediaAlt,
+            MediaAlt: media.Alt ?? image?.Alt ?? mediaAlt,
             VideoUrl: videoUrl,
+            EmbedUrl: embedUrl,
             Buttons: _services.ButtonGroup(c, appearance: ButtonGroupAppearance.HeroDefaults),
-            HeadingLevel: headingLevel);
+            HeadingLevel: headingLevel,
+            EyebrowPosition: heading.EyebrowPosition,
+            EyebrowAlign: heading.EyebrowAlign,
+            HeadingWeight: heading.Weight,
+            HeadingLine: heading.EffectiveLine,
+            HeadingLineWidth: heading.LineWidth,
+            MediaKind: media.Kind);
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
         bool centered = variant.Id.StartsWith("centered", StringComparison.Ordinal)
@@ -146,13 +163,18 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
 
         ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: component.DefaultAppearance);
         string defaultHeadingTag = heading.Element is "p" ? "p" : "h" + Math.Clamp(content.HeadingLevel, 1, 6);
+        string? heightClass = HeroHeightClass(PublishedValues.Text(context.Settings, SiteBuilderAliases.HeroHeight));
         HeroRenderModel model = new(
             content,
             settings,
             variant,
             resolved,
             context.Render.ThemeScope,
-            BlockMappingServices.CssClasses("hero", look, content.HasMedia ? "umbfy-hero--has-media" : "umbfy-hero--text-only"),
+            BlockMappingServices.CssClasses(
+                "hero",
+                look,
+                content.HasMedia ? "umbfy-hero--has-media" : "umbfy-hero--text-only",
+                heightClass ?? string.Empty),
             StylesheetUrl: null,
             InlineStyle: look.InlineStyle,
             AnchorId: look.AnchorId,
@@ -161,6 +183,17 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
 
         return new UmbfyBlockView(component, component.ViewFolder, variant.Id, model, () => _markup.RenderHero(model));
     }
+
+    /// <summary>Maps Layout › Height to a stable CSS class, or null when unset / unknown.</summary>
+    internal static string? HeroHeightClass(string? stored) =>
+        stored?.Trim().ToLowerInvariant() switch
+        {
+            "small" => "umbfy-hero--height-small",
+            "medium" => "umbfy-hero--height-medium",
+            "large" => "umbfy-hero--height-large",
+            "viewport" => "umbfy-hero--height-viewport",
+            _ => null,
+        };
 
     internal static int HeadingLevel(string? value, int fallback)
     {
@@ -228,15 +261,16 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     public UmbfyBlockView? Map(UmbfyBlockContext context)
     {
         IPublishedElement c = context.Content;
-        HeadingValue heading = HeadingValue.Read(c, "heading");
+        HeadingValue heading = HeadingValue.Read(c, "heading", legacyEyebrowAlias: "eyebrow");
         int headingLevel = heading.Level > 0 ? heading.Level : 2;
+        string? eyebrow = heading.Eyebrow;
         return context.ContentTypeAlias switch
         {
             ComponentSchemaAliases.FeatureGridContent => Build(context, StarterKitConstants.FeatureGridComponentId, "feature-grid",
                 () => new FeatureGridContent(
                     heading.Text,
                     FeatureItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     _services.ButtonGroup(c),
                     HeadingLevel: headingLevel,
@@ -248,7 +282,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new CardGridContent(
                     heading.Text,
                     CardItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     _services.ButtonGroup(c),
                     HeadingLevel: headingLevel,
@@ -263,7 +297,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     UmbfyImage? image = _services.Media.Image(c, "media", alt);
                     return new ContentMediaContent(
                         heading.Text,
-                        PublishedValues.Text(c, "eyebrow"),
+                        eyebrow,
                         RichText.Sanitize(PublishedValues.Html(c, "body")),
                         image?.Url,
                         image?.Alt ?? alt,
@@ -279,7 +313,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     UmbfyImage? image = _services.Media.Image(c, "media");
                     return new CtaBannerContent(
                         heading.Text,
-                        PublishedValues.Text(c, "eyebrow"),
+                        eyebrow,
                         PublishedValues.Text(c, "description"),
                         image?.Url,
                         image?.Alt,
@@ -371,13 +405,14 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.VideoEmbedContent => Build(context, StarterKitConstants.VideoEmbedComponentId, "video-embed",
                 () =>
                 {
-                    (bool ok, ApprovedVideoProvider provider, string? embed, _) =
+                    (bool ok, ApprovedVideoProvider provider, string? embed, string? thumb, _) =
                         VideoEmbedValidator.TryResolve(PublishedValues.Text(c, "sourceUrl"));
+                    string? poster = _services.Media.Image(c, "poster")?.Url ?? thumb;
                     return new VideoEmbedContent(
                         heading.Text,
                         ok ? provider : ApprovedVideoProvider.None,
                         ok ? embed : null,
-                        _services.Media.Image(c, "poster")?.Url,
+                        poster,
                         PublishedValues.Text(c, "caption"),
                         MarketingMarkupRenderer.SafeAspectRatio(PublishedValues.Text(c, "aspectRatio")),
                         HeadingLevel: headingLevel);
@@ -398,7 +433,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new TeamContent(
                     heading.Text,
                     TeamMembers(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel,
                     Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
@@ -409,7 +444,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new ProcessContent(
                     heading.Text,
                     StepItems(c),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel),
                 content => content.Steps.Count > 0,
@@ -422,7 +457,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     return new CountdownContent(
                         heading.Text,
                         target,
-                        PublishedValues.Text(c, "eyebrow"),
+                        eyebrow,
                         PublishedValues.Text(c, "description"),
                         PublishedValues.Text(c, "expiredMessage"),
                         PublishedValues.Text(c, "daysLabel") ?? "Days",
@@ -438,7 +473,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new ScheduleContent(
                     heading.Text,
                     ScheduleSessions(c),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel),
                 content => content.Sessions.Count > 0,
@@ -448,7 +483,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 () => new CaseStudyContent(
                     heading.Text,
                     CaseStudyItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    PublishedValues.Text(c, "eyebrow"),
+                    eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel,
                     Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
@@ -480,6 +515,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             return null;
         }
 
+        HeadingValue heading = HeadingValue.Read(context.Content, "heading", legacyEyebrowAlias: "eyebrow");
         MarketingRenderModel<TContent> model = new(
             mapped,
             look.VariantId,
@@ -493,9 +529,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             HeadingStyle: BlockMappingServices.TextStyle(
                 context.Settings,
                 SiteBuilderAliases.HeadingStyle,
-                HeadingValue.Read(context.Content, "heading").Element,
+                heading.Element,
                 UmbfyTextStyle.HeadingElements),
-            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
+            Heading: heading);
 
         string folder = component?.ViewFolder ?? kind;
         return new UmbfyBlockView(component, folder, look.VariantId, model, () => fallback(model));
