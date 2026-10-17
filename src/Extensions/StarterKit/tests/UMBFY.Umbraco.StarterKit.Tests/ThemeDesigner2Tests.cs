@@ -57,6 +57,31 @@ public sealed class ThemeDesigner2Tests
         Assert.Contains("font-weight: var(--umbfy-body-weight, 400);", css, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, "40rem", "64rem", "80rem")]
+    [InlineData("standard", "40rem", "64rem", "80rem")]
+    [InlineData("compact", "36rem", "56rem", "72rem")]
+    [InlineData("wide", "48rem", "72rem", "90rem")]
+    public void BreakpointPreset_SetsTokenScale(string? preset, string tablet, string desktop, string wide)
+    {
+        ThemeRecipe recipe = new()
+        {
+            Breakpoints = preset is null ? null : new RecipeBreakpoints { Preset = preset },
+        };
+        BreakpointSettings bp = ThemeRecipeBuilder.Build(recipe, "umbfy.design.test", "Test").Effective.Tokens.Breakpoints;
+        Assert.Equal(tablet, bp.ResolvedTablet);
+        Assert.Equal(desktop, bp.ResolvedDesktop);
+        Assert.Equal(wide, bp.ResolvedWideDesktop);
+    }
+
+    [Fact]
+    public void BreakpointPreset_UnknownValuesInherit()
+    {
+        ThemeRecipe r = ThemeRecipe.Parse("""{"breakpoints":{"preset":"huge"}}""")!;
+        Assert.Null(r.Breakpoints);
+        Assert.Equal(BreakpointSettings.NeutralDefaults, ThemeRecipeBuilder.Breakpoints(r.Breakpoints));
+    }
+
     [Fact]
     public void NewChoices_AreValidated_AndUnknownValuesInherit()
     {

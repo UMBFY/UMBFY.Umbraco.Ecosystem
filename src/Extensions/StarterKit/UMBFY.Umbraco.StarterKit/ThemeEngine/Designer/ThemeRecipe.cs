@@ -51,6 +51,12 @@ public sealed class ThemeRecipe
     /// <summary>Transition speed and feel (schema 2). Null values inherit.</summary>
     public RecipeMotion? Motion { get; init; }
 
+    /// <summary>
+    /// Responsive breakpoint scale (SK-NEXT-02). Null inherits the design-system defaults
+    /// (tablet 40rem / desktop 64rem / wide 80rem). Optional so existing recipes stay unchanged.
+    /// </summary>
+    public RecipeBreakpoints? Breakpoints { get; init; }
+
     /// <summary><c>off</c> (always light) or <c>auto</c> (follow the visitor's device).</summary>
     public string DarkMode { get; init; } = "off";
 
@@ -107,6 +113,7 @@ public sealed class ThemeRecipe
         Logo = Logo?.Normalize() is { IsEmpty: false } logo ? logo : null,
         Spacing = Spacing?.Normalize() is { IsEmpty: false } spacing ? spacing : null,
         Motion = Motion?.Normalize() is { IsEmpty: false } motion ? motion : null,
+        Breakpoints = Breakpoints?.Normalize() is { IsEmpty: false } breakpoints ? breakpoints : null,
         DarkMode = DarkMode == "auto" ? "auto" : "off",
         Overrides = Overrides?
             .Where(o => (DesignTokenIds.All.Contains(o.Key, StringComparer.Ordinal) || SemanticTokens.IsSemantic(o.Key))
@@ -466,5 +473,26 @@ public sealed class RecipeMotion
         Speed = ThemeRecipe.Optional(Speed, "instant", "fast", "normal", "slow"),
         Easing = ThemeRecipe.Optional(Easing, "standard", "smooth", "snappy", "gentle"),
         HoverLift = ThemeRecipe.Optional(HoverLift, "none", "subtle", "normal", "strong"),
+    };
+}
+
+/// <summary>
+/// Named responsive breakpoint scales (SK-NEXT-02). Null / empty inherits
+/// <see cref="BreakpointSettings.NeutralDefaults"/>.
+/// </summary>
+public sealed class RecipeBreakpoints
+{
+    /// <summary>
+    /// <c>compact</c> (earlier tablet/desktop), <c>standard</c> (design-system defaults),
+    /// or <c>wide</c> (later tablet/desktop).
+    /// </summary>
+    public string? Preset { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => Preset is null;
+
+    public RecipeBreakpoints Normalize() => new()
+    {
+        Preset = ThemeRecipe.Optional(Preset, "compact", "standard", "wide"),
     };
 }

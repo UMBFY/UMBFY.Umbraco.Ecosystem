@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.55.0
+
+**SK-NEXT-02 Theme Designer 2.0 information architecture.**
+
+- Left-nav regrouped into ten groups (Global colours, Typography, Containers & layout, Spacing & sizing, Buttons & links, Borders & shadows, Backgrounds & gradients, Responsive breakpoints, Animations & transitions, Advanced settings) plus Get started.
+- New **Page & surfaces** panel (page background + dark sections) and **Breakpoints** panel with Compact / Standard / Wide presets.
+- Optional recipe `breakpoints.preset` (null inherits design-system defaults); `ThemeRecipeBuilder` applies the scale to theme tokens.
+- Docs: `THEME-DESIGNER.md` updated from stale accordion description to left-nav IA 2.0.
+
 ## 0.54.0
 
 **SK-NEXT-01 Component Catalog / Playground.**

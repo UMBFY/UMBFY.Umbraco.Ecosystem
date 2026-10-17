@@ -148,6 +148,13 @@ export interface ThemeRecipe {
     easing?: "standard" | "smooth" | "snappy" | "gentle" | null;
     hoverLift?: "none" | "subtle" | "normal" | "strong" | null;
   } | null;
+  /**
+   * SK-NEXT-02: named responsive breakpoint scale; null/undefined inherits design-system defaults
+   * (tablet 40rem / desktop 64rem / wide 80rem).
+   */
+  breakpoints?: {
+    preset?: "compact" | "standard" | "wide" | null;
+  } | null;
   darkMode: "off" | "auto";
   overrides?: Record<string, string> | null;
   locks?: string[] | null;
@@ -160,7 +167,22 @@ export type Panel = "colors" | "fonts" | "type" | "shape" | "layout" | "motion" 
 
 export type Spacing = NonNullable<ThemeRecipe["spacing"]>;
 export type Motion = NonNullable<ThemeRecipe["motion"]>;
+export type Breakpoints = NonNullable<ThemeRecipe["breakpoints"]>;
 export type Logo = NonNullable<ThemeRecipe["logo"]>;
+
+/** Named breakpoint scales shown in Theme Designer 2.0 (mirrors ThemeRecipeBuilder). */
+export const BREAKPOINT_PRESETS: ReadonlyArray<{
+  id: NonNullable<Breakpoints["preset"]>;
+  name: string;
+  help: string;
+  tablet: string;
+  desktop: string;
+  wide: string;
+}> = [
+  { id: "compact", name: "Compact", help: "Layouts switch earlier — good for content-heavy sites.", tablet: "36rem", desktop: "56rem", wide: "72rem" },
+  { id: "standard", name: "Standard", help: "Design-system defaults used by the site stylesheet.", tablet: "40rem", desktop: "64rem", wide: "80rem" },
+  { id: "wide", name: "Wide", help: "Layouts switch later — keeps columns longer on mid-size screens.", tablet: "48rem", desktop: "72rem", wide: "90rem" },
+];
 
 export const LOGO_SIZES: ReadonlyArray<{ id: NonNullable<Logo["size"]>; name: string; rem: string }> = [
   { id: "small", name: "Small", rem: "2rem" },
@@ -303,6 +325,11 @@ export function setMotion<K extends keyof Motion>(recipe: ThemeRecipe, key: K, v
   return { ...recipe, motion: compact({ ...(recipe.motion ?? {}), [key]: value }) };
 }
 
+/** Sets the breakpoint preset; null clears the section (inherits design-system defaults). */
+export function setBreakpoints(recipe: ThemeRecipe, preset: Breakpoints["preset"] | null): ThemeRecipe {
+  return { ...recipe, breakpoints: preset ? { preset } : null };
+}
+
 /** Sets a logo choice; an empty logo section is removed (inherits everything). */
 export function setLogo(recipe: ThemeRecipe, patch: Partial<Logo>): ThemeRecipe {
   const next = { ...(recipe.logo ?? {}), ...patch } as Logo;
@@ -335,7 +362,7 @@ export function motionIntensity(recipe: ThemeRecipe): string | null {
 }
 
 /** Panels whose inheritable choices can be reset in one go. */
-export type ResettableSection = "type" | "spacing" | "shape" | "layout" | "motion";
+export type ResettableSection = "type" | "spacing" | "shape" | "layout" | "motion" | "breakpoints";
 
 const OPTIONAL_FIELDS: Record<"type" | "shape" | "layout", string[]> = {
   type: ["headingLineHeight", "headingTracking", "bodyTracking", "paragraphSpacing", "bodyWeight"],
@@ -347,6 +374,7 @@ const OPTIONAL_FIELDS: Record<"type" | "shape" | "layout", string[]> = {
 export function resetSection(recipe: ThemeRecipe, section: ResettableSection): ThemeRecipe {
   if (section === "spacing") return { ...recipe, spacing: null };
   if (section === "motion") return { ...recipe, motion: null };
+  if (section === "breakpoints") return { ...recipe, breakpoints: null };
   if (section === "layout") return { ...recipe, layout: resetOptional(recipe.layout, OPTIONAL_FIELDS.layout), logo: null };
   const next = { ...recipe[section] } as Record<string, unknown>;
   for (const key of OPTIONAL_FIELDS[section]) delete next[key];
@@ -363,6 +391,7 @@ function resetOptional<T extends object>(section: T, keys: string[]): T {
 export function hasOverrides(recipe: ThemeRecipe, section: ResettableSection): boolean {
   if (section === "spacing") return Object.values(recipe.spacing ?? {}).some((v) => v != null);
   if (section === "motion") return Object.values(recipe.motion ?? {}).some((v) => v != null);
+  if (section === "breakpoints") return recipe.breakpoints?.preset != null;
   if (section === "layout") {
     const values = recipe.layout as Record<string, unknown>;
     return OPTIONAL_FIELDS.layout.some((key) => values[key] != null) || !!recipe.logo;
@@ -406,8 +435,8 @@ export function motionPreview(recipe: ThemeRecipe): { duration: string; easing: 
   return { duration, easing, lift };
 }
 
-/** Designer sections, in display order (SK-08.4.5 accordion). */
-export type DesignerSection = "start" | Panel | "spacing" | "locks";
+/** Designer sections (SK-NEXT-02 Theme Designer 2.0 left-nav). */
+export type DesignerSection = "start" | Panel | "spacing" | "backgrounds" | "breakpoints" | "locks";
 
 const cap = (v: string) => v[0].toUpperCase() + v.slice(1).replace("-", " ");
 const BACKGROUNDS: Record<string, string> = { white: "White", warm: "Warm", cool: "Cool", tinted: "Tinted" };
@@ -426,7 +455,15 @@ export function sectionSummary(
     case "start":
       return presetName ? `Based on ${presetName}` : "Pick a starting look";
     case "colors":
-      return `${recipe.colors.primary.toUpperCase()} · ${BACKGROUNDS[recipe.colors.background] ?? "Custom"} background${recipe.darkMode === "auto" ? " · dark mode" : ""}`;
+      return `${recipe.colors.primary.toUpperCase()}${recipe.darkMode === "auto" ? " · dark mode" : ""}`;
+    case "backgrounds":
+      return `${BACKGROUNDS[recipe.colors.background] ?? "Custom"} page${recipe.colors.dark ? " · custom dark" : ""}`;
+    case "breakpoints": {
+      const preset = recipe.breakpoints?.preset;
+      if (!preset) return "Default (40 / 64 / 80 rem)";
+      const named = BREAKPOINT_PRESETS.find((p) => p.id === preset);
+      return named ? `${named.name} · ${named.tablet} / ${named.desktop} / ${named.wide}` : "Default";
+    }
     case "fonts": {
       const heading = recipe.fonts.heading.id === "custom" ? recipe.fonts.heading.name ?? "Custom" : fontName(recipe.fonts.heading.id);
       const body = recipe.fonts.body.id === "custom" ? recipe.fonts.body.name ?? "Custom" : fontName(recipe.fonts.body.id);

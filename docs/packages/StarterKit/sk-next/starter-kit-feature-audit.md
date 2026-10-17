@@ -45,7 +45,7 @@
 | ID | Feature | Status | Evidence / notes |
 | --- | --- | --- | --- |
 | SK-NEXT-01 | Component Catalog & Playground | **Partially implemented** | Server `IComponentCatalog`, FE library document, QA matrix 0.37. **Missing:** backoffice explorer dashboard, taxonomy for Forms/Commerce/Integrations, property docs surface, preview in BO |
-| SK-NEXT-02 | Theme Designer 2.0 (10-group IA) | **Partially implemented** | Strong recipe engine + nav UI (0.52/0.53). Breakpoints / dedicated Containers / Backgrounds panels **Missing**. Doc accordion description stale |
+| SK-NEXT-02 | Theme Designer 2.0 (10-group IA) | **Implemented** (0.55.0) | Ten-group left-nav; Backgrounds + Breakpoints panels; optional `breakpoints.preset`; docs updated |
 | SK-NEXT-03 | Missing / advanced components | **Partially implemented** | 30 registered + utility blocks. Maps **Missing**. Custom embeds beyond Video Embed **Missing**. Forms (Contact/Newsletter) exist but unregistered |
 | SK-NEXT-04 | Installation wizard & Help Center | **Partially implemented** | Starter Sites dashboard (create/clone/install/submissions). Full wizard + Help Center **Missing** |
 | SK-NEXT-05 | Reusable sections & templates | **Partially implemented** | Theme/component/button presets exist. Save/reuse section library **Missing** |
