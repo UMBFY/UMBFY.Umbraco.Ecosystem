@@ -2,10 +2,15 @@
 
 ## Unreleased
 
-**Theme Engine refinement (THEME-R01 / R02 start).**
+**Theme Engine refinement (THEME-R01 … R09 programme).**
 
-- Docs: `docs/packages/StarterKit/theme-engine/` — audit inventory, target Theme Designer IA, programme stubs.
-- Theme Designer left-nav remapped toward the 10-section target (General, Colors, Typography, Content Styles, Button Styles, Section Styles, Layout & Responsive, Advanced). Header/Footer palettes and sequential style IDs follow in later milestones.
+- Docs: `docs/packages/StarterKit/theme-engine/` — audit, target IA, and completed R03–R09 programme docs (schema, registries, pickers, chrome palettes, CSS generation, migration, validation checklist).
+- Theme Designer left-nav: 10-section target (General → Advanced), including Header Styles, Footer Styles, Content / Button / Section style registries.
+- **Schema version 3:** `ThemeRecipe` registries `text` / `buttons` / `sections` with monotonic `nextId`; `Normalize()` upgrades older recipes and injects Default styles.
+- **Sequential style IDs:** `umbfy-cN`, `umbfy-btn-N`, `umbfy-sN` (soft max 48 per registry). Defaults `umbfy-content-default`, `umbfy-button-default`, `umbfy-section-default` are non-deletable. Legacy slug customs are retained for content compatibility.
+- **Chrome palettes (R06):** `RecipeHeaderAppearance` / `RecipeFooterAppearance` emit `--umbfy-header-*` / `--umbfy-footer-*` via ExtraCss; layout stays in Header/Footer designers.
+- **Property editors:** Button Style Picker (`Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker`) consumes theme button styles with inherit/preset. Planned aliases (not registered yet): `…ContentStylePicker`, `…SectionStylePicker`.
+- **CSS:** static `umbfy-site.css` remains theme-agnostic layout chrome; Site Builder theme compile appends ExtraCss (style registries, chrome, custom schemes, fonts, overrides) into content-hashed `themes/` assets under `/assets/umbfy/`.
 
 ## 0.58.0
 
