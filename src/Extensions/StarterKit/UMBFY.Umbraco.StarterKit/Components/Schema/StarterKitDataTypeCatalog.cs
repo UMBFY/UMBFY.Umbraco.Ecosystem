@@ -29,6 +29,7 @@ public static class StarterKitDataTypeCatalog
     public const string DescriptionName = "UMBFY - Description";
     public const string ComponentVariantName = "UMBFY - Component Variant";
     public const string HeroVariantName = "UMBFY - Hero Variant";
+    public const string HeroHeightName = "UMBFY - Hero Height";
     public const string ButtonSizeName = "UMBFY - Button Size";
     public const string ButtonShapeName = "UMBFY - Button Shape";
     public const string IconPositionName = "UMBFY - Icon Position";
@@ -87,6 +88,7 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid DescriptionKey = Guid.Parse("a1000001-4444-4000-8000-000000000003");
     public static readonly Guid ComponentVariantKey = Guid.Parse("a1000001-4444-4000-8000-000000000004");
     public static readonly Guid HeroVariantKey = Guid.Parse("a1000001-4444-4000-8000-000000000005");
+    public static readonly Guid HeroHeightKey = Guid.Parse("a1000001-4444-4000-8000-00000000005d");
     public static readonly Guid ButtonSizeKey = Guid.Parse("a1000001-4444-4000-8000-000000000006");
     public static readonly Guid ButtonShapeKey = Guid.Parse("a1000001-4444-4000-8000-000000000007");
     public static readonly Guid IconPositionKey = Guid.Parse("a1000001-4444-4000-8000-000000000008");
@@ -147,6 +149,7 @@ public static class StarterKitDataTypeCatalog
         (ButtonSizeName, ButtonSizeKey),
         (ButtonShapeName, ButtonShapeKey),
         (IconPositionName, IconPositionKey),
+        (HeroHeightName, HeroHeightKey),
         (ContainerWidthName, ContainerWidthKey),
         (SingleImageName, SingleImageKey),
         (MultipleImagesName, MultipleImagesKey),
@@ -207,6 +210,9 @@ public static class StarterKitDataTypeCatalog
         ["default", "compact", "emphasized", "minimal", "split", "centered", "fullBleed"];
     public static IReadOnlyList<string> HeroVariantItems { get; } =
         ["default", "centered", "split", "mediaBackground", "minimal"];
+    /// <summary>Stored values for Hero Height (Layout). Labels are set on the property description.</summary>
+    public static IReadOnlyList<string> HeroHeightItems { get; } =
+        ["small", "medium", "large", "viewport"];
     public static IReadOnlyList<string> ButtonSizeItems { get; } = ["sm", "md", "lg"];
     public static IReadOnlyList<string> ButtonShapeItems { get; } = ["rounded", "pill", "square"];
     public static IReadOnlyList<string> IconPositionItems { get; } = ["none", "start", "end"];

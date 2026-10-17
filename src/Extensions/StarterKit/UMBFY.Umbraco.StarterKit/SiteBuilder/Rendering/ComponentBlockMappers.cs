@@ -163,13 +163,18 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
 
         ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: component.DefaultAppearance);
         string defaultHeadingTag = heading.Element is "p" ? "p" : "h" + Math.Clamp(content.HeadingLevel, 1, 6);
+        string? heightClass = HeroHeightClass(PublishedValues.Text(context.Settings, SiteBuilderAliases.HeroHeight));
         HeroRenderModel model = new(
             content,
             settings,
             variant,
             resolved,
             context.Render.ThemeScope,
-            BlockMappingServices.CssClasses("hero", look, content.HasMedia ? "umbfy-hero--has-media" : "umbfy-hero--text-only"),
+            BlockMappingServices.CssClasses(
+                "hero",
+                look,
+                content.HasMedia ? "umbfy-hero--has-media" : "umbfy-hero--text-only",
+                heightClass ?? string.Empty),
             StylesheetUrl: null,
             InlineStyle: look.InlineStyle,
             AnchorId: look.AnchorId,
@@ -178,6 +183,17 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
 
         return new UmbfyBlockView(component, component.ViewFolder, variant.Id, model, () => _markup.RenderHero(model));
     }
+
+    /// <summary>Maps Layout › Height to a stable CSS class, or null when unset / unknown.</summary>
+    internal static string? HeroHeightClass(string? stored) =>
+        stored?.Trim().ToLowerInvariant() switch
+        {
+            "small" => "umbfy-hero--height-small",
+            "medium" => "umbfy-hero--height-medium",
+            "large" => "umbfy-hero--height-large",
+            "viewport" => "umbfy-hero--height-viewport",
+            _ => null,
+        };
 
     internal static int HeadingLevel(string? value, int fallback)
     {

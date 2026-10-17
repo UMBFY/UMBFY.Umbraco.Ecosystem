@@ -122,6 +122,8 @@ public static class SiteBuilderAliases
     public const string TitleStyle = "titleStyle";
     public const string GridLayout = "gridLayout";
     public const string CssClass = "cssClass";
+    /// <summary>Hero Layout › Height: <c>small</c>, <c>medium</c>, <c>large</c>, or <c>viewport</c>.</summary>
+    public const string HeroHeight = "heroHeight";
 
     // Footer (Site Settings › Footer, and Footer nodes)
     public const string FooterCtaHeading = "footerCtaHeading";

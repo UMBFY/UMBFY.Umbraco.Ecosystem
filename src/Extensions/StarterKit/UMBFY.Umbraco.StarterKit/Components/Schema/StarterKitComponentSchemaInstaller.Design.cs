@@ -312,6 +312,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         [SiteBuilderAliases.TextStyle] = "appearance",
         [SiteBuilderAliases.ComponentDesign] = "appearance",
         ["alignment"] = "layout",
+        ["heroHeight"] = "layout",
         ["spacing"] = "layout",
         ["gap"] = "layout",
         [SiteBuilderAliases.GridLayout] = "layout",

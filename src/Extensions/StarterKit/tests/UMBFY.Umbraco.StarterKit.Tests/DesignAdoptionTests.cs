@@ -277,6 +277,39 @@ public sealed class DesignAdoptionTests
     public void HeroUsesPanelSurface_RespectsFullWidth(string classes, bool expected) =>
         Assert.Equal(expected, FoundationMarkupRenderer.HeroUsesPanelSurface(classes));
 
+    [Theory]
+    [InlineData("small", "umbfy-hero--height-small")]
+    [InlineData("medium", "umbfy-hero--height-medium")]
+    [InlineData("large", "umbfy-hero--height-large")]
+    [InlineData("viewport", "umbfy-hero--height-viewport")]
+    [InlineData("huge", null)]
+    [InlineData(null, null)]
+    public void HeroHeightClass_MapsPresets(string? stored, string? expected) =>
+        Assert.Equal(expected, HeroBlockMapper.HeroHeightClass(stored));
+
+    [Fact]
+    public async Task Hero_PanelSurface_KeepsVideoInside_AndHeightClassOnSection()
+    {
+        FoundationMarkupRenderer renderer = new();
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer()
+            .BuildHeroAsync(
+                new HeroContent("Welcome", VideoUrl: "/media/demo.mp4", MediaUrl: "/media/poster.jpg", HeadingLevel: 1),
+                "video",
+                "site:default");
+
+        string html = renderer.RenderHero(hero with
+        {
+            CssClasses = hero.CssClasses + " umbfy-cd--panel umbfy-cd--preset-card umbfy-hero--height-large umbfy-hero--has-video",
+        });
+
+        Assert.Contains("umbfy-hero--panel-surface", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-hero--height-large", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-cd--preset-card", html, StringComparison.Ordinal);
+        int videoAt = html.IndexOf("umbfy-hero__video", StringComparison.Ordinal);
+        int innerAt = html.IndexOf("umbfy-hero__inner", StringComparison.Ordinal);
+        Assert.True(videoAt > innerAt);
+    }
+
     // ------------------------------------------------------------------ component field review
 
     [Fact]
