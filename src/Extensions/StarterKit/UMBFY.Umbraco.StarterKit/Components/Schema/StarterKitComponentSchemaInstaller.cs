@@ -680,7 +680,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 [
                     // heading + buttons: umbfyBlockHeading / umbfyBlockActions compositions (v13).
                     Prop("introduction", "Introduction", dts.Description, "content", "Content", 1),
-                    FullWidthProp("body", "Body", dts.RichText, "content", "Content", 2),
+                    FullWidthProp("body", "Body", dts.RichText, "content", "Content", 2, "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -825,7 +825,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.ContentMediaSettings,
                 "UMBFY Content + Media Settings",
                 [
-                    FullWidthProp("body", "Body", dts.RichText, "content", "Content", 1),
+                    FullWidthProp("body", "Body", dts.RichText, "content", "Content", 1, "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 2),
                     Prop("mediaAlt", "Media Alt", dts.TextBox, "content", "Content", 3),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),

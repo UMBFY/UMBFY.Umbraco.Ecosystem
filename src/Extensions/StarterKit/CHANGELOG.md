@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.51.0
+
+**TipTap Rich Text for component Body.** Schema `starter-kit-component-schema-v15`.
+
+- **`UMBFY - Rich Text`** always uses TipTap (`Umb.PropertyEditorUi.Tiptap`). Upgrades no longer
+  inherit TinyMCE from the site’s default Rich Text data type.
+- **Body fields** on Text Section and Content + Media (plus Hero description, FAQ answers, tab
+  content, article body, footer text) are repointed to that TipTap data type when they still use
+  TextArea / Description.
+- Existing content aliases are unchanged; plain text remains editable after the upgrade.
+
 ## 0.50.0
 
 **Shared heading / button markup (composition).** Schema unchanged (`starter-kit-component-schema-v14`).
