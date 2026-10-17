@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services.OperationStatus;
@@ -38,9 +39,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.TextSectionContentKey, Labels(
             ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("body", "Body", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.ContentMediaContentKey, Labels(
             ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("body", "Body", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.CtaBannerContentKey, Labels(
             ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
@@ -97,7 +100,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("link", "Link", "Optional link when the visitor clicks the logo."))),
         (ComponentSchemaAliases.FaqItemKey, Labels(
             ("question", "Question", "The question visitors see."),
-            ("answer", "Answer", "The answer. Keep it short and accurate."),
+            ("answer", "Answer", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("initiallyOpen", "Open by Default", "Show this answer open when the page loads."),
             ("anchorId", "Anchor Id", "Lets you link straight to this question, e.g. \"refunds\" → page#refunds."))),
         (ComponentSchemaAliases.RelatedContentKey, Labels(
@@ -111,7 +114,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("defaultActiveIndex", "Open Tab", "Number of the tab that is open first (1 = first tab)."))),
         (ComponentSchemaAliases.TabItemKey, Labels(
             ("label", "Tab Label", "Short label on the tab button."),
-            ("content", "Panel Content", "Content shown when this tab is open."))),
+            ("content", "Panel Content", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."))),
         (ComponentSchemaAliases.ImageGalleryContentKey, Labels(
             ("items", "Images with Captions", "Images with their own alt text and caption, shown first."),
             ("images", "More Images", "Quick add: images without captions (alt text comes from the media item)."),
@@ -167,9 +170,25 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// SK-08.15: Heading editor on every section heading, and Buttons on the Content tab under
     /// heading/description (same constant Content layout as Hero in SK-08.14). Upgrades repoint TextBox
     /// headings and move Buttons off the Items tab without changing aliases or stored values.
+    /// Also ensures component <c>body</c> (and Hero description) use TipTap Rich Text, not TextArea.
     /// </summary>
     private async Task AdoptContentEditorsAsync(StarterKitDataTypeSet dts, List<string> created, CancellationToken cancellationToken)
     {
+        // Body / rich supporting copy: TextArea or Description → TipTap Rich Text (alias unchanged).
+        Guid[] fromPlainText = [dts.Description.Key, dts.TextArea.Key, dts.TextBox.Key];
+        foreach ((Guid element, string alias, string name) in RichTextBodyProperties)
+        {
+            await RepointPropertyAsync(element, alias, dts.RichText, fromPlainText, created, cancellationToken)
+                .ConfigureAwait(false);
+            await EnsurePropertyLabelsAsync(
+                    element,
+                    Labels((alias, name,
+                        "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed.")),
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         Guid[] fromTextBox = [dts.TextBox.Key];
         foreach (Guid element in HeadingEditorElements)
         {
@@ -261,6 +280,21 @@ public sealed partial class StarterKitComponentSchemaInstaller
             }
         }
     }
+
+    /// <summary>
+    /// Component fields that should use TipTap Rich Text (Body and equivalent long copy).
+    /// Upgrades repoint TextArea/Description/TextBox; schema definitions use <c>dts.RichText</c>.
+    /// </summary>
+    internal static readonly (Guid Element, string Alias, string Name)[] RichTextBodyProperties =
+    [
+        (ComponentSchemaAliases.TextSectionContentKey, "body", "Body"),
+        (ComponentSchemaAliases.ContentMediaContentKey, "body", "Body"),
+        (ComponentSchemaAliases.HeroContentKey, "description", "Description"),
+        (ComponentSchemaAliases.FaqItemKey, "answer", "Answer"),
+        (ComponentSchemaAliases.TabItemKey, "content", "Panel Content"),
+        (SiteBuilderAliases.ArticleDocumentTypeKey, SiteBuilderAliases.ArticleBody, "Article Text"),
+        (FooterBuilderAliases.TextKey, "text", "Text"),
+    ];
 
     private static readonly Guid[] HeadingEditorElements =
     [

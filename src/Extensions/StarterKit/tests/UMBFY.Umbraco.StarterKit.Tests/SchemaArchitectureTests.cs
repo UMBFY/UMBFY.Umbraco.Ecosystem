@@ -54,6 +54,20 @@ public sealed class SchemaArchitectureTests
             StarterKitDataTypeCatalog.UmbFyEditorUiByDataTypeName[StarterKitDataTypeCatalog.ColorTokenPickerName]);
         Assert.Equal("Umb.PropertyEditorUi.BlockList", StarterKitDataTypeCatalog.BlockListUiAlias);
         Assert.Equal("Umb.PropertyEditorUi.BlockGrid", StarterKitDataTypeCatalog.BlockGridUiAlias);
+        Assert.Equal("Umb.PropertyEditorUi.Tiptap", StarterKitDataTypeCatalog.RichTextUiAlias);
+    }
+
+    [Fact]
+    public void RichTextBodyProperties_CoverComponentBodyAndLongCopy()
+    {
+        (Guid Element, string Alias, string Name)[] bodies =
+            StarterKitComponentSchemaInstaller.RichTextBodyProperties;
+        Assert.Contains(bodies, x => x.Element == ComponentSchemaAliases.TextSectionContentKey && x.Alias == "body");
+        Assert.Contains(bodies, x => x.Element == ComponentSchemaAliases.ContentMediaContentKey && x.Alias == "body");
+        Assert.Contains(bodies, x => x.Element == ComponentSchemaAliases.HeroContentKey && x.Alias == "description");
+        Assert.Contains(bodies, x => x.Element == ComponentSchemaAliases.FaqItemKey && x.Alias == "answer");
+        Assert.Contains(bodies, x => x.Element == ComponentSchemaAliases.TabItemKey && x.Alias == "content");
+        Assert.Equal(bodies.Length, bodies.Select(x => (x.Element, x.Alias)).Distinct().Count());
     }
 
     [Fact]
@@ -82,7 +96,7 @@ public sealed class SchemaArchitectureTests
     [Fact]
     public void SchemaInstallerVersion_IsV7()
     {
-        Assert.Equal("starter-kit-component-schema-v14", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v15", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", Core.StarterKitSchemaVersions.ComponentSchemaInstaller);
     }
 
