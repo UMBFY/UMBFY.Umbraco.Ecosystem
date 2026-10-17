@@ -9,8 +9,8 @@
 - **Schema version 3:** `ThemeRecipe` registries `text` / `buttons` / `sections` with monotonic `nextId`; `Normalize()` upgrades older recipes and injects Default styles.
 - **Sequential style IDs:** `umbfy-cN`, `umbfy-btn-N`, `umbfy-sN` (soft max 48 per registry). Defaults `umbfy-content-default`, `umbfy-button-default`, `umbfy-section-default` are non-deletable. Legacy slug customs are retained for content compatibility.
 - **Chrome palettes (R06):** `RecipeHeaderAppearance` / `RecipeFooterAppearance` emit `--umbfy-header-*` / `--umbfy-footer-*` via ExtraCss; layout stays in Header/Footer designers.
-- **Property editors:** Button Style Picker (`Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker`) consumes theme button styles with inherit/preset. Planned aliases (not registered yet): `…ContentStylePicker`, `…SectionStylePicker`.
-- **CSS:** static `umbfy-site.css` remains theme-agnostic layout chrome; Site Builder theme compile appends ExtraCss (style registries, chrome, custom schemes, fonts, overrides) into content-hashed `themes/` assets under `/assets/umbfy/`.
+- **Property editors:** Content / Button / Section Style Pickers (`…ContentStylePicker`, `…ButtonStylePicker`, `…SectionStylePicker`) with inherit/preset, Theme Default cards, and stable style-id storage. Design palette API exposes `sectionStyles`.
+- **CSS:** `umbfy-site.css` remains the published layout chrome; optional `css/core/` modules document the R08 split. Header/footer chrome CSS vars (`--umbfy-header-*` / `--umbfy-footer-*`) wire into site chrome. Theme ExtraCss (registries, palettes, schemes, fonts) publishes to content-hashed `themes/` assets under `/assets/umbfy/`.
 
 ## 0.58.0
 

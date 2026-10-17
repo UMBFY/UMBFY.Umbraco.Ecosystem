@@ -293,6 +293,45 @@ public sealed class PropertyEditorValueValidator
         return Result(errors);
     }
 
+    public PropertyEditorValidationResult ValidateContentStyle(ContentStyleValue value)
+    {
+        List<string> errors = [];
+        EnsureSchema(value.SchemaVersion, errors);
+        if (value.Mode == StyleValueMode.Inherit)
+        {
+            return Result(errors);
+        }
+
+        if (value.StyleId is not null
+            && !StyleRegistry.IsContentId(value.StyleId)
+            && !ColorSchemes.IsValidId(value.StyleId)
+            && !TextStyleCatalog.BuiltInIds.Contains(value.StyleId))
+        {
+            errors.Add($"Unsupported content style '{value.StyleId}'.");
+        }
+
+        return Result(errors);
+    }
+
+    public PropertyEditorValidationResult ValidateSectionStyle(SectionStyleValue value)
+    {
+        List<string> errors = [];
+        EnsureSchema(value.SchemaVersion, errors);
+        if (value.Mode == StyleValueMode.Inherit)
+        {
+            return Result(errors);
+        }
+
+        if (value.StyleId is not null
+            && !StyleRegistry.IsSectionId(value.StyleId)
+            && !ColorSchemes.IsValidId(value.StyleId))
+        {
+            errors.Add($"Unsupported section style '{value.StyleId}'.");
+        }
+
+        return Result(errors);
+    }
+
     public PropertyEditorValidationResult ValidateTracking(TrackingSettingsValue value)
     {
         List<string> errors = [];

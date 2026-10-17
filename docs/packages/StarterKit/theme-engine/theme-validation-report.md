@@ -40,8 +40,8 @@ Date of this doc: 2026-10-17. Branch: `cursor/theme-engine-r03-r09-styles-1edb` 
 | --- | --- | --- | --- |
 | 10 | Button Style Picker inherit / preset / reset | **Partial** | Implementation + shared PE tests exist historically; re-verify on CleanHost with schema-3 registry ids |
 | 11 | Button Style Picker lists sequential customs | **Needs CleanHost** | Palette API must expose recipe customs |
-| 12 | Content Style Picker alias registered | **Not verified** | **Planned only** — `Umbfy.StarterKit.PropertyEditorUi.ContentStylePicker` not in `PropertyEditorCatalog` |
-| 13 | Section Style Picker alias registered | **Not verified** | **Planned only** — `Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker` not in catalog |
+| 12 | Content Style Picker alias registered | **Unit-tested** | `PropertyEditorCatalog.All` count 14; Client manifests Vitest; data type keys installed |
+| 13 | Section Style Picker alias registered | **Unit-tested** | Same as Content Style Picker; palette exposes `sectionStyles` |
 | 14 | Typography / Heading still resolve `text-style.{id}` | **Needs CleanHost** | Role prefix implemented in `TextStyleCatalog` |
 
 ### CSS pipeline (R08)
@@ -70,7 +70,7 @@ Date of this doc: 2026-10-17. Branch: `cursor/theme-engine-r03-r09-styles-1edb` 
 | --- | --- | --- |
 | Registries & catalog CSS | **Unit-tested** (`StyleRegistryTests`) | — |
 | Theme Designer UI | Button add Vitest | Header/Footer/Section panels on host |
-| Property editors | Button PE exists (+ validate registry ids) | Content/Section pickers planned; host smoke |
+| Property editors | Content/Button/Section PEs registered (+ validate registry ids) | Host smoke for picker UX |
 | CSS assets | Strong pipeline + site CSS tests | End-to-end recipe ExtraCss on both compile paths |
 | U17/U18 | — | Full CleanHost matrix |
 

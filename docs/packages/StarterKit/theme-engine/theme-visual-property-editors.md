@@ -53,25 +53,21 @@ Heading Editor (`Umbfy.StarterKit.PropertyEditorUi.HeadingEditor`) remains the c
 | Alias | `Umbfy.StarterKit.PropertyEditorUi.SectionAppearance` |
 | Role | Composite section appearance (existing advanced PE) — **not** the theme Section Style registry picker |
 
-Blocks still use Background Editor / Component Design for per-block chrome. Theme Section Styles (`umbfy-section--{id}`) are defined in the recipe; a dedicated Section Style Picker is planned (below).
+Blocks still use Background Editor / Component Design for per-block chrome. Theme Section Styles (`umbfy-section--{id}`) are defined in the recipe; editors pick them with Section Style Picker (below).
 
-## Planned aliases (THEME-R05 / R07 — not in `PropertyEditorCatalog` yet)
+## Content & Section Style Pickers (THEME-R05 / R07)
 
-Do not invent other aliases. When added, use:
+| Editor | Alias | Value |
+| --- | --- | --- |
+| Content Style Picker | `Umbfy.StarterKit.PropertyEditorUi.ContentStylePicker` | `{ schemaVersion, mode, styleId? }` |
+| Section Style Picker | `Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker` | `{ schemaVersion, mode, styleId? }` |
 
-| Editor | Planned alias |
+| Concern | Behaviour |
 | --- | --- |
-| Content Style Picker | `Umbfy.StarterKit.PropertyEditorUi.ContentStylePicker` |
-| Section Style Picker | `Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker` |
-
-**Intended behaviour (aligned with Button Style Picker):**
-
-| Concern | Target |
-| --- | --- |
-| Value shape | `{ schemaVersion, mode: "inherit" \| "preset", styleId? }` (exact field names TBD to match existing PE contract patterns) |
-| Options | Theme Default + sequential customs (+ Content: built-in type roles if product keeps them) |
+| Options | Theme Default (inherit) + registry styles from design palette (`textPresets` customs / `sectionStyles`) |
 | Inheritance | Inherit → Theme Default → selected style; Reset clears to inherit |
-| Missing style | Fall back to Default; surface a warning like Button Style Picker |
+| Missing style | Fall back to Default; warning in the picker UI |
+| Shared helpers | `Client/src/shared/style-picker.ts` + `editorStyles` card grid |
 
 ## Inheritance model (product)
 
@@ -79,8 +75,8 @@ Do not invent other aliases. When added, use:
 | --- | --- |
 | Content | Theme Default Content → selected Content Style / typography role → optional component typography overrides |
 | Buttons | Theme Default Button / built-in Primary → component Button Style Picker → individual button in a group |
-| Sections | Theme Default Section → selected Section Style (when picker exists) → block Background / Component Design overlays |
+| Sections | Theme Default Section → selected Section Style → block Background / Component Design overlays |
 
-## Shared UX patterns (existing)
+## Shared UX patterns
 
-Button Style Picker already demonstrates the shared card/chip framework: status badge, Reset to theme, visual previews from palette schemes, unknown-style warning. Content / Section pickers should reuse the same Lit editor styles (`editorStyles`) and `mode: "inherit"` contract.
+Button / Content / Section Style Pickers share: status badge, Reset to theme, visual preview cards from the design palette, unknown-style warning, and `mode: "inherit"`.

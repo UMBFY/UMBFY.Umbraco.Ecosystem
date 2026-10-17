@@ -6,11 +6,9 @@
 
 ## Two layers (actual layout)
 
-There is **no** multi-file `assets/css/core/` tree yet. The split is:
-
 | Layer | Artifact | Role |
 | --- | --- | --- |
-| **Core / layout chrome** | Static `umbfy-site.css` (`App_Plugins/UMBFY.StarterKit/umbfy-site.css` and Client `public/` copy) | Theme-agnostic structure: base, containers, header/footer/components. Colours/fonts/space/radius/shadow via `var(--umbfy-*, fallback)`. |
+| **Core / layout chrome** | Static `umbfy-site.css` (published entry) plus optional modules under `Client/public/css/core/` (`reset`, `layout`, `grid`, `component-layouts`, `index`) | Theme-agnostic structure: base, containers, header/footer/components. Colours/fonts/space/radius/shadow via `var(--umbfy-*, fallback)`. |
 | **Theme** | Content-hashed CSS under asset storage `themes/` | Design tokens + presets + **ExtraCss** (registries, chrome palettes, custom schemes, `@font-face`, overrides). |
 
 File header (verbatim intent):

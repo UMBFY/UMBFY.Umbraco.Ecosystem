@@ -33,6 +33,8 @@ public static class PropertyEditorCatalog
     public const string ResponsiveEditor = "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
     public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
     public const string ButtonStylePicker = "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
+    public const string ContentStylePicker = "Umbfy.StarterKit.PropertyEditorUi.ContentStylePicker";
+    public const string SectionStylePicker = "Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker";
     public const string ThemeDesigner = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
     public const string HeaderDesigner = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
     public const string MenuDesigner = "Umbfy.StarterKit.PropertyEditorUi.MenuDesigner";
@@ -58,6 +60,8 @@ public static class PropertyEditorCatalog
         new(ResponsiveEditor, "Responsive Settings", GroupResponsive, "icon-phone", "responsive", "Override values per breakpoint."),
         new(SectionAppearance, "Section Appearance", GroupAdvanced, "icon-browser-window", "sectionAppearance", "Composite section appearance settings."),
         new(ButtonStylePicker, "Button Style Picker", GroupButtons, "icon-button", "buttonStyle", "Choose button appearance presets."),
+        new(ContentStylePicker, "Content Style Picker", GroupTypography, "icon-font", "contentStyle", "Choose a Content Style from the theme registry."),
+        new(SectionStylePicker, "Section Style Picker", GroupAdvanced, "icon-browser-window", "sectionStyle", "Choose a Section Style from the theme registry."),
         new(TrackingSettings, "Tracking Settings", GroupTracking, "icon-chart", "tracking", "Configure interaction tracking metadata."),
     ];
 }
