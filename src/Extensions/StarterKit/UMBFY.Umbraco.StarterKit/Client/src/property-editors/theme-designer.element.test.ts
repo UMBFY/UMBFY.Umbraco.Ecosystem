@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UmbfySkThemeDesignerElement } from "./theme-designer.element.js";
+import { toRecipe } from "../shared/theme-designer.js";
+
+let editor: UmbfySkThemeDesignerElement;
+
+beforeEach(async () => {
+  localStorage.clear();
+  // Umbraco's global anchor handler checks this browser interface, absent in jsdom.
+  vi.stubGlobal("SVGAElement", class extends SVGElement {});
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    disconnect() {}
+  });
+  editor = new UmbfySkThemeDesignerElement();
+  document.body.append(editor);
+  await editor.updateComplete;
+});
+
+afterEach(() => {
+  editor.remove();
+  vi.unstubAllGlobals();
+});
+
+async function open(label: string) {
+  const button = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-nav-item")]
+    .find((item) => item.querySelector("span")?.textContent?.startsWith(label));
+  expect(button, label).toBeDefined();
+  button!.click();
+  await editor.updateComplete;
+}
+
+describe("Theme Designer settings navigation", () => {
+  it("exposes style libraries in Essentials without changing the recipe", async () => {
+    const recipe = structuredClone(editor.value);
+    const changed = vi.fn();
+    editor.addEventListener("change", changed);
+    for (const label of ["Colour schemes", "Button styles", "Text styles"]) {
+      await open(label);
+      expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe(label);
+    }
+    expect(editor.value).toEqual(recipe);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("finds sections by familiar terms and explains empty results", async () => {
+    const search = editor.shadowRoot!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = "padding";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelectorAll(".td-nav-item")).toHaveLength(1);
+    expect(editor.shadowRoot!.querySelector(".td-nav-item")?.textContent).toContain("Spacing");
+    search.value = "zzzzzz";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain("No matching sections");
+  });
+
+  it("keeps button appearance locked independently from reusable styles", async () => {
+    editor.value = { ...toRecipe(null), locks: ["shape"] };
+    await open("Button styles");
+    expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Default button appearance"]')?.disabled).toBe(true);
+    expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Reusable button styles"]')?.disabled).toBe(false);
+  });
+
+  it("preserves the colour lock on moved libraries", async () => {
+    editor.value = { ...toRecipe(null), locks: ["colors"] };
+    await open("Button styles");
+    expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Default button appearance"]')?.disabled).toBe(false);
+    expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Reusable button styles"]')?.disabled).toBe(true);
+    for (const label of ["Colour schemes", "Text styles"]) {
+      await open(label);
+      expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>("fieldset")?.disabled).toBe(true);
+    }
+  });
+
+  it("adds a reusable button style using the existing recipe format", async () => {
+    await open("Button styles");
+    const changed = vi.fn();
+    editor.addEventListener("change", changed);
+    const add = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("+ Add a button style"));
+    add!.click();
+    await editor.updateComplete;
+    expect(editor.value.buttons?.styles).toHaveLength(1);
+    expect(editor.value.buttons?.styles?.[0]).toMatchObject({ name: "Button 1", base: "solid", scheme: "brand" });
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it("shows developer settings in All settings and returns safely to Essentials", async () => {
+    const modeButtons = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-mode button")];
+    modeButtons[1].click();
+    await editor.updateComplete;
+    await open("Developer settings");
+    expect(editor.shadowRoot!.textContent).toContain("Individual design tokens");
+    modeButtons[0].click();
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Brand colours");
+    expect([...editor.shadowRoot!.querySelectorAll(".td-nav-item")].some((item) => item.textContent?.includes("Developer settings"))).toBe(false);
+  });
+});
