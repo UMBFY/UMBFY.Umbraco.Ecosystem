@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.54.0
+
+**SK-NEXT-01 Component Catalog / Playground.**
+
+- Backoffice dashboard **Content → Component Playground**: searchable catalogue by Layout / Content / Media / Navigation / Interactive / Forms / Integrations / Commerce.
+- Management API `umbfy/starter-kit/components` (catalog, detail, HTML preview).
+- `IComponentPlayground` maps registry components plus utility/planned entries; preview reuses `IComponentLibraryDocument` sample markup (not a Visual Editor).
+- Audit deliverables under `docs/packages/StarterKit/sk-next/`.
+
 ## 0.53.0
 
 **Theme colours: heading + hover; transparent floating headers.**
