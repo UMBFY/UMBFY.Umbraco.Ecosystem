@@ -443,8 +443,16 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         bool videoOverlay = model.Settings.UseOverlay && model.Content.HasVideo;
         bool imageOverlay = model.Settings.UseOverlay && !videoOverlay && !string.IsNullOrWhiteSpace(model.Content.MediaUrl);
         bool appMock = model.Variant.Id == "app-mock";
+        // Card / Elevated / Inverted (panel): paint media + colour on the floating panel. Plain or
+        // full-width keeps the band (full section). See COMPONENT-MOTION.md §2 / HERO.md.
+        bool panelSurface = HeroUsesPanelSurface(model.CssClasses);
         StringBuilder sb = new();
         sb.Append("<section class=\"").Append(E(model.CssClasses));
+        if (panelSurface)
+        {
+            sb.Append(" umbfy-hero--panel-surface");
+        }
+
         if (imageOverlay)
         {
             sb.Append(" umbfy-has-bg-image");
@@ -481,19 +489,37 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             style = "background-image:url('" + bg + "');" + style;
         }
 
-        if (style.Length > 0)
+        string sectionStyle = style;
+        string panelStyle = string.Empty;
+        if (panelSurface && style.Length > 0)
         {
-            sb.Append(" style=\"").Append(E(style)).Append('"');
+            (sectionStyle, panelStyle) = SplitHeroSurfaceStyles(style);
+        }
+
+        if (sectionStyle.Length > 0)
+        {
+            sb.Append(" style=\"").Append(E(sectionStyle)).Append('"');
         }
 
         sb.Append('>');
-        if (videoOverlay)
+        // Full-bleed band: video is a section sibling. Panel surface: video lives inside the card.
+        if (videoOverlay && !panelSurface)
         {
             AppendHeroBackgroundVideo(sb, model.Content);
         }
 
         sb.Append("<div class=\"umbfy-hero__inner umbfy-container umbfy-align-")
-            .Append(E(model.Settings.TextAlignment)).Append("\">");
+            .Append(E(model.Settings.TextAlignment)).Append('"');
+        if (panelStyle.Length > 0)
+        {
+            sb.Append(" style=\"").Append(E(panelStyle)).Append('"');
+        }
+
+        sb.Append('>');
+        if (videoOverlay && panelSurface)
+        {
+            AppendHeroBackgroundVideo(sb, model.Content);
+        }
 
         // Shared heading chrome (same composition path as section headers / Text Section).
         string element = model.Content.HeadingLevel is >= 1 and <= 6 ? "h" + model.Content.HeadingLevel : "h2";
@@ -517,16 +543,19 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         if (!string.IsNullOrWhiteSpace(model.Content.Description))
         {
             // Description is already sanitised HTML (or HTML-encoded plain text from legacy content).
-            // Wrap in a div when the markup already has block tags so we never nest <p> inside <p>.
+            // Always apply Intro Text Style (LeadStyle) on the wrapper — rich TipTap HTML must not skip it.
             bool rich = model.Content.Description.Contains('<', StringComparison.Ordinal);
+            UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle(rich ? "div" : "p");
             if (rich)
             {
-                sb.Append("<div class=\"umbfy-hero__description umbfy-richtext\">")
-                    .Append(model.Content.Description).Append("</div>");
+                // Force a div wrapper so we never nest <p> inside <p> when TipTap emits blocks.
+                UmbfyTextStyle wrapper = lead with { Tag = "div" };
+                sb.Append(wrapper.Open("umbfy-hero__description umbfy-richtext"))
+                    .Append(model.Content.Description)
+                    .Append(wrapper.Close());
             }
             else
             {
-                UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
                 sb.Append(lead.Open("umbfy-hero__description")).Append(model.Content.Description).Append(lead.Close());
             }
         }
@@ -611,6 +640,64 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         sb.Append("</div></section>");
         return sb.ToString();
     }
+
+    /// <summary>
+    /// Card / Elevated / Inverted (or any <c>umbfy-cd--panel</c>) without full-width: media and colour
+    /// belong on the floating panel. Full-width keeps the full-section band.
+    /// </summary>
+    internal static bool HeroUsesPanelSurface(string? cssClasses)
+    {
+        if (string.IsNullOrWhiteSpace(cssClasses))
+        {
+            return false;
+        }
+
+        bool panel = cssClasses.Contains("umbfy-cd--panel", StringComparison.Ordinal);
+        bool fullWidth = cssClasses.Contains("umbfy-width-full", StringComparison.Ordinal);
+        return panel && !fullWidth;
+    }
+
+    /// <summary>
+    /// Moves band paint (background / overlay / text colour vars) onto the panel for panel-surface heroes.
+    /// Leaves nothing on the section so the page background shows around the card.
+    /// </summary>
+    internal static (string SectionStyle, string PanelStyle) SplitHeroSurfaceStyles(string style)
+    {
+        if (string.IsNullOrWhiteSpace(style))
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        StringBuilder panel = new();
+        foreach (string raw in style.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int colon = raw.IndexOf(':');
+            if (colon <= 0)
+            {
+                continue;
+            }
+
+            string property = raw[..colon].Trim();
+            if (IsHeroPanelSurfaceProperty(property))
+            {
+                panel.Append(property).Append(':').Append(raw[(colon + 1)..].Trim()).Append(';');
+            }
+        }
+
+        return (string.Empty, panel.ToString());
+    }
+
+    private static bool IsHeroPanelSurfaceProperty(string property) =>
+        property.Equals("background", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-color", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-image", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-size", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-position", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("color", StringComparison.OrdinalIgnoreCase)
+        || property.StartsWith("--umbfy-overlay-", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("--umbfy-bg-image-sm", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("--umbfy-color-text-primary", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("--umbfy-color-text-secondary", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Full-bleed muted autoplay background for Hero overlay variants (file, YouTube, or Vimeo) plus unmute control.

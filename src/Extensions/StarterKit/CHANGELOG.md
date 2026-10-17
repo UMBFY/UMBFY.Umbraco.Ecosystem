@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.57.0
+
+**Hero Design tab: text styles + panel media.**
+
+- **Intro Text Style** now applies to Rich Text / TipTap descriptions (Look, alignment, colour).
+- **Heading Style** Look sizes are no longer crushed by Hero default/`weight` `!important` font-size rules.
+- **Text Colour** and description colour inherit correctly on panel looks (Card / Elevated / Inverted).
+- **Design & Motion panel** (Card / Elevated / Inverted, not full-width): background colour / image / video paint the floating panel; the band uses the page background. Plain or Width = Full keeps the full-section band.
+
 ## 0.56.0
 
 **Component Playground preview styles.**

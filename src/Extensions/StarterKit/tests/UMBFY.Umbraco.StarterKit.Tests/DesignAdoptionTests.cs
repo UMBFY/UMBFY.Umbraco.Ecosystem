@@ -202,6 +202,81 @@ public sealed class DesignAdoptionTests
             renderer.RenderHero(hero with { HeadingStyle = UmbfyTextStyle.Resolve(new TypographyStyleValue(Pev, StyleValueMode.Preset, RoleId: "type.display-xl"), "h1") }));
     }
 
+    [Fact]
+    public async Task Hero_LeadStyle_AppliesToRichTextDescription()
+    {
+        FoundationMarkupRenderer renderer = new();
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer()
+            .BuildHeroAsync(
+                new HeroContent("Welcome", Description: "<p>Ship faster with <strong>UMBFY</strong>.</p>", HeadingLevel: 1),
+                "centered",
+                "site:default");
+
+        UmbfyTextStyle lead = UmbfyTextStyle.Resolve(
+            new TypographyStyleValue(Pev, StyleValueMode.Preset, RoleId: "type.body-large", Alignment: "center", ColorTokenId: "brand"),
+            "p",
+            UmbfyTextStyle.TextElements);
+        string html = renderer.RenderHero(hero with { LeadStyle = lead });
+
+        Assert.Contains("umbfy-hero__description umbfy-richtext", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-type-body-large", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-text-center", html, StringComparison.Ordinal);
+        Assert.Contains("color:var(--umbfy-color-primary)", html, StringComparison.Ordinal);
+        Assert.Contains("<p>Ship faster with <strong>UMBFY</strong>.</p>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Hero_PanelLook_PutsOverlayMediaOnFloatingSurface()
+    {
+        FoundationMarkupRenderer renderer = new();
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer()
+            .BuildHeroAsync(
+                new HeroContent(
+                    "Welcome",
+                    Description: "Hello",
+                    VideoUrl: "/media/demo.mp4",
+                    MediaUrl: "/media/poster.jpg",
+                    HeadingLevel: 1),
+                "video",
+                "site:default");
+
+        string panelClasses = hero.CssClasses + " umbfy-cd--panel umbfy-cd--preset-inverted";
+        string html = renderer.RenderHero(hero with
+        {
+            CssClasses = panelClasses,
+            InlineStyle = "background-color:var(--umbfy-color-primary);color:var(--umbfy-color-text-inverse);",
+        });
+
+        Assert.Contains("umbfy-hero--panel-surface", html, StringComparison.Ordinal);
+        Assert.Contains(
+            "umbfy-hero__inner umbfy-container umbfy-align-center\" style=\"background-color:var(--umbfy-color-primary);color:var(--umbfy-color-text-inverse);\"",
+            html,
+            StringComparison.Ordinal);
+        // Section band has no inline paint — only the floating panel does.
+        Assert.DoesNotContain("data-umbfy-variant=\"video\" style=", html, StringComparison.Ordinal);
+        // Video is inside the panel, not a section sibling before the inner.
+        int videoAt = html.IndexOf("umbfy-hero__video", StringComparison.Ordinal);
+        int innerAt = html.IndexOf("umbfy-hero__inner", StringComparison.Ordinal);
+        Assert.True(videoAt > innerAt, "Background video must render inside the floating panel");
+
+        string fullWidth = renderer.RenderHero(hero with
+        {
+            CssClasses = panelClasses + " umbfy-width-full",
+            InlineStyle = "background-color:var(--umbfy-color-primary);",
+        });
+        Assert.DoesNotContain("umbfy-hero--panel-surface", fullWidth, StringComparison.Ordinal);
+        int fullVideo = fullWidth.IndexOf("umbfy-hero__video", StringComparison.Ordinal);
+        int fullInner = fullWidth.IndexOf("umbfy-hero__inner", StringComparison.Ordinal);
+        Assert.True(fullVideo < fullInner, "Full-width keeps video on the section band");
+    }
+
+    [Theory]
+    [InlineData("umbfy-cd--panel umbfy-cd--preset-card", true)]
+    [InlineData("umbfy-cd--panel umbfy-width-full", false)]
+    [InlineData("umbfy-component--hero", false)]
+    public void HeroUsesPanelSurface_RespectsFullWidth(string classes, bool expected) =>
+        Assert.Equal(expected, FoundationMarkupRenderer.HeroUsesPanelSurface(classes));
+
     // ------------------------------------------------------------------ component field review
 
     [Fact]
