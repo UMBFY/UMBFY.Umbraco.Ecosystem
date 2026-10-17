@@ -33,7 +33,7 @@ Preview is sample markup (library document), not live CMS content. Utility/plann
 
 ## Pull request
 
-To be filled with PR URL after open.
+https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/210
 
 ## Recommended next phase
 
