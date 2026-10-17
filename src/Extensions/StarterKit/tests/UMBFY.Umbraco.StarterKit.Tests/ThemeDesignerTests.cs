@@ -170,6 +170,41 @@ public sealed class ThemeDesignerTests
     }
 
     [Fact]
+    public void HeadingAndHoverColours_ReachTheTokens()
+    {
+        ThemeBuildResult result = ThemeRecipeBuilder.Build(
+            new ThemeRecipe
+            {
+                Colors = new RecipeColors
+                {
+                    Primary = "#2563EB",
+                    Heading = "#7C2D12",
+                    PrimaryHover = "#1E3A8A",
+                    LinkHover = "#172554",
+                },
+            },
+            "t",
+            "t");
+
+        IReadOnlyDictionary<string, string> map = result.Effective.Tokens.ToFlatTokenMap();
+        Assert.Equal("#7C2D12", map[DesignTokenIds.ColorTextHeading]);
+        Assert.Equal("#1E3A8A", map[DesignTokenIds.ColorPrimaryHover]);
+        Assert.Equal("#172554", map[DesignTokenIds.ColorTextLinkHover]);
+        Assert.Equal("#1E3A8A", map[DesignTokenIds.ColorButtonPrimaryHover]);
+    }
+
+    [Fact]
+    public void HeadingColour_DefaultsToBodyText_WhenUnset()
+    {
+        ThemeBuildResult result = ThemeRecipeBuilder.Build(
+            new ThemeRecipe { Colors = new RecipeColors { Primary = "#2563EB", Text = "#111827" } }, "t", "t");
+
+        IReadOnlyDictionary<string, string> map = result.Effective.Tokens.ToFlatTokenMap();
+        Assert.Equal("#111827", map[DesignTokenIds.ColorTextPrimary]);
+        Assert.Equal("#111827", map[DesignTokenIds.ColorTextHeading]);
+    }
+
+    [Fact]
     public void ShapeTypeAndLayoutChoices_ReachTheTokens()
     {
         ThemeRecipe recipe = new()

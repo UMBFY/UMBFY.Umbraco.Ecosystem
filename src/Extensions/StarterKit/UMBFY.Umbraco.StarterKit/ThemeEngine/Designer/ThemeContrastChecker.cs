@@ -47,9 +47,13 @@ public static class ThemeContrastChecker
         [
             Pair("body-text", "Body text on the page background", p.Text, p.Page, Text,
                 chosen.Text is not null ? "colors.text" : chosen.Background.StartsWith('#') ? "colors.background" : null, blocking: true),
+            Pair("heading-text", "Headings on the page background", p.Heading, p.Page, LargeTextOrControl,
+                chosen.Heading is not null ? "colors.heading" : null, blocking: false),
             Pair("muted-text", "Small grey text (captions, dates) on the page", p.TextMuted, p.Page, Text, null, blocking: false),
             Pair("button-label", "Button labels on the primary colour", p.OnPrimary, p.Primary, Text, "colors.primary", blocking: false),
             Pair("links", "Links on the page background", p.Link, p.Page, Text, null, blocking: false),
+            Pair("link-hover", "Hovered links on the page background", p.LinkHover, p.Page, Text,
+                chosen.LinkHover is not null ? "colors.linkHover" : null, blocking: false),
             Pair("dark-sections", "Text on dark sections and the footer", p.OnDark, p.Dark, Text,
                 chosen.Dark is not null ? "colors.dark" : null, blocking: true),
             Pair("primary-on-page", "Primary colour as an outline or icon on the page", p.Primary, p.Page, LargeTextOrControl, "colors.primary", blocking: false),

@@ -143,6 +143,7 @@ public sealed class DesignTokenValidator
         ValidateColor(text.Secondary, $"{prefix}.{DesignTokenIds.ColorTextSecondary}", errors);
         ValidateColor(text.Muted, $"{prefix}.{DesignTokenIds.ColorTextMuted}", errors);
         ValidateColor(text.Inverse, $"{prefix}.{DesignTokenIds.ColorTextInverse}", errors);
+        ValidateColor(text.ResolvedHeading, $"{prefix}.{DesignTokenIds.ColorTextHeading}", errors);
         ValidateColor(text.Link, $"{prefix}.{DesignTokenIds.ColorTextLink}", errors);
         ValidateColor(text.LinkHover, $"{prefix}.{DesignTokenIds.ColorTextLinkHover}", errors);
 

@@ -30,7 +30,7 @@ body.umbfy-site {
 .umbfy-site a:not(.umbfy-btn) { color: var(--umbfy-color-text-link, #2563eb); text-underline-offset: 0.15em; }
 .umbfy-site a:not(.umbfy-btn):hover { color: var(--umbfy-color-text-link-hover, #1d4ed8); }
 /* Blocks with a dark / brand background switch to the contrasting text colour (set by the renderer). */
-.umbfy-on-dark { --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-on-dark { --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc); }
 .umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-eyebrow, .umbfy-on-dark .umbfy-stat__value { color: inherit; }
 /* Lead text and statistic descriptions stay full strength: dimmed, they fall below WCAG AA (4.5:1) on mid-tone brand colours. */
 .umbfy-site :focus-visible {
@@ -39,6 +39,7 @@ body.umbfy-site {
 }
 .umbfy-site h1, .umbfy-site h2, .umbfy-site h3, .umbfy-site h4, .umbfy-site h5, .umbfy-site h6 {
   font-family: var(--umbfy-font-family-heading, inherit);
+  color: var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a));
   text-transform: var(--umbfy-heading-text-transform, none);
   line-height: var(--umbfy-heading-line-height, 1.2);
   margin: 0 0 var(--umbfy-heading-space, var(--umbfy-space-4, 1rem));
@@ -183,6 +184,7 @@ body.umbfy-site {
 .umbfy-scheme {
   background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg);
   --umbfy-color-text-primary: var(--umbfy-s-fg); --umbfy-color-text-secondary: var(--umbfy-s-fg); --umbfy-color-text-muted: var(--umbfy-s-muted);
+  --umbfy-color-text-heading: var(--umbfy-s-fg);
   --umbfy-color-text-link: var(--umbfy-s-link); --umbfy-color-text-link-hover: var(--umbfy-s-fg);
   --umbfy-color-border-default: var(--umbfy-s-border); --umbfy-color-border-subtle: var(--umbfy-s-border); --umbfy-color-border-strong: var(--umbfy-s-fg);
 }
@@ -588,12 +590,12 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-component--variant-floating.umbfy-header--border-none .umbfy-header__inner { border: 0; }
 .umbfy-component--variant-floating .umbfy-utility { border-radius: var(--umbfy-header-radius, 1.25rem); margin: 0 var(--umbfy-container-gutter, 1rem) .5rem; }
-/* Floating over a Hero: the band is out of flow (transparent), but the pill bar stays solid so it remains visible. */
+/* Floating + transparent: the pill bar stays clear over a Hero until the visitor scrolls. */
 .umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent { --umbfy-header-height: 5.5rem; }
 .umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__inner {
-  background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff));
-  border-color: var(--umbfy-color-border-subtle, #e2e8f0);
-  box-shadow: var(--umbfy-header-shadow, 0 4px 14px rgba(15,23,42,.08));
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 .umbfy-component--header.umbfy-component--variant-floating.umbfy-header--scrolled { background: transparent; box-shadow: none; }
 
@@ -981,11 +983,11 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header-row--floating.umbfy-header-row--edge-none > .umbfy-header-row__inner { box-shadow: none; }
 .umbfy-header-row--floating.umbfy-header-row--edge-line > .umbfy-header-row__inner { box-shadow: none; }
 .umbfy-header-row--floating.umbfy-header-row--edge-line, .umbfy-header-row--floating.umbfy-header-row--edge-shadow { border: 0; box-shadow: none; }
-/* Custom floating bars stay solid over a Hero (same as the preset floating style). */
+/* Custom floating + transparent: clear bar over a Hero until scrolled (same as the preset floating style). */
 .umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {
-  background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff));
-  border-color: var(--umbfy-color-border-subtle, #e2e8f0);
-  box-shadow: var(--umbfy-header-shadow, 0 4px 14px rgba(15,23,42,.08));
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 .umbfy-header--custom.umbfy-header--has-floating.umbfy-header--scrolled { background: transparent; box-shadow: none; }
 

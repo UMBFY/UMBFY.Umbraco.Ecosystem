@@ -33,7 +33,7 @@ public sealed record UmbfyTextStyle(string Tag, string? Classes = null, string? 
     [
         "scheme.fg", "scheme.muted", "scheme.link", "brand",
         // Legacy absolute tokens (still render; no longer offered in the picker).
-        "color.text.primary", "color.text.secondary", "color.text.muted", "color.text.inverse", "color.text.link",
+        "color.text.primary", "color.text.secondary", "color.text.muted", "color.text.inverse", "color.text.heading", "color.text.link",
         "color.primary", "color.secondary", "color.accent",
     ];
 

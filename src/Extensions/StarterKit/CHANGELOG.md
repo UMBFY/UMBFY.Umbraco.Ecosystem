@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.53.0
+
+**Theme colours: heading + hover; transparent floating headers.**
+
+- **Theme Designer › Colours**: optional **Headings** colour (`color.text.heading`), **Main colour hover** (`color.primary-hover`), and **Link hover** (`color.text.link-hover`). Unset values still derive automatically.
+- Site CSS applies `--umbfy-color-text-heading` to `h1`–`h6` (schemes and dark sections remap it with text).
+- **Header**: transparent + floating no longer paints a solid pill background before scroll (preset and custom floating rows).
+
 ## 0.52.0
 
 **Hero background video autoplay + unmute + Style overlay.**

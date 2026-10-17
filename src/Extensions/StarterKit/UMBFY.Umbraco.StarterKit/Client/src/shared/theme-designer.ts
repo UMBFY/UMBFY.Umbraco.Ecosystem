@@ -6,6 +6,12 @@ export interface RecipeColors {
   accent?: string | null;
   background: string;
   text?: string | null;
+  /** Heading colour (optional; defaults to body text). */
+  heading?: string | null;
+  /** Hover shade of the main brand colour (optional; derived when unset). */
+  primaryHover?: string | null;
+  /** Hover colour of links (optional; derived when unset). */
+  linkHover?: string | null;
   dark?: string | null;
 }
 

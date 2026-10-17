@@ -41,6 +41,7 @@ export const COLOR_TOKEN_CATALOG: readonly ColorTokenDefinition[] = [
   { id: "color.text.secondary", label: "Text Secondary", category: "text", preview: "#334155" },
   { id: "color.text.muted", label: "Text Muted", category: "text", preview: "#64748B" },
   { id: "color.text.inverse", label: "Text Inverse", category: "text", preview: "#F8FAFC" },
+  { id: "color.text.heading", label: "Heading", category: "text", preview: "#0F172A" },
   { id: "color.text.link", label: "Link", category: "text", preview: "#2563EB" },
   { id: "color.text.link-hover", label: "Link Hover", category: "text", preview: "#1D4ED8" },
   // Border
