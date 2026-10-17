@@ -138,23 +138,20 @@ selected panel opens in the centre column. Collapsed rows are not used — each 
 one-line **summary** of the current values (for example "Soft corners · Rounded buttons · Subtle
 shadows"). 🔒 marks locked sections. A search field filters panels by title and familiar terms.
 
-**SK-NEXT-02 groups (0.55.0):**
+**THEME-R02 groups** (target 10-section IA; Header/Footer palettes deferred to R06):
 
 | Group | Panels |
 | --- | --- |
-| Get started | Starting look (presets + logo colours) |
-| Global colours & palettes | Brand colours, Colour schemes |
-| Typography | Fonts, Text sizes & spacing, Text styles |
-| Containers & layout | Containers & layout (width, logo, headings) |
-| Spacing & sizing | Spacing |
-| Buttons & links | Button styles (shape + reusable styles; link hover under Brand colours › All settings) |
-| Borders & shadows | Borders & shadows |
-| Backgrounds & gradients | Page & surfaces (page background, dark sections); schemes/text-style gradients linked from here |
-| Responsive breakpoints | Breakpoints (compact / standard / wide presets) |
-| Animations & transitions | Animations & transitions |
-| Advanced settings | Developer settings (All settings), Editor permissions (administrators) |
+| 01. General | General (presets + logo colours) |
+| 02. Colors | Main colour palette, Colour schemes, Page & surfaces |
+| 03. Typography | Font families, Body & headings |
+| 04. Content Styles | Content Styles (named text surfaces; sequential IDs in R03) |
+| 05. Button Styles | Button Styles (shape + reusable styles; sequential IDs in R04) |
+| 08. Section Styles | Borders & shadows, Motion & transitions (Section Style registry in R07) |
+| 09. Layout & Responsive | Containers & widths, Section spacing, Breakpoints |
+| 10. Advanced | CSS & developer (All settings), Editor permissions (administrators) |
 
-Header, Menu and Footer designers keep their own accordion-style editors.
+Header, Menu and Footer **layout** designers stay separate; Theme Designer Header/Footer **appearance** palettes arrive in R06.
 
 ### Theme Designer 2.0 panels (0.18.0 tokens + 0.55.0 IA)
 

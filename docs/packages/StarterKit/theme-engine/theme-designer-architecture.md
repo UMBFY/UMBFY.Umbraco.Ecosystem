@@ -4,7 +4,7 @@
 **Companion:** [theme-engine-audit.md](./theme-engine-audit.md)  
 **Base package:** Starter Kit 0.58.0 on `feature/starter-kit`
 
-This document defines the **target** Theme Designer information architecture and how it maps onto the **existing** implementation. Implementation lands in THEME-R02 … R08; R01 does not ship UI changes beyond documentation.
+This document defines the **target** Theme Designer information architecture and how it maps onto the **existing** implementation. **THEME-R02** remaps left-nav groups to the numbered sections below (panels reused; Header/Footer groups deferred to R06).
 
 ---
 

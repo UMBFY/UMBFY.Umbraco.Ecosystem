@@ -67,20 +67,20 @@ const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobil
 /** Keep the stored preference compatible with earlier Theme Designer versions. */
 const ADVANCED_MODE_KEY = "umbfy.themeDesigner.advanced";
 const PANEL_TITLES: Record<Section, string> = {
-  start: "Starting look",
-  colors: "Brand colours",
+  start: "General",
+  colors: "Main colour palette",
   schemes: "Colour schemes",
   backgrounds: "Page & surfaces",
-  buttons: "Button styles",
-  textStyles: "Text styles",
-  fonts: "Fonts",
-  type: "Text sizes & spacing",
-  spacing: "Spacing & sizing",
+  buttons: "Button Styles",
+  textStyles: "Content Styles",
+  fonts: "Font families",
+  type: "Body & headings",
+  spacing: "Section spacing",
   shape: "Borders & shadows",
-  layout: "Containers & layout",
+  layout: "Containers & widths",
   breakpoints: "Breakpoints",
-  motion: "Animations & transitions",
-  advanced: "Developer settings",
+  motion: "Motion & transitions",
+  advanced: "CSS & developer",
   locks: "Editor permissions",
 };
 
@@ -96,20 +96,20 @@ const LOCK_TITLES: Record<Panel, string> = {
 };
 
 const HINTS: Record<Section, string> = {
-  start: "Presets and logo colours",
-  colors: "Brand colours, text, links and readability",
+  start: "Theme identity, starting presets and logo colours",
+  colors: "Primary, secondary, accent, text and semantic colours",
   schemes: "Reusable backgrounds with matching text and links",
-  backgrounds: "Page background, dark sections and footer",
-  buttons: "Button shape and reusable call-to-action styles",
-  textStyles: "Named heading and paragraph styles",
-  fonts: "Heading and body fonts",
-  type: "Sizes, weights and spacing of text",
+  backgrounds: "Page background, dark sections and footer surfaces",
+  buttons: "Default button look and reusable Button Styles",
+  textStyles: "Reusable Content Styles (named text surfaces)",
+  fonts: "Body and heading font families",
+  type: "Global body metrics and H1–H6 scale",
   spacing: "Whitespace around and inside sections",
-  shape: "Corners, borders and shadows",
-  layout: "Page width, logo size and headings",
+  shape: "Corners, borders and shadows for sections and cards",
+  layout: "Page width, logo size and heading alignment",
   breakpoints: "When layouts switch between phone, tablet and desktop",
-  motion: "Transitions and hover effects",
-  advanced: "Own font, tokens, copy & import",
+  motion: "Transitions and hover effects for sections",
+  advanced: "CSS generation, tokens, import and export",
   locks: "What editors may change",
 };
 
@@ -128,19 +128,20 @@ const lockOf = (section: Exclude<Section, "start" | "locks">): Panel =>
   : section === "schemes" || section === "buttons" || section === "textStyles" || section === "backgrounds" ? "colors"
   : section;
 
-/** SK-NEXT-02 Theme Designer 2.0 information architecture (10 groups + get started). */
+/**
+ * THEME-R02 Theme Designer navigation (target 10 sections).
+ * Header (06) and Footer (07) palettes land in R06 — layout stays in Header/Footer designers until then.
+ * Section Styles (08) currently hosts borders/shadows + motion until the Section Style registry (R07).
+ */
 const SECTION_GROUPS: ReadonlyArray<{ title: string; sections: Section[] }> = [
-  { title: "Get started", sections: ["start"] },
-  { title: "Global colours & palettes", sections: ["colors", "schemes"] },
-  { title: "Typography", sections: ["fonts", "type", "textStyles"] },
-  { title: "Containers & layout", sections: ["layout"] },
-  { title: "Spacing & sizing", sections: ["spacing"] },
-  { title: "Buttons & links", sections: ["buttons"] },
-  { title: "Borders & shadows", sections: ["shape"] },
-  { title: "Backgrounds & gradients", sections: ["backgrounds"] },
-  { title: "Responsive breakpoints", sections: ["breakpoints"] },
-  { title: "Animations & transitions", sections: ["motion"] },
-  { title: "Advanced settings", sections: ["advanced", "locks"] },
+  { title: "01. General", sections: ["start"] },
+  { title: "02. Colors", sections: ["colors", "schemes", "backgrounds"] },
+  { title: "03. Typography", sections: ["fonts", "type"] },
+  { title: "04. Content Styles", sections: ["textStyles"] },
+  { title: "05. Button Styles", sections: ["buttons"] },
+  { title: "08. Section Styles", sections: ["shape", "motion"] },
+  { title: "09. Layout & Responsive", sections: ["layout", "spacing", "breakpoints"] },
+  { title: "10. Advanced", sections: ["advanced", "locks"] },
 ];
 
 const SEARCH_TERMS: Partial<Record<Section, string>> = {
