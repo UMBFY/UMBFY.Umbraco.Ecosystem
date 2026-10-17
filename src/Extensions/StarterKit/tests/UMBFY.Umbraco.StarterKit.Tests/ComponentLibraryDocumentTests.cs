@@ -36,6 +36,27 @@ public sealed class ComponentLibraryDocumentTests
         }
     }
 
+    [Fact]
+    public async Task RenderComponentHtml_PutsSiteChromeAfterTokens_AndReportsHeight()
+    {
+        ComponentLibraryDocument library = CreateLibrary();
+        string? html = await library.RenderComponentHtmlAsync(StarterKitConstants.HeroComponentId, "centered");
+        Assert.NotNull(html);
+
+        Assert.Contains("data-umbfy-theme=\"umbfy.theme.neutral\"", html, StringComparison.Ordinal);
+        Assert.Contains("<base href=\"/\"/>", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-playground-preview-size", html, StringComparison.Ordinal);
+        Assert.Contains("/App_Plugins/UMBFY.StarterKit/umbfy-site.css", html, StringComparison.Ordinal);
+
+        // Tokens must come before site chrome so umbfy-site.css Hero padding wins.
+        int styleOpen = html.IndexOf("<style>", StringComparison.Ordinal);
+        int siteCss = html.IndexOf("umbfy-site.css", StringComparison.Ordinal);
+        Assert.True(styleOpen >= 0 && siteCss > styleOpen, "Token <style> must precede umbfy-site.css");
+
+        // Playground previews omit re-emitted component contracts (those crushed Hero to space-6).
+        Assert.DoesNotContain(".umbfy-component--hero {", html, StringComparison.Ordinal);
+    }
+
     private static ComponentLibraryDocument CreateLibrary()
     {
         DesignTokenValidator tokenValidator = new();

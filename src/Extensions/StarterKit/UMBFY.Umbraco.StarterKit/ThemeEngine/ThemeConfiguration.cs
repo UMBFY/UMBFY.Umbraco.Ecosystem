@@ -60,6 +60,8 @@ public sealed record ThemeConfiguration(
             {
                 SchemaId = ComponentAppearanceSettings.ExtendedSchemaId,
                 LayoutPreset = "hero",
+                // Match umbfy-site.css (.umbfy-component--hero → space-20), not the compact text-section default.
+                PaddingTokenId = DesignTokenIds.Space20,
                 SpacingPreset = SpacingPreset.Spacious,
                 BackgroundTokenId = DesignTokenIds.ColorSurfaceSecondary,
             },

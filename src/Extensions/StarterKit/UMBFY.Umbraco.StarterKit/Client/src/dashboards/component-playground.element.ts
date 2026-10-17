@@ -32,13 +32,24 @@ export class UmbfyComponentPlaygroundElement extends UmbLitElement {
   @state() private _previewHtml = "";
   @state() private _previewError = "";
   @state() private _previewBusy = false;
+  @state() private _previewHeight = 0;
 
   #getConfig?: StarterKitAuthConfigProvider;
   #previewAbort?: AbortController;
   #searchTimer?: ReturnType<typeof setTimeout>;
+  #onPreviewMessage = (event: MessageEvent) => {
+    const data = event.data;
+    if (!data || typeof data !== "object") return;
+    if ((data as { type?: string }).type !== "umbfy-playground-preview-size") return;
+    const height = Number((data as { height?: unknown }).height);
+    if (!Number.isFinite(height) || height <= 0) return;
+    // Cap runaway heights; keep a comfortable floor so empty states do not collapse.
+    this._previewHeight = Math.min(Math.max(Math.ceil(height), 320), 2400);
+  };
 
   override async connectedCallback(): Promise<void> {
     super.connectedCallback();
+    window.addEventListener("message", this.#onPreviewMessage);
     try {
       const auth = await this.getContext(UMB_AUTH_CONTEXT);
       if (!auth) throw new Error("No auth context");
@@ -47,6 +58,11 @@ export class UmbfyComponentPlaygroundElement extends UmbLitElement {
     } catch {
       this._loadError = true;
     }
+  }
+
+  override disconnectedCallback(): void {
+    window.removeEventListener("message", this.#onPreviewMessage);
+    super.disconnectedCallback();
   }
 
   get #selected(): ComponentEntry | undefined {
@@ -106,6 +122,7 @@ export class UmbfyComponentPlaygroundElement extends UmbLitElement {
     this.#previewAbort = new AbortController();
     this._previewBusy = true;
     this._previewError = "";
+    this._previewHeight = 0;
     try {
       this._previewHtml = await fetchComponentPreviewHtml(
         this.#getConfig,
@@ -249,8 +266,12 @@ export class UmbfyComponentPlaygroundElement extends UmbLitElement {
           ? html`<div class="pg-preview-frame pg-preview-frame--busy"><uui-loader></uui-loader></div>`
           : this._previewError
             ? html`<div class="pg-preview-frame pg-preview-frame--empty">${this._previewError}</div>`
-            : html`<iframe class="pg-preview-frame" title="${entry.name} preview" sandbox="allow-scripts allow-same-origin" .srcdoc=${this._previewHtml}></iframe>`}
-      </div>
+            : html`<iframe
+                class="pg-preview-frame"
+                title="${entry.name} preview"
+                sandbox="allow-scripts allow-same-origin"
+                style=${this._previewHeight ? `height:${this._previewHeight}px` : nothing}
+                .srcdoc=${this._previewHtml}></iframe>`}
     `;
   }
 
@@ -306,8 +327,8 @@ export class UmbfyComponentPlaygroundElement extends UmbLitElement {
     .pg-notes { margin: 0; padding: 0.75rem 0.9rem; border-radius: 6px; background: var(--uui-color-surface-alt); font-size: 0.9rem; }
     .pg-preview-label { font-size: 0.8rem; font-weight: 600; color: var(--uui-color-text-alt); margin-bottom: 6px; }
     .pg-preview-frame {
-      width: 100%; min-height: 22rem; height: min(55vh, 28rem); border: 1px solid var(--uui-color-border);
-      border-radius: 8px; background: #f8fafc;
+      width: 100%; min-height: 22rem; height: min(70vh, 40rem); border: 1px solid var(--uui-color-border);
+      border-radius: 8px; background: #f8fafc; display: block;
     }
     .pg-preview-frame--busy, .pg-preview-frame--empty {
       display: grid; place-items: center; color: var(--uui-color-text-alt); padding: 1.5rem; box-sizing: border-box;

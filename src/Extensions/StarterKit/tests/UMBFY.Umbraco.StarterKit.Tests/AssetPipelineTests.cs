@@ -59,6 +59,26 @@ public sealed class AssetPipelineTests
     }
 
     [Fact]
+    public void Compiler_ComponentContracts_UsePaddingBlock_AndHeroSpace20()
+    {
+        (ThemeCssCompiler compiler, _, _) = CreateCompiler();
+        EffectiveTheme effective = NeutralEffective();
+        CssCompilationResult withContracts = compiler.Compile(effective);
+        CssCompilationResult tokensOnly = compiler.Compile(
+            effective,
+            new ThemeCssCompileOptions(IncludeComponentContracts: false));
+
+        Assert.Contains("padding-block: var(--umbfy-space-20", withContracts.Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-component--hero {", withContracts.Css, StringComparison.Ordinal);
+        // Shorthand padding would reset inline axes and fight umbfy-site.css.
+        Assert.DoesNotContain(
+            ".umbfy-component--hero {\n  background: var(--umbfy-color-surface-secondary);\n  color: var(--umbfy-color-foreground);\n  padding: var(--",
+            withContracts.Css,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(".umbfy-component--hero {", tokensOnly.Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Optimizer_PreservesCustomProperties_AndCalc()
     {
         CssOptimizer optimizer = new();
