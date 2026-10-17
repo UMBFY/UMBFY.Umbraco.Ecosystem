@@ -321,13 +321,14 @@ public static class UmbfyHtmlHelperExtensions
         return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
     }
 
-    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown). Place before &lt;/body&gt;.</summary>
+    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown, hero video). Place before &lt;/body&gt;.</summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-tabs.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-countdown.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-forms.js\"></script>\n");
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-forms.js\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-hero-video.js\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add
