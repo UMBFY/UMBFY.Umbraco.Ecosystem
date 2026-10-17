@@ -839,16 +839,30 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         return existing;
     }
 
+    /// <summary>
+    /// Resolves the property editor UI for a value editor. For Rich Text we always prefer TipTap
+    /// (<paramref name="preferredUiAlias"/>) — copying the first site RichText UI often inherited
+    /// TinyMCE on upgraded installs, so component Body fields never showed TipTap.
+    /// </summary>
     private async Task<string> ResolveEditorUiAliasAsync(
         string editorAlias,
-        string fallbackUiAlias,
+        string preferredUiAlias,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IDataType? template = (await _dataTypes.GetByEditorAliasAsync(editorAlias).ConfigureAwait(false))
-            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.EditorUiAlias));
-        return !string.IsNullOrWhiteSpace(template?.EditorUiAlias)
-            ? template!.EditorUiAlias!
-            : fallbackUiAlias;
+        IDataType[] existing = (await _dataTypes.GetByEditorAliasAsync(editorAlias).ConfigureAwait(false)).ToArray();
+        if (existing.Any(t => string.Equals(t.EditorUiAlias, preferredUiAlias, StringComparison.Ordinal)))
+        {
+            return preferredUiAlias;
+        }
+
+        // Prefer the package choice (TipTap). Do not inherit TinyMCE / other host RichText UIs.
+        if (!string.IsNullOrWhiteSpace(preferredUiAlias))
+        {
+            return preferredUiAlias;
+        }
+
+        IDataType? template = existing.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.EditorUiAlias));
+        return template?.EditorUiAlias ?? preferredUiAlias;
     }
 }
