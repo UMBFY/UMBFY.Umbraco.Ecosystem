@@ -35,7 +35,7 @@ describe("Theme Designer settings navigation", () => {
     const recipe = structuredClone(editor.value);
     const changed = vi.fn();
     editor.addEventListener("change", changed);
-    for (const label of ["Colour schemes", "Button styles", "Text styles"]) {
+    for (const label of ["Colour schemes", "Button Styles", "Content Styles"]) {
       await open(label);
       expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe(label);
     }
@@ -49,23 +49,29 @@ describe("Theme Designer settings navigation", () => {
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await editor.updateComplete;
     expect(editor.shadowRoot!.querySelectorAll(".td-nav-item")).toHaveLength(1);
-    expect(editor.shadowRoot!.querySelector(".td-nav-item")?.textContent).toContain("Spacing");
+    expect(editor.shadowRoot!.querySelector(".td-nav-item")?.textContent).toContain("Section spacing");
     search.value = "zzzzzz";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await editor.updateComplete;
     expect(editor.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain("No matching sections");
   });
 
-  it("exposes Theme Designer 2.0 groups for backgrounds and breakpoints", async () => {
-    const groups = [...editor.shadowRoot!.querySelectorAll(".td-nav-group h3")].map((h) => h.textContent?.trim());
-    expect(groups).toEqual(expect.arrayContaining([
-      "Global colours & palettes",
-      "Backgrounds & gradients",
-      "Responsive breakpoints",
-      "Containers & layout",
-      "Borders & shadows",
-      "Animations & transitions",
-    ]));
+  it("exposes Theme Engine R02 navigation groups", async () => {
+    const essentials = [...editor.shadowRoot!.querySelectorAll(".td-nav-group h3")].map((h) => h.textContent?.trim());
+    expect(essentials).toEqual([
+      "01. General",
+      "02. Colors",
+      "03. Typography",
+      "04. Content Styles",
+      "05. Button Styles",
+      "08. Section Styles",
+      "09. Layout & Responsive",
+    ]);
+    const modeButtons = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-mode button")];
+    modeButtons[1].click();
+    await editor.updateComplete;
+    const allSettings = [...editor.shadowRoot!.querySelectorAll(".td-nav-group h3")].map((h) => h.textContent?.trim());
+    expect(allSettings).toContain("10. Advanced");
     await open("Page & surfaces");
     expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Page & surfaces");
     expect(editor.shadowRoot!.textContent).toContain("Page background");
@@ -83,24 +89,24 @@ describe("Theme Designer settings navigation", () => {
 
   it("keeps button appearance locked independently from reusable styles", async () => {
     editor.value = { ...toRecipe(null), locks: ["shape"] };
-    await open("Button styles");
+    await open("Button Styles");
     expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Default button appearance"]')?.disabled).toBe(true);
     expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Reusable button styles"]')?.disabled).toBe(false);
   });
 
   it("preserves the colour lock on moved libraries", async () => {
     editor.value = { ...toRecipe(null), locks: ["colors"] };
-    await open("Button styles");
+    await open("Button Styles");
     expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Default button appearance"]')?.disabled).toBe(false);
     expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Reusable button styles"]')?.disabled).toBe(true);
-    for (const label of ["Colour schemes", "Text styles"]) {
+    for (const label of ["Colour schemes", "Content Styles"]) {
       await open(label);
       expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>("fieldset")?.disabled).toBe(true);
     }
   });
 
   it("adds a reusable button style using the existing recipe format", async () => {
-    await open("Button styles");
+    await open("Button Styles");
     const changed = vi.fn();
     editor.addEventListener("change", changed);
     const add = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")]
@@ -116,11 +122,11 @@ describe("Theme Designer settings navigation", () => {
     const modeButtons = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-mode button")];
     modeButtons[1].click();
     await editor.updateComplete;
-    await open("Developer settings");
+    await open("CSS & developer");
     expect(editor.shadowRoot!.textContent).toContain("Individual design tokens");
     modeButtons[0].click();
     await editor.updateComplete;
-    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Brand colours");
-    expect([...editor.shadowRoot!.querySelectorAll(".td-nav-item")].some((item) => item.textContent?.includes("Developer settings"))).toBe(false);
+    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Main colour palette");
+    expect([...editor.shadowRoot!.querySelectorAll(".td-nav-item")].some((item) => item.textContent?.includes("CSS & developer"))).toBe(false);
   });
 });

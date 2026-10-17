@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**Theme Engine refinement (THEME-R01 / R02 start).**
+
+- Docs: `docs/packages/StarterKit/theme-engine/` — audit inventory, target Theme Designer IA, programme stubs.
+- Theme Designer left-nav remapped toward the 10-section target (General, Colors, Typography, Content Styles, Button Styles, Section Styles, Layout & Responsive, Advanced). Header/Footer palettes and sequential style IDs follow in later milestones.
+
 ## 0.58.0
 
 **Hero floating panel video + height presets.** Schema `starter-kit-component-schema-v16`.
