@@ -200,7 +200,9 @@ public sealed class FoundationComponentsTests
         Assert.Contains("muted", videoHtml, StringComparison.Ordinal);
         Assert.Contains("/media/demo.mp4", videoHtml, StringComparison.Ordinal);
         Assert.Contains("data-umbfy-hero-sound", videoHtml, StringComparison.Ordinal);
-        Assert.Contains("Unmute", videoHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-visually-hidden", videoHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-has-overlay", videoHtml, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Unmute video\"", videoHtml, StringComparison.Ordinal);
 
         // Background variant + YouTube must autoplay muted (not freeze on a poster image).
         (HeroRenderModel ytHero, var ytCtx) = await renderer.BuildHeroAsync(
@@ -220,6 +222,7 @@ public sealed class FoundationComponentsTests
         Assert.Contains("mute=1", ytHtml, StringComparison.Ordinal);
         Assert.Contains("enablejsapi=1", ytHtml, StringComparison.Ordinal);
         Assert.Contains("data-umbfy-hero-sound", ytHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-has-overlay", ytHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("umbfy-has-bg-image", ytHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("background-image:url", ytHtml, StringComparison.Ordinal);
 

@@ -19,8 +19,10 @@
     let unmuted = false;
 
     const setUi = () => {
+      const text = unmuted ? "Mute video" : "Unmute video";
       button.setAttribute("aria-pressed", unmuted ? "true" : "false");
-      button.setAttribute("aria-label", unmuted ? "Mute video" : "Unmute video");
+      button.setAttribute("aria-label", text);
+      button.setAttribute("title", text);
       if (label) label.textContent = unmuted ? "Mute" : "Unmute";
       button.classList.toggle("umbfy-hero__sound--on", unmuted);
     };

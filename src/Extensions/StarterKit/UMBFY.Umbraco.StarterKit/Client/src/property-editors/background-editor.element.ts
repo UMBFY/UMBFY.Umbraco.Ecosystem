@@ -73,18 +73,48 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     const mode = kind === "inherit" ? "inherit" : kind === "custom" ? "custom" : "preset";
     // Keep only what the new kind uses, so stale fields never render.
     const base: BackgroundStyleValue = { schemaVersion: SCHEMA_VERSION, mode, kind };
-    if (kind === "scheme") base.schemeId = v.schemeId ?? "soft";
+    if (kind === "scheme") {
+      base.schemeId = v.schemeId ?? "soft";
+      base.overlayOpacity = v.overlayOpacity;
+    }
     if (kind === "gradient") {
       base.gradient = v.gradient ?? { type: "linear", from: "brand", to: "dark", angle: 135 };
       base.schemeId = v.schemeId;
+      base.overlayOpacity = v.overlayOpacity;
     }
     if (kind === "media") {
       Object.assign(base, { mediaKey: v.mediaKey, mobileMediaKey: v.mobileMediaKey, fit: v.fit, position: v.position, focalPoint: v.focalPoint });
       base.schemeId = v.schemeId ?? "dark";
       base.overlayOpacity = v.overlayOpacity ?? 0.6;
     }
-    if (kind === "custom") base.customColor = v.customColor ?? "#2563EB";
+    if (kind === "inherit") {
+      base.overlayOpacity = v.overlayOpacity;
+      base.schemeId = v.schemeId;
+    }
+    if (kind === "custom") {
+      base.customColor = v.customColor ?? "#2563EB";
+      base.overlayOpacity = v.overlayOpacity;
+      base.schemeId = v.schemeId;
+    }
     this.#commit(base);
+  }
+
+  /** Overlay strength for Style media images and for Heroes whose photo/video comes from Content. */
+  #overlayFields(v: BackgroundStyleValue, forMedia: boolean) {
+    const opacity = v.overlayOpacity ?? (forMedia ? 0.6 : 0);
+    return html`
+      <div class="sk-field">
+        <label for="sk-bg-overlay">Overlay on image / video (${Math.round(opacity * 100)}%)</label>
+        <input id="sk-bg-overlay" class="sk-input" type="range" min="0" max="0.95" step="0.05" ?disabled=${this.readonly}
+          .value=${String(opacity)} @input=${(e: Event) => this.#commit({ ...v, overlayOpacity: Number((e.target as HTMLInputElement).value) })} />
+        <span class="sk-help">${forMedia
+          ? "Dims the Style background image so text stays readable."
+          : "Dims a Hero Content photo or video behind the text. Set to 0% for no dimming."}</span>
+      </div>
+      ${opacity > 0 && opacity < 0.6
+        ? html`<p class="sk-warning" role="status">Below 60% the photo/video decides how readable the text is. Check the page on a phone and a desktop before publishing.</p>`
+        : nothing}
+    `;
   }
 
   #schemes(): DesignScheme[] {
@@ -135,7 +165,6 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     const v = this._value;
     const kind = (v.kind ?? "inherit") as BackgroundKind;
     const scheme = schemeById(this.#schemes(), v.schemeId ?? (kind === "gradient" ? v.gradient?.from : undefined));
-    const opacity = v.overlayOpacity ?? 0;
 
     return html`
       <div class="sk-editor">
@@ -200,14 +229,14 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
                 </div>
                 ${this.#schemeSelect("sk-bg-overlay-scheme", "Overlay & text colours", v.schemeId, (id) => this.#commit({ ...v, schemeId: id || undefined }), "No overlay scheme")}
               </div>
-              <div class="sk-field">
-                <label for="sk-bg-overlay">Overlay strength (${Math.round(opacity * 100)}%)</label>
-                <input id="sk-bg-overlay" class="sk-input" type="range" min="0" max="0.95" step="0.05" ?disabled=${this.readonly}
-                  .value=${String(opacity)} @input=${(e: Event) => this.#commit({ ...v, overlayOpacity: Number((e.target as HTMLInputElement).value) })} />
-              </div>
-              ${opacity < 0.6
-                ? html`<p class="sk-warning" role="status">Below 60% the photo decides how readable the text is. Check the page on a phone and a desktop before publishing.</p>`
-                : nothing}`
+              ${this.#overlayFields(v, true)}`
+          : nothing}
+
+        ${kind === "inherit" || kind === "scheme" || kind === "custom"
+          ? html`<div class="sk-field">
+                ${kind !== "scheme" ? this.#schemeSelect("sk-bg-hero-overlay-scheme", "Overlay colour (optional)", v.schemeId, (id) => this.#commit({ ...v, schemeId: id || undefined }), "Black") : nothing}
+                ${this.#overlayFields(v, false)}
+              </div>`
           : nothing}
 
         ${kind === "custom"
