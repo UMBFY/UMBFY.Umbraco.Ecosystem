@@ -187,6 +187,7 @@ public sealed class ThemeDesignerTests
         Assert.Equal("9999px", tokens.Extensions[ThemeRecipeBuilder.ButtonRadiusToken]);
         Assert.Equal("uppercase", tokens.Extensions[ThemeRecipeBuilder.ButtonTextTransformToken]);
         Assert.Equal("uppercase", tokens.Extensions[ThemeRecipeBuilder.HeadingTextTransformToken]);
+        Assert.Equal("2.5rem", tokens.Extensions[ThemeRecipeBuilder.LogoHeightToken]);
         Assert.Equal("1.75rem", tokens.ResolvedRadii.Large);
         Assert.Equal("none", tokens.ResolvedShadows.Large);
         Assert.Equal("90rem", tokens.Containers.Wide);
@@ -199,6 +200,33 @@ public sealed class ThemeDesignerTests
     {
         DesignTokens tokens = ThemeRecipeBuilder.Build(new ThemeRecipe(), "t", "t").Effective.Tokens;
         Assert.Equal(tokens.Colors.ResolvedSurfaces.Page, tokens.ResolvedDarkColors.ResolvedSurfaces.Page);
+    }
+
+    [Theory]
+    [InlineData("small", null, false, "2rem", false)]
+    [InlineData("xlarge", null, true, "4.5rem", true)]
+    [InlineData(null, 48, false, "3rem", false)]
+    public void Logo_EmitsHeightAndOptionalShowName(string? size, int? height, bool showName, string expectedHeight, bool expectShowName)
+    {
+        ThemeRecipe recipe = new()
+        {
+            Logo = new RecipeLogo { Size = size, Height = height, ShowName = showName },
+        };
+        DesignTokens tokens = ThemeRecipeBuilder.Build(recipe, "t", "t").Effective.Tokens;
+        Assert.Equal(expectedHeight, tokens.Extensions[ThemeRecipeBuilder.LogoHeightToken]);
+        Assert.Equal(expectShowName, tokens.Extensions.ContainsKey(ThemeRecipeBuilder.LogoShowNameToken));
+        string css = Compiler.Compile(ThemeRecipeBuilder.Build(recipe, "t", "t").Effective).Css;
+        Assert.Contains("--umbfy-logo-height:", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Logo_EmptyRecipe_KeepsMediumDefault_AndDropsUnknownSizes()
+    {
+        Assert.Null(new RecipeLogo().Normalize().Size);
+        Assert.True(new RecipeLogo { Size = "huge" }.Normalize().IsEmpty);
+        Assert.Equal(20, new RecipeLogo { Height = 5 }.Normalize().Height);
+        Assert.Equal(120, new RecipeLogo { Height = 999 }.Normalize().Height);
+        Assert.Equal("2.5rem", ThemeRecipeBuilder.Build(new ThemeRecipe(), "t", "t").Effective.Tokens.Extensions[ThemeRecipeBuilder.LogoHeightToken]);
     }
 
     [Fact]

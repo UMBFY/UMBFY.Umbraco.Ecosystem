@@ -42,6 +42,9 @@ public sealed class ThemeRecipe
 
     public RecipeLayout Layout { get; init; } = new();
 
+    /// <summary>Header/footer logo size and whether the site name sits beside the image.</summary>
+    public RecipeLogo? Logo { get; init; }
+
     /// <summary>Spacing beyond the overall density (schema 2). Null values inherit.</summary>
     public RecipeSpacing? Spacing { get; init; }
 
@@ -101,6 +104,7 @@ public sealed class ThemeRecipe
         Type = (Type ?? new RecipeType()).Normalize(),
         Shape = (Shape ?? new RecipeShape()).Normalize(),
         Layout = (Layout ?? new RecipeLayout()).Normalize(),
+        Logo = Logo?.Normalize() is { IsEmpty: false } logo ? logo : null,
         Spacing = Spacing?.Normalize() is { IsEmpty: false } spacing ? spacing : null,
         Motion = Motion?.Normalize() is { IsEmpty: false } motion ? motion : null,
         DarkMode = DarkMode == "auto" ? "auto" : "off",
@@ -359,6 +363,32 @@ public sealed class RecipeLayout
         Density = ThemeRecipe.OneOf(Density, "balanced", "compact", "balanced", "airy"),
         SectionWidth = ThemeRecipe.Optional(SectionWidth, "standard", "wide", "extra-wide", "full"),
         HeadingAlign = ThemeRecipe.Optional(HeadingAlign, "start", "center"),
+    };
+}
+
+/// <summary>
+/// Logo presentation in the header and footer. The image itself lives on Site Settings › Company;
+/// this only controls size and whether the site name appears beside it.
+/// </summary>
+public sealed class RecipeLogo
+{
+    /// <summary>Preset height: <c>small</c>, <c>medium</c>, <c>large</c> or <c>xlarge</c> (null inherits: medium).</summary>
+    public string? Size { get; init; }
+
+    /// <summary>Custom height in pixels (20–120). When set, overrides <see cref="Size"/>.</summary>
+    public int? Height { get; init; }
+
+    /// <summary>Show the site name beside the logo image (the name always shows when there is no image).</summary>
+    public bool ShowName { get; init; }
+
+    [JsonIgnore]
+    public bool IsEmpty => Size is null && Height is null && !ShowName;
+
+    public RecipeLogo Normalize() => new()
+    {
+        Height = Height is int px ? Math.Clamp(px, 20, 120) : null,
+        Size = Height is null ? ThemeRecipe.Optional(Size, "small", "medium", "large", "xlarge") : null,
+        ShowName = ShowName,
     };
 }
 

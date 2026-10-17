@@ -261,10 +261,15 @@ body.umbfy-site {
 }
 .umbfy-header--sticky { position: sticky; top: 0; }
 .umbfy-header__inner { display: flex; align-items: center; gap: var(--umbfy-space-6, 1.5rem); min-height: var(--umbfy-header-min-height, 4.5rem); }
-.umbfy-brand { display: inline-flex; align-items: center; text-decoration: none; color: inherit !important; font-weight: 700; font-size: 1.2rem; }
-.umbfy-brand__logo { display: block; height: 2.5rem; width: auto; }
-.umbfy-brand--small .umbfy-brand__logo { height: 2rem; }
-.umbfy-brand--large .umbfy-brand__logo { height: 3.25rem; }
+.umbfy-brand { display: inline-flex; align-items: center; gap: var(--umbfy-space-2, .5rem); text-decoration: none; color: inherit !important; font-weight: 700; font-size: 1.2rem; }
+/* More specific than `.umbfy-site img { height: auto }` so theme logo height always wins. */
+.umbfy-site .umbfy-brand__logo, .umbfy-brand__logo {
+  display: block; height: var(--umbfy-logo-height, 2.5rem); max-height: var(--umbfy-logo-height, 2.5rem);
+  width: auto; max-width: min(100%, 18rem); object-fit: contain;
+}
+.umbfy-site .umbfy-brand--small .umbfy-brand__logo, .umbfy-brand--small .umbfy-brand__logo { height: calc(var(--umbfy-logo-height, 2.5rem) * .8); max-height: calc(var(--umbfy-logo-height, 2.5rem) * .8); }
+.umbfy-site .umbfy-brand--large .umbfy-brand__logo, .umbfy-brand--large .umbfy-brand__logo { height: calc(var(--umbfy-logo-height, 2.5rem) * 1.3); max-height: calc(var(--umbfy-logo-height, 2.5rem) * 1.3); }
+.umbfy-brand__text { line-height: 1.2; letter-spacing: -0.01em; }
 .umbfy-nav__list { list-style: none; margin: 0; padding: 0; }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav { margin-inline-start: auto; display: none; }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__list { display: flex; gap: var(--umbfy-header-menu-gap, var(--umbfy-space-6, 1.5rem)); }

@@ -118,6 +118,14 @@ export interface ThemeRecipe {
     sectionWidth?: "standard" | "wide" | "extra-wide" | "full" | null;
     headingAlign?: "start" | "center" | null;
   };
+  /** Logo size and whether the site name sits beside the image. */
+  logo?: {
+    size?: "small" | "medium" | "large" | "xlarge" | null;
+    /** Custom height in px (20–120); overrides size when set. */
+    height?: number | null;
+    /** Show site name beside the logo image (name always shows when there is no image). */
+    showName?: boolean;
+  } | null;
   /** Schema 2 (SK-08.4.1): spacing beyond density; null/undefined inherits. */
   spacing?: {
     unit?: "compact" | "standard" | "roomy" | null;
@@ -146,6 +154,14 @@ export type Panel = "colors" | "fonts" | "type" | "shape" | "layout" | "motion" 
 
 export type Spacing = NonNullable<ThemeRecipe["spacing"]>;
 export type Motion = NonNullable<ThemeRecipe["motion"]>;
+export type Logo = NonNullable<ThemeRecipe["logo"]>;
+
+export const LOGO_SIZES: ReadonlyArray<{ id: NonNullable<Logo["size"]>; name: string; rem: string }> = [
+  { id: "small", name: "Small", rem: "2rem" },
+  { id: "medium", name: "Medium", rem: "2.5rem" },
+  { id: "large", name: "Large", rem: "3.25rem" },
+  { id: "xlarge", name: "Extra large", rem: "4.5rem" },
+];
 
 export const DEFAULT_RECIPE: ThemeRecipe = {
   schemaVersion: 2,
@@ -281,6 +297,18 @@ export function setMotion<K extends keyof Motion>(recipe: ThemeRecipe, key: K, v
   return { ...recipe, motion: compact({ ...(recipe.motion ?? {}), [key]: value }) };
 }
 
+/** Sets a logo choice; an empty logo section is removed (inherits everything). */
+export function setLogo(recipe: ThemeRecipe, patch: Partial<Logo>): ThemeRecipe {
+  const next = { ...(recipe.logo ?? {}), ...patch } as Logo;
+  if (patch.height != null) delete (next as { size?: unknown }).size;
+  if (patch.size != null) delete (next as { height?: unknown }).height;
+  const cleaned: Logo = {};
+  if (next.size) cleaned.size = next.size;
+  if (typeof next.height === "number") cleaned.height = Math.min(120, Math.max(20, Math.round(next.height)));
+  if (next.showName) cleaned.showName = true;
+  return { ...recipe, logo: Object.keys(cleaned).length ? cleaned : null };
+}
+
 function compact<T extends object>(value: T): T | null {
   const entries = Object.entries(value).filter(([, v]) => v != null);
   return entries.length ? (Object.fromEntries(entries) as T) : null;
@@ -313,15 +341,26 @@ const OPTIONAL_FIELDS: Record<"type" | "shape" | "layout", string[]> = {
 export function resetSection(recipe: ThemeRecipe, section: ResettableSection): ThemeRecipe {
   if (section === "spacing") return { ...recipe, spacing: null };
   if (section === "motion") return { ...recipe, motion: null };
+  if (section === "layout") return { ...recipe, layout: resetOptional(recipe.layout, OPTIONAL_FIELDS.layout), logo: null };
   const next = { ...recipe[section] } as Record<string, unknown>;
   for (const key of OPTIONAL_FIELDS[section]) delete next[key];
   return { ...recipe, [section]: next };
+}
+
+function resetOptional<T extends object>(section: T, keys: string[]): T {
+  const next = { ...section } as Record<string, unknown>;
+  for (const key of keys) delete next[key];
+  return next as T;
 }
 
 /** True when a section has inheritable choices set (shows "Reset to defaults"). */
 export function hasOverrides(recipe: ThemeRecipe, section: ResettableSection): boolean {
   if (section === "spacing") return Object.values(recipe.spacing ?? {}).some((v) => v != null);
   if (section === "motion") return Object.values(recipe.motion ?? {}).some((v) => v != null);
+  if (section === "layout") {
+    const values = recipe.layout as Record<string, unknown>;
+    return OPTIONAL_FIELDS.layout.some((key) => values[key] != null) || !!recipe.logo;
+  }
   const values = recipe[section] as Record<string, unknown>;
   return OPTIONAL_FIELDS[section].some((key) => values[key] != null);
 }
@@ -393,8 +432,19 @@ export function sectionSummary(
       return `${cap(recipe.layout.density)} whitespace${recipe.spacing?.section ? ` · ${cap(recipe.spacing.section)} sections` : ""}`;
     case "shape":
       return `${cap(recipe.shape.corners)} corners · ${cap(recipe.shape.buttons)} buttons · ${cap(recipe.shape.shadows)} shadows`;
-    case "layout":
-      return `${recipe.layout.width === "fluid" ? "Full" : cap(recipe.layout.width)} width${recipe.layout.headingAlign === "center" ? " · centred headings" : ""}`;
+    case "layout": {
+      const logo = recipe.logo?.height
+        ? `${recipe.logo.height}px logo`
+        : recipe.logo?.size
+          ? `${cap(recipe.logo.size)} logo`
+          : null;
+      return [
+        `${recipe.layout.width === "fluid" ? "Full" : cap(recipe.layout.width)} width`,
+        recipe.layout.headingAlign === "center" ? "centred headings" : null,
+        logo,
+        recipe.logo?.showName ? "name with logo" : null,
+      ].filter(Boolean).join(" · ");
+    }
     case "motion": {
       const id = motionIntensity(recipe);
       if (id) return MOTION_INTENSITIES.find((p) => p.id === id)!.name;

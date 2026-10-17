@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.49.0
+
+**Theme logo style + favicon.** Schema `starter-kit-component-schema-v14`.
+
+- **Theme Designer › Layout › Logo**: size presets (Small / Medium / Large / Extra large), optional custom
+  height (20–120px in Advanced), and “Show site name beside the logo”. Emits `--umbfy-logo-height`.
+- **Logo CSS fix**: `.umbfy-site img { height: auto }` no longer overrides brand logos (specificity +
+  `max-height` / `object-fit`), so oversized SVGs/PNGs stay at the theme height.
+- **Site name fallback**: when Company › Logo is empty, the header/footer show Site Name; with a logo,
+  the theme can show the name beside it.
+- **Favicon**: Site Settings › Company › Favicon (ICO/PNG/SVG). When empty, the generated initials icon
+  is still used.
+
 ## 0.48.0
 
 **Element compositions + full-width appearance editors.** Schema `starter-kit-component-schema-v13`.

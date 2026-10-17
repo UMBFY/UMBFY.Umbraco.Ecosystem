@@ -14,11 +14,13 @@ import {
   normalizeHex,
   previewUrl,
   resetSection,
+  setLogo,
   setMotion,
   setOptional,
   setSpacing,
   SHADOW_PREVIEW,
   toRecipe,
+  LOGO_SIZES,
 } from "./theme-designer.js";
 
 describe("theme designer helpers", () => {
@@ -107,6 +109,19 @@ describe("theme designer 2.0 editing (schema 2)", () => {
     expect(setMotion(toRecipe(null), "speed", null).motion).toBeNull();
   });
 
+  it("sets logo size, custom height and show-name, and clears an empty logo section", () => {
+    expect(LOGO_SIZES.map((s) => s.id)).toEqual(["small", "medium", "large", "xlarge"]);
+    let r = setLogo(toRecipe(null), { size: "large" });
+    expect(r.logo).toEqual({ size: "large" });
+    r = setLogo(r, { showName: true });
+    expect(r.logo).toEqual({ size: "large", showName: true });
+    r = setLogo(r, { height: 48 });
+    expect(r.logo).toEqual({ height: 48, showName: true });
+    expect("size" in (r.logo ?? {})).toBe(false);
+    r = setLogo(r, { showName: false, height: null });
+    expect(r.logo).toBeNull();
+  });
+
   it("applies and recognises motion intensities", () => {
     const lively = MOTION_INTENSITIES.find((p) => p.id === "lively")!;
     const r = toRecipe({ motion: lively.motion });
@@ -135,6 +150,8 @@ describe("theme designer 2.0 editing (schema 2)", () => {
     expect(type.bodyWeight).toBeUndefined();
     expect(resetSection(r, "shape").shape.corners).toBe("pill");
     expect(resetSection(r, "layout").layout).toEqual({ width: "wide", density: "balanced" });
+    expect(resetSection({ ...r, logo: { size: "large" } }, "layout").logo).toBeNull();
+    expect(hasOverrides(toRecipe({ logo: { size: "small" } }), "layout")).toBe(true);
     expect(hasOverrides(toRecipe(null), "spacing")).toBe(false);
   });
 
@@ -161,6 +178,7 @@ describe("sectionSummary", () => {
     expect(sectionSummary(recipe, "type")).toBe("16px · Balanced headings");
     expect(sectionSummary(recipe, "shape")).toBe("Soft corners · Rounded buttons · Subtle shadows");
     expect(sectionSummary(recipe, "layout")).toBe("Standard width");
+    expect(sectionSummary({ ...recipe, logo: { size: "large", showName: true } }, "layout")).toBe("Standard width · Large logo · name with logo");
     expect(sectionSummary(recipe, "start", undefined, "Studio")).toBe("Based on Studio");
     expect(sectionSummary(recipe, "locks")).toBe("Nothing locked");
   });

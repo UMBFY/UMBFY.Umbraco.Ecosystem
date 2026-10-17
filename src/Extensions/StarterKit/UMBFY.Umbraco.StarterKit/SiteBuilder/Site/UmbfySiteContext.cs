@@ -35,7 +35,8 @@ public sealed record UmbfyPageSeo(
     string SiteName,
     string Language,
     string OgType = "website",
-    DateTime? PublishedDate = null);
+    DateTime? PublishedDate = null,
+    string? FaviconUrl = null);
 
 /// <summary>
 /// Theme stylesheet delivery: a published immutable file, or compiled inline CSS as a fallback; plus the
@@ -173,7 +174,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         bool rtl = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
         UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl);
 
-        BrandIdentity brand = BuildBrand(values, root, siteName);
+        BrandIdentity brand = BuildBrand(values, root, siteName, theme);
         // SK-08.10: a page's Header, else the website's (its Website Header, else Global Defaults'). Settings that
         // still carry header fields (before the upgrade has moved them) render as before.
         UmbfySettingsChain? websiteHeader = WebsiteSource(values, root, SiteBuilderAliases.WebsiteHeader, SiteBuilderAliases.HeaderDocumentType);
@@ -368,12 +369,14 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         return (theme, new UmbfyThemeStylesheet(null, css));
     }
 
-    private BrandIdentity BuildBrand(UmbfySettingsChain values, IPublishedContent root, string siteName)
+    private BrandIdentity BuildBrand(UmbfySettingsChain values, IPublishedContent root, string siteName, EffectiveTheme theme)
     {
         string? logoAlt = values.Text(SiteBuilderAliases.LogoAlt);
         UmbfyImage? logo = _blocks.Media.Image(values.Source(SiteBuilderAliases.Logo), SiteBuilderAliases.Logo, logoAlt ?? siteName);
         UmbfyImage? inverse = _blocks.Media.Image(values.Source(SiteBuilderAliases.LogoInverse), SiteBuilderAliases.LogoInverse, logoAlt ?? siteName);
-        return new BrandIdentity(logo?.Url, inverse?.Url, siteName, logo?.Alt ?? siteName, SafeUrl(root) ?? "/");
+        bool showName = theme.Tokens.Extensions.TryGetValue(ThemeEngine.Designer.ThemeRecipeBuilder.LogoShowNameToken, out string? flag)
+                        && flag == "1";
+        return new BrandIdentity(logo?.Url, inverse?.Url, siteName, logo?.Alt ?? siteName, SafeUrl(root) ?? "/", ShowNameWithLogo: showName);
     }
 
     /// <summary>
@@ -786,6 +789,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         string? image = _blocks.Media.Image(page, SiteBuilderAliases.SocialImage)?.Url
                         ?? _blocks.Media.Image(page, SiteBuilderAliases.ArticleImage)?.Url
                         ?? _blocks.Media.Image(root, SiteBuilderAliases.SocialImage)?.Url;
+        string? favicon = _blocks.Media.Image(settings.Values.Source(SiteBuilderAliases.Favicon), SiteBuilderAliases.Favicon)?.Url;
         bool isArticle = string.Equals(page.ContentType.Alias, SiteBuilderAliases.ArticleDocumentType, StringComparison.Ordinal);
         return new UmbfyPageSeo(
             title,
@@ -796,7 +800,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             siteName,
             string.IsNullOrEmpty(language) ? "en" : language,
             isArticle ? "article" : "website",
-            isArticle ? PublishedValues.Date(page, SiteBuilderAliases.ArticleDate) : null);
+            isArticle ? PublishedValues.Date(page, SiteBuilderAliases.ArticleDate) : null,
+            favicon);
     }
 
     internal static string NavigationLabel(IPublishedContent content) =>

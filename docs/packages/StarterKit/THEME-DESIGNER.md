@@ -72,6 +72,7 @@ The `design` value is a small JSON document of *choices*, not CSS. Every value i
 | `type` | `baseSize` 15–20 px; `scale` `compact` (1.2), `balanced` (1.25), `dramatic` (1.333); `headingWeight` 400–800; `lineHeight` `tight`, `normal`, `relaxed` |
 | `shape` | `corners` `sharp`, `soft`, `rounded`, `extra`; `buttons` `square`, `rounded`, `pill`; `buttonCase`; `shadows` `none`, `subtle`, `strong` |
 | `layout` | `width` `narrow`, `standard`, `wide`, `fluid`; `density` `compact`, `balanced`, `airy`; schema 2: `sectionWidth`, `headingAlign` |
+| `logo` | Optional. `size` `small`/`medium`/`large`/`xlarge`, or `height` (20–120 px); `showName` shows Site Name beside the logo image. Emits `--umbfy-logo-height`. Site name always shows when Company › Logo is empty. |
 | `spacing`, `motion`, more `type`/`shape` fields | Schema 2 (0.17–0.18), optional. See [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md) |
 | `darkMode` | `off` or `auto` (follows `prefers-color-scheme`) |
 | `overrides` | Token id → value. Wins over everything above. Only known token ids with valid values are kept. |

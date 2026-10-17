@@ -222,7 +222,7 @@ public sealed class FoundationComponentsTests
     {
         Assert.Equal("umbfyHero", ComponentSchemaAliases.HeroContent);
         Assert.Equal("umbfySk06DemoPage", ComponentSchemaAliases.DemoSk06DocumentType);
-        Assert.Equal("starter-kit-component-schema-v13", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v14", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", StarterKitSchemaVersions.ComponentSchemaInstaller);
         Assert.Equal("Umb.PropertyEditorUi.BlockGrid", ComponentSchemaAliases.BlockGridPropertyEditorUiAlias);
     }
@@ -242,6 +242,21 @@ public sealed class FoundationComponentsTests
             Rtl: true);
         string html = markup.RenderHeader(model);
         Assert.Contains(" rtl\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Branding_ShowsSiteNameWhenNoLogo_AndOptionallyBesideLogo()
+    {
+        FoundationMarkupRenderer markup = new();
+        string textOnly = markup.RenderBranding(new BrandIdentity(null, null, "Acme Co", "Acme Co", "/"));
+        Assert.Contains("umbfy-brand__text", textOnly, StringComparison.Ordinal);
+        Assert.Contains("Acme Co", textOnly, StringComparison.Ordinal);
+        Assert.DoesNotContain("<img", textOnly, StringComparison.Ordinal);
+
+        string withLogo = markup.RenderBranding(new BrandIdentity("/media/logo.svg", null, "Acme Co", "Acme", "/", ShowNameWithLogo: true));
+        Assert.Contains("umbfy-brand__logo", withLogo, StringComparison.Ordinal);
+        Assert.Contains("umbfy-brand__text", withLogo, StringComparison.Ordinal);
+        Assert.Contains("Acme Co", withLogo, StringComparison.Ordinal);
     }
 
     private sealed class StubThemes : IThemeManagementService
