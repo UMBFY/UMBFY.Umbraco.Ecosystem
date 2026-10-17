@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.48.0
+
+**Element compositions + full-width appearance editors.** Schema `starter-kit-component-schema-v13`.
+
+- **Compositions** (element types): `umbfyBlockHeading` (`heading`), `umbfyBlockActions` (`buttons`),
+  `umbfyBlockChrome` (`background`, `spacing`, `responsive`). Marketing blocks opt in; Hero keeps its
+  own variant data type. Property **aliases are unchanged** — existing content JSON keeps working.
+- **Full width**: Appearance / responsive / Heading / Buttons / Background (and related visual PEs) use
+  Umbraco **label on top** so editors fill the panel width. Upgrades flip existing properties.
+- Block Grid data type sets `maxPropertyWidth` to `100%`.
+
 ## 0.47.1
 
 **Block label UFM fix.** Schema `starter-kit-component-schema-v12`.
