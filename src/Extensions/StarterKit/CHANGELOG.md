@@ -2,7 +2,7 @@
 
 ## 0.49.0
 
-**Theme logo style + favicon.** Schema `starter-kit-component-schema-v14`.
+**Theme logo style + favicon; card markup.** Schema `starter-kit-component-schema-v14`.
 
 - **Theme Designer › Layout › Logo**: size presets (Small / Medium / Large / Extra large), optional custom
   height (20–120px in Advanced), and “Show site name beside the logo”. Emits `--umbfy-logo-height`.
@@ -12,6 +12,8 @@
   the theme can show the name beside it.
 - **Favicon**: Site Settings › Company › Favicon (ICO/PNG/SVG). When empty, the generated initials icon
   is still used.
+- **Card / Feature Grid markup**: layout grids use `<div>` / `<article>` instead of `<ul>` / `<li>`
+  (same approach as pricing plans). Navigation and real lists keep `ul`/`li`.
 
 ## 0.48.0
 

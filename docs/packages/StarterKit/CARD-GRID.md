@@ -7,6 +7,7 @@
 | Settings alias | `umbfyCardGridSettings` |
 | Variants | standard,image-top,image-side,horizontal,featured,minimal |
 | Rendering | `IMarketingMarkupRenderer` + Razor partial |
+| Markup | `<div class="umbfy-card-grid__items">` with `<article class="umbfy-card">` per item (not `ul`/`li`) |
 | Theme | Active theme CSS + appearance tokens |
 | Button Group | Reused where applicable (SK-06) |
 
