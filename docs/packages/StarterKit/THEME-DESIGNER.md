@@ -1,5 +1,9 @@
 # Theme Designer (0.15.0, 2.0 in 0.18.0, IA 2.0 in 0.55.0)
 
+> **Theme Engine Refinement:** target IA and gap inventory —
+> [theme-engine/theme-designer-architecture.md](./theme-engine/theme-designer-architecture.md),
+> [theme-engine/theme-engine-audit.md](./theme-engine/theme-engine-audit.md).
+
 > **0.23.0:** themes live in each site's **Designs** folder (Global Configuration › site › Designs), and the
 > site's Theme is chosen on its **Design** tab. The pre-0.15 selector is labelled **Fallback Style**.
 > See [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
