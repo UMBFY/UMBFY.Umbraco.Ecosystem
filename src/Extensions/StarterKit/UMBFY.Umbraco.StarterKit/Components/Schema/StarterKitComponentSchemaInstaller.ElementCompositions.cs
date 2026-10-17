@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Exceptions;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services.OperationStatus;
 
@@ -180,6 +181,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     /// <summary>
     /// Moves locally defined shared properties onto a composition. Content JSON aliases are unchanged.
+    /// Umbraco requires local duplicates to be removed <em>and saved</em> before AddContentType,
+    /// otherwise InvalidCompositionException is thrown for the same alias.
     /// </summary>
     private async Task AttachCompositionAsync(
         Guid elementKey,
@@ -200,29 +203,66 @@ public sealed partial class StarterKitComponentSchemaInstaller
             return;
         }
 
-        bool dirty = false;
+        // Phase 1 — strip locally owned aliases, then persist (AddContentType validates against saved state).
+        bool removedLocal = false;
         foreach (string alias in ownedAliases)
         {
-            // Only remove properties owned by this element (not already from another composition).
-            if (element.CompositionPropertyTypes.Any(p => string.Equals(p.Alias, alias, StringComparison.OrdinalIgnoreCase)))
+            if (!IsLocallyDefinedProperty(element, alias))
             {
                 continue;
             }
 
-            if (element.PropertyTypeExists(alias))
+            element.RemovePropertyType(alias);
+            removedLocal = true;
+        }
+
+        if (removedLocal)
+        {
+            Attempt<ContentTypeOperationStatus> strip =
+                await _contentTypes.UpdateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            if (!strip.Success)
             {
-                element.RemovePropertyType(alias);
-                dirty = true;
+                _logger.LogWarning(
+                    "Could not remove local properties before attaching {Composition} to {Element}: {Status}",
+                    composition.Alias,
+                    element.Alias,
+                    strip.Result);
+                return;
+            }
+
+            element = _contentTypes.Get(elementKey);
+            if (element is null || element.ContentTypeCompositionExists(composition.Alias))
+            {
+                return;
             }
         }
 
-        if (element.AddContentType(composition))
+        // Another composition (or a failed strip) still owns an alias — do not attach.
+        foreach (string alias in ownedAliases)
         {
-            dirty = true;
+            if (element.PropertyTypeExists(alias))
+            {
+                created.Add(element.Alias + ":" + composition.Alias + ":skipped-alias-" + alias);
+                return;
+            }
         }
 
-        if (!dirty)
+        // Phase 2 — attach composition and persist.
+        try
         {
+            if (!element.AddContentType(composition))
+            {
+                return;
+            }
+        }
+        catch (InvalidCompositionException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Skipping composition {Composition} on {Element} due to property alias conflict.",
+                composition.Alias,
+                element.Alias);
+            created.Add(element.Alias + ":" + composition.Alias + ":conflict");
             return;
         }
 
@@ -240,6 +280,19 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 element.Alias,
                 update.Result);
         }
+    }
+
+    /// <summary>True when the alias exists on this element type itself (not only via a composition).</summary>
+    private static bool IsLocallyDefinedProperty(IContentType element, string alias)
+    {
+        if (!element.PropertyTypeExists(alias))
+        {
+            return false;
+        }
+
+        // CompositionPropertyTypes = inherited only; local declarations are the remainder.
+        return element.CompositionPropertyTypes.All(p =>
+            !string.Equals(p.Alias, alias, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
