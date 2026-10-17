@@ -186,6 +186,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             // SK-08.12: a colour scheme brings its own text, link and border colours.
             AddScheme(classes, scheme);
             classes.Add("umbfy-has-bg");
+            ApplyOverlay(background, classes, style);
             return null;
         }
 
@@ -198,6 +199,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 : "linear-gradient(" + Math.Clamp(gradient.Angle ?? 135, 0, 360).ToString(System.Globalization.CultureInfo.InvariantCulture) + "deg, " + stops + ")");
             AddScheme(classes, SchemeId(background.SchemeId) ?? from);
             classes.Add("umbfy-has-bg");
+            ApplyOverlay(background, classes, style);
             return null;
         }
 
@@ -205,6 +207,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         {
             AppendStyle(style, "background-color", semantic);
             classes.Add("umbfy-has-bg");
+            ApplyOverlay(background, classes, style);
             return background.ColorTokenId!.Trim();
         }
         else if (background is not null && kind == BackgroundStyleValue.KindCustom &&
@@ -244,22 +247,6 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 {
                     AddScheme(classes, imageScheme);
                 }
-
-                if (TokenVar(background.OverlayTokenId) is { } overlay)
-                {
-                    AppendStyle(style, "--umbfy-overlay-color", overlay);
-                }
-                else if (imageScheme is not null)
-                {
-                    AppendStyle(style, "--umbfy-overlay-color", "var(" + ColorSchemes.Var(imageScheme, "bg") + ")");
-                }
-
-                if (background.OverlayOpacity is double opacity && opacity > 0)
-                {
-                    double clamped = Math.Clamp(opacity, 0, 0.95);
-                    AppendStyle(style, "--umbfy-overlay-opacity", clamped.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-                    classes.Add("umbfy-has-overlay");
-                }
             }
         }
         else if (background is not null && kind == BackgroundStyleValue.KindTransparent)
@@ -271,10 +258,47 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             // Legacy schema v1-v3 free-text token field.
             AppendStyle(style, "background-color", legacy);
             classes.Add("umbfy-has-bg");
+            ApplyOverlay(background, classes, style);
             return PublishedValues.Text(settings, "backgroundToken");
         }
 
+        // Overlay strength/colour from Style → Background (image, Hero content photo/video, etc.).
+        ApplyOverlay(background, classes, style);
         return null;
+    }
+
+    /// <summary>
+    /// Applies Style → Background overlay vars for any background kind. Used for Style media images and for
+    /// Heroes whose photo/video comes from Content media with overlay controlled in Style.
+    /// </summary>
+    private static void ApplyOverlay(BackgroundStyleValue? background, List<string> classes, StringBuilder style)
+    {
+        if (background is null)
+        {
+            return;
+        }
+
+        string? overlayScheme = SchemeId(background.SchemeId);
+        if (TokenVar(background.OverlayTokenId) is { } overlay)
+        {
+            AppendStyle(style, "--umbfy-overlay-color", overlay);
+        }
+        else if (overlayScheme is not null &&
+                 string.Equals(background.Kind, BackgroundStyleValue.KindMedia, StringComparison.OrdinalIgnoreCase))
+        {
+            AppendStyle(style, "--umbfy-overlay-color", "var(" + ColorSchemes.Var(overlayScheme, "bg") + ")");
+        }
+        else if (overlayScheme is not null && background.OverlayOpacity is > 0)
+        {
+            AppendStyle(style, "--umbfy-overlay-color", "var(" + ColorSchemes.Var(overlayScheme, "bg") + ")");
+        }
+
+        if (background.OverlayOpacity is double opacity && opacity > 0)
+        {
+            double clamped = Math.Clamp(opacity, 0, 0.95);
+            AppendStyle(style, "--umbfy-overlay-opacity", clamped.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            classes.Add("umbfy-has-overlay");
+        }
     }
 
     /// <summary>A scheme id safe to emit (built-in or a custom id defined by the theme), else null.</summary>

@@ -455,6 +455,14 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append(" umbfy-hero--has-video");
         }
 
+        // Content media (image/video) behind text: Style → Background overlay controls the dim layer.
+        // Default on when Style has not set one yet so copy stays readable.
+        if ((imageOverlay || videoOverlay) &&
+            !model.CssClasses.Contains("umbfy-has-overlay", StringComparison.Ordinal))
+        {
+            sb.Append(" umbfy-has-overlay");
+        }
+
         sb.Append('"');
         if (!string.IsNullOrWhiteSpace(model.AnchorId))
         {
@@ -658,8 +666,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
     private static void AppendHeroSoundToggle(StringBuilder sb) =>
         sb.Append("<button type=\"button\" class=\"umbfy-hero__sound\" data-umbfy-hero-sound")
-            .Append(" aria-pressed=\"false\" aria-label=\"Unmute video\">")
-            .Append("<span class=\"umbfy-hero__sound-label\" data-umbfy-hero-sound-label>Unmute</span>")
+            .Append(" aria-pressed=\"false\" aria-label=\"Unmute video\" title=\"Unmute video\">")
+            .Append("<span class=\"umbfy-visually-hidden\" data-umbfy-hero-sound-label>Unmute</span>")
             .Append("</button>");
 
     /// <summary>

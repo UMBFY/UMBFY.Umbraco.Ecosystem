@@ -2,10 +2,12 @@
 
 ## 0.52.0
 
-**Hero background video autoplay + unmute.**
+**Hero background video autoplay + unmute + Style overlay.**
 
 - **Background** and **Video Background** heroes play file / YouTube / Vimeo media as a full-bleed muted autoplay loop (no longer freeze on a poster image when YouTube/Vimeo is set).
-- Unmute control (`data-umbfy-hero-sound`) lets visitors turn sound on after a click; `umbfy-hero-video.js` wires HTML5, YouTube, and Vimeo players.
+- CSS fix: background heroes no longer force every child to `position: relative` (that collapsed the video layer and stretched Unmute full-width).
+- Unmute is an icon-only control (`data-umbfy-hero-sound`); `umbfy-hero-video.js` wires HTML5, YouTube, and Vimeo.
+- **Style → Background** overlay strength applies to Style images and to Hero Content photo/video (default ~45% when unset).
 
 ## 0.51.0
 
