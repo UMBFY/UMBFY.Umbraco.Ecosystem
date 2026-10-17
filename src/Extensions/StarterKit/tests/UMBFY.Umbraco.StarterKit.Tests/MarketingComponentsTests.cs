@@ -48,7 +48,7 @@ public sealed class MarketingComponentsTests
         Assert.Equal("umbfySchedule", ComponentSchemaAliases.ScheduleContent);
         Assert.Equal("umbfyCaseStudy", ComponentSchemaAliases.CaseStudyContent);
         Assert.Equal("umbfySk07DemoPage", ComponentSchemaAliases.DemoSk07DocumentType);
-        Assert.Equal("starter-kit-component-schema-v13", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v14", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", StarterKitSchemaVersions.ComponentSchemaInstaller);
     }
 

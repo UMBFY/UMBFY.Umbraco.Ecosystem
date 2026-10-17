@@ -85,6 +85,8 @@ public static class SiteBuilderAliases
     public const string Logo = "logo";
     public const string LogoAlt = "logoAlt";
     public const string LogoInverse = "logoInverse";
+    /// <summary>Optional browser tab icon (Site Settings › Company). Falls back to a generated SVG.</summary>
+    public const string Favicon = "favicon";
     public const string Theme = "theme";
     public const string HeaderVariant = "headerVariant";
     public const string StickyHeader = "stickyHeader";
@@ -352,7 +354,7 @@ public static class SiteBuilderAliases
     /// </summary>
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
-        SiteName, Logo, LogoAlt, LogoInverse, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, CommonNotice, NotFoundPage, ContactEmail,
+        SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, CommonNotice, NotFoundPage, ContactEmail,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         WebsiteHeader, HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayoutPreview, Header.HeaderBuilderAliases.HeaderLayout,

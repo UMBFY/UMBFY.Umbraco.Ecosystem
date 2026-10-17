@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.49.0
+## 0.50.0
 
-**Shared heading / button markup (composition).** Schema unchanged (`starter-kit-component-schema-v13`).
+**Shared heading / button markup (composition).** Schema unchanged (`starter-kit-component-schema-v14`).
 
 - **`HeadingMarkup`**: one HTML path for `umbfyBlockHeading` (title, eyebrow position/align, weight,
   decorative line) used by Hero, Text Section and every marketing section intro.
@@ -12,6 +12,21 @@
   override once to customise every block heading / CTA.
 - **CSS**: heading weight and line chrome apply to `.umbfy-section-heading` and
   `.umbfy-text-section__heading`, not only Hero.
+
+## 0.49.0
+
+**Theme logo style + favicon; card markup.** Schema `starter-kit-component-schema-v14`.
+
+- **Theme Designer › Layout › Logo**: size presets (Small / Medium / Large / Extra large), optional custom
+  height (20–120px in Advanced), and “Show site name beside the logo”. Emits `--umbfy-logo-height`.
+- **Logo CSS fix**: `.umbfy-site img { height: auto }` no longer overrides brand logos (specificity +
+  `max-height` / `object-fit`), so oversized SVGs/PNGs stay at the theme height.
+- **Site name fallback**: when Company › Logo is empty, the header/footer show Site Name; with a logo,
+  the theme can show the name beside it.
+- **Favicon**: Site Settings › Company › Favicon (ICO/PNG/SVG). When empty, the generated initials icon
+  is still used.
+- **Card / Feature Grid markup**: layout grids use `<div>` / `<article>` instead of `<ul>` / `<li>`
+  (same approach as pricing plans). Navigation and real lists keep `ul`/`li`.
 
 ## 0.48.0
 

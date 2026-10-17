@@ -28,6 +28,7 @@ import {
   FONT_PAIRINGS,
   hasOverrides,
   isLocked,
+  LOGO_SIZES,
   MOTION_INTENSITIES,
   motionIntensity,
   motionPreview,
@@ -35,6 +36,7 @@ import {
   previewUrl,
   resetSection,
   sectionSummary,
+  setLogo,
   setMotion,
   setOptional,
   setSpacing,
@@ -94,7 +96,7 @@ const HINTS: Record<Section, string> = {
   type: "Sizes, weights and spacing of text",
   spacing: "Whitespace around and inside sections",
   shape: "Corners, buttons and shadows",
-  layout: "Page and section widths",
+  layout: "Page width, logo size and headings",
   motion: "Transitions and hover effects",
   advanced: "Own font, tokens, copy & import",
   locks: "What editors may change",
@@ -1067,7 +1069,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #layoutSection(): TemplateResult {
     const l = this._recipe.layout;
+    const logo = this._recipe.logo ?? {};
+    const logoSize = logo.height ? null : (logo.size ?? "medium");
     const width = (pct: number) => html`<span class="td-width"><span style="width:${pct}%"></span></span>`;
+    const logoPreview = (rem: string) => html`<span class="td-logo-size" style="height:${rem}" aria-hidden="true"></span>`;
     return html`
       ${this.#group("Width", html`
       ${this.#choice("Content width", l.width, (["narrow", "standard", "wide", "fluid"] as const).map((v) => [
@@ -1077,6 +1082,27 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         (["standard", "wide", "extra-wide", "full"] as const).map((v) => [
           v, title(v), width(v === "standard" ? 65 : v === "wide" ? 80 : v === "extra-wide" ? 90 : 100),
         ]), (v) => this.#update((r) => setOptional(r, "layout", "sectionWidth", v as ThemeRecipe["layout"]["sectionWidth"])))}`)}
+      ${this.#group("Logo", html`
+      <p class="td-help">The logo image is set under Site Settings › Company. When there is no image, the site name is shown instead.</p>
+      ${this.#choice("Logo size", logoSize ?? "", LOGO_SIZES.map((s) => [
+        s.id, s.name, logoPreview(s.rem),
+      ]), (v) => this.#update((r) => setLogo(r, { size: v as NonNullable<ThemeRecipe["logo"]>["size"], height: null })))}
+      ${this._advanced ? html`
+      <div class="td-field">
+        <label class="td-label" for="td-logo-h">Custom height (px)</label>
+        <input id="td-logo-h" type="number" min="20" max="120" step="1" placeholder="e.g. 40"
+          .value=${logo.height != null ? String(logo.height) : ""}
+          @change=${(e: Event) => {
+            const raw = (e.target as HTMLInputElement).value.trim();
+            const n = raw === "" ? null : Number(raw);
+            this.#update((r) => setLogo(r, Number.isFinite(n) && n != null ? { height: n, size: null } : { height: null }));
+          }} />
+      </div>` : nothing}
+      <label class="td-check">
+        <input type="checkbox" .checked=${!!logo.showName}
+          @change=${(e: Event) => this.#update((r) => setLogo(r, { showName: (e.target as HTMLInputElement).checked }))} />
+        Show site name beside the logo
+      </label>`)}
       ${this.#group("Headings", html`
       ${this.#optional("Section headings", "Alignment of section titles and intros, unless a section sets its own.", l.headingAlign, "Left", [
         ["start", "Left", html`<span class="td-align" style="align-items:flex-start"><span></span><span></span></span>`],
@@ -1403,6 +1429,11 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-logo-colours { display: grid; gap: 6px; }
     .td-chip { display: flex; align-items: center; gap: 6px; }
     .td-chip button { font-size: 12px; padding: 2px 8px; border: 1px solid var(--uui-color-border); border-radius: 999px; background: var(--uui-color-surface); cursor: pointer; }
+    .td-logo-size {
+      display: block; width: 2.75rem; border-radius: 4px;
+      background: linear-gradient(135deg, var(--uui-color-selected), color-mix(in srgb, var(--uui-color-selected) 55%, #111));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, #000 12%, transparent);
+    }
     .td-check { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
     .td-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
     .td-checks li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 6px; border-radius: 8px; border: 1px solid var(--uui-color-border); }

@@ -34,6 +34,9 @@ public static class ThemeRecipeBuilder
     public const string ButtonRadiusToken = "button.radius";
     public const string ButtonTextTransformToken = "button.text-transform";
     public const string HeadingTextTransformToken = "heading.text-transform";
+    public const string LogoHeightToken = "logo.height";
+    /// <summary>Value <c>1</c> when the theme shows the site name beside the logo image.</summary>
+    public const string LogoShowNameToken = "logo.show-name";
 
     private const string NearBlack = "#0B0D12";
 
@@ -65,7 +68,12 @@ public static class ThemeRecipeBuilder
             },
             [ButtonTextTransformToken] = r.Shape.ButtonCase == "uppercase" ? "uppercase" : "none",
             [HeadingTextTransformToken] = r.Type.UppercaseHeadings ? "uppercase" : "none",
+            [LogoHeightToken] = LogoHeight(r.Logo),
         };
+        if (r.Logo?.ShowName == true)
+        {
+            extensions[LogoShowNameToken] = "1";
+        }
 
         // Semantic tokens (SK-08.4.1) are only emitted for choices the editor made, so a schema 1 recipe
         // compiles to exactly the same CSS as before.
@@ -737,6 +745,17 @@ public static class ThemeRecipeBuilder
             _ => value == "0" || CssValueValidation.IsCssLength(value),
         };
     }
+
+    /// <summary>CSS length for the header/footer logo (theme default 2.5rem / medium).</summary>
+    internal static string LogoHeight(RecipeLogo? logo) => logo?.Height is int px
+        ? Rem(px)
+        : logo?.Size switch
+        {
+            "small" => "2rem",
+            "large" => "3.25rem",
+            "xlarge" => "4.5rem",
+            _ => "2.5rem",
+        };
 
     private static string Rem(double px) => Num(px / 16) + "rem";
 
