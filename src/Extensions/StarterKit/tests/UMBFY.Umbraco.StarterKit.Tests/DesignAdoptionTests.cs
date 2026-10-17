@@ -83,8 +83,8 @@ public sealed class DesignAdoptionTests
         string html = renderer.RenderCardGrid(new MarketingRenderModel<CardGridContent>(
             new CardGridContent("Cards", [plain, styled]), "standard", string.Empty, "umbfy-component"));
 
-        Assert.Contains("<li class=\"umbfy-card\"><h3 class=\"umbfy-card__title\">Plain</h3><p>Text</p></li>", html);
-        Assert.Contains("<li class=\"umbfy-card umbfy-scheme umbfy-scheme--brand\" style=\"--umbfy-span:2;\"><span class=\"umbfy-card__icon\" data-icon=\"rocket\" aria-hidden=\"true\"></span>", html);
+        Assert.Contains("<article class=\"umbfy-card\"><h3 class=\"umbfy-card__title\">Plain</h3><p>Text</p></article>", html);
+        Assert.Contains("<article class=\"umbfy-card umbfy-scheme umbfy-scheme--brand\" style=\"--umbfy-span:2;\"><span class=\"umbfy-card__icon\" data-icon=\"rocket\" aria-hidden=\"true\"></span>", html);
         Assert.Contains("<h4 class=\"umbfy-card__title umbfy-type-h2\">Styled</h4><p class=\"umbfy-type-body-small\">Text</p>", html);
     }
 
@@ -99,8 +99,8 @@ public sealed class DesignAdoptionTests
         string html = renderer.RenderFeatureGrid(new MarketingRenderModel<FeatureGridContent>(
             new FeatureGridContent("Features", [plain, styled]), "icon-top", string.Empty, "umbfy-component"));
 
-        Assert.Contains("<li class=\"umbfy-feature-grid__item\"><span class=\"umbfy-feature-grid__icon\" data-icon=\"bolt\"", html);
-        Assert.Contains("<h3 class=\"umbfy-feature-grid__title\">Plain</h3><p>Text</p></li>", html);
+        Assert.Contains("<div class=\"umbfy-feature-grid__item\"><span class=\"umbfy-feature-grid__icon\" data-icon=\"bolt\"", html);
+        Assert.Contains("<h3 class=\"umbfy-feature-grid__title\">Plain</h3><p>Text</p></div>", html);
         Assert.Contains("umbfy-feature-grid__item umbfy-scheme umbfy-scheme--brand umbfy-cd--border-dashed\" style=\"--umbfy-span:2;\"", html);
         Assert.Contains("<h4 class=\"umbfy-feature-grid__title umbfy-type-h2\">Styled</h4><p class=\"umbfy-type-body-small\">Text</p>", html);
     }

@@ -164,7 +164,7 @@ public sealed class ThemeNotificationHandler :
         "type" => JsonSerializer.Serialize(recipe.Type, ThemeRecipe.Json),
         "shape" => JsonSerializer.Serialize(recipe.Shape, ThemeRecipe.Json),
         // Spacing refines layout: a "layout" lock (possibly set before spacing existed) covers both.
-        "layout" => JsonSerializer.Serialize(new { recipe.Layout, recipe.Spacing }, ThemeRecipe.Json),
+        "layout" => JsonSerializer.Serialize(new { recipe.Layout, recipe.Logo, recipe.Spacing }, ThemeRecipe.Json),
         "motion" => JsonSerializer.Serialize(recipe.Motion, ThemeRecipe.Json),
         "advanced" => JsonSerializer.Serialize(recipe.Overrides, ThemeRecipe.Json),
         _ => string.Empty,

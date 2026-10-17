@@ -452,15 +452,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [
                     // SK-08.4.7: tabs ordered as editors think about a website (Company first). Existing
                     // installs are regrouped the same way by ReconcileSiteConfigurationTabsAsync.
-                    Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "company", "Company", 0, "Your company or website name. Shown in the header when there is no logo, and in browser tabs."),
-                    Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "company", "Company", 1, "SVG or PNG. Shown in the header and footer."),
+                    Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "company", "Company", 0, "Your company or website name. Shown in the header when there is no logo image, and in browser tabs."),
+                    Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "company", "Company", 1, "SVG or PNG. Shown in the header and footer. When empty, the site name is shown instead. Logo size is set in the Theme Designer › Layout."),
                     Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "company", "Company", 2, "Read aloud by screen readers. Defaults to the site name."),
-                    Prop(SiteBuilderAliases.LogoInverse, "Logo for Dark Backgrounds", dts.LogoMedia, "company", "Company", 2, "Optional light version of the logo. Dark and brand-coloured footers show it instead of turning the logo white."),
-                    Prop(SiteBuilderAliases.PublicEmail, "Email", dts.TextBox, "company", "Company", 3, "Public email address, shown on the website and in search results (structured data)."),
-                    Prop(SiteBuilderAliases.Phone, "Phone", dts.TextBox, "company", "Company", 4, "Public phone number, e.g. +44 20 7946 0000."),
-                    Prop(SiteBuilderAliases.Address, "Address", dts.TextArea, "company", "Company", 5, "Street, postcode and city — one per line."),
-                    Prop(SiteBuilderAliases.OpeningHours, "Opening Hours", dts.TextArea, "company", "Company", 6, "One line per day or range, e.g. \"Mon–Fri 9:00–17:30\"."),
-                    Prop(SiteBuilderAliases.SocialLinks, "Social Profiles", socialLinks, "company", "Company", 7, SocialLinksDescription),
+                    Prop(SiteBuilderAliases.LogoInverse, "Logo for Dark Backgrounds", dts.LogoMedia, "company", "Company", 3, "Optional light version of the logo. Dark and brand-coloured footers show it instead of turning the logo white."),
+                    Prop(SiteBuilderAliases.Favicon, "Favicon", dts.LogoMedia, "company", "Company", 4, "Browser tab icon (ICO, PNG or SVG). Leave empty to use a generated icon from the site name and brand colour."),
+                    Prop(SiteBuilderAliases.PublicEmail, "Email", dts.TextBox, "company", "Company", 5, "Public email address, shown on the website and in search results (structured data)."),
+                    Prop(SiteBuilderAliases.Phone, "Phone", dts.TextBox, "company", "Company", 6, "Public phone number, e.g. +44 20 7946 0000."),
+                    Prop(SiteBuilderAliases.Address, "Address", dts.TextArea, "company", "Company", 7, "Street, postcode and city — one per line."),
+                    Prop(SiteBuilderAliases.OpeningHours, "Opening Hours", dts.TextArea, "company", "Company", 8, "One line per day or range, e.g. \"Mon–Fri 9:00–17:30\"."),
+                    Prop(SiteBuilderAliases.SocialLinks, "Social Profiles", socialLinks, "company", "Company", 9, SocialLinksDescription),
                     Prop(SiteBuilderAliases.ShowBreadcrumbs, "Show Breadcrumbs", toggleOn, "site", "Website", 0, "Show the \"Home › Section › Page\" trail on sub pages."),
                     Prop(SiteBuilderAliases.BreadcrumbPlacement, "Breadcrumb Placement", await _siteDataTypes.EnsureDropdownAsync(
                         SiteBuilderAliases.BreadcrumbPlacementDataTypeKey, "UMBFY - Breadcrumb Placement", SchemaFolderCatalog.DtLayoutResponsiveKey,

@@ -711,16 +711,19 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         ArgumentNullException.ThrowIfNull(brand);
         bool alternate = preferAlternate && !string.IsNullOrWhiteSpace(brand.AlternateLogoUrl);
         string? logo = alternate ? brand.AlternateLogoUrl : brand.LogoUrl;
+        bool hasLogo = !string.IsNullOrWhiteSpace(logo);
         StringBuilder sb = new();
         sb.Append("<a class=\"umbfy-brand umbfy-brand--").Append(E(brand.LogoSize)).Append("\" href=\"")
             .Append(E(brand.HomeUrl ?? "/")).Append("\">");
-        if (!string.IsNullOrWhiteSpace(logo))
+        if (hasLogo)
         {
             sb.Append("<img class=\"umbfy-brand__logo").Append(alternate ? " umbfy-brand__logo--alt" : string.Empty).Append("\" src=\"").Append(E(logo))
                 .Append("\" alt=\"").Append(E(brand.AltText ?? brand.TextFallback))
-                .Append("\" width=\"160\" height=\"40\" loading=\"eager\" />");
+                .Append("\" width=\"160\" height=\"40\" loading=\"eager\" decoding=\"async\" />");
         }
-        else if (!string.IsNullOrWhiteSpace(brand.TextFallback))
+
+        // Site name when there is no logo, or beside the logo when the theme asks for it.
+        if ((!hasLogo || brand.ShowNameWithLogo) && !string.IsNullOrWhiteSpace(brand.TextFallback))
         {
             sb.Append("<span class=\"umbfy-brand__text\">").Append(E(brand.TextFallback)).Append("</span>");
         }

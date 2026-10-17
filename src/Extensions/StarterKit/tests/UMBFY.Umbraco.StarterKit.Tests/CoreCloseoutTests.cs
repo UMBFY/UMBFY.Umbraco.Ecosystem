@@ -23,6 +23,7 @@ public sealed class CoreCloseoutTests
     public void LogoForDarkBackgrounds_IsACompanySetting_AndEveryKitShipsOne()
     {
         Assert.Contains(SiteBuilderAliases.LogoInverse, SiteBuilderAliases.SiteConfigurationProperties);
+        Assert.Contains(SiteBuilderAliases.Favicon, SiteBuilderAliases.SiteConfigurationProperties);
         Assert.True(File.Exists(Path.Combine(Package, "StarterSites/Media/logo-inverse.svg")));
 
         string[] kits = Directory.GetFiles(Path.Combine(Package, "StarterSites/Kits"), "*.json")
