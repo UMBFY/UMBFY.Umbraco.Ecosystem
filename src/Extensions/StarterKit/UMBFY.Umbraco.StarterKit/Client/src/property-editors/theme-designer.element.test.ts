@@ -48,8 +48,9 @@ describe("Theme Designer settings navigation", () => {
     search.value = "padding";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await editor.updateComplete;
-    expect(editor.shadowRoot!.querySelectorAll(".td-nav-item")).toHaveLength(1);
-    expect(editor.shadowRoot!.querySelector(".td-nav-item")?.textContent).toContain("Section spacing");
+    const paddingMatches = [...editor.shadowRoot!.querySelectorAll(".td-nav-item")];
+    expect(paddingMatches.length).toBeGreaterThanOrEqual(1);
+    expect(paddingMatches.some((item) => item.textContent?.includes("Section spacing"))).toBe(true);
     search.value = "zzzzzz";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await editor.updateComplete;
@@ -64,6 +65,8 @@ describe("Theme Designer settings navigation", () => {
       "03. Typography",
       "04. Content Styles",
       "05. Button Styles",
+      "06. Header Styles",
+      "07. Footer Styles",
       "08. Section Styles",
       "09. Layout & Responsive",
     ]);
@@ -113,8 +116,9 @@ describe("Theme Designer settings navigation", () => {
       .find((button) => button.textContent?.includes("+ Add a button style"));
     add!.click();
     await editor.updateComplete;
-    expect(editor.value.buttons?.styles).toHaveLength(1);
-    expect(editor.value.buttons?.styles?.[0]).toMatchObject({ name: "Button 1", base: "solid", scheme: "brand" });
+    const custom = editor.value.buttons?.styles?.find((s) => /^umbfy-btn-\d+$/.test(s.id));
+    expect(custom).toMatchObject({ name: "Button 1", base: "solid", scheme: "brand" });
+    expect(editor.value.buttons?.nextId).toBeGreaterThan(1);
     expect(changed).toHaveBeenCalledOnce();
   });
 
