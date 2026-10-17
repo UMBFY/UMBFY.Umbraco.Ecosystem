@@ -20,6 +20,9 @@ public interface IComponentLibraryDocument
 {
     Task<string> RenderHtmlAsync(string? themeId = null, CancellationToken cancellationToken = default);
 
+    /// <summary>SK-NEXT-01: one component (optional variant) as a self-contained HTML document for playground iframes.</summary>
+    Task<string?> RenderComponentHtmlAsync(string componentId, string? variantId = null, string? themeId = null, CancellationToken cancellationToken = default);
+
     IReadOnlyList<(string ComponentId, string VariantId)> ExpectedVariants();
 }
 
@@ -60,6 +63,57 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
 
     public IReadOnlyList<(string ComponentId, string VariantId)> ExpectedVariants() =>
         Catalog().SelectMany(c => c.SupportedVariants.Select(v => (c.Id, v.Id))).ToArray();
+
+    public async Task<string?> RenderComponentHtmlAsync(
+        string componentId,
+        string? variantId = null,
+        string? themeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(componentId))
+        {
+            return null;
+        }
+
+        IComponentDescriptor? component = Catalog()
+            .FirstOrDefault(c => string.Equals(c.Id, componentId.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (component is null)
+        {
+            return null;
+        }
+
+        string theme = string.IsNullOrWhiteSpace(themeId) ? StarterKitConstants.DefaultThemeId : themeId.Trim();
+        ThemeStylesheetReference? sheet = await _assets
+            .ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId, cancellationToken)
+            .ConfigureAwait(false);
+        EffectiveTheme effective = _inheritance.ResolveEffective(theme);
+        CssCompilationResult compiled = _css.Compile(effective);
+        UmbfyButtonGroup cta = SampleButtons();
+
+        ComponentVariant resolved = _variants.Resolve(component, variantId);
+        string markup = await RenderVariantAsync(component, resolved, theme, cta, cancellationToken).ConfigureAwait(false);
+
+        StringBuilder html = new();
+        html.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/>")
+            .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>")
+            .Append("<title>").Append(WebUtility.HtmlEncode(component.Name)).Append(" preview</title>");
+        if (!string.IsNullOrWhiteSpace(sheet?.PublicUrl))
+        {
+            html.Append("<link rel=\"stylesheet\" href=\"").Append(WebUtility.HtmlEncode(sheet.PublicUrl)).Append("\"/>");
+        }
+
+        html.Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-site.css\"/>")
+            .Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-icons.css\"/>")
+            .Append("<style>\n").Append(compiled.Css).Append('\n')
+            .Append("body{margin:0;padding:1rem;font-family:var(--umbfy-font-body,system-ui,sans-serif);background:#f8fafc;color:#0f172a}\n")
+            .Append("</style></head><body class=\"umbfy-site\">");
+        html.Append(markup);
+        html.Append(_marketing.RenderTabsScriptTag());
+        html.Append(_marketing.RenderCountdownScriptTag());
+        html.Append(_foundation.RenderMobileNavScriptTag());
+        html.Append("</body></html>");
+        return html.ToString();
+    }
 
     public async Task<string> RenderHtmlAsync(string? themeId = null, CancellationToken cancellationToken = default)
     {

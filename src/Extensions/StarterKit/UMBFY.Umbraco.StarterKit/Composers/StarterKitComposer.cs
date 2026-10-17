@@ -79,6 +79,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IInteractionTrackingExtensionPoint, NullInteractionTrackingExtensionPoint>();
         builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         builder.Services.AddSingleton<IComponentCatalog, ComponentCatalog>();
+        builder.Services.AddSingleton<IComponentPlayground, ComponentPlayground>();
         builder.Services.AddSingleton<IComponentVariantResolver, ComponentVariantResolver>();
         builder.Services.AddSingleton<IUmbfyLinkResolver, UmbfyLinkResolver>();
         builder.Services.AddSingleton<IButtonGroupResolver, ButtonGroupResolver>();
