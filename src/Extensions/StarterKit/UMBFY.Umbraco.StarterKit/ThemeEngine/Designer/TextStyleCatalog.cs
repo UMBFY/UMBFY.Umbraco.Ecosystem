@@ -4,10 +4,10 @@ using System.Text;
 namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 /// <summary>
-/// A heading or paragraph style defined in a theme (SK-08.14). Editors pick it on typography settings instead of
-/// setting weight, size and colour every time. Optional scheme or gradient gives the text a background.
+/// A Content Style defined in a theme. Editors pick it on typography / Content Style settings.
+/// Optional scheme or gradient gives the text a background.
 /// </summary>
-public sealed class RecipeTextStyle
+public sealed record RecipeTextStyle
 {
     public string Id { get; init; } = string.Empty;
 
@@ -34,14 +34,8 @@ public sealed class RecipeTextStyle
     /// <summary>Linear gradient angle in degrees (default 135).</summary>
     public int? GradientAngle { get; init; }
 
-    public RecipeTextStyle? Normalize()
+    public RecipeTextStyle? NormalizeFields()
     {
-        string id = (Id ?? string.Empty).Trim().ToLowerInvariant();
-        if (!ColorSchemes.IsValidId(id) || TextStyleCatalog.BuiltInIds.Contains(id))
-        {
-            return null;
-        }
-
         string role = (RoleId ?? string.Empty).Trim().ToLowerInvariant();
         if (!role.StartsWith("type.", StringComparison.Ordinal) ||
             TextStyleCatalog.RoleSuffix(role) is null)
@@ -63,10 +57,13 @@ public sealed class RecipeTextStyle
             to = null;
         }
 
-        return new RecipeTextStyle
+        string id = (Id ?? string.Empty).Trim().ToLowerInvariant();
+        return this with
         {
             Id = id,
-            Name = name.Length == 0 ? id : name[..Math.Min(name.Length, 40)],
+            Name = name.Length == 0
+                ? (id == StyleRegistry.ContentDefaultId ? "Default Content" : id)
+                : name[..Math.Min(name.Length, 40)],
             RoleId = role,
             Group = group,
             Weight = ThemeRecipe.Optional(Weight, "regular", "medium", "semibold", "bold"),
@@ -78,40 +75,112 @@ public sealed class RecipeTextStyle
     }
 }
 
-/// <summary>The text-styles section of a recipe: up to <see cref="TextStyleCatalog.MaxCustom"/> custom styles.</summary>
+/// <summary>Content Style registry: default + sequential customs (<c>umbfy-cN</c>) with monotonic <see cref="NextId"/>.</summary>
 public sealed class RecipeTextStyles
 {
     public List<RecipeTextStyle>? Styles { get; init; }
 
+    /// <summary>Next sequential number to allocate for <c>umbfy-cN</c> (never decreases / reuses).</summary>
+    public int NextId { get; init; } = 1;
+
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsEmpty => Styles is not { Count: > 0 };
 
-    public RecipeTextStyles Normalize() => new()
+    public RecipeTextStyles Normalize()
     {
-        Styles = Styles?.Select(s => s?.Normalize()).OfType<RecipeTextStyle>()
-            .DistinctBy(s => s.Id, StringComparer.Ordinal)
-            .Take(TextStyleCatalog.MaxCustom)
-            .ToList() is { Count: > 0 } list
-            ? list
-            : null,
-    };
+        HashSet<string> taken = new(StringComparer.Ordinal);
+        List<RecipeTextStyle> list = [];
+        int next = Math.Max(1, NextId);
+
+        foreach (RecipeTextStyle? raw in Styles ?? [])
+        {
+            if (raw?.NormalizeFields() is not { } fields)
+            {
+                continue;
+            }
+
+            string candidate = fields.Id;
+            bool isDefault = candidate == StyleRegistry.ContentDefaultId;
+            bool isSequential = StyleRegistry.ParseSequentialNumber(candidate, StyleRegistry.ContentPrefix) is not null;
+            bool isLegacySlug = ColorSchemes.IsValidId(candidate)
+                && !isDefault
+                && !TextStyleCatalog.BuiltInIds.Contains(candidate);
+
+            // Keep legacy slug IDs (content compat); new styles from the designer use umbfy-cN.
+            if (!isDefault && !isSequential && !isLegacySlug)
+            {
+                continue;
+            }
+
+            if (taken.Contains(candidate) || list.Any(s => s.Id == candidate))
+            {
+                continue;
+            }
+
+            taken.Add(candidate);
+            if (StyleRegistry.ParseSequentialNumber(candidate, StyleRegistry.ContentPrefix) is { } n)
+            {
+                next = Math.Max(next, n + 1);
+            }
+
+            list.Add(fields with
+            {
+                Name = string.IsNullOrWhiteSpace(fields.Name) || fields.Name == candidate
+                    ? (candidate == StyleRegistry.ContentDefaultId ? "Default Content" : fields.Name)
+                    : fields.Name,
+            });
+        }
+
+        if (list.All(s => s.Id != StyleRegistry.ContentDefaultId))
+        {
+            list.Insert(0, TextStyleCatalog.CreateDefault());
+            taken.Add(StyleRegistry.ContentDefaultId);
+        }
+
+        if (list.Count > StyleRegistry.SoftMaxStyles)
+        {
+            RecipeTextStyle def = list.First(s => s.Id == StyleRegistry.ContentDefaultId);
+            list = [def, .. list.Where(s => s.Id != StyleRegistry.ContentDefaultId).Take(StyleRegistry.SoftMaxStyles - 1)];
+        }
+
+        foreach (RecipeTextStyle s in list)
+        {
+            if (StyleRegistry.ParseSequentialNumber(s.Id, StyleRegistry.ContentPrefix) is { } n)
+            {
+                next = Math.Max(next, n + 1);
+            }
+        }
+
+        return new RecipeTextStyles { Styles = list, NextId = next };
+    }
 }
 
 /// <summary>
-/// Text styles a theme offers: built-in type roles (every theme) plus the theme's own named styles.
-/// A custom style renders as <c>umbfy-type-preset--{id}</c> and stores as role id <c>text-style.{id}</c>.
+/// Content Styles a theme offers: built-in type roles (every theme) plus the theme's Content Style registry.
+/// A custom style renders as <c>umbfy-type-preset--{id}</c> and <c>umbfy-content--{id}</c>,
+/// and stores as role id <c>text-style.{id}</c>.
 /// </summary>
 public static class TextStyleCatalog
 {
-    public const int MaxCustom = 8;
+    public const int MaxCustom = StyleRegistry.SoftMaxStyles;
 
     public const string RolePrefix = "text-style.";
+
+    public const string DefaultId = StyleRegistry.ContentDefaultId;
 
     /// <summary>Ids reserved so a custom style never shadows a built-in type-role preset id.</summary>
     public static IReadOnlySet<string> BuiltInIds { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         "display-xl", "display-l", "display-m", "heading-xl", "heading-l", "heading-m", "heading-s",
         "body-l", "body-m", "body-s", "caption", "eyebrow",
+    };
+
+    public static RecipeTextStyle CreateDefault() => new()
+    {
+        Id = DefaultId,
+        Name = "Default Content",
+        RoleId = "type.body",
+        Group = "Body",
     };
 
     public static bool IsCustomRole(string? roleId) =>
@@ -136,53 +205,57 @@ public static class TextStyleCatalog
             : null;
     }
 
-    /// <summary>CSS for a theme's custom text styles (empty when it has none).</summary>
+    /// <summary>CSS for a theme's Content Styles.</summary>
     public static string Css(RecipeTextStyles? text)
     {
         StringBuilder css = new();
         foreach (RecipeTextStyle s in text?.Styles ?? [])
         {
-            string sel = ".umbfy-type-preset--" + s.Id;
-            string? role = RoleSuffix(s.RoleId);
-            css.Append(sel).Append('{');
-            if (role is not null)
-            {
-                // Compose the look from the base type role tokens.
-                css.Append("font-size:var(--umbfy-type-").Append(role).Append("-size,1rem);")
-                    .Append("font-weight:var(--umbfy-type-").Append(role).Append("-weight,400);")
-                    .Append("line-height:var(--umbfy-type-").Append(role).Append("-line-height,1.4);")
-                    .Append("letter-spacing:var(--umbfy-type-").Append(role).Append("-letter-spacing,normal);");
-            }
-
-            css.Append(s.Weight switch
-            {
-                "regular" => "font-weight:400;",
-                "medium" => "font-weight:500;",
-                "semibold" => "font-weight:600;",
-                "bold" => "font-weight:700;",
-                _ => string.Empty,
-            });
-
-            if (s.GradientFrom is not null && s.GradientTo is not null)
-            {
-                int angle = s.GradientAngle ?? 135;
-                css.Append("background:linear-gradient(")
-                    .Append(angle.ToString(CultureInfo.InvariantCulture)).Append("deg,")
-                    .Append("var(").Append(ColorSchemes.Var(s.GradientFrom, "bg")).Append("),")
-                    .Append("var(").Append(ColorSchemes.Var(s.GradientTo, "bg")).Append("));")
-                    .Append("color:var(").Append(ColorSchemes.Var(s.GradientFrom, "fg")).Append(");")
-                    .Append("padding:.35em .6em;border-radius:var(--umbfy-radius-medium,.5rem);");
-            }
-            else if (s.Scheme is not null)
-            {
-                css.Append("background:var(").Append(ColorSchemes.Var(s.Scheme, "bg")).Append(");")
-                    .Append("color:var(").Append(ColorSchemes.Var(s.Scheme, "fg")).Append(");")
-                    .Append("padding:.35em .6em;border-radius:var(--umbfy-radius-medium,.5rem);");
-            }
-
-            css.Append("}\n");
+            AppendStyleBlock(css, ".umbfy-type-preset--" + s.Id, s);
+            AppendStyleBlock(css, ".umbfy-content--" + s.Id, s);
         }
 
         return css.ToString();
+    }
+
+    private static void AppendStyleBlock(StringBuilder css, string sel, RecipeTextStyle s)
+    {
+        string? role = RoleSuffix(s.RoleId);
+        css.Append(sel).Append('{');
+        if (role is not null)
+        {
+            css.Append("font-size:var(--umbfy-type-").Append(role).Append("-size,1rem);")
+                .Append("font-weight:var(--umbfy-type-").Append(role).Append("-weight,400);")
+                .Append("line-height:var(--umbfy-type-").Append(role).Append("-line-height,1.4);")
+                .Append("letter-spacing:var(--umbfy-type-").Append(role).Append("-letter-spacing,normal);");
+        }
+
+        css.Append(s.Weight switch
+        {
+            "regular" => "font-weight:400;",
+            "medium" => "font-weight:500;",
+            "semibold" => "font-weight:600;",
+            "bold" => "font-weight:700;",
+            _ => string.Empty,
+        });
+
+        if (s.GradientFrom is not null && s.GradientTo is not null)
+        {
+            int angle = s.GradientAngle ?? 135;
+            css.Append("background:linear-gradient(")
+                .Append(angle.ToString(CultureInfo.InvariantCulture)).Append("deg,")
+                .Append("var(").Append(ColorSchemes.Var(s.GradientFrom, "bg")).Append("),")
+                .Append("var(").Append(ColorSchemes.Var(s.GradientTo, "bg")).Append("));")
+                .Append("color:var(").Append(ColorSchemes.Var(s.GradientFrom, "fg")).Append(");")
+                .Append("padding:.35em .6em;border-radius:var(--umbfy-radius-medium,.5rem);");
+        }
+        else if (s.Scheme is not null)
+        {
+            css.Append("background:var(").Append(ColorSchemes.Var(s.Scheme, "bg")).Append(");")
+                .Append("color:var(").Append(ColorSchemes.Var(s.Scheme, "fg")).Append(");")
+                .Append("padding:.35em .6em;border-radius:var(--umbfy-radius-medium,.5rem);");
+        }
+
+        css.Append("}\n");
     }
 }
