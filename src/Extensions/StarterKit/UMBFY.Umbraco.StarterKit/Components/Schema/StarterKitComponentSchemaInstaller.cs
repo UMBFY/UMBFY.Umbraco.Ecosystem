@@ -734,11 +734,13 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 SchemaFolderCatalog.DocComponentSettingsKey,
                 [
                     // background / spacing / responsive: umbfyBlockChrome composition (v13).
+                    // Text Colour is ensured by SiteBuilder as the active Design field (not legacy Advanced).
+                    // Overlay strength comes from Style → Background; unused legacy `overlay` is retired.
                     FullWidthProp("variant", "Variant", dts.HeroVariant, "appearance", "Appearance", 0),
+                    Prop("heroHeight", "Height", dts.HeroHeight, "layout", "Layout", 1,
+                        "Small, Medium, Large, or Fit to viewport. With Card / Elevated / Inverted this sizes the floating panel; otherwise the full section band."),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
-                    Prop("textToken", "Text Color (legacy)", dts.ColorToken, "advanced", "Advanced", 92, isLegacy: true),
                     FullWidthProp("alignment", "Layout / Alignment", dts.Layout, "appearance", "Appearance", 2),
-                    Prop("overlay", "Overlay (legacy)", dts.TextBox, "advanced", "Advanced", 91, isLegacy: true),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
     }

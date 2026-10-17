@@ -75,6 +75,8 @@ public sealed class SchemaArchitectureTests
     {
         Assert.Contains("h1", StarterKitDataTypeCatalog.HeadingLevelItems);
         Assert.Contains("default", StarterKitDataTypeCatalog.HeroVariantItems);
+        Assert.Equal(["small", "medium", "large", "viewport"], StarterKitDataTypeCatalog.HeroHeightItems);
+        Assert.Contains(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.HeroHeightName);
         Assert.Contains("md", StarterKitDataTypeCatalog.ButtonSizeItems);
         Assert.DoesNotContain(StarterKitDataTypeCatalog.ComponentVariantItems, v => v.Contains(' '));
     }
@@ -96,7 +98,7 @@ public sealed class SchemaArchitectureTests
     [Fact]
     public void SchemaInstallerVersion_IsV7()
     {
-        Assert.Equal("starter-kit-component-schema-v15", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v16", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", Core.StarterKitSchemaVersions.ComponentSchemaInstaller);
     }
 

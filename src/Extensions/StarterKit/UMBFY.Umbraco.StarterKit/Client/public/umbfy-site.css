@@ -1635,18 +1635,32 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-cd--preset-inverted > .umbfy-container { color: var(--umbfy-color-text-inverse, #f8fafc); }
 .umbfy-cd--preset-inverted > .umbfy-container :is(h1, h2, h3, h4, p, li, .umbfy-lead, .umbfy-hero__description, .umbfy-hero__eyebrow, .umbfy-eyebrow) { color: inherit; }
 
+/* Hero height presets (Layout › Height). Applied to the band, or to the floating panel when panel-surface. */
+.umbfy-component--hero {
+  --umbfy-hero-min-height: auto;
+}
+.umbfy-component--hero.umbfy-hero--height-small { --umbfy-hero-min-height: 18rem; }
+.umbfy-component--hero.umbfy-hero--height-medium { --umbfy-hero-min-height: 28rem; }
+.umbfy-component--hero.umbfy-hero--height-large { --umbfy-hero-min-height: min(70vh, 40rem); }
+.umbfy-component--hero.umbfy-hero--height-viewport { --umbfy-hero-min-height: 100svh; }
+.umbfy-component--hero:is(.umbfy-hero--height-small, .umbfy-hero--height-medium, .umbfy-hero--height-large, .umbfy-hero--height-viewport):not(.umbfy-hero--panel-surface) {
+  min-height: var(--umbfy-hero-min-height);
+  display: grid;
+  align-items: center;
+}
+
 /* Hero: Card / Elevated / Inverted — media + colour on the floating panel; page bg around it. */
 .umbfy-component--hero.umbfy-hero--panel-surface {
   background: transparent !important;
   background-image: none !important;
   color: inherit;
-  min-height: 0;
+  min-height: 0 !important;
   display: block;
   isolation: auto;
 }
 .umbfy-component--hero.umbfy-hero--panel-surface.umbfy-component--variant-background,
 .umbfy-component--hero.umbfy-hero--panel-surface.umbfy-hero--has-video {
-  min-height: 0;
+  min-height: 0 !important;
   display: block;
   background-color: transparent !important;
 }
@@ -1655,36 +1669,55 @@ html.umbfy-nav-open { overflow: hidden; }
   isolation: isolate;
   overflow: hidden;
   z-index: 1;
+  display: grid;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--umbfy-hero-min-height, auto);
   background-color: var(--umbfy-cd-bg, transparent);
   background-size: cover;
   background-position: center;
 }
-.umbfy-component--hero.umbfy-hero--panel-surface.umbfy-has-bg-image > .umbfy-hero__inner,
-.umbfy-component--hero.umbfy-hero--panel-surface.umbfy-hero--has-video > .umbfy-hero__inner {
+/* Media must show: opaque Card/Elevated fill would hide video/image behind a solid colour. */
+.umbfy-component--hero.umbfy-hero--panel-surface:is(.umbfy-has-bg-image, .umbfy-hero--has-video) > .umbfy-hero__inner {
+  background-color: #0f172a; /* fallback under loading media */
   color: var(--umbfy-color-text-inverse, #f8fafc);
 }
+.umbfy-component--hero.umbfy-hero--panel-surface:is(.umbfy-has-bg-image, .umbfy-hero--has-video):not([class*="umbfy-hero--height-"]) > .umbfy-hero__inner {
+  min-height: 28rem;
+}
 .umbfy-component--hero.umbfy-hero--panel-surface.umbfy-has-overlay > .umbfy-hero__inner::before {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .5);
   border-radius: inherit;
 }
 .umbfy-component--hero.umbfy-hero--panel-surface.umbfy-has-overlay::before { content: none; }
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video {
-  position: absolute !important; inset: 0; z-index: 0; border-radius: inherit;
+  position: absolute !important; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden;
+}
+.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video video,
+.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video img {
+  width: 100%; height: 100%; object-fit: cover;
 }
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video iframe {
-  width: 100%; height: 100%; min-width: 0; min-height: 0; transform: none;
-  top: 0; left: 0; border-radius: inherit;
+  position: absolute; top: 50%; left: 50%;
+  width: 100%; height: 56.25%; min-width: 177.78%; min-height: 100%;
+  transform: translate(-50%, -50%);
+  border: 0; border-radius: inherit;
 }
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > :not(.umbfy-hero__video):not(.umbfy-hero__sound) {
   position: relative; z-index: 2;
 }
+/* Keep unmute off the CTAs — top-right of the floating panel. */
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__sound {
   z-index: 3;
+  inset-inline-end: 0.75rem;
+  top: 0.75rem;
+  bottom: auto;
 }
 .umbfy-component--hero.umbfy-hero--panel-surface .umbfy-hero__description,
 .umbfy-component--hero.umbfy-hero--panel-surface .umbfy-hero__support,
-.umbfy-component--hero.umbfy-hero--panel-surface .umbfy-hero__eyebrow { color: inherit; }
+.umbfy-component--hero.umbfy-hero--panel-surface .umbfy-hero__eyebrow,
+.umbfy-component--hero.umbfy-hero--panel-surface .umbfy-hero__heading { color: inherit; }
 @media (max-width: 39.99rem) {
   .umbfy-component--hero.umbfy-hero--panel-surface.umbfy-has-bg-mobile > .umbfy-hero__inner {
     background-image: var(--umbfy-bg-image-sm) !important;

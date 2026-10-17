@@ -49,6 +49,7 @@ public sealed class StarterKitDataTypeSet
     public required IDataType MediaSource { get; init; }
     public required IDataType ComponentVariant { get; init; }
     public required IDataType HeroVariant { get; init; }
+    public required IDataType HeroHeight { get; init; }
     public required IDataType ButtonSize { get; init; }
     public required IDataType ButtonShape { get; init; }
     public required IDataType IconPosition { get; init; }
@@ -162,6 +163,18 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.HeroVariantName,
                 SchemaFolderCatalog.DtContentKey,
                 StarterKitDataTypeCatalog.HeroVariantItems,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType heroHeight = await EnsureDropdownAsync(
+                StarterKitDataTypeCatalog.HeroHeightKey,
+                StarterKitDataTypeCatalog.HeroHeightName,
+                SchemaFolderCatalog.DtContentKey,
+                StarterKitDataTypeCatalog.HeroHeightItems,
+                PropertyEditorCatalog.DropdownChipPicker,
+                reconcile: true,
                 created,
                 skipped,
                 cancellationToken)
@@ -438,6 +451,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             MediaSource = mediaSource,
             ComponentVariant = componentVariant,
             HeroVariant = heroVariant,
+            HeroHeight = heroHeight,
             ButtonSize = buttonSize,
             ButtonShape = buttonShape,
             IconPosition = iconPosition,

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.58.0
+
+**Hero floating panel video + height presets.** Schema `starter-kit-component-schema-v16`.
+
+- **Card / Elevated / Inverted + video/image:** the floating panel no longer paints an opaque Card fill over media; video shows inside the panel with a dark fallback under loading media.
+- **Unmute** sits top-right of the panel (no longer over the primary CTA).
+- **Layout › Height:** Small / Medium / Large / Fit to viewport (`UMBFY - Hero Height`) — sizes the floating panel when panel-surface, otherwise the full section band.
+- **Cleanup:** retires unused Hero Settings `overlay` (overlay strength lives on Style → Background); drops unused Advanced `textToken` / `overlay` props from `EnsureHero` (Text Colour remains on Design via SiteBuilder).
+
 ## 0.57.0
 
 **Hero Design tab: text styles + panel media.**

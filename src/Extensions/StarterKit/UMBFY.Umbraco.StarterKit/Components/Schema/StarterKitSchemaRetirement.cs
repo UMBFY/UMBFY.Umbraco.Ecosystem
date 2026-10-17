@@ -353,5 +353,8 @@ public static class RetiredSchema
         // Only shown for links inside a dropdown or mega menu (Menu Sub Item keeps both); never in the top bar.
         new(SiteBuilderAliases.MenuItemElementKey, SiteBuilderAliases.MenuItemDescription),
         new(SiteBuilderAliases.MenuItemElementKey, SiteBuilderAliases.MenuItemIcon),
+
+        // Never read: overlay strength lives on Style → Background (and Hero background/video variants).
+        new(ComponentSchemaAliases.HeroSettingsKey, "overlay"),
     ];
 }
