@@ -56,7 +56,7 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
         int headingLevel = heading.Level > 0 ? heading.Level : 2;
 
         TextSectionRenderModel model = new(
-            new TextSectionContent(heading.Text, body, intro, buttons),
+            new TextSectionContent(heading.Text, body, intro, buttons, Title: heading),
             new TextSectionSettings(variant.Id, defaults),
             variant,
             context.Render.Theme,
@@ -68,7 +68,8 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
             AnchorId: look.AnchorId,
             HeadingLevel: headingLevel,
             HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
-            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
+            Heading: heading);
 
         return new UmbfyBlockView(component, "TextSection", variant.Id, model, () => _markup.Render(model));
     }
@@ -498,6 +499,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             return null;
         }
 
+        HeadingValue heading = HeadingValue.Read(context.Content, "heading", legacyEyebrowAlias: "eyebrow");
         MarketingRenderModel<TContent> model = new(
             mapped,
             look.VariantId,
@@ -511,9 +513,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             HeadingStyle: BlockMappingServices.TextStyle(
                 context.Settings,
                 SiteBuilderAliases.HeadingStyle,
-                HeadingValue.Read(context.Content, "heading").Element,
+                heading.Element,
                 UmbfyTextStyle.HeadingElements),
-            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+            LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
+            Heading: heading);
 
         string folder = component?.ViewFolder ?? kind;
         return new UmbfyBlockView(component, folder, look.VariantId, model, () => fallback(model));

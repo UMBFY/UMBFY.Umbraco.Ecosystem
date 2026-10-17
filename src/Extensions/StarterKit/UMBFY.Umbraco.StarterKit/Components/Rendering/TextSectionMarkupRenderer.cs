@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Rendering;
@@ -15,6 +17,17 @@ public interface ITextSectionMarkupRenderer
 
 public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
 {
+    private readonly IFoundationMarkupRenderer? _foundation;
+
+    public TextSectionMarkupRenderer()
+    {
+    }
+
+    public TextSectionMarkupRenderer(IFoundationMarkupRenderer foundation)
+    {
+        _foundation = foundation;
+    }
+
     public string Render(TextSectionRenderModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -64,21 +77,21 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
         sb.Append(model.InlineStyle is null
             ? "<div class=\"umbfy-text-section__inner\">"
             : "<div class=\"umbfy-text-section__inner umbfy-container\">");
-        if (!string.IsNullOrWhiteSpace(model.Content.Heading))
-        {
-            UmbfyTextStyle heading = model.HeadingStyle ?? new UmbfyTextStyle("h" + Math.Clamp(model.HeadingLevel, 1, 6));
-            sb.Append(heading.Open("umbfy-text-section__heading"))
-                .Append(WebUtility.HtmlEncode(model.Content.Heading))
-                .Append(heading.Close());
-        }
 
-        if (model.Content.HasIntroduction)
-        {
-            UmbfyTextStyle intro = model.LeadStyle ?? new UmbfyTextStyle("p");
-            sb.Append(intro.Open("umbfy-text-section__intro"))
-                .Append(WebUtility.HtmlEncode(model.Content.Introduction))
-                .Append(intro.Close());
-        }
+        HeadingValue title = model.Heading ?? model.Content.ResolvedTitle;
+        string? lead = model.Content.HasIntroduction
+            ? WebUtility.HtmlEncode(model.Content.Introduction)
+            : null;
+        sb.Append(HeadingMarkup.RenderIntro(
+            title,
+            new HeadingMarkup.Options(
+                HeadingClass: "umbfy-text-section__heading",
+                HeaderClass: null,
+                HeadingStyle: model.HeadingStyle,
+                LeadStyle: model.LeadStyle,
+                LeadClass: "umbfy-text-section__intro",
+                LeadHtml: lead,
+                LeadIsEncoded: true)));
 
         sb.Append("<div class=\"umbfy-text-section__body\">")
             .Append(model.Content.BodyHtml)
@@ -86,41 +99,56 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
 
         if (model.Content.HasButtons)
         {
-            sb.Append("<div class=\"umbfy-text-section__actions\" role=\"group\" aria-label=\"Actions\">");
-            foreach (var button in model.Content.Buttons!.Buttons.Where(b => b.CanRender))
+            if (_foundation is not null)
             {
-                var link = button.Link;
-                sb.Append("<a class=\"umbfy-btn ")
-                    .Append(WebUtility.HtmlEncode(button.CssModifier))
-                    .Append(" umbfy-btn--")
-                    .Append(WebUtility.HtmlEncode(button.Size))
-                    .Append("\" href=\"")
-                    .Append(WebUtility.HtmlEncode(link.Href))
-                    .Append('"');
-                if (!string.IsNullOrEmpty(link.Target))
-                {
-                    sb.Append(" target=\"").Append(WebUtility.HtmlEncode(link.Target)).Append('"');
-                }
-
-                if (!string.IsNullOrEmpty(link.Rel))
-                {
-                    sb.Append(" rel=\"").Append(WebUtility.HtmlEncode(link.Rel)).Append('"');
-                }
-
-                if (!string.IsNullOrEmpty(link.AriaLabel))
-                {
-                    sb.Append(" aria-label=\"").Append(WebUtility.HtmlEncode(link.AriaLabel)).Append('"');
-                }
-
-                sb.Append('>')
-                    .Append(WebUtility.HtmlEncode(link.Label))
-                    .Append("</a>");
+                sb.Append(_foundation.RenderButtonGroup(new UmbfyButtonGroupRenderModel(
+                    model.Content.Buttons!,
+                    ButtonGroupAppearance.SectionDefaults,
+                    "umbfy-text-section__actions umbfy-btn-group")));
             }
-
-            sb.Append("</div>");
+            else
+            {
+                AppendButtonsFallback(sb, model.Content.Buttons!);
+            }
         }
 
         sb.Append("</div></section>");
         return sb.ToString();
+    }
+
+    private static void AppendButtonsFallback(StringBuilder sb, UmbfyButtonGroup group)
+    {
+        sb.Append("<div class=\"umbfy-text-section__actions\" role=\"group\" aria-label=\"Actions\">");
+        foreach (UmbfyButton button in group.Buttons.Where(b => b.CanRender))
+        {
+            UmbfyLink link = button.Link;
+            sb.Append("<a class=\"umbfy-btn ")
+                .Append(WebUtility.HtmlEncode(button.CssModifier))
+                .Append(" umbfy-btn--")
+                .Append(WebUtility.HtmlEncode(button.Size))
+                .Append("\" href=\"")
+                .Append(WebUtility.HtmlEncode(link.Href))
+                .Append('"');
+            if (!string.IsNullOrEmpty(link.Target))
+            {
+                sb.Append(" target=\"").Append(WebUtility.HtmlEncode(link.Target)).Append('"');
+            }
+
+            if (!string.IsNullOrEmpty(link.Rel))
+            {
+                sb.Append(" rel=\"").Append(WebUtility.HtmlEncode(link.Rel)).Append('"');
+            }
+
+            if (!string.IsNullOrEmpty(link.AriaLabel))
+            {
+                sb.Append(" aria-label=\"").Append(WebUtility.HtmlEncode(link.AriaLabel)).Append('"');
+            }
+
+            sb.Append('>')
+                .Append(WebUtility.HtmlEncode(link.Label))
+                .Append("</a>");
+        }
+
+        sb.Append("</div>");
     }
 }

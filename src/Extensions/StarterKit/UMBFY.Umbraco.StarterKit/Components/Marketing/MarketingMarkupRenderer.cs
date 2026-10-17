@@ -922,7 +922,6 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         string? eyebrow,
         string? description)
     {
-        int level = Math.Clamp(headingLevel, 1, 6);
         StringBuilder sb = new();
         string rtl = model.Rtl ? " rtl" : string.Empty;
         sb.Append("<section class=\"").Append(E(model.CssClasses)).Append(rtl).Append('"');
@@ -945,40 +944,17 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         sb.Append('>');
         sb.Append("<div class=\"umbfy-container\">");
-        bool hasIntro = !string.IsNullOrWhiteSpace(eyebrow) || !string.IsNullOrWhiteSpace(heading) || !string.IsNullOrWhiteSpace(description);
-        if (hasIntro)
-        {
-            sb.Append("<header class=\"umbfy-section-header\">");
-        }
 
-        if (!string.IsNullOrWhiteSpace(eyebrow))
-        {
-            sb.Append("<p class=\"umbfy-eyebrow\">").Append(E(eyebrow)).Append("</p>");
-        }
-
-        if (!string.IsNullOrWhiteSpace(heading))
-        {
-            // SK-08.12: Heading Style sets the element (semantics) and the look separately.
-            if (model.HeadingStyle is { } headingStyle)
-            {
-                sb.Append(headingStyle.Open("umbfy-section-heading")).Append(E(heading)).Append(headingStyle.Close());
-            }
-            else
-            {
-                sb.Append("<h").Append(level).Append(" class=\"umbfy-section-heading\">").Append(E(heading)).Append("</h").Append(level).Append('>');
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(description))
-        {
-            UmbfyTextStyle lead = model.LeadStyle ?? new UmbfyTextStyle("p");
-            sb.Append(lead.Open("umbfy-lead")).Append(E(description)).Append(lead.Close());
-        }
-
-        if (hasIntro)
-        {
-            sb.Append("</header>");
-        }
+        // Shared heading chrome (composition): eyebrow position/align, weight, line — one path for every block.
+        HeadingValue chrome = model.Heading ?? HeadingMarkup.FromParts(heading, headingLevel, eyebrow);
+        string? lead = string.IsNullOrWhiteSpace(description) ? null : E(description);
+        sb.Append(HeadingMarkup.RenderIntro(
+            chrome,
+            new HeadingMarkup.Options(
+                HeadingStyle: model.HeadingStyle,
+                LeadStyle: model.LeadStyle,
+                LeadHtml: lead,
+                LeadIsEncoded: true)));
 
         return sb;
     }

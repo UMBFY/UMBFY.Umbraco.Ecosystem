@@ -1097,6 +1097,8 @@ html.umbfy-nav-open { overflow: hidden; }
 /* ---------------------------------------------------------------- hero */
 .umbfy-component--hero { background: var(--umbfy-color-surface-secondary, #f1f5f9); padding-block: var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)); }
 .umbfy-hero__inner { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: center; }
+/* Shared heading chrome (umbfyBlockHeading) — Hero, Text Section, marketing intros */
+.umbfy-heading,
 .umbfy-hero__heading-block { display: grid; gap: var(--umbfy-space-2, .5rem); --umbfy-heading-line-width: var(--umbfy-heading-line-medium, 80px); }
 .umbfy-heading--align-start { text-align: start; justify-items: start; }
 .umbfy-heading--align-center { text-align: center; justify-items: center; }
@@ -1106,18 +1108,18 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-heading__eyebrow--center { text-align: center; }
 .umbfy-heading__eyebrow--end { text-align: end; }
 .umbfy-hero__heading { font-size: var(--umbfy-type-display-l-size, clamp(2.25rem, 5vw + 1rem, 4rem)) !important; margin: 0 !important; }
-.umbfy-heading--weight-s .umbfy-hero__heading { font-weight: 500 !important; font-size: var(--umbfy-type-h3-size, clamp(1.5rem, 2vw + 1rem, 2rem)) !important; }
-.umbfy-heading--weight-m .umbfy-hero__heading { font-weight: 650 !important; }
-.umbfy-heading--weight-l .umbfy-hero__heading { font-weight: 750 !important; }
-.umbfy-heading--weight-d .umbfy-hero__heading { font-weight: 800 !important; font-size: var(--umbfy-type-display-xl-size, clamp(2.75rem, 6vw + 1rem, 4.5rem)) !important; }
+.umbfy-heading--weight-s :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading) { font-weight: 500 !important; font-size: var(--umbfy-type-h3-size, clamp(1.5rem, 2vw + 1rem, 2rem)) !important; }
+.umbfy-heading--weight-m :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading) { font-weight: 650 !important; }
+.umbfy-heading--weight-l :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading) { font-weight: 750 !important; }
+.umbfy-heading--weight-d :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading) { font-weight: 800 !important; font-size: var(--umbfy-type-display-xl-size, clamp(2.75rem, 6vw + 1rem, 4.5rem)) !important; }
 .umbfy-heading--line-width-s { --umbfy-heading-line-width: var(--umbfy-heading-line-short, 40px); }
 .umbfy-heading--line-width-m { --umbfy-heading-line-width: var(--umbfy-heading-line-medium, 80px); }
 .umbfy-heading--line-width-l { --umbfy-heading-line-width: var(--umbfy-heading-line-long, 120px); }
 /* Short decorative rules — never stretch full container width */
-.umbfy-heading--line-top .umbfy-hero__heading::before,
-.umbfy-heading--line-bottom .umbfy-hero__heading::after,
-.umbfy-heading--line-eyebrow-top .umbfy-hero__eyebrow::before,
-.umbfy-heading--line-eyebrow-bottom .umbfy-hero__eyebrow::after {
+.umbfy-heading--line-top :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading)::before,
+.umbfy-heading--line-bottom :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading)::after,
+.umbfy-heading--line-eyebrow-top :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::before,
+.umbfy-heading--line-eyebrow-bottom :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::after {
   content: "";
   display: block;
   width: var(--umbfy-heading-line-width);
@@ -1126,20 +1128,20 @@ html.umbfy-nav-open { overflow: hidden; }
   border-radius: 1px;
   background: var(--umbfy-color-primary, #2563eb);
 }
-.umbfy-heading--line-top .umbfy-hero__heading::before,
-.umbfy-heading--line-eyebrow-top .umbfy-hero__eyebrow::before { margin-bottom: .35rem; }
-.umbfy-heading--line-bottom .umbfy-hero__heading::after,
-.umbfy-heading--line-eyebrow-bottom .umbfy-hero__eyebrow::after { margin-top: .35rem; }
-.umbfy-heading--align-center .umbfy-hero__heading::before,
-.umbfy-heading--align-center .umbfy-hero__heading::after,
-.umbfy-heading--align-center .umbfy-hero__eyebrow::before,
-.umbfy-heading--align-center .umbfy-hero__eyebrow::after { margin-inline: auto; }
-.umbfy-heading--align-end .umbfy-hero__heading::before,
-.umbfy-heading--align-end .umbfy-hero__heading::after,
-.umbfy-heading--align-end .umbfy-hero__eyebrow::before,
-.umbfy-heading--align-end .umbfy-hero__eyebrow::after { margin-inline-start: auto; }
-.umbfy-heading--line-eyebrow-top .umbfy-hero__eyebrow::before,
-.umbfy-heading--line-eyebrow-bottom .umbfy-hero__eyebrow::after { background: currentColor; height: 2px; }
+.umbfy-heading--line-top :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading)::before,
+.umbfy-heading--line-eyebrow-top :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::before { margin-bottom: .35rem; }
+.umbfy-heading--line-bottom :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading)::after,
+.umbfy-heading--line-eyebrow-bottom :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::after { margin-top: .35rem; }
+.umbfy-heading--align-center :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading)::before,
+.umbfy-heading--align-center :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading)::after,
+.umbfy-heading--align-center :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::before,
+.umbfy-heading--align-center :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::after { margin-inline: auto; }
+.umbfy-heading--align-end :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading)::before,
+.umbfy-heading--align-end :is(.umbfy-hero__heading, .umbfy-section-heading, .umbfy-text-section__heading)::after,
+.umbfy-heading--align-end :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::before,
+.umbfy-heading--align-end :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::after { margin-inline-start: auto; }
+.umbfy-heading--line-eyebrow-top :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::before,
+.umbfy-heading--line-eyebrow-bottom :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::after { background: currentColor; height: 2px; }
 .umbfy-hero__embed { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); overflow: hidden; box-shadow: var(--umbfy-shadow-large, 0 20px 40px rgba(15,23,42,.15)); }
 .umbfy-hero__embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .umbfy-hero__description { font-size: var(--umbfy-type-body-large-size, 1.25rem); color: var(--umbfy-color-text-secondary, #334155); max-width: 42rem; margin: 0 !important; }

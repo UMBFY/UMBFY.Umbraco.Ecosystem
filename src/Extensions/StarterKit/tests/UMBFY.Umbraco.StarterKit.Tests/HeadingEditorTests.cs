@@ -6,6 +6,7 @@ using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Xunit;
+using Rendering = UMBFY.Umbraco.StarterKit.Components.Rendering;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
 
@@ -149,6 +150,47 @@ public sealed class HeadingEditorTests
         Assert.Equal("${heading.text || 'Untitled'}", HeadingValue.LabelExpression);
         Assert.DoesNotContain("?.", HeadingValue.LabelExpression, StringComparison.Ordinal);
         Assert.DoesNotContain("typeof", HeadingValue.LabelExpression, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HeadingMarkup_RenderIntro_ShowsEyebrowChrome_ForSharedComposition()
+    {
+        HeadingValue heading = new(
+            "Features",
+            "h2",
+            Eyebrow: "Product",
+            EyebrowPosition: "top",
+            EyebrowAlign: "center",
+            Weight: "l",
+            Line: "bottom",
+            LineWidth: "s");
+
+        string html = Rendering.HeadingMarkup.RenderIntro(
+            heading,
+            new Rendering.HeadingMarkup.Options(LeadHtml: "Ship faster", LeadIsEncoded: false));
+
+        Assert.Contains("umbfy-section-header", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-eyebrow", html, StringComparison.Ordinal);
+        Assert.Contains("Product", html, StringComparison.Ordinal);
+        Assert.Contains("Features", html, StringComparison.Ordinal);
+        Assert.Contains("Ship faster", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-heading--weight-l", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-heading--line-bottom", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-heading--line-width-s", html, StringComparison.Ordinal);
+        Assert.Contains("umbfy-heading--align-center", html, StringComparison.Ordinal);
+        // Eyebrow before title when position is top.
+        Assert.True(
+            html.IndexOf("Product", StringComparison.Ordinal) < html.IndexOf("Features", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void HeadingMarkup_RenderChrome_HidesEyebrowWhenPositionNone()
+    {
+        HeadingValue heading = new("Title", "h1", Eyebrow: "Hidden", EyebrowPosition: "none");
+        string html = Rendering.HeadingMarkup.RenderChrome(heading);
+        Assert.Contains("Title", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Hidden", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-eyebrow", html, StringComparison.Ordinal);
     }
 
     [Fact]
