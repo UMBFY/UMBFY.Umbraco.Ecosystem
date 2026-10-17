@@ -73,6 +73,17 @@ One canonical `HeroContent` / `HeroSettings` pair; variants are settings, not du
 - Image alt handling; LCP-friendly priority for above-the-fold media (`PrioritizeImage`)
 - Avoid indiscriminate lazy-loading of the main hero image
 
+## Design tab (settings)
+
+| Field | Notes |
+| --- | --- |
+| Text Colour | Token on the hero surface (section band, or floating panel when Design & Motion uses a panel look) |
+| Heading Style | HTML element + Look (type role), alignment, colour shortcuts — applied to the heading |
+| Intro Text Style | Same pattern for the description (including Rich Text / TipTap wrappers) |
+| Design & Motion | Panel look (Card / Elevated / Inverted), spacing, animation, effects |
+
+**Panel + media (0.57+):** with Card / Elevated / Inverted and Width not Full, background colour / image / video and text colour apply on `.umbfy-hero__inner` (`umbfy-hero--panel-surface`). Outside the card is the page background. Full width keeps the full-section band.
+
 ## Theme / CSS
 
 Assets: `theme-css`, `component:hero`, `component:button-group`. Classes such as `umbfy-btn--primary` / `umbfy-btn--outline`. Heading chrome and `.umbfy-hero__embed` live in `umbfy-site.css`.
