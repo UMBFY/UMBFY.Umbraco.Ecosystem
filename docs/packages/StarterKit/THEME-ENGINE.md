@@ -2,6 +2,9 @@
 
 Production Theme Engine for reusable, content-independent theme configuration.
 
+**Theme Engine Refinement (THEME-R01+):** audit and target architecture live under
+[theme-engine/](./theme-engine/README.md) — start with [theme-engine-audit.md](./theme-engine/theme-engine-audit.md).
+
 ## Domain model
 
 | Concept | Meaning |
