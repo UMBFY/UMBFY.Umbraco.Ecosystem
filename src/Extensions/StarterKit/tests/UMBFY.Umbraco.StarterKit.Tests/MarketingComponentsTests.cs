@@ -157,9 +157,13 @@ public sealed class MarketingComponentsTests
                 AllowMultipleOpen: false),
             "single-column",
             StarterKitConstants.DefaultThemeId,
-            "umbfy-component umbfy-component--faq"));
+            "umbfy-component umbfy-component--faq",
+            Heading: new HeadingValue("FAQ", "h2", Eyebrow: "Support")));
         Assert.Contains("<details", faqHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>", faqHtml, StringComparison.OrdinalIgnoreCase);
+        // FAQ content has no Eyebrow string field — shared Heading composition still renders it.
+        Assert.Contains("umbfy-eyebrow", faqHtml, StringComparison.Ordinal);
+        Assert.Contains("Support", faqHtml, StringComparison.Ordinal);
 
         string tabsHtml = renderer.RenderTabs(new MarketingRenderModel<TabsContent>(
             new TabsContent("Tabs", [new TabItem("One", "<p>A</p>"), new TabItem("Two", "<p>B</p>")]),

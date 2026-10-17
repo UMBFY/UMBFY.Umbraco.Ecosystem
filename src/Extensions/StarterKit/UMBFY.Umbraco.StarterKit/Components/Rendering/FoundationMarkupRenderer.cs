@@ -439,7 +439,6 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     public string RenderHero(HeroRenderModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        int level = Math.Clamp(model.Content.HeadingLevel, 1, 6);
         bool videoOverlay = model.Variant.Id == "video" && model.Content.HasVideo;
         bool imageOverlay = model.Settings.UseOverlay && !videoOverlay && !string.IsNullOrWhiteSpace(model.Content.MediaUrl);
         bool appMock = model.Variant.Id == "app-mock";
@@ -496,92 +495,25 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         sb.Append("<div class=\"umbfy-hero__inner umbfy-container umbfy-align-")
             .Append(E(model.Settings.TextAlignment)).Append("\">");
 
-        bool showEyebrow = !string.IsNullOrWhiteSpace(model.Content.Eyebrow)
-            && !string.Equals(model.Content.EyebrowPosition, "none", StringComparison.Ordinal);
-        string headingLine = model.Content.HeadingLine;
-        if (!showEyebrow && headingLine is "eyebrow-top" or "eyebrow-bottom")
-        {
-            headingLine = "none";
-        }
-
-        string headingChrome = string.Join(
-            ' ',
-            new[]
-            {
-                "umbfy-hero__heading-block",
-                model.Content.EyebrowAlign switch
-                {
-                    "center" => "umbfy-heading--align-center",
-                    "end" => "umbfy-heading--align-end",
-                    _ => "umbfy-heading--align-start",
-                },
-                model.Content.HeadingWeight switch
-                {
-                    "s" => "umbfy-heading--weight-s",
-                    "l" => "umbfy-heading--weight-l",
-                    "d" => "umbfy-heading--weight-d",
-                    _ => "umbfy-heading--weight-m",
-                },
-                headingLine switch
-                {
-                    "top" => "umbfy-heading--line-top",
-                    "bottom" => "umbfy-heading--line-bottom",
-                    "eyebrow-top" => "umbfy-heading--line-eyebrow-top",
-                    "eyebrow-bottom" => "umbfy-heading--line-eyebrow-bottom",
-                    _ => string.Empty,
-                },
-                headingLine is "none" or ""
-                    ? string.Empty
-                    : model.Content.HeadingLineWidth switch
-                    {
-                        "s" => "umbfy-heading--line-width-s",
-                        "l" => "umbfy-heading--line-width-l",
-                        _ => "umbfy-heading--line-width-m",
-                    },
-            }.Where(static s => s.Length > 0));
-
-        void AppendEyebrow()
-        {
-            if (!showEyebrow)
-            {
-                return;
-            }
-
-            string align = model.Content.EyebrowAlign switch
-            {
-                "center" => "umbfy-heading__eyebrow--center",
-                "end" => "umbfy-heading__eyebrow--end",
-                _ => "umbfy-heading__eyebrow--start",
-            };
-            sb.Append("<p class=\"umbfy-hero__eyebrow ").Append(align).Append("\">")
-                .Append(E(model.Content.Eyebrow)).Append("</p>");
-        }
-
-        sb.Append("<div class=\"").Append(headingChrome).Append("\">");
-        if (model.Content.EyebrowPosition != "bottom")
-        {
-            AppendEyebrow();
-        }
-
-        if (!string.IsNullOrWhiteSpace(model.Content.Heading))
-        {
-            if (model.HeadingStyle is { } headingStyle)
-            {
-                sb.Append(headingStyle.Open("umbfy-hero__heading")).Append(E(model.Content.Heading)).Append(headingStyle.Close());
-            }
-            else
-            {
-                sb.Append("<h").Append(level).Append(" class=\"umbfy-hero__heading\">")
-                    .Append(E(model.Content.Heading)).Append("</h").Append(level).Append('>');
-            }
-        }
-
-        if (model.Content.EyebrowPosition == "bottom")
-        {
-            AppendEyebrow();
-        }
-
-        sb.Append("</div>");
+        // Shared heading chrome (same composition path as section headers / Text Section).
+        string element = model.Content.HeadingLevel is >= 1 and <= 6 ? "h" + model.Content.HeadingLevel : "h2";
+        HeadingValue heroHeading = new(
+            model.Content.Heading,
+            element,
+            model.Content.Eyebrow,
+            model.Content.EyebrowPosition,
+            model.Content.EyebrowAlign,
+            model.Content.HeadingWeight,
+            model.Content.HeadingLine,
+            model.Content.HeadingLineWidth);
+        sb.Append(HeadingMarkup.RenderChrome(
+            heroHeading,
+            new HeadingMarkup.Options(
+                BlockClass: "umbfy-heading umbfy-hero__heading-block",
+                HeadingClass: "umbfy-hero__heading",
+                EyebrowClass: "umbfy-hero__eyebrow umbfy-eyebrow",
+                HeaderClass: null,
+                HeadingStyle: model.HeadingStyle)));
         if (!string.IsNullOrWhiteSpace(model.Content.Description))
         {
             // Description is already sanitised HTML (or HTML-encoded plain text from legacy content).

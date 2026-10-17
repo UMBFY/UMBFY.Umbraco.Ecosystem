@@ -92,7 +92,8 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ComponentRenderingDiagnostics>();
         builder.Services.AddSingleton<IComponentRenderer, ComponentRenderer>();
         builder.Services.AddSingleton<IFoundationComponentRenderer, FoundationComponentRenderer>();
-        builder.Services.AddSingleton<ITextSectionMarkupRenderer, TextSectionMarkupRenderer>();
+        builder.Services.AddSingleton<ITextSectionMarkupRenderer>(sp =>
+            new TextSectionMarkupRenderer(sp.GetRequiredService<IFoundationMarkupRenderer>()));
         builder.Services.AddSingleton<IFoundationMarkupRenderer, FoundationMarkupRenderer>();
         builder.Services.AddSingleton<IMarketingItemNormalizer, MarketingItemNormalizer>();
         builder.Services.AddSingleton<IMarketingMarkupRenderer, MarketingMarkupRenderer>();

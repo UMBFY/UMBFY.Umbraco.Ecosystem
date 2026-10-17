@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.50.0
+
+**Shared heading / button markup (composition).** Schema unchanged (`starter-kit-component-schema-v14`).
+
+- **`HeadingMarkup`**: one HTML path for `umbfyBlockHeading` (title, eyebrow position/align, weight,
+  decorative line) used by Hero, Text Section and every marketing section intro.
+- **Eyebrow on front**: FAQ, testimonials, statistics and other blocks that only had the Heading
+  composition (no legacy eyebrow string) now render the composition eyebrow on the site.
+- **Shared Razor partials**: `Views/Partials/Umbfy/Shared/_Heading.cshtml` and `_Buttons.cshtml` —
+  override once to customise every block heading / CTA.
+- **CSS**: heading weight and line chrome apply to `.umbfy-section-heading` and
+  `.umbfy-text-section__heading`, not only Hero.
+
 ## 0.49.0
 
 **Theme logo style + favicon; card markup.** Schema `starter-kit-component-schema-v14`.

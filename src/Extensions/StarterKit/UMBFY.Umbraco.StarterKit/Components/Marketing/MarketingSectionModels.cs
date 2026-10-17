@@ -167,4 +167,6 @@ public sealed record MarketingRenderModel<TContent>(
     string? AnchorId = null,
     string? InstanceId = null,
     UmbfyTextStyle? HeadingStyle = null,
-    UmbfyTextStyle? LeadStyle = null);
+    UmbfyTextStyle? LeadStyle = null,
+    // Full Heading composition (eyebrow, weight, line). Preferred over string fields on content.
+    HeadingValue? Heading = null);
