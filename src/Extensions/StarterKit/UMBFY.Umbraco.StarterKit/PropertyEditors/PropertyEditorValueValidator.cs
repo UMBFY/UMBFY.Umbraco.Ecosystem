@@ -275,8 +275,11 @@ public sealed class PropertyEditorValueValidator
             return Result(errors);
         }
 
-        // Built-in styles, or a style id the theme defines (SK-08.12; unknown ids render as primary).
-        if (value.Variant is not null && !ButtonVariants.Contains(value.Variant) && !ColorSchemes.IsValidId(value.Variant))
+        // Built-ins, registry ids (THEME-R04: umbfy-button-default / umbfy-btn-N), or legacy slug ids.
+        if (value.Variant is not null
+            && !ButtonVariants.Contains(value.Variant)
+            && !StyleRegistry.IsButtonId(value.Variant)
+            && !ColorSchemes.IsValidId(value.Variant))
         {
             errors.Add($"Unsupported button variant '{value.Variant}'.");
         }
