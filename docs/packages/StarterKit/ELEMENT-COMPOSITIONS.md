@@ -21,5 +21,8 @@ Umbraco 17 property appearance only exposes **label on top** for this. Visual PE
 Installer version `starter-kit-component-schema-v13`:
 
 1. Creates the three compositions.
-2. Removes matching **local** properties, then attaches the composition.
-3. Flips `LabelOnTop` on existing appearance / visual aliases.
+2. Removes matching **local** properties and **saves** the element type.
+3. Reloads the element, then attaches the composition (Umbraco rejects `AddContentType` if the alias still exists locally in the same unsaved unit of work).
+4. Flips `LabelOnTop` on existing appearance / visual aliases.
+
+If a conflict remains, that composition is skipped for that element and logged — the rest of schema install continues.

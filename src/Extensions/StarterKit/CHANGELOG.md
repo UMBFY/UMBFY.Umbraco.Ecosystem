@@ -7,6 +7,8 @@
 - **Compositions** (element types): `umbfyBlockHeading` (`heading`), `umbfyBlockActions` (`buttons`),
   `umbfyBlockChrome` (`background`, `spacing`, `responsive`). Marketing blocks opt in; Hero keeps its
   own variant data type. Property **aliases are unchanged** — existing content JSON keeps working.
+- **Upgrade path**: local duplicates are removed and saved before `AddContentType` (avoids
+  `InvalidCompositionException` for duplicate `heading` / `buttons` / chrome aliases).
 - **Full width**: Appearance / responsive / Heading / Buttons / Background (and related visual PEs) use
   Umbraco **label on top** so editors fill the panel width. Upgrades flip existing properties.
 - Block Grid data type sets `maxPropertyWidth` to `100%`.

@@ -547,6 +547,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("displayPriceText", "Display Price Text", dts.TextBox, "content", "Content", 5),
                     Prop("highlighted", "Highlighted", dts.TrueFalse, "content", "Content", 6),
                     Prop("badge", "Badge", dts.TextBox, "content", "Content", 7),
+                    // buttons added earlier once Button Group DT exists (see EnsureInstalledCoreAsync).
                     Prop("featuresJson", "Features (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 91, isLegacy: true),
                 ],
@@ -677,10 +678,9 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "icon-article",
                 SchemaFolderCatalog.DocContentTextKey,
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
+                    // heading + buttons: umbfyBlockHeading / umbfyBlockActions compositions (v13).
                     Prop("introduction", "Introduction", dts.Description, "content", "Content", 1),
                     FullWidthProp("body", "Body", dts.RichText, "content", "Content", 2),
-                    FullWidthProp("buttons", "Buttons", buttonGroup, "content", "Content", 3, "Buttons under the heading and body."),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -711,12 +711,10 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "icon-picture",
                 SchemaFolderCatalog.DocHeroesKey,
                 [
-                    // heading + buttons come from element compositions (v13); kept here for first create before compositions attach.
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
+                    // heading + buttons: umbfyBlockHeading / umbfyBlockActions compositions (v13).
                     FullWidthProp("description", "Description", dts.RichText, "content", "Content", 1, "Short supporting copy. Links and basic formatting are allowed."),
                     Prop("supportingText", "Supporting Text", dts.Description, "content", "Content", 2),
                     FullWidthProp("mediaSource", "Media", dts.MediaSource, "content", "Content", 3, "Image, video file, YouTube or Vimeo. One media item — this Hero is not a slider."),
-                    FullWidthProp("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons under the heading and description."),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("media", "Media image (legacy)", dts.SingleImage, "advanced", "Advanced", 87, isLegacy: true),
                     Prop("mediaAlt", "Media Alt (legacy)", dts.TextBox, "advanced", "Advanced", 88, isLegacy: true),
@@ -735,13 +733,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "icon-settings",
                 SchemaFolderCatalog.DocComponentSettingsKey,
                 [
+                    // background / spacing / responsive: umbfyBlockChrome composition (v13).
                     FullWidthProp("variant", "Variant", dts.HeroVariant, "appearance", "Appearance", 0),
-                    FullWidthProp("background", "Background", dts.Background, "appearance", "Appearance", 1),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("textToken", "Text Color (legacy)", dts.ColorToken, "advanced", "Advanced", 92, isLegacy: true),
                     FullWidthProp("alignment", "Layout / Alignment", dts.Layout, "appearance", "Appearance", 2),
-                    FullWidthProp("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 3),
-                    FullWidthProp("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0),
                     Prop("overlay", "Overlay (legacy)", dts.TextBox, "advanced", "Advanced", 91, isLegacy: true),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -778,10 +774,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.FeatureGridSettings,
                 "UMBFY Feature Grid Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 2),
-                    FullWidthProp("buttons", "Buttons", buttonGroup, "content", "Content", 3, "Buttons under the heading and description."),
                     Prop("items", "Items", featureItems, "items", "Items", 0),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -804,20 +798,16 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.CardGridSettings,
                 "UMBFY Card Grid Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 2),
-                    FullWidthProp("buttons", "Buttons", buttonGroup, "content", "Content", 3, "Buttons under the heading and description."),
                     Prop("items", "Items", cardItems, "items", "Items", 0),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 [
                     FullWidthProp("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
-                    FullWidthProp("background", "Background", dts.Background, "appearance", "Appearance", 1),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     FullWidthProp("gap", "Gap", dts.Spacing, "appearance", "Appearance", 2),
-                    FullWidthProp("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0),
                 ],
                 dts,
                 created,
@@ -835,20 +825,16 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.ContentMediaSettings,
                 "UMBFY Content + Media Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("body", "Body", dts.RichText, "content", "Content", 1),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 2),
                     Prop("mediaAlt", "Media Alt", dts.TextBox, "content", "Content", 3),
-                    FullWidthProp("buttons", "Buttons", buttonGroup, "content", "Content", 4, "Buttons under the heading and body."),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 [
                     FullWidthProp("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
-                    FullWidthProp("background", "Background", dts.Background, "appearance", "Appearance", 1),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("mediaWidth", "Media Width", dts.ContainerWidth, "appearance", "Appearance", 2),
-                    FullWidthProp("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0),
                 ],
                 dts,
                 created,
@@ -866,10 +852,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.CtaBannerSettings,
                 "UMBFY CTA Banner Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 2),
-                    FullWidthProp("buttons", "Buttons", buttonGroup, "content", "Content", 3, "Buttons under the heading and description."),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
@@ -890,7 +874,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.FaqSettings,
                 "UMBFY FAQ Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("introduction", "Introduction", dts.Description, "content", "Content", 1),
                     Prop("allowMultipleOpen", "Allow Multiple Open", dts.TrueFalse, "content", "Content", 2),
                     Prop("items", "Items", faqItems, "items", "Items", 0),
@@ -913,7 +896,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.TestimonialsSettings,
                 "UMBFY Testimonials Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Items", testimonialItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -935,7 +917,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.StatisticsSettings,
                 "UMBFY Statistics Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Items", statisticItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -957,7 +938,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.LogoCloudSettings,
                 "UMBFY Logo Cloud Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Items", logoItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -979,7 +959,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.PricingSettings,
                 "UMBFY Pricing Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("plans", "Plans", pricingPlans, "items", "Items", 0),
                     Prop("plansJson", "Plans (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -1001,7 +980,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.ImageGallerySettings,
                 "UMBFY Image Gallery Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("enableLightbox", GalleryZoomName, dts.TrueFalse, "content", "Content", 2, GalleryZoomDescription),
                     Prop("items", "Items", galleryItems, "items", "Items", 0),
@@ -1025,7 +1003,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.IconListSettings,
                 "UMBFY Icon List Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Items", featureItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -1047,7 +1024,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.RelatedContentSettings,
                 "UMBFY Related Content Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("maxItems", "Max Items", dts.Integer, "content", "Content", 2),
                     Prop("content", "Content", dts.RelatedContent, "items", "Items", 0),
@@ -1070,7 +1046,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.VideoEmbedSettings,
                 "UMBFY Video Embed Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("sourceUrl", "Source URL", dts.TextBox, "content", "Content", 1, "YouTube or Vimeo URL only."),
                     Prop("poster", "Poster", dts.SingleImage, "content", "Content", 2),
                     Prop("caption", "Caption", dts.TextBox, "content", "Content", 3),
@@ -1093,7 +1068,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.TabsSettings,
                 "UMBFY Tabs Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("defaultActiveIndex", "Default Active Index", dts.Integer, "content", "Content", 1),
                     Prop("items", "Items", tabItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
@@ -1115,7 +1089,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.TeamSettings,
                 "UMBFY Team Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 2),
                     Prop("items", "Members", teamMembers, "items", "Items", 0),
@@ -1139,7 +1112,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.ProcessSettings,
                 "UMBFY Process Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Steps", stepItems, "items", "Items", 0),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
@@ -1162,7 +1134,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.CountdownSettings,
                 "UMBFY Countdown Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("targetDate", "Target date", dts.TextBox, "content", "Content", 2, "ISO date/time (e.g. 2026-12-01T09:00:00Z)."),
                     Prop("expiredMessage", "Expired message", dts.TextBox, "content", "Content", 3),
@@ -1189,7 +1160,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.ScheduleSettings,
                 "UMBFY Schedule Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("items", "Sessions", scheduleSessions, "items", "Items", 0),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
@@ -1212,7 +1182,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 ComponentSchemaAliases.CaseStudySettings,
                 "UMBFY Case Studies Settings",
                 [
-                    FullWidthProp("heading", "Heading", dts.Heading, "content", "Content", 0, "Title, HTML tag, optional eyebrow, weight and line."),
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("columns", "Columns", dts.Integer, "content", "Content", 2),
                     Prop("items", "Projects", caseStudyItems, "items", "Items", 0),
@@ -1277,11 +1246,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         bool includeGap = false,
         bool minimal = false)
     {
-        // Appearance / responsive editors use label-on-top so custom PEs render full width.
+        // background / spacing / responsive come from umbfyBlockChrome composition (v13).
+        // Appearance editors use label-on-top so custom PEs render full width.
         List<SchemaPropertyDefinition> props =
         [
             FullWidthProp("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
-            FullWidthProp("background", "Background", dts.Background, "appearance", "Appearance", 1),
             Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
         ];
 
@@ -1301,8 +1270,6 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             props.Add(FullWidthProp("gap", "Gap", dts.Spacing, "appearance", "Appearance", 5));
         }
 
-        props.Add(FullWidthProp("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 6));
-        props.Add(FullWidthProp("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0));
         return props.ToArray();
     }
 
