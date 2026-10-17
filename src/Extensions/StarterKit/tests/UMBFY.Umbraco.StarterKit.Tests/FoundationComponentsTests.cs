@@ -197,7 +197,36 @@ public sealed class FoundationComponentsTests
         string videoHtml = markup.RenderHero(videoHero);
         Assert.Contains("umbfy-hero__video", videoHtml, StringComparison.Ordinal);
         Assert.Contains("autoplay", videoHtml, StringComparison.Ordinal);
+        Assert.Contains("muted", videoHtml, StringComparison.Ordinal);
         Assert.Contains("/media/demo.mp4", videoHtml, StringComparison.Ordinal);
+        Assert.Contains("data-umbfy-hero-sound", videoHtml, StringComparison.Ordinal);
+        Assert.Contains("Unmute", videoHtml, StringComparison.Ordinal);
+
+        // Background variant + YouTube must autoplay muted (not freeze on a poster image).
+        (HeroRenderModel ytHero, var ytCtx) = await renderer.BuildHeroAsync(
+            heroContent with
+            {
+                EmbedUrl = "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0",
+                MediaUrl = "/media/poster.jpg",
+                MediaKind = MediaSourceKind.YouTube,
+            },
+            "background",
+            "site:default");
+        Assert.True(ytCtx.IsSuccess);
+        string ytHtml = markup.RenderHero(ytHero);
+        Assert.Contains("umbfy-hero--has-video", ytHtml, StringComparison.Ordinal);
+        Assert.Contains("umbfy-hero__video", ytHtml, StringComparison.Ordinal);
+        Assert.Contains("autoplay=1", ytHtml, StringComparison.Ordinal);
+        Assert.Contains("mute=1", ytHtml, StringComparison.Ordinal);
+        Assert.Contains("enablejsapi=1", ytHtml, StringComparison.Ordinal);
+        Assert.Contains("data-umbfy-hero-sound", ytHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-has-bg-image", ytHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("background-image:url", ytHtml, StringComparison.Ordinal);
+
+        Assert.Contains("mute=1", FoundationMarkupRenderer.HeroBackgroundEmbedUrl(
+            "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0")!, StringComparison.Ordinal);
+        Assert.Contains("muted=1", FoundationMarkupRenderer.HeroBackgroundEmbedUrl(
+            "https://player.vimeo.com/video/123456789")!, StringComparison.Ordinal);
 
         (HeroRenderModel appHero, var appCtx) = await renderer.BuildHeroAsync(
             heroContent with { MediaUrl = "/media/app.png" },
