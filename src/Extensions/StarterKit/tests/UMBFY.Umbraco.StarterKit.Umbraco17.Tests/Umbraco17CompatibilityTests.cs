@@ -33,7 +33,7 @@ public sealed class Umbraco17CompatibilityTests
     [Fact]
     public void ThemeEngine_ExposesSk02Contracts()
     {
-        Assert.Contains(typeof(IThemeManagementService), typeof(ThemeManagementService).GetInterfaces());
+        Assert.Contains(typeof(IBuiltInThemes), typeof(BuiltInThemes).GetInterfaces());
         Assert.Contains(typeof(IThemeInheritanceResolver), typeof(ThemeInheritanceResolver).GetInterfaces());
         Assert.Equal("umbfy.starterkit.theme/1", StarterKitSchemaVersions.ThemePackage);
     }
@@ -41,7 +41,7 @@ public sealed class Umbraco17CompatibilityTests
     [Fact]
     public void PropertyEditors_ExposeSk03Catalog()
     {
-        Assert.Equal(14, PropertyEditorCatalog.All.Count);
+        Assert.Equal(27, PropertyEditorCatalog.All.Count);
         Assert.Equal("umbfy.starterkit.property-editor-value/1", StarterKitSchemaVersions.PropertyEditorValue);
     }
 

@@ -132,8 +132,7 @@ public static class ThemeRecipeBuilder
             configuration.PreferredColorScheme,
             [themeId],
             new Dictionary<string, TokenProvenance>(StringComparer.Ordinal),
-            configuration.ResolvedComponentPresets,
-            configuration.ResolvedButtonPresets);
+            configuration.ResolvedComponentPresets);
 
         List<ThemeFont> google = new[] { heading, body }.Where(f => f.Source == ThemeFont.SourceGoogle).DistinctBy(f => f.Id).ToList();
         bool selfHost = r.Fonts.Hosting == "self";
@@ -750,7 +749,6 @@ public static class ThemeRecipeBuilder
 
         css.Append(ButtonStyleCatalog.Css(r.Buttons));
         css.Append(TextStyleCatalog.Css(r.Text));
-        css.Append(SectionStyleCatalog.Css(r.Sections));
         css.Append(ChromeAppearanceCss.Css(r.Header, r.Footer));
 
         if (r.Overrides is { Count: > 0 } overrides)

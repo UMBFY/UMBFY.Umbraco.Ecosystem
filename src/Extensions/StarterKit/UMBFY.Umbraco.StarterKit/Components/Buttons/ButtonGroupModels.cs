@@ -62,16 +62,6 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
         ButtonStylePreset.SizeLarge,
     };
 
-    private static readonly HashSet<string> AllowedVariants = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ButtonStylePreset.VariantPrimary,
-        ButtonStylePreset.VariantSecondary,
-        ButtonStylePreset.VariantOutline,
-        ButtonStylePreset.VariantGhost,
-        ButtonStylePreset.VariantText,
-        "destructive",
-    };
-
     private static readonly HashSet<string> AllowedShapes = new(StringComparer.OrdinalIgnoreCase)
     {
         "square", "rounded", "pill", "default",
@@ -120,7 +110,7 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
                 : style.Variant!;
             // SK-08.12: a theme's own style renders on top of primary, so a theme without it still shows a button.
             string variantClass;
-            if (AllowedVariants.Contains(variant))
+            if (ButtonStylePreset.IsVariant(variant))
             {
                 variantClass = "umbfy-btn--" + variant.ToLowerInvariant();
             }

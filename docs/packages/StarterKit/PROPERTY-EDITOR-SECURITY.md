@@ -16,11 +16,7 @@ Checks run in `ThemeManagementService` and Management API controllers. Frontend 
 
 Route prefix: `/umbraco/management/api/v1/umbfy/starter-kit/`
 
-- `GET themes` — list
-- `GET themes/{id}` — effective + optional draft
-- `POST themes/{id}/draft` — designer+
-- `POST themes/{id}/publish` — admin
-- `POST themes/activate` — admin
+- `GET themes` — list the built-in themes (read-only; the draft / publish / activate endpoints were retired in 0.69)
 - `GET property-editors/catalog`
 - `POST property-editors/validate`
 

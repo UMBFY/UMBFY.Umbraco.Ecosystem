@@ -52,7 +52,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
     private const string VectorMediaType = "umbracoMediaVectorGraphics";
 
     private readonly IStarterSiteCatalog _catalog;
-    private readonly IThemeManagementService _themes;
+    private readonly IBuiltInThemes _themes;
     private readonly IStarterKitComponentSchemaInstaller _schemaInstaller;
     private readonly IContentTypeService _contentTypes;
     private readonly IDataTypeService _dataTypes;
@@ -71,7 +71,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
     public StarterSiteImporter(
         IStarterSiteCatalog catalog,
-        IThemeManagementService themes,
+        IBuiltInThemes themes,
         IStarterKitComponentSchemaInstaller schemaInstaller,
         IContentTypeService contentTypes,
         IDataTypeService dataTypes,
@@ -141,7 +141,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             return StarterSiteImportResult.Failed($"The host name '{hostname}' is already assigned to another site.");
         }
 
-        ThemeDefinition? theme = await ResolveThemeAsync(request.ThemeId ?? kit.DefaultTheme, cancellationToken).ConfigureAwait(false);
+        ThemeDefinition? theme = ResolveTheme(request.ThemeId ?? kit.DefaultTheme);
         if (theme is null)
         {
             return StarterSiteImportResult.Failed($"Unknown theme '{request.ThemeId}'.");
@@ -430,11 +430,8 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         }
     }
 
-    private async Task<ThemeDefinition?> ResolveThemeAsync(string themeId, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<ThemeDefinition> themes = await _themes.ListAvailableThemesAsync(cancellationToken).ConfigureAwait(false);
-        return themes.FirstOrDefault(t => string.Equals(t.Metadata.Id, themeId, StringComparison.Ordinal));
-    }
+    private ThemeDefinition? ResolveTheme(string themeId) =>
+        _themes.All.FirstOrDefault(t => string.Equals(t.Metadata.Id, themeId, StringComparison.Ordinal));
 
     /// <summary>Accepts "example.com", "www.example.com", "localhost:5000" or a URL; returns the host[:port] or null.</summary>
     internal static string? NormalizeHost(string? value)

@@ -7,12 +7,11 @@ using UMBFY.Umbraco.StarterKit.AssetPipeline.Storage;
 namespace UMBFY.Umbraco.StarterKit.AssetPipeline.Http;
 
 /// <summary>
-/// Maps public immutable theme CSS delivery and guarded preview CSS endpoints.
+/// Maps public immutable theme CSS / JS and self-hosted font delivery.
 /// </summary>
 public static class ThemeAssetEndpointExtensions
 {
     public const string ImmutableCacheControl = "public, max-age=31536000, immutable";
-    public const string PreviewCacheControl = "private, no-store";
 
     public static IEndpointRouteBuilder MapUmbfyThemeAssets(this IEndpointRouteBuilder endpoints)
     {
@@ -62,29 +61,6 @@ public static class ThemeAssetEndpointExtensions
             return Results.Bytes(buffer.ToArray(), fileName.EndsWith(".woff2", StringComparison.Ordinal) ? "font/woff2" : "font/woff");
         });
 
-        endpoints.MapGet("/assets/umbfy/previews/{previewId}/{fileName}", async (
-            string previewId,
-            string fileName,
-            HttpContext http,
-            IAssetStorageProvider storage,
-            PreviewAssetAccessPolicy previewPolicy,
-            CancellationToken cancellationToken) =>
-        {
-            if (!previewPolicy.CanAccessPreview())
-            {
-                return Results.Unauthorized();
-            }
-
-            if (!IsSafeCssFileName(fileName) || string.IsNullOrWhiteSpace(previewId))
-            {
-                return Results.NotFound();
-            }
-
-            string relative = AssetPathValidation.PreviewCssRelativePath(previewId, fileName);
-            return await ServeCssAsync(http, storage, relative, PreviewCacheControl, cancellationToken)
-                .ConfigureAwait(false);
-        });
-
         return endpoints;
     }
 
@@ -119,16 +95,9 @@ public static class ThemeAssetEndpointExtensions
         http.Response.Headers.CacheControl = cacheControl;
         http.Response.Headers.ETag = etag;
         http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        if (cacheControl.Contains("no-store", StringComparison.Ordinal))
-        {
-            http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
-        }
-        else
-        {
-            // Pages link public theme files with integrity + crossorigin="anonymous", which needs CORS
-            // when a CDN (AssetPublicBaseUrl) serves them from another origin.
-            http.Response.Headers.AccessControlAllowOrigin = "*";
-        }
+        // Pages link public theme files with integrity + crossorigin="anonymous", which needs CORS
+        // when a CDN (AssetPublicBaseUrl) serves them from another origin.
+        http.Response.Headers.AccessControlAllowOrigin = "*";
 
         return Results.Bytes(bytes, contentType);
     }

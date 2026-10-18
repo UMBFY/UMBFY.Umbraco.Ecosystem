@@ -2,13 +2,11 @@ import {
   PE_BACKGROUND_EDITOR,
   PE_BUTTON_STYLE_PICKER,
   PE_COLOR_TOKEN_PICKER,
-  PE_CONTENT_STYLE_PICKER,
   PE_HEADING_EDITOR,
   PE_MEDIA_SOURCE,
   PE_LAYOUT_PICKER,
   PE_RESPONSIVE_EDITOR,
   PE_SECTION_APPEARANCE,
-  PE_SECTION_STYLE_PICKER,
   PE_SPACING_PICKER,
   PE_THEME_SELECTOR,
   PE_TRACKING_SETTINGS,
@@ -167,32 +165,8 @@ export const manifests: Array<UmbExtensionManifest> = [
       propertyEditorSchemaAlias: SCHEMA,
     },
   },
-  {
-    type: "propertyEditorUi",
-    alias: PE_CONTENT_STYLE_PICKER,
-    name: "UMBFY Content Style Picker",
-    elementName: "umbfy-sk-content-style-picker",
-    element: () => import("./content-style-picker.element.js"),
-    meta: {
-      label: "Content Style Picker",
-      icon: "icon-font",
-      group: "Typography",
-      propertyEditorSchemaAlias: SCHEMA,
-    },
-  },
-  {
-    type: "propertyEditorUi",
-    alias: PE_SECTION_STYLE_PICKER,
-    name: "UMBFY Section Style Picker",
-    elementName: "umbfy-sk-section-style-picker",
-    element: () => import("./section-style-picker.element.js"),
-    meta: {
-      label: "Section Style Picker",
-      icon: "icon-browser-window",
-      group: "Advanced",
-      propertyEditorSchemaAlias: SCHEMA,
-    },
-  },
+
+
   {
     type: "propertyEditorUi",
     alias: PE_TRACKING_SETTINGS,

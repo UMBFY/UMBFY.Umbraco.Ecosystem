@@ -55,17 +55,13 @@ import {
   MAX_CUSTOM_SCHEMES,
   allocateButtonStyleId,
   allocateContentStyleId,
-  allocateSectionStyleId,
   BUTTON_DEFAULT_ID,
   CONTENT_DEFAULT_ID,
   ensureDefaultButtonStyles,
   ensureDefaultContentStyles,
-  ensureDefaultSectionStyles,
-  SECTION_DEFAULT_ID,
   idFromName,
   type RecipeFooterAppearance,
   type RecipeHeaderAppearance,
-  type RecipeSectionStyle,
   type ResettableSection,
   type Spacing,
   type ThemeRecipe,
@@ -91,7 +87,6 @@ const PANEL_TITLES: Record<Section, string> = {
   textStyles: "Content Styles",
   headerChrome: "Header look",
   footerChrome: "Footer look",
-  sections: "Section Styles",
   fonts: "Fonts",
   type: "Body & headings",
   spacing: "Space",
@@ -123,7 +118,6 @@ const HINTS: Record<Section, string> = {
   textStyles: "Reusable Content Styles (named text surfaces)",
   headerChrome: "Header bar colours, navigation and CTA button style",
   footerChrome: "Footer colours, links and newsletter button style",
-  sections: "Reusable Section Styles (backgrounds, padding and shadows)",
   fonts: "Pairings that look good together — or pick each font",
   type: "Body size and heading scale",
   spacing: "How airy or compact the site feels",
@@ -159,7 +153,7 @@ const RESETTABLE: Partial<Record<Section, ResettableSection>> = {
 const lockOf = (section: Exclude<Section, "start" | "locks">): Panel =>
   section === "spacing" || section === "breakpoints" ? "layout"
   : section === "schemes" || section === "buttons" || section === "textStyles" || section === "backgrounds"
-    || section === "headerChrome" || section === "footerChrome" || section === "sections"
+    || section === "headerChrome" || section === "footerChrome"
     ? "colors"
   : section;
 
@@ -172,7 +166,7 @@ const SECTION_GROUPS: ReadonlyArray<{ title: string; sections: Section[] }> = [
   { title: "05. Button Styles", sections: ["buttons"] },
   { title: "06. Header Styles", sections: ["headerChrome"] },
   { title: "07. Footer Styles", sections: ["footerChrome"] },
-  { title: "08. Section Styles", sections: ["sections", "shape", "motion"] },
+  { title: "08. Shape & Motion", sections: ["shape", "motion"] },
   { title: "09. Layout & Responsive", sections: ["layout", "spacing", "breakpoints"] },
   { title: "10. Advanced", sections: ["advanced", "locks"] },
 ];
@@ -191,7 +185,6 @@ const SEARCH_TERMS: Partial<Record<Section, string>> = {
   buttons: "cta filled outline ghost link size shape weight uppercase",
   headerChrome: "navigation header sticky dropdown logo cta",
   footerChrome: "footer newsletter bottom bar links",
-  sections: "section background padding radius shadow gradient",
   motion: "animation transition speed easing hover lift",
   advanced: "token variable override custom font import export json",
   locks: "lock permission administrator access",
@@ -535,10 +528,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       const n = ensureDefaultContentStyles(this._recipe.text).styles.filter((s) => s.id !== CONTENT_DEFAULT_ID).length;
       return `${n} custom style${n === 1 ? "" : "s"}`;
     }
-    if (section === "sections") {
-      const n = ensureDefaultSectionStyles(this._recipe.sections).styles.filter((s) => s.id !== SECTION_DEFAULT_ID).length;
-      return `${n} custom style${n === 1 ? "" : "s"}`;
-    }
     if (section === "headerChrome") return this._recipe.header ? "Custom header palette" : "Default";
     if (section === "footerChrome") return this._recipe.footer ? "Custom footer palette" : "Default";
     const preset = this._options?.presets.find((p) => p.id === this._recipe.basedOn)?.name;
@@ -617,7 +606,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     }
     const sections: Section[] = [
       "start", "colors", "schemes", "fonts", "type", "textStyles",
-      "layout", "spacing", "buttons", "headerChrome", "footerChrome", "sections",
+      "layout", "spacing", "buttons", "headerChrome", "footerChrome",
       "shape", "backgrounds", "breakpoints", "motion", "advanced",
     ];
     if (this._options?.canManageLocks) sections.push("locks");
@@ -690,7 +679,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           : section === "textStyles" ? this.#textStylesGroup()
           : section === "headerChrome" ? this.#headerChromeSection()
           : section === "footerChrome" ? this.#footerChromeSection()
-          : section === "sections" ? this.#sectionStylesGroup()
           : section === "fonts" ? this.#fontsSection()
           : section === "type" ? this.#typeSection()
           : section === "spacing" ? this.#spacingSection()
@@ -1183,89 +1171,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         ${this.#buttonStyleSelect("Newsletter button look", f.newsletterButtonStyleId, (v) => this.#patchFooter({ newsletterButtonStyleId: v }))}
       `)}
     `;
-  }
-
-  #sectionStylesGroup(): TemplateResult {
-    const registry = ensureDefaultSectionStyles(this._recipe.sections);
-    const styles = registry.styles;
-    const customCount = styles.filter((s) => s.id !== SECTION_DEFAULT_ID).length;
-    const schemes = this._preview?.schemes ?? [];
-    const setRegistry = (nextStyles: RecipeSectionStyle[], nextId: number) =>
-      this.#update((r) => ({ ...r, sections: { styles: nextStyles, nextId } }));
-    const patch = (index: number, change: Partial<RecipeSectionStyle>) => {
-      const next = styles.map((s, i) => (i === index ? { ...s, ...change } : s));
-      setRegistry(next, registry.nextId);
-    };
-    const opt = <T extends string>(value: T | null | undefined, values: Array<[T | "", string]>, set: (v: T | null) => void, label: string) =>
-      html`<label class="td-inline">${label}
-        <select @change=${(e: Event) => set(((e.target as HTMLSelectElement).value || null) as T | null)}>
-          ${values.map(([v, l]) => html`<option value=${v} ?selected=${(value ?? "") === v}>${l}</option>`)}
-        </select></label>`;
-    return this.#group("Section looks", html`
-      <p class="td-help">Reusable section backgrounds, padding and shadow. Editors pick a look on each section.
-        <strong>Default</strong> cannot be deleted.</p>
-      ${styles.map((style, index) => {
-        const isDefault = style.id === SECTION_DEFAULT_ID;
-        const scheme = schemes.find((s) => s.id === (style.gradientFrom || style.scheme));
-        const end = schemes.find((s) => s.id === style.gradientTo);
-        const bg = style.gradientFrom && style.gradientTo
-          ? `linear-gradient(${style.gradientAngle ?? 180}deg, ${scheme?.background ?? "#2563EB"}, ${end?.background ?? "#0F172A"})`
-          : scheme?.background ?? "var(--uui-color-surface-alt)";
-        const fg = scheme?.foreground ?? "inherit";
-        const pad = style.padding === "compact" ? "10px" : style.padding === "spacious" ? "28px" : "18px";
-        const radius = style.radius === "large" ? "16px" : style.radius === "medium" ? "10px" : style.radius === "small" ? "6px" : "0";
-        const shadow =
-          style.shadow === "elevated" ? "0 10px 24px rgba(15,23,42,.16)"
-          : style.shadow === "soft" ? "0 4px 14px rgba(15,23,42,.1)"
-          : style.shadow === "subtle" ? "0 1px 3px rgba(15,23,42,.1)"
-          : "none";
-        return html`<div class="td-look-card">
-          <div class="td-style-name">
-            <input type="text" aria-label="Section look name" .value=${style.name} maxlength="40"
-              @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || style.name })} />
-            ${!isDefault ? html`<span class="td-id-chip" title="Technical id">${style.id}</span>` : html`<span class="td-id-chip">Default</span>`}
-          </div>
-          <div class="td-section-preview" style=${`background:${bg};color:${fg};padding:${pad};border-radius:${radius};box-shadow:${shadow}`}>
-            <strong>${style.name || "Section"}</strong>
-            <span class="td-specimen-sub">Content sits inside this section look.</span>
-          </div>
-          <label class="td-inline">Background
-            <select @change=${(e: Event) => {
-              const value = (e.target as HTMLSelectElement).value;
-              if (!value) patch(index, { scheme: null, gradientFrom: null, gradientTo: null, gradientAngle: null });
-              else if (value.startsWith("grad:")) {
-                const [, from, to] = value.split(":");
-                patch(index, { scheme: null, gradientFrom: from, gradientTo: to, gradientAngle: style.gradientAngle ?? 180 });
-              } else patch(index, { scheme: value, gradientFrom: null, gradientTo: null, gradientAngle: null });
-            }}>
-              <option value="" ?selected=${!style.scheme && !style.gradientFrom}>None / inherit</option>
-              ${schemes.map((s) => html`<option value=${s.id} ?selected=${s.id === style.scheme && !style.gradientFrom}>${s.name}</option>`)}
-              ${schemes.length > 1
-                ? html`<optgroup label="Gradients">${schemes.flatMap((a, i) => schemes.filter((_, j) => j !== i).map((b) => {
-                    const id = `grad:${a.id}:${b.id}`;
-                    const selected = style.gradientFrom === a.id && style.gradientTo === b.id;
-                    return html`<option value=${id} ?selected=${selected}>${a.name} → ${b.name}</option>`;
-                  }))}</optgroup>`
-                : nothing}
-            </select></label>
-          ${opt(style.shadow, [["", "Theme"], ["none", "None"], ["subtle", "Subtle"], ["soft", "Soft"], ["elevated", "Elevated"]], (v) => patch(index, { shadow: v }), "Shadow")}
-          ${opt(style.radius, [["", "Theme"], ["none", "None"], ["small", "Small"], ["medium", "Medium"], ["large", "Large"]], (v) => patch(index, { radius: v }), "Radius")}
-          ${opt(style.padding, [["", "Theme"], ["compact", "Compact"], ["normal", "Normal"], ["spacious", "Spacious"]], (v) => patch(index, { padding: v }), "Padding")}
-          ${isDefault ? nothing : html`<button type="button" class="td-link" @click=${() => {
-            setRegistry(styles.filter((_, i) => i !== index), registry.nextId);
-          }}>Remove</button>`}
-        </div>`;
-      })}
-      ${styles.length < SOFT_STYLE_LIMIT
-        ? html`<button type="button" class="td-pill" @click=${() => {
-            const taken = styles.map((s) => s.id);
-            const { id, nextId } = allocateSectionStyleId(registry.nextId, taken);
-            const def = styles.find((s) => s.id === SECTION_DEFAULT_ID)!;
-            const name = `Section ${customCount + 1}`;
-            const { id: _drop, name: _n, ...clone } = def;
-            setRegistry([...styles, { ...clone, id, name }], nextId);
-          }}>+ Add a section style</button>`
-        : html`<p class="td-help">Soft limit of ${SOFT_STYLE_LIMIT} styles in this registry (including Default).</p>`}`);
   }
 
   #contrastList(): TemplateResult | typeof nothing {

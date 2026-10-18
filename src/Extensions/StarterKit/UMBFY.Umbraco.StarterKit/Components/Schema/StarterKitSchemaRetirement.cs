@@ -336,6 +336,11 @@ public static class RetiredSchema
 
         // Its only field (umbfyButton.colorToken) is retired below; a button's Style sets its colours.
         StarterKitDataTypeCatalog.ColorTokenPickerKey,
+
+        // Section Styles were retired in 0.69 (colour schemes are the only section colour model); no property ever
+        // used either picker. Content Styles stay, through the Typography picker.
+        StarterKitDataTypeCatalog.ContentStylePickerKey,
+        StarterKitDataTypeCatalog.SectionStylePickerKey,
     ];
 
     /// <summary>Data types the package created: fixed a1000001 keys, or the per-component Style pickers.</summary>

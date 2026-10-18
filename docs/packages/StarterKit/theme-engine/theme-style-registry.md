@@ -37,7 +37,6 @@ For each style `id`:
 
 ```css
 .umbfy-type-preset--{id} { /* font tokens from role + optional weight / scheme / gradient */ }
-.umbfy-content--{id} { /* same rules */ }
 ```
 
 Role suffix drives `--umbfy-type-{role}-size|weight|line-height|letter-spacing`. Scheme/gradient add background + padding + radius.
@@ -48,7 +47,7 @@ Role suffix drives `--umbfy-type-{role}-size|weight|line-height|letter-spacing`.
 | --- | --- |
 | Types | `RecipeButtonStyle` / `RecipeButtons` / `ButtonStyleCatalog` |
 | Default | `umbfy-button-default`, solid / brand |
-| Built-in picker styles | Always available on every theme: `primary`, `secondary`, `outline`, `ghost`, `text`, `destructive` (`ButtonStyleCatalog.BuiltIn`) |
+| Built-in picker styles | Always available on every theme: `primary`, `secondary`, `outline`, `ghost`, `text`, `destructive`. One list since 0.69: `ButtonStylePreset.Variants` (read by `ButtonStyleCatalog.BuiltIn`, the Button Group model and the value validator) |
 | Customs | `umbfy-btn-1` … `umbfy-btn-N` |
 | Legacy | Slug ids valid as colour-scheme ids and not built-in button ids are kept |
 
@@ -57,33 +56,20 @@ Role suffix drives `--umbfy-type-{role}-size|weight|line-height|letter-spacing`.
 ```css
 .umbfy-btn.umbfy-btn--{id} { … }
 .umbfy-btn.umbfy-btn--{id}:hover { … }
-.umbfy-button--{id} { … }
-.umbfy-button--{id}:hover { … }
 ```
 
 Base variants (`solid` / `outline` / `ghost` / `link`) set fill, colour, border; optional shape / size / case / weight append declarations.
 
-## Section Style registry (THEME-R07)
+## Section Style registry (retired in 0.69)
 
-| Concern | Detail |
-| --- | --- |
-| Types | `RecipeSectionStyle` / `RecipeSectionStyles` / `SectionStyleCatalog` |
-| Default | `umbfy-section-default`, `padding: normal` |
-| Customs | `umbfy-s1` … `umbfy-sN` |
-| Legacy | Slug ids that pass `ColorSchemes.IsValidId` are kept |
-
-### CSS selectors (`SectionStyleCatalog.Css`)
-
-```css
-.umbfy-section--{id} {
-  /* optional background scheme or gradient + color */
-  /* optional box-shadow, border-radius, padding-block */
-}
-```
+Section colour is set with **colour schemes** only (block Background / Component Design). The Section Style
+registry, `SectionStyleCatalog`, the Section Style Picker and the Content Style Picker were removed; no page used
+them. Old recipes that still hold a `sections` object load fine — it is ignored and dropped on the next save.
+Content Styles stay, for typography (`umbfy-type-preset--{id}`).
 
 ## Designer UX (implemented)
 
-Theme Designer sections **04 Content Styles**, **05 Button Styles**, **08 Section Styles**:
+Theme Designer sections **04 Content Styles** and **05 Button Styles**:
 
 - Inject Default if missing (`ensureDefault*`).
 - Add clones Default fields with a new sequential id and bumps `nextId`.

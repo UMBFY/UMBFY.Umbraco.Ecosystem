@@ -27,16 +27,6 @@ public sealed class PropertyEditorValueValidator
         "start", "center", "end", "stretch", "left", "right", "justify",
     };
 
-    private static readonly HashSet<string> ButtonVariants = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ButtonStylePreset.VariantPrimary,
-        ButtonStylePreset.VariantSecondary,
-        ButtonStylePreset.VariantOutline,
-        ButtonStylePreset.VariantGhost,
-        ButtonStylePreset.VariantText,
-        "destructive",
-    };
-
     private static readonly HashSet<string> EventNamePatternAllowed = new(StringComparer.Ordinal);
 
     private static readonly Regex EventNameRegex = new(
@@ -288,7 +278,7 @@ public sealed class PropertyEditorValueValidator
 
         // Built-ins, registry ids (THEME-R04: umbfy-button-default / umbfy-btn-N), or legacy slug ids.
         if (value.Variant is not null
-            && !ButtonVariants.Contains(value.Variant)
+            && !ButtonStylePreset.IsVariant(value.Variant)
             && !StyleRegistry.IsButtonId(value.Variant)
             && !ColorSchemes.IsValidId(value.Variant))
         {
@@ -299,45 +289,6 @@ public sealed class PropertyEditorValueValidator
             value.Size is not (ButtonStylePreset.SizeSmall or ButtonStylePreset.SizeMedium or ButtonStylePreset.SizeLarge))
         {
             errors.Add($"Unsupported button size '{value.Size}'.");
-        }
-
-        return Result(errors);
-    }
-
-    public PropertyEditorValidationResult ValidateContentStyle(ContentStyleValue value)
-    {
-        List<string> errors = [];
-        EnsureSchema(value.SchemaVersion, errors);
-        if (value.Mode == StyleValueMode.Inherit)
-        {
-            return Result(errors);
-        }
-
-        if (value.StyleId is not null
-            && !StyleRegistry.IsContentId(value.StyleId)
-            && !ColorSchemes.IsValidId(value.StyleId)
-            && !TextStyleCatalog.BuiltInIds.Contains(value.StyleId))
-        {
-            errors.Add($"Unsupported content style '{value.StyleId}'.");
-        }
-
-        return Result(errors);
-    }
-
-    public PropertyEditorValidationResult ValidateSectionStyle(SectionStyleValue value)
-    {
-        List<string> errors = [];
-        EnsureSchema(value.SchemaVersion, errors);
-        if (value.Mode == StyleValueMode.Inherit)
-        {
-            return Result(errors);
-        }
-
-        if (value.StyleId is not null
-            && !StyleRegistry.IsSectionId(value.StyleId)
-            && !ColorSchemes.IsValidId(value.StyleId))
-        {
-            errors.Add($"Unsupported section style '{value.StyleId}'.");
         }
 
         return Result(errors);

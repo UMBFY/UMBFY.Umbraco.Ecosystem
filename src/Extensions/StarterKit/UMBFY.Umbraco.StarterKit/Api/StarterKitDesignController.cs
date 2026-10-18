@@ -32,9 +32,9 @@ public sealed partial class StarterKitDesignController : ManagementApiController
 {
     private readonly IContentService _content;
     private readonly ContentVersions _versions;
-    private readonly IThemeManagementService _themes;
+    private readonly IBuiltInThemes _themes;
 
-    public StarterKitDesignController(IContentService content, IIdKeyMap idKeys, IThemeManagementService themes)
+    public StarterKitDesignController(IContentService content, IIdKeyMap idKeys, IBuiltInThemes themes)
     {
         _content = content;
         _versions = new ContentVersions(content, idKeys);
@@ -48,16 +48,16 @@ public sealed partial class StarterKitDesignController : ManagementApiController
     [HttpGet("palette")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(DesignPalette), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Palette([FromQuery] Guid? documentKey, [FromQuery] Guid? themeKey)
+    public IActionResult Palette([FromQuery] Guid? documentKey, [FromQuery] Guid? themeKey)
     {
         (IContent? theme, string? themeId) = themeKey is { } t ? (_versions.ById(t), null) : documentKey is { } d ? ThemeFor(d) : (null, null);
 
         // A website on a built-in (or published) theme picked with the Theme selector, without a Theme node.
-        if (theme is null && themeId is not null)
+        if (theme is null && themeId is not null && _themes.Exists(themeId))
         {
             try
             {
-                EffectiveTheme effective = await _themes.GetEffectivePublishedAsync(themeId, HttpContext.RequestAborted).ConfigureAwait(false);
+                EffectiveTheme effective = _themes.Resolve(themeId);
                 IReadOnlyDictionary<string, string> resolved = TokenReferenceResolver.Resolve(effective.Tokens.ToFlatTokenMap(), out _);
                 return Ok(DesignPalette.From(null, effective.Leaf.Metadata.Name, resolved, ColorSchemes.Resolve(resolved), new ThemeRecipe()));
             }
@@ -169,8 +169,7 @@ public sealed record DesignPalette(
     IReadOnlyList<DesignButtonStyle> ButtonStyles,
     IReadOnlyList<DesignTextPreset> TextPresets,
     string HeadingFont,
-    string BodyFont,
-    IReadOnlyList<DesignSectionStyle>? SectionStyles = null)
+    string BodyFont)
 {
     public static DesignPalette From(IContent? theme, ThemeBuildResult built, ThemeRecipe recipe) =>
         From(theme?.Key, theme?.Name ?? "Default theme", TokenReferenceResolver.Resolve(built.Effective.Tokens.ToFlatTokenMap(), out _), built.Schemes ?? [], recipe);
@@ -192,24 +191,8 @@ public sealed record DesignPalette(
             ButtonStyleCatalog.For(recipe),
             TextPresetsFor(recipe, tokens),
             T("font.family.heading", "inherit"),
-            T("font.family.body", "inherit"),
-            SectionStylesFor(recipe));
+            T("font.family.body", "inherit"));
     }
-
-    private static IReadOnlyList<DesignSectionStyle> SectionStylesFor(ThemeRecipe recipe) =>
-        (recipe.Sections?.Styles ?? [SectionStyleCatalog.CreateDefault()])
-            .Select(s => new DesignSectionStyle(
-                s.Id,
-                s.Name,
-                s.Id == StyleRegistry.SectionDefaultId,
-                s.Scheme,
-                s.GradientFrom,
-                s.GradientTo,
-                s.GradientAngle,
-                s.Shadow,
-                s.Radius,
-                s.Padding))
-            .ToArray();
 
     private static IReadOnlyList<DesignTextPreset> TextPresetsFor(
         ThemeRecipe recipe,
@@ -269,19 +252,6 @@ public sealed record DesignScheme(
     IReadOnlyList<DesignContrast> Checks);
 
 public sealed record DesignContrast(string Pair, double Ratio, double Required, bool Passes, bool Blocking);
-
-/// <summary>THEME-R07: a Section Style as pickers list it.</summary>
-public sealed record DesignSectionStyle(
-    string Id,
-    string Name,
-    bool IsDefault = false,
-    string? Scheme = null,
-    string? GradientFrom = null,
-    string? GradientTo = null,
-    int? GradientAngle = null,
-    string? Shadow = null,
-    string? Radius = null,
-    string? Padding = null);
 
 /// <summary>A typography preset as editors see it, the theme role it applies and (in a palette) how that role looks.</summary>
 public sealed record DesignTextPreset(

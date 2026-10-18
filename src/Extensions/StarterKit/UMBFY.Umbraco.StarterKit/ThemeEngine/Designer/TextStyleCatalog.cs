@@ -157,7 +157,7 @@ public sealed class RecipeTextStyles
 
 /// <summary>
 /// Content Styles a theme offers: built-in type roles (every theme) plus the theme's Content Style registry.
-/// A custom style renders as <c>umbfy-type-preset--{id}</c> and <c>umbfy-content--{id}</c>,
+/// A custom style renders as <c>umbfy-type-preset--{id}</c>,
 /// and stores as role id <c>text-style.{id}</c>.
 /// </summary>
 public static class TextStyleCatalog
@@ -212,7 +212,6 @@ public static class TextStyleCatalog
         foreach (RecipeTextStyle s in text?.Styles ?? [])
         {
             AppendStyleBlock(css, ".umbfy-type-preset--" + s.Id, s);
-            AppendStyleBlock(css, ".umbfy-content--" + s.Id, s);
         }
 
         return css.ToString();

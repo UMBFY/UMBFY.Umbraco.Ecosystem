@@ -27,8 +27,6 @@ public static class StarterKitDataTypeCatalog
     public const string HeadingLevelName = "UMBFY - Heading Level";
     public const string RichTextName = "UMBFY - Rich Text";
     public const string DescriptionName = "UMBFY - Description";
-    public const string ComponentVariantName = "UMBFY - Component Variant";
-    public const string HeroVariantName = "UMBFY - Hero Variant";
     public const string HeroHeightName = "UMBFY - Hero Height";
     public const string ButtonSizeName = "UMBFY - Button Size";
     public const string ButtonShapeName = "UMBFY - Button Shape";
@@ -57,8 +55,6 @@ public static class StarterKitDataTypeCatalog
     public const string MediaSourceName = "UMBFY - Media Source";
     public const string BackgroundEditorName = "UMBFY - Background Editor";
     public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
-    public const string ContentStylePickerName = "UMBFY - Content Style Picker";
-    public const string SectionStylePickerName = "UMBFY - Section Style Picker";
     public const string SpacingPickerName = "UMBFY - Spacing Picker";
     public const string LayoutPickerName = "UMBFY - Layout Picker";
     public const string SectionAppearanceName = "UMBFY - Section Appearance";
@@ -88,6 +84,7 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid HeadingLevelKey = Guid.Parse("a1000001-4444-4000-8000-000000000001");
     public static readonly Guid RichTextKey = Guid.Parse("a1000001-4444-4000-8000-000000000002");
     public static readonly Guid DescriptionKey = Guid.Parse("a1000001-4444-4000-8000-000000000003");
+    // Retired (0.69 no longer creates them): kept so RetiredSchema can delete them on upgraded sites.
     public static readonly Guid ComponentVariantKey = Guid.Parse("a1000001-4444-4000-8000-000000000004");
     public static readonly Guid HeroVariantKey = Guid.Parse("a1000001-4444-4000-8000-000000000005");
     public static readonly Guid HeroHeightKey = Guid.Parse("a1000001-4444-4000-8000-00000000005d");
@@ -141,9 +138,9 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid DecimalKey = Guid.Parse("a1000001-4444-4000-8000-00000000004e");
 
     /// <summary>
-    /// Data types every install has. Component Variant and Hero Variant are only install scaffolding (settings are
-    /// re-pointed to per-block Style pickers) and Alignment / Section Appearance / Color Token Picker are no longer
-    /// installed: all are removed once unused (<see cref="RetiredSchema.DataTypes"/>).
+    /// Data types every install has. Component Variant, Hero Variant, Alignment, Section Appearance and Color Token
+    /// Picker are no longer installed (each component has its own Style picker); upgraded sites remove them once
+    /// unused (<see cref="RetiredSchema.DataTypes"/>).
     /// </summary>
     public static IReadOnlyList<(string Name, Guid Key)> AllNamedKeys { get; } =
     [
@@ -168,8 +165,6 @@ public static class StarterKitDataTypeCatalog
         (MediaSourceName, MediaSourceKey),
         (BackgroundEditorName, BackgroundEditorKey),
         (ButtonStylePickerName, ButtonStylePickerKey),
-        (ContentStylePickerName, ContentStylePickerKey),
-        (SectionStylePickerName, SectionStylePickerKey),
         (SpacingPickerName, SpacingPickerKey),
         (LayoutPickerName, LayoutPickerKey),
         (ResponsiveSettingsName, ResponsiveSettingsKey),
@@ -204,8 +199,6 @@ public static class StarterKitDataTypeCatalog
             [MediaSourceName] = PropertyEditorCatalog.MediaSource,
             [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
-            [ContentStylePickerName] = PropertyEditorCatalog.ContentStylePicker,
-            [SectionStylePickerName] = PropertyEditorCatalog.SectionStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
             [LayoutPickerName] = PropertyEditorCatalog.LayoutPicker,
             [ResponsiveSettingsName] = PropertyEditorCatalog.ResponsiveEditor,
@@ -213,10 +206,6 @@ public static class StarterKitDataTypeCatalog
         };
 
     public static IReadOnlyList<string> HeadingLevelItems { get; } = ["h1", "h2", "h3", "h4", "h5", "h6", "p"];
-    public static IReadOnlyList<string> ComponentVariantItems { get; } =
-        ["default", "compact", "emphasized", "minimal", "split", "centered", "fullBleed"];
-    public static IReadOnlyList<string> HeroVariantItems { get; } =
-        ["default", "centered", "split", "mediaBackground", "minimal"];
     /// <summary>Stored values for Hero Height (Layout). Labels are set on the property description.</summary>
     public static IReadOnlyList<string> HeroHeightItems { get; } =
         ["small", "medium", "large", "viewport"];

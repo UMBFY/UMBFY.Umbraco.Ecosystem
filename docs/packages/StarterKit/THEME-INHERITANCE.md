@@ -6,7 +6,7 @@
 2. Parent theme tokens
 3. Child theme tokens (structural group merge)
 4. Sparse token overrides on the child
-5. Component / button presets (child overlays parent by preset id)
+5. Component presets (child overlays parent by preset id). Button presets are fixed (`ButtonStylePreset.NeutralDefaults`) since 0.69; theme button looks come from the recipe Button Style registry
 
 ## Rules
 

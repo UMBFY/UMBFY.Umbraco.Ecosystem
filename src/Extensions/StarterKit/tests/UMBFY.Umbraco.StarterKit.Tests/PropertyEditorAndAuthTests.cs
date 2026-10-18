@@ -1,7 +1,6 @@
 using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
-using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -11,12 +10,10 @@ public sealed class PropertyEditorAndAuthTests
     [Fact]
     public void Catalog_RegistersEveryEditor()
     {
-        Assert.Equal(29, PropertyEditorCatalog.All.Count);
+        Assert.Equal(27, PropertyEditorCatalog.All.Count);
         Assert.Equal(PropertyEditorCatalog.All.Count, PropertyEditorCatalog.All.Select(d => d.Alias).Distinct().Count());
         Assert.Contains(PropertyEditorCatalog.All, d => d.Alias == PropertyEditorCatalog.ColorTokenPicker);
         Assert.Contains(PropertyEditorCatalog.All, d => d.Alias == PropertyEditorCatalog.SectionAppearance);
-        Assert.Contains(PropertyEditorCatalog.All, d => d.Alias == PropertyEditorCatalog.ContentStylePicker);
-        Assert.Contains(PropertyEditorCatalog.All, d => d.Alias == PropertyEditorCatalog.SectionStylePicker);
     }
 
     [Fact]
@@ -63,36 +60,11 @@ public sealed class PropertyEditorAndAuthTests
         Assert.False(result.IsValid);
     }
 
-    [Fact]
-    public void DenyGate_BlocksPublishSeparatelyFromRead()
-    {
-        DenyThemeMutationGate gate = new();
-        Assert.False(gate.CanPublish);
-        Assert.Throws<UnauthorizedAccessException>(gate.EnsureCanPublish);
-        Assert.Throws<UnauthorizedAccessException>(gate.EnsureCanActivate);
-        Assert.Throws<UnauthorizedAccessException>(gate.EnsureCanRollback);
-    }
-
-    [Fact]
-    public void Composer_RegistersBackofficeGateNotPermissive()
-    {
-        string composerPath = Path.Combine(
-            FindRepoRoot(),
-            "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Composers/StarterKitComposer.cs");
-        string source = File.ReadAllText(composerPath);
-        Assert.Contains("BackofficeThemeMutationGate", source, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "AddSingleton<IThemeMutationGate, PermissiveThemeMutationGate>",
-            source,
-            StringComparison.Ordinal);
-    }
 
     [Fact]
     public void AuthorizationService_TypesAreSealed()
     {
         Assert.True(typeof(ThemeAuthorizationService).IsSealed);
-        Assert.True(typeof(BackofficeThemeMutationGate).IsSealed);
-        Assert.Contains(typeof(IThemeMutationGate), typeof(BackofficeThemeMutationGate).GetInterfaces());
     }
 
     private static string FindRepoRoot()

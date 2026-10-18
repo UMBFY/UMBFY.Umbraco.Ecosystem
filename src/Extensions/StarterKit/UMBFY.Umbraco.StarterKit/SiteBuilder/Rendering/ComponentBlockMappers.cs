@@ -61,7 +61,6 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
             variant,
             context.Render.Theme,
             resolved,
-            Stylesheet: null,
             ThemeScopeAttribute: context.Render.ThemeScope,
             CssClasses: BlockMappingServices.CssClasses("text-section", look, extra),
             InlineStyle: look.InlineStyle ?? string.Empty,

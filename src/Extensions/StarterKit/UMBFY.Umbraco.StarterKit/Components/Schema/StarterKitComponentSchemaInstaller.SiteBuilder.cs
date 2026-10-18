@@ -55,6 +55,40 @@ public sealed partial class StarterKitComponentSchemaInstaller
         SiteBuilderAliases.SearchResultsSettingsKey,
     ];
 
+    /// <summary>
+    /// Each component's own Style (variant) picker. Created before any settings type so the "variant" field is
+    /// built on it directly; sites upgraded from before 0.69 are re-pointed from the shared Component / Hero
+    /// Variant data types further down (RepointPropertyAsync), which are then retired once unused.
+    /// </summary>
+    private async Task<Dictionary<Guid, IDataType>> EnsureVariantPickersAsync(
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<Guid, IDataType> variantPickers = [];
+        foreach ((string componentId, Guid settingsKey) in ComponentSettings)
+        {
+            if (!_registry.TryGet(componentId, out IComponentDescriptor? component) || component is null)
+            {
+                continue;
+            }
+
+            variantPickers[settingsKey] = await _siteDataTypes.EnsureDropdownAsync(
+                    SiteBuilderAliases.VariantDataTypeKey(componentId),
+                    "UMBFY - " + component.Name + " Variant",
+                    SchemaFolderCatalog.DtThemeAppearanceKey,
+                    component.SupportedVariants.Select(v => v.Id).ToArray(),
+                    VariantPickerUiAlias,
+                    reconcile: true,
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return variantPickers;
+    }
+
     private async Task EnsureSiteBuilderAsync(
         StarterKitDataTypeSet dts,
         IDataType buttonGroup,
@@ -97,26 +131,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 ["none", "start", "end"], null, reconcile: true, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
-        Dictionary<Guid, IDataType> variantPickers = [];
-        foreach ((string componentId, Guid settingsKey) in ComponentSettings)
-        {
-            if (!_registry.TryGet(componentId, out IComponentDescriptor? component) || component is null)
-            {
-                continue;
-            }
-
-            variantPickers[settingsKey] = await _siteDataTypes.EnsureDropdownAsync(
-                    SiteBuilderAliases.VariantDataTypeKey(componentId),
-                    "UMBFY - " + component.Name + " Variant",
-                    SchemaFolderCatalog.DtThemeAppearanceKey,
-                    component.SupportedVariants.Select(v => v.Id).ToArray(),
-                    VariantPickerUiAlias,
-                    reconcile: true,
-                    created,
-                    skipped,
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
+        IReadOnlyDictionary<Guid, IDataType> variantPickers = dts.VariantPickers;
 
         IDataType headerVariant = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.VariantDataTypeKey(StarterKitConstants.HeaderComponentId), "UMBFY - Header Variant",

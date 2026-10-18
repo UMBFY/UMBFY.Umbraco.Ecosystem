@@ -22,7 +22,7 @@ public sealed class FoundationComponentRenderer : IFoundationComponentRenderer
 {
     private readonly IComponentRegistry _registry;
     private readonly IComponentVariantResolver _variants;
-    private readonly IThemeManagementService _themes;
+    private readonly IBuiltInThemes _themes;
     private readonly AppearanceResolver _appearance;
     private readonly IComponentAssetDependencyResolver _assets;
     private readonly ComponentRenderingDiagnostics _diagnostics;
@@ -31,7 +31,7 @@ public sealed class FoundationComponentRenderer : IFoundationComponentRenderer
     public FoundationComponentRenderer(
         IComponentRegistry registry,
         IComponentVariantResolver variants,
-        IThemeManagementService themes,
+        IBuiltInThemes themes,
         AppearanceResolver appearance,
         IComponentAssetDependencyResolver assets,
         ComponentRenderingDiagnostics diagnostics,
@@ -59,9 +59,7 @@ public sealed class FoundationComponentRenderer : IFoundationComponentRenderer
             IComponentDescriptor component = _registry.GetRequired(StarterKitConstants.HeroComponentId);
             ComponentVariant variant = _variants.Resolve(component, variantId);
             string viewPath = _variants.ResolveViewName(component, variant);
-            EffectiveTheme theme = await _themes
-                .GetEffectiveForSiteAsync(new ThemeSiteScope(siteScopeId), cancellationToken)
-                .ConfigureAwait(false);
+            EffectiveTheme theme = _themes.Resolve(null);
 
             ComponentAppearanceSettings componentAppearance = component.DefaultAppearance;
             if (variant.Id.StartsWith("centered", StringComparison.OrdinalIgnoreCase))
@@ -104,7 +102,7 @@ public sealed class FoundationComponentRenderer : IFoundationComponentRenderer
                 appearance,
                 theme.ThemeId,
                 css,
-                assets.ThemeStylesheet?.PublicUrl);
+                StylesheetUrl: null);
 
             sw.Stop();
             _diagnostics.RecordRender(sw.Elapsed, true, content.Heading.Length + 512);
@@ -116,7 +114,6 @@ public sealed class FoundationComponentRenderer : IFoundationComponentRenderer
                 settings,
                 theme,
                 appearance,
-                assets.ThemeStylesheet,
                 assets.DependencyKeys,
                 [$"render-ms:{(long)sw.Elapsed.TotalMilliseconds}"],
                 true);

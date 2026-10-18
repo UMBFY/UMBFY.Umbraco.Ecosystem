@@ -14,7 +14,6 @@ public sealed record ThemeConfiguration(
     string PreferredColorScheme,
     IReadOnlyList<string>? AvailableColorSchemes = null,
     IReadOnlyDictionary<string, ComponentAppearanceSettings>? ComponentPresets = null,
-    IReadOnlyDictionary<string, ButtonStylePreset>? ButtonPresets = null,
     IReadOnlyDictionary<string, string>? SparseTokenOverrides = null)
 {
     public const string ColorSchemeLight = "light";
@@ -34,7 +33,6 @@ public sealed record ThemeConfiguration(
                 ColorSchemeSystem,
             ],
             ComponentPresets: CreateNeutralComponentPresets(),
-            ButtonPresets: ButtonStylePreset.NeutralDefaults.ToDictionary(p => p.Id, StringComparer.Ordinal),
             SparseTokenOverrides: null);
 
     public IReadOnlyList<string> ResolvedAvailableColorSchemes =>
@@ -44,9 +42,6 @@ public sealed record ThemeConfiguration(
 
     public IReadOnlyDictionary<string, ComponentAppearanceSettings> ResolvedComponentPresets =>
         ComponentPresets ?? CreateNeutralComponentPresets();
-
-    public IReadOnlyDictionary<string, ButtonStylePreset> ResolvedButtonPresets =>
-        ButtonPresets ?? ButtonStylePreset.NeutralDefaults.ToDictionary(p => p.Id, StringComparer.Ordinal);
 
     public static IReadOnlyDictionary<string, ComponentAppearanceSettings> CreateNeutralComponentPresets() =>
         new Dictionary<string, ComponentAppearanceSettings>(StringComparer.Ordinal)

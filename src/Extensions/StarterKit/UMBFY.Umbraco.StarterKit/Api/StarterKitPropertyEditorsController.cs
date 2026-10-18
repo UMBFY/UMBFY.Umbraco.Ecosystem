@@ -99,10 +99,6 @@ public sealed class StarterKitPropertyEditorsController : ManagementApiControlle
                 _validator.ValidateBackground(PropertyEditorJson.Deserialize<BackgroundStyleValue>(json)),
             PropertyEditorCatalog.ButtonStylePicker =>
                 _validator.ValidateButton(PropertyEditorJson.Deserialize<ButtonStyleValue>(json)),
-            PropertyEditorCatalog.ContentStylePicker =>
-                _validator.ValidateContentStyle(PropertyEditorJson.Deserialize<ContentStyleValue>(json)),
-            PropertyEditorCatalog.SectionStylePicker =>
-                _validator.ValidateSectionStyle(PropertyEditorJson.Deserialize<SectionStyleValue>(json)),
             PropertyEditorCatalog.TrackingSettings =>
                 _validator.ValidateTracking(PropertyEditorJson.Deserialize<TrackingSettingsValue>(json)),
             PropertyEditorCatalog.ThemeSelector =>

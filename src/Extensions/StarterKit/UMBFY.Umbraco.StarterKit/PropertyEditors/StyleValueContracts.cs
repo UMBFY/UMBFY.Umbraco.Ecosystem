@@ -214,26 +214,6 @@ public sealed record ButtonStyleValue(
             Size: "medium");
 }
 
-/// <summary>THEME-R05: Content Style Picker — stable Content Style id or inherit.</summary>
-public sealed record ContentStyleValue(
-    string SchemaVersion,
-    StyleValueMode Mode,
-    string? StyleId = null)
-{
-    public static ContentStyleValue Inherit() =>
-        new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit);
-}
-
-/// <summary>THEME-R07: Section Style Picker — stable Section Style id or inherit.</summary>
-public sealed record SectionStyleValue(
-    string SchemaVersion,
-    StyleValueMode Mode,
-    string? StyleId = null)
-{
-    public static SectionStyleValue Inherit() =>
-        new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit);
-}
-
 /// <summary>Page-level theme selection (not global activation).</summary>
 public sealed record ThemeSelectorValue(
     string SchemaVersion,

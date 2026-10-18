@@ -1,4 +1,3 @@
-using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 
@@ -15,7 +14,6 @@ public sealed record ComponentRenderContext(
     object Settings,
     EffectiveTheme Theme,
     ResolvedAppearance Appearance,
-    ThemeStylesheetReference? Stylesheet,
     IReadOnlyList<string> AssetDependencies,
     IReadOnlyList<string> Diagnostics,
     bool IsSuccess,
@@ -34,7 +32,6 @@ public sealed record ComponentRenderContext(
             Settings: new object(),
             Theme: null!,
             Appearance: null!,
-            Stylesheet: null,
             AssetDependencies: Array.Empty<string>(),
             Diagnostics: [errorCode],
             IsSuccess: false,
@@ -51,7 +48,6 @@ public sealed record TextSectionRenderModel(
     ComponentVariant Variant,
     EffectiveTheme Theme,
     ResolvedAppearance Appearance,
-    ThemeStylesheetReference? Stylesheet,
     string ThemeScopeAttribute,
     string CssClasses,
     string? InlineStyle = null,

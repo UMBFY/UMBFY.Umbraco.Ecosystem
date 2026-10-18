@@ -93,6 +93,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             StarterKitDataTypeSet dts = await _dataTypes
                 .EnsureDataTypesAsync(created, skipped, diagnostics, cancellationToken)
                 .ConfigureAwait(false);
+            dts.VariantPickers = await EnsureVariantPickersAsync(created, skipped, cancellationToken).ConfigureAwait(false);
 
             // Shared items first (Block List allowed types)
             await EnsureButtonElementAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
@@ -670,7 +671,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "Text section appearance settings.",
                 "icon-settings",
                 SchemaFolderCatalog.DocComponentSettingsKey,
-                AppearanceProps(dts, includeTypography: true),
+                AppearanceProps(dts, ComponentSchemaAliases.TextSectionSettingsKey, includeTypography: true),
                 created, skipped, cancellationToken).ConfigureAwait(false);
     }
 
@@ -714,7 +715,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     // background / spacing / responsive: umbfyBlockChrome composition (v13).
                     // Overlay strength: Style → Background. Text Colour / Heading Style / Intro Text Style
                     // are retired on Hero (Heading Editor + Background cover look and contrast).
-                    FullWidthProp("variant", "Variant", dts.HeroVariant, "appearance", "Appearance", 0),
+                    FullWidthProp("variant", "Variant", dts.Variant(ComponentSchemaAliases.HeroSettingsKey), "appearance", "Appearance", 0),
                     Prop("heroHeight", "Height", dts.HeroHeight, "layout", "Layout", 1,
                         "Small, Medium, Large, or Fit to viewport. With Card / Elevated / Inverted this sizes the floating panel; otherwise the full section band."),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
@@ -761,7 +762,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 91, isLegacy: true),
                 ],
-                AppearanceProps(dts, includeGap: true),
+                AppearanceProps(dts, ComponentSchemaAliases.FeatureGridSettingsKey, includeGap: true),
                 dts,
                 created,
                 skipped,
@@ -785,7 +786,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 [
-                    FullWidthProp("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
+                    FullWidthProp("variant", "Variant", dts.Variant(ComponentSchemaAliases.CardGridSettingsKey), "appearance", "Appearance", 0),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     FullWidthProp("gap", "Gap", dts.Spacing, "appearance", "Appearance", 2),
                 ],
@@ -812,7 +813,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 [
-                    FullWidthProp("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
+                    FullWidthProp("variant", "Variant", dts.Variant(ComponentSchemaAliases.ContentMediaSettingsKey), "appearance", "Appearance", 0),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("mediaWidth", "Media Width", dts.ContainerWidth, "appearance", "Appearance", 2),
                 ],
@@ -837,7 +838,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts),
+                AppearanceProps(dts, ComponentSchemaAliases.CtaBannerSettingsKey),
                 dts,
                 created,
                 skipped,
@@ -859,7 +860,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("items", "Items", faqItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.FaqSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -880,7 +881,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("items", "Items", testimonialItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.TestimonialsSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -901,7 +902,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("items", "Items", statisticItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.StatisticsSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -922,7 +923,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("items", "Items", logoItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.LogoCloudSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -943,7 +944,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("plans", "Plans", pricingPlans, "items", "Items", 0),
                     Prop("plansJson", "Plans (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.PricingSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -966,7 +967,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("images", "Images", dts.MultipleImages, "items", "Items", 1),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.ImageGallerySettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -987,7 +988,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("items", "Items", featureItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.IconListSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -1009,7 +1010,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("content", "Content", dts.RelatedContent, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.RelatedContentSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -1031,7 +1032,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("caption", "Caption", dts.TextBox, "content", "Content", 3),
                     Prop("aspectRatio", "Aspect Ratio", dts.TextBox, "content", "Content", 4),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.VideoEmbedSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -1052,7 +1053,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("items", "Items", tabItems, "items", "Items", 0),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.TabsSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -1075,7 +1076,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, includeGap: true),
+                AppearanceProps(dts, ComponentSchemaAliases.TeamSettingsKey, includeGap: true),
                 dts,
                 created,
                 skipped,
@@ -1097,7 +1098,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.ProcessSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -1123,7 +1124,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("secondsLabel", "Seconds label", dts.TextBox, "content", "Content", 7),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.CountdownSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -1145,7 +1146,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, minimal: true),
+                AppearanceProps(dts, ComponentSchemaAliases.ScheduleSettingsKey, minimal: true),
                 dts,
                 created,
                 skipped,
@@ -1168,7 +1169,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("itemsJson", "Items (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
-                AppearanceProps(dts, includeGap: true),
+                AppearanceProps(dts, ComponentSchemaAliases.CaseStudySettingsKey, includeGap: true),
                 dts,
                 created,
                 skipped,
@@ -1222,6 +1223,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
 
     private static SchemaPropertyDefinition[] AppearanceProps(
         StarterKitDataTypeSet dts,
+        Guid settingsKey,
         bool includeTypography = false,
         bool includeGap = false,
         bool minimal = false)
@@ -1230,7 +1232,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         // Appearance editors use label-on-top so custom PEs render full width.
         List<SchemaPropertyDefinition> props =
         [
-            FullWidthProp("variant", "Variant", dts.ComponentVariant, "appearance", "Appearance", 0),
+            FullWidthProp("variant", "Variant", dts.Variant(settingsKey), "appearance", "Appearance", 0),
             Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
         ];
 

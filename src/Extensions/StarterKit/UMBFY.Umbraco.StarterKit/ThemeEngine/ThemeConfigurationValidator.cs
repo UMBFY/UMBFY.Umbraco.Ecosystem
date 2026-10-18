@@ -8,15 +8,6 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine;
 /// </summary>
 public sealed class ThemeConfigurationValidator
 {
-    private static readonly HashSet<string> KnownButtonVariants = new(StringComparer.Ordinal)
-    {
-        ButtonStylePreset.VariantPrimary,
-        ButtonStylePreset.VariantSecondary,
-        ButtonStylePreset.VariantOutline,
-        ButtonStylePreset.VariantGhost,
-        ButtonStylePreset.VariantText,
-    };
-
     private readonly DesignTokenValidator _tokenValidator;
 
     public ThemeConfigurationValidator(DesignTokenValidator tokenValidator)
@@ -89,26 +80,6 @@ public sealed class ThemeConfigurationValidator
 
             ValidateTokenRef(preset.Value.BackgroundTokenId, flat, "component preset background", errors);
             ValidateTokenRef(preset.Value.TextTokenId, flat, "component preset text", errors);
-        }
-
-        foreach (KeyValuePair<string, ButtonStylePreset> button in configuration.ResolvedButtonPresets)
-        {
-            if (string.IsNullOrWhiteSpace(button.Key) || string.IsNullOrWhiteSpace(button.Value.Id))
-            {
-                errors.Add("Button preset id must not be empty.");
-                continue;
-            }
-
-            if (!KnownButtonVariants.Contains(button.Value.Variant))
-            {
-                errors.Add($"Button preset '{button.Key}' has unsupported variant '{button.Value.Variant}'.");
-            }
-
-            ValidateTokenRef(button.Value.BackgroundTokenId, flat, $"button {button.Key} background", errors);
-            ValidateTokenRef(button.Value.ForegroundTokenId, flat, $"button {button.Key} foreground", errors);
-            ValidateTokenRef(button.Value.BorderTokenId, flat, $"button {button.Key} border", errors);
-            ValidateTokenRef(button.Value.HoverBackgroundTokenId, flat, $"button {button.Key} hover background", errors);
-            ValidateTokenRef(button.Value.FocusRingTokenId, flat, $"button {button.Key} focus", errors);
         }
 
         return errors.Count == 0

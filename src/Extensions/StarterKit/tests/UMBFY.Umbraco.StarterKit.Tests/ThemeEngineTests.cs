@@ -1,10 +1,8 @@
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
-using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -171,15 +169,13 @@ public sealed class ThemeEngineTests
     }
 
     [Fact]
-    public void ButtonAndComponentPresets_ResolveFromNeutral()
+    public void ComponentPresets_ResolveFromNeutral()
     {
         (ThemeRegistry registry, _, ThemeInheritanceResolver inheritance) = CreateStack();
         registry.Register(NeutralTestTheme.Create());
         EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
 
         Assert.Contains("umbfy.preset.hero.default", effective.ComponentPresets.Keys);
-        Assert.Contains("umbfy.button.primary", effective.ButtonPresets.Keys);
-        Assert.Equal(ButtonStylePreset.VariantPrimary, effective.ButtonPresets["umbfy.button.primary"].Variant);
     }
 
     [Fact]
@@ -194,197 +190,6 @@ public sealed class ThemeEngineTests
 
         Assert.Contains("prefers-color-scheme: dark", css, StringComparison.Ordinal);
         Assert.Contains("color-scheme: light dark", css, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task InMemoryStore_DraftPublishActivateRollback()
-    {
-        InMemoryThemeStore store = new();
-        ThemeMetadata meta = new(
-            "umbfy.theme.customer",
-            "Customer",
-            "1.0.0",
-            StarterKitConstants.DefaultThemeId,
-            "Customer theme",
-            Category: ThemeConstants.ThemeCategoryCustomer);
-
-        ThemeRecord created = await store.UpsertThemeAsync(meta, null);
-        ThemeConfiguration config = ThemeConfiguration.CreateNeutral() with { ThemeId = meta.Id };
-        ThemeRevision draft = await store.SaveDraftAsync(meta.Id, config, "initial", "tester", created.RowVersion);
-        ThemeRecord afterDraft = (await store.GetThemeAsync(meta.Id))!;
-        ThemeRevision published = await store.PublishAsync(meta.Id, draft.RevisionId, afterDraft.RowVersion, "tester");
-
-        Assert.Equal(ThemeRevisionState.Published, published.State);
-        ThemeActivation activation = await store.ActivateAsync(
-            ThemeSiteScope.Default,
-            meta.Id,
-            published.RevisionId,
-            null,
-            "tester");
-        Assert.Equal(meta.Id, activation.ActiveThemeId);
-
-        ThemeConfiguration v2 = config with
-        {
-            Tokens = DesignTokens.CreateNeutralDefaults() with
-            {
-                Colors = ColorPalette.NeutralDefaults with { Accent = "#abcdef" },
-            },
-        };
-        ThemeRecord afterPublish = (await store.GetThemeAsync(meta.Id))!;
-        ThemeRevision draft2 = await store.SaveDraftAsync(meta.Id, v2, "v2", "tester", afterPublish.RowVersion);
-        ThemeRecord afterDraft2 = (await store.GetThemeAsync(meta.Id))!;
-        ThemeRevision published2 = await store.PublishAsync(meta.Id, draft2.RevisionId, afterDraft2.RowVersion, "tester");
-        Assert.Equal(ThemeRevisionState.Published, published2.State);
-
-        ThemeRecord beforeRollback = (await store.GetThemeAsync(meta.Id))!;
-        ThemeRevision rolled = await store.RollbackAsync(
-            meta.Id,
-            published.RevisionId,
-            beforeRollback.RowVersion,
-            "tester",
-            "rollback to first");
-        Assert.Equal(ThemeRevisionState.Published, rolled.State);
-        Assert.NotEqual(published.RevisionId, rolled.RevisionId);
-        Assert.Equal(config.Tokens.Colors.Accent, rolled.Configuration.Tokens.Colors.Accent);
-
-        IReadOnlyList<ThemeRevision> history = await store.ListRevisionsAsync(meta.Id);
-        Assert.True(history.Count >= 3);
-    }
-
-    [Fact]
-    public async Task InMemoryStore_ConcurrentPublishConflict()
-    {
-        InMemoryThemeStore store = new();
-        ThemeMetadata meta = new("umbfy.theme.conflict", "Conflict", "1.0.0", null, "x");
-        ThemeRecord created = await store.UpsertThemeAsync(meta, null);
-        ThemeConfiguration config = ThemeConfiguration.CreateNeutral() with { ThemeId = meta.Id };
-        ThemeRevision draft = await store.SaveDraftAsync(meta.Id, config, null, null, created.RowVersion);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => store.PublishAsync(meta.Id, draft.RevisionId, expectedThemeRowVersion: 1, null));
-    }
-
-    [Fact]
-    public async Task ManagementService_ImportExportAndUnauthorized()
-    {
-        (ThemeRegistry registry, ThemeConfigurationValidator validator, ThemeInheritanceResolver inheritance) = CreateStack();
-        registry.Register(NeutralTestTheme.Create());
-        InMemoryThemeStore store = new();
-        ThemeEffectiveCache cache = new(new MemoryCache(new MemoryCacheOptions()));
-        ThemeCacheInvalidator invalidator = new(cache);
-        ThemeImportExportService importExport = new(validator, registry);
-
-        ThemeManagementService permissive = new(
-            store,
-            registry,
-            inheritance,
-            validator,
-            new PermissiveThemeMutationGate(),
-            invalidator,
-            cache,
-            importExport);
-
-        string exported = await permissive.ExportAsync(StarterKitConstants.DefaultThemeId);
-        Assert.Contains(StarterKitSchemaVersions.ThemePackage, exported, StringComparison.Ordinal);
-
-        ThemePackageDocument package = ThemeDocumentSerializer.DeserializePackage(exported);
-        package = package with
-        {
-            Metadata = package.Metadata with
-            {
-                Id = "umbfy.theme.imported",
-                IsBuiltIn = false,
-                ParentThemeId = StarterKitConstants.DefaultThemeId,
-            },
-            Configuration = package.Configuration with { ThemeId = "umbfy.theme.imported" },
-        };
-        string importJson = ThemeDocumentSerializer.SerializePackage(package);
-
-        ThemeImportResult dry = await permissive.ImportAsync(importJson, dryRun: true);
-        Assert.True(dry.Success);
-
-        ThemeImportResult applied = await permissive.ImportAsync(importJson, dryRun: false);
-        Assert.True(applied.Success);
-        Assert.NotNull(await store.GetDraftAsync("umbfy.theme.imported"));
-        Assert.Null(await store.GetPublishedAsync("umbfy.theme.imported"));
-
-        ThemeManagementService denied = new(
-            store,
-            registry,
-            inheritance,
-            validator,
-            new DenyThemeMutationGate(),
-            invalidator,
-            cache,
-            importExport);
-
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => denied.SaveDraftAsync("umbfy.theme.imported", package.Configuration, null, null, 1));
-
-        ThemeImportResult unsafeImport = await permissive.ImportAsync(
-            """{"schemaVersion":"umbfy.starterkit.theme/1","metadata":{"id":"x"},"configuration":{}} <script>alert(1)</script>""",
-            dryRun: true);
-        Assert.False(unsafeImport.Success);
-    }
-
-    [Fact]
-    public async Task ManagementService_SiteActivationIsolated()
-    {
-        (ThemeRegistry registry, ThemeConfigurationValidator validator, ThemeInheritanceResolver inheritance) = CreateStack();
-        registry.Register(NeutralTestTheme.Create());
-        InMemoryThemeStore store = new();
-        ThemeEffectiveCache cache = new(new MemoryCache(new MemoryCacheOptions()));
-        ThemeCacheInvalidator invalidator = new(cache);
-        ThemeManagementService svc = new(
-            store,
-            registry,
-            inheritance,
-            validator,
-            new PermissiveThemeMutationGate(),
-            invalidator,
-            cache,
-            new ThemeImportExportService(validator, registry));
-
-        ThemeMetadata meta = new(
-            "umbfy.theme.site-a",
-            "Site A",
-            "1.0.0",
-            StarterKitConstants.DefaultThemeId,
-            "A");
-        ThemeRecord created = await svc.UpsertThemeAsync(meta, null);
-        ThemeRevision draft = await svc.SaveDraftAsync(
-            meta.Id,
-            ThemeConfiguration.CreateNeutral() with { ThemeId = meta.Id },
-            "d",
-            "u",
-            created.RowVersion);
-        ThemeRecord afterDraft = (await store.GetThemeAsync(meta.Id))!;
-        await svc.PublishAsync(meta.Id, draft.RevisionId, afterDraft.RowVersion, "u");
-
-        ThemeSiteScope siteA = ThemeSiteScope.FromRootKey(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
-        ThemeSiteScope siteB = ThemeSiteScope.FromRootKey(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
-        await svc.ActivateAsync(siteA, meta.Id, null, "u");
-
-        EffectiveTheme forA = await svc.GetEffectiveForSiteAsync(siteA);
-        EffectiveTheme forB = await svc.GetEffectiveForSiteAsync(siteB);
-        Assert.Equal(meta.Id, forA.ThemeId);
-        Assert.Equal(StarterKitConstants.DefaultThemeId, forB.ThemeId);
-
-        // A site without its own activation follows the default site's activated theme.
-        await svc.ActivateAsync(ThemeSiteScope.Default, meta.Id, null, "u");
-        Assert.Equal(meta.Id, (await svc.GetEffectiveForSiteAsync(siteB)).ThemeId);
-        Assert.Equal(meta.Id, (await svc.GetEffectiveForSiteAsync(siteA)).ThemeId);
-    }
-
-    [Fact]
-    public void MigrationPlan_DefinesThemeTables()
-    {
-        StarterKitThemePackageMigrationPlan plan = new();
-        Assert.Equal(StarterKitConstants.PackageId, plan.PackageId);
-        Assert.Contains("AsyncMigrationBase", typeof(CreateStarterKitThemeTables).BaseType?.Name ?? string.Empty, StringComparison.Ordinal);
-        Assert.Equal("umbfyStarterKitTheme", ThemeConstants.ThemesTableName);
-        Assert.True(typeof(NPocoThemeStore).IsSealed);
-        Assert.Contains(typeof(IThemeStore), typeof(NPocoThemeStore).GetInterfaces());
     }
 
     [Fact]

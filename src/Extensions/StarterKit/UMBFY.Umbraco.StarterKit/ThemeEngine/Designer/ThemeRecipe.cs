@@ -35,9 +35,6 @@ public sealed class ThemeRecipe
     /// <summary>THEME-R03: Content Style registry (always includes <c>umbfy-content-default</c> after normalize).</summary>
     public RecipeTextStyles? Text { get; init; }
 
-    /// <summary>THEME-R07: Section Style registry (null until used; normalize injects default when present).</summary>
-    public RecipeSectionStyles? Sections { get; init; }
-
     /// <summary>THEME-R06: Header appearance palette (null inherits chrome defaults).</summary>
     public RecipeHeaderAppearance? Header { get; init; }
 
@@ -125,7 +122,6 @@ public sealed class ThemeRecipe
         Palette = Palette?.Normalize() is { IsEmpty: false } palette ? palette : null,
         Buttons = (Buttons ?? new RecipeButtons()).Normalize(),
         Text = (Text ?? new RecipeTextStyles()).Normalize(),
-        Sections = (Sections ?? new RecipeSectionStyles()).Normalize(),
         Header = Header?.Normalize() is { IsEmpty: false } header ? header : null,
         Footer = Footer?.Normalize() is { IsEmpty: false } footer ? footer : null,
         Fonts = (Fonts ?? new RecipeFonts()).Normalize(),

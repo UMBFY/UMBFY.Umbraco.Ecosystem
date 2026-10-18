@@ -73,20 +73,8 @@ public sealed class ComponentLibraryDocumentTests
             foundationMarkup,
             FoundationComponentsTests.CreateFoundationRenderer(),
             new ComponentVariantResolver(),
-            new StubAssets(),
             inheritance,
             new ThemeCssCompiler(new CssVariableGenerator(), new CssOptimizer(), new AssetPipelineDiagnostics()),
             new ButtonGroupResolver(links, new PropertyEditorValueValidator()));
-    }
-
-    private sealed class StubAssets : IThemeAssetResolver
-    {
-        public Task<ThemeStylesheetReference?> ResolvePublishedAsync(string siteScopeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ThemeStylesheetReference?>(new ThemeStylesheetReference(
-                siteScopeId, StarterKitConstants.DefaultThemeId, Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"),
-                "themes/n.css", "/assets/umbfy/themes/n.css", "hash", "text/css", null, false));
-
-        public Task<ThemeStylesheetReference?> ResolveForThemeAsync(string themeId, Guid revisionId, CancellationToken cancellationToken = default) =>
-            ResolvePublishedAsync("site:default", cancellationToken);
     }
 }
