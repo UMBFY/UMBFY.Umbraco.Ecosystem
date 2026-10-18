@@ -303,6 +303,8 @@ public sealed class ThemeDesignerTests
 
         ThemeBuildResult result = ThemeRecipeBuilder.Build(
             new ThemeRecipe { Overrides = new() { [DesignTokenIds.ColorPrimary] = "#123456", [DesignTokenIds.Space4] = "red" } }, "x.y", "t");
-        Assert.Equal("[data-umbfy-theme=\"x.y\"]{--umbfy-color-primary:#123456;}\n", result.ExtraCss);
+        // Schema 3 ExtraCss also emits Default Button/Content/Section registries; overrides must still appear.
+        Assert.Contains("[data-umbfy-theme=\"x.y\"]{--umbfy-color-primary:#123456;}", result.ExtraCss, StringComparison.Ordinal);
+        Assert.DoesNotContain("--umbfy-space-4:red", result.ExtraCss, StringComparison.Ordinal);
     }
 }
