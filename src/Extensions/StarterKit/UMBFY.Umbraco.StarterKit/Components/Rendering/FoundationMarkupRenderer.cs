@@ -25,8 +25,6 @@ public interface IFoundationMarkupRenderer
     string RenderButtonGroup(UmbfyButtonGroupRenderModel model);
     string RenderSocialLinks(IReadOnlyList<ResolvedSocialLink> links);
     string RenderBreadcrumbs(BreadcrumbTrail trail);
-    string RenderSectionContainer(SectionContainerRenderModel model);
-    string RenderColumns(ColumnsRenderModel model);
     string RenderMobileNavScriptTag();
 }
 
@@ -981,38 +979,6 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         return sb.ToString();
     }
 
-    public string RenderSectionContainer(SectionContainerRenderModel model)
-    {
-        StringBuilder sb = new();
-        sb.Append("<section class=\"").Append(E(model.CssClasses)).Append('"');
-        if (!string.IsNullOrWhiteSpace(model.Settings.AnchorId))
-        {
-            sb.Append(" id=\"").Append(E(SanitizeAnchor(model.Settings.AnchorId!))).Append('"');
-        }
-
-        sb.Append(" data-umbfy-component=\"section-container\" data-umbfy-theme=\"")
-            .Append(E(model.ThemeScopeAttribute)).Append("\">");
-        sb.Append("<div class=\"umbfy-section__inner umbfy-container\">")
-            .Append(model.InnerHtml ?? string.Empty)
-            .Append("</div></section>");
-        return sb.ToString();
-    }
-
-    public string RenderColumns(ColumnsRenderModel model)
-    {
-        StringBuilder sb = new();
-        sb.Append("<div class=\"").Append(E(model.CssClasses))
-            .Append("\" data-umbfy-component=\"columns\" style=\"display:grid;grid-template-columns:")
-            .Append(E(model.GridTemplate)).Append(";gap:var(--umbfy-space-4);\">");
-        foreach (string col in model.ColumnHtml)
-        {
-            sb.Append("<div class=\"umbfy-columns__col\">").Append(col).Append("</div>");
-        }
-
-        sb.Append("</div>");
-        return sb.ToString();
-    }
-
     public string RenderMobileNavScriptTag() =>
         "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-mobile-nav.js\"></script>";
 
@@ -1275,21 +1241,6 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         return Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri) && uri.Scheme is "https" or "http"
             ? uri.AbsoluteUri
             : null;
-    }
-
-    private static string SanitizeAnchor(string value)
-    {
-        char[] buffer = new char[value.Length];
-        int n = 0;
-        foreach (char c in value.Trim())
-        {
-            if (char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':')
-            {
-                buffer[n++] = c;
-            }
-        }
-
-        return n == 0 ? "section" : new string(buffer, 0, n);
     }
 
     private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);

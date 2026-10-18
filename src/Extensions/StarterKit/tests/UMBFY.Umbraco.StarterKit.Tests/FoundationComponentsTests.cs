@@ -37,11 +37,6 @@ public sealed class FoundationComponentsTests
         ComponentRegistry registry = new();
         FoundationComponentRegistration.RegisterAll(registry);
         return new FoundationComponentRenderer(
-            new SiteConfigurationResolver(new InMemorySiteConfigurationStore()),
-            new NavigationResolver(new UmbfyLinkResolver()),
-            new SocialLinkResolver(new UmbfyLinkResolver()),
-            new UmbfyLinkResolver(),
-            new ButtonGroupResolver(new UmbfyLinkResolver(), new PropertyEditorValueValidator()),
             registry,
             new ComponentVariantResolver(),
             new StubThemes(effective),
@@ -157,14 +152,30 @@ public sealed class FoundationComponentsTests
         FoundationComponentRenderer renderer = CreateFoundationRenderer();
         FoundationMarkupRenderer markup = new();
 
-        HeaderRenderModel header = await renderer.BuildHeaderAsync("site:default", "/");
+        SiteConfiguration site = SiteConfiguration.CreateDemo("site:default");
+        HeaderRenderModel header = new(
+            site.Brand,
+            new NavigationResolver(new UmbfyLinkResolver()).Resolve(site.PrimaryNavigation, "/", "horizontal"),
+            null,
+            site.Header,
+            "standard",
+            StarterKitConstants.DefaultThemeId,
+            "umbfy-component umbfy-component--header");
         string headerHtml = markup.RenderHeader(header);
         Assert.Contains("data-umbfy-component=\"header\"", headerHtml, StringComparison.Ordinal);
         Assert.Contains("data-umbfy-nav-toggle", headerHtml, StringComparison.Ordinal);
         Assert.Contains("umbfy-mobile-nav", headerHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("javascript:", headerHtml, StringComparison.OrdinalIgnoreCase);
 
-        FooterRenderModel footer = await renderer.BuildFooterAsync("site:default");
+        FooterRenderModel footer = new(
+            site.Brand,
+            site.Footer,
+            [],
+            new SocialLinkResolver(new UmbfyLinkResolver()).Resolve(site.SocialLinks),
+            site.CopyrightText,
+            "standard",
+            StarterKitConstants.DefaultThemeId,
+            "umbfy-component umbfy-component--footer");
         string footerHtml = markup.RenderFooter(footer);
         Assert.Contains("data-umbfy-component=\"footer\"", footerHtml, StringComparison.Ordinal);
         Assert.Contains("umbfy-social", footerHtml, StringComparison.Ordinal);
@@ -238,15 +249,6 @@ public sealed class FoundationComponentsTests
         Assert.True(appCtx.IsSuccess);
         string appHtml = markup.RenderHero(appHero);
         Assert.Contains("umbfy-hero__media--app-mock", appHtml, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Columns_GridTemplatesAreDeterministic()
-    {
-        FoundationComponentRenderer renderer = CreateFoundationRenderer();
-        Assert.Equal("1fr 1fr", renderer.ColumnsGridTemplate(ColumnLayoutPreset.TwoEqual));
-        Assert.Equal("3fr 7fr", renderer.ColumnsGridTemplate(ColumnLayoutPreset.ThirtySeventy));
-        Assert.Equal("1fr 1fr 1fr 1fr", renderer.ColumnsGridTemplate(ColumnLayoutPreset.FourEqual));
     }
 
     [Fact]

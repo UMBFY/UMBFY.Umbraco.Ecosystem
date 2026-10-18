@@ -44,7 +44,8 @@ public sealed class SchemaArchitectureTests
         Assert.Contains(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.SingleImageName);
         Assert.Contains(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.SingleLinkName);
         Assert.Contains(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.FeatureItemsName);
-        Assert.Contains(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.ColorTokenPickerName);
+        Assert.DoesNotContain(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.ColorTokenPickerName);
+        Assert.Contains(StarterKitDataTypeCatalog.ColorTokenPickerKey, RetiredSchema.DataTypes);
         Assert.Contains(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.BackgroundEditorName);
         Assert.Equal(
             ComponentSchemaAliases.ButtonGroupDataTypeKey,

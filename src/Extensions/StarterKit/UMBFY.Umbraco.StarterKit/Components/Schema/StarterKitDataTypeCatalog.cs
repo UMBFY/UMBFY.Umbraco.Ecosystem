@@ -142,8 +142,8 @@ public static class StarterKitDataTypeCatalog
 
     /// <summary>
     /// Data types every install has. Component Variant and Hero Variant are only install scaffolding (settings are
-    /// re-pointed to per-block Style pickers) and Alignment / Section Appearance are no longer installed: all four
-    /// are removed once unused (<see cref="RetiredSchema.DataTypes"/>).
+    /// re-pointed to per-block Style pickers) and Alignment / Section Appearance / Color Token Picker are no longer
+    /// installed: all are removed once unused (<see cref="RetiredSchema.DataTypes"/>).
     /// </summary>
     public static IReadOnlyList<(string Name, Guid Key)> AllNamedKeys { get; } =
     [
@@ -163,7 +163,6 @@ public static class StarterKitDataTypeCatalog
         (NavigationLinkListName, NavigationLinkListKey),
         (PageSectionsName, ComponentSchemaAliases.DemoBlockGridDataTypeKey),
         (ThemeSelectorName, ThemeSelectorKey),
-        (ColorTokenPickerName, ColorTokenPickerKey),
         (TypographyPickerName, TypographyPickerKey),
         (HeadingEditorName, HeadingEditorKey),
         (MediaSourceName, MediaSourceKey),

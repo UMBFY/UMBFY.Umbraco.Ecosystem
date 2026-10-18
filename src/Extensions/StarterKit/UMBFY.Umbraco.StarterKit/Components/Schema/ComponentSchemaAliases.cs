@@ -11,13 +11,11 @@ public static class ComponentSchemaAliases
     public const string TextSectionSettings = "umbfyTextSectionSettings";
     public const string Button = "umbfyButton";
     public const string ButtonGroup = "umbfyButtonGroup";
-    public const string SectionSettings = "umbfySectionSettings";
 
     // SK-06
     public const string HeroContent = "umbfyHero";
     public const string HeroSettings = "umbfyHeroSettings";
     public const string HeaderSettings = "umbfyHeaderSettings";
-    public const string NavigationSettings = "umbfyNavigationSettings";
     public const string FooterSettings = "umbfyFooterSettings";
     public const string Branding = "umbfyBranding";
     public const string ColumnsSettings = "umbfyColumnsSettings";

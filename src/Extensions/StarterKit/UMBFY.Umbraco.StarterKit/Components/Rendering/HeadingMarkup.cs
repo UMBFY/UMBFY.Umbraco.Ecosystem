@@ -5,8 +5,7 @@ namespace UMBFY.Umbraco.StarterKit.Components.Rendering;
 
 /// <summary>
 /// Shared HTML for the Heading composition (<c>umbfyBlockHeading</c>): title, eyebrow, weight and line.
-/// Used by Hero, Text Section, marketing section headers, and the Razor partial
-/// <c>Partials/Umbfy/Shared/_Heading.cshtml</c> so one change applies everywhere.
+/// Used by Hero, Text Section and marketing section headers so one change applies everywhere.
 /// </summary>
 public static class HeadingMarkup
 {
@@ -132,8 +131,3 @@ public static class HeadingMarkup
 
     private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
 }
-
-/// <summary>Model for <c>Partials/Umbfy/Shared/_Heading.cshtml</c>.</summary>
-public sealed record HeadingRenderModel(
-    HeadingValue Heading,
-    HeadingMarkup.Options? Options = null);

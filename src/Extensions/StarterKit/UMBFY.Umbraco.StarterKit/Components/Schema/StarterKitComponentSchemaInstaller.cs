@@ -291,30 +291,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 .ConfigureAwait(false);
             await EnsureVisualEditorsFullWidthAsync(created, cancellationToken).ConfigureAwait(false);
 
+            // Created empty here; EnsureSiteBuilderAsync reconciles the blocks from BlockGridLayout.
             IDataType blockGrid = await _dataTypes.EnsureBlockGridAsync(
-                    [
-                        (ComponentSchemaAliases.TextSectionContentKey, ComponentSchemaAliases.TextSectionSettingsKey),
-                        (ComponentSchemaAliases.HeroContentKey, ComponentSchemaAliases.HeroSettingsKey),
-                        (ComponentSchemaAliases.FeatureGridContentKey, ComponentSchemaAliases.FeatureGridSettingsKey),
-                        (ComponentSchemaAliases.CardGridContentKey, ComponentSchemaAliases.CardGridSettingsKey),
-                        (ComponentSchemaAliases.ContentMediaContentKey, ComponentSchemaAliases.ContentMediaSettingsKey),
-                        (ComponentSchemaAliases.CtaBannerContentKey, ComponentSchemaAliases.CtaBannerSettingsKey),
-                        (ComponentSchemaAliases.FaqContentKey, ComponentSchemaAliases.FaqSettingsKey),
-                        (ComponentSchemaAliases.TestimonialsContentKey, ComponentSchemaAliases.TestimonialsSettingsKey),
-                        (ComponentSchemaAliases.StatisticsContentKey, ComponentSchemaAliases.StatisticsSettingsKey),
-                        (ComponentSchemaAliases.LogoCloudContentKey, ComponentSchemaAliases.LogoCloudSettingsKey),
-                        (ComponentSchemaAliases.PricingContentKey, ComponentSchemaAliases.PricingSettingsKey),
-                        (ComponentSchemaAliases.ImageGalleryContentKey, ComponentSchemaAliases.ImageGallerySettingsKey),
-                        (ComponentSchemaAliases.IconListContentKey, ComponentSchemaAliases.IconListSettingsKey),
-                        (ComponentSchemaAliases.RelatedContentKey, ComponentSchemaAliases.RelatedContentSettingsKey),
-                        (ComponentSchemaAliases.VideoEmbedContentKey, ComponentSchemaAliases.VideoEmbedSettingsKey),
-                        (ComponentSchemaAliases.TabsContentKey, ComponentSchemaAliases.TabsSettingsKey),
-                        (ComponentSchemaAliases.TeamContentKey, ComponentSchemaAliases.TeamSettingsKey),
-                        (ComponentSchemaAliases.ProcessContentKey, ComponentSchemaAliases.ProcessSettingsKey),
-                        (ComponentSchemaAliases.CountdownContentKey, ComponentSchemaAliases.CountdownSettingsKey),
-                        (ComponentSchemaAliases.ScheduleContentKey, ComponentSchemaAliases.ScheduleSettingsKey),
-                        (ComponentSchemaAliases.CaseStudyContentKey, ComponentSchemaAliases.CaseStudySettingsKey),
-                    ],
                     SchemaFolderCatalog.DtPageBuilderKey,
                     created,
                     skipped,

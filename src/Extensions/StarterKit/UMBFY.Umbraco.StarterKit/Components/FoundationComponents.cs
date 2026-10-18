@@ -199,8 +199,8 @@ public sealed class SectionContainerComponent : IComponentDescriptor
     public IReadOnlyList<string> Keywords { get; } = ["section", "container", "layout"];
     public string ContentSchemaReference => "umbfy.content.section-container/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
-    public string ContentElementAlias => ComponentSchemaAliases.SectionSettings;
-    public string SettingsElementAlias => ComponentSchemaAliases.SectionSettings;
+    public string ContentElementAlias => SiteBuilderAliases.SectionBlock;
+    public string SettingsElementAlias => SiteBuilderAliases.SectionBlockSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("default", "Default", "Standard section container."),
@@ -263,7 +263,7 @@ public sealed class ButtonGroupComponent : IComponentDescriptor
     public string ContentSchemaReference => "umbfy.content.button-group/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
     public string ContentElementAlias => ComponentSchemaAliases.ButtonGroup;
-    public string SettingsElementAlias => ComponentSchemaAliases.SectionSettings;
+    public string SettingsElementAlias => ComponentSchemaAliases.ButtonGroup;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
         new("default", "Default", "Inline button group."),

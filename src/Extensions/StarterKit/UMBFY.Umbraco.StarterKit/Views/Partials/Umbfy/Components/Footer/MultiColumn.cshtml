@@ -1,9 +1,0 @@
-@model UMBFY.Umbraco.StarterKit.Components.Rendering.FooterRenderModel
-@{
-    var renderer = Context.RequestServices.GetService(typeof(UMBFY.Umbraco.StarterKit.Components.Rendering.IFoundationMarkupRenderer))
-        as UMBFY.Umbraco.StarterKit.Components.Rendering.IFoundationMarkupRenderer;
-}
-@if (renderer is not null)
-{
-    @Html.Raw(renderer.RenderFooter(Model))
-}

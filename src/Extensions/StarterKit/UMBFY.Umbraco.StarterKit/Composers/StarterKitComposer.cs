@@ -10,7 +10,6 @@ using UMBFY.Umbraco.StarterKit.AssetPipeline.Storage;
 using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Assets;
-using UMBFY.Umbraco.StarterKit.Components.BlockGrid;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Global;
 using UMBFY.Umbraco.StarterKit.Components.Links;
@@ -21,7 +20,6 @@ using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.Core;
-using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
@@ -91,7 +89,6 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ITextSectionContentMapper, TextSectionContentMapper>();
         builder.Services.AddSingleton<IComponentAssetDependencyResolver, ComponentAssetDependencyResolver>();
         builder.Services.AddSingleton<ComponentRenderingDiagnostics>();
-        builder.Services.AddSingleton<IComponentRenderer, ComponentRenderer>();
         builder.Services.AddSingleton<IFoundationComponentRenderer, FoundationComponentRenderer>();
         builder.Services.AddSingleton<ITextSectionMarkupRenderer>(sp =>
             new TextSectionMarkupRenderer(sp.GetRequiredService<IFoundationMarkupRenderer>()));
@@ -99,8 +96,6 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IMarketingItemNormalizer, MarketingItemNormalizer>();
         builder.Services.AddSingleton<IMarketingMarkupRenderer, MarketingMarkupRenderer>();
         builder.Services.AddSingleton<IComponentLibraryDocument, ComponentLibraryDocument>();
-        builder.Services.AddSingleton<IBlockGridIntegrationBoundary, BlockGridComponentMapper>();
-        builder.Services.AddSingleton<BlockGridComponentMapper>();
         builder.Services.AddSingleton<IStarterKitSchemaFolderInstaller, StarterKitSchemaFolderInstaller>();
         builder.Services.AddSingleton<StarterKitDataTypeInstaller>();
         builder.Services.AddSingleton<IStarterKitDataTypeInstaller>(sp => sp.GetRequiredService<StarterKitDataTypeInstaller>());
