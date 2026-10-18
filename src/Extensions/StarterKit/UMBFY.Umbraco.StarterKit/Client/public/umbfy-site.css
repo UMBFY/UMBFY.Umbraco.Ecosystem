@@ -1357,6 +1357,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-card__icon { --umbfy-icon-size: 2rem; color: var(--umbfy-color-primary, #2563eb); }
 .umbfy-card.umbfy-scheme .umbfy-card__icon, .umbfy-card--media-background .umbfy-card__icon { color: inherit; }
 .umbfy-card--type-icon .umbfy-card__icon { --umbfy-icon-size: 2.5rem; }
+/* 0.70: Image card = the picture leads (taller, no icon); a per-card Image Shape still wins (later rule). */
+.umbfy-card--type-image .umbfy-card__media { aspect-ratio: 4 / 3; }
+.umbfy-card--type-image .umbfy-card__icon { display: none; }
 .umbfy-card--type-featured { border-width: 2px; border-color: var(--umbfy-color-primary, #2563eb); box-shadow: var(--umbfy-card-shadow-hover, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1))); }
 .umbfy-card--type-minimal:not(.umbfy-scheme) { border: 0; box-shadow: none; background: transparent; padding: 0; }
 .umbfy-card--ratio-1-1 .umbfy-card__media { aspect-ratio: 1 / 1; }

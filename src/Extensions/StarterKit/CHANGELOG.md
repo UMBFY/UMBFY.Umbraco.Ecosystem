@@ -18,11 +18,13 @@ Now working:
 - **Pricing → Buttons** (the section's own buttons) render under the plans.
 - **Icon List** items use their own settings (background, title / text style, border, hover), like Features.
 - **Gap → Custom** sets the gap (Cards, Features, Team, Case Studies, columns). Team and Case Studies gap presets now reach their lists.
-- **Cards:** image shape **21:9** works. The **Image Top** style insets a rounded image inside the card (Standard bleeds to the edges); it rendered the same as Standard before.
+- **Cards:** image shape **21:9** works. The **Image Top** style insets a rounded image inside the card (Standard bleeds to the edges); it rendered the same as Standard before. **Card Type → Image** now leads with a taller (4:3) picture and no icon; a per-card Image Shape still wins.
 - **FAQ → Allow Multiple Open** shows "on" by default, matching what the page already did (the field showed off while the FAQ allowed several open).
 - **Process → Icon** uses the icon picker (it was a text box; stored icon keys keep working).
 
 Retired (deleted on upgrade only where no content holds a value): **Intro Text Style on Tabs and Video**. Neither block has an introduction, so it styled nothing.
+
+Tooling: the QA component lab is in `tools/starterkit-qa` (schema dump, kit generator, importer, diff and classifier) to re-run after component changes.
 
 ## 0.69.0
 

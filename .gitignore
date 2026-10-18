@@ -535,3 +535,6 @@ dump.rdb
 
 # Local ecosystem SQLite
 **/umbfy-ecosystem.db
+
+# StarterKit QA lab output
+.qa-work/

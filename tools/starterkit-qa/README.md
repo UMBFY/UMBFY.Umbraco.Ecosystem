@@ -1,0 +1,27 @@
+# StarterKit QA component lab
+
+Renders every page block, variant, item and setting of the StarterKit with **one change per page**, then diffs each
+page's `<main>` against its component baseline to find fields that do nothing. Re-run it after any component or
+schema change.
+
+Verdicts: `WORKS` (markup changed and the change is styled or scripted), `NO EFFECT` (identical to baseline),
+`CLASS ONLY, NO CSS` (a class or data attribute appears that no stylesheet or script uses), `EMPTY`, `ERROR`.
+A `NO EFFECT` is not automatically a bug: the value may equal the default, or need site configuration (analytics).
+
+## Run
+
+Needs a local Umbraco host with the StarterKit (e.g. the U18 harness), Python 3, Node with Playwright.
+
+```bash
+export QA_WORK=.qa-work            # scratch output (git-ignored)
+# 1. Schema from the host database (read-only). A fresh install gives the cleanest schema.
+python3 dump_schema.py path/to/Umbraco.sqlite.db
+# 2. Kit: one page per case. QA_MEDIA_KEY = any image key in the host's media library (else media cases are skipped).
+QA_MEDIA_KEY=<guid> python3 generate_kit.py path/to/StarterSites/Kits/qa.json [componentAlias]
+# 3. Build the host with that kit embedded (local only: never commit qa.json), then import it.
+QA_USER=admin@... QA_PASSWORD=... node import.mjs qa "QA" qa.test result.json
+# 4. Fetch, diff, classify -> $QA_WORK/results.json
+QA_HOST=qa.test:5080 QA_ORIGIN=http://127.0.0.1:5080 python3 analyse.py [--refetch]
+```
+
+Large kits can outlast the import call; the server finishes regardless, so check the pages render before step 4.
