@@ -1123,8 +1123,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     return html`
       ${this.#group("Header look", html`
         <p class="td-help">Colours for the site header. Leave on Inherit for theme defaults.
-          Layout cards (sticky, transparent over hero, mega menus) live on the <strong>Header</strong> node under
-          Global Configuration › Navigation — open that node to change layout.</p>
+          <strong>Transparent (over hero)</strong> also lays the header over the opening Hero (same as
+          “Transparent Over Hero” on the Header node). Other layout cards (sticky, floating, mega menus) live on
+          the <strong>Header</strong> node under Global Configuration › Navigation.</p>
         ${this.#schemeTokenSelect("Bar background", h.background, (v) => this.#patchHeader({ background: v }), [
           ["transparent", "Transparent (over hero)"],
           ["solid", "Solid (page background)"],

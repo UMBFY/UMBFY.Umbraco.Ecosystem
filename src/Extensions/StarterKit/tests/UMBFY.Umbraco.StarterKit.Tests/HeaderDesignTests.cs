@@ -164,7 +164,11 @@ public sealed class HeaderDesignTests
         Assert.Contains("gap: var(--umbfy-header-menu-gap, var(--umbfy-space-6, 1.5rem))", css, StringComparison.Ordinal);
         Assert.Contains("background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff))", css, StringComparison.Ordinal);
 
-        // Transparent + floating must clear the pill bar background (not keep a solid surface).
+        // Transparent (floating or not) must clear the bar background until scroll.
+        Assert.Contains(
+            ".umbfy-header--transparent { position: absolute; inset-inline: 0; top: 0; background: transparent !important;",
+            css,
+            StringComparison.Ordinal);
         Assert.Contains(
             ".umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__inner {\n  background: transparent !important;",
             css,
@@ -173,6 +177,8 @@ public sealed class HeaderDesignTests
             ".umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {\n  background: transparent !important;",
             css,
             StringComparison.Ordinal);
+        Assert.Contains(".umbfy-hero__description", css, StringComparison.Ordinal);
+        Assert.Contains("color: inherit !important;", css, StringComparison.Ordinal);
 
         // A backdrop-filter on the header would trap the fixed phone menu inside it: blur only on pseudo-elements.
         // (Hero unmute and similar controls may blur themselves — only header rules are constrained.)

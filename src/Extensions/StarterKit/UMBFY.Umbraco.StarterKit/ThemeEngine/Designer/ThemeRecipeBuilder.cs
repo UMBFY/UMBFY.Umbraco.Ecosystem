@@ -38,6 +38,12 @@ public static class ThemeRecipeBuilder
     /// <summary>Value <c>1</c> when the theme shows the site name beside the logo image.</summary>
     public const string LogoShowNameToken = "logo.show-name";
 
+    /// <summary>
+    /// Theme Designer "Bar background: Transparent (over hero)" — the header must overlay the opening Hero,
+    /// not only paint <c>--umbfy-header-bg: transparent</c> (which still shows the page surface in-flow).
+    /// </summary>
+    public const string HeaderTransparentOverHeroToken = "header.transparent-over-hero";
+
     private const string NearBlack = "#0B0D12";
 
     public static string ThemeIdFor(Guid themeNodeKey) => "umbfy.design." + themeNodeKey.ToString("N");
@@ -73,6 +79,11 @@ public static class ThemeRecipeBuilder
         if (r.Logo?.ShowName == true)
         {
             extensions[LogoShowNameToken] = "1";
+        }
+
+        if (string.Equals(r.Header?.Background, "transparent", StringComparison.Ordinal))
+        {
+            extensions[HeaderTransparentOverHeroToken] = "1";
         }
 
         // Semantic tokens (SK-08.4.1) are only emitted for choices the editor made, so a schema 1 recipe
