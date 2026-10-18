@@ -2,6 +2,11 @@
 
 Production Theme Engine for reusable, content-independent theme configuration.
 
+> **0.69.0:** the theme store (database themes, revisions, draft/publish, site activations, import/export, the
+> theme write API) was retired. Websites are designed with **Theme** nodes; the code-defined themes below are the
+> read-only fallback a website picks under **Fallback Style** (`IBuiltInThemes`). Revision / Activation rows in
+> the table below and the lifecycle capabilities describe the retired store.
+
 **Theme Engine Refinement (THEME-R01+):** audit and target architecture live under
 [theme-engine/](./theme-engine/README.md) — start with [theme-engine-audit.md](./theme-engine/theme-engine-audit.md).
 

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.69.0
+
+**One theme model.** One theme source, one button model, one section-colour model, and no shared variant data types. No schema stamp change; upgrades lose no data (retired data types are deleted only when unused; the old theme tables are left in place). Websites with a Theme node render byte-identically to 0.68 apart from the dropped unused CSS rules below (verified on 216 pages and 42 screenshots).
+
+Theme source:
+
+- **Theme nodes are the only way to design a website.** The theme store was retired: `IThemeManagementService` / `IThemeStore` (NPoco + in-memory), revisions, draft / publish / archive, site-scope activations, import / export, the mutation gate, the asset publisher, manifests, rollback / recovery, draft previews and their cache refresher.
+- A page without a Theme node uses the **built-in theme** its website picks under **Fallback Style** (Neutral, Studio, Launch, Harbor, Advisor), via the new read-only `IBuiltInThemes`, compiled inline. This is what 0.68 rendered too, except where the store still held a stylesheet published by an older compiler: such a site now gets the current CSS (component contracts use `padding-block`, colour-scheme variables are present). On the test database this changed one site's phone layout height; with the stale file removed 0.68 renders that site byte-identically to 0.69.
+- **API** (`/umbraco/management/api/v1/umbfy/starter-kit/themes`): `GET /` stays, a read-only list of the built-in themes whose permissions now report read-only. Removed: `GET /{themeId}` (detail + colour preview), `POST /{themeId}/draft`, `POST /{themeId}/publish`, `POST /activate`, and the public `/assets/umbfy/previews/{previewId}/{file}` route.
+- The `CreateStarterKitThemeTables` migration step is kept as a no-op so its key stays in the migration plan; the `umbfyStarterKitTheme*` tables are not read and not dropped.
+
+Buttons:
+
+- `ButtonStylePreset.Variants` is the single list of built-in variants (`primary`, `secondary`, `outline`, `ghost`, `text`, `destructive`); the Button Group model, the value validator and `ButtonStyleCatalog.BuiltIn` read it instead of their own copies.
+- The per-theme `ButtonPresets` override was removed from `ThemeConfiguration` / `EffectiveTheme` (no theme set it); the compiler emits the same preset CSS, byte for byte. Theme button looks come from the recipe's Button Style registry.
+- The registry no longer emits the `.umbfy-button--{id}` alias (nothing rendered that class); buttons use `.umbfy-btn.umbfy-btn--{id}`.
+
+Sections:
+
+- **Colour schemes are the only section colour model.** Retired: Section Styles (recipe `sections`, `SectionStyleCatalog`, the Theme Designer panel), the **Section Style Picker** and **Content Style Picker** editors and data types, and the unused `.umbfy-section--*` / `.umbfy-content--*` rules. No page used them. Old recipes with a `sections` object still load; it is dropped on the next save. Content Styles stay for typography. Theme Designer group 08 is now "Shape & Motion". The property editor catalogue lists 27 editors.
+
+Schema:
+
+- **Every component's Style (variant) field has its own picker data type** (e.g. "UMBFY - Hero Variant"). The shared Component Variant / Hero Variant data types are no longer created on install, so the installer stops rewriting them on every start (no schema churn on restart).
+
+Tests: fixed the Umbraco 17 compatibility test project (it still referenced the retired store and pinned a stale editor count).
+
+Deferred to the front-end redesign (they change pixels): deriving `umbfy-on-dark` from the scheme instead of a fixed list, scheme-aware card panels inside dark sections, converting the semantic backgrounds to schemes, "inherit" using the theme's Default Button, editable built-in buttons, the Outline border, and moving websites without a Theme node onto one.
+
 ## 0.68.0
 
 **Clean-up and theme-engine fixes.** No schema stamp change; upgrades are additive (one retired data type, deleted only when unused).

@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.68.0`. Shipped: SK-00 → SK-08.13 (item Design settings + field polish), the 0.37–0.68 Theme Designer releases (see CHANGELOG), SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)). Component library QA: [QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+**Package:** `0.69.0`. Shipped: SK-00 → SK-08.13 (item Design settings + field polish), the 0.37–0.69 Theme Designer releases (see CHANGELOG), SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)). Component library QA: [QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
 
 **Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
@@ -26,7 +26,7 @@ Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
 | --- | --- | --- |
 | Core | Options, schema versions, DI identity | Implemented |
 | DesignSystem | Semantic tokens, presets, appearance resolution, validation, serialization | **SK-01 implemented** |
-| ThemeEngine | Registry, inheritance, persistence, activation, versioning, import/export, caching | **SK-02 implemented** |
+| ThemeEngine | Registry, inheritance, built-in themes (`IBuiltInThemes`); Theme nodes design websites | **SK-02 implemented**; store, activation, versioning, import/export retired in 0.69 |
 | PropertyEditors | Lit PE UIs + value contracts + validation | **SK-03 implemented** |
 | Backoffice / Api | Secured theme Management API + mutation gate | **SK-03 implemented** |
 | Components | Registry, Text Section, foundation library (Header/Nav/Footer/Hero/Columns/Button Group/Social/Breadcrumbs) | **SK-05/SK-06 implemented** |
@@ -93,8 +93,8 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 
 ## Theme Engine (SK-02)
 
-- Register via `IThemeRegistry` (built-in) / `UpsertManaged` + `IThemeStore` (persisted)
-- Resolve via `IThemeResolver` / `IThemeInheritanceResolver` / `IThemeManagementService`
+- **One theme source (0.69):** websites are designed with **Theme** nodes (Theme Designer), compiled to hashed `themes/*.css`. A page without one uses the built-in theme its website picks under **Fallback Style** (`IBuiltInThemes`: Neutral + four brand themes, read-only, compiled inline)
+- Built-in themes register via `IThemeRegistry` and resolve via `IThemeInheritanceResolver`
 - Neutral theme id: `umbfy.theme.neutral`
 - Visual Theme Designer, Theme nodes and themes per page (SK-08.3): [THEME-DESIGNER.md](./THEME-DESIGNER.md)
 - Newsletter/CRM integrations, consent-gated marketing pixels, UTM attribution (SK-09): [MARKETING.md](./MARKETING.md)
@@ -106,7 +106,7 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 - Site provisioning: clone a website, domains, editor groups (SK-08.5): [SITE-PROVISIONING.md](./SITE-PROVISIONING.md)
 - Schema audit, removed and now-working fields, upgrade status (SK-10): [SCHEMA-AUDIT.md](./SCHEMA-AUDIT.md)
 - Advanced Design & Layout Engine (SK-08.4): [ADVANCED-DESIGN-SYSTEM.md](./ADVANCED-DESIGN-SYSTEM.md), semantic tokens [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md), recipe schema 2 [THEME-MIGRATION.md](./THEME-MIGRATION.md)
-- Docs: [THEME-ENGINE.md](./THEME-ENGINE.md), [THEME-INHERITANCE.md](./THEME-INHERITANCE.md), [THEME-PERSISTENCE.md](./THEME-PERSISTENCE.md), [THEME-ACTIVATION.md](./THEME-ACTIVATION.md), [THEME-VERSIONING.md](./THEME-VERSIONING.md), [THEME-IMPORT-EXPORT.md](./THEME-IMPORT-EXPORT.md), [BUTTON-STYLE-PRESETS.md](./BUTTON-STYLE-PRESETS.md), [THEME-CACHING.md](./THEME-CACHING.md)
+- Docs: [THEME-ENGINE.md](./THEME-ENGINE.md), [THEME-INHERITANCE.md](./THEME-INHERITANCE.md), [BUTTON-STYLE-PRESETS.md](./BUTTON-STYLE-PRESETS.md). History (retired in 0.69): [THEME-PERSISTENCE.md](./THEME-PERSISTENCE.md), [THEME-ACTIVATION.md](./THEME-ACTIVATION.md), [THEME-VERSIONING.md](./THEME-VERSIONING.md), [THEME-IMPORT-EXPORT.md](./THEME-IMPORT-EXPORT.md), [THEME-CACHING.md](./THEME-CACHING.md)
 
 ## Component contract
 

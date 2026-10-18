@@ -26,7 +26,7 @@ Stored as JSON on the Theme node `design` property. Parsed with `ThemeRecipe.Par
 | `palette` | `{ schemes[] }?` | Custom colour schemes (max 8); omitted when empty |
 | `buttons` | `{ styles[], nextId }` | Button Style registry (THEME-R04) |
 | `text` | `{ styles[], nextId }` | Content Style registry (THEME-R03) |
-| `sections` | `{ styles[], nextId }` | Section Style registry (THEME-R07) |
+| `sections` | — | Retired in 0.69 (Section Styles). Still accepted on read, ignored, not written |
 | `header` | `RecipeHeaderAppearance?` | Header chrome palette (THEME-R06); omitted when empty |
 | `footer` | `RecipeFooterAppearance?` | Footer chrome palette (THEME-R06); omitted when empty |
 | `fonts` | `RecipeFonts` | Heading / body / hosting |
@@ -104,28 +104,9 @@ There is no separate `ThemeConfiguration` DTO for recipe storage; `ThemeConfigur
 | `case` | `normal`, `uppercase`, or null |
 | `weight` | `regular`, `semibold`, `bold`, or null |
 
-### `sections` — Section Styles (`RecipeSectionStyles`)
+### `sections` — retired (0.69)
 
-```json
-{
-  "styles": [
-    {
-      "id": "umbfy-section-default",
-      "name": "Default Section",
-      "padding": "normal"
-    }
-  ],
-  "nextId": 1
-}
-```
-
-| Field | Allowed |
-| --- | --- |
-| `id` | `umbfy-section-default`, `umbfy-s{n}`, or legacy slug |
-| `scheme` / gradients | Colour-scheme ids; angle default 180 when gradient set |
-| `shadow` | `none`, `subtle`, `soft`, `elevated`, or null |
-| `radius` | `none`, `small`, `medium`, `large`, or null |
-| `padding` | `compact`, `normal`, `spacious`, or null |
+Section Styles were retired; section colour comes from colour schemes. A stored `sections` object is ignored on load and dropped on the next save.
 
 ### `header` / `footer` — chrome appearance
 

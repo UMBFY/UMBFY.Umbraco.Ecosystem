@@ -147,7 +147,7 @@ shadows"). 🔒 marks locked sections. A search field filters panels by title an
 | 03. Typography | Font families, Body & headings |
 | 04. Content Styles | Content Styles (named text surfaces; sequential IDs in R03) |
 | 05. Button Styles | Button Styles (shape + reusable styles; sequential IDs in R04) |
-| 08. Section Styles | Borders & shadows, Motion & transitions (Section Style registry in R07) |
+| 08. Shape & Motion | Borders & shadows, Motion & transitions (the Section Style registry was retired in 0.69) |
 | 09. Layout & Responsive | Containers & widths, Section spacing, Breakpoints |
 | 10. Advanced | CSS & developer (All settings), Editor permissions (administrators) |
 

@@ -27,7 +27,7 @@ Ten reusable Umbraco property editor UIs for Starter Kit styling configuration.
 
 ## Page theme vs site activation
 
-`ThemeSelector` stores a **content-level** theme preference. Global site activation requires administrator permission via `POST .../themes/activate`.
+`ThemeSelector` stores a **content-level** theme preference (the website's **Fallback Style**: a built-in theme used when a page has no Theme node). Site-wide theme activation was retired in 0.69.
 
 ## Shared design editor framework (0.34.0, SK-08.12)
 

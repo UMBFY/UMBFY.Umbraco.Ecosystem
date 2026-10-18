@@ -1,5 +1,7 @@
 # Preview styles
 
+> **Retired in 0.69.0** with the theme store: there are no draft theme revisions to preview. The Theme Designer previews Theme nodes live in the editor. Kept as history.
+
 Draft CSS uses the same compiler as production but:
 
 - Requires draft-edit authorization

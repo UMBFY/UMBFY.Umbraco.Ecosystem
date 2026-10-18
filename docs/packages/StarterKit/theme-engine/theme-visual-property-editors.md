@@ -46,28 +46,18 @@ Custom Content Style CSS is emitted for `.umbfy-type-preset--{id}` / `.umbfy-con
 
 Heading Editor (`Umbfy.StarterKit.PropertyEditorUi.HeadingEditor`) remains the compact heading composition UI and can reference typography roles.
 
-### Section Appearance (not Section Style Picker)
+### Section Appearance
 
 | Item | Value |
 | --- | --- |
 | Alias | `Umbfy.StarterKit.PropertyEditorUi.SectionAppearance` |
-| Role | Composite section appearance (existing advanced PE) — **not** the theme Section Style registry picker |
+| Role | Composite section appearance (existing advanced PE) |
 
-Blocks still use Background Editor / Component Design for per-block chrome. Theme Section Styles (`umbfy-section--{id}`) are defined in the recipe; editors pick them with Section Style Picker (below).
+Blocks use Background Editor / Component Design (colour schemes) for per-block chrome; that is the only section colour model since 0.69.
 
-## Content & Section Style Pickers (THEME-R05 / R07)
+## Content & Section Style Pickers (retired in 0.69)
 
-| Editor | Alias | Value |
-| --- | --- | --- |
-| Content Style Picker | `Umbfy.StarterKit.PropertyEditorUi.ContentStylePicker` | `{ schemaVersion, mode, styleId? }` |
-| Section Style Picker | `Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker` | `{ schemaVersion, mode, styleId? }` |
-
-| Concern | Behaviour |
-| --- | --- |
-| Options | Theme Default (inherit) + registry styles from design palette (`textPresets` customs / `sectionStyles`) |
-| Inheritance | Inherit → Theme Default → selected style; Reset clears to inherit |
-| Missing style | Fall back to Default; warning in the picker UI |
-| Shared helpers | `Client/src/shared/style-picker.ts` + `editorStyles` card grid |
+Both pickers and their data types were removed; no page used them (data types are deleted on upgrade only when unused). Typography uses the Typography Picker / Heading Editor and the theme's Content Styles; section colour uses colour schemes.
 
 ## Inheritance model (product)
 
@@ -75,8 +65,8 @@ Blocks still use Background Editor / Component Design for per-block chrome. Them
 | --- | --- |
 | Content | Theme Default Content → selected Content Style / typography role → optional component typography overrides |
 | Buttons | Theme Default Button / built-in Primary → component Button Style Picker → individual button in a group |
-| Sections | Theme Default Section → selected Section Style → block Background / Component Design overlays |
+| Sections | Block Background / Component Design colour scheme |
 
 ## Shared UX patterns
 
-Button / Content / Section Style Pickers share: status badge, Reset to theme, visual preview cards from the design palette, unknown-style warning, and `mode: "inherit"`.
+The Button Style Picker uses: status badge, Reset to theme, visual preview cards from the design palette, unknown-style warning, and `mode: "inherit"`.
