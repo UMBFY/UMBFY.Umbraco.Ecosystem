@@ -129,7 +129,7 @@ public sealed class RecipeButtons
 
 /// <summary>
 /// Button styles a theme offers: built-in variants (compiled for every theme) plus the Button Style registry.
-/// A custom style renders as <c>umbfy-btn--primary umbfy-btn--{id}</c> and <c>umbfy-button--{id}</c>.
+/// A custom style renders as <c>umbfy-btn umbfy-btn--primary umbfy-btn--{id}</c>.
 /// </summary>
 public static class ButtonStyleCatalog
 {
@@ -139,12 +139,12 @@ public static class ButtonStyleCatalog
 
     public static IReadOnlyList<DesignButtonStyle> BuiltIn { get; } =
     [
-        new("primary", "Primary", true, "solid", "brand"),
-        new("secondary", "Secondary", true, "solid", "soft"),
-        new("outline", "Outline", true, "outline", null),
-        new("ghost", "Ghost", true, "ghost", null),
-        new("text", "Text link", true, "link", null),
-        new("destructive", "Destructive", true, "solid", "error"),
+        new(ButtonStylePreset.VariantPrimary, "Primary", true, "solid", "brand"),
+        new(ButtonStylePreset.VariantSecondary, "Secondary", true, "solid", "soft"),
+        new(ButtonStylePreset.VariantOutline, "Outline", true, "outline", null),
+        new(ButtonStylePreset.VariantGhost, "Ghost", true, "ghost", null),
+        new(ButtonStylePreset.VariantText, "Text link", true, "link", null),
+        new(ButtonStylePreset.VariantDestructive, "Destructive", true, "solid", "error"),
     ];
 
     public static RecipeButtonStyle CreateDefault() => new()
@@ -171,7 +171,6 @@ public static class ButtonStyleCatalog
         foreach (RecipeButtonStyle s in buttons?.Styles ?? [])
         {
             AppendButtonBlock(css, ".umbfy-btn.umbfy-btn--" + s.Id, s);
-            AppendButtonBlock(css, ".umbfy-button--" + s.Id, s);
         }
 
         return css.ToString();

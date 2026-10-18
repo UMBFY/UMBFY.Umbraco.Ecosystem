@@ -58,8 +58,8 @@ public sealed class ThemeCssCompiler : IThemeCssCompiler
 
         if (options.IncludeButtonPresets)
         {
-            AppendButtonPresetCss(builder, effective.ButtonPresets);
-            diagnostics.Add($"button-presets:{effective.ButtonPresets.Count}");
+            AppendButtonPresetCss(builder, ButtonStylePreset.NeutralDefaults);
+            diagnostics.Add($"button-presets:{ButtonStylePreset.NeutralDefaults.Count}");
         }
 
         if (options.IncludeComponentContracts)
@@ -140,7 +140,7 @@ public sealed class ThemeCssCompiler : IThemeCssCompiler
 
     private static void AppendButtonPresetCss(
         StringBuilder builder,
-        IReadOnlyDictionary<string, ButtonStylePreset> presets)
+        IReadOnlyList<ButtonStylePreset> presets)
     {
         builder.AppendLine("/* UMBFY button style presets */");
         builder.AppendLine(".umbfy-btn {");
@@ -163,7 +163,7 @@ public sealed class ThemeCssCompiler : IThemeCssCompiler
         builder.AppendLine("  pointer-events: none;");
         builder.AppendLine("}");
 
-        foreach (ButtonStylePreset preset in presets.Values.OrderBy(p => p.Id, StringComparer.Ordinal))
+        foreach (ButtonStylePreset preset in presets.OrderBy(p => p.Id, StringComparer.Ordinal))
         {
             string variant = SanitizeCssIdent(preset.Variant);
             string prefix = "--umbfy-button-" + variant;

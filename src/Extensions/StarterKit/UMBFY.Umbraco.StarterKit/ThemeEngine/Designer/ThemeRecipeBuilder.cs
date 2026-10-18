@@ -132,8 +132,7 @@ public static class ThemeRecipeBuilder
             configuration.PreferredColorScheme,
             [themeId],
             new Dictionary<string, TokenProvenance>(StringComparer.Ordinal),
-            configuration.ResolvedComponentPresets,
-            configuration.ResolvedButtonPresets);
+            configuration.ResolvedComponentPresets);
 
         List<ThemeFont> google = new[] { heading, body }.Where(f => f.Source == ThemeFont.SourceGoogle).DistinctBy(f => f.Id).ToList();
         bool selfHost = r.Fonts.Hosting == "self";

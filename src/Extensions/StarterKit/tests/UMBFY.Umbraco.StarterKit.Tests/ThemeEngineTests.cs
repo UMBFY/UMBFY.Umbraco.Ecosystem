@@ -169,15 +169,13 @@ public sealed class ThemeEngineTests
     }
 
     [Fact]
-    public void ButtonAndComponentPresets_ResolveFromNeutral()
+    public void ComponentPresets_ResolveFromNeutral()
     {
         (ThemeRegistry registry, _, ThemeInheritanceResolver inheritance) = CreateStack();
         registry.Register(NeutralTestTheme.Create());
         EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
 
         Assert.Contains("umbfy.preset.hero.default", effective.ComponentPresets.Keys);
-        Assert.Contains("umbfy.button.primary", effective.ButtonPresets.Keys);
-        Assert.Equal(ButtonStylePreset.VariantPrimary, effective.ButtonPresets["umbfy.button.primary"].Variant);
     }
 
     [Fact]

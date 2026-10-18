@@ -27,16 +27,6 @@ public sealed class PropertyEditorValueValidator
         "start", "center", "end", "stretch", "left", "right", "justify",
     };
 
-    private static readonly HashSet<string> ButtonVariants = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ButtonStylePreset.VariantPrimary,
-        ButtonStylePreset.VariantSecondary,
-        ButtonStylePreset.VariantOutline,
-        ButtonStylePreset.VariantGhost,
-        ButtonStylePreset.VariantText,
-        "destructive",
-    };
-
     private static readonly HashSet<string> EventNamePatternAllowed = new(StringComparer.Ordinal);
 
     private static readonly Regex EventNameRegex = new(
@@ -288,7 +278,7 @@ public sealed class PropertyEditorValueValidator
 
         // Built-ins, registry ids (THEME-R04: umbfy-button-default / umbfy-btn-N), or legacy slug ids.
         if (value.Variant is not null
-            && !ButtonVariants.Contains(value.Variant)
+            && !ButtonStylePreset.IsVariant(value.Variant)
             && !StyleRegistry.IsButtonId(value.Variant)
             && !ColorSchemes.IsValidId(value.Variant))
         {

@@ -55,6 +55,15 @@ public sealed class Sk069ThemeModelTests
         Assert.Contains(Components.Schema.StarterKitDataTypeCatalog.ContentStylePickerKey, Components.Schema.RetiredSchema.DataTypes);
     }
 
+    [Fact]
+    public void ButtonVariants_HaveOneSource()
+    {
+        Assert.Equal(ButtonStylePreset.Variants, ButtonStyleCatalog.BuiltIn.Select(b => b.Id));
+        Assert.True(ButtonStylePreset.IsVariant("Destructive"));
+        Assert.False(ButtonStylePreset.IsVariant("umbfy-button-default"));
+        Assert.DoesNotContain(".umbfy-button--", ButtonStyleCatalog.Css(new RecipeButtons().Normalize()), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("UMBFY.Umbraco.StarterKit.ThemeEngine.IThemeManagementService")]
     [InlineData("UMBFY.Umbraco.StarterKit.ThemeEngine.IThemeStore")]

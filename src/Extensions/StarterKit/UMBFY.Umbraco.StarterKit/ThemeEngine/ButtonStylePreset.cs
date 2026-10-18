@@ -3,8 +3,9 @@ using UMBFY.Umbraco.StarterKit.DesignSystem;
 namespace UMBFY.Umbraco.StarterKit.ThemeEngine;
 
 /// <summary>
-/// Reusable button appearance preset for future Button Group property editors.
-/// Values reference Design System token ids — never unchecked CSS.
+/// The look of a built-in button variant (primary, secondary, outline, ghost, text), compiled into every theme's
+/// CSS as <c>.umbfy-btn--{variant}</c>. Values reference Design System token ids, never unchecked CSS. Theme-specific
+/// looks are Button Styles in the Theme Designer registry (<see cref="Designer.ButtonStyleCatalog"/>).
 /// </summary>
 public sealed record ButtonStylePreset(
     string Id,
@@ -30,6 +31,18 @@ public sealed record ButtonStylePreset(
     public const string VariantOutline = "outline";
     public const string VariantGhost = "ghost";
     public const string VariantText = "text";
+
+    /// <summary>Styled by umbfy-site.css (error colours), not compiled per theme.</summary>
+    public const string VariantDestructive = "destructive";
+
+    /// <summary>Every built-in variant an editor can pick; the one list the pickers and validators use.</summary>
+    public static IReadOnlyList<string> Variants { get; } =
+    [
+        VariantPrimary, VariantSecondary, VariantOutline, VariantGhost, VariantText, VariantDestructive,
+    ];
+
+    public static bool IsVariant(string? value) =>
+        value is not null && Variants.Contains(value, StringComparer.OrdinalIgnoreCase);
 
     public const string SizeSmall = "small";
     public const string SizeMedium = "medium";

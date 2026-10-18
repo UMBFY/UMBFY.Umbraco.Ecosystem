@@ -210,9 +210,8 @@ public sealed class StyleRegistryTests
 
         string css = ButtonStyleCatalog.Css(buttons);
         Assert.Contains(".umbfy-btn.umbfy-btn--umbfy-button-default{", css, StringComparison.Ordinal);
-        Assert.Contains(".umbfy-button--umbfy-button-default{", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".umbfy-button--", css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-btn.umbfy-btn--umbfy-btn-1{", css, StringComparison.Ordinal);
-        Assert.Contains(".umbfy-button--umbfy-btn-1{", css, StringComparison.Ordinal);
         Assert.Contains("border-radius:9999px;", css, StringComparison.Ordinal);
     }
 

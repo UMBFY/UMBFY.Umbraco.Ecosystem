@@ -17,8 +17,7 @@ public sealed record EffectiveTheme(
     string PreferredColorScheme,
     IReadOnlyList<string> InheritanceChain,
     IReadOnlyDictionary<string, TokenProvenance> Provenance,
-    IReadOnlyDictionary<string, ComponentAppearanceSettings> ComponentPresets,
-    IReadOnlyDictionary<string, ButtonStylePreset> ButtonPresets);
+    IReadOnlyDictionary<string, ComponentAppearanceSettings> ComponentPresets);
 
 /// <summary>
 /// Resolves parent→child theme inheritance with cycle detection and depth limits.
@@ -54,9 +53,6 @@ public sealed class ThemeInheritanceResolver : IThemeInheritanceResolver
         Dictionary<string, ComponentAppearanceSettings> presets = new(
             chain[0].Configuration.ResolvedComponentPresets,
             StringComparer.Ordinal);
-        Dictionary<string, ButtonStylePreset> buttons = new(
-            chain[0].Configuration.ResolvedButtonPresets,
-            StringComparer.Ordinal);
         string colorScheme = chain[0].Configuration.PreferredColorScheme;
 
         for (int i = 1; i < chain.Count; i++)
@@ -81,11 +77,6 @@ public sealed class ThemeInheritanceResolver : IThemeInheritanceResolver
                 presets[preset.Key] = preset.Value;
             }
 
-            foreach (KeyValuePair<string, ButtonStylePreset> button in child.Configuration.ResolvedButtonPresets)
-            {
-                buttons[button.Key] = button.Value;
-            }
-
             colorScheme = child.Configuration.PreferredColorScheme;
         }
 
@@ -105,8 +96,7 @@ public sealed class ThemeInheritanceResolver : IThemeInheritanceResolver
             PreferredColorScheme: colorScheme,
             InheritanceChain: chain.Select(t => t.Metadata.Id).ToArray(),
             Provenance: provenance,
-            ComponentPresets: presets,
-            ButtonPresets: buttons);
+            ComponentPresets: presets);
     }
 
     private List<ThemeDefinition> BuildChain(string themeId)
