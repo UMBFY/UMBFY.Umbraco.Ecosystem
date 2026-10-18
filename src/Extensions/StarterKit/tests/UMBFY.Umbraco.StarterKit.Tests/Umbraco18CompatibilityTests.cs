@@ -28,7 +28,7 @@ public sealed class Umbraco18CompatibilityTests
     public void ThemeEngine_PersistenceCompatibleWithUmbraco18()
     {
         Assert.Equal(StarterKitConstants.PackageId, new StarterKitThemePackageMigrationPlan().PackageId);
-        Assert.Contains(typeof(IThemeStore), typeof(NPocoThemeStore).GetInterfaces());
+        Assert.Contains(typeof(IBuiltInThemes), typeof(BuiltInThemes).GetInterfaces());
         Assert.Equal(StarterKitSchemaVersions.ThemePackage, "umbfy.starterkit.theme/1");
     }
 
@@ -36,7 +36,7 @@ public sealed class Umbraco18CompatibilityTests
     public void PropertyEditors_AndSecuredGate_CompatibleWithUmbraco18()
     {
         Assert.Equal(29, PropertyEditorCatalog.All.Count);
-        Assert.True(typeof(BackofficeThemeMutationGate).IsSealed);
+        Assert.True(typeof(ThemeAuthorizationService).IsSealed);
         Assert.Equal(StarterKitSchemaVersions.PropertyEditorValue, "umbfy.starterkit.property-editor-value/1");
     }
 

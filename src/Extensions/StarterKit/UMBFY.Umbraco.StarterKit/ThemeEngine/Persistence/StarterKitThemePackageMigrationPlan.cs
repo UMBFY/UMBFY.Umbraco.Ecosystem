@@ -22,6 +22,10 @@ public sealed class StarterKitThemePackageMigrationPlan : PackageMigrationPlan
     }
 }
 
+/// <summary>
+/// Created the tables of the theme store retired in 0.69. Kept as a no-op so the plan's state keys are unchanged:
+/// new installs no longer get the tables, and existing ones are left in place (not dropped).
+/// </summary>
 public sealed class CreateStarterKitThemeTables : AsyncMigrationBase
 {
     public CreateStarterKitThemeTables(IMigrationContext context)
@@ -29,23 +33,5 @@ public sealed class CreateStarterKitThemeTables : AsyncMigrationBase
     {
     }
 
-    protected override Task MigrateAsync()
-    {
-        if (!TableExists(ThemeConstants.ThemesTableName))
-        {
-            Create.Table<ThemeDefinitionDto>().Do();
-        }
-
-        if (!TableExists(ThemeConstants.RevisionsTableName))
-        {
-            Create.Table<ThemeRevisionDto>().Do();
-        }
-
-        if (!TableExists(ThemeConstants.ActivationsTableName))
-        {
-            Create.Table<ThemeActivationDto>().Do();
-        }
-
-        return Task.CompletedTask;
-    }
+    protected override Task MigrateAsync() => Task.CompletedTask;
 }

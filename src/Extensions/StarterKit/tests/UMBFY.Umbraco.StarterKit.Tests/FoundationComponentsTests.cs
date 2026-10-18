@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Assets;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
@@ -33,15 +32,15 @@ public sealed class FoundationComponentsTests
 
     internal static FoundationComponentRenderer CreateFoundationRenderer()
     {
-        EffectiveTheme effective = NeutralEffective();
+        (ThemeRegistry themes, ThemeInheritanceResolver inheritance) = CreateThemeStack();
         ComponentRegistry registry = new();
         FoundationComponentRegistration.RegisterAll(registry);
         return new FoundationComponentRenderer(
             registry,
             new ComponentVariantResolver(),
-            new StubThemes(effective),
+            new BuiltInThemes(themes, inheritance),
             new AppearanceResolver(new DesignTokenValidator()),
-            new ComponentAssetDependencyResolver(new StubAssets()),
+            new ComponentAssetDependencyResolver(),
             new ComponentRenderingDiagnostics(),
             NullLogger<FoundationComponentRenderer>.Instance);
     }
@@ -291,51 +290,5 @@ public sealed class FoundationComponentsTests
         Assert.Contains("umbfy-brand__logo", withLogo, StringComparison.Ordinal);
         Assert.Contains("umbfy-brand__text", withLogo, StringComparison.Ordinal);
         Assert.Contains("Acme Co", withLogo, StringComparison.Ordinal);
-    }
-
-    private sealed class StubThemes : IThemeManagementService
-    {
-        private readonly EffectiveTheme _effective;
-        public StubThemes(EffectiveTheme effective) => _effective = effective;
-        public Task<IReadOnlyList<ThemeDefinition>> ListAvailableThemesAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ThemeDefinition>>([_effective.Leaf]);
-        public Task<EffectiveTheme> GetEffectivePublishedAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_effective);
-        public Task<EffectiveTheme> GetEffectiveForSiteAsync(ThemeSiteScope scope, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_effective);
-        public Task<ThemeRevision?> GetDraftAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ThemeRevision?>(null);
-        public Task<ThemeRevision?> GetPublishedRevisionAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ThemeRevision?>(null);
-        public Task<ThemeRecord> UpsertThemeAsync(ThemeMetadata metadata, long? expectedRowVersion, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task<ThemeRevision> SaveDraftAsync(string themeId, ThemeConfiguration configuration, string? changeDescription, string? createdBy, long expectedThemeRowVersion, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task<ThemeConfigurationValidationResult> ValidateAsync(ThemeConfiguration configuration, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task<EffectiveTheme> PreviewDraftAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_effective);
-        public Task<ThemeRevision> PublishAsync(string themeId, Guid draftRevisionId, long expectedThemeRowVersion, string? publishedBy, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task<ThemeActivation> ActivateAsync(ThemeSiteScope scope, string themeId, long? expectedActivationRowVersion, string? updatedBy, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task<IReadOnlyList<ThemeRevision>> GetRevisionHistoryAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ThemeRevision>>([]);
-        public Task<ThemeRevision> RollbackAsync(string themeId, Guid targetRevisionId, long expectedThemeRowVersion, string? rolledBackBy, string? changeDescription, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task<string> ExportAsync(string themeId, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task<ThemeImportResult> ImportAsync(string json, bool dryRun, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-    }
-
-    private sealed class StubAssets : IThemeAssetResolver
-    {
-        public Task<ThemeStylesheetReference?> ResolvePublishedAsync(string siteScopeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ThemeStylesheetReference?>(new ThemeStylesheetReference(
-                siteScopeId, StarterKitConstants.DefaultThemeId, Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"),
-                "themes/n.css", "/assets/umbfy/themes/n.css", "hash", "text/css", null, false));
-        public Task<ThemeStylesheetReference?> ResolveForThemeAsync(string themeId, Guid revisionId, CancellationToken cancellationToken = default) =>
-            ResolvePublishedAsync("site:default", cancellationToken);
     }
 }

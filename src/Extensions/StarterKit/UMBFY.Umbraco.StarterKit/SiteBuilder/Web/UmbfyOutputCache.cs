@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
-using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core.Cache;
@@ -171,8 +170,7 @@ public sealed class UmbfyOutputCacheEvictionHandler :
     INotificationAsyncHandler<DomainCacheRefresherNotification>,
     INotificationAsyncHandler<ContentTypeCacheRefresherNotification>,
     INotificationAsyncHandler<DataTypeCacheRefresherNotification>,
-    INotificationAsyncHandler<DictionaryCacheRefresherNotification>,
-    INotificationAsyncHandler<ThemeAssetCacheRefresherNotification>
+    INotificationAsyncHandler<DictionaryCacheRefresherNotification>
 {
     private readonly IServiceProvider _services;
     private readonly ILogger<UmbfyOutputCacheEvictionHandler> _logger;
@@ -211,7 +209,6 @@ public sealed class UmbfyOutputCacheEvictionHandler :
 
     public Task HandleAsync(DictionaryCacheRefresherNotification notification, CancellationToken cancellationToken) => EvictAsync(cancellationToken);
 
-    public Task HandleAsync(ThemeAssetCacheRefresherNotification notification, CancellationToken cancellationToken) => EvictAsync(cancellationToken);
 
     /// <summary>
     /// The websites a content change belongs to, or null when every site must be evicted: structural

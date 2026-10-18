@@ -113,8 +113,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
 {
     private static readonly TimeSpan InlineCssLifetime = TimeSpan.FromSeconds(60);
 
-    private readonly IThemeManagementService _themes;
-    private readonly IThemeAssetResolver _themeAssets;
+    private readonly IBuiltInThemes _builtIn;
     private readonly IThemeCssCompiler _compiler;
     private readonly IMemoryCache _cache;
     private readonly INavigationResolver _navigation;
@@ -130,8 +129,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     private readonly Themes.ThemePreviewStore? _previews;
 
     public UmbfySiteContextFactory(
-        IThemeManagementService themes,
-        IThemeAssetResolver themeAssets,
+        IBuiltInThemes builtIn,
         IThemeCssCompiler compiler,
         IMemoryCache cache,
         INavigationResolver navigation,
@@ -148,8 +146,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     {
         _designedThemes = designedThemes;
         _previews = previews;
-        _themes = themes;
-        _themeAssets = themeAssets;
+        _builtIn = builtIn;
         _compiler = compiler;
         _cache = cache;
         _navigation = navigation;
@@ -342,38 +339,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             }
         }
 
+        // No Theme node: the built-in theme named by the website's Fallback Style (or Neutral), compiled inline.
         ThemeSelectorValue? selected = values.Json<ThemeSelectorValue>(SiteBuilderAliases.Theme);
-        EffectiveTheme? theme = null;
-        if (selected is { Mode: StyleValueMode.Preset, ThemeId: { Length: > 0 } themeId })
-        {
-            try
-            {
-                theme = await _themes.GetEffectivePublishedAsync(themeId, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                _logger.LogWarning(ex, "Site theme {ThemeId} could not be resolved; using the active site theme", themeId);
-            }
-        }
-
-        // Each website can have its own activated theme; without one it falls back to the default site's.
-        ThemeSiteScope siteScope = ThemeSiteScope.FromRootKey(root.Key);
-        theme ??= await _themes.GetEffectiveForSiteAsync(siteScope, cancellationToken).ConfigureAwait(false);
-
-        try
-        {
-            ThemeStylesheetReference? published = await _themeAssets
-                .ResolvePublishedAsync(siteScope.ScopeId, cancellationToken)
-                .ConfigureAwait(false);
-            if (published is not null && string.Equals(published.ThemeId, theme.ThemeId, StringComparison.Ordinal))
-            {
-                return (theme, new UmbfyThemeStylesheet(published.PublicUrl, null, Integrity: published.Integrity));
-            }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            _logger.LogDebug(ex, "Published theme stylesheet unavailable; compiling inline");
-        }
+        EffectiveTheme theme = _builtIn.Resolve(selected is { Mode: StyleValueMode.Preset } ? selected.ThemeId : null);
 
         string css = _cache.GetOrCreate("umbfy:site-theme-css:" + theme.ThemeId, entry =>
         {

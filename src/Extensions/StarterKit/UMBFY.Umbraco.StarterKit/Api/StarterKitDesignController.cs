@@ -32,9 +32,9 @@ public sealed partial class StarterKitDesignController : ManagementApiController
 {
     private readonly IContentService _content;
     private readonly ContentVersions _versions;
-    private readonly IThemeManagementService _themes;
+    private readonly IBuiltInThemes _themes;
 
-    public StarterKitDesignController(IContentService content, IIdKeyMap idKeys, IThemeManagementService themes)
+    public StarterKitDesignController(IContentService content, IIdKeyMap idKeys, IBuiltInThemes themes)
     {
         _content = content;
         _versions = new ContentVersions(content, idKeys);
@@ -48,16 +48,16 @@ public sealed partial class StarterKitDesignController : ManagementApiController
     [HttpGet("palette")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(DesignPalette), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Palette([FromQuery] Guid? documentKey, [FromQuery] Guid? themeKey)
+    public IActionResult Palette([FromQuery] Guid? documentKey, [FromQuery] Guid? themeKey)
     {
         (IContent? theme, string? themeId) = themeKey is { } t ? (_versions.ById(t), null) : documentKey is { } d ? ThemeFor(d) : (null, null);
 
         // A website on a built-in (or published) theme picked with the Theme selector, without a Theme node.
-        if (theme is null && themeId is not null)
+        if (theme is null && themeId is not null && _themes.Exists(themeId))
         {
             try
             {
-                EffectiveTheme effective = await _themes.GetEffectivePublishedAsync(themeId, HttpContext.RequestAborted).ConfigureAwait(false);
+                EffectiveTheme effective = _themes.Resolve(themeId);
                 IReadOnlyDictionary<string, string> resolved = TokenReferenceResolver.Resolve(effective.Tokens.ToFlatTokenMap(), out _);
                 return Ok(DesignPalette.From(null, effective.Leaf.Metadata.Name, resolved, ColorSchemes.Resolve(resolved), new ThemeRecipe()));
             }

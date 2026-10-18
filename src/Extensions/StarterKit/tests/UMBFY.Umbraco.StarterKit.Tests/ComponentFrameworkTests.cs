@@ -1,4 +1,3 @@
-using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Assets;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
@@ -185,8 +184,7 @@ public sealed class ComponentFrameworkTests
     [Fact]
     public async Task AssetDependencies_AreDeduplicated()
     {
-        StubThemeAssets assets = new();
-        ComponentAssetDependencyResolver resolver = new(assets);
+        ComponentAssetDependencyResolver resolver = new();
         ComponentAssetSet set = await resolver.ResolveAsync(
             "site-default",
             [TextSectionComponent.Instance, TextSectionComponent.Instance]);
@@ -194,8 +192,6 @@ public sealed class ComponentFrameworkTests
         Assert.Equal(2, set.DependencyKeys.Count);
         Assert.Contains("theme-css", set.DependencyKeys);
         Assert.Contains("component:text-section", set.DependencyKeys);
-        Assert.Single(set.PublicUrls);
-        Assert.NotNull(set.ThemeStylesheet);
     }
 
     [Fact]
@@ -224,7 +220,6 @@ public sealed class ComponentFrameworkTests
             Variant: variant,
             Theme: theme,
             Appearance: appearance,
-            Stylesheet: null,
             ThemeScopeAttribute: theme.ThemeId,
             CssClasses: "umbfy-component umbfy-component--text-section umbfy-component--variant-centered");
 
@@ -281,23 +276,5 @@ public sealed class ComponentFrameworkTests
         Assert.Equal(0, snap.Failures);
         Assert.Equal(12, snap.LastRenderMilliseconds);
         Assert.Equal(512, snap.LastHtmlHintBytes);
-    }
-
-    private sealed class StubThemeAssets : IThemeAssetResolver
-    {
-        public Task<ThemeStylesheetReference?> ResolvePublishedAsync(string siteScopeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ThemeStylesheetReference?>(new ThemeStylesheetReference(
-                siteScopeId,
-                StarterKitConstants.DefaultThemeId,
-                Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc"),
-                "themes/neutral.abc123.css",
-                "/assets/umbfy/themes/neutral.abc123.css",
-                "abc123",
-                "text/css",
-                null,
-                false));
-
-        public Task<ThemeStylesheetReference?> ResolveForThemeAsync(string themeId, Guid revisionId, CancellationToken cancellationToken = default) =>
-            ResolvePublishedAsync("site-default", cancellationToken);
     }
 }

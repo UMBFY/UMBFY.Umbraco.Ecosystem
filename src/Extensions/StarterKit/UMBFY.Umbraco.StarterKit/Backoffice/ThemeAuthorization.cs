@@ -2,7 +2,6 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Extensions;
-using UMBFY.Umbraco.StarterKit.ThemeEngine;
 
 namespace UMBFY.Umbraco.StarterKit.Backoffice;
 
@@ -75,50 +74,4 @@ public sealed class ThemeAuthorizationService : IThemeAuthorizationService
 
     private static bool HasGroup(IUser user, string alias) =>
         user.Groups.Any(g => string.Equals(g.Alias, alias, StringComparison.OrdinalIgnoreCase));
-}
-
-/// <summary>
-/// Production default gate: deny when unauthenticated; otherwise use <see cref="IThemeAuthorizationService"/>.
-/// </summary>
-public sealed class BackofficeThemeMutationGate : IThemeMutationGate
-{
-    private readonly IThemeAuthorizationService _authorization;
-
-    public BackofficeThemeMutationGate(IThemeAuthorizationService authorization)
-    {
-        _authorization = authorization;
-    }
-
-    public bool CanRead => _authorization.CanRead(_authorization.CurrentUser);
-
-    public bool CanEditDraft => _authorization.CanEditDraft(_authorization.CurrentUser);
-
-    public bool CanPublish => _authorization.CanPublish(_authorization.CurrentUser);
-
-    public bool CanActivate => _authorization.CanActivate(_authorization.CurrentUser);
-
-    public bool CanRollback => _authorization.CanRollback(_authorization.CurrentUser);
-
-    public bool CanMutateThemes => CanEditDraft;
-
-    public void EnsureCanRead() => Ensure(CanRead, "read");
-
-    public void EnsureCanEditDraft() => Ensure(CanEditDraft, "edit draft");
-
-    public void EnsureCanPublish() => Ensure(CanPublish, "publish");
-
-    public void EnsureCanActivate() => Ensure(CanActivate, "activate");
-
-    public void EnsureCanRollback() => Ensure(CanRollback, "rollback");
-
-    public void EnsureAuthorized() => EnsureCanEditDraft();
-
-    private static void Ensure(bool allowed, string operation)
-    {
-        if (!allowed)
-        {
-            throw new UnauthorizedAccessException(
-                $"Theme {operation} is not authorized for the current principal.");
-        }
-    }
 }

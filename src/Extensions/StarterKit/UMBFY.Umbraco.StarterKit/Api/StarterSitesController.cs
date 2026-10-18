@@ -27,7 +27,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
 {
     private readonly IStarterSiteCatalog _catalog;
     private readonly IStarterSiteImporter _importer;
-    private readonly IThemeManagementService _themes;
+    private readonly IBuiltInThemes _themes;
     private readonly IFormSubmissionStore _submissions;
     private readonly IBackOfficeSecurityAccessor _security;
     private readonly ISiteProvisioningService _provisioning;
@@ -37,7 +37,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     public StarterSitesController(
         IStarterSiteCatalog catalog,
         IStarterSiteImporter importer,
-        IThemeManagementService themes,
+        IBuiltInThemes themes,
         IFormSubmissionStore submissions,
         IBackOfficeSecurityAccessor security,
         ISiteProvisioningService provisioning,
@@ -57,9 +57,9 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [HttpGet("")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(StarterSiteCatalogResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> List(CancellationToken cancellationToken)
+    public IActionResult List()
     {
-        IReadOnlyList<ThemeDefinition> themes = await _themes.ListAvailableThemesAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<ThemeDefinition> themes = _themes.All;
         return Ok(new StarterSiteCatalogResponse
         {
             Kits = _catalog.All.Select(k => new StarterSiteSummary
@@ -99,7 +99,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [HttpGet("{kitId}/preview")]
     [MapToApiVersion("1.0")]
     [Produces("image/svg+xml")]
-    public async Task<IActionResult> Preview(string kitId, [FromQuery] string? themeId, CancellationToken cancellationToken)
+    public IActionResult Preview(string kitId, [FromQuery] string? themeId)
     {
         StarterSiteBlueprint? kit = _catalog.Find(kitId);
         if (kit?.Preview is null || _catalog.Template(kit.Preview) is not { } template)
@@ -107,7 +107,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
             return NotFound();
         }
 
-        IReadOnlyList<ThemeDefinition> themes = await _themes.ListAvailableThemesAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<ThemeDefinition> themes = _themes.All;
         ThemeDefinition theme = themes.FirstOrDefault(t => t.Metadata.Id == (themeId ?? kit.DefaultTheme))
             ?? themes.FirstOrDefault(t => t.Metadata.Id == kit.DefaultTheme)
             ?? NeutralTestTheme.Create();

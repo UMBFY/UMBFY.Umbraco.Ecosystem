@@ -36,7 +36,6 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
     private readonly IFoundationMarkupRenderer _foundation;
     private readonly IFoundationComponentRenderer _foundationRenderer;
     private readonly IComponentVariantResolver _variants;
-    private readonly IThemeAssetResolver _assets;
     private readonly IThemeInheritanceResolver _inheritance;
     private readonly IThemeCssCompiler _css;
     private readonly IButtonGroupResolver _buttons;
@@ -46,7 +45,6 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
         IFoundationMarkupRenderer foundation,
         IFoundationComponentRenderer foundationRenderer,
         IComponentVariantResolver variants,
-        IThemeAssetResolver assets,
         IThemeInheritanceResolver inheritance,
         IThemeCssCompiler css,
         IButtonGroupResolver buttons)
@@ -55,7 +53,6 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
         _foundation = foundation;
         _foundationRenderer = foundationRenderer;
         _variants = variants;
-        _assets = assets;
         _inheritance = inheritance;
         _css = css;
         _buttons = buttons;
@@ -83,9 +80,6 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
         }
 
         string theme = string.IsNullOrWhiteSpace(themeId) ? StarterKitConstants.DefaultThemeId : themeId.Trim();
-        ThemeStylesheetReference? sheet = await _assets
-            .ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId, cancellationToken)
-            .ConfigureAwait(false);
         EffectiveTheme effective = _inheritance.ResolveEffective(theme);
         // Token CSS only — umbfy-site.css owns component chrome. Re-emitting component contracts
         // after the site stylesheet crushed Hero padding back to space-6 in playground iframes.
@@ -109,12 +103,7 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
             .Append("html,body{margin:0;background:#f8fafc;color:var(--umbfy-color-foreground,#0f172a)}")
             .Append("body{padding:1rem;font-family:var(--umbfy-font-body,system-ui,sans-serif)}\n")
             .Append("</style>");
-        // …then published theme (if any) and site chrome last so component layout wins.
-        if (!string.IsNullOrWhiteSpace(sheet?.PublicUrl))
-        {
-            html.Append("<link rel=\"stylesheet\" href=\"").Append(WebUtility.HtmlEncode(sheet.PublicUrl)).Append("\"/>");
-        }
-
+        // …then site chrome last so component layout wins.
         html.Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-site.css\"/>")
             .Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-icons.css\"/>")
             .Append("</head><body class=\"umbfy-site\" data-umbfy-theme=\"")
@@ -135,9 +124,6 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
     public async Task<string> RenderHtmlAsync(string? themeId = null, CancellationToken cancellationToken = default)
     {
         string theme = string.IsNullOrWhiteSpace(themeId) ? StarterKitConstants.DefaultThemeId : themeId.Trim();
-        ThemeStylesheetReference? sheet = await _assets
-            .ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId, cancellationToken)
-            .ConfigureAwait(false);
         EffectiveTheme effective = _inheritance.ResolveEffective(theme);
         CssCompilationResult compiled = _css.Compile(effective);
         UmbfyButtonGroup cta = SampleButtons();
@@ -193,10 +179,6 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
         html.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/>")
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>")
             .Append("<title>UMBFY Component Library</title>");
-        if (!string.IsNullOrWhiteSpace(sheet?.PublicUrl))
-        {
-            html.Append("<link rel=\"stylesheet\" href=\"").Append(WebUtility.HtmlEncode(sheet.PublicUrl)).Append("\"/>");
-        }
 
         html.Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-site.css\"/>")
             .Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-icons.css\"/>")

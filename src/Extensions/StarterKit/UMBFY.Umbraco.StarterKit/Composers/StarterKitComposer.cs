@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Shared.DependencyInjection;
-using UMBFY.Umbraco.StarterKit.Api;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.AssetPipeline.Compilation;
 using UMBFY.Umbraco.StarterKit.AssetPipeline.Http;
@@ -31,7 +30,6 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
 using UMBFY.Umbraco.StarterKit.StarterSites;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
-using UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
@@ -65,15 +63,9 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IThemeInheritanceResolver, ThemeInheritanceResolver>();
         builder.Services.AddSingleton<IThemeResolver, ThemeResolver>();
         builder.Services.AddSingleton<IThemeVariantSelector, ThemeColorSchemeResolver>();
-        builder.Services.AddSingleton<ThemeEffectiveCache>();
-        builder.Services.AddSingleton<IThemeCacheInvalidator, ThemeCacheInvalidator>();
-        builder.Services.AddSingleton<IThemeStore, NPocoThemeStore>();
         builder.Services.AddSingleton<IThemeAuthorizationService, ThemeAuthorizationService>();
         // Production default: backoffice-aware gate (deny when unauthenticated).
-        builder.Services.AddSingleton<IThemeMutationGate, BackofficeThemeMutationGate>();
-        builder.Services.AddSingleton<ThemeImportExportService>();
-        builder.Services.AddSingleton<IThemeManagementService, ThemeManagementService>();
-        builder.Services.AddSingleton<IThemeColorPreviewService, ThemeColorPreviewService>();
+        builder.Services.AddSingleton<IBuiltInThemes, BuiltInThemes>();
         builder.Services.AddSingleton<IInteractionTrackingExtensionPoint, NullInteractionTrackingExtensionPoint>();
         builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         builder.Services.AddSingleton<IComponentCatalog, ComponentCatalog>();
@@ -117,15 +109,6 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<LocalFileAssetStorageProvider>();
         builder.Services.AddSingleton<IAssetStorageProvider>(sp => sp.GetRequiredService<LocalFileAssetStorageProvider>());
         builder.Services.AddSingleton<ISharedAssetStorageProvider>(sp => sp.GetRequiredService<LocalFileAssetStorageProvider>());
-        builder.Services.AddSingleton<ThemeAssetManifestService>();
-        builder.Services.AddSingleton<IThemeAssetManifestStore>(sp => sp.GetRequiredService<ThemeAssetManifestService>());
-        builder.Services.AddSingleton<IAssetInvalidationCoordinator, AssetInvalidationCoordinator>();
-        builder.Services.AddSingleton<IThemeAssetPublisher, ThemeAssetPublisher>();
-        builder.Services.AddSingleton<AssetPublicationCoordinator>();
-        builder.Services.AddSingleton<IThemeAssetResolver, ThemeAssetResolver>();
-        builder.Services.AddSingleton<IThemePreviewCssService, ThemePreviewCssService>();
-        builder.Services.AddSingleton<PreviewAssetAccessPolicy>();
-        builder.Services.AddSingleton<IThemeAssetRecoveryService, ThemeAssetRecoveryService>();
 
         // Site Builder: published content -> components -> HTML (request-scoped; uses the published cache).
         builder.Services.AddSingleton<ISiteBuilderMarkupRenderer, SiteBuilderMarkupRenderer>();
@@ -201,14 +184,12 @@ public sealed class StarterKitComposer : IComposer
         builder.AddNotificationAsyncHandler<ContentTypeCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
         builder.AddNotificationAsyncHandler<DataTypeCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
         builder.AddNotificationAsyncHandler<DictionaryCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
-        builder.AddNotificationAsyncHandler<ThemeAssetCacheRefresherNotification, UmbfyOutputCacheEvictionHandler>();
 
         // Starter sites: one-click complete websites.
         builder.Services.AddSingleton<IStarterSiteCatalog, EmbeddedStarterSiteCatalog>();
         builder.Services.AddScoped<IStarterSiteImporter, StarterSiteImporter>();
         builder.Services.AddScoped<SiteBuilder.Provisioning.ISiteProvisioningService, SiteBuilder.Provisioning.SiteProvisioningService>();
 
-        builder.CacheRefreshers().Add<ThemeAssetCacheRefresher>();
 
         builder.Services.AddSingleton<StarterKitProvisioningGate>();
         builder.Services.AddSingleton<IStarterKitSchemaUpgrader, StarterKitSchemaUpgrader>();
