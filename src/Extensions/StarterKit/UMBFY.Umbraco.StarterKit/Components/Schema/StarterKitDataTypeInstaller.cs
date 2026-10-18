@@ -46,8 +46,6 @@ public sealed class StarterKitDataTypeSet
     public required IDataType HeadingLevel { get; init; }
     public required IDataType Heading { get; init; }
     public required IDataType MediaSource { get; init; }
-    public required IDataType ComponentVariant { get; init; }
-    public required IDataType HeroVariant { get; init; }
     public required IDataType HeroHeight { get; init; }
     public required IDataType ButtonSize { get; init; }
     public required IDataType ButtonShape { get; init; }
@@ -70,6 +68,19 @@ public sealed class StarterKitDataTypeSet
     public required IDataType Responsive { get; init; }
     public required IDataType Tracking { get; init; }
     public required IDataType ThemeSelector { get; init; }
+
+    /// <summary>
+    /// Each component's own Style (variant) picker, keyed by its settings element type. Filled by the schema
+    /// installer before any settings type is built, so a fresh install never creates the shared Component / Hero
+    /// Variant data types (0.69).
+    /// </summary>
+    public IReadOnlyDictionary<Guid, IDataType> VariantPickers { get; internal set; } = new Dictionary<Guid, IDataType>();
+
+    /// <summary>The Style picker for a component's settings type.</summary>
+    public IDataType Variant(Guid settingsKey) =>
+        VariantPickers.TryGetValue(settingsKey, out IDataType? picker)
+            ? picker
+            : throw new InvalidOperationException($"No Style picker for settings type {settingsKey}.");
 }
 
 public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeInstaller
@@ -141,26 +152,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.HeadingLevelName,
                 SchemaFolderCatalog.DtContentKey,
                 StarterKitDataTypeCatalog.HeadingLevelItems,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        IDataType componentVariant = await EnsureDropdownAsync(
-                StarterKitDataTypeCatalog.ComponentVariantKey,
-                StarterKitDataTypeCatalog.ComponentVariantName,
-                SchemaFolderCatalog.DtContentKey,
-                StarterKitDataTypeCatalog.ComponentVariantItems,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        IDataType heroVariant = await EnsureDropdownAsync(
-                StarterKitDataTypeCatalog.HeroVariantKey,
-                StarterKitDataTypeCatalog.HeroVariantName,
-                SchemaFolderCatalog.DtContentKey,
-                StarterKitDataTypeCatalog.HeroVariantItems,
                 created,
                 skipped,
                 cancellationToken)
@@ -456,8 +447,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             HeadingLevel = headingLevel,
             Heading = heading,
             MediaSource = mediaSource,
-            ComponentVariant = componentVariant,
-            HeroVariant = heroVariant,
             HeroHeight = heroHeight,
             ButtonSize = buttonSize,
             ButtonShape = buttonShape,

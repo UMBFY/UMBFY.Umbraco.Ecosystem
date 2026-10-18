@@ -75,11 +75,9 @@ public sealed class SchemaArchitectureTests
     public void DropdownItems_AreConstrainedChoices()
     {
         Assert.Contains("h1", StarterKitDataTypeCatalog.HeadingLevelItems);
-        Assert.Contains("default", StarterKitDataTypeCatalog.HeroVariantItems);
         Assert.Equal(["small", "medium", "large", "viewport"], StarterKitDataTypeCatalog.HeroHeightItems);
         Assert.Contains(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.HeroHeightName);
         Assert.Contains("md", StarterKitDataTypeCatalog.ButtonSizeItems);
-        Assert.DoesNotContain(StarterKitDataTypeCatalog.ComponentVariantItems, v => v.Contains(' '));
     }
 
     [Fact]
