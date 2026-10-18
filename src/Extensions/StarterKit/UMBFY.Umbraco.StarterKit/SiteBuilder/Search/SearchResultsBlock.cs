@@ -29,7 +29,8 @@ public sealed record SearchResultsRenderModel(
     string CssClasses,
     string? InlineStyle,
     string AnchorId,
-    string InstanceId);
+    string InstanceId,
+    HeadingValue? HeadingChrome = null);
 
 /// <summary>
 /// Maps <c>umbfySearchResults</c>. Reads <c>?q=</c> (the text) and <c>?p=</c> (the page) and searches the website
@@ -83,8 +84,9 @@ public sealed class SearchResultsBlockMapper : IUmbfyBlockMapper
             .Where(i => i.Title.Length > 0 && !string.IsNullOrWhiteSpace(i.Url) && i.Url != "#")
             .ToArray();
 
+        HeadingValue heading = HeadingValue.Read(c, "heading");
         SearchResultsRenderModel model = new(
-            HeadingValue.Read(c, "heading").Text,
+            heading.Text,
             PublishedValues.Text(c, "placeholder") ?? "Search this website",
             PublishedValues.Text(c, "noResultsText") ?? "No pages match your search.",
             actionUrl,
@@ -99,7 +101,8 @@ public sealed class SearchResultsBlockMapper : IUmbfyBlockMapper
             BlockMappingServices.CssClasses("search-results", look),
             look.InlineStyle,
             look.AnchorId ?? "umbfy-search-results-" + context.InstanceId,
-            context.InstanceId);
+            context.InstanceId,
+            heading);
 
         return new UmbfyBlockView(null, "SearchResults", "default", model, () => SearchResultsMarkup.Render(model));
     }
@@ -125,7 +128,9 @@ public static class SearchResultsMarkup
         sb.Append("><div class=\"umbfy-container umbfy-search-results\">");
         if (!string.IsNullOrWhiteSpace(model.Heading))
         {
-            sb.Append("<h2 class=\"umbfy-search-results__heading\">").Append(E(model.Heading)).Append("</h2>");
+            sb.Append(model.HeadingChrome is { } chrome
+                ? Components.Rendering.HeadingMarkup.RenderBlockHeading(chrome, null, "umbfy-search-results__heading")
+                : "<h2 class=\"umbfy-search-results__heading\">" + E(model.Heading) + "</h2>");
         }
 
         sb.Append("<form class=\"umbfy-search-results__form\" role=\"search\" method=\"get\" action=\"").Append(E(model.ActionUrl)).Append("\">")

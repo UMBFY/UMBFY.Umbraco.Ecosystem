@@ -69,7 +69,8 @@ public sealed record PricingTableContent(
     string Heading,
     IReadOnlyList<PricingPlan> Plans,
     string? Description = null,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null);
 
 public sealed record ImageGalleryContent(
     string Heading,

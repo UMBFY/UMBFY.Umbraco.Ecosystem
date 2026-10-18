@@ -520,7 +520,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         // Shared heading chrome (same composition path as section headers / Text Section).
-        string element = model.Content.HeadingLevel is >= 1 and <= 6 ? "h" + model.Content.HeadingLevel : "h2";
+        string element = model.Content.HeadingIsParagraph ? "p"
+            : model.Content.HeadingLevel is >= 1 and <= 6 ? "h" + model.Content.HeadingLevel : "h2";
         HeadingValue heroHeading = new(
             model.Content.Heading,
             element,
@@ -884,9 +885,14 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 sb.Append(" aria-label=\"").Append(E(link.AriaLabel)).Append('"');
             }
 
-            if (button.Tracking.Enabled && !string.IsNullOrWhiteSpace(button.Tracking.InteractionId))
+            // Read by umbfy-consent.js, which sends the click to the site's analytics once consented.
+            if (button.Tracking.Enabled)
             {
-                sb.Append(" data-umbfy-track=\"").Append(E(button.Tracking.InteractionId)).Append('"');
+                if (!string.IsNullOrWhiteSpace(button.Tracking.InteractionId))
+                {
+                    sb.Append(" data-umbfy-track=\"").Append(E(button.Tracking.InteractionId)).Append('"');
+                }
+
                 if (!string.IsNullOrWhiteSpace(button.Tracking.EventName))
                 {
                     sb.Append(" data-umbfy-event=\"").Append(E(button.Tracking.EventName)).Append('"');

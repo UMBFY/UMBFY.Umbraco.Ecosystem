@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.70.0
+
+**Every field does what it says.** A QA component lab (every page block, each variant, item and setting changed one at a time, 4,100 pages, rendered and diffed) found fields that changed nothing. Each one is now wired up, or retired where it cannot mean anything. Pages that don't use these fields render as before.
+
+Upgrades:
+
+- **Schema upgrades run on every release again.** The schema stamp now includes the package version. Before, only two constants counted and neither had changed since 0.67.0, so **sites already on 0.67+ never ran the 0.68 and 0.69 schema steps**: per-component Style pickers, retired Content / Section Style Pickers and Color Token Picker. They run once on this upgrade. Every step is idempotent.
+- Sites upgraded before the Block Chrome composition were missing **Spacing on Cards and Text + Image**. Missing Background / Spacing / Visibility fields are now added where they are absent.
+
+Now working:
+
+- **Button tracking.** A button's Tracking Settings (event name) and Interaction Id are sent as a click event to the site's analytics once the visitor consents: GA4 (`gtag` event), GTM (`dataLayer` event), Matomo (`trackEvent`), Plausible (custom event). An event name no longer needs an Interaction Id to be emitted.
+- **Heading editor on Contact Form, Newsletter and Search Results.** The heading's element (h1–h6, p), eyebrow, line, weight and alignment now apply; plain headings keep their markup. **Hero** accepts "p" as the heading element.
+- **Intro Text Style** on Contact Form, Newsletter and Text + Image (the body). **Page Listing** now applies Heading Style, Intro Text Style and the heading options.
+- **Text → Text Style:** weight, line height, letter spacing, font, capitals, colour and justify (only size and alignment applied before).
+- **Pricing → Buttons** (the section's own buttons) render under the plans.
+- **Icon List** items use their own settings (background, title / text style, border, hover), like Features.
+- **Gap → Custom** sets the gap (Cards, Features, Team, Case Studies, columns). Team and Case Studies gap presets now reach their lists.
+- **Cards:** image shape **21:9** works. The **Image Top** style insets a rounded image inside the card (Standard bleeds to the edges); it rendered the same as Standard before.
+- **FAQ → Allow Multiple Open** shows "on" by default, matching what the page already did (the field showed off while the FAQ allowed several open).
+- **Process → Icon** uses the icon picker (it was a text box; stored icon keys keep working).
+
+Retired (deleted on upgrade only where no content holds a value): **Intro Text Style on Tabs and Video**. Neither block has an introduction, so it styled nothing.
+
 ## 0.69.0
 
 **One theme model.** One theme source, one button model, one section-colour model, and no shared variant data types. No schema stamp change; upgrades lose no data (retired data types are deleted only when unused; the old theme tables are left in place). Websites with a Theme node render byte-identically to 0.68 apart from the dropped unused CSS rules below (verified on 216 pages and 42 screenshots).

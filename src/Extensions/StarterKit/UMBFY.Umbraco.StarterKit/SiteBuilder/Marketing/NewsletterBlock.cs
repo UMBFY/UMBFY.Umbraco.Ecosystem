@@ -176,7 +176,9 @@ public sealed record NewsletterRenderModel(
     bool IsPreview,
     string? PreviewProblem,
     Guid? SourceKey = null,
-    UmbfyTextStyle? HeadingStyle = null);
+    UmbfyTextStyle? HeadingStyle = null,
+    HeadingValue? HeadingChrome = null,
+    UmbfyTextStyle? LeadStyle = null);
 
 /// <summary>
 /// Maps <c>umbfyNewsletterSignup</c>. Unlike the contact form it carries no antiforgery token, so pages
@@ -245,8 +247,9 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
             ? PublishedValues.Text(c, "confirmMessage") ?? "Almost done: please check your inbox and click the link to confirm."
             : PublishedValues.Text(c, "successMessage") ?? "Thanks for subscribing!";
 
+        HeadingValue heading = HeadingValue.Read(c, "heading");
         NewsletterRenderModel model = new(
-            HeadingValue.Read(c, "heading").Text,
+            heading.Text,
             PublishedValues.Text(c, "description"),
             NameFields(PublishedValues.Text(c, "nameFields")),
             PublishedValues.Text(c, "consentText"),
@@ -266,7 +269,9 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
             string.IsNullOrEmpty(result) ? null : result,
             context.Render.IsPreview,
             problem,
-            HeadingStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements));
+            HeadingStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
+            HeadingChrome: heading,
+            LeadStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
 
         if (context.Render.Footer is not null)
         {

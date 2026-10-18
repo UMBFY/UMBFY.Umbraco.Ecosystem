@@ -266,6 +266,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         [SiteBuilderAliases.SectionBlockSettingsKey, SiteBuilderAliases.TwoColumnsSettingsKey, SiteBuilderAliases.ThreeColumnsSettingsKey,
          SiteBuilderAliases.SearchResultsSettingsKey, ComponentSchemaAliases.HeroSettingsKey]);
 
+    /// <summary>Headed blocks without an introduction field, so no Intro Text Style (0.70: it styled nothing).</summary>
+    internal static readonly Guid[] NoIntroSettingsKeys = [ComponentSchemaAliases.TabsSettingsKey, ComponentSchemaAliases.VideoEmbedSettingsKey];
+
     /// <summary>Grids whose columns can be set per device.</summary>
     private static readonly Guid[] GridSettingsKeys = [ComponentSchemaAliases.CardGridSettingsKey, ComponentSchemaAliases.FeatureGridSettingsKey];
 
@@ -291,7 +294,19 @@ public sealed partial class StarterKitComponentSchemaInstaller
             {
                 props.Add(Prop(SiteBuilderAliases.HeadingStyle, "Heading Style", design.HeadingStyle, "appearance", "Design", 4,
                     "Heading level (for search engines and screen readers) and its look, chosen separately. Default: Heading 2 in the theme's size."));
-                props.Add(Prop(SiteBuilderAliases.TextStyle, "Intro Text Style", design.TextStyle, "appearance", "Design", 5, "Look of the introduction below the heading."));
+                if (!NoIntroSettingsKeys.Contains(key))
+                {
+                    props.Add(Prop(SiteBuilderAliases.TextStyle, "Intro Text Style", design.TextStyle, "appearance", "Design", 5, "Look of the introduction below the heading."));
+                }
+            }
+
+            if (ChromeCompositionTargets.Contains(key))
+            {
+                // 0.70: sites upgraded before the Block Chrome composition kept their own copies, and some never got
+                // Spacing (Cards, Text + Image). Add whatever is missing locally; a no-op when the composition has it.
+                props.Add(FullWidthProp("background", "Background", dts.Background, "appearance", "Appearance", 0));
+                props.Add(FullWidthProp("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 1));
+                props.Add(FullWidthProp("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0));
             }
 
             if (GridSettingsKeys.Contains(key))

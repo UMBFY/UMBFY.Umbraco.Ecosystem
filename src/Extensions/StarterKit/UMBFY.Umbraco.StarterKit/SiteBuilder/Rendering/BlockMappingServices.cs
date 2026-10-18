@@ -55,7 +55,7 @@ public sealed class BlockMappingServices
     /// </summary>
     private static readonly string[] CardTypes = ["standard", "icon", "image", "background-image", "featured", "horizontal", "minimal"];
     private static readonly string[] CardMediaPositions = ["top", "start", "end", "background"];
-    private static readonly string[] CardRatios = ["1-1", "4-3", "3-2", "16-9", "3-4"];
+    private static readonly string[] CardRatios = ["1-1", "4-3", "3-2", "16-9", "3-4", "21-9"];
 
     /// <summary>
     /// SK-08.12: a card's own look from its settings element, or null when it has none (the card then follows the

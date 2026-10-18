@@ -175,7 +175,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         if (!string.IsNullOrWhiteSpace(c.RichTextHtml))
         {
             // Answer/rich text must already be sanitized by caller; encode as text if looks unsafe.
-            sb.Append("<div class=\"umbfy-richtext\">").Append(SanitizeBasicHtml(c.RichTextHtml)).Append("</div>");
+            // Text Style (role, weight, colour…) applies to the body wrapper; always a div so TipTap blocks never nest in a p.
+            UmbfyTextStyle body = (model.LeadStyle ?? new UmbfyTextStyle("div")) with { Tag = "div" };
+            sb.Append(body.Open("umbfy-richtext")).Append(SanitizeBasicHtml(c.RichTextHtml)).Append(body.Close());
         }
 
         AppendButtons(sb, c.Buttons);
@@ -465,6 +467,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("</div>");
+        AppendButtons(sb, c.Buttons); // 0.70: the section's own buttons (e.g. "Compare all plans") under the plans.
         return Close(sb);
     }
 
@@ -511,15 +514,27 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<ul class=\"umbfy-icon-list\">");
         foreach (FeatureItem item in c.Items)
         {
-            sb.Append("<li>");
+            // 0.70: an item's own settings (background, title / text style, border, hover) apply like on Features.
+            CardAppearance? look = item.Appearance;
+            if (string.IsNullOrWhiteSpace(look?.Classes) && string.IsNullOrWhiteSpace(look?.Style))
+            {
+                sb.Append("<li>");
+            }
+            else
+            {
+                sb.Append("<li class=\"umbfy-icon-list__item");
+                AppendItemAppearance(sb, look);
+            }
+
             if (!string.IsNullOrWhiteSpace(item.IconKey))
             {
                 sb.Append("<span data-icon=\"").Append(E(item.IconKey)).Append("\" aria-hidden=\"true\"></span>");
             }
 
-            sb.Append("<div><strong>");
+            UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("strong");
+            sb.Append("<div>").Append(title.Open());
             AppendOptionalLink(sb, item.Title, item.Link);
-            sb.Append("</strong>");
+            sb.Append(title.Close());
             if (!string.IsNullOrWhiteSpace(item.Badge))
             {
                 sb.Append(" <span class=\"umbfy-badge\">").Append(E(item.Badge)).Append("</span>");
@@ -527,7 +542,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
             if (!string.IsNullOrWhiteSpace(item.Description))
             {
-                sb.Append("<p>").Append(E(item.Description)).Append("</p>");
+                UmbfyTextStyle text = look?.Text ?? new UmbfyTextStyle("p");
+                sb.Append(text.Open()).Append(E(item.Description)).Append(text.Close());
             }
 
             sb.Append("</div></li>");
@@ -542,7 +558,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             new CardGridContent(model.Content.Heading, model.Content.Items.Take(model.Content.MaxItems).ToArray(),
                 Description: model.Content.Description, HeadingLevel: model.Content.HeadingLevel),
             model.VariantId, model.ThemeScopeAttribute, model.CssClasses + " umbfy-related", model.StylesheetUrl, model.Rtl,
-            model.InlineStyle, model.AnchorId, model.InstanceId));
+            model.InlineStyle, model.AnchorId, model.InstanceId, model.HeadingStyle, model.LeadStyle, model.Heading));
 
     public string RenderVideo(MarketingRenderModel<VideoEmbedContent> model)
     {

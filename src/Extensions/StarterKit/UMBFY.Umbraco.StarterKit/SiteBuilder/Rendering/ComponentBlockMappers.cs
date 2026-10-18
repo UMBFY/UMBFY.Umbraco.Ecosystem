@@ -147,7 +147,8 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             HeadingWeight: heading.Weight,
             HeadingLine: heading.EffectiveLine,
             HeadingLineWidth: heading.LineWidth,
-            MediaKind: media.Kind);
+            MediaKind: media.Kind,
+            HeadingIsParagraph: heading.Element == "p");
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
         bool centered = variant.Id.StartsWith("centered", StringComparison.Ordinal)
@@ -364,7 +365,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     heading.Text,
                     PricingPlans(c, BlockMappingServices.DesktopColumns(context.Settings, 3)),
                     PublishedValues.Text(c, "description"),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c)),
                 content => content.Plans.Count > 0,
                 _markup.RenderPricing),
 

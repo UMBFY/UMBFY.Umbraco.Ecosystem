@@ -72,8 +72,9 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
         bool isThisForm = string.Equals(http.Request.Query["b"], blockToken, StringComparison.Ordinal);
         string? result = http.Request.Query[ContactFormFields.ResultQuery];
 
+        HeadingValue heading = HeadingValue.Read(c, "heading");
         ContactFormRenderModel model = new(
-            HeadingValue.Read(c, "heading").Text,
+            heading.Text,
             PublishedValues.Text(c, "description"),
             PublishedValues.Bool(c, "showPhone"),
             PublishedValues.Bool(c, "showCompany"),
@@ -99,7 +100,9 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
             context.Render.IsPreview,
             DeliveryConfigured: SafeCanSend(),
             NewsletterOptIn: PublishedValues.Text(c, SiteBuilderAliases.ContactNewsletterOptIn),
-            HeadingStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, "h2", UmbfyTextStyle.HeadingElements));
+            HeadingStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
+            HeadingChrome: heading,
+            LeadStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
 
         return new UmbfyBlockView(null, "ContactForm", variant, model, () => _markup.RenderContactForm(model));
     }
