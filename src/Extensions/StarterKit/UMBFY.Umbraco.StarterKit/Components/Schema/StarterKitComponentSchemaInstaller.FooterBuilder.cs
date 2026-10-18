@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using Umbraco.Cms.Core;
@@ -34,7 +35,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType imageSize = await Dropdown(FooterBuilderAliases.ImageSizeDataTypeKey, "UMBFY - Footer Image Size", FooterBuilderChoices.ImageSizes.ToArray()).ConfigureAwait(false);
         IDataType verticalAlign = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.VerticalAlignDataTypeKey, "UMBFY - Vertical Alignment", SchemaFolderCatalog.DtLayoutResponsiveKey,
-                ["start", "center", "end", "stretch"], null, reconcile: true, created, skipped, cancellationToken)
+                ["start", "center", "end", "stretch"], PropertyEditorCatalog.DropdownChipPicker, reconcile: true, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         // Rows -------------------------------------------------------------------------------------

@@ -425,7 +425,7 @@ public sealed class RecipeLayout
         Width = ThemeRecipe.OneOf(Width, "standard", "narrow", "standard", "wide", "fluid"),
         Density = ThemeRecipe.OneOf(Density, "balanced", "compact", "balanced", "airy"),
         SectionWidth = ThemeRecipe.Optional(SectionWidth, "standard", "wide", "extra-wide", "full"),
-        HeadingAlign = ThemeRecipe.Optional(HeadingAlign, "start", "center"),
+        HeadingAlign = ThemeRecipe.Optional(HeadingAlign, "start", "center", "end"),
     };
 }
 

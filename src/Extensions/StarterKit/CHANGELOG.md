@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.66.0
+
+**Layout alignment chips + section vertical centre.**
+
+- **Width & Alignment** (Layout Picker): visual **Left / Centre / Right** text chips and **Top / Centre / Bottom / Stretch** vertical chips (replaces missing alignment UI that left only a width control).
+- Front-end: section `contentAlignment` emits `umbfy-valign-*` (was a broken `umbfy-justify-*`); sections centre content vertically; columns keep row `align-items`.
+- **Vertical Alignment** on Two/Three Columns and Footer rows: Dropdown Chip Picker (Top / Centre / Bottom / Stretch) instead of a plain dropdown.
+- Theme Designer: section headings also get **Right** (was Left / Centred only).
+
 ## 0.65.0
 
 **Theme Designer UX Phase E — measure & harden.**

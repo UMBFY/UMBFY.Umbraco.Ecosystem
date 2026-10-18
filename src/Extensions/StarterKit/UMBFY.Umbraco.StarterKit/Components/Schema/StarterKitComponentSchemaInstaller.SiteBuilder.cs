@@ -72,7 +72,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         IDataType verticalAlign = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.VerticalAlignDataTypeKey, "UMBFY - Vertical Alignment", SchemaFolderCatalog.DtLayoutResponsiveKey,
-                ["start", "center", "end", "stretch"], null, reconcile: true, created, skipped, cancellationToken)
+                ["start", "center", "end", "stretch"], PropertyEditorCatalog.DropdownChipPicker, reconcile: true, created, skipped, cancellationToken)
             .ConfigureAwait(false);
         IDataType spacerSize = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.SpacerSizeDataTypeKey, "UMBFY - Spacer Size", SchemaFolderCatalog.DtLayoutResponsiveKey,

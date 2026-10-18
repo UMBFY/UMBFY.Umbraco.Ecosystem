@@ -94,6 +94,7 @@ public sealed class ThemeDesigner2Tests
         Assert.False(SemanticTokens.IsValid(SemanticTokens.BodyWeight, "350"));
         Assert.False(SemanticTokens.IsValid(SemanticTokens.BodyWeight, "1000"));
         Assert.True(SemanticTokens.IsValid(SemanticTokens.SectionHeaderAlign, "center"));
+        Assert.True(SemanticTokens.IsValid(SemanticTokens.SectionHeaderAlign, "end"));
         Assert.False(SemanticTokens.IsValid(SemanticTokens.SectionHeaderAlign, "justify"));
         Assert.False(SemanticTokens.IsValid(SemanticTokens.SectionHeaderMargin, "auto;color:red"));
         Assert.True(SemanticTokens.IsValid(SemanticTokens.SectionWidth, "100%"));

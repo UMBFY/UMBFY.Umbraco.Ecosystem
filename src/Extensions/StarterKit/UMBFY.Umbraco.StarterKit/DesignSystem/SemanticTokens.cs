@@ -111,7 +111,7 @@ public static partial class SemanticTokens
         new(CardGap, SemanticTokenKind.Length, "var(--umbfy-space-6, 1.5rem)", "Gap between cards in grids and lists."),
         new(ColumnsGap, SemanticTokenKind.Length, "var(--umbfy-space-8, 2rem)", "Default gap between layout columns."),
         new(SectionWidth, SemanticTokenKind.Length, "var(--umbfy-container-wide, 80rem)", "Width of sections that don't choose their own."),
-        new(SectionHeaderAlign, SemanticTokenKind.Keyword, "inherit", "Alignment of section headings (eyebrow, title, intro).", ["start", "center"]),
+        new(SectionHeaderAlign, SemanticTokenKind.Keyword, "inherit", "Alignment of section headings (eyebrow, title, intro).", ["start", "center", "end"]),
         new(SectionHeaderMargin, SemanticTokenKind.Keyword, "0", "Inline margin of section headings (auto centres them).", ["0", "auto"]),
 
         new(BorderWidth, SemanticTokenKind.Length, "1px", "Width of borders on inputs, dropdowns and the header."),

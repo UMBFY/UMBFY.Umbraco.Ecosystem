@@ -43,7 +43,20 @@ export class UmbfySkDropdownChipPickerElement extends UmbLitElement {
     this.dispatchEvent(new UmbChangeEvent());
   }
 
+  #isVerticalAlign(): boolean {
+    return this._items.includes("stretch") && this._items.includes("center");
+  }
+
   #title(label: string): string {
+    if (this.#isVerticalAlign()) {
+      const vertical: Record<string, string> = {
+        start: "Top",
+        center: "Centre",
+        end: "Bottom",
+        stretch: "Stretch",
+      };
+      return vertical[label] ?? label.charAt(0).toUpperCase() + label.slice(1);
+    }
     const map: Record<string, string> = {
       sm: "Small",
       md: "Medium",
@@ -63,6 +76,15 @@ export class UmbfySkDropdownChipPickerElement extends UmbLitElement {
   }
 
   #help(label: string): string {
+    if (this.#isVerticalAlign()) {
+      const vertical: Record<string, string> = {
+        start: "Align to the top",
+        center: "Centre vertically",
+        end: "Align to the bottom",
+        stretch: "Stretch to fill the row height",
+      };
+      return vertical[label] ?? "";
+    }
     const map: Record<string, string> = {
       sm: "Compact control",
       md: "Default size",
