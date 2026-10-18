@@ -5,7 +5,7 @@
 **Source:** Screenshots from a live uSkinned Design node (`Content › Design › UMBFY`), Layout tab.  
 **Assets:** [`references/uskinned-layout/`](./uskinned-layout/)
 
-More tabs (Content, Spacing, Fonts, Design, JavaScript, Advanced) will be appended as screenshots arrive. **Colors** is recorded in [uskinned-colors-reference.md](./uskinned-colors-reference.md).
+More tabs (Content, Spacing, JavaScript, Advanced) will be appended as screenshots arrive. **Colors:** [uskinned-colors-reference.md](./uskinned-colors-reference.md). **Fonts:** [uskinned-fonts-reference.md](./uskinned-fonts-reference.md). **Design:** [uskinned-design-reference.md](./uskinned-design-reference.md).
 
 ---
 
@@ -19,7 +19,7 @@ uSkinned uses a **horizontal tab strip** on the Design document (not a left-nav 
 | Content | (pending screenshots) |
 | **Colors** | Palette + baseline chrome + content/button/label combinations — [uskinned-colors-reference.md](./uskinned-colors-reference.md) |
 | Spacing | (pending) |
-| Fonts | (pending) |
+| **Fonts** | Font library + typography roles — [uskinned-fonts-reference.md](./uskinned-fonts-reference.md) |
 | Design | (pending) |
 | JavaScript | (pending) |
 | Advanced | (pending) |
@@ -225,9 +225,9 @@ Notes:
 | --- | --- | --- |
 | 2026-10-18 | **Layout** (full accordion + debug JSON) | **Recorded** |
 | 2026-10-18 | **Colors** | **Recorded** — [uskinned-colors-reference.md](./uskinned-colors-reference.md) |
+| 2026-10-18 | **Fonts** | **Recorded** — [uskinned-fonts-reference.md](./uskinned-fonts-reference.md) |
 | — | Content | Waiting |
 | — | Spacing | Waiting |
-| — | Fonts | Waiting |
 | — | Design | Waiting |
 | — | JavaScript | Waiting |
 | — | Advanced | Waiting |

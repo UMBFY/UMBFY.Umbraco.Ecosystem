@@ -128,8 +128,8 @@ Screenshots: `04`–`13`.
 | 2026-10-18 | Layout | Recorded |
 | 2026-10-18 | Colors | Recorded |
 | 2026-10-18 | **Fonts** | **Recorded** |
+| 2026-10-18 | Design | Recorded — [uskinned-design-reference.md](./uskinned-design-reference.md) |
 | — | Content | Waiting |
 | — | Spacing | Waiting |
-| — | Design | Waiting |
 | — | JavaScript | Waiting |
 | — | Advanced | Waiting |

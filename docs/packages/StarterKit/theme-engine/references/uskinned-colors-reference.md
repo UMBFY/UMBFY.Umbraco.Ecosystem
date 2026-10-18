@@ -169,9 +169,9 @@ Screenshot: `14-label-colours.png`.
 | --- | --- | --- |
 | 2026-10-18 | Layout | Recorded |
 | 2026-10-18 | **Colors** | **Recorded** |
+| 2026-10-18 | Fonts | Recorded — [uskinned-fonts-reference.md](./uskinned-fonts-reference.md) |
+| 2026-10-18 | Design | Recorded — [uskinned-design-reference.md](./uskinned-design-reference.md) |
 | — | Content | Waiting |
 | — | Spacing | Waiting |
-| — | Fonts | Waiting |
-| — | Design | Waiting |
 | — | JavaScript | Waiting |
 | — | Advanced | Waiting |
