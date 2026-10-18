@@ -372,24 +372,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
-        _ = await EnsureUmbFyJsonAsync(
-                StarterKitDataTypeCatalog.ContentStylePickerKey,
-                StarterKitDataTypeCatalog.ContentStylePickerName,
-                SchemaFolderCatalog.DtThemeAppearanceKey,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        _ = await EnsureUmbFyJsonAsync(
-                StarterKitDataTypeCatalog.SectionStylePickerKey,
-                StarterKitDataTypeCatalog.SectionStylePickerName,
-                SchemaFolderCatalog.DtThemeAppearanceKey,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
-
         IDataType spacing = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.SpacingPickerKey,
                 StarterKitDataTypeCatalog.SpacingPickerName,

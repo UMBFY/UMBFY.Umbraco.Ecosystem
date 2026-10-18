@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -42,6 +43,18 @@ public sealed class Sk069ThemeModelTests
         Assert.Same(themes.Resolve(requested), themes.Resolve(requested));
     }
 
+    [Fact]
+    public void SectionStyles_AreRetired_ButOldRecipesStillParse()
+    {
+        ThemeRecipe? recipe = ThemeRecipe.Parse(
+            """{"colors":{"primary":"#2563EB"},"sections":{"styles":[{"id":"umbfy-s1","name":"Dark band","scheme":"dark"}],"nextId":2}}""");
+        Assert.NotNull(recipe);
+        Assert.DoesNotContain("\"sections\"", recipe!.ToJson(), StringComparison.Ordinal);
+        Assert.DoesNotContain(".umbfy-section--", ThemeRecipeBuilder.Build(recipe, "t", "T").ExtraCss, StringComparison.Ordinal);
+        Assert.Contains(Components.Schema.StarterKitDataTypeCatalog.SectionStylePickerKey, Components.Schema.RetiredSchema.DataTypes);
+        Assert.Contains(Components.Schema.StarterKitDataTypeCatalog.ContentStylePickerKey, Components.Schema.RetiredSchema.DataTypes);
+    }
+
     [Theory]
     [InlineData("UMBFY.Umbraco.StarterKit.ThemeEngine.IThemeManagementService")]
     [InlineData("UMBFY.Umbraco.StarterKit.ThemeEngine.IThemeStore")]
@@ -49,6 +62,8 @@ public sealed class Sk069ThemeModelTests
     [InlineData("UMBFY.Umbraco.StarterKit.AssetPipeline.IThemeAssetPublisher")]
     [InlineData("UMBFY.Umbraco.StarterKit.AssetPipeline.IThemeAssetResolver")]
     [InlineData("UMBFY.Umbraco.StarterKit.ThemeEngine.IThemeMutationGate")]
+    [InlineData("UMBFY.Umbraco.StarterKit.ThemeEngine.Designer.SectionStyleCatalog")]
+    [InlineData("UMBFY.Umbraco.StarterKit.ThemeEngine.Designer.RecipeSectionStyles")]
     public void RetiredThemeStore_StaysRemoved(string typeName) =>
         Assert.Null(typeof(StarterKitConstants).Assembly.GetType(typeName));
 }

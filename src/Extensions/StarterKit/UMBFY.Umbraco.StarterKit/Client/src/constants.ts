@@ -34,10 +34,6 @@ export const PE_SECTION_APPEARANCE =
   "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
 export const PE_BUTTON_STYLE_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
-export const PE_CONTENT_STYLE_PICKER =
-  "Umbfy.StarterKit.PropertyEditorUi.ContentStylePicker";
-export const PE_SECTION_STYLE_PICKER =
-  "Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker";
 export const PE_TRACKING_SETTINGS =
   "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
 
@@ -53,8 +49,6 @@ export const ALL_PROPERTY_EDITOR_ALIASES = [
   PE_RESPONSIVE_EDITOR,
   PE_SECTION_APPEARANCE,
   PE_BUTTON_STYLE_PICKER,
-  PE_CONTENT_STYLE_PICKER,
-  PE_SECTION_STYLE_PICKER,
   PE_TRACKING_SETTINGS,
 ] as const;
 

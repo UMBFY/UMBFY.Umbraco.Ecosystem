@@ -49,20 +49,6 @@ export interface DesignTextPreset {
   gradientAngle?: number | null;
 }
 
-/** THEME-R07: Section Style from the theme recipe registry. */
-export interface DesignSectionStyle {
-  id: string;
-  name: string;
-  isDefault?: boolean;
-  scheme?: string | null;
-  gradientFrom?: string | null;
-  gradientTo?: string | null;
-  gradientAngle?: number | null;
-  shadow?: string | null;
-  radius?: string | null;
-  padding?: string | null;
-}
-
 /** What the design editors can offer for the theme of the document being edited (SK-08.12). */
 export interface DesignPalette {
   themeKey?: string | null;
@@ -70,8 +56,6 @@ export interface DesignPalette {
   schemes: DesignScheme[];
   buttonStyles: DesignButtonStyle[];
   textPresets: DesignTextPreset[];
-  /** THEME-R07: Section Style registry (may be empty on older APIs). */
-  sectionStyles?: DesignSectionStyle[];
   headingFont: string;
   bodyFont: string;
 }

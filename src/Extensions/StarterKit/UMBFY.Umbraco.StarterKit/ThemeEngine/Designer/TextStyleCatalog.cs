@@ -212,7 +212,6 @@ public static class TextStyleCatalog
         foreach (RecipeTextStyle s in text?.Styles ?? [])
         {
             AppendStyleBlock(css, ".umbfy-type-preset--" + s.Id, s);
-            AppendStyleBlock(css, ".umbfy-content--" + s.Id, s);
         }
 
         return css.ToString();

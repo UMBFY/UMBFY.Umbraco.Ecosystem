@@ -61,19 +61,6 @@ export interface RecipeTextStyle {
   gradientAngle?: number | null;
 }
 
-/** THEME-R07: a Section Style preset (background scheme/gradient plus optional spacing tokens). */
-export interface RecipeSectionStyle {
-  id: string;
-  name: string;
-  scheme?: string | null;
-  gradientFrom?: string | null;
-  gradientTo?: string | null;
-  gradientAngle?: number | null;
-  shadow?: "none" | "subtle" | "soft" | "elevated" | null;
-  radius?: "none" | "small" | "medium" | "large" | null;
-  padding?: "compact" | "normal" | "spacious" | null;
-}
-
 /** THEME-R06: Header appearance palette (layout stays in Header Designer). */
 export interface RecipeHeaderAppearance {
   background?: string | null;
@@ -109,11 +96,9 @@ export const SOFT_STYLE_LIMIT = 48;
 
 export const CONTENT_DEFAULT_ID = "umbfy-content-default";
 export const BUTTON_DEFAULT_ID = "umbfy-button-default";
-export const SECTION_DEFAULT_ID = "umbfy-section-default";
 
 const CONTENT_PREFIX = "umbfy-c";
 const BUTTON_PREFIX = "umbfy-btn-";
-const SECTION_PREFIX = "umbfy-s";
 
 function parseSequentialStyleNumber(id: string, prefix: string): number | null {
   if (!id.startsWith(prefix)) return null;
@@ -136,10 +121,6 @@ export function allocateContentStyleId(nextId: number, taken: string[]): { id: s
 
 export function allocateButtonStyleId(nextId: number, taken: string[]): { id: string; nextId: number } {
   return allocateStyleId(BUTTON_PREFIX, nextId, taken);
-}
-
-export function allocateSectionStyleId(nextId: number, taken: string[]): { id: string; nextId: number } {
-  return allocateStyleId(SECTION_PREFIX, nextId, taken);
 }
 
 export function ensureDefaultButtonStyles(
@@ -172,20 +153,6 @@ export function ensureDefaultContentStyles(
   return { styles, nextId: next };
 }
 
-export function ensureDefaultSectionStyles(
-  sections?: { styles?: RecipeSectionStyle[] | null; nextId?: number } | null,
-): { styles: RecipeSectionStyle[]; nextId: number } {
-  const styles = [...(sections?.styles ?? [])];
-  let next = Math.max(1, sections?.nextId ?? 1);
-  if (!styles.some((s) => s.id === SECTION_DEFAULT_ID)) {
-    styles.unshift({ id: SECTION_DEFAULT_ID, name: "Default Section", padding: "normal" });
-  }
-  for (const s of styles) {
-    const n = parseSequentialStyleNumber(s.id, SECTION_PREFIX);
-    if (n != null) next = Math.max(next, n + 1);
-  }
-  return { styles, nextId: next };
-}
 const BUILT_IN_SCHEMES = ["page", "surface", "soft", "muted", "light", "brand", "brand-secondary", "accent", "dark", "success", "warning", "error"];
 const BUILT_IN_BUTTONS = ["primary", "secondary", "outline", "ghost", "text", "destructive"];
 const BUILT_IN_TEXT = ["display-xl", "display-l", "display-m", "heading-xl", "heading-l", "heading-m", "heading-s", "body-l", "body-m", "body-s", "caption", "eyebrow"];
@@ -210,8 +177,6 @@ export interface ThemeRecipe {
   buttons?: { styles?: RecipeButtonStyle[] | null; nextId?: number } | null;
   /** SK-08.14 / THEME-R03: Content Style registry. */
   text?: { styles?: RecipeTextStyle[] | null; nextId?: number } | null;
-  /** THEME-R07: Section Style registry. */
-  sections?: { styles?: RecipeSectionStyle[] | null; nextId?: number } | null;
   /** THEME-R06: Header appearance palette. */
   header?: RecipeHeaderAppearance | null;
   /** THEME-R06: Footer appearance palette. */
@@ -363,9 +328,6 @@ export function toRecipe(raw: unknown): ThemeRecipe {
       : undefined,
     text: v.text
       ? { styles: v.text.styles ?? null, ...(v.text.nextId != null ? { nextId: v.text.nextId } : {}) }
-      : undefined,
-    sections: v.sections
-      ? { styles: v.sections.styles ?? null, ...(v.sections.nextId != null ? { nextId: v.sections.nextId } : {}) }
       : undefined,
     header: v.header ?? undefined,
     footer: v.footer ?? undefined,
@@ -623,7 +585,6 @@ export type DesignerSection =
   | "backgrounds"
   | "breakpoints"
   | "locks"
-  | "sections"
   | "headerChrome"
   | "footerChrome";
 
@@ -694,10 +655,6 @@ export function sectionSummary(
     case "locks": {
       const n = recipe.locks?.length ?? 0;
       return n ? `${n} locked` : "Nothing locked";
-    }
-    case "sections": {
-      const n = ensureDefaultSectionStyles(recipe.sections).styles.filter((s) => s.id !== SECTION_DEFAULT_ID).length;
-      return n ? `${n} custom style${n === 1 ? "" : "s"}` : "Default section style";
     }
     case "headerChrome":
       return recipe.header ? "Custom header palette" : "Default";

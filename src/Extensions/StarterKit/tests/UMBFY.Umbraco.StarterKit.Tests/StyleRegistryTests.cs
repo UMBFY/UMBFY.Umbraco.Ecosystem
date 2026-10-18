@@ -69,17 +69,6 @@ public sealed class StyleRegistryTests
     public void IsButtonId_MatchesDefaultOrSequential(string? id, bool expected) =>
         Assert.Equal(expected, StyleRegistry.IsButtonId(id));
 
-    [Theory]
-    [InlineData("umbfy-section-default", true)]
-    [InlineData("umbfy-s1", true)]
-    [InlineData("umbfy-s12", true)]
-    [InlineData("umbfy-s0", false)]
-    [InlineData("umbfy-btn-1", false)]
-    [InlineData("hero", false)]
-    [InlineData(null, false)]
-    public void IsSectionId_MatchesDefaultOrSequential(string? id, bool expected) =>
-        Assert.Equal(expected, StyleRegistry.IsSectionId(id));
-
     // ------------------------------------------------------------------ RecipeTextStyles.Normalize
 
     [Fact]
@@ -179,48 +168,10 @@ public sealed class StyleRegistryTests
 
     // ------------------------------------------------------------------ RecipeSectionStyles.Normalize
 
-    [Fact]
-    public void Sections_Normalize_InjectsDefault_PreservesLegacy_AdvancesNextId()
-    {
-        RecipeSectionStyles normalized = new RecipeSectionStyles
-        {
-            NextId = 2,
-            Styles =
-            [
-                new RecipeSectionStyle { Id = "umbfy-s9", Name = "Nine", Scheme = "brand" },
-                new RecipeSectionStyle { Id = "hero", Name = "Hero", Scheme = "dark" },
-                new RecipeSectionStyle { Id = "Bad Id", Name = "Bad" },
-            ],
-        }.Normalize();
-
-        Assert.Contains(normalized.Styles!, s => s.Id == StyleRegistry.SectionDefaultId);
-        Assert.Contains(normalized.Styles!, s => s.Id == "umbfy-s9");
-        Assert.Contains(normalized.Styles!, s => s.Id == "hero");
-        Assert.DoesNotContain(normalized.Styles!, s => s.Id == "Bad Id");
-        Assert.Equal(10, normalized.NextId);
-    }
-
-    [Fact]
-    public void Sections_Normalize_SoftMaxKeepsDefault()
-    {
-        List<RecipeSectionStyle> styles =
-        [
-            new() { Id = StyleRegistry.SectionDefaultId, Name = "Default Section", Padding = "normal" },
-            .. Enumerable.Range(1, StyleRegistry.SoftMaxStyles + 2).Select(i =>
-                new RecipeSectionStyle { Id = StyleRegistry.SectionId(i), Name = $"S{i}", Scheme = "brand" }),
-        ];
-
-        RecipeSectionStyles normalized = new RecipeSectionStyles { Styles = styles, NextId = 1 }.Normalize();
-
-        Assert.Equal(StyleRegistry.SoftMaxStyles, normalized.Styles!.Count);
-        Assert.Equal(StyleRegistry.SectionDefaultId, normalized.Styles[0].Id);
-        Assert.Equal(StyleRegistry.SoftMaxStyles + 3, normalized.NextId);
-    }
-
     // ------------------------------------------------------------------ CSS catalogs
 
     [Fact]
-    public void TextStyleCatalog_Css_EmitsPresetAndContentSelectors()
+    public void TextStyleCatalog_Css_EmitsPresetSelectorsOnly()
     {
         RecipeTextStyles text = new RecipeTextStyles
         {
@@ -233,9 +184,8 @@ public sealed class StyleRegistryTests
 
         string css = TextStyleCatalog.Css(text);
         Assert.Contains(".umbfy-type-preset--umbfy-content-default{", css, StringComparison.Ordinal);
-        Assert.Contains(".umbfy-content--umbfy-content-default{", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".umbfy-content--", css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-type-preset--umbfy-c1{", css, StringComparison.Ordinal);
-        Assert.Contains(".umbfy-content--umbfy-c1{", css, StringComparison.Ordinal);
         Assert.Contains("font-weight:700;", css, StringComparison.Ordinal);
     }
 
@@ -264,32 +214,6 @@ public sealed class StyleRegistryTests
         Assert.Contains(".umbfy-btn.umbfy-btn--umbfy-btn-1{", css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-button--umbfy-btn-1{", css, StringComparison.Ordinal);
         Assert.Contains("border-radius:9999px;", css, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void SectionStyleCatalog_Css_EmitsSectionSelectors()
-    {
-        RecipeSectionStyles sections = new RecipeSectionStyles
-        {
-            Styles =
-            [
-                SectionStyleCatalog.CreateDefault(),
-                new RecipeSectionStyle
-                {
-                    Id = "umbfy-s1",
-                    Name = "One",
-                    Scheme = "brand",
-                    Shadow = "soft",
-                    Padding = "spacious",
-                },
-            ],
-        }.Normalize();
-
-        string css = SectionStyleCatalog.Css(sections);
-        Assert.Contains(".umbfy-section--umbfy-section-default{", css, StringComparison.Ordinal);
-        Assert.Contains(".umbfy-section--umbfy-s1{", css, StringComparison.Ordinal);
-        Assert.Contains("box-shadow:0 6px 18px", css, StringComparison.Ordinal);
-        Assert.Contains("padding-block:var(--umbfy-space-20", css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -328,20 +252,17 @@ public sealed class StyleRegistryTests
         Assert.Equal(3, ThemeRecipe.CurrentSchemaVersion);
         Assert.NotNull(recipe.Buttons);
         Assert.NotNull(recipe.Text);
-        Assert.NotNull(recipe.Sections);
         Assert.Contains(recipe.Buttons.Styles!, s => s.Id == StyleRegistry.ButtonDefaultId);
         Assert.Contains(recipe.Text.Styles!, s => s.Id == StyleRegistry.ContentDefaultId);
-        Assert.Contains(recipe.Sections.Styles!, s => s.Id == StyleRegistry.SectionDefaultId);
     }
 
     [Fact]
-    public void ThemeRecipe_EmptyNormalize_InjectsAllThreeDefaults()
+    public void ThemeRecipe_EmptyNormalize_InjectsBothDefaults()
     {
         ThemeRecipe recipe = new ThemeRecipe().Normalize();
         Assert.Equal(3, recipe.SchemaVersion);
         Assert.Equal(StyleRegistry.ButtonDefaultId, Assert.Single(recipe.Buttons!.Styles!).Id);
         Assert.Equal(StyleRegistry.ContentDefaultId, Assert.Single(recipe.Text!.Styles!).Id);
-        Assert.Equal(StyleRegistry.SectionDefaultId, Assert.Single(recipe.Sections!.Styles!).Id);
     }
 
     // ------------------------------------------------------------------ ValidateButton accepts registry ids

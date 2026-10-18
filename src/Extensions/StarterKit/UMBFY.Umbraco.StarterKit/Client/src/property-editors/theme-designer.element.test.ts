@@ -93,7 +93,7 @@ describe("Theme Designer settings navigation", () => {
       "05. Button Styles",
       "06. Header Styles",
       "07. Footer Styles",
-      "08. Section Styles",
+      "08. Shape & Motion",
       "09. Layout & Responsive",
       "10. Advanced",
     ]);

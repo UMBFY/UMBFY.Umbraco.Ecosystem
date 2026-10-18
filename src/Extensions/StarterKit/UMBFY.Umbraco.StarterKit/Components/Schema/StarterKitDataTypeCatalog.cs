@@ -55,8 +55,6 @@ public static class StarterKitDataTypeCatalog
     public const string MediaSourceName = "UMBFY - Media Source";
     public const string BackgroundEditorName = "UMBFY - Background Editor";
     public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
-    public const string ContentStylePickerName = "UMBFY - Content Style Picker";
-    public const string SectionStylePickerName = "UMBFY - Section Style Picker";
     public const string SpacingPickerName = "UMBFY - Spacing Picker";
     public const string LayoutPickerName = "UMBFY - Layout Picker";
     public const string SectionAppearanceName = "UMBFY - Section Appearance";
@@ -167,8 +165,6 @@ public static class StarterKitDataTypeCatalog
         (MediaSourceName, MediaSourceKey),
         (BackgroundEditorName, BackgroundEditorKey),
         (ButtonStylePickerName, ButtonStylePickerKey),
-        (ContentStylePickerName, ContentStylePickerKey),
-        (SectionStylePickerName, SectionStylePickerKey),
         (SpacingPickerName, SpacingPickerKey),
         (LayoutPickerName, LayoutPickerKey),
         (ResponsiveSettingsName, ResponsiveSettingsKey),
@@ -203,8 +199,6 @@ public static class StarterKitDataTypeCatalog
             [MediaSourceName] = PropertyEditorCatalog.MediaSource,
             [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
-            [ContentStylePickerName] = PropertyEditorCatalog.ContentStylePicker,
-            [SectionStylePickerName] = PropertyEditorCatalog.SectionStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
             [LayoutPickerName] = PropertyEditorCatalog.LayoutPicker,
             [ResponsiveSettingsName] = PropertyEditorCatalog.ResponsiveEditor,

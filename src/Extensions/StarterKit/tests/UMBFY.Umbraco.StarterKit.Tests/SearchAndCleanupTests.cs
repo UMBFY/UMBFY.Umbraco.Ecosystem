@@ -103,6 +103,8 @@ public sealed class SearchAndCleanupTests
                 StarterKitDataTypeCatalog.AlignmentKey,
                 StarterKitDataTypeCatalog.SectionAppearanceKey,
                 StarterKitDataTypeCatalog.ColorTokenPickerKey,
+                StarterKitDataTypeCatalog.ContentStylePickerKey,
+                StarterKitDataTypeCatalog.SectionStylePickerKey,
             ],
             RetiredSchema.DataTypes);
         Assert.All(RetiredSchema.DataTypes, k => Assert.True(RetiredSchema.IsPackageDataType(k)));
