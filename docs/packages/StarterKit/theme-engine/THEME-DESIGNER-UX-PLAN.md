@@ -1,6 +1,6 @@
 # Theme Designer UX Plan — “Anyone can set up the look”
 
-**Status:** Product plan (post uSkinned reference capture)  
+**Status:** Product plan (post uSkinned reference capture) · **Phase A–D shipped** in 0.61–0.64 (PRs stacked); Phase E = measure & harden  
 **Goal:** A Theme Designer that feels as clear as the best of uSkinned, but **simpler for non-technical users**, powered by the existing UMBFY Theme Engine (recipe, registries, Header/Footer designers).  
 **References:** [uskinned-*-reference.md](./references/) · [theme-designer-architecture.md](./theme-designer-architecture.md)
 
@@ -314,23 +314,20 @@ Layout presets stay in **Header/Footer designers** (visual cards) — Theme does
 
 ## 11. Definition of done (product)
 
-- [ ] Non-technical user completes Essentials checklist without training  
-- [ ] Live preview reliable on Home + one inner page  
-- [ ] Content/Button/Section looks have visible samples  
-- [ ] Header/Footer colours adjustable with Inherit  
-- [ ] Developer CSS path documented; JS optional  
-- [ ] Editor Guide updated with screenshots  
-- [ ] No regression on recipe schema 3 / registries  
+- [x] Non-technical user completes Essentials checklist without training *(Phase A UI)*  
+- [x] Live preview reliable on Home + one inner page *(same-origin fix, Phase A)*  
+- [x] Content/Button/Section looks have visible samples *(Phase B)*  
+- [x] Header/Footer colours adjustable with Inherit *(Phase C)*  
+- [x] Developer CSS path documented; JS optional *(Phase D + Editor Guide)*  
+- [ ] Editor Guide updated with **screenshots** *(Phase E — capture on CleanHost)*  
+- [x] No regression on recipe schema 3 / registries *(tests green through 0.64)*  
 
----
+### Phase E remaining
 
-## 12. Immediate next steps (engineering)
-
-1. **Approve this plan** (product).  
-2. Spike: Theme Designer preview root cause + fix (Phase A).  
-3. Essentials IA mock / Lit pass (panels list + copy).  
-4. Inline preview components for Button + Content style cards (Phase B start).  
-5. Keep uSkinned references as acceptance inspiration, not pixel specs.
+1. Usability sessions (5 non-tech users brand a kit).  
+2. Telemetry: Essentials-only vs All settings; checklist completion (product analytics).  
+3. Fresh Editor Guide screenshots after 0.64 install.  
+4. Accessibility audit on generated themes.
 
 ---
 

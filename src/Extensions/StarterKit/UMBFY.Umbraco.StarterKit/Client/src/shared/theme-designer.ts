@@ -289,6 +289,10 @@ export interface ThemeRecipe {
   } | null;
   darkMode: "off" | "auto";
   overrides?: Record<string, string> | null;
+  /** Phase D: author CSS appended after compiled theme CSS. */
+  customCss?: string | null;
+  /** Phase D: author JS stored with the theme (site must allow theme scripts). */
+  customJs?: string | null;
   locks?: string[] | null;
 }
 
