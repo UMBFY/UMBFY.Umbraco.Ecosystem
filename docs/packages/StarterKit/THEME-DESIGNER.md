@@ -129,7 +129,7 @@ The **Design** property of a Theme node shows the designer full width:
 | Left: choices | Centre: selected panel | Right: live preview |
 | --- | --- | --- |
 | Searchable left-nav groups (below) | One section at a time with a live summary | The site's own pages (home and up to six top-level pages per site) |
-| Essentials / All settings | Readability tips and **Fix** | Desktop, tablet and phone widths; **Compare with saved**; **Open ↗** |
+| Essentials / All settings (0.61+: Essentials = Start → Brand → Fonts → Size & space → Corners; style libraries under All settings) | Readability tips and **Fix**; first-run checklist | Desktop, tablet and phone widths; **Compare with saved**; **Open ↗** (preview URLs are same-origin) |
 
 ### Left-nav layout (0.52+, IA 2.0 in 0.55.0)
 

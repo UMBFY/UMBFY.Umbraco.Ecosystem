@@ -130,6 +130,17 @@ public sealed class ThemeDesigner2Tests
         Assert.DoesNotContain("headingAlign", old, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("https://brand.sk-audit.test/about/", "/about/")]
+    [InlineData("https://brand.sk-audit.test/about/?x=1", "/about/?x=1")]
+    [InlineData("/home/", "/home/")]
+    [InlineData("home", "/home")]
+    [InlineData("#", "")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void SameOriginPreviewPath_StripsForeignHosts(string? url, string expected) =>
+        Assert.Equal(expected, ThemePreviewUrls.SameOriginPath(url));
+
     private static string Stylesheet()
     {
         string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;

@@ -389,11 +389,48 @@ export function normalizeHex(value: string | null | undefined): string | null {
   return /^[0-9a-f]{6}$/i.test(hex) ? `#${hex.toUpperCase()}` : null;
 }
 
-/** Adds (or replaces) the preview token on a page URL. */
+/**
+ * Adds (or replaces) the preview token on a page URL.
+ * Always rewrites to the backoffice origin so AbsoluteUrls that point at a
+ * configured site domain (different host) still load inside the designer iframe.
+ */
 export function previewUrl(pageUrl: string, queryKey: string, token: string): string {
   const url = new URL(pageUrl, window.location.origin);
+  const here = new URL(window.location.origin);
+  url.protocol = here.protocol;
+  url.host = here.host;
   url.searchParams.set(queryKey, token);
   return url.toString();
+}
+
+/** First-run Essentials checklist items (dismissed separately in the UI). */
+export type EssentialsCheckItem = { id: string; label: string; done: boolean };
+
+/** Progress for the Theme Designer first-run checklist. */
+export function essentialsChecklist(recipe: ThemeRecipe): EssentialsCheckItem[] {
+  const def = DEFAULT_RECIPE;
+  const started = Boolean(recipe.basedOn);
+  return [
+    { id: "preset", label: "Starting look chosen", done: started },
+    {
+      id: "colour",
+      label: "Brand colour set",
+      done: started || recipe.colors.primary !== def.colors.primary,
+    },
+    {
+      id: "fonts",
+      label: "Fonts chosen",
+      done:
+        started
+        || recipe.fonts.heading.id !== def.fonts.heading.id
+        || recipe.fonts.body.id !== def.fonts.body.id,
+    },
+    {
+      id: "preview",
+      label: "Preview looks right on Home",
+      done: started || recipe.colors.primary !== def.colors.primary,
+    },
+  ];
 }
 
 /**
