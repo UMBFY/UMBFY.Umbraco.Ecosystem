@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.64.0
+
+**Theme Designer UX Phase D (+ Phase E docs kickoff) — type library depth & developer escape hatch.**
+
+- Fonts: **Font library** summary (Headings / Body) above pairings.
+- Borders & shadows (All settings): **Custom large shadow** (X/Y/Blur/Opacity → `shadow.large` override).
+- Developer: **Custom CSS** (sanitised, appended to ExtraCss) and **Custom JS** (stored on the recipe; CSP-aware publish wiring).
+- Editor Guide + UX plan DoD updated; Phase E left: CleanHost screenshots, usability tests, telemetry, a11y audit.
+
 ## 0.63.0
 
 **Theme Designer UX Phase C — Chrome & placement.**
