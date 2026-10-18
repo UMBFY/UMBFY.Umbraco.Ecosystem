@@ -85,8 +85,8 @@ const PANEL_TITLES: Record<Section, string> = {
   backgrounds: "Page feel",
   buttons: "Button Styles",
   textStyles: "Content Styles",
-  headerChrome: "Header Styles",
-  footerChrome: "Footer Styles",
+  headerChrome: "Header look",
+  footerChrome: "Footer look",
   sections: "Section Styles",
   fonts: "Fonts",
   type: "Body & headings",
@@ -1083,20 +1083,28 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #headerChromeSection(): TemplateResult {
     const h = this._recipe.header ?? {};
     return html`
-      ${this.#group("Header bar", html`
-        <p class="td-help">Colours for the site header (layout stays in the Header designer). Leave on Inherit to use theme defaults.</p>
-        ${this.#schemeTokenSelect("Background", h.background, (v) => this.#patchHeader({ background: v }), [
-          ["transparent", "Transparent"],
+      ${this.#group("Header look", html`
+        <p class="td-help">Colours for the site header. Leave on Inherit for theme defaults.
+          Layout cards (sticky, transparent over hero, mega menus) live on the <strong>Header</strong> node under
+          Global Configuration › Navigation — open that node to change layout.</p>
+        ${this.#schemeTokenSelect("Bar background", h.background, (v) => this.#patchHeader({ background: v }), [
+          ["transparent", "Transparent (over hero)"],
           ["solid", "Solid (page background)"],
         ])}
-        ${this.#schemeTokenSelect("Navigation text", h.navText, (v) => this.#patchHeader({ navText: v }))}
-        ${this.#schemeTokenSelect("Navigation hover", h.navHover, (v) => this.#patchHeader({ navHover: v }))}
+        ${this.#schemeTokenSelect("Link colour", h.navText, (v) => this.#patchHeader({ navText: v }))}
+        ${this.#schemeTokenSelect("Link hover", h.navHover, (v) => this.#patchHeader({ navHover: v }))}
         ${this.#schemeTokenSelect("Active link", h.navActive, (v) => this.#patchHeader({ navActive: v }))}
+        ${this.#buttonStyleSelect("Header button look", h.ctaButtonStyleId, (v) => this.#patchHeader({ ctaButtonStyleId: v }))}
+      `)}
+      ${this.#group("Menus", html`
         ${this.#schemeTokenSelect("Dropdown background", h.dropdownBackground, (v) => this.#patchHeader({ dropdownBackground: v }))}
         ${this.#schemeTokenSelect("Dropdown text", h.dropdownText, (v) => this.#patchHeader({ dropdownText: v }))}
-        ${this.#schemeTokenSelect("Sticky header background", h.stickyBackground, (v) => this.#patchHeader({ stickyBackground: v }))}
-        ${this.#schemeTokenSelect("Sticky navigation text", h.stickyNavText, (v) => this.#patchHeader({ stickyNavText: v }))}
-        <label class="td-inline">Logo on dark backgrounds
+      `)}
+      ${this.#group("When scrolled (sticky)", html`
+        <p class="td-help">Optional colours while the header sticks to the top. Leave on Inherit to keep the bar look.</p>
+        ${this.#schemeTokenSelect("Sticky background", h.stickyBackground, (v) => this.#patchHeader({ stickyBackground: v }))}
+        ${this.#schemeTokenSelect("Sticky links", h.stickyNavText, (v) => this.#patchHeader({ stickyNavText: v }))}
+        <label class="td-inline">Logo on dark bars
           <select @change=${(e: Event) => {
             const v = (e.target as HTMLSelectElement).value;
             this.#patchHeader({ logoVariant: (v || null) as RecipeHeaderAppearance["logoVariant"] });
@@ -1105,7 +1113,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             <option value="light" ?selected=${h.logoVariant === "light"}>Light logo</option>
             <option value="dark" ?selected=${h.logoVariant === "dark"}>Dark logo</option>
           </select></label>
-        ${this.#buttonStyleSelect("Header CTA button style", h.ctaButtonStyleId, (v) => this.#patchHeader({ ctaButtonStyleId: v }))}
       `)}
     `;
   }
@@ -1117,21 +1124,24 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #footerChromeSection(): TemplateResult {
     const f = this._recipe.footer ?? {};
     return html`
-      ${this.#group("Footer", html`
-        <p class="td-help">Footer colours and newsletter button (layout stays in the Footer designer).</p>
+      ${this.#group("Footer look", html`
+        <p class="td-help">Footer colours and newsletter button. Layout cards live on the <strong>Footer</strong> node
+          under Global Configuration › Navigation.</p>
         ${this.#schemeTokenSelect("Background", f.background, (v) => this.#patchFooter({ background: v }), [
           ["transparent", "Transparent"],
-          ["inherit", "Inherit page"],
+          ["inherit", "Same as page"],
         ])}
-        ${this.#schemeTokenSelect("Heading text", f.headingText, (v) => this.#patchFooter({ headingText: v }))}
+        ${this.#schemeTokenSelect("Headings", f.headingText, (v) => this.#patchFooter({ headingText: v }))}
         ${this.#schemeTokenSelect("Body text", f.bodyText, (v) => this.#patchFooter({ bodyText: v }))}
         ${this.#schemeTokenSelect("Links", f.link, (v) => this.#patchFooter({ link: v }))}
         ${this.#schemeTokenSelect("Link hover", f.linkHover, (v) => this.#patchFooter({ linkHover: v }))}
         ${this.#schemeTokenSelect("Muted text", f.mutedText, (v) => this.#patchFooter({ mutedText: v }))}
+      `)}
+      ${this.#group("Bottom bar & newsletter", html`
         ${this.#schemeTokenSelect("Bottom bar background", f.bottomBarBackground, (v) => this.#patchFooter({ bottomBarBackground: v }))}
         ${this.#schemeTokenSelect("Bottom bar text", f.bottomBarText, (v) => this.#patchFooter({ bottomBarText: v }))}
         ${this.#schemeTokenSelect("Newsletter background", f.newsletterBackground, (v) => this.#patchFooter({ newsletterBackground: v }))}
-        ${this.#buttonStyleSelect("Newsletter button style", f.newsletterButtonStyleId, (v) => this.#patchFooter({ newsletterButtonStyleId: v }))}
+        ${this.#buttonStyleSelect("Newsletter button look", f.newsletterButtonStyleId, (v) => this.#patchFooter({ newsletterButtonStyleId: v }))}
       `)}
     `;
   }

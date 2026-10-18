@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.63.0
+
+**Theme Designer UX Phase C — Chrome & placement.**
+
+- Header / Footer Styles: plain-language groups (look, menus, sticky; bottom bar & newsletter) with Inherit defaults and pointers to Navigation layout designers.
+- Background Editor: shared **3×3 image focus pad** + Fit chips (cover/contain) instead of a position dropdown.
+
 ## 0.62.0
 
 **Theme Designer UX Phase B — styles you can see.**
