@@ -175,6 +175,7 @@ Layout presets stay in **Header/Footer designers** (visual cards) — Theme does
 | P0.6 | **Plain-language density/width/shape** | Layout without numbers | Exists — promote to Essentials |
 | P0.7 | **First-run checklist** | Guided setup | New |
 | P0.8 | **Compare with saved / Undo panel** | Safety | Partial — strengthen |
+| P0.9 | **Designs hub gallery** (cards + colour strip + Create + “Use on site” + how-to) | Find/assign themes without confusion | uSkinned Design list |
 
 ### P1 — “Looks professional” without a designer
 
@@ -214,15 +215,16 @@ Layout presets stay in **Header/Footer designers** (visual cards) — Theme does
 
 ### Phase A — Trust & Essentials (ship first)
 
-**Outcome:** Blank preview gone; Essentials path is the product.
+**Outcome:** Blank preview gone; Essentials path is the product; themes are findable.
 
 1. Fix Theme Designer live preview (P0).  
 2. Redesign Essentials strip: Preset → Colours → Fonts → Size & space → Corners.  
 3. First-run checklist + stronger empty states.  
 4. Pairing cards with font specimen.  
-5. Copy pass: no jargon in Essentials (`rem`, `token`, `schema`).
+5. Copy pass: no jargon in Essentials (`rem`, `token`, `schema`).  
+6. **Designs hub gallery** on the Designs folder (cards, colour strip, Create, Use as site theme, how-to).
 
-**Exit:** Non-tech user can brand a new Agency site in &lt;10 minutes with preview.
+**Exit:** Non-tech user can brand a new Agency site in &lt;10 minutes with preview — and find/switch themes from a clear gallery.
 
 ### Phase B — Styles you can see
 
