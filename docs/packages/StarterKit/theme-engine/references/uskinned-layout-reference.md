@@ -5,7 +5,7 @@
 **Source:** Screenshots from a live uSkinned Design node (`Content › Design › UMBFY`), Layout tab.  
 **Assets:** [`references/uskinned-layout/`](./uskinned-layout/)
 
-More tabs (Content, Colors, Spacing, Fonts, Design, JavaScript, Advanced) will be appended as screenshots arrive.
+More tabs (Content, Spacing, Fonts, Design, JavaScript, Advanced) will be appended as screenshots arrive. **Colors** is recorded in [uskinned-colors-reference.md](./uskinned-colors-reference.md).
 
 ---
 
