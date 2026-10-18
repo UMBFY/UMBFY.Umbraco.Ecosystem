@@ -1,6 +1,6 @@
 # Theme Designer UX Plan — “Anyone can set up the look”
 
-**Status:** Product plan (post uSkinned reference capture) · **Phase A–D shipped** in 0.61–0.64 (PRs stacked); Phase E = measure & harden  
+**Status:** Product plan (post uSkinned reference capture) · **Phase A–E shipped** in 0.61–0.65; Phase E human sessions + Guide screenshots pending CleanHost attach  
 **Goal:** A Theme Designer that feels as clear as the best of uSkinned, but **simpler for non-technical users**, powered by the existing UMBFY Theme Engine (recipe, registries, Header/Footer designers).  
 **References:** [uskinned-*-reference.md](./references/) · [theme-designer-architecture.md](./theme-designer-architecture.md)
 
@@ -260,12 +260,14 @@ Layout presets stay in **Header/Footer designers** (visual cards) — Theme does
 
 **Exit:** Agency sites can match brand guidelines without hand CSS 90% of the time.
 
-### Phase E — Measure & harden
+### Phase E — Measure & harden *(0.65.0)*
 
-1. Editor usability tests (5 non-tech users: brand a kit).  
-2. Telemetry: Essentials-only vs Advanced usage; checklist completion.  
-3. Docs/Editor Guide screenshots refresh.  
-4. Accessibility audits on generated themes.
+See [THEME-DESIGNER-PHASE-E.md](./THEME-DESIGNER-PHASE-E.md).
+
+1. ~~Telemetry hooks~~ — `umbfy:theme-designer` events.  
+2. ~~Accessibility automated audit~~ — preset AA + Custom CSS gate.  
+3. Usability protocol documented — **5 human sessions pending**.  
+4. Editor Guide screenshot checklist — **capture on CleanHost pending**.
 
 ---
 
@@ -319,15 +321,16 @@ Layout presets stay in **Header/Footer designers** (visual cards) — Theme does
 - [x] Content/Button/Section looks have visible samples *(Phase B)*  
 - [x] Header/Footer colours adjustable with Inherit *(Phase C)*  
 - [x] Developer CSS path documented; JS optional *(Phase D + Editor Guide)*  
-- [ ] Editor Guide updated with **screenshots** *(Phase E — capture on CleanHost)*  
-- [x] No regression on recipe schema 3 / registries *(tests green through 0.64)*  
+- [ ] Editor Guide updated with **screenshots** *(Phase E — capture on CleanHost; checklist in PHASE-E doc)*  
+- [x] No regression on recipe schema 3 / registries *(tests green through 0.65)*  
+- [x] Telemetry hooks for Essentials vs All + checklist *(0.65)*  
+- [x] Automated a11y audit on presets *(0.65)*  
 
-### Phase E remaining
+### Phase E remaining (operational)
 
-1. Usability sessions (5 non-tech users brand a kit).  
-2. Telemetry: Essentials-only vs All settings; checklist completion (product analytics).  
-3. Fresh Editor Guide screenshots after 0.64 install.  
-4. Accessibility audit on generated themes.
+1. Usability sessions (5 non-tech users brand a kit) — protocol in PHASE-E doc.  
+2. Wire host analytics to `umbfy:theme-designer` if desired.  
+3. Fresh Editor Guide screenshots after 0.65 CleanHost install.
 
 ---
 

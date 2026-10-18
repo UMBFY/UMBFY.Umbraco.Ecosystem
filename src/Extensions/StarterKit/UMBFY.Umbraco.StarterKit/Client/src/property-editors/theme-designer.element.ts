@@ -70,6 +70,10 @@ import {
   type Spacing,
   type ThemeRecipe,
 } from "../shared/theme-designer.js";
+import {
+  checklistProgress,
+  trackThemeDesigner,
+} from "../shared/theme-designer-telemetry.js";
 
 type Section = DesignerSection | "schemes" | "buttons" | "textStyles";
 type Device = "desktop" | "tablet" | "mobile";
@@ -256,6 +260,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #frameToken?: string;
   #frameLoaded = false;
   #resize?: ResizeObserver;
+  /** Avoid re-firing checklist-complete for the same session. */
+  #checklistCompleteTracked = false;
 
   constructor() {
     super();
@@ -304,6 +310,24 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     this.dispatchEvent(new UmbChangeEvent());
     this._compare = false;
     this.#schedulePreview();
+    this.#trackChecklistProgress();
+  }
+
+  #mode(): "essentials" | "all" {
+    return this._advanced ? "all" : "essentials";
+  }
+
+  #trackChecklistProgress(): void {
+    if (this._checklistDismissed || this.#checklistCompleteTracked) return;
+    const progress = checklistProgress(essentialsChecklist(this._recipe));
+    if (!progress.complete) return;
+    this.#checklistCompleteTracked = true;
+    trackThemeDesigner({
+      action: "checklist-complete",
+      mode: this.#mode(),
+      checklistDone: progress.done,
+      checklistTotal: progress.total,
+    });
   }
 
   #schedulePreview(delay = 180): void {
@@ -356,6 +380,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #setDevice(device: Device): void {
     this._device = device;
     this.#fit();
+    trackThemeDesigner({ action: "preview-device", mode: this.#mode(), device });
   }
 
   #setPage(url: string): void {
@@ -486,6 +511,13 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #dismissChecklist(): void {
     this._checklistDismissed = true;
+    const progress = checklistProgress(essentialsChecklist(this._recipe));
+    trackThemeDesigner({
+      action: "checklist-dismiss",
+      mode: this.#mode(),
+      checklistDone: progress.done,
+      checklistTotal: progress.total,
+    });
     try {
       globalThis.localStorage?.setItem(CHECKLIST_DISMISS_KEY, "1");
     } catch {
@@ -532,7 +564,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             && (isLocked(this._recipe, lockOf(section), canManage)
               || (section === "buttons" && isLocked(this._recipe, "shape", canManage)));
           return html`<button type="button" class="td-nav-item" aria-current=${this._section === section ? "true" : "false"}
-            @click=${() => { this._section = section; }}>
+            @click=${() => this.#openSection(section)}>
             <span>${PANEL_TITLES[section]}${locked ? html`<span class="td-lock" aria-label="Locked by an administrator">🔒</span>` : nothing}</span>
             <small>${this.#summary(section)}</small>
           </button>`;
@@ -559,8 +591,14 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     </section>`;
   }
 
+  #openSection(section: Section): void {
+    this._section = section;
+    trackThemeDesigner({ action: "section", mode: this.#mode(), section });
+  }
+
   #setAdvanced(on: boolean): void {
     this._advanced = on;
+    trackThemeDesigner({ action: "mode", mode: on ? "all" : "essentials" });
     try {
       globalThis.localStorage?.setItem(ADVANCED_MODE_KEY, on ? "1" : "0");
     } catch {
