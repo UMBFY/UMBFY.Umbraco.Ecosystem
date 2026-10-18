@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
@@ -358,9 +360,24 @@ public static class RetiredSchema
         new(ComponentSchemaAliases.HeroSettingsKey, "overlay"),
 
         // Hero Design clutter: Content › Heading Editor owns heading look; Background handles contrast.
-        // These three overlapped each other and were unused / confusing next to the Heading Editor.
-        new(ComponentSchemaAliases.HeroSettingsKey, "textToken"),
+        // These two overlapped each other and were unused / confusing next to the Heading Editor.
         new(ComponentSchemaAliases.HeroSettingsKey, SiteBuilderAliases.HeadingStyle),
         new(ComponentSchemaAliases.HeroSettingsKey, SiteBuilderAliases.TextStyle),
+
+        // Text Colour retired everywhere: dark / image / brand backgrounds switch via umbfy-on-dark.
+        // The picker invited non-text tokens (Accent Foreground, surfaces) and fought auto-contrast.
+        .. TextTokenRetirements,
     ];
+
+    /// <summary>Every settings element that previously installed a Text Colour (textToken) field.</summary>
+    private static IEnumerable<RetiredProperty> TextTokenRetirements =>
+        StarterKitComponentSchemaInstaller.ComponentSettings
+            .Select(c => new RetiredProperty(c.SettingsKey, "textToken"))
+            .Append(new RetiredProperty(SiteBuilderAliases.SectionBlockSettingsKey, "textToken"))
+            .Append(new RetiredProperty(SiteBuilderAliases.TwoColumnsSettingsKey, "textToken"))
+            .Append(new RetiredProperty(SiteBuilderAliases.ThreeColumnsSettingsKey, "textToken"))
+            .Append(new RetiredProperty(SiteBuilderAliases.ContactFormSettingsKey, "textToken"))
+            .Append(new RetiredProperty(SiteBuilderAliases.NewsletterSettingsKey, "textToken"))
+            .Append(new RetiredProperty(HeaderBuilderAliases.RowSettingsKey, "textToken"))
+            .Append(new RetiredProperty(FooterBuilderAliases.RowSettingsKey, "textToken"));
 }

@@ -29,9 +29,18 @@ body.umbfy-site {
 .umbfy-site img, .umbfy-site video { max-width: 100%; height: auto; }
 .umbfy-site a:not(.umbfy-btn) { color: var(--umbfy-color-text-link, #2563eb); text-underline-offset: 0.15em; }
 .umbfy-site a:not(.umbfy-btn):hover { color: var(--umbfy-color-text-link-hover, #1d4ed8); }
-/* Blocks with a dark / brand background switch to the contrasting text colour (set by the renderer). */
-.umbfy-on-dark { --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc); }
-.umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-eyebrow, .umbfy-on-dark .umbfy-stat__value { color: inherit; }
+/* Blocks with a dark / brand / image background switch to the contrasting text colour (set by the renderer).
+   Headings use --umbfy-color-text-heading, so the vars must flip — colour: inherit alone is not enough. */
+.umbfy-on-dark,
+.umbfy-has-bg-image,
+.umbfy-component--hero.umbfy-component--variant-background {
+  --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
+}
+.umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-eyebrow, .umbfy-on-dark .umbfy-stat__value,
+.umbfy-has-bg-image a:not(.umbfy-btn), .umbfy-has-bg-image .umbfy-eyebrow, .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
 /* Lead text and statistic descriptions stay full strength: dimmed, they fall below WCAG AA (4.5:1) on mid-tone brand colours. */
 .umbfy-site :focus-visible {
   outline: var(--umbfy-focus-ring-width, 2px) solid var(--umbfy-focus-ring-color, #2563eb);
@@ -106,7 +115,7 @@ body.umbfy-site {
 .umbfy-text-center .umbfy-btn-group { justify-content: center; }
 .umbfy-text-end .umbfy-btn-group { justify-content: flex-end; }
 
-/* Backgrounds (colour set inline from tokens; image + overlay via classes). */
+/* Backgrounds (colour set inline from tokens; image + overlay via classes). Text vars flipped above. */
 .umbfy-has-bg-image { background-size: cover; background-position: center; color: var(--umbfy-color-text-inverse, #f8fafc); isolation: isolate; }
 .umbfy-has-overlay::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -385,11 +394,36 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header--transparent.umbfy-header--scrolled { background: var(--umbfy-color-surface-primary, #fff); color: var(--umbfy-color-text-primary, #0f172a); box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12)); }
 .umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-utility { background: transparent; color: inherit; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
 .umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__menu-toggle { border-color: currentColor; }
-/* Over a dark (background-image) Hero the header text turns light. */
-.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero.umbfy-component--variant-background:first-child) {
+/* Over a dark / image / brand Hero the header text and logo turn light (not only the background variant). */
+.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero:first-child:is(
+  .umbfy-component--variant-background,
+  .umbfy-on-dark,
+  .umbfy-has-bg-image,
+  .umbfy-scheme--brand,
+  .umbfy-scheme--brand-secondary,
+  .umbfy-scheme--accent,
+  .umbfy-scheme--dark,
+  .umbfy-scheme--success,
+  .umbfy-scheme--warning,
+  .umbfy-scheme--error,
+  .umbfy-scheme--custom
+)) {
   color: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-header-fg: var(--umbfy-color-text-inverse, #f8fafc);
 }
-.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero.umbfy-component--variant-background:first-child) .umbfy-brand__logo { filter: brightness(0) invert(1); }
+.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero:first-child:is(
+  .umbfy-component--variant-background,
+  .umbfy-on-dark,
+  .umbfy-has-bg-image,
+  .umbfy-scheme--brand,
+  .umbfy-scheme--brand-secondary,
+  .umbfy-scheme--accent,
+  .umbfy-scheme--dark,
+  .umbfy-scheme--success,
+  .umbfy-scheme--warning,
+  .umbfy-scheme--error,
+  .umbfy-scheme--custom
+)) .umbfy-brand__logo { filter: brightness(0) invert(1); }
 /* The Hero starts under the header, so it gets the header's height as extra top padding. */
 .umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero:first-child {
   padding-top: calc(var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)) + var(--umbfy-header-height, 4.5rem));
@@ -591,12 +625,14 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-component--variant-floating.umbfy-header--border-none .umbfy-header__inner { border: 0; }
 .umbfy-component--variant-floating .umbfy-utility { border-radius: var(--umbfy-header-radius, 1.25rem); margin: 0 var(--umbfy-container-gutter, 1rem) .5rem; }
-/* Floating + transparent: the pill bar stays clear over a Hero until the visitor scrolls. */
+/* Floating + transparent: the pill bar stays clear over a Hero until the visitor scrolls
+   (wins over Header Design bg-solid / bg-dark so a cream or dark chip does not sit on the hero). */
 .umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent { --umbfy-header-height: 5.5rem; }
 .umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__inner {
-  background: transparent;
+  background: transparent !important;
   border-color: transparent;
   box-shadow: none;
+  --umbfy-header-bg: transparent;
 }
 .umbfy-component--header.umbfy-component--variant-floating.umbfy-header--scrolled { background: transparent; box-shadow: none; }
 
@@ -996,9 +1032,11 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header-row--floating.umbfy-header-row--edge-line, .umbfy-header-row--floating.umbfy-header-row--edge-shadow { border: 0; box-shadow: none; }
 /* Custom floating + transparent: clear bar over a Hero until scrolled (same as the preset floating style). */
 .umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {
-  background: transparent;
+  background: transparent !important;
   border-color: transparent;
   box-shadow: none;
+  --umbfy-header-bg: transparent;
+  color: inherit;
 }
 .umbfy-header--custom.umbfy-header--has-floating.umbfy-header--scrolled { background: transparent; box-shadow: none; }
 

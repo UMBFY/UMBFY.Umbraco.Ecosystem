@@ -298,18 +298,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 continue;
             }
 
-            // Hero: skip Text Colour — Content › Heading Editor + Background/overlay cover contrast;
-            // Design Text Colour / Heading Style / Intro Text Style were overlapping and are retired.
+            // Text Colour retired: Background (scheme / dark token / image) flips to inverse text via
+            // umbfy-on-dark. Heading Editor owns heading look; a separate Text Colour picker invited
+            // wrong tokens (e.g. Accent Foreground) and fought auto-contrast.
             List<SchemaPropertyDefinition> shared =
             [
                 Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
                 Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing."),
                 Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the block on the website without deleting it."),
             ];
-            if (settingsKey != ComponentSchemaAliases.HeroSettingsKey)
-            {
-                shared.Insert(0, Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 2, "Leave on \"inherit\" — text switches to a readable colour automatically on dark backgrounds."));
-            }
 
             await EnsureMissingPropertiesAsync(settings, [.. shared], cancellationToken).ConfigureAwait(false);
 
@@ -795,13 +792,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
     }
 
-    /// <summary>Background, text colour, spacing, width and visibility: the look of a section or footer row.</summary>
+    /// <summary>Background, spacing, width and visibility: the look of a section, header or footer row.</summary>
     private static SchemaPropertyDefinition[] LayoutAppearance(StarterKitDataTypeSet dts) =>
     [
-        Prop("background", "Background", dts.Background, "appearance", "Appearance", 0, "Colour or image behind the whole section."),
-        Prop("textToken", "Text Colour", dts.ColorToken, "appearance", "Appearance", 1, "Leave on \"inherit\" unless the background needs contrasting text."),
-        Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 2, "Space above and below the section."),
-        Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
+        Prop("background", "Background", dts.Background, "appearance", "Appearance", 0, "Colour or image behind the whole section. Dark colours and images switch text to a readable colour automatically."),
+        Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 1, "Space above and below the section."),
+        Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 2, "Content width and text alignment."),
         Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this section on specific devices."),
     ];
 

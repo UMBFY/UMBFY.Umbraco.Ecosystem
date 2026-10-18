@@ -158,8 +158,8 @@ public sealed class DesignEditorTests
     public void SchemeBackground_BringsItsTextColours()
     {
         BlockAppearance look = Map(("background", $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"scheme","schemeId":"brand"}"""));
-        Assert.Equal(["umbfy-scheme", "umbfy-scheme--brand", "umbfy-has-bg"], look.Classes);
-        Assert.Null(look.InlineStyle);
+        Assert.Equal(["umbfy-scheme", "umbfy-scheme--brand", "umbfy-has-bg", "umbfy-on-dark"], look.Classes);
+        Assert.Equal("color:var(--umbfy-color-text-inverse);", look.InlineStyle);
 
         BlockAppearance custom = Map(("background", $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"scheme","schemeId":"forest"}"""));
         Assert.Contains("umbfy-scheme--custom", custom.Classes);
@@ -169,12 +169,14 @@ public sealed class DesignEditorTests
     public void GradientBackground_UsesSchemeColours_AndTheChosenTextScheme()
     {
         BlockAppearance look = Map(("background", $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"gradient","gradient":{"type":"linear","from":"brand","to":"dark","angle":90},"schemeId":"dark"}"""));
-        Assert.Equal("background-image:linear-gradient(90deg, var(--umbfy-scheme-brand-bg), var(--umbfy-scheme-dark-bg));", look.InlineStyle);
+        Assert.Contains("background-image:linear-gradient(90deg, var(--umbfy-scheme-brand-bg), var(--umbfy-scheme-dark-bg));", look.InlineStyle);
         Assert.Contains("umbfy-scheme--dark", look.Classes);
+        Assert.Contains("umbfy-on-dark", look.Classes);
 
         BlockAppearance radial = Map(("background", $$$"""{"schemaVersion":"{{{Pev}}}","mode":"preset","kind":"gradient","gradient":{"type":"radial","from":"accent","to":"brand"}}"""));
         Assert.StartsWith("background-image:radial-gradient(circle at center, var(--umbfy-scheme-accent-bg)", radial.InlineStyle);
         Assert.Contains("umbfy-scheme--accent", radial.Classes);
+        Assert.Contains("umbfy-on-dark", radial.Classes);
     }
 
     [Fact]
@@ -195,6 +197,7 @@ public sealed class DesignEditorTests
         Assert.Contains("umbfy-has-overlay", look.Classes);
         Assert.Contains("umbfy-has-bg-mobile", look.Classes);
         Assert.Contains("umbfy-scheme--dark", look.Classes);
+        Assert.Contains("umbfy-on-dark", look.Classes);
     }
 
     [Theory]

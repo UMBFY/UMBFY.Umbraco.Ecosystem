@@ -166,11 +166,11 @@ public sealed class HeaderDesignTests
 
         // Transparent + floating must clear the pill bar background (not keep a solid surface).
         Assert.Contains(
-            ".umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__inner {\n  background: transparent;",
+            ".umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__inner {\n  background: transparent !important;",
             css,
             StringComparison.Ordinal);
         Assert.Contains(
-            ".umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {\n  background: transparent;",
+            ".umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {\n  background: transparent !important;",
             css,
             StringComparison.Ordinal);
 

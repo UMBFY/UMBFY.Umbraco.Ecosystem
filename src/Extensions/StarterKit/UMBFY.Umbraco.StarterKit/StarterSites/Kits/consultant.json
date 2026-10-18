@@ -347,9 +347,6 @@
             "kind": "semantic",
             "colorTokenId": "color.surface.inverse"
           },
-          "textToken": {
-            "tokenId": "color.text.inverse"
-          },
           "alignment": {
             "textAlignment": "center",
             "containerWidth": "wide"
@@ -416,9 +413,6 @@
           "background": {
             "kind": "semantic",
             "colorTokenId": "color.primary"
-          },
-          "textToken": {
-            "tokenId": "color.text.inverse"
           }
         }
       }
@@ -514,9 +508,6 @@
               "background": {
                 "kind": "semantic",
                 "colorTokenId": "color.primary"
-              },
-              "textToken": {
-                "tokenId": "color.text.inverse"
               }
             }
           }
@@ -717,9 +708,6 @@
                   "background": {
                     "kind": "semantic",
                     "colorTokenId": "color.primary"
-                  },
-                  "textToken": {
-                    "tokenId": "color.text.inverse"
                   }
                 }
               }
@@ -827,9 +815,6 @@
                   "background": {
                     "kind": "semantic",
                     "colorTokenId": "color.primary"
-                  },
-                  "textToken": {
-                    "tokenId": "color.text.inverse"
                   }
                 }
               }
@@ -937,9 +922,6 @@
                   "background": {
                     "kind": "semantic",
                     "colorTokenId": "color.primary"
-                  },
-                  "textToken": {
-                    "tokenId": "color.text.inverse"
                   }
                 }
               }

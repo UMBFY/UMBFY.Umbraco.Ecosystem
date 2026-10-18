@@ -129,9 +129,6 @@
           "background": {
             "kind": "semantic",
             "colorTokenId": "color.primary"
-          },
-          "textToken": {
-            "tokenId": "color.text.inverse"
           }
         }
       }

@@ -124,12 +124,12 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         List<string> classes = [];
         StringBuilder style = new();
 
-        string? backgroundToken = ApplyBackground(settings, classes, style);
+        bool darkSurface = ApplyBackground(settings, classes, style);
         bool explicitText = ApplyTextColor(settings, style);
-        if (IsDarkSurface(backgroundToken))
+        if (darkSurface)
         {
-            // Dark/brand background: accents (numbers, eyebrows, links) follow the text colour, and
-            // text left on "inherit" switches to the theme's inverse colour so it stays readable.
+            // Dark/brand/image background: accents follow the text colour, and text left on "inherit"
+            // switches to the theme's inverse colour so headings and body stay readable.
             classes.Add("umbfy-on-dark");
             if (!explicitText)
             {
@@ -178,10 +178,18 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         "color.status.success", "color.status.error", "color.status.info", "color.status.warning",
     };
 
+    /// <summary>Built-in colour schemes whose backgrounds are typically dark enough for inverse text.</summary>
+    private static readonly HashSet<string> DarkSchemes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "brand", "brand-secondary", "accent", "dark", "success", "warning", "error",
+    };
+
     internal static bool IsDarkSurface(string? tokenId) => tokenId is not null && DarkSurfaceTokens.Contains(tokenId);
 
-    /// <summary>Applies the background and returns the semantic token id used (if any).</summary>
-    private string? ApplyBackground(IPublishedElement settings, List<string> classes, StringBuilder style)
+    internal static bool IsDarkScheme(string? schemeId) => schemeId is not null && DarkSchemes.Contains(schemeId);
+
+    /// <summary>Applies the background and returns whether the surface needs light (inverse) text.</summary>
+    private bool ApplyBackground(IPublishedElement settings, List<string> classes, StringBuilder style)
     {
         BackgroundStyleValue? background = PublishedValues.Json<BackgroundStyleValue>(settings, "background");
         string? kind = background?.Kind?.ToLowerInvariant();
@@ -192,7 +200,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             AddScheme(classes, scheme);
             classes.Add("umbfy-has-bg");
             ApplyOverlay(background, classes, style);
-            return null;
+            return IsDarkScheme(scheme);
         }
 
         if (background is not null && kind == BackgroundStyleValue.KindGradient &&
@@ -202,10 +210,11 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             AppendStyle(style, "background-image", gradient.Type == "radial"
                 ? "radial-gradient(circle at center, " + stops + ")"
                 : "linear-gradient(" + Math.Clamp(gradient.Angle ?? 135, 0, 360).ToString(System.Globalization.CultureInfo.InvariantCulture) + "deg, " + stops + ")");
-            AddScheme(classes, SchemeId(background.SchemeId) ?? from);
+            string schemeForText = SchemeId(background.SchemeId) ?? from;
+            AddScheme(classes, schemeForText);
             classes.Add("umbfy-has-bg");
             ApplyOverlay(background, classes, style);
-            return null;
+            return IsDarkScheme(schemeForText) || IsDarkScheme(from) || IsDarkScheme(to);
         }
 
         if (background is not null && kind == BackgroundStyleValue.KindSemantic && TokenVar(background.ColorTokenId) is { } semantic)
@@ -213,16 +222,21 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             AppendStyle(style, "background-color", semantic);
             classes.Add("umbfy-has-bg");
             ApplyOverlay(background, classes, style);
-            return background.ColorTokenId!.Trim();
+            return IsDarkSurface(background.ColorTokenId!.Trim());
         }
-        else if (background is not null && kind == BackgroundStyleValue.KindCustom &&
-                 CssValueValidation.IsColor(background.CustomColor) &&
-                 !CssValueValidation.ContainsUnsafeCss(background.CustomColor))
+
+        if (background is not null && kind == BackgroundStyleValue.KindCustom &&
+            CssValueValidation.IsColor(background.CustomColor) &&
+            !CssValueValidation.ContainsUnsafeCss(background.CustomColor))
         {
-            AppendStyle(style, "background-color", background.CustomColor!.Trim());
+            string custom = background.CustomColor!.Trim();
+            AppendStyle(style, "background-color", custom);
             classes.Add("umbfy-has-bg");
+            ApplyOverlay(background, classes, style);
+            return ColorMath.Normalize(custom) is { } hex && ColorMath.IsDark(hex);
         }
-        else if (background is not null && kind == BackgroundStyleValue.KindMedia && background.MediaKey is Guid key)
+
+        if (background is not null && kind == BackgroundStyleValue.KindMedia && background.MediaKey is Guid key)
         {
             string? url = _media.UrlForKey(key);
             if (SafeUrl(url) is { } safe)
@@ -252,6 +266,11 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 {
                     AddScheme(classes, imageScheme);
                 }
+
+                ApplyOverlay(background, classes, style);
+                // Photos/videos are treated as dark surfaces; overlay + inverse text keep copy readable.
+                // A light scheme on the image still paints readable scheme fg via .umbfy-scheme.
+                return true;
             }
         }
         else if (background is not null && kind == BackgroundStyleValue.KindTransparent)
@@ -264,12 +283,12 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             AppendStyle(style, "background-color", legacy);
             classes.Add("umbfy-has-bg");
             ApplyOverlay(background, classes, style);
-            return PublishedValues.Text(settings, "backgroundToken");
+            return IsDarkSurface(PublishedValues.Text(settings, "backgroundToken"));
         }
 
         // Overlay strength/colour from Style → Background (image, Hero content photo/video, etc.).
         ApplyOverlay(background, classes, style);
-        return null;
+        return false;
     }
 
     /// <summary>

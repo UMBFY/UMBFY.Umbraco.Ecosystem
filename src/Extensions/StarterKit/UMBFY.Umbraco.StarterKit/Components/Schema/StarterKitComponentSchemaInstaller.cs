@@ -1258,7 +1258,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
 
         if (!minimal)
         {
-            props.Add(FullWidthProp("textToken", "Text Color", dts.ColorToken, "appearance", "Appearance", 2));
+            // Text Colour retired — dark / image backgrounds use umbfy-on-dark auto-contrast.
             props.Add(FullWidthProp("alignment", "Alignment", dts.Layout, "appearance", "Appearance", 3));
         }
 
