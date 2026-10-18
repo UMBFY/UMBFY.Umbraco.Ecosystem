@@ -20,5 +20,6 @@ Programme docs for the Theme Designer / Theme Engine refinement (THEME-R01 … R
 | [references/uskinned-spacing-reference.md](./references/uskinned-spacing-reference.md) | **Reference capture** — uSkinned Spacing tab (widths, padding, radii, shadows + debug JSON) |
 | [references/uskinned-remaining-reference.md](./references/uskinned-remaining-reference.md) | **Reference capture** — Content (logo/favicon) · JavaScript · Advanced (custom CSS); full tab set complete |
 | [THEME-DESIGNER-UX-PLAN.md](./THEME-DESIGNER-UX-PLAN.md) | **Product plan** — non-technical Theme Designer: modes, features P0–P3, phases A–E |
+| [references/uskinned-designs-list-reference.md](./references/uskinned-designs-list-reference.md) | **Reference capture** — Designs folder gallery (theme cards + colour strips) |
 
 Existing product docs remain under `docs/packages/StarterKit/` (`THEME-ENGINE.md`, `THEME-DESIGNER.md`, `CSS-ASSET-PIPELINE.md`, …).

@@ -51,14 +51,15 @@
 ## 4. User journey (happy path)
 
 ```
-1. Create / open Theme
+0. Open Designs hub (gallery of all themes)     ← see who’s who at a glance
+1. Create Theme (or open an existing card)
 2. Choose a starting preset (Studio / Minimal / Bold…)  ← 30 seconds
 3. Essentials:
      Brand colours (main + optional second/accent)
      Fonts (pairing cards)
      Logo size / show name
 4. Watch preview update on Home
-5. Save and publish
+5. Save and publish · optionally “Use on this site”
 6. (Optional) More control: header/footer colours, button styles, section looks
 7. (Optional) Developers: custom CSS, locks
 ```
@@ -69,7 +70,25 @@
 2. ☐ Brand colour set  
 3. ☐ Fonts chosen  
 4. ☐ Preview looks right on Home  
-5. ☐ Saved & published  
+5. ☐ Saved & published · site theme assigned  
+
+### 4.1 Designs hub (theme gallery) — inspired by uSkinned Design list
+
+Reference: [uskinned-designs-list-reference.md](./references/uskinned-designs-list-reference.md)
+
+When the user opens **Global Configuration › site › Designs**, they should not only see a tree — they get a **gallery dashboard**:
+
+| Element | Behaviour |
+| --- | --- |
+| **Create Theme** | Primary button → name + pick preset → opens Essentials |
+| **Filter** | Type-ahead by theme name |
+| **Theme cards** | Name · Published/Draft · Updated by · **3-colour strip** from recipe (primary / secondary / accent or bg) |
+| **Card actions** | Open · Use as site theme · Duplicate · Delete (with confirm) |
+| **Active badge** | “Site theme” on the card currently assigned to Site › Design |
+| **How-to panel** | Plain steps: (1) Create/open theme (2) Edit colours/fonts (3) Set as site theme (4) Preview a page — **no server paths** in the main tip |
+| **Developer note** | Collapsed: where generated CSS lives (`/assets/umbfy/…`) |
+
+**Why:** Non-technical users understand “which look is which” from colour strips; they don’t hunt tree nodes or wonder how assignment works.
 
 ---
 
