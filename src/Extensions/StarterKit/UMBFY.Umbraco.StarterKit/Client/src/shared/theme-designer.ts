@@ -61,9 +61,135 @@ export interface RecipeTextStyle {
   gradientAngle?: number | null;
 }
 
+/** THEME-R07: a Section Style preset (background scheme/gradient plus optional spacing tokens). */
+export interface RecipeSectionStyle {
+  id: string;
+  name: string;
+  scheme?: string | null;
+  gradientFrom?: string | null;
+  gradientTo?: string | null;
+  gradientAngle?: number | null;
+  shadow?: "none" | "subtle" | "soft" | "elevated" | null;
+  radius?: "none" | "small" | "medium" | "large" | null;
+  padding?: "compact" | "normal" | "spacious" | null;
+}
+
+/** THEME-R06: Header appearance palette (layout stays in Header Designer). */
+export interface RecipeHeaderAppearance {
+  background?: string | null;
+  navText?: string | null;
+  navHover?: string | null;
+  navActive?: string | null;
+  dropdownBackground?: string | null;
+  dropdownText?: string | null;
+  dropdownHoverBackground?: string | null;
+  stickyBackground?: string | null;
+  stickyNavText?: string | null;
+  logoVariant?: "light" | "dark" | null;
+  ctaButtonStyleId?: string | null;
+}
+
+/** THEME-R06: Footer appearance palette (layout stays in Footer Designer). */
+export interface RecipeFooterAppearance {
+  background?: string | null;
+  headingText?: string | null;
+  bodyText?: string | null;
+  link?: string | null;
+  linkHover?: string | null;
+  mutedText?: string | null;
+  bottomBarBackground?: string | null;
+  bottomBarText?: string | null;
+  newsletterBackground?: string | null;
+  newsletterButtonStyleId?: string | null;
+}
+
 export const MAX_CUSTOM_SCHEMES = 8;
-export const MAX_BUTTON_STYLES = 6;
-export const MAX_TEXT_STYLES = 8;
+/** Practical soft limit per style registry (mirrors server StyleRegistry.SoftMaxStyles). */
+export const SOFT_STYLE_LIMIT = 48;
+/** @deprecated Use SOFT_STYLE_LIMIT — kept for existing imports. */
+export const MAX_BUTTON_STYLES = SOFT_STYLE_LIMIT;
+/** @deprecated Use SOFT_STYLE_LIMIT — kept for existing imports. */
+export const MAX_TEXT_STYLES = SOFT_STYLE_LIMIT;
+
+export const CONTENT_DEFAULT_ID = "umbfy-content-default";
+export const BUTTON_DEFAULT_ID = "umbfy-button-default";
+export const SECTION_DEFAULT_ID = "umbfy-section-default";
+
+const CONTENT_PREFIX = "umbfy-c";
+const BUTTON_PREFIX = "umbfy-btn-";
+const SECTION_PREFIX = "umbfy-s";
+
+function parseSequentialStyleNumber(id: string, prefix: string): number | null {
+  if (!id.startsWith(prefix)) return null;
+  const n = Number.parseInt(id.slice(prefix.length), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function allocateStyleId(prefix: string, nextId: number, taken: string[]): { id: string; nextId: number } {
+  let floor = Math.max(1, nextId);
+  for (const id of taken) {
+    const n = parseSequentialStyleNumber(id, prefix);
+    if (n != null) floor = Math.max(floor, n + 1);
+  }
+  return { id: `${prefix}${floor}`, nextId: floor + 1 };
+}
+
+export function allocateContentStyleId(nextId: number, taken: string[]): { id: string; nextId: number } {
+  return allocateStyleId(CONTENT_PREFIX, nextId, taken);
+}
+
+export function allocateButtonStyleId(nextId: number, taken: string[]): { id: string; nextId: number } {
+  return allocateStyleId(BUTTON_PREFIX, nextId, taken);
+}
+
+export function allocateSectionStyleId(nextId: number, taken: string[]): { id: string; nextId: number } {
+  return allocateStyleId(SECTION_PREFIX, nextId, taken);
+}
+
+export function ensureDefaultButtonStyles(
+  buttons?: { styles?: RecipeButtonStyle[] | null; nextId?: number } | null,
+): { styles: RecipeButtonStyle[]; nextId: number } {
+  const styles = [...(buttons?.styles ?? [])];
+  let next = Math.max(1, buttons?.nextId ?? 1);
+  if (!styles.some((s) => s.id === BUTTON_DEFAULT_ID)) {
+    styles.unshift({ id: BUTTON_DEFAULT_ID, name: "Default Button", base: "solid", scheme: "brand" });
+  }
+  for (const s of styles) {
+    const n = parseSequentialStyleNumber(s.id, BUTTON_PREFIX);
+    if (n != null) next = Math.max(next, n + 1);
+  }
+  return { styles, nextId: next };
+}
+
+export function ensureDefaultContentStyles(
+  text?: { styles?: RecipeTextStyle[] | null; nextId?: number } | null,
+): { styles: RecipeTextStyle[]; nextId: number } {
+  const styles = [...(text?.styles ?? [])];
+  let next = Math.max(1, text?.nextId ?? 1);
+  if (!styles.some((s) => s.id === CONTENT_DEFAULT_ID)) {
+    styles.unshift({ id: CONTENT_DEFAULT_ID, name: "Default Content", roleId: "type.body", group: "Body" });
+  }
+  for (const s of styles) {
+    const n = parseSequentialStyleNumber(s.id, CONTENT_PREFIX);
+    if (n != null) next = Math.max(next, n + 1);
+  }
+  return { styles, nextId: next };
+}
+
+export function ensureDefaultSectionStyles(
+  sections?: { styles?: RecipeSectionStyle[] | null; nextId?: number } | null,
+): { styles: RecipeSectionStyle[]; nextId: number } {
+  const styles = [...(sections?.styles ?? [])];
+  let next = Math.max(1, sections?.nextId ?? 1);
+  if (!styles.some((s) => s.id === SECTION_DEFAULT_ID)) {
+    styles.unshift({ id: SECTION_DEFAULT_ID, name: "Default Section", padding: "normal" });
+  }
+  for (const s of styles) {
+    const n = parseSequentialStyleNumber(s.id, SECTION_PREFIX);
+    if (n != null) next = Math.max(next, n + 1);
+  }
+  return { styles, nextId: next };
+}
 const BUILT_IN_SCHEMES = ["page", "surface", "soft", "muted", "light", "brand", "brand-secondary", "accent", "dark", "success", "warning", "error"];
 const BUILT_IN_BUTTONS = ["primary", "secondary", "outline", "ghost", "text", "destructive"];
 const BUILT_IN_TEXT = ["display-xl", "display-l", "display-m", "heading-xl", "heading-l", "heading-m", "heading-s", "body-l", "body-m", "body-s", "caption", "eyebrow"];
@@ -84,10 +210,16 @@ export interface ThemeRecipe {
   colors: RecipeColors;
   /** SK-08.12: custom colour schemes. */
   palette?: { schemes?: RecipeScheme[] | null } | null;
-  /** SK-08.12: the theme's own button styles. */
-  buttons?: { styles?: RecipeButtonStyle[] | null } | null;
-  /** SK-08.14: the theme's own heading and paragraph styles. */
-  text?: { styles?: RecipeTextStyle[] | null } | null;
+  /** SK-08.12 / THEME-R04: Button Style registry. */
+  buttons?: { styles?: RecipeButtonStyle[] | null; nextId?: number } | null;
+  /** SK-08.14 / THEME-R03: Content Style registry. */
+  text?: { styles?: RecipeTextStyle[] | null; nextId?: number } | null;
+  /** THEME-R07: Section Style registry. */
+  sections?: { styles?: RecipeSectionStyle[] | null; nextId?: number } | null;
+  /** THEME-R06: Header appearance palette. */
+  header?: RecipeHeaderAppearance | null;
+  /** THEME-R06: Footer appearance palette. */
+  footer?: RecipeFooterAppearance | null;
   fonts: { heading: RecipeFont; body: RecipeFont; hosting: "google" | "self" };
   type: {
     baseSize: number;
@@ -226,6 +358,17 @@ export function toRecipe(raw: unknown): ThemeRecipe {
     type: { ...DEFAULT_RECIPE.type, ...(v.type ?? {}) },
     shape: { ...DEFAULT_RECIPE.shape, ...(v.shape ?? {}) },
     layout: { ...DEFAULT_RECIPE.layout, ...(v.layout ?? {}) },
+    buttons: v.buttons
+      ? { styles: v.buttons.styles ?? null, ...(v.buttons.nextId != null ? { nextId: v.buttons.nextId } : {}) }
+      : undefined,
+    text: v.text
+      ? { styles: v.text.styles ?? null, ...(v.text.nextId != null ? { nextId: v.text.nextId } : {}) }
+      : undefined,
+    sections: v.sections
+      ? { styles: v.sections.styles ?? null, ...(v.sections.nextId != null ? { nextId: v.sections.nextId } : {}) }
+      : undefined,
+    header: v.header ?? undefined,
+    footer: v.footer ?? undefined,
   };
 }
 
@@ -436,7 +579,16 @@ export function motionPreview(recipe: ThemeRecipe): { duration: string; easing: 
 }
 
 /** Designer sections (SK-NEXT-02 Theme Designer 2.0 left-nav). */
-export type DesignerSection = "start" | Panel | "spacing" | "backgrounds" | "breakpoints" | "locks";
+export type DesignerSection =
+  | "start"
+  | Panel
+  | "spacing"
+  | "backgrounds"
+  | "breakpoints"
+  | "locks"
+  | "sections"
+  | "headerChrome"
+  | "footerChrome";
 
 const cap = (v: string) => v[0].toUpperCase() + v.slice(1).replace("-", " ");
 const BACKGROUNDS: Record<string, string> = { white: "White", warm: "Warm", cool: "Cool", tinted: "Tinted" };
@@ -502,5 +654,13 @@ export function sectionSummary(
       const n = recipe.locks?.length ?? 0;
       return n ? `${n} locked` : "Nothing locked";
     }
+    case "sections": {
+      const n = ensureDefaultSectionStyles(recipe.sections).styles.filter((s) => s.id !== SECTION_DEFAULT_ID).length;
+      return n ? `${n} custom style${n === 1 ? "" : "s"}` : "Default section style";
+    }
+    case "headerChrome":
+      return recipe.header ? "Custom header palette" : "Default";
+    case "footerChrome":
+      return recipe.footer ? "Custom footer palette" : "Default";
   }
 }

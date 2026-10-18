@@ -13,10 +13,11 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 public sealed class ThemeRecipe
 {
     /// <summary>
-    /// 2 (SK-08.4.1) adds spacing, motion and per-element shape/type choices. Every new value is optional:
-    /// <c>null</c> means "inherit", so a version 1 recipe builds exactly the same theme.
+    /// 2 (SK-08.4.1) adds spacing, motion and per-element shape/type choices.
+    /// 3 (THEME-R03+) adds Content/Button Style registries with sequential IDs, defaults, and <c>nextId</c>.
+    /// Optional schema-2 fields still use <c>null</c> = inherit.
     /// </summary>
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
 
@@ -28,11 +29,20 @@ public sealed class ThemeRecipe
     /// <summary>SK-08.12: custom colour schemes (null: only the built-in schemes).</summary>
     public RecipePalette? Palette { get; init; }
 
-    /// <summary>SK-08.12: the theme's own button styles (null: only the built-in styles).</summary>
+    /// <summary>THEME-R04: Button Style registry (always includes <c>umbfy-button-default</c> after normalize).</summary>
     public RecipeButtons? Buttons { get; init; }
 
-    /// <summary>SK-08.14: the theme's own heading and paragraph styles (null: only the built-in type roles).</summary>
+    /// <summary>THEME-R03: Content Style registry (always includes <c>umbfy-content-default</c> after normalize).</summary>
     public RecipeTextStyles? Text { get; init; }
+
+    /// <summary>THEME-R07: Section Style registry (null until used; normalize injects default when present).</summary>
+    public RecipeSectionStyles? Sections { get; init; }
+
+    /// <summary>THEME-R06: Header appearance palette (null inherits chrome defaults).</summary>
+    public RecipeHeaderAppearance? Header { get; init; }
+
+    /// <summary>THEME-R06: Footer appearance palette (null inherits chrome defaults).</summary>
+    public RecipeFooterAppearance? Footer { get; init; }
 
     public RecipeFonts Fonts { get; init; } = new();
 
@@ -104,8 +114,11 @@ public sealed class ThemeRecipe
         BasedOn = string.IsNullOrWhiteSpace(BasedOn) ? null : BasedOn.Trim(),
         Colors = (Colors ?? new RecipeColors()).Normalize(),
         Palette = Palette?.Normalize() is { IsEmpty: false } palette ? palette : null,
-        Buttons = Buttons?.Normalize() is { IsEmpty: false } buttons ? buttons : null,
-        Text = Text?.Normalize() is { IsEmpty: false } text ? text : null,
+        Buttons = (Buttons ?? new RecipeButtons()).Normalize(),
+        Text = (Text ?? new RecipeTextStyles()).Normalize(),
+        Sections = (Sections ?? new RecipeSectionStyles()).Normalize(),
+        Header = Header?.Normalize() is { IsEmpty: false } header ? header : null,
+        Footer = Footer?.Normalize() is { IsEmpty: false } footer ? footer : null,
         Fonts = (Fonts ?? new RecipeFonts()).Normalize(),
         Type = (Type ?? new RecipeType()).Normalize(),
         Shape = (Shape ?? new RecipeShape()).Normalize(),

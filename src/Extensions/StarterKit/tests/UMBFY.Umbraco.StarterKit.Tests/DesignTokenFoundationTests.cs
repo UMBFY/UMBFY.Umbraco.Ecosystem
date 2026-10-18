@@ -19,24 +19,23 @@ public sealed class DesignTokenFoundationTests
     // ------------------------------------------------------------------ migration safety
 
     /// <summary>
-    /// CSS of every preset and of varied schema 1 recipes. Schema 2 optional fields must not change a single
-    /// byte for recipes that do not use them. Re-baselined in 0.56.0 when component contracts switched
-    /// <c>padding</c> → <c>padding-block</c> and Hero default padding to <c>space.20</c>.
+    /// CSS of every preset and of varied schema 1 recipes. Re-baselined in 0.60.0 when ThemeRecipe
+    /// schema 3 injects Default Content/Button/Section style registries into ExtraCss.
     /// </summary>
     public static TheoryData<string, string> Schema1Golden() => new()
     {
-        { "preset:umbfy.theme.neutral", "8ecc7071ede99169653a7d95cdf871ff123457ce4792992ffdcd027016c26d54" },
-        { "preset:umbfy.theme.studio", "dae7b9b3f77ef7c342d682cc21fa194d47a40249cb1ca0d9600e10ec0301e74d" },
-        { "preset:umbfy.theme.launch", "cf75ff30e4b2c7391f439762736b596394f1f0cfbaaba95a1cb6ee44d4941fb6" },
-        { "preset:umbfy.theme.harbor", "ed967a236dbc12b7e09e73ee494b4996e2a3127bb724ce8cd60abb0b109f0f74" },
-        { "preset:umbfy.theme.advisor", "1f85c2df81bc4d7f7aedab6613a7523b0bfde7d173458ea488c578928ec4af98" },
-        { "preset:umbfy.preset.bold", "5876ea200bc3d594b86128b06776758941736b72fe0423e62c9ffd4ee0a4577c" },
-        { "preset:umbfy.preset.minimal", "d9cec5cdff2e481baffdcb45c68d0cbb0a1c50aee1ffa5617a23492f99258e12" },
-        { """{"colors":{"primary":"#2563EB","background":"white"}}""", "8ecc7071ede99169653a7d95cdf871ff123457ce4792992ffdcd027016c26d54" },
-        { """{"schemaVersion":1,"colors":{"primary":"#C2410C","accent":"#0F766E","background":"warm","text":"#111111","dark":"#111111"},"fonts":{"heading":{"id":"google:fraunces"},"body":{"id":"google:inter"},"hosting":"self"},"type":{"baseSize":17,"scale":"dramatic","headingWeight":800,"uppercaseHeadings":true,"lineHeight":"relaxed"},"shape":{"corners":"extra","buttons":"pill","buttonCase":"uppercase","shadows":"strong"},"layout":{"width":"wide","density":"airy"},"darkMode":"auto"}""", "780800ddefb9c94ba19cc653f4ba4cf46330c8ee22f543de345a4c44dfc371bd" },
-        { """{"schemaVersion":1,"colors":{"primary":"#0F766E","background":"cool"},"type":{"baseSize":15,"scale":"compact","headingWeight":600,"lineHeight":"tight"},"shape":{"corners":"sharp","buttons":"square","shadows":"none"},"layout":{"width":"narrow","density":"compact"},"overrides":{"color.status.error":"#B91C1C","radius.large":"0.6rem"}}""", "ba007a97ecde4f16909200ee7a098419f00524d47370f509cedd4fb78b4b76c2" },
-        { """{"schemaVersion":1,"colors":{"primary":"#7C3AED","background":"tinted","secondary":"#DB2777"},"shape":{"corners":"rounded","buttons":"rounded","shadows":"subtle"},"layout":{"width":"standard","density":"balanced"}}""", "34c4c0451443af3739d2fae62cc558695154f303d13d6efba710e38dd21d0598" },
-        { """{"schemaVersion":1,"colors":{"primary":"#FACC15","background":"#0B1020"},"darkMode":"auto","shape":{"corners":"soft"}}""", "79a2e8f89f9fa3618645d8eddc44cb9359d2b9e32240280f62148098cda6837c" },
+        { "preset:umbfy.theme.neutral", "5793beb805b29a6ebfb1672dd204aa2a36d5cfc78ffc60ce5d377b9621652a18" },
+        { "preset:umbfy.theme.studio", "ce5d32c750b46ffbe85ccdf7932c52d3dcc9d70b64f4ee17c7975420f8595091" },
+        { "preset:umbfy.theme.launch", "c96db1511b508fa667f884c10caae450002c2ad7b0d56bda01a827bedaa0aed9" },
+        { "preset:umbfy.theme.harbor", "d8ed743384944fc0278fea6ac1e0c9d7ff51051e93d552aec59b85b95fface20" },
+        { "preset:umbfy.theme.advisor", "5abd57a87b8bd1ef2e48231e8fe087ab1c1e55ac7765cea746353a08e7f6b7b4" },
+        { "preset:umbfy.preset.bold", "cb4e0e926ce6a42ad1ebac9977dd5ab1340cc4d64b3892ffc8e66fe07860d335" },
+        { "preset:umbfy.preset.minimal", "92f7028b7de61379250dbaed9f9a4f99838f45d4416a73b4fee836b57307a95d" },
+        { """{"colors":{"primary":"#2563EB","background":"white"}}""", "5793beb805b29a6ebfb1672dd204aa2a36d5cfc78ffc60ce5d377b9621652a18" },
+        { """{"schemaVersion":1,"colors":{"primary":"#C2410C","accent":"#0F766E","background":"warm","text":"#111111","dark":"#111111"},"fonts":{"heading":{"id":"google:fraunces"},"body":{"id":"google:inter"},"hosting":"self"},"type":{"baseSize":17,"scale":"dramatic","headingWeight":800,"uppercaseHeadings":true,"lineHeight":"relaxed"},"shape":{"corners":"extra","buttons":"pill","buttonCase":"uppercase","shadows":"strong"},"layout":{"width":"wide","density":"airy"},"darkMode":"auto"}""", "31546c847efa006f0cef1ee35843852aa447c88e3d4e484b85ceebb12027dcd1" },
+        { """{"schemaVersion":1,"colors":{"primary":"#0F766E","background":"cool"},"type":{"baseSize":15,"scale":"compact","headingWeight":600,"lineHeight":"tight"},"shape":{"corners":"sharp","buttons":"square","shadows":"none"},"layout":{"width":"narrow","density":"compact"},"overrides":{"color.status.error":"#B91C1C","radius.large":"0.6rem"}}""", "f3da17f8289468d0a4b4084f86accb83da4ef3fe91f7ccf5bc8dda1f06ea4366" },
+        { """{"schemaVersion":1,"colors":{"primary":"#7C3AED","background":"tinted","secondary":"#DB2777"},"shape":{"corners":"rounded","buttons":"rounded","shadows":"subtle"},"layout":{"width":"standard","density":"balanced"}}""", "5f9ab9b4743559c48050aa231d6f907cf3ead506f7df40819aa90ab26aaf869a" },
+        { """{"schemaVersion":1,"colors":{"primary":"#FACC15","background":"#0B1020"},"darkMode":"auto","shape":{"corners":"soft"}}""", "377d5aae4810f765cc58a83fa5a78e5b13971ad0dc8ff4d60c6be5f0633ceea2" },
     };
 
     [Theory]
@@ -50,16 +49,19 @@ public sealed class DesignTokenFoundationTests
     }
 
     [Fact]
-    public void Schema1Recipe_LoadsAsSchema2_WithNothingToInherit()
+    public void Schema1Recipe_LoadsAsCurrentSchema_WithNothingToInherit()
     {
         ThemeRecipe r = ThemeRecipe.Parse("""{"schemaVersion":1,"shape":{"corners":"rounded"},"layout":{"density":"airy"}}""")!;
 
-        Assert.Equal(2, r.SchemaVersion);
+        // THEME-R03+: Normalize always bumps to CurrentSchemaVersion and injects style registries.
+        Assert.Equal(ThemeRecipe.CurrentSchemaVersion, r.SchemaVersion);
         Assert.Null(r.Spacing);
         Assert.Null(r.Motion);
         Assert.Null(r.Shape.Cards);
         Assert.Null(r.Type.HeadingTracking);
         Assert.Empty(ThemeRecipeBuilder.SemanticValues(r, ThemeRecipeBuilder.Spacing(r.Layout.Density), ShadowScale.NeutralDefaults, "#111111"));
+        Assert.Contains(r.Text!.Styles!, s => s.Id == StyleRegistry.ContentDefaultId);
+        Assert.Contains(r.Buttons!.Styles!, s => s.Id == StyleRegistry.ButtonDefaultId);
 
         JsonObject json = JsonNode.Parse(r.ToJson())!.AsObject();
         Assert.False(json.ContainsKey("spacing"));

@@ -115,6 +115,22 @@ export interface ButtonStyleValue {
   fullWidthMobile?: boolean;
 }
 
+/** THEME-R05: Content Style Picker — stores a stable Content Style id (or inherit). */
+export interface ContentStyleValue {
+  schemaVersion: typeof SCHEMA_VERSION | string;
+  mode: StyleValueMode;
+  /** `umbfy-content-default`, `umbfy-cN`, or a legacy slug id. */
+  styleId?: string;
+}
+
+/** THEME-R07: Section Style Picker — stores a stable Section Style id (or inherit). */
+export interface SectionStyleValue {
+  schemaVersion: typeof SCHEMA_VERSION | string;
+  mode: StyleValueMode;
+  /** `umbfy-section-default` or `umbfy-sN`. */
+  styleId?: string;
+}
+
 export interface ThemeSelectorValue {
   schemaVersion: typeof SCHEMA_VERSION | string;
   mode: StyleValueMode;
@@ -141,5 +157,7 @@ export type StarterKitPropertyValue =
   | ResponsiveStyleValue
   | SectionAppearanceStyleValue
   | ButtonStyleValue
+  | ContentStyleValue
+  | SectionStyleValue
   | ThemeSelectorValue
   | TrackingSettingsValue;

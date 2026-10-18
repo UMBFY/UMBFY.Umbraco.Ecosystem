@@ -98,7 +98,8 @@ public sealed class DesignEditorTests
         Assert.Contains(".umbfy-btn.umbfy-btn--cta{background:var(--umbfy-scheme-forest-bg)", built.ExtraCss);
         Assert.Contains("border-radius:9999px;", built.ExtraCss);
         Assert.Contains("text-transform:uppercase", built.ExtraCss);
-        Assert.Equal(["cta"], recipe.Buttons!.Styles!.Select(s => s.Id));
+        // Schema 3 Normalize injects the non-deletable Default Button ahead of customs; "primary" is dropped as it shadows a built-in.
+        Assert.Equal([StyleRegistry.ButtonDefaultId, "cta"], recipe.Buttons!.Styles!.Select(s => s.Id));
         Assert.Contains(ButtonStyleCatalog.For(recipe), b => b.Id == "cta" && !b.BuiltIn);
         Assert.Contains(ButtonStyleCatalog.For(recipe), b => b.Id == "destructive" && b.BuiltIn);
     }
