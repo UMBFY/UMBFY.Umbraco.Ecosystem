@@ -13,5 +13,6 @@ Programme docs for the Theme Designer / Theme Engine refinement (THEME-R01 … R
 | [theme-css-generation.md](./theme-css-generation.md) | **R08 complete** — core `umbfy-site.css` vs hashed `themes/` + ExtraCss |
 | [theme-migration-plan.md](./theme-migration-plan.md) | **R03 migration complete** — slug retention, Normalize → v3 |
 | [theme-validation-report.md](./theme-validation-report.md) | **R09 checklist** — unit-tested vs Needs CleanHost |
+| [references/uskinned-layout-reference.md](./references/uskinned-layout-reference.md) | **Reference capture** — uSkinned Layout tab (screenshots + JSON); more tabs pending |
 
 Existing product docs remain under `docs/packages/StarterKit/` (`THEME-ENGINE.md`, `THEME-DESIGNER.md`, `CSS-ASSET-PIPELINE.md`, …).
