@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.67.1
+
+**Transparent header without floating + hero lead contrast.**
+
+- Theme Designer **Bar background → Transparent (over hero)** now enables real overlay (not only a clear in-flow bar over the page cream).
+- Non-floating transparent headers force a clear bar until scroll (same as floating).
+- Hero lead/description: TipTap dark inline colours no longer win on dark / image / video heroes.
+- Header light-text `:has()` uses `:first-of-type` so in-banner breadcrumbs do not break it.
+
 ## 0.67.0
 
 **Text contrast + transparent/floating header fixes; Text Colour retired from element setup.** Schema `starter-kit-site-builder-v30`.
