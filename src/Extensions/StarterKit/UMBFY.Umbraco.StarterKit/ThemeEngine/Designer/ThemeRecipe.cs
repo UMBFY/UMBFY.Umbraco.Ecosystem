@@ -73,6 +73,12 @@ public sealed class ThemeRecipe
     /// <summary>Advanced: individual token values (token id → value), validated like any theme token.</summary>
     public Dictionary<string, string>? Overrides { get; init; }
 
+    /// <summary>Phase D: optional author CSS appended after compiled theme ExtraCss (sanitised).</summary>
+    public string? CustomCss { get; init; }
+
+    /// <summary>Phase D: optional theme-scoped JS source (stored; published when the site opts into theme scripts).</summary>
+    public string? CustomJs { get; init; }
+
     /// <summary>
     /// Panels only administrators may change: <c>colors</c>, <c>fonts</c>, <c>type</c>, <c>shape</c>,
     /// <c>layout</c> (which also covers <see cref="Spacing"/>, so a lock set before schema 2 still holds),
@@ -135,10 +141,35 @@ public sealed class ThemeRecipe
             .ToDictionary(o => o.Key, o => o.Value.Trim(), StringComparer.Ordinal) is { Count: > 0 } overrides
             ? overrides
             : null,
+        CustomCss = ThemeCustomCss.Sanitize(CustomCss),
+        CustomJs = SanitizeCustomJs(CustomJs),
         Locks = Locks?.Where(l => LockablePanels.Contains(l, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList() is { Count: > 0 } locks
             ? locks
             : null,
     };
+
+    private static string? SanitizeCustomJs(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        string js = raw.Replace("\0", string.Empty, StringComparison.Ordinal).Trim();
+        if (js.Length > ThemeCustomCss.MaxLength)
+        {
+            js = js[..ThemeCustomCss.MaxLength];
+        }
+
+        // Block obvious HTML / remote script injection; full CSP enforcement is site-level.
+        if (js.Contains('<', StringComparison.Ordinal) || js.Contains('>', StringComparison.Ordinal)
+            || js.Contains("</script", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return js;
+    }
 
     internal static string OneOf(string? value, string fallback, params string[] allowed) =>
         value is not null && allowed.Contains(value, StringComparer.Ordinal) ? value : fallback;

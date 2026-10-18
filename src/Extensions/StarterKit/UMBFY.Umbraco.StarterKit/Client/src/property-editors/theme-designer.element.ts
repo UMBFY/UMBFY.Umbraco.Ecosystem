@@ -1281,7 +1281,19 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     const f = this._recipe.fonts;
     const stack = (id: string) => this._options?.fonts.find((x) => x.id === id)?.stack ?? "system-ui, sans-serif";
     const name = (id: string) => this._options?.fonts.find((x) => x.id === id)?.name ?? id.replace(/^[a-z]+:/, "");
+    const library = [
+      { role: "Headings", id: f.heading.id },
+      { role: "Body", id: f.body.id },
+    ];
     return html`
+      ${this.#group("Font library", html`
+      <p class="td-help">Fonts in use on this theme. Assign each role below, or pick a pairing.</p>
+      <ul class="td-font-lib">
+        ${library.map((entry) => html`<li>
+          <strong>${entry.role}</strong>
+          <span class="td-specimen-body" style="font-family:${stack(entry.id)}">${name(entry.id)}</span>
+        </li>`)}
+      </ul>`)}
       ${this.#group("Pairings", html`
       <p class="td-help">One click sets headings and body text together.</p>
       <div class="td-pairings" role="list">
@@ -1474,8 +1486,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       ${this.#choice("Shadows", s.shadows, shadows(["none", "subtle", "strong"]),
         (v) => this.#update((r) => ({ ...r, shape: { ...r.shape, shadows: v as ThemeRecipe["shape"]["shadows"] } })))}
       ${this._advanced
-        ? this.#optional("Card shadow", "Linked cards get the next level up when hovered.", s.cardShadow, "From shadows",
-          shadows(elementShadows), setShape("cardShadow"))
+        ? html`
+      ${this.#optional("Card shadow", "Linked cards get the next level up when hovered.", s.cardShadow, "From shadows",
+          shadows(elementShadows), setShape("cardShadow"))}
+      ${this.#customShadowFields()}`
         : nothing}`)}
       ${this._advanced
         ? this.#group("Lines & menus", html`
@@ -1611,6 +1625,24 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         <input name="val" placeholder="value" aria-label="Value" />
         <button type="submit">Add</button>
       </form>`)}
+      ${this.#group("Custom CSS", html`
+      <p class="td-help">Optional CSS for this theme only. Prefer selectors under
+        <code>[data-umbfy-theme="…"]</code>. Unsafe patterns (@import, script tags) are rejected.</p>
+      <textarea rows="6" aria-label="Custom CSS" placeholder="/* e.g. .hero { … } */"
+        .value=${this._recipe.customCss ?? ""}
+        @change=${(e: Event) => {
+          const v = (e.target as HTMLTextAreaElement).value.trim();
+          this.#update((r) => ({ ...r, customCss: v || null }));
+        }}></textarea>`)}
+      ${this.#group("Custom JavaScript", html`
+      <p class="td-help">Optional theme script (stored with the recipe). Publish wiring is CSP-aware —
+        enable theme scripts on the site before relying on this in production.</p>
+      <textarea rows="5" aria-label="Custom JavaScript" placeholder="// e.g. document.documentElement.classList.add('…')"
+        .value=${this._recipe.customJs ?? ""}
+        @change=${(e: Event) => {
+          const v = (e.target as HTMLTextAreaElement).value.trim();
+          this.#update((r) => ({ ...r, customJs: v || null }));
+        }}></textarea>`)}
       ${this.#group("Copy or import a theme", html`
       <p class="td-help">Move a design between websites: copy it here, then import it in another Theme.</p>
       <div class="td-row">
@@ -1629,6 +1661,40 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       const font = { id: "custom", name: clean, category: "sans", files: url.trim() ? [{ url: url.trim(), weight: 400, style: "normal" as const }] : [] };
       return { ...r, fonts: { ...r.fonts, heading: font, body: font } };
     });
+  }
+
+  /** Phase D: structured shadow → design-token override (shadow.large). */
+  #customShadowFields(): TemplateResult {
+    const raw = this._recipe.overrides?.["shadow.large"] ?? "";
+    const parse = (value: string) => {
+      const m = value.match(/^(-?\d+)px\s+(-?\d+)px\s+(\d+)px\s+rgba?\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/i)
+        ?? value.match(/^(-?\d+)px\s+(-?\d+)px\s+(\d+)px\s+([0-9.]+)/);
+      if (!m) return { x: 0, y: 8, blur: 24, opacity: 0.16 };
+      return { x: Number(m[1]), y: Number(m[2]), blur: Number(m[3]), opacity: Number(m[4]) > 1 ? Number(m[4]) / 100 : Number(m[4]) };
+    };
+    const cur = parse(raw);
+    const set = (next: { x: number; y: number; blur: number; opacity: number }) => {
+      const css = `${next.x}px ${next.y}px ${next.blur}px rgba(15,23,42,${Math.min(1, Math.max(0, next.opacity)).toFixed(2)})`;
+      this.#update((r) => ({
+        ...r,
+        overrides: { ...(r.overrides ?? {}), "shadow.large": css },
+      }));
+    };
+    return html`<div class="td-field">
+      <span class="td-label">Custom large shadow</span>
+      <span class="td-help">Offset, blur and opacity for the theme's large shadow token.</span>
+      <div class="td-shadow-grid">
+        <label>X <input type="number" .value=${String(cur.x)} @change=${(e: Event) => set({ ...cur, x: Number((e.target as HTMLInputElement).value) || 0 })} /></label>
+        <label>Y <input type="number" .value=${String(cur.y)} @change=${(e: Event) => set({ ...cur, y: Number((e.target as HTMLInputElement).value) || 0 })} /></label>
+        <label>Blur <input type="number" min="0" .value=${String(cur.blur)} @change=${(e: Event) => set({ ...cur, blur: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })} /></label>
+        <label>Opacity <input type="number" min="0" max="1" step="0.01" .value=${String(cur.opacity)} @change=${(e: Event) => set({ ...cur, opacity: Number((e.target as HTMLInputElement).value) || 0 })} /></label>
+      </div>
+      ${raw ? html`<button type="button" class="td-link" @click=${() => this.#update((r) => {
+        const next = { ...(r.overrides ?? {}) };
+        delete next["shadow.large"];
+        return { ...r, overrides: Object.keys(next).length ? next : null };
+      })}>Clear custom shadow</button>` : nothing}
+    </div>`;
   }
 
   #locksSection(): TemplateResult {
@@ -1907,6 +1973,12 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       display: grid; gap: 4px; padding: 14px 16px; border-radius: 8px; border: 1px solid rgba(0,0,0,.06); min-height: 3.5rem;
     }
     .td-specimen-sub { display: block; font-size: 13px; font-weight: 400; opacity: .85; line-height: 1.4; }
+    .td-font-lib { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .td-font-lib li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--uui-color-border); border-radius: 8px; }
+    .td-font-lib strong { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--uui-color-text-alt); min-width: 4.5rem; }
+    .td-shadow-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .td-shadow-grid label { display: grid; gap: 4px; font-size: 12px; }
+    .td-shadow-grid input { width: 100%; box-sizing: border-box; }
   `;
 }
 

@@ -141,6 +141,19 @@ public sealed class ThemeDesigner2Tests
     public void SameOriginPreviewPath_StripsForeignHosts(string? url, string expected) =>
         Assert.Equal(expected, ThemePreviewUrls.SameOriginPath(url));
 
+    [Fact]
+    public void CustomCss_IsSanitisedAndAppendedToExtraCss()
+    {
+        Assert.Null(ThemeCustomCss.Sanitize("@import url('https://evil.test/x.css'); body{}"));
+        Assert.Null(ThemeCustomCss.Sanitize("<script>alert(1)</script>"));
+        Assert.Equal("color:red", ThemeCustomCss.Sanitize("color:red"));
+
+        ThemeBuildResult built = ThemeRecipeBuilder.Build(
+            new ThemeRecipe { CustomCss = ".hero{letter-spacing:0.02em}" }, "umbfy.design.t", "T");
+        Assert.Contains("/* umbfy theme custom css */", built.ExtraCss, StringComparison.Ordinal);
+        Assert.Contains(".hero{letter-spacing:0.02em}", built.ExtraCss, StringComparison.Ordinal);
+    }
+
     private static string Stylesheet()
     {
         string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;

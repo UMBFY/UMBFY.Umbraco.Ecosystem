@@ -755,6 +755,8 @@ public static class ThemeRecipeBuilder
             css.Append("}\n");
         }
 
+        ThemeCustomCss.Append(css, themeId, r.CustomCss);
+
         return css.ToString();
     }
 

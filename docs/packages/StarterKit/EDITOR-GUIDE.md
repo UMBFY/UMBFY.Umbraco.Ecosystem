@@ -267,42 +267,33 @@ the copyright.
 
 ### Change the look: colours, fonts and buttons
 
-Every new starter site has a **Theme** in its **Designs** folder (for example "Acme theme"). Open it to
-design your website's look while you see your own pages change next to it.
+Every new starter site has a **Theme** in its **Designs** folder (for example "Acme theme"). Open the
+**Designs** folder for a **Themes** gallery (colour strips, create, set as site theme), or open a Theme
+to design while you see your own pages change next to it.
 
-1. **Start:** pick a look (Clean, Studio, Launch, Harbor, Advisor, Bold or Minimal), or let the designer
+1. Stay on **Essentials** for everyday work (starting look → brand colours → fonts → size & space →
+   corners). A short checklist guides the first run. Choose **All settings** for style libraries,
+   header/footer colours, and developer tools.
+2. **Start:** pick a look (Clean, Studio, Launch, Harbor, Advisor, Bold or Minimal), or let the designer
    take your brand colours from your logo.
-2. **Colours:** your main colour, an optional accent, and the page background. Leave *Auto* where you
-   can: the designer picks matching shades that are easy to read.
-3. **Fonts:** choose a pairing, or pick fonts for headings and text. *Host on this website* keeps your
-   visitors' browsers from contacting Google (privacy-friendly).
-4. **Text**, **Spacing**, **Borders & shapes**, **Layout**, **Motion:** click the option that looks right:
-   - **Text:** heading sizes, weight, line and letter spacing, body text weight, paragraph rhythm.
-   - **Spacing:** whitespace, section padding (and on phones), card padding, grid gaps, page edges.
-   - **Borders & shapes:** corners, buttons, separate shapes for cards, images and form fields, shadows.
-   - **Layout:** content width, how wide sections are, and whether section headings are centred.
-   - **Motion:** pick *None*, *Calm*, *Balanced* or *Lively*, or set speed, feel and hover yourself.
-     Visitors who prefer reduced motion never see animations.
+3. **Brand colours** and **Page feel:** main colour, optional accent, light/warm/cool backgrounds.
+   Leave *Auto* where you can.
+4. **Fonts:** pick a pairing card (with a live specimen), or assign headings and body separately.
+5. **Size & space** / **Corners & buttons:** site width, whitespace, soft or sharp corners, button shape.
+6. Check the preview on **Desktop**, **Tablet** and **Phone**. **Compare with saved** shows the live
+   version. Then **Save and publish**, and set the theme under Settings › Design (or **Use as site theme**
+   on the Designs gallery).
 
-   **Default** (the first tile, ↺) means "follow the theme's overall choice"; it is what an unchanged
-   theme uses. **Reset to defaults** next to a section title sets a whole section back. *Advanced* shows
-   a few more choices (menus, border width, header shadow, small spacing).
-5. Check the preview on **Desktop**, **Tablet** and **Phone**, and on other pages (the list at the top).
-   **Compare with saved** shows the version that is live now.
-6. **Save and publish.** The website changes right away.
+**All settings** adds colour packs, Content / Button / Section **looks** (with live samples), header and
+footer colours, motion, breakpoints, and developer **Custom CSS** / **Custom JS**.
 
-**"Some text is hard to read"** means visitors may struggle to read some text with these colours. Click
-**Fix** next to it. You can't publish a theme in which body text or text on dark sections is hard to read.
+**"Some text is hard to read"** means visitors may struggle with these colours. Click **Fix**. You can't
+publish a theme where body text or dark-section text fails contrast checks.
 
-**A different look on some pages** (a campaign or event): create another Theme, then open the page, go to
-its **Layout** tab and pick it under **Theme**. Sub-pages use it too. Themes belong to one website: use
-**Copy theme** / **Import** (below) to reuse one on another website.
+**A different look on some pages:** create another Theme, then on the page's **Layout** tab pick it under
+**Theme**. Use **Copy theme** / **Import** to reuse a design on another website.
 
-**🔒 Locked:** an administrator can lock parts of a theme (for example the brand colours and fonts) so they
-stay as agreed. Other parts can still be changed.
-
-**Advanced** (top of the designer) adds your own uploaded font, exact design values for developers, and
-**Copy theme** / **Import** to reuse a design on another website.
+**🔒 Locked:** administrators can lock brand colours and fonts so they stay as agreed.
 
 ## 7. Contact forms and messages
 
