@@ -16,13 +16,13 @@ uSkinned uses a **horizontal tab strip** on the Design document (not a left-nav 
 | Tab | Role (from labels) |
 | --- | --- |
 | **Layout** | Structure / chrome / global interaction patterns (this capture) |
-| Content | (pending screenshots) |
+| **Content** | Logo + favicon — [uskinned-remaining-reference.md](./uskinned-remaining-reference.md) |
 | **Colors** | Palette + baseline chrome + content/button/label combinations — [uskinned-colors-reference.md](./uskinned-colors-reference.md) |
 | **Spacing** | Widths, padding, radii, shadows — [uskinned-spacing-reference.md](./uskinned-spacing-reference.md) |
 | **Fonts** | Font library + typography roles — [uskinned-fonts-reference.md](./uskinned-fonts-reference.md) |
 | **Design** | Body / Header / Footer background media — [uskinned-design-reference.md](./uskinned-design-reference.md) |
-| JavaScript | (pending) |
-| Advanced | (pending) |
+| **JavaScript** | Custom JS — [uskinned-remaining-reference.md](./uskinned-remaining-reference.md) |
+| **Advanced** | Custom CSS — [uskinned-remaining-reference.md](./uskinned-remaining-reference.md) |
 
 **Tree:** `Design › Wireframe | UMBFY | Cosmic Minimal` — multiple named designs under one folder.
 
@@ -228,11 +228,9 @@ Notes:
 | 2026-10-18 | **Fonts** | **Recorded** — [uskinned-fonts-reference.md](./uskinned-fonts-reference.md) |
 | 2026-10-18 | **Design** | **Recorded** — [uskinned-design-reference.md](./uskinned-design-reference.md) |
 | 2026-10-18 | **Spacing** | **Recorded** — [uskinned-spacing-reference.md](./uskinned-spacing-reference.md) |
-| — | Content | Waiting |
-| — | JavaScript | Waiting |
-| — | Advanced | Waiting |
+| 2026-10-18 | **Content / JavaScript / Advanced** | **Recorded** — [uskinned-remaining-reference.md](./uskinned-remaining-reference.md) |
 
-When the next tab screenshots arrive, append a sibling doc (`uskinned-colors-reference.md`, etc.) and update this table.
+**All Design-node tabs captured.** Further screenshots can deepen individual sections.
 
 ---
 

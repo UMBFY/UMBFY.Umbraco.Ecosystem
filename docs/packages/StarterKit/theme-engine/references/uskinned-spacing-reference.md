@@ -145,6 +145,4 @@ See [`06-debug-value.json`](./uskinned-spacing/06-debug-value.json) (verbatim fr
 | 2026-10-18 | Fonts | Recorded |
 | 2026-10-18 | Design | Recorded |
 | 2026-10-18 | **Spacing** | **Recorded** (+ full debug JSON) |
-| — | Content | Waiting |
-| — | JavaScript | Waiting |
-| — | Advanced | Waiting |
+| 2026-10-18 | Content / JavaScript / Advanced | Recorded — [uskinned-remaining-reference.md](./uskinned-remaining-reference.md) |

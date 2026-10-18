@@ -87,6 +87,4 @@ Screenshots: `01`–`04`.
 | 2026-10-18 | Fonts | Recorded |
 | 2026-10-18 | **Design** | **Recorded** |
 | 2026-10-18 | Spacing | Recorded — [uskinned-spacing-reference.md](./uskinned-spacing-reference.md) |
-| — | Content | Waiting |
-| — | JavaScript | Waiting |
-| — | Advanced | Waiting |
+| 2026-10-18 | Content / JavaScript / Advanced | Recorded — [uskinned-remaining-reference.md](./uskinned-remaining-reference.md) |
