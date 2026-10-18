@@ -265,6 +265,18 @@ public sealed class ThemeDesignerTests
     }
 
     [Fact]
+    public void HeaderTransparentBackground_EmitsOverlayExtension()
+    {
+        DesignTokens plain = ThemeRecipeBuilder.Build(new ThemeRecipe(), "t", "t").Effective.Tokens;
+        Assert.False(plain.Extensions.ContainsKey(ThemeRecipeBuilder.HeaderTransparentOverHeroToken));
+
+        ThemeBuildResult overlay = ThemeRecipeBuilder.Build(
+            new ThemeRecipe { Header = new RecipeHeaderAppearance { Background = "transparent" } }, "t", "t");
+        Assert.Equal("1", overlay.Effective.Tokens.Extensions[ThemeRecipeBuilder.HeaderTransparentOverHeroToken]);
+        Assert.Contains("--umbfy-header-bg:transparent", overlay.ExtraCss.Replace(" ", string.Empty), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Fonts_LinkGoogleOrSelfHost_AndCustomFontsGetFontFace()
     {
         ThemeRecipe google = new()

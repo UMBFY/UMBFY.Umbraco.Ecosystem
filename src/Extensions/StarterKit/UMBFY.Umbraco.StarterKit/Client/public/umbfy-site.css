@@ -29,11 +29,12 @@ body.umbfy-site {
 .umbfy-site img, .umbfy-site video { max-width: 100%; height: auto; }
 .umbfy-site a:not(.umbfy-btn) { color: var(--umbfy-color-text-link, #2563eb); text-underline-offset: 0.15em; }
 .umbfy-site a:not(.umbfy-btn):hover { color: var(--umbfy-color-text-link-hover, #1d4ed8); }
-/* Blocks with a dark / brand / image background switch to the contrasting text colour (set by the renderer).
+/* Blocks with a dark / brand / image / video background switch to the contrasting text colour (set by the renderer).
    Headings use --umbfy-color-text-heading, so the vars must flip — colour: inherit alone is not enough. */
 .umbfy-on-dark,
 .umbfy-has-bg-image,
-.umbfy-component--hero.umbfy-component--variant-background {
+.umbfy-component--hero.umbfy-component--variant-background,
+.umbfy-component--hero.umbfy-hero--has-video {
   --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
@@ -41,6 +42,13 @@ body.umbfy-site {
 }
 .umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-eyebrow, .umbfy-on-dark .umbfy-stat__value,
 .umbfy-has-bg-image a:not(.umbfy-btn), .umbfy-has-bg-image .umbfy-eyebrow, .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
+/* Hero lead: TipTap often stores dark inline colours — force readable text on dark/image/video heroes. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--hero.umbfy-component--variant-background, .umbfy-component--hero.umbfy-hero--has-video) :is(.umbfy-hero__description, .umbfy-hero__support, .umbfy-lead) {
+  color: var(--umbfy-color-text-inverse, #f8fafc) !important;
+}
+:is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--hero.umbfy-component--variant-background, .umbfy-component--hero.umbfy-hero--has-video) :is(.umbfy-hero__description, .umbfy-hero__support, .umbfy-lead) :where(*) {
+  color: inherit !important;
+}
 /* Lead text and statistic descriptions stay full strength: dimmed, they fall below WCAG AA (4.5:1) on mid-tone brand colours. */
 .umbfy-site :focus-visible {
   outline: var(--umbfy-focus-ring-width, 2px) solid var(--umbfy-focus-ring-color, #2563eb);
@@ -388,17 +396,20 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-header--no-nav .umbfy-header__cta .umbfy-btn:not(:last-child) { display: none; }
 }
 
-/* Transparent header over the opening Hero; solid again once the page scrolls. */
-.umbfy-header--transparent { position: absolute; inset-inline: 0; top: 0; background: transparent; border-bottom-color: transparent; transition: background-color var(--umbfy-motion-duration-normal, 250ms), box-shadow var(--umbfy-motion-duration-normal, 250ms); }
+/* Transparent header over the opening Hero; solid again once the page scrolls.
+   Force clear bg (wins over Header Design bg-solid / theme --umbfy-header-bg) until scroll — floating or not. */
+.umbfy-header--transparent { position: absolute; inset-inline: 0; top: 0; background: transparent !important; border-bottom-color: transparent; box-shadow: none; --umbfy-header-bg: transparent; transition: background-color var(--umbfy-motion-duration-normal, 250ms), box-shadow var(--umbfy-motion-duration-normal, 250ms); }
 .umbfy-header--transparent.umbfy-header--sticky { position: fixed; }
-.umbfy-header--transparent.umbfy-header--scrolled { background: var(--umbfy-color-surface-primary, #fff); color: var(--umbfy-color-text-primary, #0f172a); box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12)); }
+.umbfy-header--transparent.umbfy-header--scrolled { background: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)) !important; color: var(--umbfy-header-sticky-nav, var(--umbfy-color-text-primary, #0f172a)); box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12)); --umbfy-header-bg: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)); }
 .umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-utility { background: transparent; color: inherit; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
 .umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__menu-toggle { border-color: currentColor; }
-/* Over a dark / image / brand Hero the header text and logo turn light (not only the background variant). */
-.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero:first-child:is(
+/* Over a dark / image / video / brand Hero the header text and logo turn light.
+   :first-of-type tolerates in-banner breadcrumbs before the Hero section. */
+.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero:first-of-type:is(
   .umbfy-component--variant-background,
   .umbfy-on-dark,
   .umbfy-has-bg-image,
+  .umbfy-hero--has-video,
   .umbfy-scheme--brand,
   .umbfy-scheme--brand-secondary,
   .umbfy-scheme--accent,
@@ -411,10 +422,11 @@ html.umbfy-nav-open { overflow: hidden; }
   color: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-header-fg: var(--umbfy-color-text-inverse, #f8fafc);
 }
-.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero:first-child:is(
+.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero:first-of-type:is(
   .umbfy-component--variant-background,
   .umbfy-on-dark,
   .umbfy-has-bg-image,
+  .umbfy-hero--has-video,
   .umbfy-scheme--brand,
   .umbfy-scheme--brand-secondary,
   .umbfy-scheme--accent,
@@ -425,10 +437,10 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-scheme--custom
 )) .umbfy-brand__logo { filter: brightness(0) invert(1); }
 /* The Hero starts under the header, so it gets the header's height as extra top padding. */
-.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero:first-child {
+.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero:first-of-type {
   padding-top: calc(var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)) + var(--umbfy-header-height, 4.5rem));
 }
-.umbfy-header--transparent:has(.umbfy-utility) ~ .umbfy-main > .umbfy-component--hero:first-child { --umbfy-header-height: 6.75rem; }
+.umbfy-header--transparent:has(.umbfy-utility) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 6.75rem; }
 
 /* ---------------------------------------------------------------- menu design (SK-08.4.4)
    Menu Design classes on the desktop menu (umbfy-menu--{option}-{value}) set --umbfy-menu-* variables
@@ -1067,11 +1079,11 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-mobile-nav__cta .umbfy-btn { width: 100%; justify-content: center; }
 
 /* Transparent over a Hero: the Hero's top padding follows the number of rows. */
-.umbfy-header--custom.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero:first-child { --umbfy-header-height: 4.5rem; }
-.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row + .umbfy-header-row) ~ .umbfy-main > .umbfy-component--hero:first-child { --umbfy-header-height: 7rem; }
-.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--h-tall) ~ .umbfy-main > .umbfy-component--hero:first-child { --umbfy-header-height: 6rem; }
-.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--floating) ~ .umbfy-main > .umbfy-component--hero:first-child { --umbfy-header-height: 5.5rem; }
-.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--floating + .umbfy-header-row, .umbfy-header-row + .umbfy-header-row--floating) ~ .umbfy-main > .umbfy-component--hero:first-child { --umbfy-header-height: 8.5rem; }
+.umbfy-header--custom.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 4.5rem; }
+.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row + .umbfy-header-row) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 7rem; }
+.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--h-tall) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 6rem; }
+.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--floating) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 5.5rem; }
+.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--floating + .umbfy-header-row, .umbfy-header-row + .umbfy-header-row--floating) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 8.5rem; }
 
 /* ---------------------------------------------------------------- footer builder (SK-08.6)
    A custom footer is rows of blocks (Footer Layout). The footer keeps its Footer Design as the base look;

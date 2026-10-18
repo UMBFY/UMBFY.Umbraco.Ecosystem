@@ -453,9 +453,14 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         // Transparent only makes sense over a Hero; anywhere else the header would cover the text. The
         // Overlay style (or a transparent background) asks for it; without a Hero it renders solid.
         // Floating (and Overlay) sit over the first Hero: without transparent the in-flow header leaves an empty band.
+        // Theme Designer "Bar background: Transparent (over hero)" also opts in (not just --umbfy-header-bg).
+        bool themeWantsOverlay = theme.Tokens.Extensions.TryGetValue(
+                ThemeEngine.Designer.ThemeRecipeBuilder.HeaderTransparentOverHeroToken, out string? overlayFlag)
+            && overlayFlag == "1";
         bool wantsOverlay = source.Bool(SiteBuilderAliases.TransparentHeader)
             || variant is "overlay" or "floating"
-            || design.Background == "transparent";
+            || design.Background == "transparent"
+            || themeWantsOverlay;
         bool transparent = wantsOverlay && page.UmbfyStartsWithHero();
         if (!transparent && design.Background == "transparent")
         {
