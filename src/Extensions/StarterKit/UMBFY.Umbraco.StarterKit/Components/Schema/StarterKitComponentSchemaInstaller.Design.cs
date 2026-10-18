@@ -310,7 +310,6 @@ public sealed partial class StarterKitComponentSchemaInstaller
     {
         ["variant"] = "appearance",
         ["background"] = "appearance",
-        ["textToken"] = "appearance",
         ["typography"] = "appearance",
         [SiteBuilderAliases.HeadingStyle] = "appearance",
         [SiteBuilderAliases.TextStyle] = "appearance",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.67.0
+
+**Text contrast + transparent/floating header fixes; Text Colour retired from element setup.** Schema `starter-kit-site-builder-v30`.
+
+- **Text Colour** removed from component / section / header-row Appearance. Dark tokens, brand schemes, custom dark hex colours, gradients and background images flip copy via `umbfy-on-dark` (no Accent Foreground footgun).
+- Headings on dark / image / Hero background variants remap `--umbfy-color-text-heading` so title and lead stay readable.
+- **Transparent header** light text/logo now applies over any dark opening Hero (on-dark, image, brand schemes) — not only `variant-background`.
+- **Floating + transparent**: pill bar stays clear over the Hero (overrides solid/dark Header Design backgrounds until scroll).
+
 ## 0.66.0
 
 **Layout alignment chips + section vertical centre.**

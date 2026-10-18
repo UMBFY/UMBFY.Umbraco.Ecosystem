@@ -146,6 +146,40 @@ public sealed class SiteBuilderTests
         Assert.Empty(media.ByKey);
     }
 
+    [Theory]
+    [InlineData("custom", "#0B1220", true)]
+    [InlineData("custom", "#F8FAFC", false)]
+    public void Appearance_CustomColourFlipsTextWhenDark(string kind, string color, bool onDark)
+    {
+        (BlockMappingServices services, _) = Services();
+        IPublishedElement settings = Fake.Element("settings",
+            ("background", Json(("mode", "custom"), ("kind", kind), ("customColor", color)).ToJsonString()));
+        BlockAppearance look = services.Appearance.Map(null, settings);
+        Assert.Equal(onDark, look.Classes.Contains("umbfy-on-dark"));
+    }
+
+    [Fact]
+    public void Appearance_DarkSchemeAndMediaFlipText()
+    {
+        (BlockMappingServices services, FakeMediaResolver media) = Services();
+        Guid key = Guid.NewGuid();
+        media.ByKey[key] = "/media/hero.jpg";
+
+        BlockAppearance scheme = services.Appearance.Map(null, Fake.Element("settings",
+            ("background", Json(("mode", "preset"), ("kind", "scheme"), ("schemeId", "brand")).ToJsonString())));
+        Assert.Contains("umbfy-on-dark", scheme.Classes);
+        Assert.Contains("umbfy-scheme--brand", scheme.Classes);
+
+        BlockAppearance image = services.Appearance.Map(null, Fake.Element("settings",
+            ("background", Json(("mode", "preset"), ("kind", "media"), ("mediaKey", key.ToString())).ToJsonString())));
+        Assert.Contains("umbfy-on-dark", image.Classes);
+        Assert.Contains("umbfy-has-bg-image", image.Classes);
+
+        BlockAppearance light = services.Appearance.Map(null, Fake.Element("settings",
+            ("background", Json(("mode", "preset"), ("kind", "scheme"), ("schemeId", "surface")).ToJsonString())));
+        Assert.DoesNotContain("umbfy-on-dark", light.Classes);
+    }
+
     [Fact]
     public void Appearance_RejectsCssInjection()
     {

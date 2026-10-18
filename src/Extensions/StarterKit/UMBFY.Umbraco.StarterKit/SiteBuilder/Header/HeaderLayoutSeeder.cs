@@ -36,8 +36,7 @@ public static class HeaderLayoutSeeder
                 : [w.Item(HeaderBuilderAliases.LinksKey, ("menu", source.UtilityMenu))];
             w.Row("Top bar", [w.Item(HeaderBuilderAliases.ContactKey)], [], links,
                 (HeaderBuilderAliases.Height, Dropdown("compact")),
-                ("background", Style(new JsonObject { ["kind"] = "semantic", ["colorTokenId"] = "color.surface.inverse" })),
-                ("textToken", Style(new JsonObject { ["tokenId"] = "color.text.inverse" })));
+                ("background", Style(new JsonObject { ["kind"] = "semantic", ["colorTokenId"] = "color.surface.inverse" })));
             rows.Add("Top bar: contact details" + (links.Count > 0 ? " and secondary links" : string.Empty));
         }
 

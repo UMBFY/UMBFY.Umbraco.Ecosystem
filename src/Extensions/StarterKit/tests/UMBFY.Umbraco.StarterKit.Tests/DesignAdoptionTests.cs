@@ -49,7 +49,7 @@ public sealed class DesignAdoptionTests
             ("background", Background("\"kind\":\"scheme\",\"schemeId\":\"light\""))), 3)!;
         CardAppearance photo = services.CardAppearance(Fake.Element("s", ("cardType", "background-image")), 3)!;
 
-        Assert.Equal("umbfy-scheme umbfy-scheme--brand umbfy-has-bg", brand.Classes);
+        Assert.Equal("umbfy-scheme umbfy-scheme--brand umbfy-has-bg umbfy-on-dark", brand.Classes);
         Assert.Equal("umbfy-scheme umbfy-scheme--light umbfy-has-bg", light.Classes);
         // Text on a photo gets the dark scheme (white text + dark overlay) unless the editor chose another.
         Assert.Equal("umbfy-card--type-background-image umbfy-card--media-background umbfy-scheme umbfy-scheme--dark", photo.Classes);
@@ -196,6 +196,9 @@ public sealed class DesignAdoptionTests
         Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == "textToken");
         Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == SiteBuilderAliases.HeadingStyle);
         Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == SiteBuilderAliases.TextStyle);
+        // Text Colour is retired on every component settings element (auto-contrast replaces it).
+        Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.TextSectionSettingsKey && p.Alias == "textToken");
+        Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == SiteBuilderAliases.SectionBlockSettingsKey && p.Alias == "textToken");
         // Heading Style / Intro Text Style stay on other headed blocks (e.g. Text Section).
         Assert.Contains(StarterKitComponentSchemaInstaller.ComponentDesignSettingsKeys, k => k == ComponentSchemaAliases.TextSectionSettingsKey);
     }

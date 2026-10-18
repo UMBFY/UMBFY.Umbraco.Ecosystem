@@ -26,7 +26,6 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "spacing",
         "gap",
         "typography",
-        "textToken",
         "responsive",
         "design",
         "appearance",
