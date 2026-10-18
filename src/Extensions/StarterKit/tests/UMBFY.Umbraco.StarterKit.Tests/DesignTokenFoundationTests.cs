@@ -50,16 +50,19 @@ public sealed class DesignTokenFoundationTests
     }
 
     [Fact]
-    public void Schema1Recipe_LoadsAsSchema2_WithNothingToInherit()
+    public void Schema1Recipe_LoadsAsCurrentSchema_WithNothingToInherit()
     {
         ThemeRecipe r = ThemeRecipe.Parse("""{"schemaVersion":1,"shape":{"corners":"rounded"},"layout":{"density":"airy"}}""")!;
 
-        Assert.Equal(2, r.SchemaVersion);
+        // THEME-R03+: Normalize always bumps to CurrentSchemaVersion and injects style registries.
+        Assert.Equal(ThemeRecipe.CurrentSchemaVersion, r.SchemaVersion);
         Assert.Null(r.Spacing);
         Assert.Null(r.Motion);
         Assert.Null(r.Shape.Cards);
         Assert.Null(r.Type.HeadingTracking);
         Assert.Empty(ThemeRecipeBuilder.SemanticValues(r, ThemeRecipeBuilder.Spacing(r.Layout.Density), ShadowScale.NeutralDefaults, "#111111"));
+        Assert.Contains(r.Text!.Styles!, s => s.Id == StyleRegistry.ContentDefaultId);
+        Assert.Contains(r.Buttons!.Styles!, s => s.Id == StyleRegistry.ButtonDefaultId);
 
         JsonObject json = JsonNode.Parse(r.ToJson())!.AsObject();
         Assert.False(json.ContainsKey("spacing"));

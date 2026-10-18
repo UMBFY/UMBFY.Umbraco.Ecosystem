@@ -67,7 +67,7 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
     return html`
       <div class="sk-editor">
         <div class="sk-status">
-          <span class="sk-badge">${current ? `${styles.find((s) => s.id === current)?.name ?? current} · ${SIZE_LABELS[v.size ?? "medium"] ?? v.size}` : "Primary (theme default)"}</span>
+          <span class="sk-badge">${current ? `${styles.find((s) => s.id === current)?.name ?? current} · ${SIZE_LABELS[v.size ?? "medium"] ?? v.size}` : "Theme default"}</span>
           ${current ? html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#reset()}>Reset to theme</button>` : nothing}
         </div>
 

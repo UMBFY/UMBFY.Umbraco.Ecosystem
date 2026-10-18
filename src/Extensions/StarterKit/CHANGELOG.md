@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.60.0
+
+**Theme Engine (THEME-R02 … R09) on the 0.59.0 starter-kit line.** Schema remains `starter-kit-component-schema-v17`.
+
+- Theme Designer left-nav: **01. General → 10. Advanced**, including Header Styles, Footer Styles, Content / Button / Section style registries.
+- **Schema version 3:** `ThemeRecipe` registries `text` / `buttons` / `sections` with monotonic `nextId`; `Normalize()` upgrades older recipes and injects Default styles.
+- **Sequential style IDs:** `umbfy-cN`, `umbfy-btn-N`, `umbfy-sN` (soft max 48 per registry). Defaults `umbfy-content-default`, `umbfy-button-default`, `umbfy-section-default` are non-deletable. Legacy slug customs are retained for content compatibility.
+- **Chrome palettes (R06):** `RecipeHeaderAppearance` / `RecipeFooterAppearance` emit `--umbfy-header-*` / `--umbfy-footer-*` via ExtraCss; layout stays in Header/Footer designers.
+- **Property editors:** Content / Button / Section Style Pickers with inherit/preset, Theme Default cards, and stable style-id storage. Design palette API exposes `sectionStyles`.
+- **CSS:** `umbfy-site.css` remains the published layout chrome; optional `css/core/` modules document the R08 split. Theme ExtraCss publishes to content-hashed `themes/` assets under `/assets/umbfy/`.
+- Docs: `docs/packages/StarterKit/theme-engine/` — audit, target IA, and completed R03–R09 programme docs.
+
 ## 0.59.0
 
 **Hero unmute corner + Design field cleanup.** Schema `starter-kit-component-schema-v17`.
