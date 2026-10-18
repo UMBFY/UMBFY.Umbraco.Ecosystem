@@ -17,5 +17,6 @@ Programme docs for the Theme Designer / Theme Engine refinement (THEME-R01 … R
 | [references/uskinned-colors-reference.md](./references/uskinned-colors-reference.md) | **Reference capture** — uSkinned Colors tab (palette, baseline, content/button/label colours) |
 | [references/uskinned-fonts-reference.md](./references/uskinned-fonts-reference.md) | **Reference capture** — uSkinned Fonts tab (library + typography roles) |
 | [references/uskinned-design-reference.md](./references/uskinned-design-reference.md) | **Reference capture** — uSkinned Design tab (body/header/footer background media) |
+| [references/uskinned-spacing-reference.md](./references/uskinned-spacing-reference.md) | **Reference capture** — uSkinned Spacing tab (widths, padding, radii, shadows + debug JSON) |
 
 Existing product docs remain under `docs/packages/StarterKit/` (`THEME-ENGINE.md`, `THEME-DESIGNER.md`, `CSS-ASSET-PIPELINE.md`, …).

@@ -171,7 +171,7 @@ Screenshot: `14-label-colours.png`.
 | 2026-10-18 | **Colors** | **Recorded** |
 | 2026-10-18 | Fonts | Recorded — [uskinned-fonts-reference.md](./uskinned-fonts-reference.md) |
 | 2026-10-18 | Design | Recorded — [uskinned-design-reference.md](./uskinned-design-reference.md) |
+| 2026-10-18 | Spacing | Recorded — [uskinned-spacing-reference.md](./uskinned-spacing-reference.md) |
 | — | Content | Waiting |
-| — | Spacing | Waiting |
 | — | JavaScript | Waiting |
 | — | Advanced | Waiting |
