@@ -13,5 +13,13 @@ Programme docs for the Theme Designer / Theme Engine refinement (THEME-R01 … R
 | [theme-css-generation.md](./theme-css-generation.md) | **R08 complete** — core `umbfy-site.css` vs hashed `themes/` + ExtraCss |
 | [theme-migration-plan.md](./theme-migration-plan.md) | **R03 migration complete** — slug retention, Normalize → v3 |
 | [theme-validation-report.md](./theme-validation-report.md) | **R09 checklist** — unit-tested vs Needs CleanHost |
+| [references/uskinned-layout-reference.md](./references/uskinned-layout-reference.md) | **Reference capture** — uSkinned Layout tab (screenshots + JSON) |
+| [references/uskinned-colors-reference.md](./references/uskinned-colors-reference.md) | **Reference capture** — uSkinned Colors tab (palette, baseline, content/button/label colours) |
+| [references/uskinned-fonts-reference.md](./references/uskinned-fonts-reference.md) | **Reference capture** — uSkinned Fonts tab (library + typography roles) |
+| [references/uskinned-design-reference.md](./references/uskinned-design-reference.md) | **Reference capture** — uSkinned Design tab (body/header/footer background media) |
+| [references/uskinned-spacing-reference.md](./references/uskinned-spacing-reference.md) | **Reference capture** — uSkinned Spacing tab (widths, padding, radii, shadows + debug JSON) |
+| [references/uskinned-remaining-reference.md](./references/uskinned-remaining-reference.md) | **Reference capture** — Content (logo/favicon) · JavaScript · Advanced (custom CSS); full tab set complete |
+| [THEME-DESIGNER-UX-PLAN.md](./THEME-DESIGNER-UX-PLAN.md) | **Product plan** — non-technical Theme Designer: modes, features P0–P3, phases A–E |
+| [references/uskinned-designs-list-reference.md](./references/uskinned-designs-list-reference.md) | **Reference capture** — Designs folder gallery (theme cards + colour strips) |
 
 Existing product docs remain under `docs/packages/StarterKit/` (`THEME-ENGINE.md`, `THEME-DESIGNER.md`, `CSS-ASSET-PIPELINE.md`, …).
