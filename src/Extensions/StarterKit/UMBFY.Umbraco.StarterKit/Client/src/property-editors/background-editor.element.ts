@@ -1,4 +1,4 @@
-import { html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { html, css, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import "@umbraco-cms/backoffice/media";
 import type { UmbInputMediaElement } from "@umbraco-cms/backoffice/media";
@@ -10,6 +10,7 @@ import { COLOR_TOKEN_CATALOG } from "../shared/tokens.js";
 import { consumeDesignPalette, contrastLabel } from "../shared/design-palette.js";
 import { contrastRatio, type DesignPalette, type DesignScheme } from "../api/design.api.js";
 import { backgroundSummary, previewBackground, schemeById } from "../shared/background.js";
+import { fitLabel, normalizePlacement, PLACEMENT_ANCHORS } from "../shared/background-placement.js";
 
 const DEFAULT: BackgroundStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "inherit", kind: "inherit" };
 
@@ -23,13 +24,6 @@ const KINDS: { id: BackgroundKind; label: string }[] = [
 ];
 
 const LEGACY_TOKENS = COLOR_TOKEN_CATALOG.filter((t) => t.category === "surface" || t.category === "brand");
-const POSITIONS = [
-  ["", "Centre (or focal point)"],
-  ["top", "Top"],
-  ["bottom", "Bottom"],
-  ["left", "Left"],
-  ["right", "Right"],
-] as const;
 
 /**
  * UMBFY Background Picker (SK-08.12): a colour scheme (background + matching text colours), a gradient between
@@ -213,22 +207,27 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
         ${kind === "media"
           ? html`${this.#media("Image", v.mediaKey, (key) => this.#commit({ ...v, mediaKey: key }), "Large landscape photos work best; text sits on top.")}
               ${this.#media("Phone image (optional)", v.mobileMediaKey, (key) => this.#commit({ ...v, mobileMediaKey: key }), "A portrait crop shown on phones instead.")}
-              <div class="sk-row">
-                <div class="sk-field">
-                  <label for="sk-bg-fit">Fit</label>
-                  <select id="sk-bg-fit" class="sk-select" ?disabled=${this.readonly} @change=${(e: Event) => this.#commit({ ...v, fit: (e.target as HTMLSelectElement).value })}>
-                    <option value="cover" ?selected=${v.fit !== "contain"}>Fill the area (crop)</option>
-                    <option value="contain" ?selected=${v.fit === "contain"}>Show the whole image</option>
-                  </select>
+              <div class="sk-field">
+                <span class="sk-label" id="sk-bg-fit">Fit</span>
+                <div class="sk-chips" role="group" aria-labelledby="sk-bg-fit">
+                  ${(["cover", "contain"] as const).map((fit) => html`<button type="button" class="sk-btn" ?disabled=${this.readonly}
+                    aria-pressed=${(v.fit ?? "cover") === fit ? "true" : "false"}
+                    @click=${() => this.#commit({ ...v, fit })}>${fitLabel(fit)}</button>`)}
                 </div>
-                <div class="sk-field">
-                  <label for="sk-bg-pos">Position</label>
-                  <select id="sk-bg-pos" class="sk-select" ?disabled=${this.readonly} @change=${(e: Event) => this.#commit({ ...v, position: (e.target as HTMLSelectElement).value || undefined })}>
-                    ${POSITIONS.map(([value, label]) => html`<option value=${value} ?selected=${(v.position ?? "") === value}>${label}</option>`)}
-                  </select>
-                </div>
-                ${this.#schemeSelect("sk-bg-overlay-scheme", "Overlay & text colours", v.schemeId, (id) => this.#commit({ ...v, schemeId: id || undefined }), "No overlay scheme")}
               </div>
+              <div class="sk-field">
+                <span class="sk-label" id="sk-bg-anchor">Image focus</span>
+                <div class="sk-pad" role="group" aria-labelledby="sk-bg-anchor">
+                  ${PLACEMENT_ANCHORS.map((cell) => {
+                    const active = normalizePlacement(v.position) === cell.id;
+                    return html`<button type="button" class="sk-pad-cell" ?disabled=${this.readonly}
+                      aria-pressed=${active ? "true" : "false"} title=${cell.label}
+                      @click=${() => this.#commit({ ...v, position: cell.id === "center" ? undefined : cell.id })}></button>`;
+                  })}
+                </div>
+                <span class="sk-help">Pick which part of the photo stays in view when it is cropped.</span>
+              </div>
+              ${this.#schemeSelect("sk-bg-overlay-scheme", "Overlay & text colours", v.schemeId, (id) => this.#commit({ ...v, schemeId: id || undefined }), "No overlay scheme")}
               ${this.#overlayFields(v, true)}`
           : nothing}
 
@@ -281,7 +280,34 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     </p>`;
   }
 
-  static override styles = [editorStyles];
+  static override styles = [
+    editorStyles,
+    css`
+      .sk-pad {
+        display: grid;
+        grid-template-columns: repeat(3, 1.75rem);
+        gap: 4px;
+        width: fit-content;
+        padding: 6px;
+        border: 1px solid var(--uui-color-border);
+        border-radius: 8px;
+        background: var(--uui-color-surface-alt);
+      }
+      .sk-pad-cell {
+        width: 1.75rem;
+        height: 1.75rem;
+        padding: 0;
+        border: 1px solid var(--uui-color-border);
+        border-radius: 4px;
+        background: var(--uui-color-surface);
+        cursor: pointer;
+      }
+      .sk-pad-cell[aria-pressed="true"] {
+        background: var(--uui-color-selected);
+        border-color: var(--uui-color-selected);
+      }
+    `,
+  ];
 }
 
 export default UmbfySkBackgroundEditorElement;
