@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.61.0
+
+**Theme Designer UX Phase A — trust & Essentials.** Schema unchanged (`starter-kit-component-schema-v17`).
+
+- **Live preview:** page URLs are same-origin (relative path + client host rewrite) so AbsoluteUrl foreign domains no longer blank the iframe.
+- **Essentials mode:** focused Start → Brand → Fonts → Size & space → Corners & buttons; style libraries and developer tools stay under All settings.
+- **First-run checklist** on Essentials until a starting look / brand colour / fonts are chosen.
+- **Font pairing cards** with heading/body specimens (not pill-only).
+- **Designs hub gallery:** Themes workspace view on `umbfyDesignsFolder` — colour strips, filter, Create Theme, Use as site theme, plain how-to.
+- Docs: `theme-engine/THEME-DESIGNER-UX-PLAN.md` (phased product plan).
+
 ## 0.60.0
 
 **Theme Engine (THEME-R02 … R09) on the 0.59.0 starter-kit line.** Schema remains `starter-kit-component-schema-v17`.

@@ -25,6 +25,7 @@ import {
   applyPreset,
   BREAKPOINT_PRESETS,
   CORNER_PREVIEW,
+  essentialsChecklist,
   extractPalette,
   FONT_PAIRINGS,
   hasOverrides,
@@ -78,20 +79,20 @@ const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobil
 /** Keep the stored preference compatible with earlier Theme Designer versions. */
 const ADVANCED_MODE_KEY = "umbfy.themeDesigner.advanced";
 const PANEL_TITLES: Record<Section, string> = {
-  start: "General",
-  colors: "Main colour palette",
+  start: "Starting look",
+  colors: "Brand colours",
   schemes: "Colour schemes",
-  backgrounds: "Page & surfaces",
+  backgrounds: "Page feel",
   buttons: "Button Styles",
   textStyles: "Content Styles",
   headerChrome: "Header Styles",
   footerChrome: "Footer Styles",
   sections: "Section Styles",
-  fonts: "Font families",
+  fonts: "Fonts",
   type: "Body & headings",
-  spacing: "Section spacing",
-  shape: "Borders & shadows",
-  layout: "Containers & widths",
+  spacing: "Space",
+  shape: "Corners & buttons",
+  layout: "Size & width",
   breakpoints: "Breakpoints",
   motion: "Motion & transitions",
   advanced: "CSS & developer",
@@ -110,25 +111,36 @@ const LOCK_TITLES: Record<Panel, string> = {
 };
 
 const HINTS: Record<Section, string> = {
-  start: "Theme identity, starting presets and logo colours",
-  colors: "Primary, secondary, accent, text and semantic colours",
+  start: "Pick a starting look, then make it yours",
+  colors: "Main brand colours — keep it simple",
   schemes: "Reusable backgrounds with matching text and links",
-  backgrounds: "Page background, dark sections and footer surfaces",
+  backgrounds: "Light, warm, cool or tinted page surfaces",
   buttons: "Default button look and reusable Button Styles",
   textStyles: "Reusable Content Styles (named text surfaces)",
   headerChrome: "Header bar colours, navigation and CTA button style",
   footerChrome: "Footer colours, links and newsletter button style",
   sections: "Reusable Section Styles (backgrounds, padding and shadows)",
-  fonts: "Body and heading font families",
-  type: "Global body metrics and H1–H6 scale",
-  spacing: "Whitespace around and inside sections",
-  shape: "Corners, borders and shadows for sections and cards",
-  layout: "Page width, logo size and heading alignment",
+  fonts: "Pairings that look good together — or pick each font",
+  type: "Body size and heading scale",
+  spacing: "How airy or compact the site feels",
+  shape: "Soft or sharp corners, button shape and capitals",
+  layout: "How wide the content sits and how large the logo is",
   breakpoints: "When layouts switch between phone, tablet and desktop",
   motion: "Transitions and hover effects for sections",
-  advanced: "CSS generation, tokens, import and export",
+  advanced: "Custom CSS, import and export",
   locks: "What editors may change",
 };
+
+/** Essentials-only nav: jobs first, registries behind All settings. */
+const ESSENTIALS_GROUPS: ReadonlyArray<{ title: string; sections: Section[] }> = [
+  { title: "Start here", sections: ["start"] },
+  { title: "Brand", sections: ["colors", "backgrounds"] },
+  { title: "Fonts", sections: ["fonts"] },
+  { title: "Size & space", sections: ["layout", "spacing"] },
+  { title: "Corners & buttons", sections: ["shape"] },
+];
+
+const CHECKLIST_DISMISS_KEY = "umbfy.themeDesigner.checklistDismissed";
 
 const RESETTABLE: Partial<Record<Section, ResettableSection>> = {
   type: "type",
@@ -225,6 +237,13 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   @state() private _logoColours: string[] = [];
   @state() private _importText = "";
   @state() private _scale = 1;
+  @state() private _checklistDismissed = (() => {
+    try {
+      return globalThis.localStorage?.getItem(CHECKLIST_DISMISS_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })();
 
   @query("iframe") private _frame?: HTMLIFrameElement;
   @query(".td-stage") private _stage?: HTMLElement;
@@ -400,12 +419,14 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         <nav class="td-nav" aria-label="Theme settings">
           <div class="td-head">
             <strong class="td-title">Theme Designer</strong>
-            <p class="td-help">Set your website's shared styles. Changes appear in the preview.</p>
-            <label class="td-search">
-              <span class="td-label">Find settings</span>
-              <input type="search" placeholder="Try colours, buttons or spacing"
-                .value=${this._search} @input=${(e: Event) => { this._search = (e.target as HTMLInputElement).value; }} />
-            </label>
+            <p class="td-help">Pick a look, tune brand colours and fonts — see it live on your pages.</p>
+            ${this._advanced
+              ? html`<label class="td-search">
+                  <span class="td-label">Find settings</span>
+                  <input type="search" placeholder="Try colours, buttons or spacing"
+                    .value=${this._search} @input=${(e: Event) => { this._search = (e.target as HTMLInputElement).value; }} />
+                </label>`
+              : nothing}
           </div>
           ${this.#navigation()}
         </nav>
@@ -415,7 +436,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
               <button type="button" aria-pressed=${!this._advanced} @click=${() => this.#setAdvanced(false)}>Essentials</button>
               <button type="button" aria-pressed=${this._advanced} @click=${() => this.#setAdvanced(true)}>All settings</button>
             </div>
-            <p class="td-help">${this._advanced ? "All controls, including developer settings." : "Everyday controls. Choose All settings for finer adjustments."}</p>
+            <p class="td-help">${this._advanced
+              ? "Style libraries, header/footer colours and developer tools."
+              : "Brand colours, fonts and spacing. Choose All settings for more control."}</p>
+            ${this.#checklist()}
             ${this.#contrastSummary()}
           </div>
           ${this._error ? html`<p class="td-error" role="alert">${this._error}</p>` : nothing}
@@ -433,11 +457,40 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
                 ></iframe>`
               : html`<p class="td-help td-empty">${this._options && this._options.sites.length === 0
                   ? "Create a website first: the preview shows your own pages."
-                  : "Loading preview…"}</p>`}
+                  : this._page
+                    ? "Loading preview…"
+                    : "No page available to preview yet."}</p>`}
           </div>
         </section>
       </div>
     `;
+  }
+
+  #checklist(): TemplateResult | typeof nothing {
+    if (this._advanced || this._checklistDismissed) return nothing;
+    const items = essentialsChecklist(this._recipe);
+    if (items.every((item) => item.done)) return nothing;
+    return html`<div class="td-checklist" role="status">
+      <div class="td-checklist-head">
+        <strong>Get started</strong>
+        <button type="button" class="td-link" @click=${() => this.#dismissChecklist()}>Hide</button>
+      </div>
+      <ol>
+        ${items.map((item) => html`<li class=${item.done ? "done" : ""}>
+          <span aria-hidden="true">${item.done ? "✓" : "○"}</span> ${item.label}
+        </li>`)}
+        <li><span aria-hidden="true">○</span> Save &amp; publish · set as site theme under Settings › Design</li>
+      </ol>
+    </div>`;
+  }
+
+  #dismissChecklist(): void {
+    this._checklistDismissed = true;
+    try {
+      globalThis.localStorage?.setItem(CHECKLIST_DISMISS_KEY, "1");
+    } catch {
+      /* private mode */
+    }
   }
 
   #summary(section: Section): string {
@@ -464,7 +517,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #navigation(): TemplateResult {
     const available = this.#sections();
     const query = this._search.trim().toLocaleLowerCase();
-    const groups = SECTION_GROUPS.map((group) => ({
+    const source = this._advanced ? SECTION_GROUPS : ESSENTIALS_GROUPS;
+    const groups = source.map((group) => ({
       ...group,
       sections: group.sections.filter((section) => available.includes(section)
         && (!query || `${PANEL_TITLES[section]} ${HINTS[section]} ${SEARCH_TERMS[section] ?? ""}`.toLocaleLowerCase().includes(query))),
@@ -512,16 +566,22 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     } catch {
       /* private mode / blocked storage */
     }
-    if (!on && this._section === "advanced") this._section = "colors";
+    if (!on) {
+      const essentials = new Set(ESSENTIALS_GROUPS.flatMap((g) => g.sections));
+      if (!essentials.has(this._section)) this._section = "start";
+      this._search = "";
+    }
   }
 
   #sections(): Section[] {
+    if (!this._advanced) {
+      return ESSENTIALS_GROUPS.flatMap((g) => g.sections);
+    }
     const sections: Section[] = [
       "start", "colors", "schemes", "fonts", "type", "textStyles",
       "layout", "spacing", "buttons", "headerChrome", "footerChrome", "sections",
-      "shape", "backgrounds", "breakpoints", "motion",
+      "shape", "backgrounds", "breakpoints", "motion", "advanced",
     ];
-    if (this._advanced) sections.push("advanced");
     if (this._options?.canManageLocks) sections.push("locks");
     return sections;
   }
@@ -1184,15 +1244,24 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #fontsSection(): TemplateResult {
     const f = this._recipe.fonts;
+    const stack = (id: string) => this._options?.fonts.find((x) => x.id === id)?.stack ?? "system-ui, sans-serif";
+    const name = (id: string) => this._options?.fonts.find((x) => x.id === id)?.name ?? id.replace(/^[a-z]+:/, "");
     return html`
       ${this.#group("Pairings", html`
-      <p class="td-help">Quick pairings that work well together:</p>
-      <div class="td-row">
-        ${FONT_PAIRINGS.map((p) => html`<button type="button" class="td-pill"
-          aria-pressed=${f.heading.id === p.heading && f.body.id === p.body}
-          @click=${() => this.#update((r) => ({ ...r, fonts: { ...r.fonts, heading: { id: p.heading }, body: { id: p.body } } }))}>${p.name}</button>`)}
+      <p class="td-help">One click sets headings and body text together.</p>
+      <div class="td-pairings" role="list">
+        ${FONT_PAIRINGS.map((p) => {
+          const selected = f.heading.id === p.heading && f.body.id === p.body;
+          return html`<button type="button" class="td-pairing" role="listitem" aria-pressed=${selected}
+            @click=${() => this.#update((r) => ({ ...r, fonts: { ...r.fonts, heading: { id: p.heading }, body: { id: p.body } } }))}>
+            <strong class="td-pairing-name">${p.name}</strong>
+            <span class="td-specimen-heading" style="font-family:${stack(p.heading)}">Heading looks like this</span>
+            <span class="td-specimen-body" style="font-family:${stack(p.body)}">Body text for paragraphs and UI.</span>
+            <span class="td-help">${name(p.heading)}${p.heading === p.body ? "" : ` + ${name(p.body)}`}</span>
+          </button>`;
+        })}
       </div>`)}
-      ${this.#group("Fonts", html`${this.#fontSelect("Headings", "heading")} ${this.#fontSelect("Body text", "body")}`)}
+      ${this.#group("Or choose each font", html`${this.#fontSelect("Headings", "heading")} ${this.#fontSelect("Body text", "body")}`)}
       ${this._advanced
         ? this.#group("Loading", html`
       <div class="td-field">
@@ -1385,6 +1454,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             ${this.#optional("Header shadow", "A shadow under the header separates it from the page.", s.headerShadow, "None",
               shadows(elementShadows), setShape("headerShadow"))}`)
         : nothing}
+      ${this.#buttonDefaults()}
     `;
   }
 
@@ -1775,6 +1845,21 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     iframe { border: 0; background: #fff; transform-origin: top center; box-shadow: 0 4px 24px rgba(0,0,0,.12); border-radius: 6px; flex: none; }
     .td-empty { align-self: center; }
     .td-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .td-checklist { border: 1px solid var(--uui-color-border); border-radius: 10px; padding: 10px 12px; background: var(--uui-color-surface-alt); }
+    .td-checklist-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .td-checklist ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 12.5px; }
+    .td-checklist li { display: flex; gap: 8px; align-items: flex-start; color: var(--uui-color-text-alt); }
+    .td-checklist li.done { color: var(--uui-color-positive); }
+    .td-pairings { display: grid; gap: 8px; }
+    .td-pairing {
+      display: grid; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--uui-color-border);
+      border-radius: 10px; background: var(--uui-color-surface); cursor: pointer; color: inherit;
+    }
+    .td-pairing:hover { border-color: var(--uui-color-border-emphasis); }
+    .td-pairing[aria-pressed="true"] { border-color: var(--uui-color-selected); box-shadow: inset 0 0 0 1px var(--uui-color-selected); }
+    .td-pairing-name { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--uui-color-text-alt); }
+    .td-specimen-heading { font-size: 22px; line-height: 1.2; font-weight: 700; }
+    .td-specimen-body { font-size: 14px; line-height: 1.45; color: var(--uui-color-text-alt); }
   `;
 }
 

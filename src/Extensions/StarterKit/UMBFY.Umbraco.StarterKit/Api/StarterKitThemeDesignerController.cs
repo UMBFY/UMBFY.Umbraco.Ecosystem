@@ -10,9 +10,11 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Themes;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Cms.Web.Common.Authorization;
 using Umbraco.Extensions;
@@ -32,6 +34,8 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
     private const int MaxPagesPerSite = 6;
 
     private readonly IPublishedContentCache _content;
+    private readonly IContentService _documents;
+    private readonly ContentVersions _versions;
     private readonly IDocumentNavigationQueryService _navigation;
     private readonly IPublishedUrlProvider _urls;
     private readonly IUmbfySiteSettingsService _settings;
@@ -42,6 +46,8 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
 
     public StarterKitThemeDesignerController(
         IPublishedContentCache content,
+        IContentService documents,
+        IIdKeyMap idKeys,
         IDocumentNavigationQueryService navigation,
         IPublishedUrlProvider urls,
         IUmbfySiteSettingsService settings,
@@ -51,6 +57,8 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         IThemeAuthorizationService authorization)
     {
         _content = content;
+        _documents = documents;
+        _versions = new ContentVersions(documents, idKeys);
         _navigation = navigation;
         _urls = urls;
         _settings = settings;
@@ -79,10 +87,10 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
 
                 UmbfySiteSettings settings = await _settings.ForHomeAsync(home).ConfigureAwait(false);
                 IPublishedContent? siteSettings = PublishedValues.Content(home, SiteBuilderAliases.SiteSettings);
-                List<ThemeDesignerPage> pages = [new(PublishedContentCompat.DisplayName(home), AbsoluteUrl(home))];
+                List<ThemeDesignerPage> pages = [new(PublishedContentCompat.DisplayName(home), PreviewPageUrl(home))];
                 foreach (IPublishedContent child in home.Children()?.Take(MaxPagesPerSite) ?? [])
                 {
-                    pages.Add(new ThemeDesignerPage(PublishedContentCompat.DisplayName(child), AbsoluteUrl(child)));
+                    pages.Add(new ThemeDesignerPage(PublishedContentCompat.DisplayName(child), PreviewPageUrl(child)));
                 }
 
                 sites.Add(new ThemeDesignerSite(
@@ -99,6 +107,104 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
             ThemeRecipe.LockablePanels.ToArray(),
             _authorization.CanPublish(_authorization.CurrentUser),
             sites.OrderByDescending(s => s.OwnsTheme).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToArray()));
+    }
+
+    /// <summary>Designs hub gallery: themes under a Designs folder with colour strips and site-theme status.</summary>
+    [HttpGet("gallery")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(ThemeDesignerGallery), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult Gallery([FromQuery] Guid folderKey)
+    {
+        IContent? folder = _versions.ById(folderKey);
+        if (folder is null || folder.ContentType.Alias != SiteBuilderAliases.DesignsFolderDocumentType)
+        {
+            return NotFound();
+        }
+
+        IContent? settings = _documents.GetParent(folder);
+        Guid? activeKey = ActiveThemeKey(settings);
+        List<ThemeDesignerGalleryTheme> themes = [];
+        foreach (IContent child in _documents.GetPagedChildren(folder.Id, 0, 200, out _).Where(c => !c.Trashed))
+        {
+            if (child.ContentType.Alias != SiteBuilderAliases.ThemeDocumentType)
+            {
+                continue;
+            }
+
+            ThemeRecipe recipe = ThemeRecipe.Parse(child.GetValue<string>(SiteBuilderAliases.ThemeDesign))?.Normalize() ?? new ThemeRecipe();
+            themes.Add(new ThemeDesignerGalleryTheme(
+                child.Key,
+                child.Name ?? "Theme",
+                PublishedContentCompat.IsPublished(child),
+                PublishedContentCompat.HasDraftChanges(child),
+                child.Key == activeKey,
+                ColourStrip(recipe),
+                recipe.BasedOn));
+        }
+
+        return Ok(new ThemeDesignerGallery(
+            folder.Key,
+            settings?.Key,
+            SiteBuilderAliases.ThemeDocumentTypeKey,
+            themes.OrderByDescending(t => t.IsSiteTheme).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToArray(),
+            _authorization.CanPublish(_authorization.CurrentUser)));
+    }
+
+    /// <summary>Assign a Theme as the site theme on the Designs folder's parent Site Settings.</summary>
+    [HttpPost("gallery/assign")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult Assign([FromBody] ThemeDesignerGalleryAssignRequest request)
+    {
+        if (request.FolderKey == Guid.Empty || request.ThemeKey == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        IContent? folder = _versions.ById(request.FolderKey);
+        IContent? theme = _versions.ById(request.ThemeKey);
+        if (folder is null || folder.ContentType.Alias != SiteBuilderAliases.DesignsFolderDocumentType
+            || theme is null || theme.ContentType.Alias != SiteBuilderAliases.ThemeDocumentType)
+        {
+            return NotFound();
+        }
+
+        IContent? settings = _documents.GetParent(folder);
+        if (settings is null || settings.ContentType.Alias != SiteBuilderAliases.SiteSettingsDocumentType)
+        {
+            return BadRequest("This Designs folder is not under Site Settings.");
+        }
+
+        if (_documents.GetParent(theme)?.Key != folder.Key)
+        {
+            return BadRequest("That theme is not in this Designs folder.");
+        }
+
+        int userId = _authorization.CurrentUser?.Id ?? -1;
+        _versions.Update(settings, userId, (content, _) =>
+            content.SetValue(SiteBuilderAliases.SiteTheme, WebsiteSettingsProvisioner.Udi(theme.Key)));
+        return NoContent();
+    }
+
+    private static Guid? ActiveThemeKey(IContent? settings)
+    {
+        if (settings is null || settings.GetValue<string>(SiteBuilderAliases.SiteTheme) is not { Length: > 0 } raw)
+        {
+            return null;
+        }
+
+        return WebsiteSettingsProvisioner.ParseKey(raw);
+    }
+
+    private static string[] ColourStrip(ThemeRecipe recipe)
+    {
+        string primary = recipe.Colors.Primary;
+        string second = recipe.Colors.Secondary ?? recipe.Colors.Accent ?? recipe.Colors.Dark ?? primary;
+        string third = recipe.Colors.Accent ?? recipe.Colors.Dark ?? second;
+        return [primary, second, third];
     }
 
     /// <summary>
@@ -153,11 +259,21 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
             DesignPalette.From(null, build, recipe).Schemes));
     }
 
-    private string AbsoluteUrl(IPublishedContent content)
+    /// <summary>
+    /// Path for the designer iframe. Prefer relative so AbsoluteUrl hosts that differ from the
+    /// backoffice never blank the preview; the client also rewrites to <c>window.location.origin</c>.
+    /// </summary>
+    private string PreviewPageUrl(IPublishedContent content)
     {
         try
         {
-            return _urls.GetUrl(content, UrlMode.Absolute);
+            string relative = _urls.GetUrl(content, UrlMode.Relative);
+            if (!string.IsNullOrWhiteSpace(relative) && relative != "#")
+            {
+                return ThemePreviewUrls.SameOriginPath(relative);
+            }
+
+            return ThemePreviewUrls.SameOriginPath(_urls.GetUrl(content, UrlMode.Absolute));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -209,3 +325,26 @@ public sealed record ThemeDesignerContrast(
     bool Blocking,
     string? Field,
     string? Suggestion);
+
+public sealed record ThemeDesignerGallery(
+    Guid FolderKey,
+    Guid? SettingsKey,
+    Guid ThemeDocumentTypeKey,
+    IReadOnlyList<ThemeDesignerGalleryTheme> Themes,
+    bool CanAssign);
+
+public sealed record ThemeDesignerGalleryTheme(
+    Guid Key,
+    string Name,
+    bool Published,
+    bool HasDraft,
+    bool IsSiteTheme,
+    IReadOnlyList<string> Colours,
+    string? BasedOn);
+
+public sealed class ThemeDesignerGalleryAssignRequest
+{
+    public Guid FolderKey { get; init; }
+
+    public Guid ThemeKey { get; init; }
+}

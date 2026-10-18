@@ -91,7 +91,16 @@ export async function starterKitFetch<T>(
     throw error;
   }
 
-  return (await response.json()) as T;
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  if (!text) {
+    return undefined as T;
+  }
+
+  return JSON.parse(text) as T;
 }
 
 /** The server's own error message from a failed request, if it sent one. */

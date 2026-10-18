@@ -30,8 +30,32 @@ async function open(label: string) {
   await editor.updateComplete;
 }
 
+async function allSettings() {
+  const modeButtons = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-mode button")];
+  modeButtons[1].click();
+  await editor.updateComplete;
+}
+
 describe("Theme Designer settings navigation", () => {
-  it("exposes style libraries in Essentials without changing the recipe", async () => {
+  it("keeps Essentials focused on brand, fonts and space", async () => {
+    const groups = [...editor.shadowRoot!.querySelectorAll(".td-nav-group h3")].map((h) => h.textContent?.trim());
+    expect(groups).toEqual([
+      "Start here",
+      "Brand",
+      "Fonts",
+      "Size & space",
+      "Corners & buttons",
+    ]);
+    expect(editor.shadowRoot!.querySelector(".td-checklist")).toBeTruthy();
+    await open("Fonts");
+    expect(editor.shadowRoot!.querySelectorAll(".td-pairing").length).toBeGreaterThan(3);
+    expect(editor.shadowRoot!.textContent).toContain("Heading looks like this");
+  });
+
+  it("exposes style libraries only in All settings", async () => {
+    expect([...editor.shadowRoot!.querySelectorAll(".td-nav-item")]
+      .some((item) => item.textContent?.includes("Colour schemes"))).toBe(false);
+    await allSettings();
     const recipe = structuredClone(editor.value);
     const changed = vi.fn();
     editor.addEventListener("change", changed);
@@ -43,23 +67,25 @@ describe("Theme Designer settings navigation", () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it("finds sections by familiar terms and explains empty results", async () => {
+  it("finds sections by familiar terms in All settings", async () => {
+    await allSettings();
     const search = editor.shadowRoot!.querySelector<HTMLInputElement>('input[type="search"]')!;
     search.value = "padding";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await editor.updateComplete;
     const paddingMatches = [...editor.shadowRoot!.querySelectorAll(".td-nav-item")];
     expect(paddingMatches.length).toBeGreaterThanOrEqual(1);
-    expect(paddingMatches.some((item) => item.textContent?.includes("Section spacing"))).toBe(true);
+    expect(paddingMatches.some((item) => item.textContent?.includes("Space"))).toBe(true);
     search.value = "zzzzzz";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await editor.updateComplete;
     expect(editor.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain("No matching sections");
   });
 
-  it("exposes Theme Engine R02 navigation groups", async () => {
-    const essentials = [...editor.shadowRoot!.querySelectorAll(".td-nav-group h3")].map((h) => h.textContent?.trim());
-    expect(essentials).toEqual([
+  it("exposes Theme Engine R02 navigation groups in All settings", async () => {
+    await allSettings();
+    const allSettingsGroups = [...editor.shadowRoot!.querySelectorAll(".td-nav-group h3")].map((h) => h.textContent?.trim());
+    expect(allSettingsGroups).toEqual([
       "01. General",
       "02. Colors",
       "03. Typography",
@@ -69,14 +95,10 @@ describe("Theme Designer settings navigation", () => {
       "07. Footer Styles",
       "08. Section Styles",
       "09. Layout & Responsive",
+      "10. Advanced",
     ]);
-    const modeButtons = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-mode button")];
-    modeButtons[1].click();
-    await editor.updateComplete;
-    const allSettings = [...editor.shadowRoot!.querySelectorAll(".td-nav-group h3")].map((h) => h.textContent?.trim());
-    expect(allSettings).toContain("10. Advanced");
-    await open("Page & surfaces");
-    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Page & surfaces");
+    await open("Page feel");
+    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Page feel");
     expect(editor.shadowRoot!.textContent).toContain("Page background");
     await open("Breakpoints");
     expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Breakpoints");
@@ -92,6 +114,7 @@ describe("Theme Designer settings navigation", () => {
 
   it("keeps button appearance locked independently from reusable styles", async () => {
     editor.value = { ...toRecipe(null), locks: ["shape"] };
+    await allSettings();
     await open("Button Styles");
     expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Default button appearance"]')?.disabled).toBe(true);
     expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Reusable button styles"]')?.disabled).toBe(false);
@@ -99,6 +122,7 @@ describe("Theme Designer settings navigation", () => {
 
   it("preserves the colour lock on moved libraries", async () => {
     editor.value = { ...toRecipe(null), locks: ["colors"] };
+    await allSettings();
     await open("Button Styles");
     expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Default button appearance"]')?.disabled).toBe(false);
     expect(editor.shadowRoot!.querySelector<HTMLFieldSetElement>('[aria-label="Reusable button styles"]')?.disabled).toBe(true);
@@ -109,6 +133,7 @@ describe("Theme Designer settings navigation", () => {
   });
 
   it("adds a reusable button style using the existing recipe format", async () => {
+    await allSettings();
     await open("Button Styles");
     const changed = vi.fn();
     editor.addEventListener("change", changed);
@@ -123,14 +148,13 @@ describe("Theme Designer settings navigation", () => {
   });
 
   it("shows developer settings in All settings and returns safely to Essentials", async () => {
-    const modeButtons = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-mode button")];
-    modeButtons[1].click();
-    await editor.updateComplete;
+    await allSettings();
     await open("CSS & developer");
     expect(editor.shadowRoot!.textContent).toContain("Individual design tokens");
+    const modeButtons = [...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>(".td-mode button")];
     modeButtons[0].click();
     await editor.updateComplete;
-    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Main colour palette");
+    expect(editor.shadowRoot!.querySelector("h2")?.textContent).toBe("Starting look");
     expect([...editor.shadowRoot!.querySelectorAll(".td-nav-item")].some((item) => item.textContent?.includes("CSS & developer"))).toBe(false);
   });
 });

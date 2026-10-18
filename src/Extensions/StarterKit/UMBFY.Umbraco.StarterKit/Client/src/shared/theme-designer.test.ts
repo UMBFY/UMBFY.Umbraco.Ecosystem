@@ -5,6 +5,7 @@ import {
   CORNER_PREVIEW,
   DEFAULT_RECIPE,
   extractPalette,
+  essentialsChecklist,
   FONT_PAIRINGS,
   hasOverrides,
   isLocked,
@@ -60,12 +61,16 @@ describe("theme designer helpers", () => {
     expect(normalizeHex("")).toBeNull();
   });
 
-  it("adds or replaces the preview token", () => {
+  it("adds or replaces the preview token on the backoffice origin", () => {
+    const origin = window.location.origin;
     expect(previewUrl("https://site.test/about/?a=1", "umbfyThemePreview", "abc")).toBe(
-      "https://site.test/about/?a=1&umbfyThemePreview=abc",
+      `${origin}/about/?a=1&umbfyThemePreview=abc`,
     );
-    expect(previewUrl("https://site.test/?umbfyThemePreview=old", "umbfyThemePreview", "new")).toBe(
-      "https://site.test/?umbfyThemePreview=new",
+    expect(previewUrl("https://foreign.test/?umbfyThemePreview=old", "umbfyThemePreview", "new")).toBe(
+      `${origin}/?umbfyThemePreview=new`,
+    );
+    expect(previewUrl("/home/", "umbfyThemePreview", "tok")).toBe(
+      `${origin}/home/?umbfyThemePreview=tok`,
     );
   });
 
@@ -84,6 +89,16 @@ describe("theme designer helpers", () => {
 
   it("ships unique font pairings", () => {
     expect(new Set(FONT_PAIRINGS.map((p) => p.name)).size).toBe(FONT_PAIRINGS.length);
+  });
+
+  it("tracks Essentials first-run checklist from the recipe", () => {
+    const empty = essentialsChecklist(toRecipe(null));
+    expect(empty.every((item) => !item.done)).toBe(true);
+    const started = essentialsChecklist(applyPreset(toRecipe(null), toRecipe({ colors: { primary: "#111111" } }), "umbfy.preset.bold"));
+    expect(started.every((item) => item.done)).toBe(true);
+    const colourOnly = essentialsChecklist(toRecipe({ colors: { primary: "#FF0000" } }));
+    expect(colourOnly.find((i) => i.id === "colour")?.done).toBe(true);
+    expect(colourOnly.find((i) => i.id === "preset")?.done).toBe(false);
   });
 });
 
