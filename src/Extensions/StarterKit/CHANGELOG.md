@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.65.0
+
+**Theme Designer UX Phase E — measure & harden.**
+
+- Telemetry: Theme Designer emits `umbfy:theme-designer` events (mode, section, checklist dismiss/complete, preview device) for host analytics — no phone-home.
+- Accessibility: `ThemeAccessibilityAuditTests` — every preset body/heading AA; Custom CSS sanitisation leaves contrast gate intact.
+- Docs: `theme-engine/THEME-DESIGNER-PHASE-E.md` — usability protocol (5 editors), CleanHost screenshot checklist, telemetry subscribe guide.
+- Human sessions + Editor Guide image attach remain operational follow-ups after CleanHost install.
+
 ## 0.64.0
 
 **Theme Designer UX Phase D (+ Phase E docs kickoff) — type library depth & developer escape hatch.**
