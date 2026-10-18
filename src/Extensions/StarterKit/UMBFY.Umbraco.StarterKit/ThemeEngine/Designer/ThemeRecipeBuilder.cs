@@ -609,6 +609,7 @@ public static class ThemeRecipeBuilder
         {
             Add(SemanticTokens.SectionHeaderAlign, headingAlign);
             Add(SemanticTokens.SectionHeaderMargin, headingAlign == "center" ? "auto" : "0");
+            // start / end keep margin 0; centre uses auto so the header block itself centres.
         }
 
         RecipeShape shape = r.Shape;

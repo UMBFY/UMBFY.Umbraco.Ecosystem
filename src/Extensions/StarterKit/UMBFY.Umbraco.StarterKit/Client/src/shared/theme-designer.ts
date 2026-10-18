@@ -254,7 +254,7 @@ export interface ThemeRecipe {
     density: "compact" | "balanced" | "airy";
     /** Schema 2 (SK-08.4.2): defaults for sections; null/undefined inherits. */
     sectionWidth?: "standard" | "wide" | "extra-wide" | "full" | null;
-    headingAlign?: "start" | "center" | null;
+    headingAlign?: "start" | "center" | "end" | null;
   };
   /** Logo size and whether the site name sits beside the image. */
   logo?: {
@@ -676,7 +676,11 @@ export function sectionSummary(
           : null;
       return [
         `${recipe.layout.width === "fluid" ? "Full" : cap(recipe.layout.width)} width`,
-        recipe.layout.headingAlign === "center" ? "centred headings" : null,
+        recipe.layout.headingAlign === "center"
+          ? "centred headings"
+          : recipe.layout.headingAlign === "end"
+            ? "right headings"
+            : null,
         logo,
         recipe.logo?.showName ? "name with logo" : null,
       ].filter(Boolean).join(" · ");

@@ -68,6 +68,11 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         "start", "center", "end",
     };
 
+    private static readonly HashSet<string> VerticalAlignments = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "start", "center", "end", "stretch",
+    };
+
     private static readonly string[] Breakpoints = ["mobile", "tablet", "desktop"];
 
     private readonly IUmbfyMediaResolver _media;
@@ -401,9 +406,11 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 classes.Add("umbfy-text-" + textAlign.ToLowerInvariant());
             }
 
-            if (layout.ContentAlignment is { } contentAlign && Alignments.Contains(contentAlign))
+            // contentAlignment = vertical alignment (Top / Centre / Bottom / Stretch).
+            // Emits umbfy-valign-* (same classes as column Vertical Alignment).
+            if (layout.ContentAlignment is { } contentAlign && VerticalAlignments.Contains(contentAlign))
             {
-                classes.Add("umbfy-justify-" + contentAlign.ToLowerInvariant());
+                classes.Add("umbfy-valign-" + contentAlign.ToLowerInvariant());
             }
 
             if (layout.MediaPosition is "start" or "end")

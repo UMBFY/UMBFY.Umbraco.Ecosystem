@@ -1585,6 +1585,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       ${this.#optional("Section headings", "Alignment of section titles and intros, unless a section sets its own.", l.headingAlign, "Left", [
         ["start", "Left", html`<span class="td-align" style="align-items:flex-start"><span></span><span></span></span>`],
         ["center", "Centred", html`<span class="td-align" style="align-items:center"><span></span><span></span></span>`],
+        ["end", "Right", html`<span class="td-align" style="align-items:flex-end"><span></span><span></span></span>`],
       ], (v) => this.#update((r) => setOptional(r, "layout", "headingAlign", v as ThemeRecipe["layout"]["headingAlign"])))}`)}
       <p class="td-help">Page gutters, grid gaps and section padding are under <button type="button" class="td-link" @click=${() => (this._section = "spacing")}>Spacing</button>.</p>
     `;

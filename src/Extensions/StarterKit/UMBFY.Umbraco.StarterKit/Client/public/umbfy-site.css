@@ -1475,6 +1475,35 @@ html.umbfy-nav-open { overflow: hidden; }
 @media (max-width: 63.99rem) {
   .umbfy-columns--reverse-mobile > .umbfy-columns__col:last-child { order: -1; }
 }
+/* Columns / grids: cross-axis (vertical when row). */
+.umbfy-columns.umbfy-valign-start,
+.umbfy-footer-row.umbfy-valign-start { align-items: start; }
+.umbfy-columns.umbfy-valign-center,
+.umbfy-footer-row.umbfy-valign-center { align-items: center; }
+.umbfy-columns.umbfy-valign-end,
+.umbfy-footer-row.umbfy-valign-end { align-items: end; }
+.umbfy-columns.umbfy-valign-stretch,
+.umbfy-footer-row.umbfy-valign-stretch { align-items: stretch; }
+
+/* Sections / blocks: main-axis (vertical when column flex) — “section centre”. */
+.umbfy-block.umbfy-valign-start,
+.umbfy-component.umbfy-valign-start:not(.umbfy-columns):not(.umbfy-footer-row) {
+  display: flex; flex-direction: column; justify-content: flex-start;
+}
+.umbfy-block.umbfy-valign-center,
+.umbfy-component.umbfy-valign-center:not(.umbfy-columns):not(.umbfy-footer-row) {
+  display: flex; flex-direction: column; justify-content: center;
+}
+.umbfy-block.umbfy-valign-end,
+.umbfy-component.umbfy-valign-end:not(.umbfy-columns):not(.umbfy-footer-row) {
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+.umbfy-block.umbfy-valign-stretch,
+.umbfy-component.umbfy-valign-stretch:not(.umbfy-columns):not(.umbfy-footer-row) {
+  display: flex; flex-direction: column; justify-content: stretch;
+}
+
+/* Legacy generic selectors (grids that already set display:flex/grid). */
 .umbfy-valign-start { align-items: start; }
 .umbfy-valign-center { align-items: center; }
 .umbfy-valign-end { align-items: end; }

@@ -186,6 +186,17 @@ public sealed class PropertyEditorValueValidator
             errors.Add($"Unsupported container width '{value.ContainerWidth}'.");
         }
 
+        if (value.TextAlignment is not null && !Alignments.Contains(value.TextAlignment))
+        {
+            errors.Add($"Unsupported text alignment '{value.TextAlignment}'.");
+        }
+
+        if (value.ContentAlignment is not null &&
+            value.ContentAlignment is not ("start" or "center" or "end" or "stretch"))
+        {
+            errors.Add($"Unsupported vertical alignment '{value.ContentAlignment}'.");
+        }
+
         if (value.GridColumns is < 1 or > 12)
         {
             errors.Add("Grid columns must be between 1 and 12.");
