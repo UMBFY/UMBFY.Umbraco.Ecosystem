@@ -94,7 +94,7 @@ public sealed class SearchAndCleanupTests
         Assert.Equal(expected, HeaderBuilderBlockMapper.LanguageLabel(culture, names));
 
     [Fact]
-    public void Cleanup_RetiresTheFourUnusedDataTypes()
+    public void Cleanup_RetiresTheUnusedDataTypes()
     {
         Assert.Equal(
             [
@@ -102,6 +102,7 @@ public sealed class SearchAndCleanupTests
                 StarterKitDataTypeCatalog.HeroVariantKey,
                 StarterKitDataTypeCatalog.AlignmentKey,
                 StarterKitDataTypeCatalog.SectionAppearanceKey,
+                StarterKitDataTypeCatalog.ColorTokenPickerKey,
             ],
             RetiredSchema.DataTypes);
         Assert.All(RetiredSchema.DataTypes, k => Assert.True(RetiredSchema.IsPackageDataType(k)));

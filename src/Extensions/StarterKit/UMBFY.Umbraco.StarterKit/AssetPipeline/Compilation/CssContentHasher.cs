@@ -30,6 +30,10 @@ public static class CssContentHasher
         return "umbfy-theme." + fullSha256Hex[..FileNameHashLength] + ".css";
     }
 
+    /// <summary>Content-addressed name for a theme's Custom JavaScript file.</summary>
+    public static string ToScriptFileName(string fullSha256Hex) =>
+        ToFileName(fullSha256Hex)[..^".css".Length] + ".js";
+
     public static string ToIntegrity(string fullSha256Hex) =>
         "sha256-" + Convert.ToBase64String(Convert.FromHexString(fullSha256Hex));
 }

@@ -76,7 +76,10 @@ public sealed class ThemeRecipe
     /// <summary>Phase D: optional author CSS appended after compiled theme ExtraCss (sanitised).</summary>
     public string? CustomCss { get; init; }
 
-    /// <summary>Phase D: optional theme-scoped JS source (stored; published when the site opts into theme scripts).</summary>
+    /// <summary>
+    /// Optional JavaScript published as a hashed file on pages using this theme, only when the server sets
+    /// <c>UMBFY:StarterKit:AllowThemeScripts</c> (see <see cref="Core.StarterKitOptions.AllowThemeScripts"/>).
+    /// </summary>
     public string? CustomJs { get; init; }
 
     /// <summary>
@@ -161,14 +164,8 @@ public sealed class ThemeRecipe
             js = js[..ThemeCustomCss.MaxLength];
         }
 
-        // Block obvious HTML / remote script injection; full CSP enforcement is site-level.
-        if (js.Contains('<', StringComparison.Ordinal) || js.Contains('>', StringComparison.Ordinal)
-            || js.Contains("</script", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        return js;
+        // Published as its own .js file (never inlined in HTML), so "<" and ">" are ordinary operators here.
+        return js.Length == 0 ? null : js;
     }
 
     internal static string OneOf(string? value, string fallback, params string[] allowed) =>

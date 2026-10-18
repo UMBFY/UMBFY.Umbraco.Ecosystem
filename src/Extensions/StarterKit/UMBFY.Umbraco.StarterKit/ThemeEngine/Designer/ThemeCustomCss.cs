@@ -27,11 +27,17 @@ public static partial class ThemeCustomCss
             return null;
         }
 
+        // "<" never appears in valid CSS outside strings; dropping it keeps the inline-<style> fallback safe.
+        // ">" is the child combinator and must survive.
         css = Htmlish().Replace(css, string.Empty);
         return string.IsNullOrWhiteSpace(css) ? null : css;
     }
 
-    /// <summary>Appends custom CSS for a theme. Declaration-only snippets are scoped to the theme attribute.</summary>
+    /// <summary>
+    /// Appends custom CSS for a theme. Declaration-only snippets are scoped to the theme attribute; full rules are
+    /// kept as written, which is safe because the theme file only loads on pages that use this theme. Remote and
+    /// scheme URLs (<c>url(https://…)</c>, <c>url(//…)</c>) are rejected: they could leak page data to a third party.
+    /// </summary>
     public static void Append(StringBuilder css, string themeId, string? customCss)
     {
         string? safe = Sanitize(customCss);
@@ -62,10 +68,10 @@ public static partial class ThemeCustomCss
     }
 
     [GeneratedRegex(
-        @"</?\s*script|</?\s*style|@import\b|javascript:|expression\s*\(|behavior\s*:|url\s*\(\s*['""]?\s*data:",
+        @"</?\s*script|</?\s*style|@import\b|javascript:|expression\s*\(|behavior\s*:|url\s*\(\s*['""]?\s*(data:|[a-z][a-z0-9+.\-]*:|//)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Dangerous();
 
-    [GeneratedRegex(@"[<>]", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"<", RegexOptions.CultureInvariant)]
     private static partial Regex Htmlish();
 }

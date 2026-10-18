@@ -14,8 +14,8 @@ namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 /// </summary>
 public sealed partial class StarterKitComponentSchemaInstaller
 {
-    public const string VariantPickerUiAlias = "Umbfy.StarterKit.PropertyEditorUi.VariantPicker";
-    public const string IconPickerUiAlias = "Umbfy.StarterKit.PropertyEditorUi.IconPicker";
+    public const string VariantPickerUiAlias = PropertyEditorCatalog.VariantPicker;
+    public const string IconPickerUiAlias = PropertyEditorCatalog.IconPicker;
 
     /// <summary>Component id → settings element key, for variant pickers and universal settings.</summary>
     internal static readonly IReadOnlyList<(string ComponentId, Guid SettingsKey)> ComponentSettings =

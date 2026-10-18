@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.68.0
+
+**Clean-up and theme-engine fixes.** No schema stamp change; upgrades are additive (one retired data type, deleted only when unused).
+
+Fixes:
+
+- **Per-site themes.** A website now uses the theme activated for its own scope (`site:root:{key}`), falling back to the default site's activation. Before, every website rendered the Default scope's theme and stylesheet.
+- **Custom JavaScript** (Theme Designer → Advanced) is published as a hashed file (`/assets/umbfy/themes/umbfy-theme.{hash}.js`, `defer`, with SRI) when the server sets `UMBFY:StarterKit:AllowThemeScripts: true`. Off by default. The sanitiser no longer drops scripts that contain `<` or `>` (e.g. `=>`).
+- **Custom CSS**: the child combinator `>` is kept (it was silently stripped, so `.nav > a` became `.nav  a`); `url()` to another website or with a scheme (`https:`, `//`, `data:`) rejects the block.
+- **Subresource Integrity** on theme stylesheets (`integrity` + `crossorigin="anonymous"`); the theme asset endpoint sends `Access-Control-Allow-Origin: *` so a CDN on another origin keeps working.
+- **Legacy Text Colour** (retired in 0.67) no longer overrides automatic contrast on dark, brand or image backgrounds; on light backgrounds it still applies, so those pages look the same.
+- **Responsive images** use Umbraco's `IImageUrlGenerator`, so `srcset` URLs are HMAC-signed when `Umbraco:CMS:Imaging:HMACSecretKey` is set (they returned 400 before).
+- **Block Grid fallback views** for `GetBlockGridHtmlAsync()` now exist for every page block (8 were missing: Case Study, Contact Form, Countdown, Newsletter, Process, Schedule, Search Results, Team).
+- **Property editor catalogue** (`/property-editors/catalog`) lists all 29 editors the backoffice registers (was 14).
+
+Removed (no stored content; nothing in the package called them):
+
+- `IComponentRenderer` / `ComponentRenderer`, `IBlockGridIntegrationBoundary` / `BlockGridComponentMapper`, `IPageComposition`, `IPageTemplate`, `ICorporateStarterKitContract`, `StarterKitPackageIds`, `ComponentDescriptor`, `HeadingRenderModel`, `SectionContainerRenderModel` / `ColumnsRenderModel` / `SectionContainerSettings` / `ColumnsSettings` / `ColumnLayoutPreset`, `IFoundationMarkupRenderer.RenderSectionContainer` / `RenderColumns`, `IFoundationComponentRenderer.BuildHeaderAsync` / `BuildFooterAsync` / `ColumnsGridTemplate`, `StyleRegistry.EnsureSequential`, `ComponentSchemaAliases.SectionSettings` / `NavigationSettings`, client `MAX_BUTTON_STYLES` / `MAX_TEXT_STYLES`.
+- Views `Partials/Umbfy/Components/Header/*`, `Footer/*` and `Partials/Umbfy/Shared/_Heading`, `_Buttons`: never looked up (`UmbfyHeaderAsync` / `UmbfyFooterAsync` render in code). **If your site overrode one of these paths, the override was already ignored**; customise the header and footer with the Header / Footer Builder or the theme instead.
+- The hard-coded block list of the page Block Grid installer (the grid is reconciled from `BlockGridLayout` on every install).
+
+Retired: the **Color Token Picker** data type (its only field, `umbfyButton.colorToken`, was retired earlier). Deleted on upgrade only when no property uses it; its backoffice editor stays registered for one release for sites that keep it.
+
+Known, not changed here: Outline buttons still show no border (the 0.33 cascade is kept on purpose; showing it changes every kit and belongs in the front-end redesign).
+
 ## 0.67.1
 
 **Transparent header without floating + hero lead contrast.**

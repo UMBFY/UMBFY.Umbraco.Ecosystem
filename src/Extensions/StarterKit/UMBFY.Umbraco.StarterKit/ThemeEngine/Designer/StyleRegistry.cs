@@ -65,29 +65,6 @@ public static partial class StyleRegistry
         return (prefix + floor.ToString(CultureInfo.InvariantCulture), floor + 1);
     }
 
-    /// <summary>
-    /// Migrates a legacy slug custom id to a sequential id when it is not already registry-shaped.
-    /// Returns the original id when it already matches the prefix or is the default.
-    /// </summary>
-    public static (string Id, int NextId) EnsureSequential(
-        string? id,
-        string prefix,
-        string defaultId,
-        int nextId,
-        HashSet<string> taken)
-    {
-        string raw = (id ?? string.Empty).Trim().ToLowerInvariant();
-        if (raw == defaultId || ParseSequentialNumber(raw, prefix) is not null)
-        {
-            taken.Add(raw);
-            return (raw, nextId);
-        }
-
-        (string allocated, int bumped) = Allocate(prefix, nextId, taken);
-        taken.Add(allocated);
-        return (allocated, bumped);
-    }
-
     [GeneratedRegex(@"^umbfy-c([1-9][0-9]{0,5})$", RegexOptions.CultureInvariant)]
     private static partial Regex ContentIdPattern();
 

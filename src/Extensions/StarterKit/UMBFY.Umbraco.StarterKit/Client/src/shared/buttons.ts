@@ -47,7 +47,7 @@ export function buttonLookStyle(
   const scheme = schemes.find((s) => s.id === (style?.scheme ?? "brand"));
   const link = schemes.find((s) => s.id === "page")?.link ?? "#2563eb";
   let bg = scheme?.background ?? "#2563eb";
-  let fg = scheme?.foreground ?? "#ffffff";
+  const fg = scheme?.foreground ?? "#ffffff";
   if (state === "hover" && style?.base !== "link" && style?.base !== "ghost") {
     bg = shade(bg, -28);
   }

@@ -85,7 +85,13 @@ public sealed class ThemeManagementService : IThemeManagementService
         ThemeSiteScope scope,
         CancellationToken cancellationToken = default)
     {
+        // A site without its own activation uses the default site's theme (same fallback as ThemeAssetResolver).
         ThemeActivation? activation = await _store.GetActivationAsync(scope, cancellationToken).ConfigureAwait(false);
+        if (activation is null && scope != ThemeSiteScope.Default)
+        {
+            activation = await _store.GetActivationAsync(ThemeSiteScope.Default, cancellationToken).ConfigureAwait(false);
+        }
+
         string themeId = activation?.ActiveThemeId ?? StarterKitConstants.DefaultThemeId;
         Guid revisionId = activation?.PublishedRevisionId ?? Guid.Empty;
 

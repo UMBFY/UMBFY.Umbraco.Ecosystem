@@ -106,10 +106,6 @@ export interface RecipeFooterAppearance {
 export const MAX_CUSTOM_SCHEMES = 8;
 /** Practical soft limit per style registry (mirrors server StyleRegistry.SoftMaxStyles). */
 export const SOFT_STYLE_LIMIT = 48;
-/** @deprecated Use SOFT_STYLE_LIMIT — kept for existing imports. */
-export const MAX_BUTTON_STYLES = SOFT_STYLE_LIMIT;
-/** @deprecated Use SOFT_STYLE_LIMIT — kept for existing imports. */
-export const MAX_TEXT_STYLES = SOFT_STYLE_LIMIT;
 
 export const CONTENT_DEFAULT_ID = "umbfy-content-default";
 export const BUTTON_DEFAULT_ID = "umbfy-button-default";

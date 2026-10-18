@@ -31,7 +31,6 @@ public interface IStarterKitDataTypeInstaller
         int maxBlocks = 50);
 
     Task<IDataType> EnsureBlockGridAsync(
-        IReadOnlyList<(Guid ContentKey, Guid? SettingsKey)> blocks,
         Guid folderKey,
         List<string> created,
         List<string> skipped,
@@ -63,7 +62,6 @@ public sealed class StarterKitDataTypeSet
     public required IDataType Integer { get; init; }
     public required IDataType Decimal { get; init; }
     public required IDataType RelatedContent { get; init; }
-    public required IDataType ColorToken { get; init; }
     public required IDataType Typography { get; init; }
     public required IDataType Background { get; init; }
     public required IDataType ButtonStyle { get; init; }
@@ -330,15 +328,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
-        IDataType colorToken = await EnsureUmbFyJsonAsync(
-                StarterKitDataTypeCatalog.ColorTokenPickerKey,
-                StarterKitDataTypeCatalog.ColorTokenPickerName,
-                SchemaFolderCatalog.DtThemeAppearanceKey,
-                created,
-                skipped,
-                cancellationToken)
-            .ConfigureAwait(false);
-
         IDataType typography = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.TypographyPickerKey,
                 StarterKitDataTypeCatalog.TypographyPickerName,
@@ -483,7 +472,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             Integer = integer,
             Decimal = decimalDt,
             RelatedContent = relatedContent,
-            ColorToken = colorToken,
             Typography = typography,
             Background = background,
             ButtonStyle = buttonStyle,
@@ -583,7 +571,6 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
     }
 
     public async Task<IDataType> EnsureBlockGridAsync(
-        IReadOnlyList<(Guid ContentKey, Guid? SettingsKey)> blocks,
         Guid folderKey,
         List<string> created,
         List<string> skipped,
@@ -615,14 +602,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         var configuration = new BlockGridConfiguration
         {
             GridColumns = 12,
-            Blocks = blocks.Select(b => new BlockGridConfiguration.BlockGridBlockConfiguration
-            {
-                ContentElementTypeKey = b.ContentKey,
-                SettingsElementTypeKey = b.SettingsKey,
-                AllowAtRoot = true,
-                AllowInAreas = false,
-                Areas = Array.Empty<BlockGridConfiguration.BlockGridAreaConfiguration>(),
-            }).ToArray(),
+            Blocks = Array.Empty<BlockGridConfiguration.BlockGridBlockConfiguration>(),
         };
 
         return await CreateDataTypeAsync(

@@ -287,6 +287,12 @@ to design while you see your own pages change next to it.
 **All settings** adds colour packs, Content / Button / Section **looks** (with live samples), header and
 footer colours, motion, breakpoints, and developer **Custom CSS** / **Custom JS**.
 
+- **Custom CSS** loads only on pages that use the theme. `url()` must point at this website (e.g. `/media/…`);
+  a link to another website rejects the whole block.
+- **Custom JS** is saved with the theme but only runs on the website when the server setting
+  `UMBFY:StarterKit:AllowThemeScripts` is `true` (off by default, because anyone who can edit a Theme could
+  otherwise run script on every page). It is served as its own file, so a `script-src 'self'` CSP keeps working.
+
 **"Some text is hard to read"** means visitors may struggle with these colours. Click **Fix**. You can't
 publish a theme where body text or dark-section text fails contrast checks.
 

@@ -1,8 +1,6 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Assets;
-using UMBFY.Umbraco.StarterKit.Components.BlockGrid;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Models;
@@ -11,7 +9,6 @@ using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Components.Tracking;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
-using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Xunit;
@@ -34,24 +31,6 @@ public sealed class ComponentFrameworkTests
     {
         (_, ThemeInheritanceResolver inheritance) = CreateThemeStack();
         return inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
-    }
-
-    private static IComponentRenderer CreateRenderer(EffectiveTheme? theme = null)
-    {
-        EffectiveTheme effective = theme ?? NeutralEffective();
-        ComponentRegistry registry = new();
-        registry.Register(TextSectionComponent.Instance);
-        StubThemeManagement themes = new(effective);
-        StubThemeAssets assets = new();
-        return new ComponentRenderer(
-            registry,
-            new ComponentVariantResolver(),
-            new TextSectionContentMapper(new ButtonGroupResolver(new UmbfyLinkResolver(), new PropertyEditorValueValidator())),
-            themes,
-            new AppearanceResolver(new DesignTokenValidator()),
-            new ComponentAssetDependencyResolver(assets),
-            NullLogger<ComponentRenderer>.Instance,
-            new ComponentRenderingDiagnostics());
     }
 
     [Fact]
@@ -220,31 +199,35 @@ public sealed class ComponentFrameworkTests
     }
 
     [Fact]
-    public async Task Renderer_BuildsTypedContext_WithThemeAndMarkup()
+    public void TextSectionMarkup_RendersVariantHeadingAndSafeButtons()
     {
-        IComponentRenderer renderer = CreateRenderer();
-        ComponentRenderContext context = await renderer.BuildTextSectionAsync(new TextSectionRenderRequest(
-            SiteScopeId: "site-default",
-            Heading: "Welcome",
-            Body: "Body copy",
-            Introduction: "Intro",
-            Buttons:
+        EffectiveTheme theme = NeutralEffective();
+        ComponentVariant variant = new ComponentVariantResolver().Resolve(TextSectionComponent.Instance, "centered");
+        TextSectionContentMapper mapper = new(new ButtonGroupResolver(new UmbfyLinkResolver(), new PropertyEditorValueValidator()));
+        TextSectionContent content = mapper.MapContent(
+            "Welcome",
+            "Body copy",
+            "Intro",
             [
                 new UmbfyButtonInput(
                     new UmbfyLinkInput("Go", Url: "https://example.com", Target: "_blank"),
                     ButtonStyleValue.Primary()),
-            ],
-            VariantId: "centered",
-            SectionAppearance: null));
+            ]);
+        TextSectionSettings settings = mapper.MapSettings(variant.Id, null);
+        ResolvedAppearance appearance = new AppearanceResolver(new DesignTokenValidator()).Resolve(
+            theme.Tokens,
+            component: TextSectionComponent.Instance.DefaultAppearance with { Alignment = "center" },
+            section: settings.Appearance);
+        TextSectionRenderModel model = new(
+            Content: content,
+            Settings: settings,
+            Variant: variant,
+            Theme: theme,
+            Appearance: appearance,
+            Stylesheet: null,
+            ThemeScopeAttribute: theme.ThemeId,
+            CssClasses: "umbfy-component umbfy-component--text-section umbfy-component--variant-centered");
 
-        Assert.True(context.IsSuccess);
-        Assert.Equal("centered", context.Variant.Id);
-        Assert.Contains("Centered.cshtml", context.ViewPath, StringComparison.Ordinal);
-        Assert.Contains("theme-css", context.AssetDependencies);
-        Assert.NotNull(context.Stylesheet);
-        Assert.NotNull(context.Appearance);
-
-        TextSectionRenderModel model = Assert.IsType<TextSectionRenderModel>(context.Content);
         string html = new TextSectionMarkupRenderer().Render(model);
         Assert.Contains("umbfy-component--text-section", html, StringComparison.Ordinal);
         Assert.Contains("data-umbfy-variant=\"centered\"", html, StringComparison.Ordinal);
@@ -252,49 +235,6 @@ public sealed class ComponentFrameworkTests
         Assert.Contains("umbfy-btn--primary", html, StringComparison.Ordinal);
         Assert.Contains("rel=\"noopener noreferrer\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>", html, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task Renderer_FailsSafely_ForUnknownComponent()
-    {
-        EffectiveTheme effective = NeutralEffective();
-        ComponentRegistry empty = new();
-        ComponentRenderer renderer = new(
-            empty,
-            new ComponentVariantResolver(),
-            new TextSectionContentMapper(new ButtonGroupResolver(new UmbfyLinkResolver(), new PropertyEditorValueValidator())),
-            new StubThemeManagement(effective),
-            new AppearanceResolver(new DesignTokenValidator()),
-            new ComponentAssetDependencyResolver(new StubThemeAssets()),
-            NullLogger<ComponentRenderer>.Instance,
-            new ComponentRenderingDiagnostics());
-
-        ComponentRenderContext failed = await renderer.BuildTextSectionAsync(new TextSectionRenderRequest(
-            "site-default",
-            "H",
-            "B",
-            null,
-            null,
-            null,
-            null));
-
-        Assert.False(failed.IsSuccess);
-        Assert.Equal("component-not-found", failed.ErrorCode);
-        Assert.DoesNotContain("stack", failed.ErrorMessage ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void BlockGridMapper_MapsComponentIdsToElementAliases()
-    {
-        ComponentRegistry registry = new();
-        registry.Register(TextSectionComponent.Instance);
-        BlockGridComponentMapper mapper = new(registry);
-        IBlockGridIntegrationBoundary boundary = mapper;
-
-        Assert.Equal(ComponentSchemaAliases.TextSectionContent, boundary.TryMapComponentToElementAlias(StarterKitConstants.TextSectionComponentId));
-        Assert.Equal(ComponentSchemaAliases.TextSectionSettings, boundary.TryMapComponentToSettingsAlias(StarterKitConstants.TextSectionComponentId));
-        Assert.Equal(StarterKitConstants.TextSectionComponentId, boundary.TryMapElementAliasToComponentId("umbfyTextSection"));
-        Assert.Null(boundary.TryMapComponentToElementAlias("umbfy.component.missing"));
     }
 
     [Fact]
@@ -341,58 +281,6 @@ public sealed class ComponentFrameworkTests
         Assert.Equal(0, snap.Failures);
         Assert.Equal(12, snap.LastRenderMilliseconds);
         Assert.Equal(512, snap.LastHtmlHintBytes);
-    }
-
-    private sealed class StubThemeManagement : IThemeManagementService
-    {
-        private readonly EffectiveTheme _effective;
-
-        public StubThemeManagement(EffectiveTheme effective) => _effective = effective;
-
-        public Task<IReadOnlyList<ThemeDefinition>> ListAvailableThemesAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ThemeDefinition>>([_effective.Leaf]);
-
-        public Task<EffectiveTheme> GetEffectivePublishedAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_effective);
-
-        public Task<EffectiveTheme> GetEffectiveForSiteAsync(ThemeSiteScope scope, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_effective);
-
-        public Task<ThemeRevision?> GetDraftAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ThemeRevision?>(null);
-
-        public Task<ThemeRevision?> GetPublishedRevisionAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ThemeRevision?>(null);
-
-        public Task<ThemeRecord> UpsertThemeAsync(ThemeMetadata metadata, long? expectedRowVersion, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<ThemeRevision> SaveDraftAsync(string themeId, ThemeConfiguration configuration, string? changeDescription, string? createdBy, long expectedThemeRowVersion, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<ThemeConfigurationValidationResult> ValidateAsync(ThemeConfiguration configuration, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<EffectiveTheme> PreviewDraftAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_effective);
-
-        public Task<ThemeRevision> PublishAsync(string themeId, Guid draftRevisionId, long expectedThemeRowVersion, string? publishedBy, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<ThemeActivation> ActivateAsync(ThemeSiteScope scope, string themeId, long? expectedActivationRowVersion, string? updatedBy, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<IReadOnlyList<ThemeRevision>> GetRevisionHistoryAsync(string themeId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ThemeRevision>>([]);
-
-        public Task<ThemeRevision> RollbackAsync(string themeId, Guid targetRevisionId, long expectedThemeRowVersion, string? rolledBackBy, string? changeDescription, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<string> ExportAsync(string themeId, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<ThemeImportResult> ImportAsync(string json, bool dryRun, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
     }
 
     private sealed class StubThemeAssets : IThemeAssetResolver

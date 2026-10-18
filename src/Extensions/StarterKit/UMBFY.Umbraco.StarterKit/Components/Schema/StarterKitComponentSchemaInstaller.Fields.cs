@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using Umbraco.Cms.Core;
@@ -13,7 +14,7 @@ namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 /// </summary>
 public sealed partial class StarterKitComponentSchemaInstaller
 {
-    public const string ChoiceUiAlias = "Umbfy.StarterKit.PropertyEditorUi.Choice";
+    public const string ChoiceUiAlias = PropertyEditorCatalog.Choice;
 
     /// <summary>Video shapes the renderer accepts ("w:h"); "Other…" keeps any w:h an editor typed before.</summary>
     internal const string VideoRatioItems = "16:9|Widescreen (16:9),4:3|Classic (4:3),1:1|Square (1:1),21:9|Cinema (21:9),9:16|Vertical (9:16)";
