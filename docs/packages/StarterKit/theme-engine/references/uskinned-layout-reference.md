@@ -17,7 +17,7 @@ uSkinned uses a **horizontal tab strip** on the Design document (not a left-nav 
 | --- | --- |
 | **Layout** | Structure / chrome / global interaction patterns (this capture) |
 | Content | (pending screenshots) |
-| Colors | (pending) |
+| **Colors** | Palette + baseline chrome + content/button/label combinations — [uskinned-colors-reference.md](./uskinned-colors-reference.md) |
 | Spacing | (pending) |
 | Fonts | (pending) |
 | Design | (pending) |
@@ -224,8 +224,8 @@ Notes:
 | Date | Tab | Status |
 | --- | --- | --- |
 | 2026-10-18 | **Layout** (full accordion + debug JSON) | **Recorded** |
+| 2026-10-18 | **Colors** | **Recorded** — [uskinned-colors-reference.md](./uskinned-colors-reference.md) |
 | — | Content | Waiting |
-| — | Colors | Waiting |
 | — | Spacing | Waiting |
 | — | Fonts | Waiting |
 | — | Design | Waiting |
