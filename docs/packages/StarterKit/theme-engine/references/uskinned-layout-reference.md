@@ -5,7 +5,7 @@
 **Source:** Screenshots from a live uSkinned Design node (`Content › Design › UMBFY`), Layout tab.  
 **Assets:** [`references/uskinned-layout/`](./uskinned-layout/)
 
-More tabs (Content, JavaScript, Advanced) will be appended as screenshots arrive. **Colors:** [uskinned-colors-reference.md](./uskinned-colors-reference.md). **Fonts:** [uskinned-fonts-reference.md](./uskinned-fonts-reference.md). **Design:** [uskinned-design-reference.md](./uskinned-design-reference.md). **Spacing:** [uskinned-spacing-reference.md](./uskinned-spacing-reference.md).
+**Full tab set captured.** Colors · Fonts · Design · Spacing · [Content / JavaScript / Advanced](./uskinned-remaining-reference.md).
 
 ---
 
@@ -18,7 +18,7 @@ uSkinned uses a **horizontal tab strip** on the Design document (not a left-nav 
 | **Layout** | Structure / chrome / global interaction patterns (this capture) |
 | Content | (pending screenshots) |
 | **Colors** | Palette + baseline chrome + content/button/label combinations — [uskinned-colors-reference.md](./uskinned-colors-reference.md) |
-| Spacing | (pending) |
+| **Spacing** | Widths, padding, radii, shadows — [uskinned-spacing-reference.md](./uskinned-spacing-reference.md) |
 | **Fonts** | Font library + typography roles — [uskinned-fonts-reference.md](./uskinned-fonts-reference.md) |
 | **Design** | Body / Header / Footer background media — [uskinned-design-reference.md](./uskinned-design-reference.md) |
 | JavaScript | (pending) |
@@ -227,8 +227,8 @@ Notes:
 | 2026-10-18 | **Colors** | **Recorded** — [uskinned-colors-reference.md](./uskinned-colors-reference.md) |
 | 2026-10-18 | **Fonts** | **Recorded** — [uskinned-fonts-reference.md](./uskinned-fonts-reference.md) |
 | 2026-10-18 | **Design** | **Recorded** — [uskinned-design-reference.md](./uskinned-design-reference.md) |
+| 2026-10-18 | **Spacing** | **Recorded** — [uskinned-spacing-reference.md](./uskinned-spacing-reference.md) |
 | — | Content | Waiting |
-| — | Spacing | Waiting |
 | — | JavaScript | Waiting |
 | — | Advanced | Waiting |
 
