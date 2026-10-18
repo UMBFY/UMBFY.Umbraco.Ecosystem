@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.62.0
+
+**Theme Designer UX Phase B — styles you can see.**
+
+- Button / Content / Section libraries use **look cards** with live specimens; button looks show **Normal + Hover** twins.
+- Button Style Picker: Theme Default card grid + Normal/Hover preview (names first; ids secondary).
+- Soften registry copy (“looks” / “colour packs”); technical ids stay as badges only.
+
 ## 0.61.0
 
 **Theme Designer UX Phase A — trust & Essentials.** Schema unchanged (`starter-kit-component-schema-v17`).

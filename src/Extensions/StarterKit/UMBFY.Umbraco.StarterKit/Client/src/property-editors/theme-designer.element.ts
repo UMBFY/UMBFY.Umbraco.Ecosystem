@@ -816,9 +816,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       this.#update((r) => ({ ...r, palette: schemes.length ? { schemes } : null }));
     const patch = (index: number, change: Partial<RecipeScheme>) =>
       setSchemes(custom.map((s, i) => (i === index ? { ...s, ...change } : s)));
-    return this.#group("Colour schemes", html`
-      <p class="td-help">Blocks and cards pick a scheme instead of a colour: its text, link and border colours come with it,
-        always readable. Built-in schemes follow your brand colours; add your own below.</p>
+    return this.#group("Colour packs", html`
+      <p class="td-help">Named backgrounds with matching text and links — always readable. Built-in packs follow your brand;
+        add your own below. Editors pick a pack on blocks instead of raw colours.</p>
       <div class="td-schemes" role="list">
         ${resolved.map((scheme) => {
           const failing = scheme.checks.filter((c) => !c.passes && c.pair !== "border");
@@ -885,21 +885,35 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         <select @change=${(e: Event) => set(((e.target as HTMLSelectElement).value || null) as T | null)}>
           ${values.map(([v, l]) => html`<option value=${v} ?selected=${(value ?? "") === v}>${l}</option>`)}
         </select></label>`;
-    return this.#group("Button styles", html`
-      <p class="td-help">Primary, Secondary, Outline, Ghost, Text link and Destructive are always available. Custom styles get
-        sequential IDs (<code>umbfy-btn-1</code>, …) that never change. <strong>Default</strong> cannot be deleted.
-        Link hover colour is under
-        <button type="button" class="td-link" @click=${() => { this._advanced = true; this._section = "colors"; }}>Brand colours</button>
-        (All settings).</p>
+    return this.#group("Button looks", html`
+      <p class="td-help">Primary, Secondary, Outline, Ghost, Text link and Destructive are always available.
+        Name your own looks below — editors pick them on buttons. <strong>Default</strong> cannot be deleted.</p>
       ${styles.map((style, index) => {
         const isDefault = style.id === BUTTON_DEFAULT_ID;
-        const scheme = schemes.find((s) => s.id === style.scheme);
         const solid = style.base === "solid";
-        return html`<div class="td-custom-row">
+        const scheme = schemes.find((s) => s.id === style.scheme);
+        const lookCss = (state: "normal" | "hover") => {
+          const bg = solid ? (scheme?.background ?? "#2563EB") : "transparent";
+          const fg = solid ? (scheme?.foreground ?? "#FFFFFF") : (schemes.find((s) => s.id === "page")?.link ?? "#2563EB");
+          const hoverBg = solid ? `color-mix(in srgb, ${bg} 82%, black)` : `color-mix(in srgb, ${fg} 12%, transparent)`;
+          return [
+            `background:${state === "hover" ? hoverBg : bg}`,
+            `color:${fg}`,
+            `border:1px solid ${style.base === "outline" ? fg : solid ? bg : "transparent"}`,
+            `border-radius:${style.shape === "pill" ? "999px" : style.shape === "square" ? "0" : "6px"}`,
+            `text-transform:${style.case === "uppercase" ? "uppercase" : "none"}`,
+            style.base === "link" ? "text-decoration:underline" : "",
+          ].join(";");
+        };
+        return html`<div class="td-look-card">
           <div class="td-style-name">
-            <input type="text" aria-label="Button style name" .value=${style.name} maxlength="40"
+            <input type="text" aria-label="Button look name" .value=${style.name} maxlength="40"
               @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || style.name })} />
-            ${!isDefault ? html`<span class="td-id-chip" title="Style ID">${style.id}</span>` : nothing}
+            ${!isDefault ? html`<span class="td-id-chip" title="Technical id">${style.id}</span>` : html`<span class="td-id-chip">Default</span>`}
+          </div>
+          <div class="td-twin" aria-label="Normal and hover preview">
+            <span class="td-twin-item"><small>Normal</small><span class="td-btn-preview" style=${lookCss("normal")}>${style.name}</span></span>
+            <span class="td-twin-item"><small>Hover</small><span class="td-btn-preview" style=${lookCss("hover")}>${style.name}</span></span>
           </div>
           ${opt(style.base, [["solid", "Filled"], ["outline", "Outline"], ["ghost", "Ghost"], ["link", "Text link"]], (v) => patch(index, { base: v ?? "solid" }), "Kind")}
           <label class="td-inline">Colour scheme
@@ -910,14 +924,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           ${opt(style.size, [["", "Theme"], ["compact", "Compact"], ["normal", "Normal"], ["roomy", "Roomy"]], (v) => patch(index, { size: v }), "Size")}
           ${opt(style.case, [["", "Theme"], ["normal", "As typed"], ["uppercase", "UPPERCASE"]], (v) => patch(index, { case: v }), "Letters")}
           ${opt(style.weight, [["", "Theme"], ["regular", "Regular"], ["semibold", "Semibold"], ["bold", "Bold"]], (v) => patch(index, { weight: v }), "Weight")}
-          <span class="td-btn-preview" style=${[
-            `background:${solid ? scheme?.background ?? "#2563EB" : "transparent"}`,
-            `color:${solid ? scheme?.foreground ?? "#FFFFFF" : "#2563EB"}`,
-            `border:1px solid ${style.base === "outline" ? "currentColor" : solid ? scheme?.background ?? "#2563EB" : "transparent"}`,
-            `border-radius:${style.shape === "pill" ? "999px" : style.shape === "square" ? "0" : "6px"}`,
-            `text-transform:${style.case === "uppercase" ? "uppercase" : "none"}`,
-            style.base === "link" ? "text-decoration:underline" : "",
-          ].join(";")}>${style.name}</span>
           ${isDefault ? nothing : html`<button type="button" class="td-link" @click=${() => {
             const next = styles.filter((_, i) => i !== index);
             setRegistry(next, registry.nextId);
@@ -962,23 +968,32 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       const next = styles.map((s, i) => (i === index ? { ...s, ...change } : s));
       setRegistry(next, registry.nextId);
     };
-    return this.#group("Text styles", html`
-      <p class="td-help">Named heading and paragraph looks for this website. Custom styles get sequential IDs
-        (<code>umbfy-c1</code>, …). <strong>Default</strong> cannot be deleted. Editors pick styles on sections instead of
-        setting each value again.</p>
+    return this.#group("Text looks", html`
+      <p class="td-help">Named heading and paragraph looks. Editors pick them on blocks instead of setting each value again.
+        <strong>Default</strong> cannot be deleted.</p>
       ${styles.map((style, index) => {
         const isDefault = style.id === CONTENT_DEFAULT_ID;
         const scheme = schemes.find((s) => s.id === (style.gradientFrom || style.scheme));
         const end = schemes.find((s) => s.id === style.gradientTo);
         const bg = style.gradientFrom && style.gradientTo
           ? `linear-gradient(${style.gradientAngle ?? 135}deg, ${scheme?.background ?? "#2563EB"}, ${end?.background ?? "#0F172A"})`
-          : scheme?.background ?? "transparent";
+          : scheme?.background ?? "var(--uui-color-surface-alt)";
         const fg = scheme?.foreground ?? "inherit";
-        return html`<div class="td-custom-row">
+        const size =
+          style.roleId?.includes("display-xl") ? "2rem"
+          : style.roleId?.includes("display") || style.roleId === "type.h1" ? "1.65rem"
+          : style.roleId?.startsWith("type.h") ? "1.25rem"
+          : style.roleId?.includes("caption") || style.roleId?.includes("label") ? "0.8rem"
+          : "1rem";
+        return html`<div class="td-look-card">
           <div class="td-style-name">
-            <input type="text" aria-label="Text style name" .value=${style.name} maxlength="40"
+            <input type="text" aria-label="Text look name" .value=${style.name} maxlength="40"
               @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || style.name })} />
-            ${!isDefault ? html`<span class="td-id-chip" title="Style ID">${style.id}</span>` : nothing}
+            ${!isDefault ? html`<span class="td-id-chip" title="Technical id">${style.id}</span>` : html`<span class="td-id-chip">Default</span>`}
+          </div>
+          <div class="td-specimen-block" style=${`background:${bg};color:${fg};font-size:${size};font-weight:${style.weight === "bold" ? 700 : style.weight === "semibold" ? 600 : style.weight === "medium" ? 500 : 400}`}>
+            ${style.name || "Sample heading"}
+            <span class="td-specimen-sub">The quick brown fox jumps over the lazy dog.</span>
           </div>
           <label class="td-inline">Based on
             <select @change=${(e: Event) => patch(index, { roleId: (e.target as HTMLSelectElement).value })}>
@@ -1015,7 +1030,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
                   }))}</optgroup>`
                 : nothing}
             </select></label>
-          <span class="td-btn-preview" style=${`background:${bg};color:${fg};font-weight:${style.weight === "bold" ? 700 : style.weight === "semibold" ? 600 : 400}`}>${style.name}</span>
           ${isDefault ? nothing : html`<button type="button" class="td-link" @click=${() => {
             setRegistry(styles.filter((_, i) => i !== index), registry.nextId);
           }}>Remove</button>`}
@@ -1138,8 +1152,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         <select @change=${(e: Event) => set(((e.target as HTMLSelectElement).value || null) as T | null)}>
           ${values.map(([v, l]) => html`<option value=${v} ?selected=${(value ?? "") === v}>${l}</option>`)}
         </select></label>`;
-    return this.#group("Section styles", html`
-      <p class="td-help">Reusable section backgrounds and spacing. Custom styles use sequential IDs (<code>umbfy-s1</code>, …).
+    return this.#group("Section looks", html`
+      <p class="td-help">Reusable section backgrounds, padding and shadow. Editors pick a look on each section.
         <strong>Default</strong> cannot be deleted.</p>
       ${styles.map((style, index) => {
         const isDefault = style.id === SECTION_DEFAULT_ID;
@@ -1147,12 +1161,24 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         const end = schemes.find((s) => s.id === style.gradientTo);
         const bg = style.gradientFrom && style.gradientTo
           ? `linear-gradient(${style.gradientAngle ?? 180}deg, ${scheme?.background ?? "#2563EB"}, ${end?.background ?? "#0F172A"})`
-          : scheme?.background ?? "transparent";
-        return html`<div class="td-custom-row">
+          : scheme?.background ?? "var(--uui-color-surface-alt)";
+        const fg = scheme?.foreground ?? "inherit";
+        const pad = style.padding === "compact" ? "10px" : style.padding === "spacious" ? "28px" : "18px";
+        const radius = style.radius === "large" ? "16px" : style.radius === "medium" ? "10px" : style.radius === "small" ? "6px" : "0";
+        const shadow =
+          style.shadow === "elevated" ? "0 10px 24px rgba(15,23,42,.16)"
+          : style.shadow === "soft" ? "0 4px 14px rgba(15,23,42,.1)"
+          : style.shadow === "subtle" ? "0 1px 3px rgba(15,23,42,.1)"
+          : "none";
+        return html`<div class="td-look-card">
           <div class="td-style-name">
-            <input type="text" aria-label="Section style name" .value=${style.name} maxlength="40"
+            <input type="text" aria-label="Section look name" .value=${style.name} maxlength="40"
               @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || style.name })} />
-            ${!isDefault ? html`<span class="td-id-chip" title="Style ID">${style.id}</span>` : nothing}
+            ${!isDefault ? html`<span class="td-id-chip" title="Technical id">${style.id}</span>` : html`<span class="td-id-chip">Default</span>`}
+          </div>
+          <div class="td-section-preview" style=${`background:${bg};color:${fg};padding:${pad};border-radius:${radius};box-shadow:${shadow}`}>
+            <strong>${style.name || "Section"}</strong>
+            <span class="td-specimen-sub">Content sits inside this section look.</span>
           </div>
           <label class="td-inline">Background
             <select @change=${(e: Event) => {
@@ -1176,7 +1202,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           ${opt(style.shadow, [["", "Theme"], ["none", "None"], ["subtle", "Subtle"], ["soft", "Soft"], ["elevated", "Elevated"]], (v) => patch(index, { shadow: v }), "Shadow")}
           ${opt(style.radius, [["", "Theme"], ["none", "None"], ["small", "Small"], ["medium", "Medium"], ["large", "Large"]], (v) => patch(index, { radius: v }), "Radius")}
           ${opt(style.padding, [["", "Theme"], ["compact", "Compact"], ["normal", "Normal"], ["spacious", "Spacious"]], (v) => patch(index, { padding: v }), "Padding")}
-          <span class="td-btn-preview" style=${`background:${bg};min-height:2rem`}>${style.name}</span>
           ${isDefault ? nothing : html`<button type="button" class="td-link" @click=${() => {
             setRegistry(styles.filter((_, i) => i !== index), registry.nextId);
           }}>Remove</button>`}
@@ -1860,6 +1885,18 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-pairing-name { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--uui-color-text-alt); }
     .td-specimen-heading { font-size: 22px; line-height: 1.2; font-weight: 700; }
     .td-specimen-body { font-size: 14px; line-height: 1.45; color: var(--uui-color-text-alt); }
+    .td-look-card {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px;
+      padding: 14px; border: 1px solid var(--uui-color-border); border-radius: 10px; background: var(--uui-color-surface);
+    }
+    .td-look-card .td-style-name, .td-look-card .td-twin, .td-look-card .td-specimen-block, .td-look-card .td-section-preview { grid-column: 1 / -1; }
+    .td-twin { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+    .td-twin-item { display: grid; gap: 4px; }
+    .td-twin-item small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--uui-color-text-alt); }
+    .td-specimen-block, .td-section-preview {
+      display: grid; gap: 4px; padding: 14px 16px; border-radius: 8px; border: 1px solid rgba(0,0,0,.06); min-height: 3.5rem;
+    }
+    .td-specimen-sub { display: block; font-size: 13px; font-weight: 400; opacity: .85; line-height: 1.4; }
   `;
 }
 
