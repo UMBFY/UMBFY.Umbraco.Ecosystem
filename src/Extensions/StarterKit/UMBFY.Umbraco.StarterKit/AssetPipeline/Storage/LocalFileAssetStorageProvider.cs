@@ -145,9 +145,12 @@ public sealed class LocalFileAssetStorageProvider : ISharedAssetStorageProvider
         }
 
         FileInfo info = new(fullPath);
-        string contentType = relative.EndsWith(".css", StringComparison.OrdinalIgnoreCase)
-            ? "text/css; charset=utf-8"
-            : "application/json; charset=utf-8";
+        string contentType = Path.GetExtension(relative).ToLowerInvariant() switch
+        {
+            ".css" => "text/css; charset=utf-8",
+            ".js" => "text/javascript; charset=utf-8",
+            _ => "application/json; charset=utf-8",
+        };
         return Task.FromResult<AssetObjectMetadata?>(new AssetObjectMetadata(
             relative,
             info.Length,

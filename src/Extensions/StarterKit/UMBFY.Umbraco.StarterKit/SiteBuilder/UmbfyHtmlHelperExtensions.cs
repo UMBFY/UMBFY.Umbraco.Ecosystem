@@ -163,7 +163,7 @@ public static class UmbfyHtmlHelperExtensions
 
         if (site.ThemeStylesheet.Href is { } href)
         {
-            sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(href)).Append("\" />\n");
+            sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(href)).Append('"').Append(Integrity(site.ThemeStylesheet.Integrity)).Append(" />\n");
         }
         else if (!string.IsNullOrWhiteSpace(site.ThemeStylesheet.InlineCss))
         {
@@ -193,6 +193,13 @@ public static class UmbfyHtmlHelperExtensions
         if (Design.UmbfyMotion.IsRequired(html.ViewContext.HttpContext))
         {
             sb.Append(Design.UmbfyMotion.ScriptTag()).Append('\n');
+        }
+
+        // Theme Custom JavaScript: an external hashed file (CSP script-src 'self' keeps working), only written when
+        // the server set AllowThemeScripts. Not run in the Theme Designer preview, which re-renders on every edit.
+        if (!themePreview && site.ThemeStylesheet.ScriptHref is { } script)
+        {
+            sb.Append("<script defer src=\"").Append(E(script)).Append('"').Append(Integrity(site.ThemeStylesheet.ScriptIntegrity)).Append("></script>\n");
         }
 
         return new HtmlString(sb.ToString());
@@ -355,6 +362,13 @@ public static class UmbfyHtmlHelperExtensions
                      System.Security.SecurityElement.Escape(initials) + "</text></svg>";
         return "data:image/svg+xml," + Uri.EscapeDataString(svg);
     }
+
+    /// <summary>
+    /// SRI attributes for a content-addressed theme file. crossorigin="anonymous" lets a CDN on another origin
+    /// (AssetPublicBaseUrl) serve it; the theme endpoint sends Access-Control-Allow-Origin.
+    /// </summary>
+    private static string Integrity(string? integrity) =>
+        string.IsNullOrWhiteSpace(integrity) ? string.Empty : " integrity=\"" + E(integrity) + "\" crossorigin=\"anonymous\"";
 
     private static IUmbfyBlockRenderer Renderer(IHtmlHelper html) =>
         html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyBlockRenderer>();

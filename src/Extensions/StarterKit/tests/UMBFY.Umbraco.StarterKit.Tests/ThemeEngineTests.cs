@@ -369,6 +369,11 @@ public sealed class ThemeEngineTests
         EffectiveTheme forB = await svc.GetEffectiveForSiteAsync(siteB);
         Assert.Equal(meta.Id, forA.ThemeId);
         Assert.Equal(StarterKitConstants.DefaultThemeId, forB.ThemeId);
+
+        // A site without its own activation follows the default site's activated theme.
+        await svc.ActivateAsync(ThemeSiteScope.Default, meta.Id, null, "u");
+        Assert.Equal(meta.Id, (await svc.GetEffectiveForSiteAsync(siteB)).ThemeId);
+        Assert.Equal(meta.Id, (await svc.GetEffectiveForSiteAsync(siteA)).ThemeId);
     }
 
     [Fact]

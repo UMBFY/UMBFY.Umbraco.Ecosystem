@@ -42,6 +42,13 @@ public sealed class StarterKitOptions
     /// </summary>
     public bool InstallDemoDocumentTypes { get; set; }
 
+    /// <summary>
+    /// Publishes a theme's Custom JavaScript (Theme Designer → Advanced) as a hashed file on the website.
+    /// Off by default: anyone who can edit a Theme could otherwise run script on every page, so turning it
+    /// on is a decision for whoever runs the server, not for content editors.
+    /// </summary>
+    public bool AllowThemeScripts { get; set; }
+
     /// <summary>Contact form delivery and abuse protection.</summary>
     public StarterKitFormOptions Forms { get; set; } = new();
 

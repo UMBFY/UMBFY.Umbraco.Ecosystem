@@ -19,6 +19,7 @@ public static class AssetPathValidation
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".css",
+        ".js",
         ".json",
         ".woff2",
         ".woff",
@@ -47,6 +48,10 @@ public static class AssetPathValidation
     }
 
     public static string ThemeCssRelativePath(string fileName) =>
+        NormalizeRelativePath(ThemesPrefix + fileName);
+
+    /// <summary>Theme Designer Custom JavaScript, published only when <c>AllowThemeScripts</c> is on.</summary>
+    public static string ThemeScriptRelativePath(string fileName) =>
         NormalizeRelativePath(ThemesPrefix + fileName);
 
     /// <summary>Self-hosted web fonts (Theme Designer, font hosting "self").</summary>

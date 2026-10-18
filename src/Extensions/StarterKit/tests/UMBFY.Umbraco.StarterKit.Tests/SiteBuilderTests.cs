@@ -181,6 +181,23 @@ public sealed class SiteBuilderTests
     }
 
     [Fact]
+    public void Appearance_LegacyTextColourNeverOverridesAutoContrast()
+    {
+        (BlockMappingServices services, _) = Services();
+        string legacyText = Json(("mode", "preset"), ("tokenId", "color.text.primary")).ToJsonString();
+
+        BlockAppearance dark = services.Appearance.Map(null, Fake.Element("settings",
+            ("background", Json(("mode", "preset"), ("kind", "scheme"), ("schemeId", "brand")).ToJsonString()),
+            ("textToken", legacyText)));
+        Assert.Contains("umbfy-on-dark", dark.Classes);
+        Assert.Contains("color:var(--umbfy-color-text-inverse)", dark.InlineStyle, StringComparison.Ordinal);
+        Assert.DoesNotContain("--umbfy-color-text-primary", dark.InlineStyle, StringComparison.Ordinal);
+
+        BlockAppearance light = services.Appearance.Map(null, Fake.Element("settings", ("textToken", legacyText)));
+        Assert.Contains("--umbfy-color-text-primary", light.InlineStyle, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Appearance_RejectsCssInjection()
     {
         (BlockMappingServices services, FakeMediaResolver media) = Services();

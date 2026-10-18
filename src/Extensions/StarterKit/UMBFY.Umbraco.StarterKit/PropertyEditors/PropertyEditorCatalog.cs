@@ -47,6 +47,14 @@ public static class PropertyEditorCatalog
     public const string NewsletterTarget = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
     public const string TrackingSettings = "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
 
+    /// <summary>Visual radio cards for DropDown.Flexible choices (layouts, card types, …).</summary>
+    public const string Choice = "Umbfy.StarterKit.PropertyEditorUi.Choice";
+
+    /// <summary>Per-component Style (variant) picker with previews.</summary>
+    public const string VariantPicker = "Umbfy.StarterKit.PropertyEditorUi.VariantPicker";
+
+    public const string IconPicker = "Umbfy.StarterKit.PropertyEditorUi.IconPicker";
+
     public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
     [
         new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
@@ -63,5 +71,20 @@ public static class PropertyEditorCatalog
         new(ContentStylePicker, "Content Style Picker", GroupTypography, "icon-font", "contentStyle", "Choose a Content Style from the theme registry."),
         new(SectionStylePicker, "Section Style Picker", GroupAdvanced, "icon-browser-window", "sectionStyle", "Choose a Section Style from the theme registry."),
         new(TrackingSettings, "Tracking Settings", GroupTracking, "icon-chart", "tracking", "Configure interaction tracking metadata."),
+        new(PageLayoutPicker, "Page Layout Picker", GroupLayout, "icon-layout", "pageLayout", "Page width preset (default, narrow, wide, full, landing)."),
+        new(AnalyticsProviderPicker, "Analytics Provider Picker", GroupTracking, "icon-chart", "analyticsProvider", "Choose the website's analytics provider."),
+        new(BreadcrumbStylePicker, "Breadcrumb Style Picker", GroupLayout, "icon-navigation-horizontal", "breadcrumbStyle", "Choose how breadcrumbs look."),
+        new(BreadcrumbPlacementPicker, "Breadcrumb Placement Picker", GroupLayout, "icon-navigation-horizontal", "breadcrumbPlacement", "Choose where breadcrumbs appear."),
+        new(DropdownChipPicker, "Dropdown Chip Picker", GroupAdvanced, "icon-bulleted-list", "dropdown", "Chip buttons for a short list of choices."),
+        new(Choice, "Choice Cards", GroupAdvanced, "icon-thumbnails-small", "dropdown", "Visual cards for a list of choices."),
+        new(VariantPicker, "Style Picker", GroupLayout, "icon-thumbnails-small", "variant", "Choose a component's Style, with previews."),
+        new(IconPicker, "Icon Picker", GroupAdvanced, "icon-favorite", "icon", "Choose an icon from the package icon set."),
+        new(ThemeDesigner, "Theme Designer", GroupTheme, "icon-palette", "themeRecipe", "Design a theme: colours, fonts, buttons, text and section styles."),
+        new(HeaderDesigner, "Header Designer", GroupLayout, "icon-navigation-top", "headerDesign", "Header layout, behaviour and look."),
+        new(MenuDesigner, "Menu Designer", GroupLayout, "icon-navigation", "menuDesign", "Menu look and mega-menu options."),
+        new(FooterDesigner, "Footer Designer", GroupLayout, "icon-navigation-bottom", "footerDesign", "Footer layout and look."),
+        new(ComponentDesigner, "Component Designer", GroupAdvanced, "icon-brush", "componentDesign", "Panel style, hover and entrance motion of a block."),
+        new(LayoutPreview, "Layout Preview", GroupLayout, "icon-eye", "none", "Read-only sketch of a Header or Footer Layout."),
+        new(NewsletterTarget, "Newsletter Target", GroupAdvanced, "icon-message", "newsletterTarget", "Choose the newsletter connection and list."),
     ];
 }

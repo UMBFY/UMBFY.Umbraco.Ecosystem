@@ -381,6 +381,7 @@ public static class RetiredSchema
             .Append(new RetiredProperty(SiteBuilderAliases.ThreeColumnsSettingsKey, "textToken"))
             .Append(new RetiredProperty(SiteBuilderAliases.ContactFormSettingsKey, "textToken"))
             .Append(new RetiredProperty(SiteBuilderAliases.NewsletterSettingsKey, "textToken"))
+            .Append(new RetiredProperty(SiteBuilderAliases.SearchResultsSettingsKey, "textToken"))
             .Append(new RetiredProperty(HeaderBuilderAliases.RowSettingsKey, "textToken"))
             .Append(new RetiredProperty(FooterBuilderAliases.RowSettingsKey, "textToken"));
 }

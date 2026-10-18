@@ -44,6 +44,20 @@ public sealed class Sk068CleanupTests
     public void DeadTypes_StayRemoved(string typeName) =>
         Assert.Null(typeof(StarterKitConstants).Assembly.GetType(typeName));
 
+    [Fact]
+    public void PropertyEditorCatalog_MatchesTheClientManifests()
+    {
+        string manifests = File.ReadAllText(Path.Combine(Package(), "Client", "src", "property-editors", "manifests.ts"));
+        string constants = File.ReadAllText(Path.Combine(Package(), "Client", "src", "constants.ts"));
+        HashSet<string> client = System.Text.RegularExpressions.Regex
+            .Matches(manifests + constants, "\"(Umbfy\\.StarterKit\\.PropertyEditorUi\\.[A-Za-z]+)\"")
+            .Select(m => m.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(
+            client.Order(StringComparer.Ordinal),
+            UMBFY.Umbraco.StarterKit.PropertyEditors.PropertyEditorCatalog.All.Select(d => d.Alias).Order(StringComparer.Ordinal));
+    }
+
     private static string Package()
     {
         string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;

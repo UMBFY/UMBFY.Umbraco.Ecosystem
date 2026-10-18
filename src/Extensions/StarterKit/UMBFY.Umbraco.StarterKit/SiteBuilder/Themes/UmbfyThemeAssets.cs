@@ -16,7 +16,16 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Themes;
 /// <param name="Theme">The full theme (tokens, button presets).</param>
 /// <param name="StylesheetHref">Immutable, content-addressed CSS file of the theme.</param>
 /// <param name="FontsHref">Google Fonts stylesheet to link, or null (system, custom or self-hosted fonts).</param>
-public sealed record UmbfyThemeAssetSet(EffectiveTheme Theme, string StylesheetHref, string? FontsHref);
+/// <param name="StylesheetIntegrity">Subresource Integrity hash of the CSS file.</param>
+/// <param name="ScriptHref">The theme's Custom JavaScript file, or null (none, or AllowThemeScripts is off).</param>
+/// <param name="ScriptIntegrity">Subresource Integrity hash of the script file.</param>
+public sealed record UmbfyThemeAssetSet(
+    EffectiveTheme Theme,
+    string StylesheetHref,
+    string? FontsHref,
+    string? StylesheetIntegrity = null,
+    string? ScriptHref = null,
+    string? ScriptIntegrity = null);
 
 public interface IUmbfyThemeAssets
 {
@@ -68,19 +77,22 @@ public sealed partial class UmbfyThemeAssets : IUmbfyThemeAssets
         ArgumentNullException.ThrowIfNull(themeNode);
         string? json = PublishedValues.JsonText(themeNode, SiteBuilderAliases.ThemeDesign);
         ThemeRecipe? recipe = ThemeRecipe.Parse(json);
-        if (recipe is null)
-        {
-            return null;
-        }
+        return recipe is null
+            ? null
+            : await ForRecipeAsync(recipe, themeNode.Key, PublishedContentCompat.DisplayName(themeNode), cancellationToken).ConfigureAwait(false);
+    }
 
-        string themeId = ThemeRecipeBuilder.ThemeIdFor(themeNode.Key);
+    /// <summary>The assets of a design, keyed by its Theme node (the part of <see cref="ForThemeNodeAsync"/> that needs no published content).</summary>
+    internal async Task<UmbfyThemeAssetSet> ForRecipeAsync(ThemeRecipe recipe, Guid themeKey, string themeName, CancellationToken cancellationToken)
+    {
+        string themeId = ThemeRecipeBuilder.ThemeIdFor(themeKey);
         string cacheKey = "umbfy:theme-node:" + themeId + ":" + CssContentHasher.ComputeSha256Hex(recipe.ToJson())[..16];
         if (_cache.TryGetValue(cacheKey, out UmbfyThemeAssetSet? cached) && cached is not null)
         {
             return cached;
         }
 
-        ThemeBuildResult build = ThemeRecipeBuilder.Build(recipe, themeId, PublishedContentCompat.DisplayName(themeNode));
+        ThemeBuildResult build = ThemeRecipeBuilder.Build(recipe, themeId, themeName);
         string? fontsHref = build.GoogleFontsUrl;
         string fontCss = string.Empty;
         bool fontsCopyFailed = false;
@@ -99,19 +111,43 @@ public sealed partial class UmbfyThemeAssets : IUmbfyThemeAssets
         }
 
         string css = fontCss + Compile(build);
-        string fileName = CssContentHasher.ToFileName(CssContentHasher.ComputeSha256Hex(css));
-        string relativePath = AssetPathValidation.ThemeCssRelativePath(fileName);
-        if (!await _storage.ExistsAsync(relativePath, cancellationToken).ConfigureAwait(false))
+        string cssHash = CssContentHasher.ComputeSha256Hex(css);
+        string relativePath = AssetPathValidation.ThemeCssRelativePath(CssContentHasher.ToFileName(cssHash));
+        await WriteOnceAsync(relativePath, css, themeId, themeName, cancellationToken).ConfigureAwait(false);
+
+        string? scriptHref = null;
+        string? scriptIntegrity = null;
+        if (_options.AllowThemeScripts && recipe.CustomJs is { Length: > 0 } js)
         {
-            await using MemoryStream stream = new(Encoding.UTF8.GetBytes(css));
-            await _storage.WriteAsync(relativePath, stream, cancellationToken).ConfigureAwait(false);
-            _logger.LogInformation("Theme {Theme} ({Name}) compiled to {File}", themeId, PublishedContentCompat.DisplayName(themeNode), fileName);
+            string jsHash = CssContentHasher.ComputeSha256Hex(js);
+            string scriptPath = AssetPathValidation.ThemeScriptRelativePath(CssContentHasher.ToScriptFileName(jsHash));
+            await WriteOnceAsync(scriptPath, js, themeId, themeName, cancellationToken).ConfigureAwait(false);
+            scriptHref = _options.ResolvePublicUrl(scriptPath);
+            scriptIntegrity = CssContentHasher.ToIntegrity(jsHash);
         }
 
-        UmbfyThemeAssetSet result = new(build.Effective, _options.ResolvePublicUrl(relativePath), fontsHref);
+        UmbfyThemeAssetSet result = new(
+            build.Effective,
+            _options.ResolvePublicUrl(relativePath),
+            fontsHref,
+            CssContentHasher.ToIntegrity(cssHash),
+            scriptHref,
+            scriptIntegrity);
         // After a failed font copy, try again soon rather than linking Google for the whole cache lifetime.
         _cache.Set(cacheKey, result, fontsCopyFailed ? FontRetryDelay : CacheLifetime);
         return result;
+    }
+
+    private async Task WriteOnceAsync(string relativePath, string content, string themeId, string themeName, CancellationToken cancellationToken)
+    {
+        if (await _storage.ExistsAsync(relativePath, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await using MemoryStream stream = new(Encoding.UTF8.GetBytes(content));
+        await _storage.WriteAsync(relativePath, stream, cancellationToken).ConfigureAwait(false);
+        _logger.LogInformation("Theme {Theme} ({Name}) compiled to {File}", themeId, themeName, relativePath);
     }
 
     public string CompilePreviewCss(ThemeRecipe recipe, string themeId) =>

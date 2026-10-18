@@ -22,14 +22,17 @@ public static class ThemeAssetEndpointExtensions
             IAssetStorageProvider storage,
             CancellationToken cancellationToken) =>
         {
-            if (!IsSafeCssFileName(fileName))
+            if (IsSafeCssFileName(fileName))
             {
-                return Results.NotFound();
+                return await ServeCssAsync(http, storage, AssetPathValidation.ThemeCssRelativePath(fileName), ImmutableCacheControl, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
-            string relative = AssetPathValidation.ThemeCssRelativePath(fileName);
-            return await ServeCssAsync(http, storage, relative, ImmutableCacheControl, cancellationToken)
-                .ConfigureAwait(false);
+            // Theme Custom JavaScript: only written when the site opted in (AllowThemeScripts).
+            return IsSafeScriptFileName(fileName)
+                ? await ServeCssAsync(http, storage, AssetPathValidation.ThemeScriptRelativePath(fileName), ImmutableCacheControl, cancellationToken, "text/javascript; charset=utf-8")
+                    .ConfigureAwait(false)
+                : Results.NotFound();
         });
 
         // Self-hosted web fonts (immutable, content-addressed file names).
@@ -90,7 +93,8 @@ public static class ThemeAssetEndpointExtensions
         IAssetStorageProvider storage,
         string relativePath,
         string cacheControl,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string contentType = "text/css; charset=utf-8")
     {
         await using Stream? stream = await storage.OpenReadAsync(relativePath, cancellationToken)
             .ConfigureAwait(false);
@@ -119,14 +123,26 @@ public static class ThemeAssetEndpointExtensions
         {
             http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
         }
+        else
+        {
+            // Pages link public theme files with integrity + crossorigin="anonymous", which needs CORS
+            // when a CDN (AssetPublicBaseUrl) serves them from another origin.
+            http.Response.Headers.AccessControlAllowOrigin = "*";
+        }
 
-        return Results.Bytes(bytes, "text/css; charset=utf-8");
+        return Results.Bytes(bytes, contentType);
     }
 
     private static bool IsSafeFontFileName(string fileName) =>
         fileName.Length is > 6 and < 80 &&
         (fileName.EndsWith(".woff2", StringComparison.Ordinal) || fileName.EndsWith(".woff", StringComparison.Ordinal)) &&
         fileName[..fileName.LastIndexOf('.')].All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
+
+    private static bool IsSafeScriptFileName(string fileName) =>
+        fileName.Length is > 15 and < 64 &&
+        fileName.StartsWith("umbfy-theme.", StringComparison.Ordinal) &&
+        fileName.EndsWith(".js", StringComparison.Ordinal) &&
+        fileName["umbfy-theme.".Length..^".js".Length].All(char.IsAsciiHexDigitLower);
 
     private static bool IsSafeCssFileName(string fileName) =>
         !string.IsNullOrWhiteSpace(fileName) &&

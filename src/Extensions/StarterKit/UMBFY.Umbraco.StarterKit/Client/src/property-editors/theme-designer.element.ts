@@ -1666,8 +1666,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         <button type="submit">Add</button>
       </form>`)}
       ${this.#group("Custom CSS", html`
-      <p class="td-help">Optional CSS for this theme only. Prefer selectors under
-        <code>[data-umbfy-theme="…"]</code>. Unsafe patterns (@import, script tags) are rejected.</p>
+      <p class="td-help">Optional CSS, loaded only on pages that use this theme. Plain declarations
+        (<code>color: red;</code>) apply to the whole theme. Unsafe patterns (@import, script tags,
+        <code>url()</code> to another website) reject the whole block.</p>
       <textarea rows="6" aria-label="Custom CSS" placeholder="/* e.g. .hero { … } */"
         .value=${this._recipe.customCss ?? ""}
         @change=${(e: Event) => {
@@ -1675,8 +1676,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           this.#update((r) => ({ ...r, customCss: v || null }));
         }}></textarea>`)}
       ${this.#group("Custom JavaScript", html`
-      <p class="td-help">Optional theme script (stored with the recipe). Publish wiring is CSP-aware —
-        enable theme scripts on the site before relying on this in production.</p>
+      <p class="td-help">Optional script, loaded as its own file on pages that use this theme. It only runs on the
+        website when the server setting <code>UMBFY:StarterKit:AllowThemeScripts</code> is <code>true</code>
+        (off by default); otherwise it is saved but not published.</p>
       <textarea rows="5" aria-label="Custom JavaScript" placeholder="// e.g. document.documentElement.classList.add('…')"
         .value=${this._recipe.customJs ?? ""}
         @change=${(e: Event) => {

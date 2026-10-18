@@ -42,7 +42,13 @@ public sealed record UmbfyPageSeo(
 /// Theme stylesheet delivery: a published immutable file, or compiled inline CSS as a fallback; plus the
 /// Google Fonts stylesheet of a designed theme (null otherwise).
 /// </summary>
-public sealed record UmbfyThemeStylesheet(string? Href, string? InlineCss, string? FontsHref = null);
+public sealed record UmbfyThemeStylesheet(
+    string? Href,
+    string? InlineCss,
+    string? FontsHref = null,
+    string? Integrity = null,
+    string? ScriptHref = null,
+    string? ScriptIntegrity = null);
 
 /// <summary>
 /// Everything the page layout needs, resolved once per request from the site root (Home) node.
@@ -320,7 +326,13 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
                 if (ThemeNodeFor(page, root, values) is { } themeNode &&
                     await _designedThemes.ForThemeNodeAsync(themeNode, cancellationToken).ConfigureAwait(false) is { } designed)
                 {
-                    return (designed.Theme, new UmbfyThemeStylesheet(designed.StylesheetHref, null, designed.FontsHref));
+                    return (designed.Theme, new UmbfyThemeStylesheet(
+                        designed.StylesheetHref,
+                        null,
+                        designed.FontsHref,
+                        designed.StylesheetIntegrity,
+                        designed.ScriptHref,
+                        designed.ScriptIntegrity));
                 }
             }
             catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
@@ -344,16 +356,18 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             }
         }
 
-        theme ??= await _themes.GetEffectiveForSiteAsync(ThemeSiteScope.Default, cancellationToken).ConfigureAwait(false);
+        // Each website can have its own activated theme; without one it falls back to the default site's.
+        ThemeSiteScope siteScope = ThemeSiteScope.FromRootKey(root.Key);
+        theme ??= await _themes.GetEffectiveForSiteAsync(siteScope, cancellationToken).ConfigureAwait(false);
 
         try
         {
             ThemeStylesheetReference? published = await _themeAssets
-                .ResolvePublishedAsync(ThemeSiteScope.Default.ScopeId, cancellationToken)
+                .ResolvePublishedAsync(siteScope.ScopeId, cancellationToken)
                 .ConfigureAwait(false);
             if (published is not null && string.Equals(published.ThemeId, theme.ThemeId, StringComparison.Ordinal))
             {
-                return (theme, new UmbfyThemeStylesheet(published.PublicUrl, null));
+                return (theme, new UmbfyThemeStylesheet(published.PublicUrl, null, Integrity: published.Integrity));
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

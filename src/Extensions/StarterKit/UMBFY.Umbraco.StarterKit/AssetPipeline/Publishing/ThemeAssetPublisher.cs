@@ -237,6 +237,9 @@ public sealed class AssetPipelineOptionsAccessor
         _options = options;
     }
 
+    /// <summary>See <see cref="Core.StarterKitOptions.AllowThemeScripts"/>.</summary>
+    public bool AllowThemeScripts => _options.Value.AllowThemeScripts;
+
     public string ResolvePublicUrl(string relativePath)
     {
         string normalized = AssetPathValidation.NormalizeRelativePath(relativePath);

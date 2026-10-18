@@ -125,16 +125,17 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         StringBuilder style = new();
 
         bool darkSurface = ApplyBackground(settings, classes, style);
-        bool explicitText = ApplyTextColor(settings, style);
         if (darkSurface)
         {
-            // Dark/brand/image background: accents follow the text colour, and text left on "inherit"
-            // switches to the theme's inverse colour so headings and body stay readable.
+            // Dark/brand/image background: accents follow the text colour and text switches to the theme's
+            // inverse colour so headings and body stay readable. A legacy Text Colour (retired in 0.67, still
+            // stored on older blocks) no longer overrides this: it was how dark-on-dark text happened.
             classes.Add("umbfy-on-dark");
-            if (!explicitText)
-            {
-                AppendStyle(style, "color", "var(--umbfy-color-text-inverse)");
-            }
+            AppendStyle(style, "color", "var(--umbfy-color-text-inverse)");
+        }
+        else
+        {
+            ApplyLegacyTextColor(settings, style);
         }
         ApplySpacing(settings, "spacing", "umbfy-pad-", classes, style);
         ApplySpacing(settings, "gap", "umbfy-gap-", classes, style: null);
@@ -364,20 +365,20 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         return null;
     }
 
-    private static bool ApplyTextColor(IPublishedElement settings, StringBuilder style)
+    /// <summary>Text Colour (textToken) of blocks saved before 0.67, on light backgrounds only.</summary>
+    private static void ApplyLegacyTextColor(IPublishedElement settings, StringBuilder style)
     {
         TokenStyleValue? text = PublishedValues.Json<TokenStyleValue>(settings, "textToken");
         string? token = text?.Mode == StyleValueMode.Preset ? text.TokenId : null;
         token ??= text is null ? PublishedValues.Text(settings, "textToken") : null;
         if (TokenVar(token) is not { } color)
         {
-            return false;
+            return;
         }
 
         AppendStyle(style, "color", color);
         AppendStyle(style, "--umbfy-color-text-primary", color);
         AppendStyle(style, "--umbfy-color-text-secondary", color);
-        return true;
     }
 
     private static void ApplySpacing(
