@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.73.0
+
+**Logo Cloud: readable on every background, one row on phones, and section headings follow the section's alignment.** No schema change. Kit pages change only where a section is centred (77 of 216 pages: the heading and eyebrow are centred instead of left-aligned), on phones where a Logo Cloud uses Inline Row, and in the CTA banner heading and footer column titles (see below).
+
+- **Section headings follow the section's text alignment** (every section component, not only Logo Cloud). A heading left at the editor's default ("start") in a centred section sat left-aligned inside a centred box. Centre / end chosen in the heading editor still win. The Hero uses the same shared rule.
+- **Logos on dark, brand or image backgrounds turn white** (same treatment as header and footer logos); they were grey on dark and nearly invisible.
+- **Inline Row on phones stays one row** and scrolls sideways (snapping per logo, faded edges); it stacked one logo per line.
+- **Logos have a width cap as well as a height cap** (10rem × 3rem), so long wordmarks and square marks carry a similar weight.
+- **Lead text on a custom background colour** uses the block's text colour; the theme's grey lead could fall below 3:1 on bright colours.
+- QA lab: the QA logo shows its name (the wordmark's label was empty).
+
+**Header over the hero, hero video and breadcrumbs** (reported on a Blank-kit site with a Floating header and a YouTube
+background hero):
+
+- **No page-coloured band above the hero under a transparent header.** A Component Design margin on the opening Hero
+  pushed it down, so the header's light text sat on the page background (invisible links, a "gap" above the video).
+  The first Hero under a transparent header now starts at the top.
+- **Header text follows what is behind it.** Over a Card / Elevated hero the band behind the header is the page colour,
+  so the header keeps its normal colours there (it turned white).
+- **In-banner breadcrumbs** lie over the hero instead of pushing it down (a strip of page colour showed above it). On a
+  page without a hero they show as a normal trail (they covered the page title). The current page in the Pills style
+  keeps the button text colour (it was dark on the primary colour).
+- **Video pause and unmute work on YouTube.** Commands went out with `args: ""`; the player applies arguments as an
+  array, so pause / unmute did nothing while autoplay still played. The script now uses the IFrame API's own message
+  format and keeps knocking until the player answers.
+- **Start time from the link** (`youtu.be/…?t=76`, `&t=1m16s`, `?start=76`, Vimeo `#t=30s`) carries into the embed, and
+  a looping video returns there rather than to 0:00. `youtube.com/embed/…`, `/shorts/…` and `/live/…` links are accepted.
+- YouTube's own play / skip controls no longer appear on hover (the player ignores the pointer; our buttons control it).
+- **Video controls sit bottom-right** of a full-bleed hero, clear of the header (they collided with its button).
+- **The hero eyebrow reads on a video / photo / dark hero** (it took the primary colour, e.g. navy on dark video).
+- **CTA banner headings are centred** with the rest of the banner (92 kit pages; they sat left in a centred box).
+- **Footer column titles are readable** (they are headings, and the site heading colour won: dark on the dark footer).
+
 ## 0.72.0
 
 **Hero: video without the provider's controls, readable on every background, and every alignment and layout option works.** No schema change. Kit pages render as before except centred heroes, whose eyebrow and two-line headings are now centred too (31 of 216 pages; 3 pages show a visible change).

@@ -143,6 +143,30 @@ public static class HeadingMarkup
         return tag.Open(headingClass) + E(heading.Text) + tag.Close();
     }
 
+    /// <summary>
+    /// The heading editor's default alignment ("start") follows the section's text alignment, so a heading in a
+    /// centred section is centred instead of sitting left inside a centred box. Centre / end chosen in the heading
+    /// editor still win.
+    /// </summary>
+    public static HeadingValue FollowSection(HeadingValue heading, string? sectionAlign) =>
+        heading.EyebrowAlign == "start" && sectionAlign is "center" or "end"
+            ? heading with { EyebrowAlign = sectionAlign }
+            : heading;
+
+    /// <summary>Text alignment ("start", "center", "end") from a block's utility classes, or null.</summary>
+    public static string? SectionAlign(string? cssClasses)
+    {
+        foreach (string cls in (cssClasses ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (cls is "umbfy-text-start" or "umbfy-text-center" or "umbfy-text-end")
+            {
+                return cls["umbfy-text-".Length..];
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Builds a <see cref="HeadingValue"/> from legacy string fields (tests / older models).</summary>
     public static HeadingValue FromParts(string? text, int level = 2, string? eyebrow = null) =>
         new(

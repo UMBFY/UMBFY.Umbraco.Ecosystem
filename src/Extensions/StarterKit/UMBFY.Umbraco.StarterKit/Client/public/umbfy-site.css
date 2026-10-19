@@ -255,6 +255,9 @@ body.umbfy-site {
 .umbfy-has-bg-image .umbfy-eyebrow { color: inherit; opacity: .85; }
 .umbfy-lead { font-size: var(--umbfy-type-body-large-size, 1.2rem); color: var(--umbfy-color-text-secondary, #334155); }
 .umbfy-has-bg-image .umbfy-lead { color: inherit; opacity: .9; }
+/* A custom / token colour behind the block: the theme's grey lead is not guaranteed readable on it (2.9:1 on
+   #ff0066); the block's own text colour is. Schemes bring their own colours, dark surfaces flip above. */
+.umbfy-has-bg:not(.umbfy-scheme):not(.umbfy-on-dark):not(.umbfy-has-bg-image) .umbfy-lead { color: inherit; }
 .umbfy-badge {
   display: inline-block; padding: .15em .65em; margin-bottom: var(--umbfy-space-2, .5rem);
   font-size: .75rem; font-weight: 600; border-radius: var(--umbfy-radius-pill, 999px);
@@ -436,7 +439,7 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-scheme--warning,
   .umbfy-scheme--error,
   .umbfy-scheme--custom
-)) {
+):not(.umbfy-hero--panel-surface)) {
   color: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-header-fg: var(--umbfy-color-text-inverse, #f8fafc);
 }
@@ -453,10 +456,13 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-scheme--warning,
   .umbfy-scheme--error,
   .umbfy-scheme--custom
-)) .umbfy-brand__logo { filter: brightness(0) invert(1); }
+):not(.umbfy-hero--panel-surface)) .umbfy-brand__logo { filter: brightness(0) invert(1); }
 /* The Hero starts under the header, so it gets the header's height as extra top padding. */
 .umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero:first-of-type {
   padding-top: calc(var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)) + var(--umbfy-header-height, 4.5rem));
+  /* A Component Design margin (or overlap) above the first hero would open a page-coloured band behind the
+     transparent header: the header's light text then sits on the page background. The hero starts at the top. */
+  margin-top: 0;
 }
 .umbfy-header--transparent:has(.umbfy-utility) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 6.75rem; }
 
@@ -710,11 +716,16 @@ html.umbfy-nav-open { overflow: hidden; }
 
 /* ---------------------------------------------------------------- breadcrumbs & page header */
 .umbfy-breadcrumbs-bar { padding-block: var(--umbfy-space-4, 1rem) var(--umbfy-space-2, .5rem); }
+/* In the banner: laid over the top of the opening Hero, taking no space. (In the flow with a negative margin it
+   pushed the Hero down by whatever the margin did not cancel, leaving a page-coloured strip above it.) */
+.umbfy-main:has(> .umbfy-breadcrumbs-bar--in-banner) { position: relative; }
 .umbfy-breadcrumbs-bar--in-banner {
-  position: relative; z-index: 2;
-  padding-block: calc(var(--umbfy-header-height, 4.5rem) + var(--umbfy-space-3, .75rem)) var(--umbfy-space-2, .5rem);
-  margin-bottom: calc(-1 * (var(--umbfy-header-height, 4.5rem) + var(--umbfy-space-6, 1.5rem)));
+  position: absolute; z-index: 3; inset-inline: 0; top: var(--umbfy-space-3, .75rem);
+  margin-block: 0; padding-block: 0;
 }
+.umbfy-header--transparent ~ .umbfy-main > .umbfy-breadcrumbs-bar--in-banner { top: calc(var(--umbfy-header-height, 4.5rem) + var(--umbfy-space-3, .75rem)); }
+.umbfy-header--transparent:is(.umbfy-component--variant-floating, :has(.umbfy-header-row--floating)) ~ .umbfy-main > .umbfy-breadcrumbs-bar--in-banner { --umbfy-header-height: 5.5rem; }
+.umbfy-header--transparent:has(.umbfy-utility, .umbfy-header-row + .umbfy-header-row) ~ .umbfy-main > .umbfy-breadcrumbs-bar--in-banner { --umbfy-header-height: 7rem; }
 .umbfy-breadcrumbs ol {
   display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .55rem;
   list-style: none; margin: 0; padding: 0;
@@ -759,6 +770,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs [aria-current="page"] {
   color: var(--umbfy-s-fg, var(--umbfy-color-text-primary, #0f172a));
 }
+/* Pills: the current page sits on the primary colour, so it keeps the button text colour (was dark on navy). */
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--pills [aria-current="page"] { color: var(--umbfy-color-button-primary-fg, #fff); }
 
 .umbfy-common-notice {
   padding-block: var(--umbfy-space-3, .75rem);
@@ -792,7 +805,8 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-footer__inner { display: grid; gap: var(--umbfy-space-8, 2rem); }
 .umbfy-footer__groups { display: grid; gap: var(--umbfy-footer-gap, var(--umbfy-space-8, 2rem)); grid-template-columns: var(--umbfy-footer-cols, repeat(auto-fit, minmax(10rem, 1fr))); }
-.umbfy-footer__group-title {
+.umbfy-footer__group-title,
+.umbfy-site .umbfy-component--footer .umbfy-footer__group-title {
   color: var(--umbfy-footer-heading, inherit);
   font-size: var(--umbfy-footer-heading-size, .85rem) !important; letter-spacing: var(--umbfy-footer-heading-tracking, .08em);
   text-transform: var(--umbfy-footer-heading-case, uppercase); opacity: var(--umbfy-footer-heading-opacity, .7);
@@ -1501,9 +1515,16 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-stat__desc { font-size: .9rem; color: var(--umbfy-color-text-muted, #64748b); }
 
 .umbfy-logo-cloud__list { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--umbfy-space-8, 2rem) var(--umbfy-space-12, 3rem); }
-.umbfy-logo-cloud__item img { display: block; max-height: 3rem; width: auto; filter: grayscale(1); opacity: .75; transition: filter var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)), opacity var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)); }
+/* Height and width caps together keep square marks and long wordmarks at a similar visual weight. */
+.umbfy-logo-cloud__item img { display: block; width: auto; height: auto; max-width: min(100%, 10rem); max-height: 3rem; object-fit: contain; filter: grayscale(1); opacity: .75; transition: filter var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)), opacity var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)); }
 .umbfy-logo-cloud__item a:hover img, .umbfy-logo-cloud__item img:hover { filter: none; opacity: 1; }
 .umbfy-logo-cloud__text { font-weight: 700; font-size: 1.2rem; opacity: .7; }
+.umbfy-logo-cloud__item a { display: block; border-radius: var(--umbfy-radius-sm, 4px); }
+/* Dark, brand or image backgrounds: logos turn white (same treatment as the header and footer logos), so grey
+   marks do not disappear into the background. Hover brings back full strength, not the original colours. */
+.umbfy-on-dark .umbfy-logo-cloud__item img,
+.umbfy-on-dark .umbfy-logo-cloud__item a:hover img { filter: brightness(0) invert(1); }
+.umbfy-on-dark .umbfy-logo-cloud__item a:is(:hover, :focus-visible) img { opacity: 1; }
 
 /* ---------------------------------------------------------------- pricing */
 .umbfy-pricing__plans { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: stretch; }
@@ -2123,6 +2144,19 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 
 /* Logo Cloud: Static Grid, Inline Row, Bordered, Muted */
 .umbfy-component--logo-cloud.umbfy-component--variant-static-grid .umbfy-logo-cloud__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); justify-items: center; }
+@media (max-width: 47.99rem) {
+  /* Phones: the row stays one row and scrolls sideways (snapping per logo, edges faded) instead of stacking one
+     logo per line. */
+  .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__list {
+    flex-wrap: nowrap; justify-content: flex-start; gap: var(--umbfy-space-8, 2rem);
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: var(--umbfy-space-2, .5rem) var(--umbfy-space-6, 1.5rem);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--umbfy-space-6, 1.5rem), #000 calc(100% - var(--umbfy-space-6, 1.5rem)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--umbfy-space-6, 1.5rem), #000 calc(100% - var(--umbfy-space-6, 1.5rem)), transparent);
+  }
+  .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__list::-webkit-scrollbar { display: none; }
+  .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__item { flex: 0 0 auto; scroll-snap-align: center; }
+  .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__item img { max-width: 8rem; max-height: 2.5rem; }
+}
 @media (min-width: 48rem) {
   /* One row from tablets up; logos shrink to fit instead of hiding off-screen. Phones keep wrapping. */
   .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__list { flex-wrap: nowrap; justify-content: space-between; gap: var(--umbfy-space-6, 1.5rem); }
@@ -2290,15 +2324,19 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--hero.umbfy-component--variant-background.umbfy-hero--has-video .umbfy-hero__description,
 .umbfy-component--hero.umbfy-component--variant-background.umbfy-hero--has-video .umbfy-hero__support,
 .umbfy-component--hero.umbfy-component--variant-background.umbfy-hero--has-video .umbfy-hero__eyebrow { color: inherit; }
-/* Icon-only unmute — top-right corner, clear of CTAs (autoplay stays muted until gesture). */
+/* Eyebrow over a video, photo or dark hero: the primary colour (navy in many themes) disappears there. */
+.umbfy-component.umbfy-component--hero:is(.umbfy-hero--has-video, .umbfy-has-bg-image, .umbfy-on-dark, .umbfy-component--variant-background):not(.umbfy-hero--panel-surface) .umbfy-hero__eyebrow { color: inherit; }
+/* The provider's player never takes the pointer: hovering showed YouTube's own play / skip controls. */
+iframe[data-umbfy-hero-player] { pointer-events: none; }
+/* Pause and unmute: bottom-right of a full-bleed hero, clear of the header (a transparent header covers the top). */
 .umbfy-component--hero.umbfy-hero--has-video { position: relative; }
 .umbfy-component--hero .umbfy-hero__video video {
   pointer-events: none; /* no native controls over the custom unmute */
 }
 :is(.umbfy-hero__sound, .umbfy-hero__pause) {
   position: absolute !important; z-index: 5;
-  top: var(--umbfy-space-4, 1rem); inset-inline-end: var(--umbfy-space-4, 1rem);
-  bottom: auto; inset-inline-start: auto;
+  top: auto; inset-inline-end: var(--umbfy-space-4, 1rem);
+  bottom: var(--umbfy-space-4, 1rem); inset-inline-start: auto;
   display: inline-flex; align-items: center; justify-content: center;
   width: 2.75rem; height: 2.75rem; margin: 0; padding: 0;
   border: 1px solid rgba(248, 250, 252, .4);

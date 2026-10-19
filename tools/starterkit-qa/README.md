@@ -36,3 +36,7 @@ plays, pause / play and unmute work, reduced motion keeps the poster, and withou
 QA_SITE=http://qa.test:5080 node hero-video-youtube.mjs   # prints PASS / FAIL per check
 QA_SITE=http://qa.test:5080 node hero-video-vimeo.mjs
 ```
+
+The fake YouTube player behaves like the real one: it starts listening a moment after load and ignores a command whose
+`args` is not an array. Set `QA_START_URL` to a page with a background-video hero whose link has a start time
+(`?t=76`) to also check the start time, the loop back to it and the controls' position.

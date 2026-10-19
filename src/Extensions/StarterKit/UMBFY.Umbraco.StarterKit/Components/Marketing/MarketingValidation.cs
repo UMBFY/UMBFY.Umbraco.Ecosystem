@@ -94,17 +94,24 @@ public static class VideoEmbedValidator
         string host = uri.Host.ToLowerInvariant();
         if (host is "youtube.com" or "www.youtube.com" or "m.youtube.com" or "youtu.be")
         {
+            string[] segments = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
             string? id = host == "youtu.be"
-                ? uri.AbsolutePath.Trim('/')
-                : ExtractQueryValue(uri.Query, "v");
+                ? segments.FirstOrDefault()
+                : segments is ["embed" or "shorts" or "live", { } pathId, ..] ? pathId : ExtractQueryValue(uri.Query, "v");
 
             if (string.IsNullOrWhiteSpace(id) || id.Length > 32 || id.Any(c => !(char.IsLetterOrDigit(c) || c is '-' or '_')))
             {
                 return (false, ApprovedVideoProvider.None, null, null, "video-youtube-id");
             }
 
-            // Privacy-conscious youtube-nocookie host; lazy loading left to renderer.
+            // Privacy-conscious youtube-nocookie host; lazy loading left to renderer. A start time from the share link
+            // (?t=76, &t=1m16s, ?start=76 or #t=76) carries over: the player otherwise opens at 0:00.
             string embed = $"https://www.youtube-nocookie.com/embed/{id}?rel=0";
+            if (StartSeconds(ExtractQueryValue(uri.Query, "start") ?? ExtractQueryValue(uri.Query, "t") ?? ExtractQueryValue(uri.Fragment, "t")) is { } start)
+            {
+                embed += "&start=" + start.ToString(CultureInfo.InvariantCulture);
+            }
+
             // Public cover image (no API). Used when editors skip the poster media picker.
             string thumb = $"https://i.ytimg.com/vi/{id}/hqdefault.jpg";
             return (true, ApprovedVideoProvider.YouTube, embed, thumb, null);
@@ -119,10 +126,37 @@ public static class VideoEmbedValidator
             }
 
             // Vimeo has no stable public cover URL without their API — editors should pick a poster.
-            return (true, ApprovedVideoProvider.Vimeo, $"https://player.vimeo.com/video/{id}", null, null);
+            string vimeo = $"https://player.vimeo.com/video/{id}";
+            if (StartSeconds(ExtractQueryValue(uri.Fragment, "t")) is { } vimeoStart)
+            {
+                vimeo += "#t=" + vimeoStart.ToString(CultureInfo.InvariantCulture) + "s";
+            }
+
+            return (true, ApprovedVideoProvider.Vimeo, vimeo, null, null);
         }
 
         return (false, ApprovedVideoProvider.None, null, null, "video-provider-not-allowed");
+    }
+
+    /// <summary>
+    /// A start time in seconds from "76", "76s", "1m16s" or "1h2m3s"; null for none, zero or anything else.
+    /// </summary>
+    public static int? StartSeconds(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        Match match = Regex.Match(value.Trim().ToLowerInvariant(), @"^(?:(\d{1,2})h)?(?:(\d{1,4})m)?(?:(\d{1,6})s?)?$");
+        if (!match.Success || match.Length == 0)
+        {
+            return null;
+        }
+
+        static int Part(Group g) => g.Success ? int.Parse(g.Value, CultureInfo.InvariantCulture) : 0;
+        int seconds = (Part(match.Groups[1]) * 3600) + (Part(match.Groups[2]) * 60) + Part(match.Groups[3]);
+        return seconds is > 0 and <= 86_400 ? seconds : null;
     }
 
     private static string? ExtractQueryValue(string query, string key)
@@ -132,7 +166,7 @@ public static class VideoEmbedValidator
             return null;
         }
 
-        string trimmed = query.TrimStart('?');
+        string trimmed = query.TrimStart('?', '#');
         foreach (string part in trimmed.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             string[] pair = part.Split('=', 2);
