@@ -1,51 +1,44 @@
 # Header appearance validation (0.74.0)
 
+**Full one-by-one matrix:** [REPORT-ALL.md](./REPORT-ALL.md) — **41 unique cases × 3 offsets (0 / 100 / 500 px)** under `all/`.  
+Assertions: **0 failures** (Floating outer stays clear; transparent+scroll-none stays clear; solid keeps paint; change→solid paints the inner panel).
+
 Fixture: `tools/starterkit-qa/header-appearance-fixture.html`  
 Script: `tools/starterkit-qa/header-appearance-screenshots.mjs`  
-Artifacts: `/opt/cursor/artifacts/header-appearance/` (copies below)
+Artifacts: `/opt/cursor/artifacts/header-appearance-all/`
 
-## Measured backgrounds (Chrome headless, 1280×800)
+## Coverage
 
-| Case | y=0 outer / inner | y=100 | y=500 |
-| --- | --- | --- | --- |
-| Floating · Transparent · Keep | clear / clear | clear / clear | clear / clear |
-| Floating · Glass → Solid | clear / glass 78% | clear / solid | clear / solid |
-| Floating · Solid · Keep | clear / solid | clear / solid | clear / solid |
-| Floating · Dark Glass · Keep | clear / dark glass 72% | clear / dark glass | clear / dark glass |
-| Standard · Transparent → Solid | clear / clear | solid / — | solid / — |
+| Sweep | What |
+| --- | --- |
+| Floating × appearance | transparent, solid, gradient, glass, dark-glass, brand, dark — keep (scroll-none) |
+| Standard × appearance | same seven appearances — keep |
+| Floating transparent × scroll | none, solid, elevate, change→solid |
+| Floating glass × scroll | none, solid, elevate, change→solid |
+| Glass → scrolled appearance | transparent, solid, gradient, glass, dark-glass, brand, dark |
+| Layouts | minimal, overlay × transparent/solid/glass/dark-glass |
+| Extras | elevate, hide-on-scroll, sticky off, page (no hero), light hero, legacy `translucent` |
 
-**Pass criteria:** Floating outer stays `rgba(0,0,0,0)` at every offset (no full-width bar). Transparent + scroll-none stays clear. Solid / Glass keep paint when scroll-none. Change-on-scroll swaps glass → solid only on the inner panel.
+## Spot checks
 
-## Screenshots
+### Floating · Transparent · Keep @ 100px (no full-width bar)
 
-### Floating · Transparent · Keep (scroll-none)
+<img alt="Floating transparent keep at 100px" src="all/floating__transparent__scroll-none-y100.png" />
 
-<img alt="Floating transparent at top" src="floating-transparent-none-y0.png" />
-<img alt="Floating transparent at 100px" src="floating-transparent-none-y100.png" />
-<img alt="Floating transparent at 500px" src="floating-transparent-none-y500.png" />
+### Floating · Brand · Keep @ 0px
 
-### Floating · Glass → Solid on scroll
+<img alt="Floating brand at top" src="all/floating__brand__scroll-none-y0.png" />
 
-<img alt="Floating glass at top" src="floating-glass-change-solid-y0.png" />
-<img alt="Floating glass→solid at 100px" src="floating-glass-change-solid-y100.png" />
-<img alt="Floating glass→solid at 500px" src="floating-glass-change-solid-y500.png" />
+### Floating · Glass → Dark Glass @ 100px
 
-### Floating · Solid · Keep
+<img alt="Floating glass to dark-glass at 100px" src="all/floating__glass__scroll-change__to-dark-glass-y100.png" />
 
-<img alt="Floating solid at top" src="floating-solid-y0.png" />
-<img alt="Floating solid at 500px" src="floating-solid-y500.png" />
+### Standard · Dark · Keep @ 0px
 
-### Floating · Dark Glass · Keep
+<img alt="Standard dark at top" src="all/standard__dark__scroll-none-y0.png" />
 
-<img alt="Floating dark glass at top" src="floating-dark-glass-y0.png" />
-<img alt="Floating dark glass at 500px" src="floating-dark-glass-y500.png" />
+### Overlay · Transparent → Solid @ 100px
 
-### Standard · Transparent → Solid
+<img alt="Overlay transparent to solid at 100px" src="all/overlay__transparent__scroll-solid-y100.png" />
 
-<img alt="Standard transparent at top" src="standard-transparent-solid-y0.png" />
-<img alt="Standard transparent→solid at 100px" src="standard-transparent-solid-y100.png" />
-
-## Automated tests
-
-- Client vitest: `header-design.test.ts` (glass clamp, transparent not converted, choice sync)
-- `HeaderDesignTests` (classes, inline glass style, scroll-solid ⇒ scrolled-bg-solid, stylesheet regression against forced `!important` scrolled solid and floating outer clear)
+See [REPORT-ALL.md](./REPORT-ALL.md) for every variation.
