@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Header appearance validation</title>
+  <link rel="stylesheet" href="../../src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css" />
+  <style>
+    :root {
+      --umbfy-color-surface-primary: #fff;
+      --umbfy-color-text-primary: #0f172a;
+      --umbfy-color-primary: #2563eb;
+      --umbfy-color-surface-inverse: #0f172a;
+      --umbfy-color-text-inverse: #f8fafc;
+      --umbfy-color-border-subtle: #e2e8f0;
+      --umbfy-container-gutter: 1.25rem;
+    }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    .umbfy-main { min-height: 1600px; }
+    .umbfy-component--hero {
+      min-height: 70vh;
+      background: linear-gradient(160deg, #0f172a, #334155) center/cover;
+      color: #f8fafc;
+      display: grid; align-content: end; padding: 4rem 1.5rem 3rem;
+      --umbfy-block-pad: 2rem;
+    }
+    .umbfy-component--hero h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.5rem); }
+    .case-label {
+      position: fixed; bottom: 12px; right: 12px; z-index: 100;
+      background: #0f172a; color: #fff; padding: .4rem .7rem; border-radius: 6px; font-size: 12px;
+    }
+    .umbfy-header__inner { display: flex; align-items: center; gap: 1.5rem; min-height: 4.5rem; }
+    .umbfy-brand { font-weight: 700; text-decoration: none; color: inherit; }
+    .umbfy-nav__list { display: flex; gap: 1.5rem; list-style: none; margin: 0; padding: 0; }
+    .umbfy-nav__link { color: inherit; text-decoration: none; font-weight: 500; }
+    .umbfy-header__cta .umbfy-btn {
+      display: inline-flex; padding: .55em 1em; border-radius: .5rem;
+      background: var(--umbfy-color-primary); color: #fff; text-decoration: none; font-weight: 600;
+    }
+    .umbfy-container { width: min(100% - 2 * var(--umbfy-container-gutter), 80rem); margin-inline: auto; }
+    .umbfy-header__menu-toggle { display: none; }
+  </style>
+</head>
+<body class="umbfy-site" data-umbfy-theme="corporate">
+  <header id="header" class="umbfy-component umbfy-component--header umbfy-component--variant-floating umbfy-header--sticky umbfy-header--transparent umbfy-header--scroll-none umbfy-header--bg-transparent umbfy-header--radius-large umbfy-header--shadow-soft umbfy-header--offset-medium"
+    data-umbfy-component="header" data-umbfy-variant="floating">
+    <div class="umbfy-header__inner umbfy-container">
+      <a class="umbfy-brand" href="#">UMBFY</a>
+      <nav class="umbfy-nav" aria-label="Primary">
+        <ul class="umbfy-nav__list">
+          <li class="umbfy-nav__item"><a class="umbfy-nav__link" href="#">Home</a></li>
+          <li class="umbfy-nav__item"><a class="umbfy-nav__link" href="#">About</a></li>
+          <li class="umbfy-nav__item"><a class="umbfy-nav__link" href="#">Services</a></li>
+        </ul>
+      </nav>
+      <div class="umbfy-header__cta"><a class="umbfy-btn umbfy-btn--primary" href="#">Contact</a></div>
+    </div>
+  </header>
+  <main class="umbfy-main">
+    <section class="umbfy-component umbfy-component--hero umbfy-on-dark umbfy-has-bg-image">
+      <h1>Floating transparent · keep appearance</h1>
+      <p>Scroll should not paint a full-width bar behind the floating panel.</p>
+    </section>
+    <section style="padding: 3rem 1.5rem;">
+      <h2>Page content</h2>
+      <p>Ordinary content below the hero. Sticky header remains over this region.</p>
+    </section>
+  </main>
+  <div class="case-label" id="label">floating · transparent · scroll-none</div>
+  <script src="../../src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-mobile-nav.js"></script>
+  <script>
+    const cases = {
+      "floating-transparent-none": {
+        classes: "umbfy-component umbfy-component--header umbfy-component--variant-floating umbfy-header--sticky umbfy-header--transparent umbfy-header--scroll-none umbfy-header--bg-transparent umbfy-header--radius-large umbfy-header--shadow-soft umbfy-header--offset-medium",
+        label: "floating · transparent · scroll-none",
+      },
+      "floating-glass-change-solid": {
+        classes: "umbfy-component umbfy-component--header umbfy-component--variant-floating umbfy-header--sticky umbfy-header--transparent umbfy-header--scroll-change umbfy-header--bg-glass umbfy-header--scrolled-bg-solid umbfy-header--radius-large umbfy-header--shadow-soft umbfy-header--offset-medium umbfy-header--glass-transition",
+        label: "floating · glass → solid on scroll",
+        style: "--umbfy-header-glass-opacity:78;--umbfy-header-glass-blur:12px;--umbfy-header-glass-saturate:140;--umbfy-header-glass-border-opacity:35;",
+      },
+      "floating-solid": {
+        classes: "umbfy-component umbfy-component--header umbfy-component--variant-floating umbfy-header--sticky umbfy-header--transparent umbfy-header--scroll-none umbfy-header--bg-solid umbfy-header--radius-large umbfy-header--shadow-soft umbfy-header--offset-medium",
+        label: "floating · solid · keep appearance",
+      },
+      "floating-dark-glass": {
+        classes: "umbfy-component umbfy-component--header umbfy-component--variant-floating umbfy-header--sticky umbfy-header--transparent umbfy-header--scroll-none umbfy-header--bg-dark-glass umbfy-header--radius-large umbfy-header--shadow-soft umbfy-header--offset-medium",
+        label: "floating · dark glass · keep appearance",
+        style: "--umbfy-header-glass-opacity:72;--umbfy-header-glass-blur:14px;--umbfy-header-glass-saturate:140;--umbfy-header-glass-border-opacity:28;",
+      },
+      "standard-transparent-solid": {
+        classes: "umbfy-component umbfy-component--header umbfy-component--variant-standard umbfy-header--sticky umbfy-header--transparent umbfy-header--scroll-solid umbfy-header--bg-transparent umbfy-header--scrolled-bg-solid",
+        label: "standard · transparent → solid on scroll",
+      },
+    };
+    const params = new URLSearchParams(location.search);
+    const key = params.get("case") || "floating-transparent-none";
+    const cfg = cases[key] || cases["floating-transparent-none"];
+    const header = document.getElementById("header");
+    header.className = cfg.classes;
+    header.style.cssText = cfg.style || "";
+    document.getElementById("label").textContent = cfg.label;
+    document.title = cfg.label;
+    const hero = document.querySelector(".umbfy-component--hero h1");
+    if (hero) hero.textContent = cfg.label;
+  </script>
+</body>
+</html>

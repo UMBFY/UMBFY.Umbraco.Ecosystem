@@ -35,8 +35,9 @@ for styles and the Header Design options.
 ## Settings
 
 - Header Style (variant), Sticky, Transparent Over Hero, Menu, Header Buttons, Top Bar
-- Header Design (0.19): width, height, padding, logo and menu position, menu gap, button position,
-  background, border, radius, shadow, offset, scrolling behaviour, phone menu layout
+- Header Design (0.19, refined 0.74): width, height, padding, logo and menu position, menu gap, button position,
+  initial / scrolled appearance (including Frosted and Dark Glass), border, radius, shadow, offset,
+  scroll behaviour, phone menu layout — see [HEADER-APPEARANCE.md](./HEADER-APPEARANCE.md)
 
 ## Defaults
 
