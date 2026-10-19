@@ -964,9 +964,11 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<div class=\"umbfy-container\">");
 
         // Shared heading chrome (composition): eyebrow position/align, weight, line — one path for every block.
+        // A CTA banner is centred by its stylesheet unless a variant lays it out side by side.
+        string? defaultAlign = component == "cta-banner" && model.VariantId is not ("horizontal" or "split") ? "center" : null;
         HeadingValue chrome = HeadingMarkup.FollowSection(
             model.Heading ?? HeadingMarkup.FromParts(heading, headingLevel, eyebrow),
-            HeadingMarkup.SectionAlign(model.CssClasses));
+            HeadingMarkup.SectionAlign(model.CssClasses) ?? defaultAlign);
         string? lead = string.IsNullOrWhiteSpace(description) ? null : E(description);
         sb.Append(HeadingMarkup.RenderIntro(
             chrome,

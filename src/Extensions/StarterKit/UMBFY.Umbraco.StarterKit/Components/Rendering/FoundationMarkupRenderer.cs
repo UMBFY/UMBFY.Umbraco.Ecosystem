@@ -791,6 +791,20 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     /// Builds a muted autoplay/loop embed URL for YouTube or Vimeo background (and inline autoplay) heroes.
     /// Enables the JS API so the unmute control can turn sound on after a visitor gesture.
     /// </summary>
+    private static string? QueryValue(Uri uri, string key)
+    {
+        foreach (string part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] pair = part.Split('=', 2);
+            if (pair.Length == 2 && pair[0] == key)
+            {
+                return Uri.UnescapeDataString(pair[1]);
+            }
+        }
+
+        return null;
+    }
+
     internal static string? HeroBackgroundEmbedUrl(string? embedUrl)
     {
         if (SafeCssUrl(embedUrl) is not { } safe ||
@@ -810,10 +824,13 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 return null;
             }
 
-            // Base path only — drop any prior query so we control autoplay/mute/loop params.
+            // Base path only — drop any prior query so we control autoplay/mute/loop params. The start time stays
+            // (the hero video script also returns there when the video loops).
+            int? start = Marketing.VideoEmbedValidator.StartSeconds(QueryValue(uri, "start"));
             return "https://www.youtube-nocookie.com/embed/" + id
                 + "?rel=0&autoplay=1&mute=1&controls=0&playsinline=1&loop=1&playlist=" + id
-                + "&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1";
+                + "&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1"
+                + (start is { } s ? "&start=" + s.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty);
         }
 
         if (host is "player.vimeo.com" or "vimeo.com" or "www.vimeo.com")
@@ -824,8 +841,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 return null;
             }
 
+            int? vimeoStart = Marketing.VideoEmbedValidator.StartSeconds(uri.Fragment.StartsWith("#t=", StringComparison.Ordinal) ? uri.Fragment[3..] : null);
             return "https://player.vimeo.com/video/" + id
-                + "?autoplay=1&muted=1&background=1&loop=1&api=1";
+                + "?autoplay=1&muted=1&background=1&loop=1&api=1"
+                + (vimeoStart is { } vs ? "#t=" + vs.ToString(System.Globalization.CultureInfo.InvariantCulture) + "s" : string.Empty);
         }
 
         return null;

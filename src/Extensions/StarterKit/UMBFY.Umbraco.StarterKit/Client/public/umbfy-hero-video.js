@@ -33,7 +33,11 @@
       if (!iframe?.contentWindow) return;
       for (const origin of origins) iframe.contentWindow.postMessage(JSON.stringify(message), origin);
     };
-    const youtube = (func) => send({ event: "command", func, args: "" }, YOUTUBE);
+    // The IFrame API's own message format: the player applies `args` with Function.apply, so it must be an array
+    // (args: "" made pause / unmute fail silently while autoplay still worked).
+    const youtube = (func, args = []) => send({ event: "command", func, args, id: 1, channel: "widget" }, YOUTUBE);
+    // Start time from the editor's link (?t=76 → start=76): the player loops back to 0:00 on its own.
+    const startAt = Number(new URL(src || "about:blank", location.href).searchParams.get("start")) || 0;
     const vimeo = (method, value) => send(value === undefined ? { method } : { method, value }, [VIMEO]);
 
     // ------------------------------------------------------------ player state → reveal
@@ -43,8 +47,10 @@
     };
     if (iframe && provider) {
       hero.classList.add("umbfy-hero--video-waiting");
+      let heard = false;
       window.addEventListener("message", (event) => {
         if (event.source !== iframe.contentWindow) return;
+        heard = true;
         let data = event.data;
         if (typeof data === "string") {
           try { data = JSON.parse(data); } catch { return; }
@@ -55,7 +61,11 @@
           if (data.event === "onReady") applyPlayback();
           const state = data.event === "onStateChange" ? data.info : data.info?.playerState;
           if (state === 1) setPlaying(true);
-          else if (state === 0 || state === 2) setPlaying(false);
+          else if (state === 0 && startAt > 0 && !paused) {
+            // Loop from the chosen start time, not from 0:00.
+            youtube("seekTo", [startAt, true]);
+            youtube("playVideo");
+          } else if (state === 0 || state === 2) setPlaying(false);
         } else if (provider === "vimeo" && event.origin === VIMEO) {
           if (data.event === "ready") {
             for (const name of ["play", "playing", "pause", "ended"]) vimeo("addEventListener", name);
@@ -68,6 +78,12 @@
         if (provider === "youtube") send({ event: "listening", id: 1, channel: "widget" }, YOUTUBE);
         else vimeo("ping");
       };
+      // The player starts listening some time after its page loads: knock until it answers (like the IFrame API).
+      let tries = 0;
+      const knock = window.setInterval(() => {
+        if (heard || ++tries > 40) window.clearInterval(knock);
+        else listen();
+      }, 250);
       iframe.addEventListener("load", listen);
       listen();
     }

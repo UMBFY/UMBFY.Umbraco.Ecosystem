@@ -24,7 +24,8 @@
     <main id="umbfy-main" class="@site.MainClass" tabindex="-1">
         @if (crumbs.Placement == BreadcrumbPlacement.InBanner)
         {
-            @await Html.UmbfyBreadcrumbsAsync(inBanner: true)
+            @* Over the opening Hero; a page without one gets a normal trail (the overlay layout covered its title). *@
+            @await Html.UmbfyBreadcrumbsAsync(inBanner: Model.UmbfyStartsWithHero())
         }
         else if (crumbs.Placement == BreadcrumbPlacement.AfterBanner && !Model.UmbfyStartsWithHero())
         {
