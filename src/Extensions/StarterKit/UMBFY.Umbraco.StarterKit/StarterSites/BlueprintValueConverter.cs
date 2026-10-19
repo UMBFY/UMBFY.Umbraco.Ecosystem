@@ -66,6 +66,7 @@ public sealed class BlueprintValueConverter
     public const string Integer = "Umbraco.Integer";
     public const string Decimal = "Umbraco.Decimal";
     public const string DateTimeEditor = "Umbraco.DateTime";
+    public const string DateTimeWithTimeZoneEditor = "Umbraco.DateTimeWithTimeZone";
     public const string BlockList = "Umbraco.BlockList";
     public const string BlockGrid = "Umbraco.BlockGrid";
     public const string PlainJson = "Umbraco.Plain.Json";
@@ -154,6 +155,11 @@ public sealed class BlueprintValueConverter
             return ResolveDate(value);
         }
 
+        if (property.EditorAlias == DateTimeWithTimeZoneEditor)
+        {
+            return Moment(value) is { } at ? Components.Marketing.CountdownDate.PickerJson(at) : null;
+        }
+
         JsonNode? stored = Convert(property, value);
         return stored switch
         {
@@ -167,10 +173,21 @@ public sealed class BlueprintValueConverter
     }
 
     /// <summary>Value inside block JSON (element <c>values[].value</c>).</summary>
-    public JsonNode? ElementValue(BlueprintProperty property, JsonNode? value) =>
-        property.EditorAlias == DateTimeEditor
-            ? ResolveDate(value)?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
-            : Convert(property, value);
+    public JsonNode? ElementValue(BlueprintProperty property, JsonNode? value) => property.EditorAlias switch
+    {
+        DateTimeEditor => ResolveDate(value)?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+        // A string, also inside blocks: Umbraco's value converter for this editor reads only JSON text.
+        DateTimeWithTimeZoneEditor => Moment(value) is { } at ? JsonValue.Create(Components.Marketing.CountdownDate.PickerJson(at)) : null,
+        _ => Convert(property, value),
+    };
+
+    /// <summary>Kits give a moment as ISO text ("2030-06-15T09:00:00Z") or as the picker's value.</summary>
+    private static DateTimeOffset? Moment(JsonNode? value) => value switch
+    {
+        JsonObject picked => Components.Marketing.CountdownDate.Parse(picked.ToJsonString()),
+        JsonValue text when text.TryGetValue(out string? iso) => Components.Marketing.CountdownDate.Parse(iso),
+        _ => null,
+    };
 
     private JsonNode? Convert(BlueprintProperty property, JsonNode? value)
     {

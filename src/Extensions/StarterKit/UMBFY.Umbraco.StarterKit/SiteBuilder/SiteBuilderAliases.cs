@@ -325,6 +325,7 @@ public static class SiteBuilderAliases
     public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
     public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");
     public static readonly Guid TabNumberDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002f");
+    public static readonly Guid CountdownDateDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000032");
 
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");

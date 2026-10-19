@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.74.0
+
+**Countdown: a real date picker, no invented timer, and a layout that holds on phones.** One schema change (below). Kit pages render as before (216 of 216 identical); a SaaS site imported from the kit shows the same countdown as before, now stored as a picked date.
+
+- **Target date is a date, time and time zone picker** (Umbraco's Date Time with Time Zone editor, new data type "UMBFY - Countdown Date"). It was a free text box that took ISO text such as `2030-06-15T09:00:00Z`, which most editors would not type correctly. The property alias stays `targetDate`.
+- **Upgrade:** existing text dates in Countdown blocks (any nesting, current and older block formats) are converted to the picker's value once, so the picker shows them. A page with nothing pending is published again (nothing visible changes); a page with unpublished changes is only saved, so no draft goes live. A value that is not a date is left for the editor to see. The renderer still reads typed ISO text, and the kit importer converts kit dates.
+- **No target date, no timer.** A Countdown without a date counted down to "this time tomorrow", for ever. It now shows its heading and text only.
+- **The heading is centred like the timer** (it sat at the start above a centred timer). Choosing start or end alignment moves the heading and the units together; end-aligned section headers in every component sit at the end (they stayed at the start of their box).
+- **Phones:** the units sit two by two instead of wrapping 2 + 1 + 1; the Inline variant wraps whole units.
+- **Minimal variant:** `14 : 35 : 22` separators, and the labels are kept for screen readers (they were removed, so a screen reader heard four bare numbers).
+
 ## 0.73.0
 
 **Logo Cloud: readable on every background, one row on phones, and section headings follow the section's alignment.** No schema change. Kit pages change only where a section is centred (77 of 216 pages: the heading and eyebrow are centred instead of left-aligned), on phones where a Logo Cloud uses Inline Row, and in the CTA banner heading and footer column titles (see below).

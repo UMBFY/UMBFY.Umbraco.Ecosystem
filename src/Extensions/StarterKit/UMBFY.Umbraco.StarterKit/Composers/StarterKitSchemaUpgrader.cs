@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
@@ -62,6 +63,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     private readonly IWebsiteSettingsProvisioner _websiteSettings;
     private readonly IHeaderFooterConsolidator _headerFooter;
     private readonly IGlobalDefaultsRetirement _globalDefaults;
+    private readonly ICountdownDateUpgrade _countdownDates;
     private readonly IUmbracoContextFactory _umbracoContexts;
     private readonly ILogger<StarterKitSchemaUpgrader> _logger;
 
@@ -74,6 +76,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         IWebsiteSettingsProvisioner websiteSettings,
         IHeaderFooterConsolidator headerFooter,
         IGlobalDefaultsRetirement globalDefaults,
+        ICountdownDateUpgrade countdownDates,
         IUmbracoContextFactory umbracoContexts,
         ILogger<StarterKitSchemaUpgrader> logger)
     {
@@ -85,6 +88,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         _websiteSettings = websiteSettings;
         _headerFooter = headerFooter;
         _globalDefaults = globalDefaults;
+        _countdownDates = countdownDates;
         _umbracoContexts = umbracoContexts;
         _logger = logger;
     }
@@ -103,7 +107,8 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
                !string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal) ||
-               !string.Equals(_keyValues.GetValue(GlobalDefaultsRemovedStampKey), GlobalDefaultsRemovedComplete, StringComparison.Ordinal);
+               !string.Equals(_keyValues.GetValue(GlobalDefaultsRemovedStampKey), GlobalDefaultsRemovedComplete, StringComparison.Ordinal) ||
+               !string.Equals(_keyValues.GetValue(CountdownDatesStampKey), CountdownDatesComplete, StringComparison.Ordinal);
     }
 
     public SchemaUpgradeStatus GetStatus()
@@ -180,6 +185,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             changes += OrganizeConfiguration(force, notes);
             changes += await ConsolidateHeadersAndFootersAsync(notes).ConfigureAwait(false);
             changes += await RemoveGlobalDefaultsAsync(notes).ConfigureAwait(false);
+            changes += UpgradeCountdownDates(notes);
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, true, stamp, changes, notes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -309,6 +315,35 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         }
 
         return result.SitesUpdated + result.NodesCopied;
+    }
+
+    /// <summary>
+    /// 0.74: countdown target dates typed as ISO text become the date picker's value (once, after the schema step
+    /// switched the field to the picker). Runs again on the next start until every page is done.
+    /// </summary>
+    private int UpgradeCountdownDates(List<string> notes)
+    {
+        if (string.Equals(_keyValues.GetValue(CountdownDatesStampKey), CountdownDatesComplete, StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
+        CountdownDateUpgradeResult result = _countdownDates.Run();
+        foreach (string message in result.Messages)
+        {
+            _logger.LogInformation("UMBFY countdowns: {Message}", message);
+        }
+
+        if (result.IsComplete)
+        {
+            _keyValues.SetValue(CountdownDatesStampKey, CountdownDatesComplete);
+        }
+        else
+        {
+            notes.AddRange(result.Messages.Where(m => m.Contains("could not", StringComparison.Ordinal)));
+        }
+
+        return result.PagesUpdated;
     }
 
     private SchemaUpgradeRun? ReadLastRun()

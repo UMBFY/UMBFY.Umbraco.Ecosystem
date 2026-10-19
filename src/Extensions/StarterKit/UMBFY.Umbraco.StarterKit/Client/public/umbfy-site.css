@@ -245,7 +245,9 @@ body.umbfy-site {
    inherited/initial values, exactly as before the setting existed. Sections with their own alignment win. */
 .umbfy-section-header { text-align: var(--umbfy-section-header-align); margin-inline: var(--umbfy-section-header-margin); }
 :is(.umbfy-text-start, .umbfy-text-center, .umbfy-text-end, .umbfy-component--cta-banner) .umbfy-section-header { text-align: inherit; }
-.umbfy-text-start .umbfy-section-header, .umbfy-text-end .umbfy-section-header { margin-inline: 0; }
+.umbfy-text-start .umbfy-section-header { margin-inline: 0; }
+/* End: the (max 48rem) heading box moves to the end too; with margin 0 end-aligned text sat mid-page. */
+.umbfy-text-end .umbfy-section-header { margin-inline: auto 0; }
 .umbfy-text-center .umbfy-section-header, .umbfy-component--cta-banner .umbfy-section-header { margin-inline: auto; }
 .umbfy-eyebrow {
   margin: 0 0 var(--umbfy-space-2, .5rem) !important;
@@ -2421,6 +2423,19 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 /* ---------- Around: countdown, schedule, case studies ---------- */
 .umbfy-countdown { text-align: center; }
 .umbfy-countdown__units { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--umbfy-space-4, 1rem) var(--umbfy-space-6, 1.5rem); list-style: none; margin: 0; padding: 0; }
+/* Centred by default (heading too); Start / End alignment moves the heading and the timer together. */
+.umbfy-component--countdown:not(.umbfy-text-start):not(.umbfy-text-end) .umbfy-section-header { text-align: center; margin-inline: auto; }
+.umbfy-component--countdown.umbfy-text-start .umbfy-countdown { text-align: start; }
+.umbfy-component--countdown.umbfy-text-start .umbfy-countdown__units { justify-content: flex-start; }
+.umbfy-component--countdown.umbfy-text-end .umbfy-countdown { text-align: end; }
+.umbfy-component--countdown.umbfy-text-end .umbfy-countdown__units { justify-content: flex-end; }
+@media (max-width: 29.99rem) {
+  /* Phones: two by two (four units wrapped 2 + 1 + 1). */
+  .umbfy-countdown__units { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; }
+  .umbfy-component--countdown.umbfy-text-start .umbfy-countdown__units { justify-items: start; }
+  .umbfy-component--countdown.umbfy-text-end .umbfy-countdown__units { justify-items: end; }
+  .umbfy-component--countdown.umbfy-component--variant-cards .umbfy-countdown__unit { justify-self: stretch; }
+}
 .umbfy-countdown__unit { display: grid; gap: .25rem; min-width: 4.5rem; }
 .umbfy-countdown__value { font-size: clamp(1.75rem, 4vw + .5rem, 3rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .umbfy-countdown__label { font-size: .85rem; color: var(--umbfy-color-text-secondary, #475569); text-transform: uppercase; letter-spacing: .06em; }
@@ -2429,7 +2444,22 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-component--countdown.umbfy-component--variant-inline .umbfy-countdown__units { gap: var(--umbfy-space-3, .75rem); }
 .umbfy-component--countdown.umbfy-component--variant-inline .umbfy-countdown__unit { min-width: 0; grid-auto-flow: column; align-items: baseline; gap: .35rem; }
 .umbfy-component--countdown.umbfy-component--variant-inline .umbfy-countdown__value { font-size: 1.5rem; }
-.umbfy-component--countdown.umbfy-component--variant-minimal .umbfy-countdown__label { display: none; }
+/* Minimal: numbers only, with separators; the labels stay for screen readers ("1169 22 25 08" read as one number). */
+.umbfy-component--countdown.umbfy-component--variant-minimal .umbfy-countdown__label {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.umbfy-component--countdown.umbfy-component--variant-minimal .umbfy-countdown__units { gap: var(--umbfy-space-2, .5rem); }
+.umbfy-component--countdown.umbfy-component--variant-minimal .umbfy-countdown__unit { min-width: 0; display: flex; align-items: baseline; gap: var(--umbfy-space-2, .5rem); }
+.umbfy-component--countdown.umbfy-component--variant-minimal .umbfy-countdown__unit + .umbfy-countdown__unit::before {
+  content: ":"; font-size: clamp(1.75rem, 4vw + .5rem, 3rem); font-weight: 700; line-height: 1; opacity: .4;
+}
+@media (max-width: 29.99rem) {
+  .umbfy-component--countdown.umbfy-component--variant-minimal .umbfy-countdown__units { display: flex; flex-wrap: nowrap; }
+  /* Inline reads as one strip: units wrap whole rather than squeezing their labels into a grid cell. */
+  .umbfy-component--countdown.umbfy-component--variant-inline .umbfy-countdown__units { display: flex; }
+  .umbfy-component--countdown.umbfy-component--variant-inline .umbfy-countdown__unit { white-space: nowrap; }
+  .umbfy-component--countdown.umbfy-component--variant-minimal :is(.umbfy-countdown__value, .umbfy-countdown__unit + .umbfy-countdown__unit::before) { font-size: 1.75rem; }
+}
 
 .umbfy-schedule__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 .umbfy-schedule__session { display: grid; gap: var(--umbfy-space-3, .75rem); grid-template-columns: minmax(6rem, 10rem) 1fr; padding-block: var(--umbfy-space-5, 1.25rem); border-bottom: 1px solid var(--umbfy-color-border, #e2e8f0); }
