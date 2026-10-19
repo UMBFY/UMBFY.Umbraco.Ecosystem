@@ -451,7 +451,14 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 new Dictionary<string, object> { ["default"] = true },
                 created, skipped, cancellationToken)
             .ConfigureAwait(false);
-        NavigationDataTypes nav = await EnsureNavigationDataTypesAsync(dts, buttonGroup, iconPicker, toggleOn, created, skipped, cancellationToken)
+        // 0.70: Process steps pick their icon like Features and Cards (the value is the same icon key).
+        await RepointPropertyAsync(ComponentSchemaAliases.StepItemKey, "iconKey", iconPicker, [dts.TextBox.Key], created, cancellationToken)
+            .ConfigureAwait(false);
+
+        // 0.70: FAQ "Allow Multiple Open" behaves as on when never set; show it on so the editor matches the page.
+        await RepointPropertyAsync(ComponentSchemaAliases.FaqContentKey, "allowMultipleOpen", toggleOn, [dts.TrueFalse.Key], created, cancellationToken)
+            .ConfigureAwait(false);
+                NavigationDataTypes nav = await EnsureNavigationDataTypesAsync(dts, buttonGroup, iconPicker, toggleOn, created, skipped, cancellationToken)
             .ConfigureAwait(false);
         nav = nav with
         {

@@ -122,6 +122,27 @@ public static class HeadingMarkup
             .Append(E(heading.Eyebrow)).Append("</p>");
     }
 
+    /// <summary>
+    /// Heading of a form-style block (Contact Form, Newsletter, Search Results). Plain text keeps the block's own
+    /// markup; an eyebrow, line, weight or alignment from the Heading editor renders the shared heading chrome.
+    /// The heading's element (h1–h6, p) applies when no Heading Style overrides it.
+    /// </summary>
+    public static string RenderBlockHeading(HeadingValue heading, UmbfyTextStyle? style, string headingClass)
+    {
+        if (string.IsNullOrWhiteSpace(heading.Text))
+        {
+            return string.Empty;
+        }
+
+        if (heading.HasChrome)
+        {
+            return RenderChrome(heading, new Options(HeadingClass: headingClass, HeadingStyle: style, HeaderClass: null));
+        }
+
+        UmbfyTextStyle tag = style ?? new UmbfyTextStyle(heading.Level is >= 1 and <= 6 || heading.Element == "p" ? heading.Element : "h2");
+        return tag.Open(headingClass) + E(heading.Text) + tag.Close();
+    }
+
     /// <summary>Builds a <see cref="HeadingValue"/> from legacy string fields (tests / older models).</summary>
     public static HeadingValue FromParts(string? text, int level = 2, string? eyebrow = null) =>
         new(

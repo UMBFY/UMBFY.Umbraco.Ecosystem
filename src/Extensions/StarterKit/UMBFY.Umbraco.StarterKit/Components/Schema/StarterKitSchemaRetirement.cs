@@ -372,6 +372,10 @@ public static class RetiredSchema
         new(ComponentSchemaAliases.HeroSettingsKey, SiteBuilderAliases.HeadingStyle),
         new(ComponentSchemaAliases.HeroSettingsKey, SiteBuilderAliases.TextStyle),
 
+        // 0.70: Tabs and Video have no introduction, so Intro Text Style styled nothing.
+        new(ComponentSchemaAliases.TabsSettingsKey, SiteBuilderAliases.TextStyle),
+        new(ComponentSchemaAliases.VideoEmbedSettingsKey, SiteBuilderAliases.TextStyle),
+
         // Text Colour retired everywhere: dark / image / brand backgrounds switch via umbfy-on-dark.
         // The picker invited non-text tokens (Accent Foreground, surfaces) and fought auto-contrast.
         .. TextTokenRetirements,

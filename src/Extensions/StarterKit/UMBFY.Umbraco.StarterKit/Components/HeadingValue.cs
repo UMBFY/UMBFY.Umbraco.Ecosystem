@@ -40,6 +40,10 @@ public sealed record HeadingValue(
 
     public bool HasEyebrow => !string.IsNullOrWhiteSpace(Eyebrow);
 
+    /// <summary>True when the editor set more than the text: an eyebrow, a line, a weight or an alignment.</summary>
+    public bool HasChrome =>
+        ShowsEyebrow || EffectiveLine != "none" || Weight != "m" || EyebrowAlign is "center" or "end";
+
     /// <summary>Eyebrow is shown when text exists and position is not <c>none</c>.</summary>
     public bool ShowsEyebrow => HasEyebrow && !string.Equals(EyebrowPosition, "none", StringComparison.Ordinal);
 

@@ -33,7 +33,9 @@ public sealed record ContactFormRenderModel(
     bool IsPreview,
     bool DeliveryConfigured,
     string? NewsletterOptIn = null,
-    UmbfyTextStyle? HeadingStyle = null);
+    UmbfyTextStyle? HeadingStyle = null,
+    HeadingValue? HeadingChrome = null,
+    UmbfyTextStyle? LeadStyle = null);
 
 /// <summary>Posted contact form values (already trimmed).</summary>
 public sealed record ContactFormInput(

@@ -19,7 +19,8 @@ public sealed record HeroContent(
     string HeadingWeight = "m",
     string HeadingLine = "none",
     string HeadingLineWidth = "m",
-    MediaSourceKind MediaKind = MediaSourceKind.None)
+    MediaSourceKind MediaKind = MediaSourceKind.None,
+    bool HeadingIsParagraph = false)
 {
     public bool HasMedia =>
         MediaKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo

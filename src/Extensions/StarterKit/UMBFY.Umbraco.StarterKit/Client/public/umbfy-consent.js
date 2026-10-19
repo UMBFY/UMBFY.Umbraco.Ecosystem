@@ -161,6 +161,24 @@
     if (typeof window.plausible === "function") window.plausible("Lead", { props: { form: type } });
   });
 
+  // Button tracking (button › Tracking Settings): data-umbfy-event (event name) and data-umbfy-track (interaction id)
+  // become one click event in whichever analytics tool is running; nothing is sent before consent.
+  document.addEventListener("click", (event) => {
+    const el = event.target instanceof Element ? event.target.closest("[data-umbfy-event], [data-umbfy-track]") : null;
+    if (!el) return;
+    const name = el.getAttribute("data-umbfy-event") || "cta_click";
+    const id = el.getAttribute("data-umbfy-track") || "";
+    const label = (el.textContent || "").trim().slice(0, 100);
+    const url = el.getAttribute("href") || "";
+    if (config.provider === "gtm" && googleStarted) {
+      window.dataLayer.push({ event: name, umbfy_interaction_id: id, umbfy_label: label, umbfy_url: url });
+    } else if (typeof window.gtag === "function" && googleStarted) {
+      window.gtag("event", name, { interaction_id: id, link_text: label, link_url: url });
+    }
+    if (matomoStarted && window._paq) window._paq.push(["trackEvent", "UMBFY", name, id || label]);
+    if (typeof window.plausible === "function") window.plausible(name, { props: { interaction: id || label } });
+  });
+
   // Scripts the site added as <script type="text/plain" data-umbfy-consent="analytics|marketing">.
   const activateDeferred = (state) => {
     document.querySelectorAll('script[type="text/plain"][data-umbfy-consent]').forEach((el) => {

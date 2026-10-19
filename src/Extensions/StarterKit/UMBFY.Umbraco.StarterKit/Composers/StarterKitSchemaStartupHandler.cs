@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
@@ -43,10 +44,19 @@ public sealed class StarterKitSchemaStartupHandler :
         _logger = logger;
     }
 
-    /// <summary>Stamp that changes whenever the component or Site Builder schema changes.</summary>
+    /// <summary>
+    /// Stamp that changes with every package version (and with the schema constants), so each release's schema
+    /// steps run once on upgrade. 0.70: before, only the constants counted, and sites already on 0.67+ never ran the
+    /// 0.68 / 0.69 schema changes. Every step is idempotent, so re-running on a release that changed nothing is safe.
+    /// </summary>
     public static string CurrentStamp(StarterKitOptions options) =>
-        ComponentSchemaAliases.SchemaInstallerVersion + "|" + SiteBuilderAliases.SchemaVersion +
+        ComponentSchemaAliases.SchemaInstallerVersion + "|" + SiteBuilderAliases.SchemaVersion + "|" + PackageVersion +
         (options.InstallDemoDocumentTypes ? "|demo" : string.Empty);
+
+    private static readonly string PackageVersion =
+        typeof(StarterKitSchemaStartupHandler).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? "0";
 
     /// <summary>
     /// Before the site takes requests: when this start will change the schema or content, close the

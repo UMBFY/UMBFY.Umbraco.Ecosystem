@@ -1344,6 +1344,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-card p { color: var(--umbfy-color-text-secondary, #334155); }
 .umbfy-card .umbfy-btn-group { margin-top: auto; position: relative; z-index: 1; }
 .umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card { border: 0; box-shadow: none; background: transparent; padding: 0; }
+/* 0.70: Image Top = the image inset in the card (rounded, inside the padding); Standard bleeds to the edges. */
+.umbfy-component--card-grid.umbfy-component--variant-image-top .umbfy-card__media { width: 100%; margin: 0 0 var(--umbfy-space-3, .75rem); border-radius: var(--umbfy-radius-medium, .5rem); }
 
 /* Per-card appearance (SK-08.12): each card may carry its own scheme, type, media placement and span. */
 .umbfy-card.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
@@ -1355,6 +1357,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-card__icon { --umbfy-icon-size: 2rem; color: var(--umbfy-color-primary, #2563eb); }
 .umbfy-card.umbfy-scheme .umbfy-card__icon, .umbfy-card--media-background .umbfy-card__icon { color: inherit; }
 .umbfy-card--type-icon .umbfy-card__icon { --umbfy-icon-size: 2.5rem; }
+/* 0.70: Image card = the picture leads (taller, no icon); a per-card Image Shape still wins (later rule). */
+.umbfy-card--type-image .umbfy-card__media { aspect-ratio: 4 / 3; }
+.umbfy-card--type-image .umbfy-card__icon { display: none; }
 .umbfy-card--type-featured { border-width: 2px; border-color: var(--umbfy-color-primary, #2563eb); box-shadow: var(--umbfy-card-shadow-hover, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1))); }
 .umbfy-card--type-minimal:not(.umbfy-scheme) { border: 0; box-shadow: none; background: transparent; padding: 0; }
 .umbfy-card--ratio-1-1 .umbfy-card__media { aspect-ratio: 1 / 1; }
@@ -1362,6 +1367,7 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-card--ratio-3-2 .umbfy-card__media { aspect-ratio: 3 / 2; }
 .umbfy-card--ratio-16-9 .umbfy-card__media { aspect-ratio: 16 / 9; }
 .umbfy-card--ratio-3-4 .umbfy-card__media { aspect-ratio: 3 / 4; }
+.umbfy-card--ratio-21-9 .umbfy-card__media { aspect-ratio: 21 / 9; }
 @media (min-width: 40rem) {
   .umbfy-card--media-start, .umbfy-card--media-end { display: grid; grid-template-columns: 40% 1fr; column-gap: var(--umbfy-space-6, 1.5rem); align-content: start; }
   .umbfy-card--media-start > :not(.umbfy-card__media), .umbfy-card--media-end > :not(.umbfy-card__media) { grid-column: 2; }
@@ -1940,8 +1946,11 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-type-button { font-size: var(--umbfy-type-button-size, 1rem); font-weight: var(--umbfy-type-button-weight, 600); }
 
 /* Gap: every option, on every list block that has the setting */
-:is(.umbfy-gap-none, .umbfy-gap-compact, .umbfy-gap-comfortable, .umbfy-gap-spacious, .umbfy-gap-extra-spacious) > .umbfy-container >
-  :is(.umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-pricing__plans, .umbfy-gallery__list, .umbfy-icon-list) { gap: var(--umbfy-list-gap); }
+:is(.umbfy-gap-none, .umbfy-gap-compact, .umbfy-gap-comfortable, .umbfy-gap-spacious, .umbfy-gap-extra-spacious, .umbfy-gap-custom) > .umbfy-container >
+  :is(.umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-pricing__plans, .umbfy-gallery__list, .umbfy-icon-list, .umbfy-team__list, .umbfy-case-study__list) { gap: var(--umbfy-list-gap); }
+/* 0.70: a custom gap (Spacing picker › Custom, the top value) on every block that has Gap. */
+.umbfy-gap-custom { --umbfy-list-gap: var(--umbfy-gap-custom); --umbfy-columns-gap: var(--umbfy-gap-custom); --umbfy-footer-row-gap: var(--umbfy-gap-custom); }
+.umbfy-gap-custom .umbfy-feature-grid__items, .umbfy-gap-custom .umbfy-card-grid__items { gap: var(--umbfy-gap-custom); }
 .umbfy-gap-none { --umbfy-list-gap: 0; }
 .umbfy-gap-compact { --umbfy-list-gap: var(--umbfy-space-3, .75rem); }
 .umbfy-gap-comfortable { --umbfy-list-gap: var(--umbfy-space-6, 1.5rem); }

@@ -138,9 +138,9 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             ApplyLegacyTextColor(settings, style);
         }
         ApplySpacing(settings, "spacing", "umbfy-pad-", classes, style);
-        ApplySpacing(settings, "gap", "umbfy-gap-", classes, style: null);
+        ApplyGap(settings, classes, style);
         ApplyLayout(settings, classes);
-        ApplyTypography(settings, classes);
+        ApplyTypography(settings, classes, style);
         ApplyResponsive(settings, classes);
         ApplyGridLayout(settings, classes, style);
         ApplyCssClass(settings, classes);
@@ -409,6 +409,22 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         }
     }
 
+    /// <summary>Gap between items: a preset class, or a custom length (the Spacing picker's top value) as a variable.</summary>
+    private static void ApplyGap(IPublishedElement settings, List<string> classes, StringBuilder style)
+    {
+        ApplySpacing(settings, "gap", "umbfy-gap-", classes, style: null);
+        SpacingStyleValue? gap = PublishedValues.Json<SpacingStyleValue>(settings, "gap");
+        if (gap is { Mode: StyleValueMode.Custom, CustomBox: { } box })
+        {
+            int before = style.Length;
+            AppendSpacing(style, "--umbfy-gap-custom", box.Top ?? box.Left);
+            if (style.Length > before)
+            {
+                classes.Add("umbfy-gap-custom");
+            }
+        }
+    }
+
     private static void ApplyLayout(IPublishedElement settings, List<string> classes)
     {
         // "alignment" holds a Layout value on most settings elements; fall back to a plain dropdown value.
@@ -448,7 +464,12 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         }
     }
 
-    private static void ApplyTypography(IPublishedElement settings, List<string> classes)
+    /// <summary>
+    /// Text Style of the whole block (Text section): size, weight, line height, tracking, font, capitals,
+    /// alignment and colour, through the same resolver as Heading / Intro Text Style. The element choice does not
+    /// apply here (the block keeps its section element).
+    /// </summary>
+    private static void ApplyTypography(IPublishedElement settings, List<string> classes, StringBuilder style)
     {
         TypographyStyleValue? typography = PublishedValues.Json<TypographyStyleValue>(settings, "typography");
         if (typography is null || typography.Mode == StyleValueMode.Inherit)
@@ -456,14 +477,15 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             return;
         }
 
-        if (typography.RoleId is { } role && role.StartsWith("type.", StringComparison.Ordinal) && TokenIdPattern().IsMatch(role))
+        UmbfyTextStyle resolved = UmbfyTextStyle.Resolve(typography, "div", UmbfyTextStyle.TextElements);
+        if (resolved.Classes is { } typeClasses)
         {
-            classes.Add("umbfy-type-" + role["type.".Length..]);
+            classes.AddRange(typeClasses.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         }
 
-        if (typography.Alignment is { } align && Alignments.Contains(align))
+        if (resolved.Style is { } color)
         {
-            classes.Add("umbfy-text-" + align.ToLowerInvariant());
+            style.Append(color).Append(';');
         }
     }
 

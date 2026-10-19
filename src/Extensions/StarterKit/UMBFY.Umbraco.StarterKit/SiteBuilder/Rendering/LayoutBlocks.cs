@@ -136,13 +136,13 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
             sb.Append("<div class=\"umbfy-contact-form__intro\">");
             if (!string.IsNullOrWhiteSpace(m.Heading))
             {
-                UmbfyTextStyle heading = m.HeadingStyle ?? new UmbfyTextStyle("h2");
-                sb.Append(heading.Open("umbfy-contact-form__heading")).Append(E(m.Heading)).Append(heading.Close());
+                sb.Append(IntroHeading(m.Heading, m.HeadingChrome, m.HeadingStyle, "umbfy-contact-form__heading"));
             }
 
             if (!string.IsNullOrWhiteSpace(m.Description))
             {
-                sb.Append("<p class=\"umbfy-contact-form__description\">").Append(E(m.Description)).Append("</p>");
+                UmbfyTextStyle lead = m.LeadStyle ?? new UmbfyTextStyle("p");
+                sb.Append(lead.Open("umbfy-contact-form__description")).Append(E(m.Description)).Append(lead.Close());
             }
 
             sb.Append("</div>");
@@ -241,13 +241,13 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
             sb.Append("<div class=\"umbfy-newsletter__intro\">");
             if (!string.IsNullOrWhiteSpace(m.Heading))
             {
-                UmbfyTextStyle heading = m.HeadingStyle ?? new UmbfyTextStyle("h2");
-                sb.Append(heading.Open("umbfy-newsletter__heading")).Append(E(m.Heading)).Append(heading.Close());
+                sb.Append(IntroHeading(m.Heading, m.HeadingChrome, m.HeadingStyle, "umbfy-newsletter__heading"));
             }
 
             if (!string.IsNullOrWhiteSpace(m.Description))
             {
-                sb.Append("<p class=\"umbfy-newsletter__description\">").Append(E(m.Description)).Append("</p>");
+                UmbfyTextStyle lead = m.LeadStyle ?? new UmbfyTextStyle("p");
+                sb.Append(lead.Open("umbfy-newsletter__description")).Append(E(m.Description)).Append(lead.Close());
             }
 
             sb.Append("</div>");
@@ -320,6 +320,18 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
 
         sb.Append("</form></div></div></div></section>");
         return sb.ToString();
+    }
+
+    /// <summary>Form heading: the Heading editor's element and decoration, or the Heading Style when one is set.</summary>
+    private static string IntroHeading(string? text, HeadingValue? chrome, UmbfyTextStyle? style, string headingClass)
+    {
+        if (chrome is not null)
+        {
+            return Components.Rendering.HeadingMarkup.RenderBlockHeading(chrome, style, headingClass);
+        }
+
+        UmbfyTextStyle tag = style ?? new UmbfyTextStyle("h2");
+        return tag.Open(headingClass) + E(text) + tag.Close();
     }
 
     private static void Hidden(StringBuilder sb, string name, string value) =>
