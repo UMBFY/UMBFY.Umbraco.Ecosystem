@@ -53,6 +53,16 @@ export interface ThemeDesignerPreview {
   contrast: ThemeDesignerContrast[];
   /** SK-08.12: the theme's colour schemes with their readability checks. */
   schemes?: DesignScheme[];
+  /** 0.71: theme colours the header and footer text fields offer (token id, name, value in this theme). */
+  colors?: ThemeColorChoice[];
+  /** 0.71: what each optional brand colour field is when left on Auto (field → hex). */
+  auto?: Record<string, string>;
+}
+
+export interface ThemeColorChoice {
+  id: string;
+  name: string;
+  value: string;
 }
 
 export function fetchThemeDesignerOptions(

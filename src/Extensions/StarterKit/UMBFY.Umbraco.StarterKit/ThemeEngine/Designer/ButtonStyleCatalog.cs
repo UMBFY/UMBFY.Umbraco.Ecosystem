@@ -176,7 +176,33 @@ public static class ButtonStyleCatalog
         return css.ToString();
     }
 
-    private static void AppendButtonBlock(StringBuilder css, string sel, RecipeButtonStyle s)
+    /// <summary>
+    /// A theme's button style by id: a registry style, or a built-in variant expressed as one (used where the
+    /// theme restyles buttons it does not render itself, e.g. the header and newsletter buttons).
+    /// </summary>
+    internal static RecipeButtonStyle? Find(string? id, RecipeButtons? buttons)
+    {
+        if (string.IsNullOrEmpty(id))
+        {
+            return null;
+        }
+
+        if (buttons?.Styles?.FirstOrDefault(s => s.Id == id) is { } custom)
+        {
+            return custom;
+        }
+
+        if (id == DefaultId)
+        {
+            return CreateDefault();
+        }
+
+        return BuiltIn.FirstOrDefault(b => b.Id == id) is { } builtIn
+            ? new RecipeButtonStyle { Id = id, Name = builtIn.Name, Base = builtIn.Base, Scheme = builtIn.Scheme ?? "brand" }
+            : null;
+    }
+
+    internal static void AppendButtonBlock(StringBuilder css, string sel, RecipeButtonStyle s)
     {
         string bg = "var(" + ColorSchemes.Var(s.Scheme, "bg") + ")";
         string fg = "var(" + ColorSchemes.Var(s.Scheme, "fg") + ")";

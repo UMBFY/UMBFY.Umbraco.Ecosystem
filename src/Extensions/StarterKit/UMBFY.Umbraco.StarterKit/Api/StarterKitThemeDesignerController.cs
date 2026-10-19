@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.StarterKit.Backoffice;
+using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
@@ -247,6 +248,7 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         // Self-hosted fonts are copied on first real use; the preview loads them from Google.
         string? fonts = build.GoogleFontsUrl ?? (build.SelfHostedGoogleFonts.Count > 0 ? ThemeRecipeBuilder.GoogleStylesheetUrl(recipe) : null);
         ThemePreview preview = new(build.Effective, css, fonts);
+        IReadOnlyDictionary<string, string> tokens = TokenReferenceResolver.Resolve(build.Effective.Tokens.ToFlatTokenMap(), out _);
 
         string token = request.Token is { } existing && _previews.Update(existing, preview) ? existing : _previews.Create(preview);
         return Ok(new ThemeDesignerPreview(
@@ -256,7 +258,9 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
             fonts,
             build.Contrast.Select(c => new ThemeDesignerContrast(
                 c.Id, c.Label, c.Foreground, c.Background, c.Ratio, c.Required, c.Passes, c.Blocking, c.Field, c.Suggestion)).ToArray(),
-            DesignPalette.From(null, build, recipe).Schemes));
+            DesignPalette.From(null, build, recipe).Schemes,
+            ThemeColorChoices.Resolve(tokens),
+            ThemeColorChoices.ResolveAuto(tokens)));
     }
 
     /// <summary>
@@ -312,7 +316,9 @@ public sealed record ThemeDesignerPreview(
     string Css,
     string? FontsHref,
     IReadOnlyList<ThemeDesignerContrast> Contrast,
-    IReadOnlyList<DesignScheme>? Schemes = null);
+    IReadOnlyList<DesignScheme>? Schemes = null,
+    IReadOnlyList<ThemeColorChoice>? Colors = null,
+    IReadOnlyDictionary<string, string>? Auto = null);
 
 public sealed record ThemeDesignerContrast(
     string Id,

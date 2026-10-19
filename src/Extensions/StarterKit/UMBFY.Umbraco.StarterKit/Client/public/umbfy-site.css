@@ -303,7 +303,7 @@ body.umbfy-site {
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__item { display: flex; align-items: center; }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__children {
   position: absolute; top: 100%; left: -1rem; z-index: 60; min-width: var(--umbfy-menu-width, 14rem); list-style: none; margin: 0; padding: var(--umbfy-menu-padding, var(--umbfy-space-2, .5rem) 0);
-  background: var(--umbfy-menu-bg, var(--umbfy-color-surface-elevated, #fff)); color: var(--umbfy-menu-fg, var(--umbfy-color-text-primary, #0f172a));
+  background: var(--umbfy-menu-bg, var(--umbfy-header-dropdown-bg, var(--umbfy-color-surface-elevated, #fff))); color: var(--umbfy-menu-fg, var(--umbfy-header-dropdown-text, var(--umbfy-color-text-primary, #0f172a)));
   border: var(--umbfy-menu-border, var(--umbfy-border-width, 1px) solid var(--umbfy-color-border-subtle, #e2e8f0));
   border-radius: var(--umbfy-menu-radius, var(--umbfy-dropdown-radius, var(--umbfy-radius-medium, .5rem))); box-shadow: var(--umbfy-menu-shadow, var(--umbfy-dropdown-shadow, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1))));
   opacity: 0; visibility: hidden; transform: var(--umbfy-menu-from, translateY(.25rem));
@@ -337,6 +337,10 @@ html:not(.umbfy-js) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__item--mega > .umbfy-nav__children .umbfy-nav__link { border-radius: var(--umbfy-radius-medium, .5rem); padding: var(--umbfy-space-3, .75rem); }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__item--mega > .umbfy-nav__children .umbfy-nav__link:hover { background: var(--umbfy-color-surface-secondary, #f1f5f9); }
 .umbfy-nav__children .umbfy-nav__link { padding: var(--umbfy-menu-item-py, var(--umbfy-space-2, .5rem)) var(--umbfy-menu-item-px, var(--umbfy-space-4, 1rem)); }
+/* Dropdown links take the panel's text colour, not the header link colour (light links on a dark bar would
+   vanish on a white panel). Menu Design brand/dark panels (below) keep their own colours. */
+:where(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__children .umbfy-nav__link { color: inherit !important; }
+:where(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__children .umbfy-nav__link:hover { color: var(--umbfy-header-dropdown-hover-text, var(--umbfy-header-nav-hover, var(--umbfy-color-primary, #2563eb))) !important; }
 .umbfy-header__cta { margin: 0 0 0 var(--umbfy-space-4, 1rem); display: none; flex-wrap: nowrap; }
 .umbfy-header__menu-toggle {
   margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center;
@@ -761,7 +765,7 @@ html.umbfy-nav-open { overflow: hidden; }
    Opt out with .umbfy-component--footer .umbfy-brand__logo { filter: none; } */
 .umbfy-component--footer .umbfy-brand__logo { filter: var(--umbfy-footer-logo-filter, brightness(0) invert(1)); }
 /* Logo for Dark Backgrounds (Site Settings › Company) is already light: shown as it is. Footer Design › Logo overrides. */
-.umbfy-component--footer .umbfy-brand__logo--alt,
+.umbfy-component--footer .umbfy-brand__logo--alt { filter: var(--umbfy-footer-alt-logo-filter, none); }
 .umbfy-component--footer.umbfy-footer--logo-original .umbfy-brand__logo { filter: none; }
 .umbfy-component--footer.umbfy-footer--logo-white .umbfy-brand__logo { filter: brightness(0) invert(1); }
 .umbfy-component--footer a:not(.umbfy-btn) {
@@ -888,14 +892,18 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-component--footer.umbfy-footer--space-standard { --umbfy-footer-py: var(--umbfy-space-12, 3rem); }
 .umbfy-component--footer.umbfy-footer--space-spacious { --umbfy-footer-py: var(--umbfy-space-20, 5rem); }
 /* Background and text. Light backgrounds show the logo in its own colours. */
-.umbfy-component--footer.umbfy-footer--bg-dark { --umbfy-footer-bg: var(--umbfy-color-surface-inverse, #0f172a); --umbfy-footer-fg: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-component--footer.umbfy-footer--bg-dark {
+  --umbfy-footer-bg: var(--umbfy-color-surface-inverse, #0f172a); --umbfy-footer-fg: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-footer-logo-filter: brightness(0) invert(1); --umbfy-footer-alt-logo-filter: none; --umbfy-footer-divider: 1px solid rgba(255,255,255,.15);
+}
 .umbfy-component--footer:is(.umbfy-footer--bg-light, .umbfy-footer--bg-subtle) {
-  --umbfy-footer-fg: var(--umbfy-color-text-primary, #0f172a); --umbfy-footer-logo-filter: none; --umbfy-footer-divider: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+  --umbfy-footer-fg: var(--umbfy-color-text-primary, #0f172a); --umbfy-footer-logo-filter: none; --umbfy-footer-alt-logo-filter: brightness(0); --umbfy-footer-divider: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
 }
 .umbfy-component--footer.umbfy-footer--bg-light { --umbfy-footer-bg: var(--umbfy-color-surface-primary, #fff); border-top: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); }
 .umbfy-component--footer.umbfy-footer--bg-subtle { --umbfy-footer-bg: var(--umbfy-color-surface-secondary, #f1f5f9); }
 .umbfy-component--footer.umbfy-footer--bg-brand {
   --umbfy-footer-bg: var(--umbfy-color-primary, #2563eb); --umbfy-footer-fg: var(--umbfy-color-button-primary-fg, #fff);
+  --umbfy-footer-logo-filter: brightness(0) invert(1); --umbfy-footer-alt-logo-filter: none;
   --umbfy-footer-divider: 1px solid color-mix(in srgb, currentColor 25%, transparent);
 }
 /* On the brand background the primary button would disappear: invert it. */
@@ -960,6 +968,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header-row--edge-shadow { box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12)); position: relative; z-index: 1; }
 .umbfy-header--custom .umbfy-header-row:last-child.umbfy-header-row--edge-line { border-bottom: 0; }
 .umbfy-header-row.umbfy-on-dark, .umbfy-header-row__inner.umbfy-on-dark { color: var(--umbfy-color-text-inverse, #f8fafc); }
+/* Theme › Header › Logo colour (original, white or black); dark header rows below still turn it white. */
+.umbfy-component--header .umbfy-brand__logo:not(.umbfy-mobile-nav .umbfy-brand__logo) { filter: var(--umbfy-header-logo-filter, none); }
 .umbfy-header-row :is(.umbfy-on-dark) .umbfy-brand__logo, .umbfy-header-row.umbfy-on-dark .umbfy-brand__logo { filter: var(--umbfy-header-logo-on-dark, brightness(0) invert(1)); }
 .umbfy-header-row__inner {
   position: relative; display: grid; align-items: center; gap: var(--umbfy-space-4, 1rem);
