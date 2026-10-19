@@ -25,3 +25,14 @@ QA_HOST=qa.test:5080 QA_ORIGIN=http://127.0.0.1:5080 python3 analyse.py [--refet
 ```
 
 Large kits can outlast the import call; the server finishes regardless, so check the pages render before step 4.
+
+## Hero video
+
+`hero-video-youtube.mjs` and `hero-video-vimeo.mjs` check the hero video script against fake players that speak the
+providers' postMessage protocols (no network access to YouTube / Vimeo needed): the player stays hidden until it
+plays, pause / play and unmute work, reduced motion keeps the poster, and without JavaScript the player shows.
+
+```bash
+QA_SITE=http://qa.test:5080 node hero-video-youtube.mjs   # prints PASS / FAIL per check
+QA_SITE=http://qa.test:5080 node hero-video-vimeo.mjs
+```

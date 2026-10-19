@@ -124,13 +124,16 @@ body.umbfy-site {
 .umbfy-text-end .umbfy-btn-group { justify-content: flex-end; }
 
 /* Backgrounds (colour set inline from tokens; image + overlay via classes). Text vars flipped above. */
-.umbfy-has-bg-image { background-size: cover; background-position: center; color: var(--umbfy-color-text-inverse, #f8fafc); isolation: isolate; }
+.umbfy-has-bg-image { background-size: cover; background-position: center; background-repeat: no-repeat; color: var(--umbfy-color-text-inverse, #f8fafc); isolation: isolate; }
 .umbfy-has-overlay::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .5);
 }
 /* Hero photo/video: overlay sits above the media plane, under the copy. */
 .umbfy-component--hero.umbfy-has-overlay::before { z-index: 1; }
+/* …so the copy must sit above it in every variant (0.72: the Video variant with a photo, and a Style background
+   image on Centered / Split / Minimal, drew the overlay over the heading). */
+.umbfy-component--hero.umbfy-has-overlay > .umbfy-hero__inner { position: relative; z-index: 2; }
 .umbfy-has-bg-image a:not(.umbfy-btn) { color: inherit; }
 @media (max-width: 39.99rem) { .umbfy-has-bg-mobile { background-image: var(--umbfy-bg-image-sm) !important; } }
 
@@ -204,6 +207,17 @@ body.umbfy-site {
   --umbfy-color-text-heading: var(--umbfy-s-fg);
   --umbfy-color-text-link: var(--umbfy-s-link); --umbfy-color-text-link-hover: var(--umbfy-s-fg);
   --umbfy-color-border-default: var(--umbfy-s-border); --umbfy-color-border-subtle: var(--umbfy-s-border); --umbfy-color-border-strong: var(--umbfy-s-fg);
+}
+/* A scheme the editor picked beats a component's own default surface (the Hero's tinted band, the theme's
+   component contract and Minimal's transparent band painted over it before 0.72). */
+.umbfy-component.umbfy-scheme.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
+/* On the Brand scheme a Primary button is the same colour as the band: show it in the scheme's text colour
+   instead (a button given its own Button Style keeps it). */
+.umbfy-scheme--brand .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]) {
+  background: var(--umbfy-s-fg); color: var(--umbfy-s-bg); border-color: var(--umbfy-s-fg);
+}
+.umbfy-scheme--brand .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]):hover {
+  background: color-mix(in srgb, var(--umbfy-s-fg) 88%, var(--umbfy-s-bg)); color: var(--umbfy-s-bg);
 }
 .umbfy-scheme--page { --umbfy-s-bg: var(--umbfy-scheme-page-bg); --umbfy-s-fg: var(--umbfy-scheme-page-fg); --umbfy-s-muted: var(--umbfy-scheme-page-muted); --umbfy-s-link: var(--umbfy-scheme-page-link); --umbfy-s-border: var(--umbfy-scheme-page-border); --umbfy-s-hover: var(--umbfy-scheme-page-hover); }
 .umbfy-scheme--surface { --umbfy-s-bg: var(--umbfy-scheme-surface-bg); --umbfy-s-fg: var(--umbfy-scheme-surface-fg); --umbfy-s-muted: var(--umbfy-scheme-surface-muted); --umbfy-s-link: var(--umbfy-scheme-surface-link); --umbfy-s-border: var(--umbfy-scheme-surface-border); --umbfy-s-hover: var(--umbfy-scheme-surface-hover); }
@@ -1228,6 +1242,15 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-heading--line-eyebrow-bottom :is(.umbfy-hero__eyebrow, .umbfy-eyebrow)::after { background: currentColor; height: 2px; }
 .umbfy-hero__embed { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); overflow: hidden; box-shadow: var(--umbfy-shadow-large, 0 20px 40px rgba(15,23,42,.15)); }
 .umbfy-hero__embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* The player shows only while it plays (umbfy-hero-video.js); the poster below covers loading, pause and the
+   provider's own play button, title and end screen. Without JavaScript the class is never set. */
+.umbfy-hero--video-waiting iframe[data-umbfy-hero-player] { opacity: 0; transition: opacity .5s ease; }
+.umbfy-hero--video-waiting.umbfy-hero--video-playing iframe[data-umbfy-hero-player] { opacity: 1; }
+.umbfy-hero__embed .umbfy-hero__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.umbfy-hero__embed iframe[data-umbfy-hero-player] { pointer-events: none; }
+/* A player or video has no width of its own: in a centred hero (shrink-to-fit column) it collapsed to nothing. */
+.umbfy-hero__media:has(> .umbfy-hero__embed, > video) { width: min(100%, 56rem); justify-self: center; }
+.umbfy-hero__media > video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #0f172a; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); }
 /* Inherit section / panel text colour so Text Colour + Intro Text Style can win; fallback to secondary. */
 .umbfy-hero__description { font-size: var(--umbfy-type-body-large-size, 1.25rem); color: var(--umbfy-color-text-secondary, inherit); max-width: 42rem; margin: 0 !important; }
 .umbfy-hero__description.umbfy-richtext > :first-child { margin-top: 0; }
@@ -1258,6 +1281,14 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-component--hero.umbfy-component--variant-background .umbfy-hero__description,
 .umbfy-component--hero.umbfy-component--variant-background .umbfy-hero__support,
 .umbfy-component--hero.umbfy-component--variant-background .umbfy-hero__eyebrow { color: inherit; }
+/* Alignment (the variant's default, or Style › Text alignment) — wins over the variant layouts below and the
+   video variants. Before 0.72 the hero printed the class without any rule, so Text alignment did nothing. */
+.umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-start { justify-items: normal; text-align: start; }
+.umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-center { justify-items: center; text-align: center; }
+.umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-end { justify-items: end; text-align: end; }
+.umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-start > .umbfy-hero__actions { justify-content: flex-start; }
+.umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-center > .umbfy-hero__actions { justify-content: center; }
+.umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-end > .umbfy-hero__actions { justify-content: flex-end; }
 .umbfy-component--hero.umbfy-component--variant-minimal { background: transparent; padding-block: var(--umbfy-block-pad, var(--umbfy-space-12, 3rem)); }
 .umbfy-component--hero.umbfy-component--variant-minimal .umbfy-hero__heading { font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3rem)) !important; }
 
@@ -1783,6 +1814,8 @@ html.umbfy-nav-open { overflow: hidden; }
   background-size: cover;
   background-position: center;
 }
+/* A colour scheme on a Card / Elevated hero paints the card (the band stays the page colour). */
+.umbfy-component--hero.umbfy-hero--panel-surface.umbfy-scheme > .umbfy-hero__inner { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
 /* Media must show: opaque Card/Elevated fill would hide video/image behind a solid colour. */
 .umbfy-component--hero.umbfy-hero--panel-surface:is(.umbfy-has-bg-image, .umbfy-hero--has-video) > .umbfy-hero__inner {
   background-color: #0f172a; /* fallback under loading media */
@@ -1805,16 +1838,13 @@ html.umbfy-nav-open { overflow: hidden; }
   width: 100%; height: 100%; object-fit: cover;
 }
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video iframe {
-  position: absolute; top: 50%; left: 50%;
-  width: 100%; height: 56.25%; min-width: 177.78%; min-height: 100%;
-  transform: translate(-50%, -50%);
-  border: 0; border-radius: inherit;
+  border-radius: inherit;
 }
-.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > :not(.umbfy-hero__video):not(.umbfy-hero__sound) {
+.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > :not(.umbfy-hero__video):not(.umbfy-hero__sound):not(.umbfy-hero__pause) {
   position: relative; z-index: 2;
 }
 /* Unmute stays top-right of the floating panel (same corner as full-bleed heroes). */
-.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__sound {
+.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > :is(.umbfy-hero__sound, .umbfy-hero__pause) {
   z-index: 5;
   top: 0.75rem;
   inset-inline-end: 0.75rem;
@@ -2209,18 +2239,19 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); box-shadow: var(--umbfy-shadow-large, 0 12px 28px rgba(15,23,42,.14));
   padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)); max-width: min(var(--umbfy-container-default, 72rem), calc(100% - 2 * var(--umbfy-container-gutter, 1rem)));
 }
-/* "Off on phones" keeps the normal stacking below 40rem. */
+/* "Off on phones" keeps the normal stacking below 40rem. The first block of a page has nothing above it to overlap
+   (before 0.72 it slid under the breadcrumb and header). */
 @media (min-width: 40rem) {
-  .umbfy-cd--overlap-previous, .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) { padding-top: 0; }
-  .umbfy-cd--overlap-previous > .umbfy-container, .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) > .umbfy-container { margin-top: calc(-1 * var(--umbfy-overlap)); }
+  .umbfy-cd--overlap-previous:not(.umbfy-main > section:first-of-type), .umbfy-cd--overlap-float:not(.umbfy-main > section:first-of-type):is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) { padding-top: 0; }
+  .umbfy-cd--overlap-previous:not(.umbfy-main > section:first-of-type) > .umbfy-container, .umbfy-cd--overlap-float:not(.umbfy-main > section:first-of-type):is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) > .umbfy-container { margin-top: calc(-1 * var(--umbfy-overlap)); }
   .umbfy-block:has(+ :is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large))) { border-bottom: var(--umbfy-overlap-room) solid transparent; }
   .umbfy-cd--overlap-next { padding-bottom: 0; }
   .umbfy-cd--overlap-next > .umbfy-container { margin-bottom: calc(-1 * var(--umbfy-overlap)); }
   .umbfy-cd--overlap-next + .umbfy-block { border-top: var(--umbfy-overlap-room) solid transparent; }
 }
 @media (max-width: 39.99rem) {
-  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-previous, :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) { padding-top: 0; }
-  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-previous > .umbfy-container, :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) > .umbfy-container { margin-top: calc(-1 * var(--umbfy-overlap)); }
+  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-previous:not(.umbfy-main > section:first-of-type), :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-float:not(.umbfy-main > section:first-of-type):is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) { padding-top: 0; }
+  :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-previous:not(.umbfy-main > section:first-of-type) > .umbfy-container, :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-float:not(.umbfy-main > section:first-of-type):is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large) > .umbfy-container { margin-top: calc(-1 * var(--umbfy-overlap)); }
   .umbfy-block:has(+ :not(.umbfy-cd--overlap-mobile-off):is(.umbfy-cd--overlap-previous, .umbfy-cd--overlap-float:is(.umbfy-cd--overlap-size-small, .umbfy-cd--overlap-size-medium, .umbfy-cd--overlap-size-large))) { border-bottom: var(--umbfy-overlap-room) solid transparent; }
   :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-next { padding-bottom: 0; }
   :not(.umbfy-cd--overlap-mobile-off).umbfy-cd--overlap-next > .umbfy-container { margin-bottom: calc(-1 * var(--umbfy-overlap)); }
@@ -2230,16 +2261,17 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 
 /* ---------- Around-inspired: hero video, app mock, team, process, navbar ---------- */
 .umbfy-hero__video {
-  position: absolute !important; inset: 0; overflow: hidden; z-index: 0; pointer-events: none;
+  position: absolute !important; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; container-type: size;
 }
 .umbfy-hero__video video,
 .umbfy-hero__video img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
 }
-/* Cover the hero with a 16:9 iframe (YouTube / Vimeo background). */
+/* Cover the hero with a 16:9 iframe (YouTube / Vimeo background), measured on the video box itself so it
+   also crops right inside a card or a hero narrower than the window. */
 .umbfy-hero__video iframe {
   position: absolute; top: 50%; left: 50%; border: 0; pointer-events: none;
-  width: 100vw; height: 56.25vw; min-height: 100%; min-width: 177.78vh;
+  width: max(100%, 177.78cqh); height: max(100%, 56.25cqw);
   transform: translate(-50%, -50%);
 }
 .umbfy-component--hero.umbfy-hero--has-video {
@@ -2263,7 +2295,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--hero .umbfy-hero__video video {
   pointer-events: none; /* no native controls over the custom unmute */
 }
-.umbfy-hero__sound {
+:is(.umbfy-hero__sound, .umbfy-hero__pause) {
   position: absolute !important; z-index: 5;
   top: var(--umbfy-space-4, 1rem); inset-inline-end: var(--umbfy-space-4, 1rem);
   bottom: auto; inset-inline-start: auto;
@@ -2275,7 +2307,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   cursor: pointer; backdrop-filter: blur(6px);
   pointer-events: auto; justify-self: end; align-self: start;
 }
-.umbfy-hero__sound:hover, .umbfy-hero__sound:focus-visible { background: rgba(15, 23, 42, .95); outline: 2px solid #f8fafc; outline-offset: 2px; }
+:is(.umbfy-hero__sound, .umbfy-hero__pause):hover, :is(.umbfy-hero__sound, .umbfy-hero__pause):focus-visible { background: rgba(15, 23, 42, .95); outline: 2px solid #f8fafc; outline-offset: 2px; }
 .umbfy-hero__sound::before { content: ""; width: 1.15rem; height: 1.15rem; flex: none; background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='11 5 6 9 2 9 2 15 6 15 11 19 11 5'/%3E%3Cline x1='23' y1='9' x2='17' y2='15'/%3E%3Cline x1='17' y1='9' x2='23' y2='15'/%3E%3C/svg%3E") center / contain no-repeat;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='11 5 6 9 2 9 2 15 6 15 11 19 11 5'/%3E%3Cline x1='23' y1='9' x2='17' y2='15'/%3E%3Cline x1='17' y1='9' x2='23' y2='15'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -2285,8 +2317,19 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='11 5 6 9 2 9 2 15 6 15 11 19 11 5'/%3E%3Cpath d='M19.07 4.93a10 10 0 0 1 0 14.14'/%3E%3Cpath d='M15.54 8.46a5 5 0 0 1 0 7.07'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .umbfy-hero__media { position: relative; }
-.umbfy-hero__media > .umbfy-hero__sound {
+.umbfy-hero__media > :is(.umbfy-hero__sound, .umbfy-hero__pause) {
   top: .75rem; inset-inline-end: .75rem; bottom: auto;
+}
+/* Pause / play sits beside the sound button. */
+.umbfy-component--hero .umbfy-hero__pause { inset-inline-end: calc(var(--umbfy-space-4, 1rem) + 3.25rem); }
+.umbfy-component--hero :is(.umbfy-hero__media, .umbfy-hero--panel-surface > .umbfy-hero__inner) > .umbfy-hero__pause { inset-inline-end: 4rem; }
+.umbfy-hero__pause::before { content: ""; width: 1rem; height: 1rem; flex: none; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='4' width='5' height='16' rx='1'/%3E%3Crect x='14' y='4' width='5' height='16' rx='1'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='4' width='5' height='16' rx='1'/%3E%3Crect x='14' y='4' width='5' height='16' rx='1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.umbfy-hero__pause--paused::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .umbfy-hero__media--app-mock { position: relative; max-width: 18rem; margin-inline: auto; padding: 0.75rem; background: linear-gradient(160deg, #1e293b, #0f172a); border-radius: 1.75rem; box-shadow: var(--umbfy-shadow-large, 0 20px 40px rgba(15,23,42,.2)); }

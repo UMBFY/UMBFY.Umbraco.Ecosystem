@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.72.0
+
+**Hero: video without the provider's controls, readable on every background, and every alignment and layout option works.** No schema change. Kit pages render as before except centred heroes, whose eyebrow and two-line headings are now centred too (31 of 216 pages; 3 pages show a visible change).
+
+Video:
+
+- **YouTube / Vimeo never show their own play button, title or "more videos" screen.** The player stays hidden behind the poster until it is actually playing (the script listens to the player), and again while paused. Without JavaScript the player shows as before. Background and inline embeds now show the poster image (they had none).
+- **Pause / play button** beside unmute (WCAG 2.2.2: video that starts by itself can be stopped). Unmuting a paused video starts it.
+- **Reduced motion:** visitors who ask their device for less motion see the poster; they can still press play.
+- The player crops to cover the hero at any width, also inside Card / Elevated heroes (the cover maths assumed the window width and, inside a card, mixed up width and height).
+- **Video and YouTube / Vimeo media on Centred and Minimal heroes** collapsed to nothing; they now show at up to 56rem wide (16:9 until the video loads).
+- YouTube embeds turn off annotations, keyboard shortcuts and the fullscreen button.
+
+Readability:
+
+- **Colour schemes paint the hero.** The hero's own tinted band (and Minimal's transparent one) was painted over the chosen scheme, so Brand / Dark heroes had light text on a light band. A scheme now beats a component's default surface everywhere; on Card / Elevated heroes it paints the card.
+- **Copy sits above the overlay in every variant.** The Video variant with a photo (and Style background images on other variants) drew the dim layer over the heading.
+- **A Style background image gets the default overlay** (as content media already did), so the light copy never sits on a light photo. Set the overlay's opacity to 0 for none.
+- **Primary buttons on the Brand scheme** use the scheme's text colour (they were brand-on-brand); buttons with their own Button Style keep it.
+- Background images no longer repeat (Contain showed the picture several times).
+
+Layout:
+
+- **Style › Text alignment works on the Hero** (the hero printed an alignment class without any CSS, and ignored the setting). The variant's alignment stays the default.
+- The heading and eyebrow follow the hero's alignment unless chosen otherwise in the heading editor (a wrapped heading in a centred hero was left-aligned).
+- **Overlap › Previous on the first block** of a page is ignored: there is nothing above it to overlap (the hero slid under the breadcrumb and header).
+
+Tooling: `tools/starterkit-qa/hero-video-youtube.mjs` and `hero-video-vimeo.mjs` check the video behaviour against fake players that speak the providers' protocols.
+
+Known, not changed here: on a page shorter than the window the footer stays at the bottom, so the page background shows between the last block and the footer.
+
 ## 0.71.0
 
 **Theme Designer: visual choices instead of drop-downs, and every header and footer colour works.** No schema change; theme values are stored in the same format, so existing themes open and render as before (216 kit pages give identical HTML and 42 screenshots are pixel-identical to 0.70).
