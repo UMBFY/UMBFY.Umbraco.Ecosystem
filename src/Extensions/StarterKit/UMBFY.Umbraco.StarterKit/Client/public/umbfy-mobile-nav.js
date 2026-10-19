@@ -208,9 +208,12 @@
   });
 
   /* ------------------------------------------------------------ scrolling header */
-  const header = document.querySelector(
-    ".umbfy-header--transparent, .umbfy-header--scroll-solid, .umbfy-header--scroll-elevate, .umbfy-header--scroll-none, .umbfy-header--hide-on-scroll.umbfy-header--sticky");
+  const SCROLLING = ".umbfy-header--transparent, .umbfy-header--scroll-solid, .umbfy-header--scroll-elevate, .umbfy-header--scroll-none, .umbfy-header--hide-on-scroll.umbfy-header--sticky";
+  const header = document.querySelector(`${SCROLLING}, .umbfy-header--sticky`);
   if (header) {
+    const scrolls = header.matches(SCROLLING);
+    // Any sticky header: --stuck once the page scrolls (Theme › Header › Sticky colours).
+    const sticky = header.matches(".umbfy-header--sticky");
     const hides = header.matches(".umbfy-header--hide-on-scroll.umbfy-header--sticky");
     let lastY = window.scrollY;
     let ticking = false;
@@ -219,7 +222,8 @@
     const update = () => {
       ticking = false;
       const y = window.scrollY;
-      header.classList.toggle("umbfy-header--scrolled", y > 8);
+      if (scrolls) header.classList.toggle("umbfy-header--scrolled", y > 8);
+      if (sticky) header.classList.toggle("umbfy-header--stuck", y > 8);
       if (hides) {
         // Hide only after scrolling past the header and while going down; never while it is in use.
         const down = y > lastY + 4;

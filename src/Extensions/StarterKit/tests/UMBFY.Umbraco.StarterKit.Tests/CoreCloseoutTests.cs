@@ -15,7 +15,9 @@ public sealed class CoreCloseoutTests
     public void FooterCss_KeepsTheLogoColoursTheEditorChose()
     {
         string css = File.ReadAllText(Path.Combine(Package, "Client/public/umbfy-site.css"));
-        Assert.Contains(".umbfy-component--footer .umbfy-brand__logo--alt,\n.umbfy-component--footer.umbfy-footer--logo-original .umbfy-brand__logo { filter: none; }", css.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        // The light "Logo for Dark Backgrounds" is shown as it is unless a light theme footer asks to darken it (0.71).
+        Assert.Contains(".umbfy-component--footer .umbfy-brand__logo--alt { filter: var(--umbfy-footer-alt-logo-filter, none); }", css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-component--footer.umbfy-footer--logo-original .umbfy-brand__logo { filter: none; }", css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-component--footer.umbfy-footer--logo-white .umbfy-brand__logo { filter: brightness(0) invert(1); }", css, StringComparison.Ordinal);
     }
 

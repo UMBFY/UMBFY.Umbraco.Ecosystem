@@ -70,6 +70,30 @@ import {
   checklistProgress,
   trackThemeDesigner,
 } from "../shared/theme-designer-telemetry.js";
+import {
+  controlStyles,
+  loadFontSpecimens,
+  optionGrid,
+  segmented,
+  specimenPicker,
+  stopSlider,
+  swatchPicker,
+  type InheritChoice,
+  type Swatch,
+  type SwatchGroup,
+  type VisualOption,
+} from "../shared/visual-controls.js";
+import {
+  chromePreviewStyles,
+  footerColours,
+  footerMock,
+  headerColours,
+  headerMock,
+  type ChromePalette,
+  type FooterRegion,
+  type HeaderRegion,
+} from "../shared/chrome-preview.js";
+import { BUILT_IN_BUTTONS, buttonLookCss, findButtonLook } from "../shared/button-look.js";
 
 type Section = DesignerSection | "schemes" | "buttons" | "textStyles";
 type Device = "desktop" | "tablet" | "mobile";
@@ -82,11 +106,11 @@ const PANEL_TITLES: Record<Section, string> = {
   start: "Starting look",
   colors: "Brand colours",
   schemes: "Colour schemes",
-  backgrounds: "Page feel",
-  buttons: "Button Styles",
-  textStyles: "Content Styles",
-  headerChrome: "Header look",
-  footerChrome: "Footer look",
+  backgrounds: "Page & surfaces",
+  buttons: "Button styles",
+  textStyles: "Text styles",
+  headerChrome: "Header colours",
+  footerChrome: "Footer colours",
   fonts: "Fonts",
   type: "Body & headings",
   spacing: "Space",
@@ -114,10 +138,10 @@ const HINTS: Record<Section, string> = {
   colors: "Main brand colours — keep it simple",
   schemes: "Reusable backgrounds with matching text and links",
   backgrounds: "Light, warm, cool or tinted page surfaces",
-  buttons: "Default button look and reusable Button Styles",
-  textStyles: "Reusable Content Styles (named text surfaces)",
-  headerChrome: "Header bar colours, navigation and CTA button style",
-  footerChrome: "Footer colours, links and newsletter button style",
+  buttons: "Reusable button styles editors pick on buttons",
+  textStyles: "Reusable heading and paragraph styles",
+  headerChrome: "Bar, links, dropdown, sticky bar and header button",
+  footerChrome: "Footer, text, links, bottom bar and newsletter",
   fonts: "Pairings that look good together — or pick each font",
   type: "Body size and heading scale",
   spacing: "How airy or compact the site feels",
@@ -160,14 +184,14 @@ const lockOf = (section: Exclude<Section, "start" | "locks">): Panel =>
 /** THEME-R02/R03/R04 Theme Designer navigation. */
 const SECTION_GROUPS: ReadonlyArray<{ title: string; sections: Section[] }> = [
   { title: "01. General", sections: ["start"] },
-  { title: "02. Colors", sections: ["colors", "schemes", "backgrounds"] },
+  { title: "02. Colours", sections: ["colors", "schemes", "backgrounds"] },
   { title: "03. Typography", sections: ["fonts", "type"] },
-  { title: "04. Content Styles", sections: ["textStyles"] },
-  { title: "05. Button Styles", sections: ["buttons"] },
-  { title: "06. Header Styles", sections: ["headerChrome"] },
-  { title: "07. Footer Styles", sections: ["footerChrome"] },
-  { title: "08. Shape & Motion", sections: ["shape", "motion"] },
-  { title: "09. Layout & Responsive", sections: ["layout", "spacing", "breakpoints"] },
+  { title: "04. Text styles", sections: ["textStyles"] },
+  { title: "05. Button styles", sections: ["buttons"] },
+  { title: "06. Header", sections: ["headerChrome"] },
+  { title: "07. Footer", sections: ["footerChrome"] },
+  { title: "08. Shape & motion", sections: ["shape", "motion"] },
+  { title: "09. Layout & responsive", sections: ["layout", "spacing", "breakpoints"] },
   { title: "10. Advanced", sections: ["advanced", "locks"] },
 ];
 
@@ -191,6 +215,20 @@ const SEARCH_TERMS: Partial<Record<Section, string>> = {
 };
 
 const title = (v: string) => v[0].toUpperCase() + v.slice(1).replace("-", " ");
+
+/** Font filter chips of the font pickers. */
+const FONT_FILTERS = [
+  { value: "all", label: "All" },
+  { value: "system", label: "No download" },
+  { value: "sans", label: "Sans" },
+  { value: "serif", label: "Serif" },
+  { value: "display", label: "Display" },
+];
+
+const FONT_SAMPLE: Record<"heading" | "body", string> = {
+  heading: "Heading looks like this",
+  body: "Body text for paragraphs and buttons.",
+};
 
 /**
  * Theme Designer: edits a Theme node's design with plain-language, visual choices and shows the
@@ -234,6 +272,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   @state() private _logoColours: string[] = [];
   @state() private _importText = "";
   @state() private _scale = 1;
+  @state() private _fontSearch: Record<"heading" | "body", string> = { heading: "", body: "" };
+  @state() private _fontFilter: Record<"heading" | "body", string> = { heading: "all", body: "all" };
+  @state() private _headerRegion: HeaderRegion = "bar";
+  @state() private _footerRegion: FooterRegion = "footer";
   @state() private _checklistDismissed = (() => {
     try {
       return globalThis.localStorage?.getItem(CHECKLIST_DISMISS_KEY) === "1";
@@ -664,8 +706,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         return this.#locksSection();
       case "buttons":
         return html`
-          ${locked("shape") ? lockedNote : nothing}
-          <fieldset ?disabled=${locked("shape")} aria-label="Default button appearance">${this.#buttonDefaults()}</fieldset>
+          <p class="td-help">The default button shape and capitals are under
+            <button type="button" class="td-link" @click=${() => this.#openSection("shape")}>Corners &amp; buttons</button>.</p>
           ${locked("colors") ? lockedNote : nothing}
           <fieldset ?disabled=${locked("colors")} aria-label="Reusable button styles">${this.#buttonStylesGroup()}</fieldset>
         `;
@@ -743,15 +785,15 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     return html`
       ${this.#group("Brand colours", html`
       ${this.#colour("Main colour", "Buttons, links and highlights.", c.primary, (v) => this.#setColour("primary", v ?? "#2563EB"), false)}
-      ${this.#colour("Second colour", "Optional. Leave on Auto to derive it from the main colour.", c.secondary, (v) => this.#setColour("secondary", v))}
-      ${this.#colour("Accent", "Optional. Small highlights such as eyebrows and icons.", c.accent, (v) => this.#setColour("accent", v))}
-      ${this.#colour("Main colour hover", "Optional. Leave on Auto for a slightly darker (or lighter) shade of the main colour.", c.primaryHover, (v) => this.#setColour("primaryHover", v))}`)}
+      ${this.#colour("Second colour", "Optional. Leave on Auto to derive it from the main colour.", c.secondary, (v) => this.#setColour("secondary", v), true, "secondary")}
+      ${this.#colour("Accent", "Optional. Small highlights such as eyebrows and icons.", c.accent, (v) => this.#setColour("accent", v), true, "accent")}
+      ${this.#colour("Main colour hover", "Optional. Leave on Auto for a slightly darker (or lighter) shade of the main colour.", c.primaryHover, (v) => this.#setColour("primaryHover", v), true, "primaryHover")}`)}
       ${this.#group("Text & links", html`
-      ${this.#colour("Headings", "Optional. Leave on Auto to match body text.", c.heading, (v) => this.#setColour("heading", v))}
+      ${this.#colour("Headings", "Optional. Leave on Auto to match body text.", c.heading, (v) => this.#setColour("heading", v), true, "heading")}
       ${this._advanced
         ? html`
-            ${this.#colour("Text", "Leave on Auto: we pick the most readable near-black for your brand.", c.text, (v) => this.#setColour("text", v))}
-            ${this.#colour("Link hover", "Optional. Colour of links when hovered.", c.linkHover, (v) => this.#setColour("linkHover", v))}`
+            ${this.#colour("Text", "Leave on Auto: we pick the most readable near-black for your brand.", c.text, (v) => this.#setColour("text", v), true, "text")}
+            ${this.#colour("Link hover", "Optional. Colour of links when hovered.", c.linkHover, (v) => this.#setColour("linkHover", v), true, "linkHover")}`
         : html`<p class="td-help">Page background and dark sections are under
             <button type="button" class="td-link" @click=${() => (this._section = "backgrounds")}>Page &amp; surfaces</button>.
             Link hover is under All settings.</p>`}`)}
@@ -777,27 +819,15 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       ["cool", "Cool", "#F8FAFC"],
       ["tinted", "Tinted", `color-mix(in srgb, ${c.primary} 6%, white)`],
     ];
-    const custom = c.background.startsWith("#");
     return html`
       ${this.#group("Page background", html`
-      <div class="td-field">
-        <span class="td-label">Page background</span>
-        <div class="td-tiles">
-          ${backgrounds.map(
-            ([id, label, swatch]) => html`<button type="button" class="td-tile" aria-pressed=${c.background === id}
-                @click=${() => this.#setColour("background", id)}>
-              <span class="td-tile-swatch" style="background:${swatch}"></span>${label}
-            </button>`,
-          )}
-          <label class="td-tile" aria-pressed=${custom}>
-            <input type="color" .value=${custom ? c.background : "#FFFFFF"}
-              @change=${(e: Event) => this.#setColour("background", (e.target as HTMLInputElement).value)} />
-            Custom
-          </label>
-        </div>
-      </div>`)}
+      ${swatchPicker({
+        label: "Page background", value: c.background, custom: true,
+        groups: [{ kind: "colour", swatches: backgrounds.map(([id, label, swatch]) => ({ value: id, label, background: swatch })) }],
+        onChange: (v) => this.#setColour("background", v ?? "white"),
+      })}`)}
       ${this.#group("Dark surfaces", html`
-      ${this.#colour("Dark sections & footer", "Background of dark sections and the footer. Leave on Auto to derive from the brand.", c.dark, (v) => this.#setColour("dark", v))}
+      ${this.#colour("Dark sections & footer", "Background of dark sections and the footer. Leave on Auto to derive from the brand.", c.dark, (v) => this.#setColour("dark", v), true, "dark")}
       <p class="td-help">Reusable colour schemes (with matching text) are under
         <button type="button" class="td-link" @click=${() => (this._section = "schemes")}>Colour schemes</button>.
         Gradient text styles are under
@@ -825,6 +855,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         </div>
       </div>`)}
       ${this.#group("Effective widths", html`
+      ${this.#breakpointRuler(effective)}
       <ul class="td-overrides">
         <li><code>tablet</code> ≥ <code>${effective.tablet}</code></li>
         <li><code>desktop</code> ≥ <code>${effective.desktop}</code></li>
@@ -832,6 +863,16 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       </ul>
       <p class="td-help">Preview widths (Desktop / Tablet / Phone in the toolbar) stay fixed so you can compare layouts quickly.</p>`)}
     `;
+  }
+
+  /** Where the layouts switch, on a 0–1600px ruler. */
+  #breakpointRuler(bp: { tablet: string; desktop: string; wide: string }): TemplateResult {
+    const px = (rem: string) => Math.round(parseFloat(rem) * 16);
+    const at = (rem: string) => `${Math.min(100, (px(rem) / 1600) * 100)}%`;
+    return html`<div class="td-ruler" aria-hidden="true">
+      <span class="td-ruler-zone">Phone</span>
+      ${(["tablet", "desktop", "wide"] as const).map((k) => html`<span class="td-ruler-mark" style=${`left:${at(bp[k])}`}><b>${title(k)}</b>${px(bp[k])}px</span>`)}
+    </div>`;
   }
 
   // SK-08.12: colour schemes (background + derived text colours) components pick instead of raw colours.
@@ -842,8 +883,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       this.#update((r) => ({ ...r, palette: schemes.length ? { schemes } : null }));
     const patch = (index: number, change: Partial<RecipeScheme>) =>
       setSchemes(custom.map((s, i) => (i === index ? { ...s, ...change } : s)));
-    return this.#group("Colour packs", html`
-      <p class="td-help">Named backgrounds with matching text and links — always readable. Built-in packs follow your brand;
+    return this.#group("Colour schemes", html`
+      <p class="td-help">Named backgrounds with matching text and links — always readable. Built-in schemes follow your brand;
         add your own below. Editors pick a pack on blocks instead of raw colours.</p>
       <div class="td-schemes" role="list">
         ${resolved.map((scheme) => {
@@ -906,34 +947,18 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       const next = styles.map((s, i) => (i === index ? { ...s, ...change } : s));
       setRegistry(next, registry.nextId);
     };
-    const opt = <T extends string>(value: T | null | undefined, values: Array<[T | "", string]>, set: (v: T | null) => void, label: string) =>
-      html`<label class="td-inline">${label}
-        <select @change=${(e: Event) => set(((e.target as HTMLSelectElement).value || null) as T | null)}>
-          ${values.map(([v, l]) => html`<option value=${v} ?selected=${(value ?? "") === v}>${l}</option>`)}
-        </select></label>`;
-    return this.#group("Button looks", html`
+    return this.#group("Your button styles", html`
       <p class="td-help">Primary, Secondary, Outline, Ghost, Text link and Destructive are always available.
         Name your own looks below — editors pick them on buttons. <strong>Default</strong> cannot be deleted.</p>
       ${styles.map((style, index) => {
         const isDefault = style.id === BUTTON_DEFAULT_ID;
-        const solid = style.base === "solid";
-        const scheme = schemes.find((s) => s.id === style.scheme);
-        const lookCss = (state: "normal" | "hover") => {
-          const bg = solid ? (scheme?.background ?? "#2563EB") : "transparent";
-          const fg = solid ? (scheme?.foreground ?? "#FFFFFF") : (schemes.find((s) => s.id === "page")?.link ?? "#2563EB");
-          const hoverBg = solid ? `color-mix(in srgb, ${bg} 82%, black)` : `color-mix(in srgb, ${fg} 12%, transparent)`;
-          return [
-            `background:${state === "hover" ? hoverBg : bg}`,
-            `color:${fg}`,
-            `border:1px solid ${style.base === "outline" ? fg : solid ? bg : "transparent"}`,
-            `border-radius:${style.shape === "pill" ? "999px" : style.shape === "square" ? "0" : "6px"}`,
-            `text-transform:${style.case === "uppercase" ? "uppercase" : "none"}`,
-            style.base === "link" ? "text-decoration:underline" : "",
-          ].join(";");
-        };
+        const lookCss = (state: "normal" | "hover") => buttonLookCss(style, schemes, state, this._recipe.shape.buttons);
+        const mini = (change: Partial<RecipeButtonStyle>) =>
+          html`<span class="td-btn-preview td-btn-preview--small" style=${buttonLookCss({ ...style, ...change }, schemes, "normal", this._recipe.shape.buttons)}>Aa</span>`;
+        const themeShape = this._recipe.shape.buttons;
         return html`<div class="td-look-card">
           <div class="td-style-name">
-            <input type="text" aria-label="Button look name" .value=${style.name} maxlength="40"
+            <input type="text" aria-label="Button style name" .value=${style.name} maxlength="40"
               @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || style.name })} />
             ${!isDefault ? html`<span class="td-id-chip" title="Technical id">${style.id}</span>` : html`<span class="td-id-chip">Default</span>`}
           </div>
@@ -941,15 +966,20 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             <span class="td-twin-item"><small>Normal</small><span class="td-btn-preview" style=${lookCss("normal")}>${style.name}</span></span>
             <span class="td-twin-item"><small>Hover</small><span class="td-btn-preview" style=${lookCss("hover")}>${style.name}</span></span>
           </div>
-          ${opt(style.base, [["solid", "Filled"], ["outline", "Outline"], ["ghost", "Ghost"], ["link", "Text link"]], (v) => patch(index, { base: v ?? "solid" }), "Kind")}
-          <label class="td-inline">Colour scheme
-            <select @change=${(e: Event) => patch(index, { scheme: (e.target as HTMLSelectElement).value })}>
-              ${schemes.map((s) => html`<option value=${s.id} ?selected=${s.id === style.scheme}>${s.name}</option>`)}
-            </select></label>
-          ${opt(style.shape, [["", "Theme"], ["square", "Square"], ["rounded", "Rounded"], ["pill", "Pill"]], (v) => patch(index, { shape: v }), "Shape")}
-          ${opt(style.size, [["", "Theme"], ["compact", "Compact"], ["normal", "Normal"], ["roomy", "Roomy"]], (v) => patch(index, { size: v }), "Size")}
-          ${opt(style.case, [["", "Theme"], ["normal", "As typed"], ["uppercase", "UPPERCASE"]], (v) => patch(index, { case: v }), "Letters")}
-          ${opt(style.weight, [["", "Theme"], ["regular", "Regular"], ["semibold", "Semibold"], ["bold", "Bold"]], (v) => patch(index, { weight: v }), "Weight")}
+          <div class="td-card-fields">
+          ${optionGrid({ label: "Kind", value: style.base, onChange: (v) => patch(index, { base: (v ?? "solid") as RecipeButtonStyle["base"] }),
+            options: ([["solid", "Filled"], ["outline", "Outline"], ["ghost", "Ghost"], ["link", "Text link"]] as const).map(([v, l]) => ({ value: v, label: l, visual: mini({ base: v }) })) })}
+          ${swatchPicker({ label: "Colour scheme", help: "Fill and label of a filled button; hover tint of the others.", value: style.scheme,
+            groups: [{ kind: "scheme", swatches: this.#schemeSwatches() }], onChange: (v) => { if (v) patch(index, { scheme: v }); } })}
+          ${optionGrid({ label: "Shape", value: style.shape, inherit: { detail: title(themeShape) }, onChange: (v) => patch(index, { shape: v as RecipeButtonStyle["shape"] }),
+            options: (["square", "rounded", "pill"] as const).map((v) => ({ value: v, label: title(v), visual: mini({ shape: v, base: "solid" }) })) })}
+          ${optionGrid({ label: "Size", value: style.size, inherit: { detail: "Normal" }, onChange: (v) => patch(index, { size: v as RecipeButtonStyle["size"] }),
+            options: (["compact", "normal", "roomy"] as const).map((v) => ({ value: v, label: title(v), visual: html`<span class="td-size" style=${`padding:${v === "compact" ? "2px 6px" : v === "normal" ? "4px 10px" : "7px 14px"}`}></span>` })) })}
+          ${optionGrid({ label: "Letters", value: style.case, inherit: { detail: this._recipe.shape.buttonCase === "uppercase" ? "CAPITALS" : "As typed" }, onChange: (v) => patch(index, { case: v as RecipeButtonStyle["case"] }),
+            options: [{ value: "normal", label: "As typed", visual: html`<span class="td-aa td-body">Aa</span>` }, { value: "uppercase", label: "Capitals", visual: html`<span class="td-aa td-body">AA</span>` }] })}
+          ${optionGrid({ label: "Weight", value: style.weight, inherit: { detail: "Semibold" }, onChange: (v) => patch(index, { weight: v as RecipeButtonStyle["weight"] }),
+            options: ([["regular", "Regular", 400], ["semibold", "Semibold", 600], ["bold", "Bold", 700]] as const).map(([v, l, w]) => ({ value: v, label: l, visual: html`<span class="td-aa td-body" style=${`font-weight:${w}`}>Aa</span>` })) })}
+          </div>
           ${isDefault ? nothing : html`<button type="button" class="td-link" @click=${() => {
             const next = styles.filter((_, i) => i !== index);
             setRegistry(next, registry.nextId);
@@ -988,13 +1018,17 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       ["type.caption", "Caption"],
       ["type.label", "Eyebrow"],
     ];
+    const roleSize = (role: string | null | undefined) =>
+      ({ "type.display-xl": "1.9rem", "type.display-l": "1.7rem", "type.h1": "1.5rem", "type.h2": "1.3rem", "type.h3": "1.15rem",
+        "type.h4": "1.05rem", "type.h5": "0.95rem", "type.body-large": "1.05rem", "type.body": "0.95rem", "type.body-small": "0.85rem",
+        "type.caption": "0.78rem", "type.label": "0.75rem" } as Record<string, string>)[role ?? ""] ?? "1rem";
     const setRegistry = (nextStyles: RecipeTextStyle[], nextId: number) =>
       this.#update((r) => ({ ...r, text: { styles: nextStyles, nextId } }));
     const patch = (index: number, change: Partial<RecipeTextStyle>) => {
       const next = styles.map((s, i) => (i === index ? { ...s, ...change } : s));
       setRegistry(next, registry.nextId);
     };
-    return this.#group("Text looks", html`
+    return this.#group("Your text styles", html`
       <p class="td-help">Named heading and paragraph looks. Editors pick them on blocks instead of setting each value again.
         <strong>Default</strong> cannot be deleted.</p>
       ${styles.map((style, index) => {
@@ -1005,15 +1039,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           ? `linear-gradient(${style.gradientAngle ?? 135}deg, ${scheme?.background ?? "#2563EB"}, ${end?.background ?? "#0F172A"})`
           : scheme?.background ?? "var(--uui-color-surface-alt)";
         const fg = scheme?.foreground ?? "inherit";
-        const size =
-          style.roleId?.includes("display-xl") ? "2rem"
-          : style.roleId?.includes("display") || style.roleId === "type.h1" ? "1.65rem"
-          : style.roleId?.startsWith("type.h") ? "1.25rem"
-          : style.roleId?.includes("caption") || style.roleId?.includes("label") ? "0.8rem"
-          : "1rem";
+        const size = roleSize(style.roleId);
         return html`<div class="td-look-card">
           <div class="td-style-name">
-            <input type="text" aria-label="Text look name" .value=${style.name} maxlength="40"
+            <input type="text" aria-label="Text style name" .value=${style.name} maxlength="40"
               @change=${(e: Event) => patch(index, { name: (e.target as HTMLInputElement).value.trim() || style.name })} />
             ${!isDefault ? html`<span class="td-id-chip" title="Technical id">${style.id}</span>` : html`<span class="td-id-chip">Default</span>`}
           </div>
@@ -1021,41 +1050,18 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
             ${style.name || "Sample heading"}
             <span class="td-specimen-sub">The quick brown fox jumps over the lazy dog.</span>
           </div>
-          <label class="td-inline">Based on
-            <select @change=${(e: Event) => patch(index, { roleId: (e.target as HTMLSelectElement).value })}>
-              ${roleOptions.map(([v, l]) => html`<option value=${v} ?selected=${v === style.roleId}>${l}</option>`)}
-            </select></label>
-          <label class="td-inline">Group
-            <select @change=${(e: Event) => patch(index, { group: (e.target as HTMLSelectElement).value })}>
-              ${(["Display", "Heading", "Body", "Small"] as const).map((g) => html`<option value=${g} ?selected=${g === style.group}>${g}</option>`)}
-            </select></label>
-          <label class="td-inline">Weight
-            <select @change=${(e: Event) => patch(index, { weight: ((e.target as HTMLSelectElement).value || null) as RecipeTextStyle["weight"] })}>
-              <option value="" ?selected=${!style.weight}>Theme</option>
-              <option value="regular" ?selected=${style.weight === "regular"}>Regular</option>
-              <option value="medium" ?selected=${style.weight === "medium"}>Medium</option>
-              <option value="semibold" ?selected=${style.weight === "semibold"}>Semibold</option>
-              <option value="bold" ?selected=${style.weight === "bold"}>Bold</option>
-            </select></label>
-          <label class="td-inline">Background
-            <select @change=${(e: Event) => {
-              const value = (e.target as HTMLSelectElement).value;
-              if (!value) patch(index, { scheme: null, gradientFrom: null, gradientTo: null, gradientAngle: null });
-              else if (value.startsWith("grad:")) {
-                const [, from, to] = value.split(":");
-                patch(index, { scheme: null, gradientFrom: from, gradientTo: to, gradientAngle: style.gradientAngle ?? 135 });
-              } else patch(index, { scheme: value, gradientFrom: null, gradientTo: null, gradientAngle: null });
-            }}>
-              <option value="" ?selected=${!style.scheme && !style.gradientFrom}>None</option>
-              ${schemes.map((s) => html`<option value=${s.id} ?selected=${s.id === style.scheme && !style.gradientFrom}>${s.name}</option>`)}
-              ${schemes.length > 1
-                ? html`<optgroup label="Gradients">${schemes.flatMap((a, i) => schemes.filter((_, j) => j !== i).map((b) => {
-                    const id = `grad:${a.id}:${b.id}`;
-                    const selected = style.gradientFrom === a.id && style.gradientTo === b.id;
-                    return html`<option value=${id} ?selected=${selected}>${a.name} → ${b.name}</option>`;
-                  }))}</optgroup>`
-                : nothing}
-            </select></label>
+          <div class="td-card-fields">
+          ${optionGrid({ label: "Based on", help: "The size of the theme's type scale this style starts from.", value: style.roleId ?? null, layout: "list",
+            onChange: (v) => { if (v) patch(index, { roleId: v }); },
+            options: roleOptions.map(([v, l]) => ({ value: v, label: l, visual: html`<span class="td-role-sample" style=${`font-size:${roleSize(v)}`}>Aa</span>` })) })}
+          ${optionGrid({ label: "Group", help: "Where editors find it in the style picker.", value: style.group ?? null, layout: "pills",
+            onChange: (v) => { if (v) patch(index, { group: v }); },
+            options: (["Display", "Heading", "Body", "Small"] as const).map((g) => ({ value: g, label: g })) })}
+          ${optionGrid({ label: "Weight", value: style.weight ?? null, inherit: { detail: "Theme" }, onChange: (v) => patch(index, { weight: v as RecipeTextStyle["weight"] }),
+            options: ([["regular", "Regular", 400], ["medium", "Medium", 500], ["semibold", "Semibold", 600], ["bold", "Bold", 700]] as const)
+              .map(([v, l, w]) => ({ value: v, label: l, visual: html`<span class="td-aa" style=${`font-weight:${w}`}>Aa</span>` })) })}
+          ${this.#textStyleBackground(style, (change) => patch(index, change))}
+          </div>
           ${isDefault ? nothing : html`<button type="button" class="td-link" @click=${() => {
             setRegistry(styles.filter((_, i) => i !== index), registry.nextId);
           }}>Remove</button>`}
@@ -1073,102 +1079,145 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         : html`<p class="td-help">Soft limit of ${SOFT_STYLE_LIMIT} styles in this registry (including Default).</p>`}`);
   }
 
-  #schemeTokenSelect(
-    label: string,
-    value: string | null | undefined,
-    set: (v: string | null) => void,
-    extra: Array<[string, string]> = [],
-  ): TemplateResult {
+  /** A text style's background: none, a colour scheme, or a gradient between two schemes at an angle. */
+  #textStyleBackground(style: RecipeTextStyle, patch: (change: Partial<RecipeTextStyle>) => void): TemplateResult {
+    const mode = style.gradientFrom && style.gradientTo ? "gradient" : style.scheme ? "scheme" : "none";
     const schemes = this._preview?.schemes ?? [];
-    const current = value ?? "";
-    return html`<label class="td-inline">${label}
-      <select @change=${(e: Event) => {
-        const v = (e.target as HTMLSelectElement).value;
-        set(v || null);
-      }}>
-        <option value="" ?selected=${!current}>Inherit</option>
-        ${extra.map(([v, l]) => html`<option value=${v} ?selected=${current === v}>${l}</option>`)}
-        ${schemes.map((s) => html`<option value=${s.id} ?selected=${current === s.id}>${s.name}</option>`)}
-      </select></label>`;
-  }
-
-  #buttonStyleSelect(label: string, value: string | null | undefined, set: (v: string | null) => void): TemplateResult {
-    const styles = ensureDefaultButtonStyles(this._recipe.buttons).styles;
-    const current = value ?? "";
-    return html`<label class="td-inline">${label}
-      <select @change=${(e: Event) => set((e.target as HTMLSelectElement).value || null)}>
-        <option value="" ?selected=${!current}>Inherit</option>
-        ${styles.map((s) => html`<option value=${s.id} ?selected=${current === s.id}>${s.name}</option>`)}
-      </select></label>`;
+    const swatches = this.#schemeSwatches();
+    const first = schemes.find((s) => s.id === "brand")?.id ?? schemes[0]?.id ?? "brand";
+    const second = schemes.find((s) => s.id === "dark")?.id ?? schemes[1]?.id ?? "dark";
+    const angle = style.gradientAngle ?? 135;
+    const bg = (id: string | null | undefined) => schemes.find((s) => s.id === id)?.background ?? "#888888";
+    return html`<div class="td-field">
+      <span class="td-label">Background</span>
+      ${segmented("Background", mode, [{ value: "none", label: "None" }, { value: "scheme", label: "Colour scheme" }, { value: "gradient", label: "Gradient" }], (m) => {
+        if (m === "none") patch({ scheme: null, gradientFrom: null, gradientTo: null, gradientAngle: null });
+        else if (m === "scheme") patch({ scheme: style.scheme ?? style.gradientFrom ?? first, gradientFrom: null, gradientTo: null, gradientAngle: null });
+        else patch({ scheme: null, gradientFrom: style.gradientFrom ?? style.scheme ?? first, gradientTo: style.gradientTo ?? second, gradientAngle: angle });
+      })}
+      ${mode === "scheme"
+        ? swatchPicker({ label: "Colour scheme", hideLabel: true, value: style.scheme, groups: [{ kind: "scheme", swatches }], onChange: (v) => { if (v) patch({ scheme: v }); } })
+        : nothing}
+      ${mode === "gradient"
+        ? html`
+          <span class="td-gradient-strip" style=${`background:linear-gradient(${angle}deg, ${bg(style.gradientFrom)}, ${bg(style.gradientTo)})`} aria-hidden="true"></span>
+          ${swatchPicker({ label: "From", value: style.gradientFrom, groups: [{ kind: "scheme", swatches }], onChange: (v) => { if (v) patch({ gradientFrom: v }); } })}
+          ${swatchPicker({ label: "To", value: style.gradientTo, groups: [{ kind: "scheme", swatches }], onChange: (v) => { if (v) patch({ gradientTo: v }); } })}
+          ${stopSlider({ label: "Angle", value: angle, min: 0, max: 360, step: 5, format: (v) => `${v}°`, onInput: (v) => patch({ gradientAngle: v }),
+            stops: [0, 90, 135, 180, 270].map((v) => ({ value: v, label: `${v}°` })),
+            preview: html`<span class="td-angle" style=${`transform:rotate(${angle}deg)`}>↑</span>` })}
+          <p class="td-help">Text on a gradient uses the text colour of the first scheme.</p>`
+        : nothing}
+    </div>`;
   }
 
   #patchHeader(patch: Partial<RecipeHeaderAppearance>): void {
-    this.#update((r) => ({ ...r, header: { ...(r.header ?? {}), ...patch } }));
+    this.#update((r) => {
+      const header = { ...(r.header ?? {}), ...patch };
+      return { ...r, header: Object.values(header).some((v) => v != null) ? header : null };
+    });
+  }
+
+  /** A small button drawn in a theme look, for the header and footer mock-ups. */
+  #mockButton(id: string | null | undefined): TemplateResult {
+    const schemes = this._preview?.schemes ?? [];
+    const look = findButtonLook(id, ensureDefaultButtonStyles(this._recipe.buttons).styles) ?? BUILT_IN_BUTTONS[0];
+    return html`<span class="cm-btn" style=${buttonLookCss(look, schemes, "normal", this._recipe.shape.buttons)}>Get started</span>`;
   }
 
   #headerChromeSection(): TemplateResult {
     const h = this._recipe.header ?? {};
-    return html`
-      ${this.#group("Header look", html`
-        <p class="td-help">Colours for the site header. Leave on Inherit for theme defaults.
-          <strong>Transparent (over hero)</strong> also lays the header over the opening Hero (same as
-          “Transparent Over Hero” on the Header node). Other layout cards (sticky, floating, mega menus) live on
-          the <strong>Header</strong> node under Global Configuration › Navigation.</p>
-        ${this.#schemeTokenSelect("Bar background", h.background, (v) => this.#patchHeader({ background: v }), [
-          ["transparent", "Transparent (over hero)"],
-          ["solid", "Solid (page background)"],
+    const palette = this.#palette();
+    const colours = headerColours(h, palette);
+    const page = palette.schemes.find((s) => s.id === "surface") ?? palette.schemes.find((s) => s.id === "page");
+    const primary = palette.colors.find((c) => c.id === "color.primary")?.value;
+    const text = palette.colors.find((c) => c.id === "color.text.primary")?.value;
+    const themeBar = { detail: "Theme default", background: page?.background, foreground: page?.foreground };
+    const region = this._headerRegion;
+    const fields =
+      region === "bar" ? html`
+        ${this.#surfacePicker("Bar background", "A colour scheme also sets the bar's text so it stays readable.", h.background, (v) => this.#patchHeader({ background: v }), themeBar, [
+          { value: "transparent", label: "Over the hero", background: "transparent", description: "Transparent: the header lies over the opening Hero" },
+          { value: "solid", label: "Page colour", background: palette.schemes.find((s) => s.id === "page")?.background ?? "#FFFFFF", foreground: text },
         ])}
-        ${this.#schemeTokenSelect("Link colour", h.navText, (v) => this.#patchHeader({ navText: v }))}
-        ${this.#schemeTokenSelect("Link hover", h.navHover, (v) => this.#patchHeader({ navHover: v }))}
-        ${this.#schemeTokenSelect("Active link", h.navActive, (v) => this.#patchHeader({ navActive: v }))}
-        ${this.#buttonStyleSelect("Header button look", h.ctaButtonStyleId, (v) => this.#patchHeader({ ctaButtonStyleId: v }))}
-      `)}
-      ${this.#group("Menus", html`
-        ${this.#schemeTokenSelect("Dropdown background", h.dropdownBackground, (v) => this.#patchHeader({ dropdownBackground: v }))}
-        ${this.#schemeTokenSelect("Dropdown text", h.dropdownText, (v) => this.#patchHeader({ dropdownText: v }))}
-      `)}
-      ${this.#group("When scrolled (sticky)", html`
-        <p class="td-help">Optional colours while the header sticks to the top. Leave on Inherit to keep the bar look.</p>
-        ${this.#schemeTokenSelect("Sticky background", h.stickyBackground, (v) => this.#patchHeader({ stickyBackground: v }))}
-        ${this.#schemeTokenSelect("Sticky links", h.stickyNavText, (v) => this.#patchHeader({ stickyNavText: v }))}
-        <label class="td-inline">Logo on dark bars
-          <select @change=${(e: Event) => {
-            const v = (e.target as HTMLSelectElement).value;
-            this.#patchHeader({ logoVariant: (v || null) as RecipeHeaderAppearance["logoVariant"] });
-          }}>
-            <option value="" ?selected=${!h.logoVariant}>Inherit</option>
-            <option value="light" ?selected=${h.logoVariant === "light"}>Light logo</option>
-            <option value="dark" ?selected=${h.logoVariant === "dark"}>Dark logo</option>
-          </select></label>
+        ${optionGrid({
+          label: "Logo colour", help: "Turn the logo white or black when it does not read on the bar.", value: h.logoVariant ?? null,
+          inherit: { detail: "Original" },
+          options: [
+            { value: "light", label: "White", visual: html`<span class="td-logo-tile" style="background:#0F172A"><span style="filter:brightness(0) invert(1)"></span></span>` },
+            { value: "dark", label: "Black", visual: html`<span class="td-logo-tile" style="background:#F1F5F9"><span style="filter:brightness(0)"></span></span>` },
+          ],
+          onChange: (v) => this.#patchHeader({ logoVariant: v as RecipeHeaderAppearance["logoVariant"] }),
+        })}`
+      : region === "links" ? html`
+        ${this.#textPicker("Link colour", "Menu links in the bar.", h.navText, (v) => this.#patchHeader({ navText: v }), { detail: "Bar text", background: colours.barText })}
+        ${this.#textPicker("Link hover", "A link under the mouse or keyboard focus.", h.navHover, (v) => this.#patchHeader({ navHover: v }), { detail: "Main colour", background: primary })}
+        ${this.#textPicker("Active link", "The link of the page you are on.", h.navActive, (v) => this.#patchHeader({ navActive: v }), { detail: "Main colour", background: primary })}`
+      : region === "dropdown" ? html`
+        ${this.#surfacePicker("Dropdown background", "Drop-down and mega menu panels. A scheme also sets their text and hover.", h.dropdownBackground, (v) => this.#patchHeader({ dropdownBackground: v }),
+          { detail: "Theme default", background: page?.background, foreground: page?.foreground })}
+        ${this.#textPicker("Dropdown text", "Only when the panel's scheme text is not what you want.", h.dropdownText, (v) => this.#patchHeader({ dropdownText: v }), { detail: "Panel text", background: colours.dropdownText })}`
+      : region === "sticky" ? html`
+        <p class="td-help">Colours of a sticky header once the page scrolls. Turn sticky on for the Header under Global Configuration › Navigation.</p>
+        ${this.#surfacePicker("Sticky background", "", h.stickyBackground, (v) => this.#patchHeader({ stickyBackground: v }), { detail: "Same as the bar", background: colours.bar === "transparent" ? undefined : colours.bar, foreground: colours.barText })}
+        ${this.#textPicker("Sticky links", "", h.stickyNavText, (v) => this.#patchHeader({ stickyNavText: v }), { detail: "Scheme or bar text", background: colours.stickyText })}`
+      : this.#buttonLookPicker("Header button", "Restyles header buttons that use the Primary look; a button set to another look keeps it.",
+          h.ctaButtonStyleId, (v) => this.#patchHeader({ ctaButtonStyleId: v }), "Primary");
+    return html`
+      ${this.#group("Header", html`
+        <p class="td-help">Click a part of the header to change it. Layout (sticky, floating, mega menus) lives on the
+          <strong>Header</strong> node under Global Configuration › Navigation; a colour set there wins over these.</p>
+        ${headerMock(colours, region, (r) => (this._headerRegion = r), this.#mockButton(h.ctaButtonStyleId))}
+        ${this.#regionTabs<HeaderRegion>(region, [["bar", "Bar"], ["links", "Links"], ["dropdown", "Dropdown"], ["sticky", "Sticky"], ["button", "Button"]], (r) => (this._headerRegion = r))}
+        <div class="td-region-fields">${fields}</div>
       `)}
     `;
   }
 
+  /** The parts of a mock-up as tabs, so keyboard and screen reader users get the same choice. */
+  #regionTabs<T extends string>(active: T, regions: ReadonlyArray<[T, string]>, pick: (r: T) => void): TemplateResult {
+    return segmented("Part to change", active, regions.map(([value, label]) => ({ value, label })), (v) => pick(v as T));
+  }
+
   #patchFooter(patch: Partial<RecipeFooterAppearance>): void {
-    this.#update((r) => ({ ...r, footer: { ...(r.footer ?? {}), ...patch } }));
+    this.#update((r) => {
+      const footer = { ...(r.footer ?? {}), ...patch };
+      return { ...r, footer: Object.values(footer).some((v) => v != null) ? footer : null };
+    });
   }
 
   #footerChromeSection(): TemplateResult {
     const f = this._recipe.footer ?? {};
+    const palette = this.#palette();
+    const colours = footerColours(f, palette);
+    const dark = palette.schemes.find((s) => s.id === "dark");
+    const region = this._footerRegion;
+    const fields =
+      region === "footer" ? this.#surfacePicker("Footer background", "A colour scheme also sets the footer's text, divider and logo colour.", f.background, (v) => this.#patchFooter({ background: v }),
+          { detail: "Theme default (dark)", background: dark?.background, foreground: dark?.foreground }, [
+            { value: "inherit", label: "Same as page", background: palette.schemes.find((s) => s.id === "page")?.background ?? "#FFFFFF", foreground: palette.schemes.find((s) => s.id === "page")?.foreground },
+            { value: "transparent", label: "Transparent", background: "transparent" },
+          ])
+      : region === "text" ? html`
+        ${this.#textPicker("Headings", "Column headings.", f.headingText, (v) => this.#patchFooter({ headingText: v }), { detail: "Footer text", background: colours.text })}
+        ${this.#textPicker("Body text", "Address, opening hours and paragraphs.", f.bodyText, (v) => this.#patchFooter({ bodyText: v }), { detail: "Scheme text", background: colours.text })}
+        ${this.#textPicker("Muted text", "Small print such as opening hours and the copyright.", f.mutedText, (v) => this.#patchFooter({ mutedText: v }), { detail: "Footer text", background: colours.text })}`
+      : region === "links" ? html`
+        ${this.#textPicker("Links", "", f.link, (v) => this.#patchFooter({ link: v }), { detail: "Footer text", background: colours.text })}
+        ${this.#textPicker("Link hover", "", f.linkHover, (v) => this.#patchFooter({ linkHover: v }), { detail: "Same as links", background: colours.link })}`
+      : region === "bottom" ? html`
+        ${this.#surfacePicker("Bottom bar background", "The strip with the copyright and legal links.", f.bottomBarBackground, (v) => this.#patchFooter({ bottomBarBackground: v }), { detail: "Same as footer", background: colours.footer, foreground: colours.text })}
+        ${this.#textPicker("Bottom bar text", "", f.bottomBarText, (v) => this.#patchFooter({ bottomBarText: v }), { detail: "Scheme or footer text", background: colours.bottomText })}`
+      : html`
+        ${this.#surfacePicker("Newsletter background", "A box behind the footer's newsletter signup.", f.newsletterBackground, (v) => this.#patchFooter({ newsletterBackground: v }), { detail: "No box" })}
+        ${this.#buttonLookPicker("Newsletter button", "The signup button in the footer.", f.newsletterButtonStyleId, (v) => this.#patchFooter({ newsletterButtonStyleId: v }), "Primary")}`;
     return html`
-      ${this.#group("Footer look", html`
-        <p class="td-help">Footer colours and newsletter button. Layout cards live on the <strong>Footer</strong> node
-          under Global Configuration › Navigation.</p>
-        ${this.#schemeTokenSelect("Background", f.background, (v) => this.#patchFooter({ background: v }), [
-          ["transparent", "Transparent"],
-          ["inherit", "Same as page"],
-        ])}
-        ${this.#schemeTokenSelect("Headings", f.headingText, (v) => this.#patchFooter({ headingText: v }))}
-        ${this.#schemeTokenSelect("Body text", f.bodyText, (v) => this.#patchFooter({ bodyText: v }))}
-        ${this.#schemeTokenSelect("Links", f.link, (v) => this.#patchFooter({ link: v }))}
-        ${this.#schemeTokenSelect("Link hover", f.linkHover, (v) => this.#patchFooter({ linkHover: v }))}
-        ${this.#schemeTokenSelect("Muted text", f.mutedText, (v) => this.#patchFooter({ mutedText: v }))}
-      `)}
-      ${this.#group("Bottom bar & newsletter", html`
-        ${this.#schemeTokenSelect("Bottom bar background", f.bottomBarBackground, (v) => this.#patchFooter({ bottomBarBackground: v }))}
-        ${this.#schemeTokenSelect("Bottom bar text", f.bottomBarText, (v) => this.#patchFooter({ bottomBarText: v }))}
-        ${this.#schemeTokenSelect("Newsletter background", f.newsletterBackground, (v) => this.#patchFooter({ newsletterBackground: v }))}
-        ${this.#buttonStyleSelect("Newsletter button look", f.newsletterButtonStyleId, (v) => this.#patchFooter({ newsletterButtonStyleId: v }))}
+      ${this.#group("Footer", html`
+        <p class="td-help">Click a part of the footer to change it. Layout lives on the <strong>Footer</strong> node under
+          Global Configuration › Navigation; a background chosen there wins over this one.</p>
+        ${footerMock(colours, region, (r) => (this._footerRegion = r), this.#mockButton(f.newsletterButtonStyleId))}
+        ${this.#regionTabs<FooterRegion>(region, [["footer", "Background"], ["text", "Text"], ["links", "Links"], ["bottom", "Bottom bar"], ["newsletter", "Newsletter"]], (r) => (this._footerRegion = r))}
+        <div class="td-region-fields">${fields}</div>
       `)}
     `;
   }
@@ -1204,19 +1253,27 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     this.#update((r) => ({ ...r, colors: { ...r.colors, [key]: value } }));
   }
 
-  #colour(label: string, help: string, value: string | null | undefined, set: (v: string | null) => void, optional = true): TemplateResult {
+  #colour(label: string, help: string, value: string | null | undefined, set: (v: string | null) => void, optional = true, autoKey?: string): TemplateResult {
     const hex = normalizeHex(value);
+    // What Auto gives in this theme (from the last preview), so the field never shows a made-up colour.
+    const auto = autoKey ? normalizeHex(this._preview?.auto?.[autoKey]) : null;
+    const shown = hex ?? auto ?? "#2563EB";
     return html`<div class="td-field">
       <span class="td-label">${label}</span>
       <span class="td-help">${help}</span>
       <div class="td-colour">
-        <input type="color" aria-label=${label} .value=${hex ?? "#888888"} @input=${(e: Event) => set((e.target as HTMLInputElement).value.toUpperCase())} />
-        <input type="text" class="td-hex" aria-label=${`${label} (hex)`} placeholder=${optional ? "Auto" : "#2563EB"} .value=${hex ?? ""}
+        ${optional
+          ? html`<button type="button" class="td-auto" aria-pressed=${hex ? "false" : "true"} @click=${() => set(null)}
+              title=${auto ? `Auto: ${auto}` : "Auto"}>
+              <span class="td-dot" style=${auto ? `background:${auto}` : ""} aria-hidden="true"></span>Auto
+            </button>`
+          : nothing}
+        <input type="color" aria-label=${label} .value=${shown} @input=${(e: Event) => set((e.target as HTMLInputElement).value.toUpperCase())} />
+        <input type="text" class="td-hex" aria-label=${`${label} (hex)`} placeholder=${optional ? (auto ? `Auto ${auto}` : "Auto") : "#2563EB"} .value=${hex ?? ""}
           @change=${(e: Event) => {
             const next = normalizeHex((e.target as HTMLInputElement).value);
             if (next || optional) set(next);
           }} />
-        ${optional && hex ? html`<button type="button" class="td-link" @click=${() => set(null)}>Auto</button>` : nothing}
       </div>
     </div>`;
   }
@@ -1238,6 +1295,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           <span class="td-specimen-body" style="font-family:${stack(entry.id)}">${name(entry.id)}</span>
         </li>`)}
       </ul>`)}
+      ${this.#loadPairingFonts()}
       ${this.#group("Pairings", html`
       <p class="td-help">One click sets headings and body text together.</p>
       <div class="td-pairings" role="list">
@@ -1267,27 +1325,36 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     `;
   }
 
+  #loadPairingFonts(): typeof nothing {
+    const fonts = this._options?.fonts ?? [];
+    const google = new Set(fonts.filter((f) => f.source === "google").map((f) => f.id));
+    const names = FONT_PAIRINGS.flatMap((p) => [p.heading, p.body]).filter((id) => google.has(id))
+      .map((id) => fonts.find((f) => f.id === id)!.name);
+    loadFontSpecimens([...new Set(names)], FONT_SAMPLE.heading + FONT_SAMPLE.body);
+    return nothing;
+  }
+
   #fontSelect(label: string, role: "heading" | "body"): TemplateResult {
     const fonts = this._options?.fonts ?? [];
     const current = this._recipe.fonts[role];
-    const groups: Array<[string, (font: (typeof fonts)[number]) => boolean]> = [
-      ["Fast: already on every device", (x) => x.source === "system"],
-      ["Google Fonts: sans-serif", (x) => x.source === "google" && x.category === "sans"],
-      ["Google Fonts: serif", (x) => x.source === "google" && x.category === "serif"],
-      ["Google Fonts: display", (x) => x.source === "google" && x.category === "display"],
+    // Draw each Google font in itself: load just the glyphs of the samples.
+    loadFontSpecimens(fonts.filter((f) => f.source === "google").map((f) => f.name), FONT_SAMPLE.heading + FONT_SAMPLE.body + fonts.map((f) => f.name).join(""));
+    const items = [
+      ...(current.id === "custom" ? [{ value: "custom", label: `${current.name ?? "Your font"} (uploaded)`, family: `"${current.name}", sans-serif`, group: "custom", badge: "Uploaded" }] : []),
+      ...fonts.map((f) => ({
+        value: f.id,
+        label: f.name,
+        family: f.stack,
+        group: f.source === "system" ? "system" : f.category,
+        badge: f.source === "system" ? "No download" : undefined,
+      })),
     ];
-    return html`<label class="td-field">
-      <span class="td-label">${label}</span>
-      <select @change=${(e: Event) => {
-        const id = (e.target as HTMLSelectElement).value;
-        this.#update((r) => ({ ...r, fonts: { ...r.fonts, [role]: { id } } }));
-      }}>
-        ${current.id === "custom" ? html`<option value="custom" selected>${current.name} (uploaded)</option>` : nothing}
-        ${groups.map(([name, filter]) => html`<optgroup label=${name}>
-          ${fonts.filter(filter).map((x) => html`<option value=${x.id} ?selected=${x.id === current.id}>${x.name}</option>`)}
-        </optgroup>`)}
-      </select>
-    </label>`;
+    return specimenPicker({
+      label, value: current.id, items, sample: FONT_SAMPLE[role],
+      search: this._fontSearch[role], onSearch: (text) => (this._fontSearch = { ...this._fontSearch, [role]: text }),
+      filters: FONT_FILTERS, filter: this._fontFilter[role], onFilter: (v) => (this._fontFilter = { ...this._fontFilter, [role]: v }),
+      onChange: (id) => this.#update((r) => ({ ...r, fonts: { ...r.fonts, [role]: { id } } })),
+    });
   }
 
   #typeSection(): TemplateResult {
@@ -1296,11 +1363,12 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       this.#update((r) => setOptional(r, "type", key as never, v as never));
     return html`
       ${this.#group("Size", html`
-      <label class="td-field">
-        <span class="td-label">Text size: ${t.baseSize}px</span>
-        <input type="range" min="15" max="20" step="1" .value=${String(t.baseSize)} aria-valuetext=${`${t.baseSize} pixels`}
-          @input=${(e: Event) => this.#update((r) => ({ ...r, type: { ...r.type, baseSize: Number((e.target as HTMLInputElement).value) } }))} />
-      </label>
+      ${stopSlider({
+        label: "Text size", help: "Body text on desktop; headings grow from it.", value: t.baseSize, min: 15, max: 20,
+        stops: [15, 16, 17, 18, 20].map((v) => ({ value: v, label: `${v}` })), format: (v) => `${v}px`,
+        onInput: (v) => this.#update((r) => ({ ...r, type: { ...r.type, baseSize: v } })),
+        preview: html`<span class="td-size-sample" style=${`font-size:${t.baseSize}px`}>Aa</span>`,
+      })}
       ${this.#choice("Heading sizes", t.scale, [
         ["compact", "Compact", html`<span class="td-aa" style="font-size:18px">Aa</span>`],
         ["balanced", "Balanced", html`<span class="td-aa" style="font-size:24px">Aa</span>`],
@@ -1313,11 +1381,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         ["700", "Bold", html`<span class="td-aa" style="font-weight:700">Aa</span>`],
         ["800", "Heavy", html`<span class="td-aa" style="font-weight:800">Aa</span>`],
       ], (v) => this.#update((r) => ({ ...r, type: { ...r.type, headingWeight: Number(v) } })))}
-      <label class="td-check">
-        <input type="checkbox" .checked=${t.uppercaseHeadings}
-          @change=${(e: Event) => this.#update((r) => ({ ...r, type: { ...r.type, uppercaseHeadings: (e.target as HTMLInputElement).checked } }))} />
-        HEADINGS IN CAPITALS
-      </label>
+      ${this.#choice("Heading letters", t.uppercaseHeadings ? "upper" : "normal", [
+        ["normal", "As typed", html`<span class="td-aa">Heading</span>`],
+        ["upper", "Capitals", html`<span class="td-aa">HEADING</span>`],
+      ], (v) => this.#update((r) => ({ ...r, type: { ...r.type, uppercaseHeadings: v === "upper" } })))}
       ${this._advanced
         ? html`
       ${this.#optional("Heading line spacing", "Space between lines of a multi-line heading.", t.headingLineHeight, "Normal", [
@@ -1472,21 +1539,22 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         s.id, s.name, logoPreview(s.rem),
       ]), (v) => this.#update((r) => setLogo(r, { size: v as NonNullable<ThemeRecipe["logo"]>["size"], height: null })))}
       ${this._advanced ? html`
-      <div class="td-field">
-        <label class="td-label" for="td-logo-h">Custom height (px)</label>
-        <input id="td-logo-h" type="number" min="20" max="120" step="1" placeholder="e.g. 40"
-          .value=${logo.height != null ? String(logo.height) : ""}
-          @change=${(e: Event) => {
-            const raw = (e.target as HTMLInputElement).value.trim();
-            const n = raw === "" ? null : Number(raw);
-            this.#update((r) => setLogo(r, Number.isFinite(n) && n != null ? { height: n, size: null } : { height: null }));
-          }} />
-      </div>` : nothing}
-      <label class="td-check">
-        <input type="checkbox" .checked=${!!logo.showName}
-          @change=${(e: Event) => this.#update((r) => setLogo(r, { showName: (e.target as HTMLInputElement).checked }))} />
-        Show site name beside the logo
-      </label>`)}
+      ${stopSlider({
+        label: "Exact height", help: "Any height from 20 to 120 pixels. Picking a size above resets it.",
+        value: logo.height ?? Math.round(parseFloat(LOGO_SIZES.find((s) => s.id === (logoSize ?? "medium"))?.rem ?? "2.5") * 16),
+        min: 20, max: 120, stops: LOGO_SIZES.map((s) => ({ value: Math.round(parseFloat(s.rem) * 16), label: s.name.replace("Extra large", "XL") })),
+        format: (v) => (logo.height != null ? `${v}px` : `${v}px (${LOGO_SIZES.find((s) => s.id === logoSize)?.name ?? "Medium"})`),
+        // A labelled stop is the preset size itself; anything in between is an exact height.
+        onInput: (v) => {
+          const preset = LOGO_SIZES.find((s) => Math.round(parseFloat(s.rem) * 16) === v);
+          this.#update((r) => setLogo(r, preset ? { size: preset.id, height: null } : { height: v, size: null }));
+        },
+        preview: html`<span class="td-logo-size" style=${`height:${Math.min(logo.height ?? 40, 56)}px`}></span>`,
+      })}` : nothing}
+      ${this.#choice("Site name", logo.showName ? "name" : "logo", [
+        ["logo", "Logo only", html`<span class="td-brand-tile"><span class="td-logo-size" style="height:14px"></span></span>`],
+        ["name", "Logo and name", html`<span class="td-brand-tile"><span class="td-logo-size" style="height:14px"></span><span class="td-brand-name"></span></span>`],
+      ], (v) => this.#update((r) => setLogo(r, { showName: v === "name" })))}`)}
       ${this.#group("Headings", html`
       ${this.#optional("Section headings", "Alignment of section titles and intros, unless a section sets its own.", l.headingAlign, "Left", [
         ["start", "Left", html`<span class="td-align" style="align-items:flex-start"><span></span><span></span></span>`],
@@ -1515,14 +1583,15 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       </div>`)}
       ${this._advanced
         ? this.#group("Fine-tune", html`
+      <p class="td-help">Hover a tile to see it move.</p>
       ${this.#optional("Transition speed", "Menus open and cards react at this speed.", m.speed, "Normal", (["instant", "fast", "normal", "slow"] as const).map((v) => [
-        v, title(v), nothing,
+        v, title(v), html`<span class="td-move" style=${`--td-move-duration:${motionPreview({ ...this._recipe, motion: { ...m, speed: v } }).duration};--td-move-easing:${demo.easing}`}><span></span></span>`,
       ]), set("speed"))}
-      ${this.#optional("Feel", "How a movement starts and stops.", m.easing, "Standard", [
-        ["standard", "Standard", nothing], ["smooth", "Smooth", nothing], ["snappy", "Snappy", nothing], ["gentle", "Gentle", nothing],
-      ], set("easing"))}
+      ${this.#optional("Feel", "How a movement starts and stops.", m.easing, "Standard", (["standard", "smooth", "snappy", "gentle"] as const).map((v) => [
+        v, title(v), html`<span class="td-move" style=${`--td-move-duration:600ms;--td-move-easing:${motionPreview({ ...this._recipe, motion: { ...m, easing: v } }).easing}`}><span></span></span>`,
+      ]), set("easing"))}
       ${this.#optional("Hover", "How far linked cards rise when hovered.", m.hoverLift, "Normal", (["none", "subtle", "normal", "strong"] as const).map((v) => [
-        v, v === "none" ? "Stay still" : title(v), nothing,
+        v, v === "none" ? "Stay still" : title(v), html`<span class="td-lift" style=${`--td-lift:${motionPreview({ ...this._recipe, motion: { ...m, hoverLift: v } }).lift};--td-move-duration:${demo.duration}`}></span>`,
       ]), set("hoverLift"))}`)
         : nothing}
       ${this.#group("Try it", html`
@@ -1627,14 +1696,18 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         overrides: { ...(r.overrides ?? {}), "shadow.large": css },
       }));
     };
-    return html`<div class="td-field">
+    const css = `${cur.x}px ${cur.y}px ${cur.blur}px rgba(15,23,42,${cur.opacity.toFixed(2)})`;
+    return html`<div class="td-field td-shadow-builder">
       <span class="td-label">Custom large shadow</span>
-      <span class="td-help">Offset, blur and opacity for the theme's large shadow token.</span>
-      <div class="td-shadow-grid">
-        <label>X <input type="number" .value=${String(cur.x)} @change=${(e: Event) => set({ ...cur, x: Number((e.target as HTMLInputElement).value) || 0 })} /></label>
-        <label>Y <input type="number" .value=${String(cur.y)} @change=${(e: Event) => set({ ...cur, y: Number((e.target as HTMLInputElement).value) || 0 })} /></label>
-        <label>Blur <input type="number" min="0" .value=${String(cur.blur)} @change=${(e: Event) => set({ ...cur, blur: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })} /></label>
-        <label>Opacity <input type="number" min="0" max="1" step="0.01" .value=${String(cur.opacity)} @change=${(e: Event) => set({ ...cur, opacity: Number((e.target as HTMLInputElement).value) || 0 })} /></label>
+      <span class="td-help">The theme's large shadow (cards that lift, menus). Drag to shape it; the tile shows the result.</span>
+      <div class="td-shadow-row">
+        <div class="td-shadow-sliders">
+          ${stopSlider({ label: "Distance", value: cur.y, min: 0, max: 40, stops: [0, 8, 16, 32].map((v) => ({ value: v, label: `${v}` })), format: (v) => `${v}px`, onInput: (v) => set({ ...cur, y: v }) })}
+          ${stopSlider({ label: "Blur", value: cur.blur, min: 0, max: 80, stops: [0, 24, 48, 80].map((v) => ({ value: v, label: `${v}` })), format: (v) => `${v}px`, onInput: (v) => set({ ...cur, blur: v }) })}
+          ${stopSlider({ label: "Strength", value: Math.round(cur.opacity * 100), min: 0, max: 50, stops: [0, 10, 20, 40].map((v) => ({ value: v, label: `${v}%` })), format: (v) => `${v}%`, onInput: (v) => set({ ...cur, opacity: v / 100 }) })}
+          ${stopSlider({ label: "Sideways", value: cur.x, min: -20, max: 20, stops: [-10, 0, 10].map((v) => ({ value: v, label: `${v}` })), format: (v) => `${v}px`, onInput: (v) => set({ ...cur, x: v }) })}
+        </div>
+        <span class="td-shadow-tile" style=${`box-shadow:${raw ? css : "var(--uui-shadow-depth-3, 0 8px 24px rgba(15,23,42,.16))"}`} aria-hidden="true"></span>
       </div>
       ${raw ? html`<button type="button" class="td-link" @click=${() => this.#update((r) => {
         const next = { ...(r.overrides ?? {}) };
@@ -1670,14 +1743,12 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     options: ReadonlyArray<Option>,
     set: (value: string) => void,
   ): TemplateResult {
-    return html`<div class="td-field">
-      <span class="td-label">${label}</span>
-      <div class="td-tiles ${options.every(([, , visual]) => visual === nothing) ? "td-tiles--text" : ""}" role="group" aria-label=${label}>
-        ${options.map(([v, name, visual]) => html`<button type="button" class="td-tile" aria-pressed=${value === v} @click=${() => set(v)}>
-          ${visual === nothing ? nothing : html`<span class="td-visual" aria-hidden="true">${visual}</span>`}<span>${name}</span>
-        </button>`)}
-      </div>
-    </div>`;
+    return optionGrid({
+      label,
+      value,
+      options: options.map(([v, name, visual]) => ({ value: v, label: name, visual })),
+      onChange: (v) => { if (v !== null) set(v); },
+    });
   }
 
   /**
@@ -1692,20 +1763,74 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     options: ReadonlyArray<Option>,
     set: (value: string | null) => void,
   ): TemplateResult {
-    const isDefault = value == null;
-    return html`<div class="td-field">
-      <span class="td-label">${label}</span>
-      <span class="td-help">${help}</span>
-      <div class="td-tiles ${options.every(([, , visual]) => visual === nothing) ? "td-tiles--text" : ""}" role="group" aria-label=${label}>
-        <button type="button" class="td-tile td-tile--default" aria-pressed=${isDefault} aria-label=${`Default: ${inherited}`}
-          @click=${() => set(null)}>
-          <span class="td-default-mark" aria-hidden="true">↺</span><span>Default</span><span class="td-help">${inherited}</span>
-        </button>
-        ${options.map(([v, name, visual]) => html`<button type="button" class="td-tile" aria-pressed=${value === v} @click=${() => set(v)}>
-          ${visual === nothing ? nothing : html`<span class="td-visual" aria-hidden="true">${visual}</span>`}<span>${name}</span>
-        </button>`)}
-      </div>
-    </div>`;
+    return optionGrid({
+      label,
+      help,
+      value,
+      inherit: { detail: inherited },
+      options: options.map(([v, name, visual]) => ({ value: v, label: name, visual })),
+      onChange: set,
+    });
+  }
+
+  // ------------------------------------------------------------------ colour pickers
+
+  #palette(): ChromePalette {
+    return { schemes: this._preview?.schemes ?? [], colors: this._preview?.colors ?? [] };
+  }
+
+  /** The theme's colour schemes as swatches (background with its text, readability badge). */
+  #schemeSwatches(): Swatch[] {
+    return (this._preview?.schemes ?? []).map((scheme) => {
+      const failing = scheme.checks.filter((c) => !c.passes && c.pair !== "border");
+      const ratio = scheme.checks[0]?.ratio;
+      return {
+        value: scheme.id,
+        label: scheme.name,
+        background: scheme.background,
+        foreground: scheme.foreground,
+        badge: failing.length ? `⚠ ${failing.map((c) => c.pair).join(", ")}` : ratio ? `AA ${ratio.toFixed(1)}:1` : undefined,
+        description: `${scheme.name}: background ${scheme.background}, text ${scheme.foreground}`,
+      };
+    });
+  }
+
+  /** A background field (bar, dropdown, footer…): a colour scheme, which also sets readable text. */
+  #surfacePicker(label: string, help: string, value: string | null | undefined, set: (v: string | null) => void,
+    inherit: InheritChoice & { background?: string; foreground?: string }, specials: Swatch[] = []): TemplateResult {
+    const groups: SwatchGroup[] = [
+      ...(specials.length ? [{ kind: "scheme" as const, swatches: specials }] : []),
+      { title: "Colour schemes", kind: "scheme", swatches: this.#schemeSwatches() },
+    ];
+    return swatchPicker({ label, help, value, groups, inherit, onChange: set, custom: true,
+      describeUnknown: (v) => `Current: ${v}` });
+  }
+
+  /** A text colour field (links, headings…): a theme colour or a custom colour. */
+  #textPicker(label: string, help: string, value: string | null | undefined, set: (v: string | null) => void, inherit: InheritChoice & { background?: string; foreground?: string }): TemplateResult {
+    const colours = (this._preview?.colors ?? []).map((c) => ({ value: c.id, label: c.name, background: c.value, description: `${c.name} (${c.value})` }));
+    const schemes = this._preview?.schemes ?? [];
+    return swatchPicker({
+      label, help, value, inherit, onChange: set, custom: true,
+      groups: [{ title: "Theme colours", kind: "colour", swatches: colours }],
+      describeUnknown: (v) => {
+        const scheme = schemes.find((s) => s.id === v);
+        return scheme ? `Text of ${scheme.name}` : v;
+      },
+    });
+  }
+
+  /** A button look field: every look of the theme, drawn as a button. */
+  #buttonLookPicker(label: string, help: string, value: string | null | undefined, set: (v: string | null) => void, inheritDetail: string): TemplateResult {
+    const schemes = this._preview?.schemes ?? [];
+    const custom = ensureDefaultButtonStyles(this._recipe.buttons).styles;
+    const looks = [...BUILT_IN_BUTTONS.map((b) => ({ ...b, shape: null, size: null, case: null, weight: null })), ...custom];
+    const options: VisualOption[] = looks.map((look) => ({
+      value: look.id,
+      label: look.name,
+      visual: html`<span class="td-btn-preview td-btn-preview--small" style=${buttonLookCss(look, schemes, "normal", this._recipe.shape.buttons)}>Button</span>`,
+    }));
+    return optionGrid({ label, help, value, options, inherit: { detail: inheritDetail }, onChange: set, layout: "tiles" });
   }
 
   /** A titled card of related fields inside an open section. */
@@ -1713,7 +1838,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     return html`<div class="td-group"><h4>${heading}</h4>${body}</div>`;
   }
 
-  static override styles = css`
+  static override styles = [controlStyles, chromePreviewStyles, css`
     /* SK-08.12 colour schemes and button styles */
     .td-schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; }
     .td-scheme { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.55rem 0.65rem; border: 1px solid; border-radius: 6px; font-size: 0.8125rem; }
@@ -1773,7 +1898,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-group { border: 0; border-radius: 0; padding: 0 0 4px; background: transparent; border-bottom: 1px solid var(--uui-color-border); }
     .td-group:last-child { border-bottom: 0; padding-bottom: 0; }
     .td-group > h4 { margin: 0 0 10px; }
-    .td-group .td-tile, .td-group .td-preset, .td-group select, .td-group input[type="text"], .td-group textarea { background: var(--uui-color-surface); }
+    .td-group .td-preset, .td-group select, .td-group input[type="text"], .td-group textarea { background: var(--uui-color-surface); }
     .td-readability { border: 1px solid var(--uui-color-border); border-radius: 8px; padding: 0; background: var(--uui-color-surface-alt); }
     .td-readability > summary {
       cursor: pointer; list-style: none; padding: 10px 12px; font-size: 12.5px; font-weight: 600; color: var(--uui-color-text-alt);
@@ -1807,18 +1932,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     textarea { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 12px; }
     button { font: inherit; }
     .td-link { background: none; border: 0; color: var(--uui-color-interactive); text-decoration: underline; cursor: pointer; padding: 0 4px; }
-    .td-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
-    /* Choices without a picture are compact pills; Default shows what it means inline. */
-    .td-tiles--text { display: flex; flex-wrap: wrap; }
-    .td-tiles--text .td-tile { flex-direction: row; gap: 4px; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; }
-    .td-tiles--text .td-default-mark { font-size: 13px; line-height: 1; }
-    .td-tiles--text .td-tile--default .td-help { font-size: 11px; }
-    .td-tiles--text .td-tile--default .td-help::before { content: "· "; }
-    .td-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 4px; border: 1px solid var(--uui-color-border); border-radius: 8px; background: var(--uui-color-surface); cursor: pointer; font-size: 11.5px; text-align: center; color: inherit; }
-    .td-tile:hover { border-color: var(--uui-color-border-emphasis); }
-    .td-tile[aria-pressed="true"] { border-color: var(--uui-color-selected); box-shadow: inset 0 0 0 1px var(--uui-color-selected); background: color-mix(in srgb, var(--uui-color-selected) 6%, var(--uui-color-surface)); }
-    .td-tile input[type="color"] { width: 28px; height: 28px; border: 0; padding: 0; background: none; }
-    .td-tile-swatch { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--uui-color-border); }
     .td-shape { width: 34px; height: 26px; background: var(--uui-color-surface-alt); border: 1px solid var(--uui-color-border); display: block; }
     .td-button { width: 46px; height: 16px; display: block; }
     .td-aa { line-height: 1; font-family: Georgia, serif; }
@@ -1830,13 +1943,8 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-presets--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     h4 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--uui-color-text-alt); }
     .td-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-    .td-tile:focus-visible, .td-preset:focus-visible, .td-link:focus-visible, .td-motion-demo:focus-visible {
       outline: 2px solid var(--uui-color-focus); outline-offset: 2px;
     }
-    .td-visual { display: contents; }
-    .td-tile--default { color: var(--uui-color-text-alt); }
-    .td-tile--default .td-help { font-size: 10px; line-height: 1.2; }
-    .td-default-mark { font-size: 16px; line-height: 22px; }
     .td-lifted { background: var(--uui-color-surface); }
     .td-body { font-family: var(--uui-font-family), sans-serif; font-size: 18px; }
     .td-lines { display: flex; flex-direction: column; width: 40px; }
@@ -1923,10 +2031,42 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-font-lib { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
     .td-font-lib li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--uui-color-border); border-radius: 8px; }
     .td-font-lib strong { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--uui-color-text-alt); min-width: 4.5rem; }
-    .td-shadow-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-    .td-shadow-grid label { display: grid; gap: 4px; font-size: 12px; }
-    .td-shadow-grid input { width: 100%; box-sizing: border-box; }
-  `;
+    /* 0.71 visual controls */
+    .td-panel { container-type: inline-size; }
+    .td-card-fields { grid-column: 1 / -1; display: grid; gap: 4px; }
+    .td-region-fields { display: grid; gap: 2px; margin-top: 10px; }
+    .td-auto { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12px; padding: 6px 10px; border: 1px solid var(--uui-color-border); border-radius: 8px; background: var(--uui-color-surface); color: inherit; cursor: pointer; }
+    .td-auto[aria-pressed="true"] { border-color: var(--uui-color-selected); box-shadow: inset 0 0 0 1px var(--uui-color-selected); }
+    .td-auto .td-dot { width: 14px; height: 14px; background: var(--uui-color-surface-alt); }
+    .td-btn-preview--small { padding: 3px 9px; font-size: 11px; }
+    .td-size { display: block; border-radius: 4px; background: var(--uui-color-border-emphasis); min-width: 10px; min-height: 6px; }
+    .td-role-sample { font-family: Georgia, serif; font-weight: 700; line-height: 1; }
+    .td-gradient-strip { display: block; height: 28px; border-radius: 6px; border: 1px solid rgba(0,0,0,.08); margin: 8px 0 4px; }
+    .td-angle { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--uui-color-border); font-size: 15px; }
+    .td-size-sample { font-family: var(--uui-font-family), sans-serif; line-height: 1; }
+    .td-brand-tile { display: flex; align-items: center; gap: 4px; }
+    .td-brand-tile .td-logo-size { width: 20px; }
+    .td-brand-name { display: block; width: 22px; height: 6px; border-radius: 2px; background: var(--uui-color-border-emphasis); }
+    .td-logo-tile { display: grid; place-items: center; width: 46px; height: 24px; border-radius: 4px; }
+    .td-logo-tile span { display: block; width: 28px; height: 9px; border-radius: 2px; background: linear-gradient(90deg, #2563eb, #0f172a); }
+    .td-shadow-row { display: flex; gap: 18px; align-items: center; }
+    .td-shadow-sliders { flex: 1; min-width: 0; }
+    .td-shadow-tile { flex: none; width: 64px; height: 64px; border-radius: 10px; background: var(--uui-color-surface); border: 1px solid var(--uui-color-border); }
+    .td-move { display: block; width: 44px; height: 8px; border-radius: 4px; background: var(--uui-color-surface-alt); position: relative; }
+    .td-move span { position: absolute; left: 0; top: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--uui-color-selected); transition: left var(--td-move-duration) var(--td-move-easing); }
+    .vc-option:hover .td-move span, .vc-option:focus-visible .td-move span { left: 36px; }
+    .td-lift { display: block; width: 30px; height: 20px; border-radius: 4px; border: 1px solid var(--uui-color-border); background: var(--uui-color-surface); transition: transform var(--td-move-duration) ease, box-shadow var(--td-move-duration) ease; }
+    .vc-option:hover .td-lift, .vc-option:focus-visible .td-lift { transform: translateY(var(--td-lift)); box-shadow: 0 4px 8px rgba(0,0,0,.14); }
+    @media (prefers-reduced-motion: reduce) { .td-move span, .td-lift { transition: none; } }
+    .td-ruler { position: relative; height: 46px; margin: 4px 0 12px; border-bottom: 2px solid var(--uui-color-border-emphasis); background: linear-gradient(90deg, color-mix(in srgb, var(--uui-color-selected) 6%, transparent), transparent); }
+    .td-ruler-zone { position: absolute; left: 4px; bottom: 4px; font-size: 10.5px; color: var(--uui-color-text-alt); }
+    .td-ruler-mark { position: absolute; bottom: -2px; transform: translateX(-50%); display: grid; justify-items: center; font-size: 10px; color: var(--uui-color-text-alt); border-left: 2px solid var(--uui-color-selected); padding-left: 3px; height: 40px; align-content: start; }
+    .td-ruler-mark b { font-size: 10.5px; color: var(--uui-color-text); }
+    @container (max-width: 430px) {
+      .td-look-card { grid-template-columns: 1fr; }
+      .td-shadow-row { flex-direction: column; align-items: stretch; }
+    }
+  `];
 }
 
 export default UmbfySkThemeDesignerElement;

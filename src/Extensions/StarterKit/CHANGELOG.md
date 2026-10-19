@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.71.0
+
+**Theme Designer: visual choices instead of drop-downs, and every header and footer colour works.** No schema change; theme values are stored in the same format, so existing themes open and render as before (216 kit pages give identical HTML and 42 screenshots are pixel-identical to 0.70).
+
+Header and footer colours now work (Theme › Header / Footer):
+
+- **Backgrounds picked as a colour scheme paint the scheme's background.** Before, the Dropdown, Sticky, Bottom bar and Newsletter backgrounds were painted with the scheme's *text* colour.
+- A scheme picked for a surface (bar, dropdown, sticky bar, footer, bottom bar, newsletter box) also sets its readable text colour, unless you choose a text colour.
+- **Dropdown background and text** reach the menu panels (they changed nothing before). Dropdown links take the panel's text colour instead of the header link colour, so light links on a dark bar no longer vanish on a white panel.
+- **Sticky colours** apply to every sticky header once the page scrolls (before: only to a header transparent over the hero).
+- **Logo colour** (Original / White / Black), **Header button** (restyles Primary header buttons; a button set to another look keeps it), **Newsletter background** and **Newsletter button** now apply; they were saved but never rendered.
+- A light footer background keeps the logo in its own colours, turns a light "Logo for Dark Backgrounds" dark and uses a matching divider.
+- Text fields offer the theme's colours (text, headings, links, main, accent, light text…) or any hex colour, besides older scheme values, which keep working.
+- A Header, Menu or Footer node's own colours still win over the theme.
+- **Security:** header and footer colour values are validated strictly (scheme id, `color.*` token or hex); before, any value starting with `color.` or `#` was written into the theme CSS.
+
+Theme Designer:
+
+- **Header and footer as clickable mock-ups:** pick the bar, links, dropdown, sticky bar or button (header) and background, text, links, bottom bar or newsletter (footer); the mock-up shows the result. Replaces 20 drop-downs.
+- **Colour swatches** show each scheme with its text and readability (AA); **custom colours** are one click away.
+- **Button styles:** Kind, Shape, Size, Letters and Weight are tiles that draw the button; the colour scheme is a swatch grid. Previews follow the theme's default button shape.
+- **Text styles:** "Based on" is the type scale drawn at size; Background is None / Colour scheme / **Gradient** with From, To and an **angle** (stored before, never editable).
+- **Fonts:** a searchable list where each font is drawn in itself (filters: No download, Sans, Serif, Display); pairings now show their real fonts. Only the sample glyphs are loaded from Google Fonts, when Fonts is opened.
+- **Sliders with labelled stops** for text size, exact logo height (stops are the size presets) and the custom large shadow (with a live tile).
+- **Auto** colour fields show the colour Auto gives in this theme (before: a made-up grey).
+- Motion tiles move on hover; breakpoints show a ruler; logo name and heading capitals are picture tiles.
+- Every single choice is a radio group: one tab stop, arrow keys move and select.
+- One name per thing: Colour schemes, Text styles, Button styles, Page & surfaces, Header colours, Footer colours; UK spelling. The default button shape and capitals live only under Corners & buttons.
+- Reusable controls (`shared/visual-controls.ts`, `shared/chrome-preview.ts`, `shared/button-look.ts`) for the other design editors.
+
+API: the Theme Designer preview also returns `colors` (theme colours offered to text fields) and `auto` (what each Auto colour field resolves to).
+
 ## 0.70.0
 
 **Every field does what it says.** A QA component lab (every page block, each variant, item and setting changed one at a time, 4,100 pages, rendered and diffed) found fields that changed nothing. Each one is now wired up, or retired where it cannot mean anything. Pages that don't use these fields render as before.
