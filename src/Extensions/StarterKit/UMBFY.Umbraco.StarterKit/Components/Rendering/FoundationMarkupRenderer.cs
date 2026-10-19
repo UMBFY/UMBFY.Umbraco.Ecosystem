@@ -462,8 +462,11 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         // Content media (image/video) behind text: Style → Background overlay controls the dim layer.
-        // Default on when Style has not set one yet so copy stays readable.
-        if ((imageOverlay || videoOverlay) &&
+        // Default on when Style has not set one yet so copy stays readable. A Style → Background image gets the
+        // same default (0.72): the copy turns light on any background image, so without a dim layer it vanished
+        // on a light photo.
+        bool styleImage = model.CssClasses.Contains("umbfy-has-bg-image", StringComparison.Ordinal);
+        if ((imageOverlay || videoOverlay || styleImage) &&
             !model.CssClasses.Contains("umbfy-has-overlay", StringComparison.Ordinal))
         {
             sb.Append(" umbfy-has-overlay");
@@ -522,12 +525,17 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         // Shared heading chrome (same composition path as section headers / Text Section).
         string element = model.Content.HeadingIsParagraph ? "p"
             : model.Content.HeadingLevel is >= 1 and <= 6 ? "h" + model.Content.HeadingLevel : "h2";
+        // The heading editor's default "start" follows the hero's alignment, so a two-line heading in a centred hero
+        // is centred too (it was left-aligned inside the centred block). Centre / end chosen there still win.
+        string headingAlign = model.Content.EyebrowAlign == "start" && model.Settings.TextAlignment is "center" or "end"
+            ? model.Settings.TextAlignment
+            : model.Content.EyebrowAlign;
         HeadingValue heroHeading = new(
             model.Content.Heading,
             element,
             model.Content.Eyebrow,
             model.Content.EyebrowPosition,
-            model.Content.EyebrowAlign,
+            headingAlign,
             model.Content.HeadingWeight,
             model.Content.HeadingLine,
             model.Content.HeadingLineWidth);
@@ -588,8 +596,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 // Split / centered heroes with embed: autoplay muted (same UX as background), not click-to-play poster.
                 if (HeroBackgroundEmbedUrl(embed) is { } autoplayEmbed)
                 {
-                    AppendHeroEmbedPlayer(sb, autoplayEmbed, title, background: false);
-                    AppendHeroSoundToggle(sb);
+                    AppendHeroEmbedPlayer(sb, autoplayEmbed, title, background: false, SafeCssUrl(model.Content.MediaUrl));
+                    AppendHeroVideoControls(sb);
                 }
                 else
                 {
@@ -618,7 +626,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 sb.Append("><source src=\"").Append(E(inlineVideo)).Append("\" type=\"")
                     .Append(inlineVideo.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
                     .Append("\"></video>");
-                AppendHeroSoundToggle(sb);
+                AppendHeroVideoControls(sb);
             }
             else if (!string.IsNullOrWhiteSpace(model.Content.MediaUrl))
             {
@@ -707,7 +715,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         string title = content.MediaAlt ?? "Background video";
         if (content.HasEmbed && HeroBackgroundEmbedUrl(content.EmbedUrl) is { } embed)
         {
-            AppendHeroEmbedPlayer(sb, embed, title, background: true);
+            AppendHeroEmbedPlayer(sb, embed, title, background: true, SafeCssUrl(content.MediaUrl));
         }
         else if (SafeCssUrl(content.VideoUrl) is { } videoSrc)
         {
@@ -728,12 +736,27 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append("</div>");
-        AppendHeroSoundToggle(sb);
+        AppendHeroVideoControls(sb);
     }
 
-    private static void AppendHeroEmbedPlayer(StringBuilder sb, string embedUrl, string title, bool background)
+    /// <summary>
+    /// A YouTube / Vimeo player. The poster (when there is one) sits underneath: the hero video script reveals the
+    /// player only while it is actually playing, so visitors never see the provider's play button, title or end
+    /// screen. Without JavaScript the player shows as before.
+    /// </summary>
+    private static void AppendHeroEmbedPlayer(StringBuilder sb, string embedUrl, string title, bool background, string? poster = null)
     {
-        sb.Append(background ? "<iframe" : "<div class=\"umbfy-hero__embed\"><iframe");
+        if (!background)
+        {
+            sb.Append("<div class=\"umbfy-hero__embed\">");
+        }
+
+        if (poster is not null)
+        {
+            sb.Append("<img class=\"umbfy-hero__poster\" src=\"").Append(E(poster)).Append("\" alt=\"\" aria-hidden=\"true\" />");
+        }
+
+        sb.Append("<iframe data-umbfy-hero-player");
         sb.Append(" src=\"").Append(E(embedUrl)).Append("\" title=\"").Append(E(title))
             .Append("\" loading=\"eager\" referrerpolicy=\"strict-origin-when-cross-origin\"")
             .Append(" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\"")
@@ -748,6 +771,16 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         {
             sb.Append("</div>");
         }
+    }
+
+    /// <summary>Pause / play (WCAG 2.2.2: moving content that starts by itself can be stopped) and unmute.</summary>
+    private static void AppendHeroVideoControls(StringBuilder sb)
+    {
+        sb.Append("<button type=\"button\" class=\"umbfy-hero__pause\" data-umbfy-hero-pause")
+            .Append(" aria-pressed=\"false\" aria-label=\"Pause video\" title=\"Pause video\">")
+            .Append("<span class=\"umbfy-visually-hidden\" data-umbfy-hero-pause-label>Pause</span>")
+            .Append("</button>");
+        AppendHeroSoundToggle(sb);
     }
 
     private static void AppendHeroSoundToggle(StringBuilder sb) =>
@@ -782,7 +815,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             // Base path only — drop any prior query so we control autoplay/mute/loop params.
             return "https://www.youtube-nocookie.com/embed/" + id
                 + "?rel=0&autoplay=1&mute=1&controls=0&playsinline=1&loop=1&playlist=" + id
-                + "&modestbranding=1&enablejsapi=1";
+                + "&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1";
         }
 
         if (host is "player.vimeo.com" or "vimeo.com" or "www.vimeo.com")
