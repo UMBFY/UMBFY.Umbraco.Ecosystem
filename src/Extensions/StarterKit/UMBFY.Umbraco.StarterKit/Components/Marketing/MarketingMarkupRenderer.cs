@@ -964,7 +964,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<div class=\"umbfy-container\">");
 
         // Shared heading chrome (composition): eyebrow position/align, weight, line — one path for every block.
-        HeadingValue chrome = model.Heading ?? HeadingMarkup.FromParts(heading, headingLevel, eyebrow);
+        HeadingValue chrome = HeadingMarkup.FollowSection(
+            model.Heading ?? HeadingMarkup.FromParts(heading, headingLevel, eyebrow),
+            HeadingMarkup.SectionAlign(model.CssClasses));
         string? lead = string.IsNullOrWhiteSpace(description) ? null : E(description);
         sb.Append(HeadingMarkup.RenderIntro(
             chrome,

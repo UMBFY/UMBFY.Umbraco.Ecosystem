@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.73.0
+
+**Logo Cloud: readable on every background, one row on phones, and section headings follow the section's alignment.** No schema change. Kit pages change only where a section is centred (77 of 216 pages: the heading and eyebrow are centred instead of left-aligned) and on phones where a Logo Cloud uses Inline Row.
+
+- **Section headings follow the section's text alignment** (every section component, not only Logo Cloud). A heading left at the editor's default ("start") in a centred section sat left-aligned inside a centred box. Centre / end chosen in the heading editor still win. The Hero uses the same shared rule.
+- **Logos on dark, brand or image backgrounds turn white** (same treatment as header and footer logos); they were grey on dark and nearly invisible.
+- **Inline Row on phones stays one row** and scrolls sideways (snapping per logo, faded edges); it stacked one logo per line.
+- **Logos have a width cap as well as a height cap** (10rem × 3rem), so long wordmarks and square marks carry a similar weight.
+- **Lead text on a custom background colour** uses the block's text colour; the theme's grey lead could fall below 3:1 on bright colours.
+- QA lab: the QA logo shows its name (the wordmark's label was empty).
+
 ## 0.72.0
 
 **Hero: video without the provider's controls, readable on every background, and every alignment and layout option works.** No schema change. Kit pages render as before except centred heroes, whose eyebrow and two-line headings are now centred too (31 of 216 pages; 3 pages show a visible change).

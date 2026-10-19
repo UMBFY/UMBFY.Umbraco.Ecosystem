@@ -380,7 +380,7 @@ kit.update({"id": "qa", "name": "QA Component Lab", "tagline": "Internal test si
             "siteName": "QA Lab", "home": home})
 kit["media"] = blank["media"] + [{"ref": "qa-image", "template": "hero-studio.svg", "name": "QA image"},
                                  {"ref": "qa-cover", "template": "cover-grid.svg", "name": "QA cover"},
-                                 {"ref": "qa-logo", "template": "wordmark.svg", "name": "QA logo"},
+                                 {"ref": "qa-logo", "template": "wordmark.svg", "name": "QA logo", "vars": {"label": "QA Logo"}},
                                  {"ref": "qa-avatar", "template": "avatar-1.svg", "name": "QA avatar"}]
 json.dump(kit, open(sys.argv[1], "w"), indent=1)
 json.dump(cases, open(f"{WORK}/cases.json", "w"), indent=1)

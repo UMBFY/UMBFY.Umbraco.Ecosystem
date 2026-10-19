@@ -78,7 +78,9 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
             ? "<div class=\"umbfy-text-section__inner\">"
             : "<div class=\"umbfy-text-section__inner umbfy-container\">");
 
-        HeadingValue title = model.Heading ?? model.Content.ResolvedTitle;
+        HeadingValue title = HeadingMarkup.FollowSection(
+            model.Heading ?? model.Content.ResolvedTitle,
+            HeadingMarkup.SectionAlign(model.CssClasses) ?? (model.InlineStyle is null ? align : null));
         string? lead = model.Content.HasIntroduction
             ? WebUtility.HtmlEncode(model.Content.Introduction)
             : null;

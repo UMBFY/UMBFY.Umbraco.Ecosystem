@@ -525,20 +525,18 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         // Shared heading chrome (same composition path as section headers / Text Section).
         string element = model.Content.HeadingIsParagraph ? "p"
             : model.Content.HeadingLevel is >= 1 and <= 6 ? "h" + model.Content.HeadingLevel : "h2";
-        // The heading editor's default "start" follows the hero's alignment, so a two-line heading in a centred hero
-        // is centred too (it was left-aligned inside the centred block). Centre / end chosen there still win.
-        string headingAlign = model.Content.EyebrowAlign == "start" && model.Settings.TextAlignment is "center" or "end"
-            ? model.Settings.TextAlignment
-            : model.Content.EyebrowAlign;
-        HeadingValue heroHeading = new(
-            model.Content.Heading,
-            element,
-            model.Content.Eyebrow,
-            model.Content.EyebrowPosition,
-            headingAlign,
-            model.Content.HeadingWeight,
-            model.Content.HeadingLine,
-            model.Content.HeadingLineWidth);
+        // The heading editor's default "start" follows the hero's alignment (see HeadingMarkup.FollowSection).
+        HeadingValue heroHeading = HeadingMarkup.FollowSection(
+            new HeadingValue(
+                model.Content.Heading,
+                element,
+                model.Content.Eyebrow,
+                model.Content.EyebrowPosition,
+                model.Content.EyebrowAlign,
+                model.Content.HeadingWeight,
+                model.Content.HeadingLine,
+                model.Content.HeadingLineWidth),
+            model.Settings.TextAlignment);
         sb.Append(HeadingMarkup.RenderChrome(
             heroHeading,
             new HeadingMarkup.Options(

@@ -255,6 +255,9 @@ body.umbfy-site {
 .umbfy-has-bg-image .umbfy-eyebrow { color: inherit; opacity: .85; }
 .umbfy-lead { font-size: var(--umbfy-type-body-large-size, 1.2rem); color: var(--umbfy-color-text-secondary, #334155); }
 .umbfy-has-bg-image .umbfy-lead { color: inherit; opacity: .9; }
+/* A custom / token colour behind the block: the theme's grey lead is not guaranteed readable on it (2.9:1 on
+   #ff0066); the block's own text colour is. Schemes bring their own colours, dark surfaces flip above. */
+.umbfy-has-bg:not(.umbfy-scheme):not(.umbfy-on-dark):not(.umbfy-has-bg-image) .umbfy-lead { color: inherit; }
 .umbfy-badge {
   display: inline-block; padding: .15em .65em; margin-bottom: var(--umbfy-space-2, .5rem);
   font-size: .75rem; font-weight: 600; border-radius: var(--umbfy-radius-pill, 999px);
@@ -1501,9 +1504,16 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-stat__desc { font-size: .9rem; color: var(--umbfy-color-text-muted, #64748b); }
 
 .umbfy-logo-cloud__list { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--umbfy-space-8, 2rem) var(--umbfy-space-12, 3rem); }
-.umbfy-logo-cloud__item img { display: block; max-height: 3rem; width: auto; filter: grayscale(1); opacity: .75; transition: filter var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)), opacity var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)); }
+/* Height and width caps together keep square marks and long wordmarks at a similar visual weight. */
+.umbfy-logo-cloud__item img { display: block; width: auto; height: auto; max-width: min(100%, 10rem); max-height: 3rem; object-fit: contain; filter: grayscale(1); opacity: .75; transition: filter var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)), opacity var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)); }
 .umbfy-logo-cloud__item a:hover img, .umbfy-logo-cloud__item img:hover { filter: none; opacity: 1; }
 .umbfy-logo-cloud__text { font-weight: 700; font-size: 1.2rem; opacity: .7; }
+.umbfy-logo-cloud__item a { display: block; border-radius: var(--umbfy-radius-sm, 4px); }
+/* Dark, brand or image backgrounds: logos turn white (same treatment as the header and footer logos), so grey
+   marks do not disappear into the background. Hover brings back full strength, not the original colours. */
+.umbfy-on-dark .umbfy-logo-cloud__item img,
+.umbfy-on-dark .umbfy-logo-cloud__item a:hover img { filter: brightness(0) invert(1); }
+.umbfy-on-dark .umbfy-logo-cloud__item a:is(:hover, :focus-visible) img { opacity: 1; }
 
 /* ---------------------------------------------------------------- pricing */
 .umbfy-pricing__plans { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: stretch; }
@@ -2123,6 +2133,19 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 
 /* Logo Cloud: Static Grid, Inline Row, Bordered, Muted */
 .umbfy-component--logo-cloud.umbfy-component--variant-static-grid .umbfy-logo-cloud__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); justify-items: center; }
+@media (max-width: 47.99rem) {
+  /* Phones: the row stays one row and scrolls sideways (snapping per logo, edges faded) instead of stacking one
+     logo per line. */
+  .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__list {
+    flex-wrap: nowrap; justify-content: flex-start; gap: var(--umbfy-space-8, 2rem);
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: var(--umbfy-space-2, .5rem) var(--umbfy-space-6, 1.5rem);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--umbfy-space-6, 1.5rem), #000 calc(100% - var(--umbfy-space-6, 1.5rem)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--umbfy-space-6, 1.5rem), #000 calc(100% - var(--umbfy-space-6, 1.5rem)), transparent);
+  }
+  .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__list::-webkit-scrollbar { display: none; }
+  .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__item { flex: 0 0 auto; scroll-snap-align: center; }
+  .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__item img { max-width: 8rem; max-height: 2.5rem; }
+}
 @media (min-width: 48rem) {
   /* One row from tablets up; logos shrink to fit instead of hiding off-screen. Phones keep wrapping. */
   .umbfy-component--logo-cloud.umbfy-component--variant-inline-row .umbfy-logo-cloud__list { flex-wrap: nowrap; justify-content: space-between; gap: var(--umbfy-space-6, 1.5rem); }
