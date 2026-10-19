@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -5,9 +7,9 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 
 /// <summary>
 /// Structured header options (SK-08.4.3), stored as JSON in the <c>headerDesign</c> property of a Header
-/// node or the site's Header &amp; Menu tab. Every value is a choice from a fixed list, never CSS, so it
-/// can't inject styles. <c>null</c> means "as the Header Style (preset) defines": a header with no design
-/// renders exactly as before.
+/// node or the site's Header &amp; Menu tab. Every value is a choice from a fixed list (or a clamped glass
+/// number), never free CSS, so it can't inject styles. <c>null</c> means "as the Header Style (preset)
+/// defines": a header with no design renders exactly as before.
 /// </summary>
 public sealed record HeaderDesign
 {
@@ -40,7 +42,11 @@ public sealed record HeaderDesign
     /// <summary>Buttons: <c>end</c> (far end), <c>menu</c> (right after the menu) or <c>hidden</c> (desktop and phones).</summary>
     public string? CtaPosition { get; init; }
 
-    /// <summary>Background: <c>solid</c>, <c>translucent</c> (frosted), <c>transparent</c>, <c>brand</c> or <c>dark</c>.</summary>
+    /// <summary>
+    /// Initial appearance (independent of layout / sticky): <c>solid</c>, <c>translucent</c> / <c>glass</c>
+    /// (frosted glass), <c>dark-glass</c>, <c>transparent</c>, <c>gradient</c>, <c>brand</c> or <c>dark</c>.
+    /// <c>translucent</c> is kept for saved designs; it paints the same as <c>glass</c>.
+    /// </summary>
     public string? Background { get; init; }
 
     /// <summary>Border: <c>none</c>, <c>bottom</c>, <c>top</c>, <c>both</c> or <c>around</c>.</summary>
@@ -61,11 +67,35 @@ public sealed record HeaderDesign
     /// <summary>Hide while scrolling down, show again when scrolling up (sticky headers only).</summary>
     public bool? HideOnScroll { get; init; }
 
-    /// <summary>After scrolling: <c>none</c>, <c>solid</c> (opaque background) or <c>elevate</c> (adds a shadow).</summary>
+    /// <summary>
+    /// Scroll behaviour: <c>none</c> (keep appearance), <c>solid</c> (opaque after scroll — legacy),
+    /// <c>elevate</c> (add shadow), or <c>change</c> (switch to <see cref="ScrolledAppearance"/>).
+    /// </summary>
     public string? ScrollBackground { get; init; }
+
+    /// <summary>
+    /// Appearance after scrolling when <see cref="ScrollBackground"/> is <c>change</c> (or legacy <c>solid</c>).
+    /// Same choices as <see cref="Background"/>. Null with <c>solid</c> scroll means opaque surface.
+    /// </summary>
+    public string? ScrolledAppearance { get; init; }
 
     /// <summary>Menu on phones: <c>drawer</c> (side panel), <c>fullscreen</c> or <c>dropdown</c> (panel under the header).</summary>
     public string? MobileLayout { get; init; }
+
+    /// <summary>Glass fill opacity (20–100). Applies when the appearance is glass / translucent / dark-glass.</summary>
+    public int? GlassOpacity { get; init; }
+
+    /// <summary>Backdrop blur in pixels (0–40).</summary>
+    public int? GlassBlur { get; init; }
+
+    /// <summary>Backdrop saturation percent (50–200).</summary>
+    public int? GlassSaturation { get; init; }
+
+    /// <summary>Glass border opacity (0–100).</summary>
+    public int? GlassBorderOpacity { get; init; }
+
+    /// <summary>Subtle transition between initial and scrolled appearances.</summary>
+    public bool? GlassTransition { get; init; }
 
     internal static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -77,17 +107,26 @@ public sealed record HeaderDesign
         [nameof(MenuAlign)] = ["start", "center", "end"],
         [nameof(MenuGap)] = ["tight", "standard", "loose"],
         [nameof(CtaPosition)] = ["end", "menu", "hidden"],
-        [nameof(Background)] = ["solid", "translucent", "transparent", "brand", "dark"],
+        [nameof(Background)] = ["solid", "translucent", "transparent", "brand", "dark", "glass", "dark-glass", "gradient"],
         [nameof(BorderPosition)] = ["none", "bottom", "top", "both", "around"],
         [nameof(BorderWidth)] = ["thin", "medium", "thick"],
         [nameof(Radius)] = ["none", "small", "medium", "large", "pill"],
         [nameof(Shadow)] = ["none", "subtle", "soft", "elevated", "floating"],
         [nameof(Offset)] = ["none", "small", "medium", "large"],
-        [nameof(ScrollBackground)] = ["none", "solid", "elevate"],
+        [nameof(ScrollBackground)] = ["none", "solid", "elevate", "change"],
+        [nameof(ScrolledAppearance)] = ["solid", "translucent", "transparent", "brand", "dark", "glass", "dark-glass", "gradient"],
         [nameof(MobileLayout)] = ["drawer", "fullscreen", "dropdown"],
     };
 
-    /// <summary>Drops unknown values (they inherit the preset).</summary>
+    /// <summary>True when the chosen (or scrolled) appearance uses frosted / dark glass paint.</summary>
+    public static bool IsGlassAppearance(string? appearance) =>
+        appearance is "translucent" or "glass" or "dark-glass";
+
+    /// <summary>True when the appearance paints an opaque / tinted surface (not clear).</summary>
+    public static bool IsOpaqueAppearance(string? appearance) =>
+        appearance is "solid" or "translucent" or "brand" or "dark" or "glass" or "dark-glass" or "gradient";
+
+    /// <summary>Drops unknown values (they inherit the preset) and clamps glass numbers.</summary>
     public HeaderDesign Normalize() => new()
     {
         Width = One(Width, nameof(Width)),
@@ -106,7 +145,13 @@ public sealed record HeaderDesign
         Offset = One(Offset, nameof(Offset)),
         HideOnScroll = HideOnScroll,
         ScrollBackground = One(ScrollBackground, nameof(ScrollBackground)),
+        ScrolledAppearance = One(ScrolledAppearance, nameof(ScrolledAppearance)),
         MobileLayout = One(MobileLayout, nameof(MobileLayout)),
+        GlassOpacity = Clamp(GlassOpacity, 20, 100),
+        GlassBlur = Clamp(GlassBlur, 0, 40),
+        GlassSaturation = Clamp(GlassSaturation, 50, 200),
+        GlassBorderOpacity = Clamp(GlassBorderOpacity, 0, 100),
+        GlassTransition = GlassTransition,
     };
 
     [JsonIgnore]
@@ -165,15 +210,52 @@ public sealed record HeaderDesign
         Add("shadow", Shadow);
         Add("offset", Offset);
         Add("scroll", ScrollBackground);
+        // Scrolled appearance: explicit choice, or legacy scroll-solid ⇒ solid paint.
+        string? scrolled = ScrolledAppearance
+            ?? (ScrollBackground == "solid" ? "solid" : null);
+        Add("scrolled-bg", scrolled);
         Add("mobile", MobileLayout);
         if (HideOnScroll == true)
         {
             classes.Add("umbfy-header--hide-on-scroll");
         }
 
+        if (GlassTransition == true)
+        {
+            classes.Add("umbfy-header--glass-transition");
+        }
+
         return classes;
+    }
+
+    /// <summary>
+    /// Inline CSS custom properties for glass fine-tuning. Empty when nothing is set.
+    /// Values are clamped numbers only — never free-form CSS.
+    /// </summary>
+    public string? InlineStyle()
+    {
+        StringBuilder? sb = null;
+        void Add(string name, int? value, string unit)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            sb ??= new StringBuilder();
+            sb.Append(name).Append(':').Append(value.Value.ToString(CultureInfo.InvariantCulture)).Append(unit).Append(';');
+        }
+
+        Add("--umbfy-header-glass-opacity", GlassOpacity, string.Empty);
+        Add("--umbfy-header-glass-blur", GlassBlur, "px");
+        Add("--umbfy-header-glass-saturate", GlassSaturation, string.Empty);
+        Add("--umbfy-header-glass-border-opacity", GlassBorderOpacity, string.Empty);
+        return sb?.ToString();
     }
 
     private static string? One(string? value, string option) =>
         value is not null && Choices[option].Contains(value, StringComparer.Ordinal) ? value : null;
+
+    private static int? Clamp(int? value, int min, int max) =>
+        value is null ? null : Math.Clamp(value.Value, min, max);
 }

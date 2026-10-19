@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.74.0
+
+**Header Design: layout vs appearance, Frosted / Dark Glass, and predictable Floating scroll.** No silent migration of saved designs — `transparent` stays transparent; legacy `translucent` still means Frosted Glass.
+
+- **Appearance is independent of Header Style and sticky.** Initial appearance: Transparent, Solid, Gradient, Frosted Glass (`glass` / legacy `translucent`), Dark Glass, Brand, Dark.
+- **Scroll behaviour is explicit:** Keep same appearance, Change appearance (with Scrolled appearance), Solid on scroll (legacy), Elevate on scroll (shadow only), Hide while scrolling down. Transparent no longer solidifies via a forced `!important` when set to “no change”.
+- **Floating / custom floating:** the outer header stays clear while scrolled; only the inner panel (or floating row) takes the scrolled surface — no unexpected full-width bar behind the pill (regression from the transparent scrolled rule).
+- **Glass settings:** opacity, blur, saturation, border opacity and optional transition; `backdrop-filter` on `::before` with a stronger tint fallback when blur is unsupported.
+- **Header Design editor:** appearance cards, glass sliders, and an inline preview (at top / scrolled, desktop / tablet / mobile, light / dark).
+- Theme › Header palettes still drive bar, nav, sticky, logo, CTA and dropdown colours; Header Design instance choices win closer to the element.
+- Docs: [HEADER-APPEARANCE.md](../../../docs/packages/StarterKit/HEADER-APPEARANCE.md).
+
 ## 0.73.0
 
 **Logo Cloud: readable on every background, one row on phones, and section headings follow the section's alignment.** No schema change. Kit pages change only where a section is centred (77 of 216 pages: the heading and eyebrow are centred instead of left-aligned), on phones where a Logo Cloud uses Inline Row, and in the CTA banner heading and footer column titles (see below).

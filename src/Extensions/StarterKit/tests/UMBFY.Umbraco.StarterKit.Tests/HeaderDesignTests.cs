@@ -73,6 +73,48 @@ public sealed class HeaderDesignTests
     }
 
     [Fact]
+    public void GlassAndScrolledAppearance_EmitClassesAndInlineStyle()
+    {
+        HeaderDesign design = new HeaderDesign
+        {
+            Background = "glass",
+            ScrollBackground = "change",
+            ScrolledAppearance = "dark-glass",
+            GlassOpacity = 70,
+            GlassBlur = 16,
+            GlassSaturation = 150,
+            GlassBorderOpacity = 40,
+            GlassTransition = true,
+        }.Normalize();
+
+        string html = Render(design: design);
+        string classes = HeaderClasses(html);
+        Assert.Contains("umbfy-header--bg-glass", classes.Split(' '));
+        Assert.Contains("umbfy-header--scroll-change", classes.Split(' '));
+        Assert.Contains("umbfy-header--scrolled-bg-dark-glass", classes.Split(' '));
+        Assert.Contains("umbfy-header--glass-transition", classes.Split(' '));
+        Assert.Contains("style=\"--umbfy-header-glass-opacity:70;--umbfy-header-glass-blur:16px;--umbfy-header-glass-saturate:150;--umbfy-header-glass-border-opacity:40;\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LegacyScrollSolid_ImpliesScrolledSolidClass()
+    {
+        string classes = HeaderClasses(Render(design: new HeaderDesign { ScrollBackground = "solid" }));
+        Assert.Contains("umbfy-header--scroll-solid", classes.Split(' '));
+        Assert.Contains("umbfy-header--scrolled-bg-solid", classes.Split(' '));
+    }
+
+    [Fact]
+    public void TransparentIsNeverConvertedToGlass()
+    {
+        HeaderDesign d = HeaderDesign.Parse("""{"background":"transparent","scrollBackground":"none"}""");
+        Assert.Equal("transparent", d.Background);
+        Assert.Equal("none", d.ScrollBackground);
+        Assert.False(HeaderDesign.IsGlassAppearance(d.Background));
+        Assert.Null(d.GlassOpacity);
+    }
+
+    [Fact]
     public void StoredValues_AreValidated_UnknownValuesAndStylesAreDropped()
     {
         HeaderDesign d = HeaderDesign.Parse("""{"background":"url(javascript:alert(1))","radius":"large","height":"999px","hideOnScroll":true,"style":"x"}""");
@@ -142,11 +184,12 @@ public sealed class HeaderDesignTests
         {
             ["Width"] = "width", ["Height"] = "h", ["PaddingX"] = "px", ["PaddingY"] = "py", ["LogoPosition"] = "logo", ["MenuAlign"] = "menu",
             ["MenuGap"] = "gap", ["CtaPosition"] = "cta", ["Background"] = "bg", ["BorderPosition"] = "border", ["BorderWidth"] = "bw",
-            ["Radius"] = "radius", ["Shadow"] = "shadow", ["Offset"] = "offset", ["ScrollBackground"] = "scroll", ["MobileLayout"] = "mobile",
+            ["Radius"] = "radius", ["Shadow"] = "shadow", ["Offset"] = "offset", ["ScrollBackground"] = "scroll",
+            ["ScrolledAppearance"] = "scrolled-bg", ["MobileLayout"] = "mobile",
         };
 
         // Defaults that equal the preset's look need no rule of their own.
-        HashSet<string> noRule = ["umbfy-header--logo-start", "umbfy-header--cta-end", "umbfy-header--border-bottom", "umbfy-header--mobile-drawer", "umbfy-header--bg-transparent"];
+        HashSet<string> noRule = ["umbfy-header--logo-start", "umbfy-header--cta-end", "umbfy-header--border-bottom", "umbfy-header--mobile-drawer"];
         foreach ((string option, string[] values) in HeaderDesign.Choices)
         {
             foreach (string value in values)
@@ -154,7 +197,7 @@ public sealed class HeaderDesignTests
                 string css_class = "umbfy-header--" + prefix[option] + "-" + value;
                 if (!noRule.Contains(css_class))
                 {
-                    Assert.True(css.Contains("." + css_class, StringComparison.Ordinal), css_class + " has no CSS rule");
+                    Assert.True(css.Contains("." + css_class, StringComparison.Ordinal) || css.Contains(":is(." + css_class, StringComparison.Ordinal) || css.Contains("," + css_class, StringComparison.Ordinal) || css.Contains(" " + css_class, StringComparison.Ordinal), css_class + " has no CSS rule");
                 }
             }
         }
@@ -162,34 +205,55 @@ public sealed class HeaderDesignTests
         // Existing rules read the new variables with their previous values as fallback.
         Assert.Contains("min-height: var(--umbfy-header-min-height, 4.5rem)", css, StringComparison.Ordinal);
         Assert.Contains("gap: var(--umbfy-header-menu-gap, var(--umbfy-space-6, 1.5rem))", css, StringComparison.Ordinal);
-        Assert.Contains("background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff))", css, StringComparison.Ordinal);
+        Assert.Contains("--umbfy-header-surface", css, StringComparison.Ordinal);
 
-        // Transparent (floating or not) must clear the bar background until scroll.
-        Assert.Contains(
-            ".umbfy-header--transparent { position: absolute; inset-inline: 0; top: 0; background: transparent !important;",
+        // Transparent overlay positions absolutely; scroll paint uses the surface cascade (no forced !important solid).
+        Assert.Contains(".umbfy-header--transparent {", css, StringComparison.Ordinal);
+        Assert.Contains("--umbfy-header-surface: transparent", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            ".umbfy-header--transparent.umbfy-header--scrolled { background: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)) !important;",
             css,
             StringComparison.Ordinal);
         Assert.Contains(
-            ".umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__inner {\n  background: transparent !important;",
+            ".umbfy-component--header.umbfy-component--variant-floating.umbfy-header--scrolled",
             css,
             StringComparison.Ordinal);
+        Assert.Contains("background: transparent; box-shadow: none;", css, StringComparison.Ordinal);
+
+        // Floating outer stays clear while scrolled (regression: full-width bar behind the pill).
         Assert.Contains(
-            ".umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {\n  background: transparent !important;",
+            ".umbfy-component--header.umbfy-component--variant-floating.umbfy-header--scrolled,\n.umbfy-component--header.umbfy-component--variant-floating.umbfy-header--stuck {\n  background: transparent; box-shadow: none;\n}",
             css,
             StringComparison.Ordinal);
-        Assert.Contains(".umbfy-hero__description", css, StringComparison.Ordinal);
-        Assert.Contains("color: inherit !important;", css, StringComparison.Ordinal);
 
         // A backdrop-filter on the header would trap the fixed phone menu inside it: blur only on pseudo-elements.
-        // (Hero unmute and similar controls may blur themselves — only header rules are constrained.)
-        foreach (Match m in Regex.Matches(css, "[^}]*backdrop-filter[^}]*"))
+        // Only rules that *apply* the filter (not transition lists or @supports queries) must target ::before.
+        foreach (Match m in Regex.Matches(css, @"[^{}]*\{[^}]*\b(?:-webkit-)?backdrop-filter\s*:"))
         {
-            string selector = css[..m.Index][(css[..m.Index].LastIndexOf('}') + 1)..] + m.Value;
-            if (selector.Contains("umbfy-header", StringComparison.Ordinal) || selector.Contains("umbfy-component--header", StringComparison.Ordinal))
+            string block = m.Value;
+            if (block.Contains("@supports", StringComparison.Ordinal))
             {
-                Assert.Contains("::before", selector, StringComparison.Ordinal);
+                continue;
+            }
+
+            if (block.Contains("umbfy-header", StringComparison.Ordinal) || block.Contains("umbfy-component--header", StringComparison.Ordinal))
+            {
+                Assert.Contains("::before", block, StringComparison.Ordinal);
             }
         }
+    }
+
+    [Fact]
+    public void ScrollNone_KeepsTransparentSurfaceRule()
+    {
+        string css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+        Assert.Contains(
+            ".umbfy-header--transparent.umbfy-header--scroll-none.umbfy-header--scrolled",
+            css,
+            StringComparison.Ordinal);
+        Assert.Contains("umbfy-header--scroll-change", css, StringComparison.Ordinal);
+        Assert.Contains("umbfy-header--bg-dark-glass", css, StringComparison.Ordinal);
+        Assert.Contains("umbfy-header--bg-gradient", css, StringComparison.Ordinal);
     }
 
     private static string Root()

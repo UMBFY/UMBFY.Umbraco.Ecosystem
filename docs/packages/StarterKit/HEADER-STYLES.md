@@ -41,15 +41,20 @@ The value is a small JSON object of choices, stored with the **Header Designer**
 | `menuAlign` | `start`, `center`, `end` | Menu next to the logo, centred, or at the end |
 | `menuGap` | `tight`, `standard`, `loose` | Space between menu entries |
 | `ctaPosition` | `end`, `menu`, `hidden` | Buttons at the far end, right after the menu, or hidden |
-| `background` | `solid`, `translucent`, `transparent`, `brand`, `dark` | `translucent` is frosted glass. `transparent` only applies over an opening Hero. On `brand`, the primary button turns light. |
+| `background` | `solid`, `translucent`, `transparent`, `brand`, `dark`, `glass`, `dark-glass`, `gradient` | Initial appearance (independent of Header Style / sticky). `glass` and legacy `translucent` are Frosted Glass; `dark-glass` is Dark Glass. `transparent` only overlays an opening Hero and is never auto-converted to glass or solid. On `brand`, the primary button turns light. |
 | `borderPosition` | `none`, `bottom`, `top`, `both`, `around` | Header border |
 | `borderWidth` | `thin`, `medium`, `thick` | 1 / 2 / 3 px |
 | `radius` | `none`, `small`, `medium`, `large`, `pill` | Corner radius of the bar (Floating) or the header |
 | `shadow` | `none`, `subtle`, `soft`, `elevated`, `floating` | Header shadow |
 | `offset` | `none`, `small`, `medium`, `large` | Distance from the top of the window (Floating) |
 | `hideOnScroll` | `true` | Sticky headers hide while scrolling down and return when scrolling up |
-| `scrollBackground` | `none`, `solid`, `elevate` | After scrolling: no change, an opaque background, or a shadow |
+| `scrollBackground` | `none`, `solid`, `elevate`, `change` | Scroll behaviour: keep appearance, opaque (legacy), elevate (shadow only), or change to `scrolledAppearance` |
+| `scrolledAppearance` | same as `background` | Appearance after scroll when behaviour is `change` (legacy `solid` implies solid) |
+| `glassOpacity` / `glassBlur` / `glassSaturation` / `glassBorderOpacity` | clamped numbers | Glass fine-tuning → `--umbfy-header-glass-*` inline variables |
+| `glassTransition` | `true` | Subtle transition between initial and scrolled appearances |
 | `mobileLayout` | `drawer`, `fullscreen`, `dropdown` | Phone menu as a side drawer (modal), full screen (modal), or a panel under the header (not modal) |
+
+See [HEADER-APPEARANCE.md](./HEADER-APPEARANCE.md) for the surface cascade, Floating scroll fix and glass notes.
 
 ## 3. How it renders
 
@@ -62,9 +67,11 @@ The value is a small JSON object of choices, stored with the **Header Designer**
   - The classes set `--umbfy-header-*` variables: `bg`, `fg`, `min-height`, `padding-x`, `padding-y`, `menu-gap`, `border-width`, `radius`, `shadow`, `offset`.
   - Existing rules read them with their previous values as fallback.
   - Header markup without choices is byte-identical, and computed styles are unchanged.
-- **Frosted glass.** The blur sits on a `::before` pseudo-element. A `backdrop-filter` on the header itself would make it the containing block for the fixed phone menu.
+- **Frosted / Dark glass.** The blur sits on a `::before` pseudo-element. A `backdrop-filter` on the header itself would make it the containing block for the fixed phone menu. Without blur support the bar keeps a stronger tint.
+- **Surface cascade.** Appearance sets `--umbfy-header-bg` / `--umbfy-header-surface`. Floating and custom floating rows keep the outer header clear; only the inner panel paints. Scrolled appearance follows `scrollBackground` / `scrolledAppearance` (see HEADER-APPEARANCE.md).
 - **Script** (`umbfy-mobile-nav.js`):
-  - It sets `umbfy-header--scrolled` for headers that react to scrolling.
+  - It sets `umbfy-header--scrolled` for headers that react to scrolling (including `scroll-change` and scrolled appearance classes).
+  - It sets `umbfy-header--stuck` for sticky headers (Theme sticky colours; independent of appearance).
   - It hides sticky `hide-on-scroll` headers while scrolling down. They never hide while keyboard focus, an open dropdown or the phone menu is in them, and focusing them brings them back.
   - The toggle's label switches between "Open menu" and "Close menu".
   - The phone menu closes when the window grows to the desktop layout.

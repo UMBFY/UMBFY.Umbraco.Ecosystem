@@ -208,7 +208,10 @@
   });
 
   /* ------------------------------------------------------------ scrolling header */
-  const SCROLLING = ".umbfy-header--transparent, .umbfy-header--scroll-solid, .umbfy-header--scroll-elevate, .umbfy-header--scroll-none, .umbfy-header--hide-on-scroll.umbfy-header--sticky";
+  // --scrolled drives appearance changes (scroll-solid / scroll-change / scrolled-bg-*) and elevate.
+  // --stuck drives Theme › Header sticky colours (independent of appearance).
+  // scroll-none still gets --scrolled so CSS can keep the initial surface explicitly.
+  const SCROLLING = ".umbfy-header--transparent, .umbfy-header--scroll-solid, .umbfy-header--scroll-elevate, .umbfy-header--scroll-none, .umbfy-header--scroll-change, .umbfy-header--hide-on-scroll.umbfy-header--sticky, [class*='umbfy-header--scrolled-bg-']";
   const header = document.querySelector(`${SCROLLING}, .umbfy-header--sticky`);
   if (header) {
     const scrolls = header.matches(SCROLLING);

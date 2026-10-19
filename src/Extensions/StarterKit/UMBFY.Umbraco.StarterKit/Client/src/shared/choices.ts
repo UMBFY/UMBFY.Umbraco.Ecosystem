@@ -1,7 +1,8 @@
 /** Fixed-choice values (Header Design, Menu Design): option → [value, label][] and pure helpers. */
 
 export type ChoiceCatalog = Readonly<Record<string, ReadonlyArray<readonly [string, string]>>>;
-export type ChoiceValue = Record<string, string | boolean>;
+/** Fixed choices plus optional clamped numbers (e.g. Header Design glass settings). */
+export type ChoiceValue = Record<string, string | boolean | number>;
 
 /**
  * Parses a stored value (object or JSON string). Unknown options and values are dropped, so they fall
@@ -32,7 +33,7 @@ export function parseChoices(raw: unknown, catalog: ChoiceCatalog, toggles: read
 }
 
 /** Sets or clears (null = Default) one option without mutating. */
-export function setChoice(value: ChoiceValue, option: string, choice: string | boolean | null): ChoiceValue {
+export function setChoice(value: ChoiceValue, option: string, choice: string | boolean | number | null): ChoiceValue {
   const next = { ...value };
   if (choice == null) delete next[option];
   else next[option] = choice;

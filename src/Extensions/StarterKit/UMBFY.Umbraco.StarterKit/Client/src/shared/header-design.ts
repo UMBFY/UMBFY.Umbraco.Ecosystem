@@ -2,6 +2,20 @@
 
 import { parseChoices, setChoice, type ChoiceValue } from "./choices.js";
 
+/** Appearances shared by initial and scrolled states. */
+export const HEADER_APPEARANCES = [
+  "solid",
+  "translucent",
+  "transparent",
+  "brand",
+  "dark",
+  "glass",
+  "dark-glass",
+  "gradient",
+] as const;
+
+export type HeaderAppearance = (typeof HEADER_APPEARANCES)[number];
+
 export interface HeaderDesign {
   width?: "standard" | "wide" | "full" | null;
   height?: "compact" | "standard" | "tall" | null;
@@ -11,18 +25,50 @@ export interface HeaderDesign {
   menuAlign?: "start" | "center" | "end" | null;
   menuGap?: "tight" | "standard" | "loose" | null;
   ctaPosition?: "end" | "menu" | "hidden" | null;
-  background?: "solid" | "translucent" | "transparent" | "brand" | "dark" | null;
+  background?: HeaderAppearance | null;
   borderPosition?: "none" | "bottom" | "top" | "both" | "around" | null;
   borderWidth?: "thin" | "medium" | "thick" | null;
   radius?: "none" | "small" | "medium" | "large" | "pill" | null;
   shadow?: "none" | "subtle" | "soft" | "elevated" | "floating" | null;
   offset?: "none" | "small" | "medium" | "large" | null;
   hideOnScroll?: boolean | null;
-  scrollBackground?: "none" | "solid" | "elevate" | null;
+  scrollBackground?: "none" | "solid" | "elevate" | "change" | null;
+  scrolledAppearance?: HeaderAppearance | null;
   mobileLayout?: "drawer" | "fullscreen" | "dropdown" | null;
+  glassOpacity?: number | null;
+  glassBlur?: number | null;
+  glassSaturation?: number | null;
+  glassBorderOpacity?: number | null;
+  glassTransition?: boolean | null;
 }
 
-export type HeaderOption = Exclude<keyof HeaderDesign, "hideOnScroll">;
+export type HeaderOption = Exclude<
+  keyof HeaderDesign,
+  "hideOnScroll" | "glassOpacity" | "glassBlur" | "glassSaturation" | "glassBorderOpacity" | "glassTransition"
+>;
+
+/** Labels for appearance cards (translucent kept as Frosted Glass for saved designs). */
+export const APPEARANCE_LABELS: Record<HeaderAppearance, string> = {
+  solid: "Solid",
+  translucent: "Frosted Glass",
+  glass: "Frosted Glass",
+  "dark-glass": "Dark Glass",
+  transparent: "Transparent",
+  gradient: "Gradient",
+  brand: "Brand colour",
+  dark: "Dark",
+};
+
+/** Appearances offered in the editor (translucent is accepted on read but not offered as a new tile). */
+export const APPEARANCE_EDITOR_CHOICES: ReadonlyArray<readonly [HeaderAppearance, string]> = [
+  ["transparent", "Transparent"],
+  ["solid", "Solid"],
+  ["gradient", "Gradient"],
+  ["glass", "Frosted Glass"],
+  ["dark-glass", "Dark Glass"],
+  ["brand", "Brand colour"],
+  ["dark", "Dark"],
+];
 
 /** Every choice, in display order, with its label. Must match HeaderDesign.Choices on the server. */
 export const HEADER_CHOICES: Record<HeaderOption, ReadonlyArray<readonly [string, string]>> = {
@@ -34,28 +80,98 @@ export const HEADER_CHOICES: Record<HeaderOption, ReadonlyArray<readonly [string
   menuAlign: [["start", "Next to logo"], ["center", "Centre"], ["end", "Right"]],
   menuGap: [["tight", "Tight"], ["standard", "Standard"], ["loose", "Loose"]],
   ctaPosition: [["end", "At the end"], ["menu", "After the menu"], ["hidden", "Hidden"]],
-  background: [["solid", "Solid"], ["translucent", "Frosted"], ["transparent", "Transparent"], ["brand", "Brand colour"], ["dark", "Dark"]],
+  background: [
+    ["solid", "Solid"],
+    ["translucent", "Frosted Glass"],
+    ["transparent", "Transparent"],
+    ["brand", "Brand colour"],
+    ["dark", "Dark"],
+    ["glass", "Frosted Glass"],
+    ["dark-glass", "Dark Glass"],
+    ["gradient", "Gradient"],
+  ],
   borderPosition: [["none", "None"], ["bottom", "Bottom"], ["top", "Top"], ["both", "Top & bottom"], ["around", "All around"]],
   borderWidth: [["thin", "Thin"], ["medium", "Medium"], ["thick", "Thick"]],
   radius: [["none", "Square"], ["small", "Small"], ["medium", "Medium"], ["large", "Large"], ["pill", "Pill"]],
   shadow: [["none", "None"], ["subtle", "Subtle"], ["soft", "Soft"], ["elevated", "Elevated"], ["floating", "Floating"]],
   offset: [["none", "None"], ["small", "Small"], ["medium", "Medium"], ["large", "Large"]],
-  scrollBackground: [["none", "No change"], ["solid", "Solid"], ["elevate", "Add shadow"]],
+  scrollBackground: [
+    ["none", "Keep same appearance"],
+    ["solid", "Solid on scroll"],
+    ["elevate", "Elevate on scroll"],
+    ["change", "Change appearance"],
+  ],
+  scrolledAppearance: [
+    ["solid", "Solid"],
+    ["translucent", "Frosted Glass"],
+    ["transparent", "Transparent"],
+    ["brand", "Brand colour"],
+    ["dark", "Dark"],
+    ["glass", "Frosted Glass"],
+    ["dark-glass", "Dark Glass"],
+    ["gradient", "Gradient"],
+  ],
   mobileLayout: [["drawer", "Side drawer"], ["fullscreen", "Full screen"], ["dropdown", "Under the header"]],
 };
 
+const GLASS_DEFAULTS = { opacity: 78, blur: 12, saturation: 140, borderOpacity: 35 } as const;
+
+export const isGlassAppearance = (a: string | null | undefined): boolean =>
+  a === "translucent" || a === "glass" || a === "dark-glass";
+
+export const isOpaqueAppearance = (a: string | null | undefined): boolean =>
+  a === "solid" || a === "translucent" || a === "brand" || a === "dark" || a === "glass" || a === "dark-glass" || a === "gradient";
+
+function clamp(n: unknown, min: number, max: number): number | undefined {
+  if (typeof n !== "number" || !Number.isFinite(n)) return undefined;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
 /** Parses a stored value; unknown options and values are dropped (they inherit the Header Style). */
 export function toHeaderDesign(raw: unknown): HeaderDesign {
-  return parseChoices(raw, HEADER_CHOICES) as HeaderDesign;
+  const base = parseChoices(raw, HEADER_CHOICES, ["hideOnScroll", "glassTransition"]) as HeaderDesign;
+  let source: Record<string, unknown> = {};
+  if (typeof raw === "string") {
+    try {
+      const parsed = raw.trim() ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) source = parsed as Record<string, unknown>;
+    } catch {
+      source = {};
+    }
+  } else if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    source = raw as Record<string, unknown>;
+  }
+
+  const opacity = clamp(source.glassOpacity, 20, 100);
+  const blur = clamp(source.glassBlur, 0, 40);
+  const saturation = clamp(source.glassSaturation, 50, 200);
+  const borderOpacity = clamp(source.glassBorderOpacity, 0, 100);
+  return {
+    ...base,
+    ...(opacity != null ? { glassOpacity: opacity } : {}),
+    ...(blur != null ? { glassBlur: blur } : {}),
+    ...(saturation != null ? { glassSaturation: saturation } : {}),
+    ...(borderOpacity != null ? { glassBorderOpacity: borderOpacity } : {}),
+  };
 }
 
 /** Sets or clears (null = Default) one option. */
 export function setHeaderOption<K extends keyof HeaderDesign>(design: HeaderDesign, key: K, value: HeaderDesign[K] | null): HeaderDesign {
-  return setChoice(design as ChoiceValue, key, value as string | boolean | null) as HeaderDesign;
+  return setChoice(design as ChoiceValue, key, value as string | boolean | number | null) as HeaderDesign;
 }
 
 /** True when nothing is chosen (the Header Style applies as designed). */
 export const isEmptyDesign = (design: HeaderDesign): boolean => Object.keys(design).length === 0;
+
+/** Effective glass numbers for the editor sliders (defaults when unset). */
+export function glassSettings(design: HeaderDesign): { opacity: number; blur: number; saturation: number; borderOpacity: number } {
+  return {
+    opacity: design.glassOpacity ?? GLASS_DEFAULTS.opacity,
+    blur: design.glassBlur ?? GLASS_DEFAULTS.blur,
+    saturation: design.glassSaturation ?? GLASS_DEFAULTS.saturation,
+    borderOpacity: design.glassBorderOpacity ?? GLASS_DEFAULTS.borderOpacity,
+  };
+}
 
 /** What each option inherits from a Header Style, shown on the Default tile. */
 export function presetDefault(variant: string | undefined, option: keyof HeaderDesign): string {
@@ -75,9 +191,15 @@ export function presetDefault(variant: string | undefined, option: keyof HeaderD
     case "radius": return floating ? "Large" : "Square";
     case "shadow": return floating ? "Soft" : "None";
     case "offset": return floating ? "Medium" : "None";
-    case "scrollBackground": return overlay ? "Solid" : "No change";
+    case "scrollBackground": return overlay ? "Solid on scroll" : "Keep same appearance";
+    case "scrolledAppearance": return "Solid";
     case "mobileLayout": return "Side drawer";
     case "hideOnScroll": return "Off";
+    case "glassOpacity": return `${GLASS_DEFAULTS.opacity}%`;
+    case "glassBlur": return `${GLASS_DEFAULTS.blur}px`;
+    case "glassSaturation": return `${GLASS_DEFAULTS.saturation}%`;
+    case "glassBorderOpacity": return `${GLASS_DEFAULTS.borderOpacity}%`;
+    case "glassTransition": return "Off";
     default: return "Default";
   }
 }
