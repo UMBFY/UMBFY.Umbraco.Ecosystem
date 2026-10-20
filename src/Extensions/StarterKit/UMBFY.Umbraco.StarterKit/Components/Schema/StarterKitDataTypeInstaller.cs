@@ -30,6 +30,9 @@ public interface IStarterKitDataTypeInstaller
         string? blockLabel = null,
         int maxBlocks = 50);
 
+    /// <summary>0.76: what each entry of an existing Block List shows (no-op when the data type is missing or already labelled).</summary>
+    Task EnsureBlockListLabelAsync(Guid key, string label, List<string> created, CancellationToken cancellationToken = default);
+
     Task<IDataType> EnsureBlockGridAsync(
         Guid folderKey,
         List<string> created,
@@ -516,6 +519,15 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         return blockLabel is null
             ? dataType
             : await WithBlockLabelAsync(dataType, blockLabel, created, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task EnsureBlockListLabelAsync(Guid key, string label, List<string> created, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (await _dataTypes.GetAsync(key).ConfigureAwait(false) is { } dataType && BlockNodes(dataType).Count > 0 && !HasBlockLabel(dataType, label))
+        {
+            await WithBlockLabelAsync(dataType, label, created, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     // The block label (what each entry shows in the list) is not part of Umbraco 17's typed

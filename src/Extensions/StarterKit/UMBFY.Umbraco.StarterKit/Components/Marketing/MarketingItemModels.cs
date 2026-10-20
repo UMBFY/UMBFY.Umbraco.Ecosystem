@@ -36,11 +36,13 @@ public sealed record CardItem(
 /// <param name="Style">Inline style for values that cannot be classes (background image, spans).</param>
 /// <param name="Title">Element and look of the title (null keeps h3).</param>
 /// <param name="Text">Element and look of the description (null keeps p).</param>
+/// <param name="Type">0.76: the card type picked (icon, image, background-image…); null: the grid's style decides.</param>
 public sealed record CardAppearance(
     string? Classes = null,
     string? Style = null,
     UmbfyTextStyle? Title = null,
-    UmbfyTextStyle? Text = null);
+    UmbfyTextStyle? Text = null,
+    string? Type = null);
 
 /// <summary>Testimonial quote item. SK-08.13: optional per-item appearance.</summary>
 public sealed record TestimonialItem(

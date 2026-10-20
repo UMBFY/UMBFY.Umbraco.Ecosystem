@@ -327,6 +327,9 @@ public static class SiteBuilderAliases
     public static readonly Guid TabNumberDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002f");
     public static readonly Guid CountdownDateDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000032");
 
+    /// <summary>0.76: Component Design limited to one card or item (look, corners, shadow, border, padding, hover).</summary>
+    public static readonly Guid ItemDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000033");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");

@@ -3,7 +3,7 @@
 import type { ChoiceCatalog, ChoiceValue } from "./choices.js";
 
 /** Style look shortcuts applied to panel / border / corners / shadow together. */
-export type StyleLookId = "plain" | "card" | "elevated" | "inverted";
+export type StyleLookId = "plain" | "card" | "elevated" | "inverted" | "theme" | "outlined" | "tinted" | "flat";
 
 export interface StyleLook {
   id: StyleLookId;
@@ -20,11 +20,25 @@ export const STYLE_LOOKS: readonly StyleLook[] = [
   { id: "inverted", name: "Inverted", help: "Dark panel", values: { preset: "inverted", border: null, radius: "medium", shadow: null } },
 ];
 
+/**
+ * 0.76: looks for one card or item (Card / Feature / Statistic / Testimonial / Plan settings). An item already has the
+ * theme's card look, so the first look keeps it ("Theme") rather than removing the panel; Minimal (no panel) is a
+ * card type.
+ */
+export const ITEM_LOOKS: readonly StyleLook[] = [
+  { id: "theme", name: "Theme", help: "The theme's card look", values: { preset: null, border: null, radius: null, shadow: null } },
+  { id: "flat", name: "Flat", help: "Border, no shadow", values: { preset: "card", border: "thin", radius: "medium", shadow: "none" } },
+  { id: "outlined", name: "Outlined", help: "Strong outline, no fill", values: { preset: "outlined", border: null, radius: "medium", shadow: "none" } },
+  { id: "elevated", name: "Elevated", help: "Raised with a shadow", values: { preset: "elevated", border: null, radius: "medium", shadow: "elevated" } },
+  { id: "tinted", name: "Tinted", help: "Soft brand tint", values: { preset: "tinted", border: null, radius: "medium", shadow: "none" } },
+  { id: "inverted", name: "Dark", help: "Dark panel, light text", values: { preset: "inverted", border: null, radius: "medium", shadow: null } },
+];
+
 const STYLE_KEYS = ["preset", "border", "radius", "shadow"] as const;
 
 /** Which look matches the current value, or null when customised. */
-export function matchStyleLook(value: ChoiceValue): StyleLookId | null {
-  for (const look of STYLE_LOOKS) {
+export function matchStyleLook(value: ChoiceValue, looks: readonly StyleLook[] = STYLE_LOOKS): StyleLookId | null {
+  for (const look of looks) {
     if (STYLE_KEYS.every((key) => (value[key] ?? null) === look.values[key])) return look.id;
   }
   return null;
@@ -78,3 +92,18 @@ export function componentDefault(option: string): string {
     default: return "Default";
   }
 }
+
+/** Options an item (one card, feature, statistic…) can use: shape, depth, inner space and hover. */
+export const ITEM_OPTIONS = ["preset", "border", "radius", "shadow", "density", "hover"] as const;
+
+/** What Default means on one item: it keeps the grid's / theme's card look. */
+export function itemDefault(option: string): string {
+  switch (option) {
+    case "preset": return "Theme card";
+    case "border": case "radius": case "shadow": return "From the theme";
+    case "density": return "From the theme";
+    case "hover": return "None";
+    default: return componentDefault(option);
+  }
+}
+

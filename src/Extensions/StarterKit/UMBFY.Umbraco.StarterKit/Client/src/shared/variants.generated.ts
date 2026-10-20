@@ -33,7 +33,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "icons": { name: "Icons", description: "Icon-led steps." },
   "image-left": { name: "Image Left", description: "Media before text." },
   "image-right": { name: "Image Right", description: "Text before media." },
-  "image-side": { name: "Image Side", description: "Media beside text." },
+  "image-side": { name: "Image Side", description: "Inset image beside the text on wide cards (two columns or fewer); on top when narrow." },
   "image-top": { name: "Image top", description: "" },
   "inline": { name: "Inline", description: "" },
   "inline-row": { name: "Inline Row", description: "Single row." },

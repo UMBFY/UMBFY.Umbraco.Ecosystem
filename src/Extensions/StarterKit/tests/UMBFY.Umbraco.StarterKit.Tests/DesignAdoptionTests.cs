@@ -83,8 +83,9 @@ public sealed class DesignAdoptionTests
         string html = renderer.RenderCardGrid(new MarketingRenderModel<CardGridContent>(
             new CardGridContent("Cards", [plain, styled]), "standard", string.Empty, "umbfy-component"));
 
-        Assert.Contains("<article class=\"umbfy-card\"><h3 class=\"umbfy-card__title\">Plain</h3><p>Text</p></article>", html);
-        Assert.Contains("<article class=\"umbfy-card umbfy-scheme umbfy-scheme--brand\" style=\"--umbfy-span:2;\"><span class=\"umbfy-card__icon\" data-icon=\"rocket\" aria-hidden=\"true\"></span>", html);
+        // 0.76: the text sits in a body inside the card (image first, then body); the icon in its own mark.
+        Assert.Contains("<article class=\"umbfy-card\"><div class=\"umbfy-card__inner\"><div class=\"umbfy-card__body\"><h3 class=\"umbfy-card__title\">Plain</h3><p>Text</p></div></div></article>", html);
+        Assert.Contains("<article class=\"umbfy-card umbfy-scheme umbfy-scheme--brand\" style=\"--umbfy-span:2;\"><div class=\"umbfy-card__inner\"><div class=\"umbfy-card__body\"><span class=\"umbfy-card__mark\"><span class=\"umbfy-card__icon\" data-icon=\"rocket\" aria-hidden=\"true\"></span></span>", html);
         Assert.Contains("<h4 class=\"umbfy-card__title umbfy-type-h2\">Styled</h4><p class=\"umbfy-type-body-small\">Text</p>", html);
     }
 

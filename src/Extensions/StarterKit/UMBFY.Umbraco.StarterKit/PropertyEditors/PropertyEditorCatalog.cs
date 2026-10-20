@@ -53,6 +53,12 @@ public static class PropertyEditorCatalog
 
     public const string IconPicker = "Umbfy.StarterKit.PropertyEditorUi.IconPicker";
 
+    /// <summary>0.76: DropDown.Flexible choices drawn as pictures (card type, image position / shape, card size).</summary>
+    public const string VisualChoice = "Umbfy.StarterKit.PropertyEditorUi.VisualChoice";
+
+    /// <summary>0.76: grid columns (Umbraco.Integer) drawn as pictures.</summary>
+    public const string ColumnsPicker = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
+
     public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
     [
         new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
@@ -82,5 +88,7 @@ public static class PropertyEditorCatalog
         new(ComponentDesigner, "Component Designer", GroupAdvanced, "icon-brush", "componentDesign", "Panel style, hover and entrance motion of a block."),
         new(LayoutPreview, "Layout Preview", GroupLayout, "icon-eye", "none", "Read-only sketch of a Header or Footer Layout."),
         new(NewsletterTarget, "Newsletter Target", GroupAdvanced, "icon-message", "newsletterTarget", "Choose the newsletter connection and list."),
+        new(VisualChoice, "Visual Choice", GroupLayout, "icon-thumbnails-small", "dropdown", "A short list of choices drawn as pictures."),
+        new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
     ];
 }

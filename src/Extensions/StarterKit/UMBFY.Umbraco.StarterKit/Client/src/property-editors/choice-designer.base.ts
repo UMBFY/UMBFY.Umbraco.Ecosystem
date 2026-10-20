@@ -45,6 +45,11 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     this.dispatchEvent(new UmbChangeEvent());
   }
 
+  /** A small picture of a choice (null: Default), shown on its tile; undefined keeps the tile a text chip. */
+  protected optionVisual(_option: string, _value: string | null): TemplateResult | undefined {
+    return undefined;
+  }
+
   /** Hide options that do not apply yet (e.g. timing without an animation). */
   protected optionVisible(_option: ChoiceOption, _group: ChoiceGroup): boolean {
     return true;
@@ -125,16 +130,19 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     const choices = (this.catalog[option] ?? []).filter(
       ([choice, name]) => value === choice || name.trim().toLowerCase() !== fallbackKey,
     );
+    const visual = (v: string | null) => this.optionVisual(option, v);
+    const pictures = visual(null) !== undefined;
     return html`<div class="cd-field">
       <span class="cd-label" id=${id}>${label}</span>
       ${help ? html`<span class="cd-help">${help}</span>` : nothing}
-      <div class="cd-tiles" role="group" aria-labelledby=${id}>
+      <div class="cd-tiles ${pictures ? "cd-tiles--visual" : ""}" role="group" aria-labelledby=${id}>
         <button type="button" class="cd-tile cd-tile--default" aria-pressed=${value == null}
           aria-label=${`Default: ${fallback}`} @click=${() => this.set(option, null)}>
+          ${pictures ? html`<span class="cd-visual" aria-hidden="true">${visual(null)}</span>` : nothing}
           Default <span class="cd-help" aria-hidden="true">${fallback}</span>
         </button>
         ${choices.map(([choice, name]) => html`<button type="button" class="cd-tile" aria-pressed=${value === choice}
-          @click=${() => this.set(option, choice)}>${name}</button>`)}
+          @click=${() => this.set(option, choice)}>${pictures ? html`<span class="cd-visual" aria-hidden="true">${visual(choice)}</span>` : nothing}${name}</button>`)}
       </div>
     </div>`;
   }
@@ -176,6 +184,11 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     .cd-tile[aria-pressed="true"] { background: var(--uui-color-selected); color: var(--uui-color-selected-contrast); border-color: var(--uui-color-selected); }
     .cd-tile[aria-pressed="true"] .cd-help { color: inherit; opacity: .85; }
     .cd-tile--default .cd-help { display: inline; font-size: 11px; }
+    .cd-tiles--visual { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+    .cd-tiles--visual .cd-tile { flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 8px 6px; font-size: 12px; }
+    .cd-tiles--visual .cd-tile--default .cd-help { display: block; }
+    .cd-tiles--visual .cd-tile[aria-pressed="true"] { background: color-mix(in srgb, var(--uui-color-selected) 9%, var(--uui-color-surface)); color: inherit; box-shadow: inset 0 0 0 1px var(--uui-color-selected); }
+    .cd-visual { display: block; line-height: 0; }
     .cd-tile:focus-visible, .cd-link:focus-visible, summary:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }
     .cd-check { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0; }
   `;

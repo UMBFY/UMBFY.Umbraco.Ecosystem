@@ -103,7 +103,7 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
           .value=${String(opacity)} @input=${(e: Event) => this.#commit({ ...v, overlayOpacity: Number((e.target as HTMLInputElement).value) })} />
         <span class="sk-help">${forMedia
           ? "Dims the Style background image so text stays readable."
-          : "Dims a Hero Content photo or video behind the text. Set to 0% for no dimming."}</span>
+          : "Dims the photo or video behind the text. Set to 0% for no dimming."}</span>
       </div>
       ${opacity > 0 && opacity < 0.6
         ? html`<p class="sk-warning" role="status">Below 60% the photo/video decides how readable the text is. Check the page on a phone and a desktop before publishing.</p>`
@@ -232,10 +232,12 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
           : nothing}
 
         ${kind === "inherit" || kind === "scheme" || kind === "custom"
-          ? html`<div class="sk-field">
+          ? html`<details class="sk-field sk-details" ?open=${(v.overlayOpacity ?? 0) > 0 || (kind !== "scheme" && !!v.schemeId)}>
+                <summary>Overlay for a photo or video from Content</summary>
+                <span class="sk-help">Only used where the block's own content has a photo or video behind the text (a Hero, for example).</span>
                 ${kind !== "scheme" ? this.#schemeSelect("sk-bg-hero-overlay-scheme", "Overlay colour (optional)", v.schemeId, (id) => this.#commit({ ...v, schemeId: id || undefined }), "Black") : nothing}
                 ${this.#overlayFields(v, false)}
-              </div>`
+              </details>`
           : nothing}
 
         ${kind === "custom"

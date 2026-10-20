@@ -1,13 +1,18 @@
-import { html, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, property, state, unsafeCSS, type TemplateResult } from "@umbraco-cms/backoffice/external/lit";
+import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import {
   COMPONENT_CHOICES,
   componentDefault,
+  itemDefault,
+  ITEM_LOOKS,
   matchStyleLook,
   OVERLAP_OPTIONS,
   STYLE_LOOKS,
   TIMING_OPTIONS,
+  type StyleLook,
   type StyleLookId,
 } from "../shared/component-design.js";
+import { designVisual, designVisualStyles } from "../shared/design-visuals.js";
 import { UmbfyChoiceDesignerElement, type ChoiceGroup, type ChoiceOption } from "./choice-designer.base.js";
 
 /**
@@ -20,8 +25,52 @@ import { UmbfyChoiceDesignerElement, type ChoiceGroup, type ChoiceOption } from 
 @customElement("umbfy-sk-component-designer")
 export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement {
   protected readonly catalog = COMPONENT_CHOICES;
-  protected readonly intro = html`Everything starts on <em>Default</em>, which follows the theme. Animations are skipped for visitors who prefer reduced motion.`;
-  protected readonly groups: ChoiceGroup[] = [
+  /**
+   * 0.76: a data type with `scope: "item"` edits one card or item (Card, Feature, Statistic, Testimonial or Plan
+   * settings): only what one item can use — its look, corners (shape), shadow, border, inner space and hover — with
+   * every choice drawn. Values are the same Component Design JSON, so nothing stored changes.
+   */
+  @state() private _scope: "section" | "item" = "section";
+
+  @property({ attribute: false })
+  public set config(config: UmbPropertyEditorConfigCollection | undefined) {
+    this._scope = config?.getValueByAlias<string>("scope") === "item" ? "item" : "section";
+  }
+
+  protected get intro(): TemplateResult {
+    return this._scope === "item"
+      ? html`Shape and depth of this item only. <em>Default</em> keeps the grid's card look from the theme.`
+      : html`Everything starts on <em>Default</em>, which follows the theme. Animations are skipped for visitors who prefer reduced motion.`;
+  }
+
+  protected get groups(): ChoiceGroup[] {
+    return this._scope === "item" ? UmbfySkComponentDesignerElement.itemGroups : UmbfySkComponentDesignerElement.sectionGroups;
+  }
+
+  static readonly itemGroups: ChoiceGroup[] = [
+    {
+      title: "Style",
+      help: "Look, corners, shadow and border of this item.",
+      options: [
+        { option: "radius", label: "Corners", help: "The item's shape." },
+        { option: "shadow", label: "Shadow" },
+        { option: "border", label: "Border" },
+        { option: "preset", label: "Panel" },
+      ],
+    },
+    {
+      title: "Space inside",
+      help: "Room between the edge and the content.",
+      options: [{ option: "density", label: "Padding" }],
+    },
+    {
+      title: "Hover",
+      help: "When a visitor points at it or tabs to it.",
+      options: [{ option: "hover", label: "On hover", help: "Skipped for visitors who prefer reduced motion." }],
+    },
+  ];
+
+  static readonly sectionGroups: ChoiceGroup[] = [
     {
       title: "Style",
       help: "Turn the content into a card or panel.",
@@ -69,13 +118,21 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
   @state() private _customiseStyle = false;
 
   protected defaultLabel(option: string): string {
-    return componentDefault(option);
+    return this._scope === "item" ? itemDefault(option) : componentDefault(option);
+  }
+
+  protected override optionVisual(option: string, value: string | null): TemplateResult | undefined {
+    return designVisual(option, value);
+  }
+
+  get #looks(): readonly StyleLook[] {
+    return this._scope === "item" ? ITEM_LOOKS : STYLE_LOOKS;
   }
 
   protected override groupSummary(group: ChoiceGroup, options: ChoiceOption[]): string {
     if (group.title === "Style") {
-      const look = matchStyleLook(this._value);
-      if (!this._customiseStyle && look) return STYLE_LOOKS.find((l) => l.id === look)?.name ?? look;
+      const look = matchStyleLook(this._value, this.#looks);
+      if (!this._customiseStyle && look) return this.#looks.find((l) => l.id === look)?.name ?? look;
       const fine = ["preset", "border", "radius", "shadow"]
         .filter((k) => this._value[k] != null)
         .map((k) => this.catalog[k]?.find(([v]) => v === this._value[k])?.[1] ?? k)
@@ -100,6 +157,8 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
       return this._value.overlap != null;
     }
     if (group.title === "Style") {
+      // One item: corners and shadow are the point, so they are always shown under the looks.
+      if (this._scope === "item") return true;
       const look = matchStyleLook(this._value);
       const showFine = this._customiseStyle || look == null;
       return showFine;
@@ -110,24 +169,31 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
   /** Style opens by default; other groups only when they already have changes. */
   protected override groupOpen(group: ChoiceGroup, _index: number): boolean {
     if (group.title === "Style") return true;
+    if (this._scope === "item") return group.options.some((o) => this._value[o.option] != null) || group.title === "Space inside";
     return group.options.some((o) => this.optionVisible(o, group) && this._value[o.option] != null);
   }
 
   protected override renderGroupBody(group: ChoiceGroup, options: ChoiceOption[]) {
     if (group.title !== "Style") return super.renderGroupBody(group, options);
-    const look = matchStyleLook(this._value);
-    const active: StyleLookId | "custom" = this._customiseStyle || look == null ? "custom" : look;
+    const looks = this.#looks;
+    const look = matchStyleLook(this._value, looks);
+    const item = this._scope === "item";
+    const active: StyleLookId | "custom" = (!item && this._customiseStyle) || look == null ? "custom" : look;
     return html`
       <div class="cd-field">
         <span class="cd-label">Look</span>
-        <span class="cd-help">One click sets panel, corners and shadow together.</span>
-        <div class="cd-tiles" role="group" aria-label="Style look">
-          ${STYLE_LOOKS.map(
+        <span class="cd-help">One click sets panel, corners and shadow together${item ? "; fine-tune them below." : "."}</span>
+        <div class="cd-tiles cd-tiles--visual" role="group" aria-label="Style look">
+          ${looks.map(
             (l) => html`<button type="button" class="cd-tile" aria-pressed=${active === l.id}
-              title=${l.help} @click=${() => this.#applyLook(l.id)}>${l.name}</button>`,
+              title=${l.help} @click=${() => this.#applyLook(l.id)}>
+              <span class="cd-visual" aria-hidden="true">${designVisual("preset", l.values.preset)}</span>${l.name}
+              <span class="cd-help">${l.help}</span></button>`,
           )}
-          <button type="button" class="cd-tile" aria-pressed=${active === "custom"}
-            @click=${() => { this._customiseStyle = true; }}>Customise</button>
+          ${item
+            ? html``
+            : html`<button type="button" class="cd-tile" aria-pressed=${active === "custom"}
+                @click=${() => { this._customiseStyle = true; }}><span class="cd-visual" aria-hidden="true">${designVisual("radius", "large")}</span>Customise</button>`}
         </div>
       </div>
       ${options.length
@@ -137,7 +203,7 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
   }
 
   #applyLook(id: StyleLookId): void {
-    const look = STYLE_LOOKS.find((l) => l.id === id);
+    const look = this.#looks.find((l) => l.id === id);
     if (!look) return;
     this._customiseStyle = false;
     for (const [option, value] of Object.entries(look.values)) {
@@ -156,6 +222,8 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
       for (const extra of OVERLAP_OPTIONS) if (this._value[extra] != null) super.set(extra, null);
     }
   }
+
+  static override styles = [UmbfyChoiceDesignerElement.styles, css`${unsafeCSS(designVisualStyles)}`];
 }
 
 export default UmbfySkComponentDesignerElement;

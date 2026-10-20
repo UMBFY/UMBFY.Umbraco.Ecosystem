@@ -118,7 +118,8 @@ public sealed class BlockMappingServices
                 distinct.Length == 0 ? null : string.Join(' ', distinct),
                 style.Count == 0 ? null : string.Join(';', style) + ";",
                 title,
-                text);
+                text,
+                type is null or "standard" ? null : type);
     }
 
     /// <summary>Desktop columns of a grid: its Grid Layout when set (1–6), else <paramref name="fallback"/>.</summary>

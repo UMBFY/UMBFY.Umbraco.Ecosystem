@@ -65,8 +65,8 @@ public sealed class CardGridComponent : IComponentDescriptor
     [
         new("standard", "Standard", "Balanced card layout."),
         new("image-top", "Image Top", "Media above text."),
-        new("image-side", "Image Side", "Media beside text."),
-        new("horizontal", "Horizontal", "Wide horizontal cards."),
+        new("image-side", "Image Side", "Inset image beside the text on wide cards (two columns or fewer); on top when narrow."),
+        new("horizontal", "Horizontal", "Image edge to edge beside the text on wide cards; on top when narrow."),
         new("featured", "Featured", "Emphasized first card."),
         new("minimal", "Minimal", "Text-forward cards."),
     ];

@@ -50,19 +50,19 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         IDataType cardType = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.CardTypeDataTypeKey, "UMBFY - Card Type", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["standard", "icon", "image", "background-image", "featured", "horizontal", "minimal"], null, reconcile: true, created, skipped, cancellationToken)
+                ["standard", "icon", "image", "background-image", "featured", "horizontal", "minimal"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "card-type")
             .ConfigureAwait(false);
         IDataType imagePosition = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.CardImagePositionDataTypeKey, "UMBFY - Card Image Position", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["top", "start", "end", "background"], null, reconcile: true, created, skipped, cancellationToken)
+                ["top", "start", "end", "background"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "image-position")
             .ConfigureAwait(false);
         IDataType columnSpan = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.CardColumnSpanDataTypeKey, "UMBFY - Card Width", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["1", "2", "3"], null, reconcile: true, created, skipped, cancellationToken)
+                ["1", "2", "3"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "card-width")
             .ConfigureAwait(false);
         IDataType rowSpan = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.CardRowSpanDataTypeKey, "UMBFY - Card Height", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["1", "2"], null, reconcile: true, created, skipped, cancellationToken)
+                ["1", "2"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "card-height")
             .ConfigureAwait(false);
 
         IContentType cardSettings = await EnsureElementAsync(

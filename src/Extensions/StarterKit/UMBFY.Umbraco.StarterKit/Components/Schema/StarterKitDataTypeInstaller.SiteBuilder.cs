@@ -21,7 +21,8 @@ public interface IStarterKitSiteBuilderDataTypes
         bool reconcile,
         List<string> created,
         List<string> skipped,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? visual = null);
 
     Task<IDataType> EnsureStringEditorAsync(
         Guid key,
@@ -85,7 +86,33 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
         bool reconcile,
         List<string> created,
         List<string> skipped,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? visual = null)
+    {
+        IDataType dataType = await EnsureDropdownCoreAsync(key, name, folderKey, items, editorUiAlias, reconcile, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        // 0.76: which pictures the Visual Choice editor draws. Not part of the typed drop-down configuration, so it is
+        // kept in the stored configuration (and put back when a reconcile rebuilt it from the item list).
+        if (visual is null || (dataType.ConfigurationData.TryGetValue("visual", out object? current) && Equals(current?.ToString(), visual)))
+        {
+            return dataType;
+        }
+
+        Dictionary<string, object> configuration = new(dataType.ConfigurationData, StringComparer.Ordinal) { ["visual"] = visual };
+        return await ReplaceConfigurationAsync(dataType, configuration, created, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IDataType> EnsureDropdownCoreAsync(
+        Guid key,
+        string name,
+        Guid folderKey,
+        IReadOnlyList<string> items,
+        string? editorUiAlias,
+        bool reconcile,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
     {
         var configuration = new DropDownFlexibleConfiguration { Multiple = false, Items = items.ToList() };
         string uiAlias = editorUiAlias ?? StarterKitDataTypeCatalog.DropdownUiAlias;
