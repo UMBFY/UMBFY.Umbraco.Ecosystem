@@ -152,14 +152,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "icon-palette",
                 SchemaFolderCatalog.DocCompositionsKey,
                 [
-                    FullWidthProp("background", "Background", dts.Background, "appearance", "Appearance", 0),
-                    FullWidthProp("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 1),
-                    FullWidthProp("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0),
+                    FullWidthProp("background", "Background", dts.Background, "appearance", "Design", 1),
+                    FullWidthProp("spacing", "Spacing", dts.Spacing, "layout", "Layout", 10),
+                    FullWidthProp("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0),
                 ],
                 created,
                 skipped,
                 cancellationToken)
             .ConfigureAwait(false);
+        await ReconcileChromeCompositionAsync(created, cancellationToken).ConfigureAwait(false);
+        await EnsurePropertyLabelsAsync(ComponentSchemaAliases.BlockChromeCompositionKey, SettingsLabels, created, cancellationToken).ConfigureAwait(false);
+        chrome = _contentTypes.Get(ComponentSchemaAliases.BlockChromeCompositionKey) ?? chrome;
 
         foreach (Guid key in HeadingCompositionTargets)
         {
@@ -175,6 +178,81 @@ public sealed partial class StarterKitComponentSchemaInstaller
         {
             await AttachCompositionAsync(key, chrome, ["background", "spacing", "responsive"], created, cancellationToken)
                 .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Tabs of the Block Chrome composition: the same aliases and names as every settings element.</summary>
+    internal static readonly (string Alias, string Name, string Property, int Sort)[] ChromeCompositionTabs =
+    [
+        ("appearance", "Design", "background", 1),
+        ("layout", "Layout", "spacing", 10),
+        ("responsive", "Responsive", "responsive", 0),
+    ];
+
+    /// <summary>
+    /// 0.77: the composition shipped its own "Appearance" (background, spacing) and "Responsive" tabs. The backoffice
+    /// merges composed tabs by name, so 21 blocks showed Design, Appearance, Layout and Responsive. Background now sits
+    /// in Design (after Style), Spacing in Layout and Visibility in Responsive, as on blocks without the composition.
+    /// </summary>
+    private async Task ReconcileChromeCompositionAsync(List<string> created, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(ComponentSchemaAliases.BlockChromeCompositionKey) is not { } chrome)
+        {
+            return;
+        }
+
+        bool dirty = false;
+        foreach ((string alias, string name, string property, int sort) in ChromeCompositionTabs)
+        {
+            if (chrome.PropertyTypes.FirstOrDefault(p => p.Alias == property) is not { } type)
+            {
+                continue;
+            }
+
+            if (FindGroup(chrome, alias) is null)
+            {
+                chrome.AddPropertyGroup(alias, name);
+                dirty = true;
+            }
+
+            PropertyGroup group = FindGroup(chrome, alias)!;
+            int groupSort = SettingsTabs.First(t => t.Alias == alias).Sort;
+            if (group.Name != name || group.SortOrder != groupSort || group.Type != PropertyGroupType.Tab)
+            {
+                group.Name = name;
+                group.SortOrder = groupSort;
+                group.Type = PropertyGroupType.Tab;
+                dirty = true;
+            }
+
+            if (!(group.PropertyTypes?.Contains(property) ?? false))
+            {
+                chrome.MovePropertyType(property, alias);
+                dirty = true;
+            }
+
+            if (type.SortOrder != sort)
+            {
+                type.SortOrder = sort;
+                dirty = true;
+            }
+        }
+
+        if (!dirty)
+        {
+            return;
+        }
+
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(chrome, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(chrome.Alias + ":tabs");
+        }
+        else
+        {
+            _logger.LogWarning("Could not arrange the tabs of {Alias}: {Status}", chrome.Alias, update.Result);
         }
     }
 

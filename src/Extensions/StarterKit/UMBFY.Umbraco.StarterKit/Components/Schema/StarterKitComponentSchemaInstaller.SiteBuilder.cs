@@ -102,7 +102,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         // 1. Data types --------------------------------------------------------------------
         IDataType ratio = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.ColumnRatioDataTypeKey, "UMBFY - Column Ratio", SchemaFolderCatalog.DtLayoutResponsiveKey,
-                ["50-50", "33-67", "67-33", "25-75", "75-25"], null, reconcile: true, created, skipped, cancellationToken)
+                ["50-50", "33-67", "67-33", "25-75", "75-25"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "column-ratio")
             .ConfigureAwait(false);
         IDataType verticalAlign = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.VerticalAlignDataTypeKey, "UMBFY - Vertical Alignment", SchemaFolderCatalog.DtLayoutResponsiveKey,
@@ -121,14 +121,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 IconPickerUiAlias, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
-        // Schema v4 shipped "sm/md/lg" button sizes the renderer never understood; align with the resolver.
+        // Schema v4 shipped "sm/md/lg" button sizes the renderer never understood; align with the resolver. 0.77: keep
+        // the chip picker the data type installer gives both (null here reset them to a plain drop-down on every run).
         await _siteDataTypes.EnsureDropdownAsync(
                 StarterKitDataTypeCatalog.ButtonSizeKey, StarterKitDataTypeCatalog.ButtonSizeName, SchemaFolderCatalog.DtContentKey,
-                ["small", "medium", "large"], null, reconcile: true, created, skipped, cancellationToken)
+                StarterKitDataTypeCatalog.ButtonSizeItems, PropertyEditorCatalog.DropdownChipPicker, reconcile: true, created, skipped, cancellationToken)
             .ConfigureAwait(false);
         await _siteDataTypes.EnsureDropdownAsync(
                 StarterKitDataTypeCatalog.IconPositionKey, StarterKitDataTypeCatalog.IconPositionName, SchemaFolderCatalog.DtContentKey,
-                ["none", "start", "end"], null, reconcile: true, created, skipped, cancellationToken)
+                StarterKitDataTypeCatalog.IconPositionItems, PropertyEditorCatalog.DropdownChipPicker, reconcile: true, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         IReadOnlyDictionary<Guid, IDataType> variantPickers = dts.VariantPickers;
@@ -222,8 +223,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.ImageBlockSettingsKey, SiteBuilderAliases.ImageBlockSettings, "Image Settings",
                 "Image appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
-                    Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 0),
-                    Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this image on specific devices."),
+                    Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", 0),
+                    Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this image on specific devices."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -250,7 +251,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         // Contact form: stored + emailed enquiries. The recipient never leaves the server.
         IDataType contactFormStyle = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.ContactFormStyleDataTypeKey, "UMBFY - Contact Form Style", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["stacked", "split", "card"], null, reconcile: true, created, skipped, cancellationToken)
+                ["stacked", "split", "card"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "contact-form")
             .ConfigureAwait(false);
         await EnsureElementAsync(
                 SiteBuilderAliases.ContactFormBlockKey, SiteBuilderAliases.ContactFormBlock, "Contact Form",
@@ -365,7 +366,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     settings,
                     [
                         Prop(SiteBuilderAliases.ComponentDesign, "Design & Motion", componentDesign, "design", "Design & Motion", 0,
-                            "Panel style, borders, corners, shadow, spacing, an entrance animation and hover effects. Everything starts on Default, which follows the theme.") with { LabelOnTop = true },
+                            DesignAndMotionHelp) with { LabelOnTop = true },
                     ],
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -468,6 +469,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
             HeaderLayoutPreview = await EnsureLayoutPreviewAsync(HeaderBuilderLayoutPreviewKey, "UMBFY - Header Layout Preview", "header", created, skipped, cancellationToken).ConfigureAwait(false),
             FooterLayoutPreview = await EnsureLayoutPreviewAsync(FooterBuilderLayoutPreviewKey, "UMBFY - Footer Layout Preview", "footer", created, skipped, cancellationToken).ConfigureAwait(false),
         };
+
+        // 0.77: header/footer rows and items and the Image block use the same tabs as every block.
+        foreach (Guid key in BuilderSettingsKeys)
+        {
+            await ReconcileSettingsTabsAsync(key, created, cancellationToken).ConfigureAwait(false);
+        }
         IDataType themePicker = await EnsureThemePickerAsync(created, skipped, cancellationToken).ConfigureAwait(false);
         IContentType siteConfiguration = await EnsureElementAsync(
                 SiteBuilderAliases.SiteConfigurationCompositionKey, SiteBuilderAliases.SiteConfigurationComposition, "Site Configuration",
@@ -630,6 +637,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (SiteBuilderAliases.MenuSubItemElementKey, "Menu Link"),
     ];
 
+    /// <summary>Help of the section Design &amp; Motion editor; the editor itself says that Default follows the theme.</summary>
+    internal const string DesignAndMotionHelp = "Panel style, borders, corners, shadow, spacing, an entrance animation and hover effects.";
+
     /// <summary>Friendly labels + help text for the shared settings properties.</summary>
     internal static readonly IReadOnlyDictionary<string, (string Name, string Description)> SettingsLabels =
         new Dictionary<string, (string Name, string Description)>(StringComparer.Ordinal)
@@ -640,7 +650,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ["alignment"] = ("Width & Alignment", "Content width and text alignment."),
             ["gap"] = ("Gap", "Space between items."),
             ["responsive"] = ("Visibility", "Choose which devices show this block."),
-            ["typography"] = ("Text Style", "Size and style of the text."),
+            ["typography"] = ("Body Text Style", "Size, weight and colour of the body text. The heading and intro have their own styles."),
         };
 
     private async Task EnsurePropertyLabelsAsync(
@@ -818,10 +828,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// <summary>Background, spacing, width and visibility: the look of a section, header or footer row.</summary>
     private static SchemaPropertyDefinition[] LayoutAppearance(StarterKitDataTypeSet dts) =>
     [
-        Prop("background", "Background", dts.Background, "appearance", "Appearance", 0, "Colour or image behind the whole section. Dark colours and images switch text to a readable colour automatically."),
-        Prop("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 1, "Space above and below the section."),
-        Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 2, "Content width and text alignment."),
-        Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this section on specific devices."),
+        Prop("background", "Background", dts.Background, "appearance", "Design", 0, "Colour or image behind the whole section. Dark colours and images switch text to a readable colour automatically."),
+        Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", 6, "Space above and below the section."),
+        Prop("alignment", "Width & Alignment", dts.Layout, "layout", "Layout", 7, "Content width and text alignment."),
+        Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this section on specific devices."),
     ];
 
     private async Task ReconcileBlockGridAsync(IDataType blockGrid, List<string> created, CancellationToken cancellationToken)

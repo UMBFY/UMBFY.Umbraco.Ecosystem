@@ -209,7 +209,7 @@ public static class StarterKitDataTypeCatalog
     /// <summary>Stored values for Hero Height (Layout). Labels are set on the property description.</summary>
     public static IReadOnlyList<string> HeroHeightItems { get; } =
         ["small", "medium", "large", "viewport"];
-    public static IReadOnlyList<string> ButtonSizeItems { get; } = ["sm", "md", "lg"];
+    public static IReadOnlyList<string> ButtonSizeItems { get; } = ["small", "medium", "large"];
     public static IReadOnlyList<string> ButtonShapeItems { get; } = ["rounded", "pill", "square"];
     public static IReadOnlyList<string> IconPositionItems { get; } = ["none", "start", "end"];
     public static IReadOnlyList<string> AlignmentItems { get; } = ["start", "center", "end"];

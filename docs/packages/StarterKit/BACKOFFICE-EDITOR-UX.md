@@ -51,8 +51,31 @@ data-type UI aliases (including Breadcrumb Placement) on upgrade.
 | **Breadcrumb Placement** | Site Settings › Website | **Breadcrumb Placement Picker** — toggleable placement sketches; empty → After header |
 | **Page Layout** | Page › Layout (earlier) | **Page Layout Picker** — width sketches |
 
-Still plain dropdowns (good candidates for a later visual PE): **Contact Form Style**, and long option lists
-that do not benefit from a sketch (e.g. currency codes — keep Choice / dropdown).
+Long option lists that do not benefit from a sketch stay plain (e.g. currency codes — keep Choice / dropdown).
+
+## Block settings: pictures, one tab layout, one order (0.76–0.77)
+
+Every choice a block, card, header/footer row or item makes from a short list is a **Visual Choice** picture
+(`Umbfy.StarterKit.PropertyEditorUi.VisualChoice`, same `DropDown.Flexible` storage). The data type's `visual`
+setting names the picture set in `Client/src/shared/visual-choices.ts`; the value the renderer falls back to
+is the **Default** tile.
+
+| Field | Where | Pictures |
+| --- | --- | --- |
+| Card type, Image position, Image shape, Width, Height | Card / item settings | `card-type`, `image-position`, `aspect-ratio`, `card-width`, `card-height` |
+| Columns | Card Grid, Feature Grid content | Columns Picker (1–6) |
+| Column Widths | Two Columns › Layout | `column-ratio` (Default 50 / 50) |
+| Media Width | Text + Image › Layout | `media-width` (Default half and half) |
+| Style | Contact Form, Newsletter › Design | `contact-form`, `newsletter` (Default Stacked) |
+| Shape, Height, Bottom Edge | Header row › Layout | `header-shape`, `header-height`, `header-edge` |
+| Column Widths, On Phones | Footer row › Layout | `footer-columns`, `footer-phone` |
+| Alignment | Footer item › Layout | `item-align` |
+
+Every settings element uses the same tabs — **Design** (Style, Background, Body / Heading / Intro Text Style,
+Design & Motion, in that order), **Layout** (the block's own layout choices, then Gap, Spacing, Width &
+Alignment), **Responsive** (Visibility) and **Advanced** — including blocks whose Background, Spacing and
+Visibility come from the Block Chrome composition, header/footer rows and items, and the Image block. Labels
+sit above the visual editors. Upgrades move package properties only; a site's own tabs and properties stay.
 
 ## Newsletter credentials in backoffice (0.42+)
 

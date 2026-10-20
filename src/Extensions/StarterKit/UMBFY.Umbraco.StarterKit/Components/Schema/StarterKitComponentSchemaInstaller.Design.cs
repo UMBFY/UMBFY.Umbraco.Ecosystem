@@ -1,5 +1,7 @@
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 using Umbraco.Cms.Core;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core.Models;
@@ -304,9 +306,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
             {
                 // 0.70: sites upgraded before the Block Chrome composition kept their own copies, and some never got
                 // Spacing (Cards, Text + Image). Add whatever is missing locally; a no-op when the composition has it.
-                props.Add(FullWidthProp("background", "Background", dts.Background, "appearance", "Appearance", 0));
-                props.Add(FullWidthProp("spacing", "Spacing", dts.Spacing, "appearance", "Appearance", 1));
-                props.Add(FullWidthProp("responsive", "Responsive Settings", dts.Responsive, "responsive", "Responsive", 0));
+                props.Add(FullWidthProp("background", "Background", dts.Background, "appearance", "Design", 1));
+                props.Add(FullWidthProp("spacing", "Spacing", dts.Spacing, "layout", "Layout", 10));
+                props.Add(FullWidthProp("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0));
             }
 
             if (GridSettingsKeys.Contains(key))
@@ -317,11 +319,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
             await EnsureMissingPropertiesAsync(settings, [.. props], cancellationToken).ConfigureAwait(false);
             await ReconcileSettingsTabsAsync(key, created, cancellationToken).ConfigureAwait(false);
+            await EnsurePropertyLabelsAsync(key, DesignAndMotionLabel, created, cancellationToken).ConfigureAwait(false);
         }
     }
 
+    private static readonly IReadOnlyDictionary<string, (string Name, string Description)> DesignAndMotionLabel =
+        Labels((SiteBuilderAliases.ComponentDesign, "Design & Motion", DesignAndMotionHelp));
+
     /// <summary>Package tab of each settings property (properties in a site's own tab are left where they are).</summary>
-    private static readonly IReadOnlyDictionary<string, string> SettingsTabOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    internal static readonly IReadOnlyDictionary<string, string> SettingsTabOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["variant"] = "appearance",
         ["background"] = "appearance",
@@ -329,13 +335,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
         [SiteBuilderAliases.HeadingStyle] = "appearance",
         [SiteBuilderAliases.TextStyle] = "appearance",
         [SiteBuilderAliases.ComponentDesign] = "appearance",
-        ["alignment"] = "layout",
         ["heroHeight"] = "layout",
         ["spacing"] = "layout",
+        ["alignment"] = "layout",
         ["gap"] = "layout",
         [SiteBuilderAliases.GridLayout] = "layout",
         ["mediaWidth"] = "layout",
         ["responsive"] = "responsive",
+        [FooterBuilderAliases.Align] = "layout",
+        [HeaderBuilderAliases.InPhoneMenu] = "responsive",
         [SiteBuilderAliases.AnchorId] = "advanced",
         [SiteBuilderAliases.CssClass] = "advanced",
         [SiteBuilderAliases.HideBlock] = "advanced",
@@ -351,6 +359,41 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     private static readonly string[] PackageTabs = ["appearance", "design", "layout", "responsive", "advanced"];
 
+    /// <summary>Tabs of pictures and visual editors, whose labels sit above the editor (Advanced keeps side labels).</summary>
+    private static readonly string[] VisualTabs = ["appearance", "layout", "responsive"];
+
+    /// <summary>
+    /// Place of the shared settings in their tab (0.77). Properties not listed keep their own order: a block's own
+    /// layout choices (Column Widths, Shape, On Phones…) sort 0–4, before Gap, Spacing and Width.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, int> SettingsOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["variant"] = 0,
+        ["background"] = 1,
+        ["typography"] = 2,
+        [SiteBuilderAliases.HeadingStyle] = 3,
+        [SiteBuilderAliases.TextStyle] = 4,
+        [SiteBuilderAliases.ComponentDesign] = 5,
+        ["heroHeight"] = 0,
+        [SiteBuilderAliases.GridLayout] = 5,
+        ["mediaWidth"] = 5,
+        ["gap"] = 8,
+        ["spacing"] = 10,
+        ["alignment"] = 11,
+        ["responsive"] = 0,
+        [HeaderBuilderAliases.InPhoneMenu] = 1,
+    };
+
+    /// <summary>Settings outside the block catalogue that take the same tabs (0.77).</summary>
+    internal static readonly Guid[] BuilderSettingsKeys =
+    [
+        HeaderBuilderAliases.RowSettingsKey,
+        HeaderBuilderAliases.ItemSettingsKey,
+        FooterBuilderAliases.RowSettingsKey,
+        FooterBuilderAliases.ItemSettingsKey,
+        SiteBuilderAliases.ImageBlockSettingsKey,
+    ];
+
     private async Task ReconcileSettingsTabsAsync(Guid key, List<string> created, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -362,7 +405,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         bool dirty = false;
         foreach ((string alias, string name, int sort) in SettingsTabs)
         {
-            if (!SettingsTabOf.Any(p => p.Value == alias && contentType.PropertyTypeExists(p.Key)))
+            // Own properties only: a tab for one that comes from a composition would stay empty here (and be removed below).
+            if (!SettingsTabOf.Any(p => p.Value == alias && contentType.PropertyTypes.Any(own => string.Equals(own.Alias, p.Key, StringComparison.OrdinalIgnoreCase))))
             {
                 continue;
             }
@@ -399,10 +443,34 @@ public sealed partial class StarterKitComponentSchemaInstaller
             }
         }
 
-        // The SK-08.4.6 "Design & Motion" tab is empty once its property moved into Design.
-        if (contentType.PropertyGroups.FirstOrDefault(g => g.Alias == "design") is { } old && old.PropertyTypes?.Count is null or 0)
+        // 0.77: the same order on every block (Style first, then Background and the text styles; a block's own layout
+        // choices before the shared Spacing / Width), and labels above the visual editors, as in the shared composition.
+        foreach (PropertyGroup group in contentType.PropertyGroups.Where(g => VisualTabs.Contains(g.Alias, StringComparer.OrdinalIgnoreCase)))
         {
-            contentType.RemovePropertyGroup(old.Alias);
+            foreach (IPropertyType type in group.PropertyTypes ?? Enumerable.Empty<IPropertyType>())
+            {
+                if (SettingsOrder.TryGetValue(type.Alias, out int order) && type.SortOrder != order)
+                {
+                    type.SortOrder = order;
+                    dirty = true;
+                }
+
+                if (!type.LabelOnTop)
+                {
+                    type.LabelOnTop = true;
+                    dirty = true;
+                }
+            }
+        }
+
+        // The SK-08.4.6 "Design & Motion" tab is empty once its property moved into Design, and a package tab whose
+        // properties all moved (e.g. the builders' old "Appearance") is left empty: remove it.
+        foreach (PropertyGroup empty in contentType.PropertyGroups
+                     .Where(g => PackageTabs.Contains(g.Alias, StringComparer.OrdinalIgnoreCase) && g.PropertyTypes?.Count is null or 0 &&
+                                 !contentType.PropertyGroups.Any(child => child.Alias.StartsWith(g.Alias + "/", StringComparison.OrdinalIgnoreCase)))
+                     .ToArray())
+        {
+            contentType.RemovePropertyGroup(empty.Alias);
             dirty = true;
         }
 
