@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.76.0
+
+**Cards: every choice is a picture, each card has its own style and shape, and every card type renders properly.** Covers Card Grid cards and the per-item settings of Feature Grid, Statistics, Testimonials and Pricing. Nothing stored changes: the editors are swapped on the same data types, and the new Item Design stores the same Component Design value. Kit sites change only inside card sections (44 of 216 pages; card text identical): card images now fill the card's width.
+
+Editing:
+
+- **Pictures instead of drop-downs.** Card type, image position, image shape, width and height are picked from small drawings, with a Default tile that says what empty means. Image shape uses the shared Aspect Ratio data type, so the Image block gets the same picker. Card Grid and Feature Grid Columns (1–6) are pictures too.
+- **Card style per card (and per feature, statistic, quote and plan).** A dedicated Item Design: one-click looks (Theme, Flat, Outlined, Elevated, Tinted, Dark), then Corners (the card's shape), Shadow, Border, Panel, Padding and Hover, all drawn. The section designer's spacing, animation, parallax and overlap options are gone from single items, where they did nothing.
+- **Clear Card Settings.** Tabs Card / Style / Text / Size with plain names and help; item lists show which item is which ("Card: Our services", "Plan: Pro") instead of "Card, Card, Card".
+- The section-level Design & Motion editor draws its corners, shadow, border, panel, padding and hover choices too.
+- Background: the overlay options for a Hero's own photo or video are folded away (they showed on every card).
+
+Rendering:
+
+- **Card structure:** image first, then the text in a body. The icon sat over the top-left of the image; it now sits under it.
+- **Icon cards** show the icon in a soft tile instead of the image (they looked like Standard cards). **Image cards** drop the icon.
+- **Image beside the text** (Horizontal type, Left / Right position, Horizontal and Image Side styles) is decided by the card's own width: beside the text from 28rem, on top when narrower. In a three-column grid the image was squeezed to a sliver and buttons wrapped.
+- **Image behind the text:** a gradient in the card's scheme keeps text readable on any photo (a flat tint before).
+- **Width / height in the grid:** smaller cards fill the gaps a wide or tall card leaves.
+- **Features, statistics, testimonials and plans** now draw their own panel, shadow, corners and hover (Elevated on a feature showed nothing); a styled quote is one card instead of a card in a card; badges and linked titles stay readable on brand and dark items.
+
 ## 0.75.0
 
 **Countdown: a real date picker, no invented timer, and a layout that holds on phones.** One schema change (below). Kit pages render as before (216 of 216 identical); a SaaS site imported from the kit shows the same countdown as before, now stored as a picked date.

@@ -116,17 +116,21 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append(" style=\"").Append(E(look.Style)).Append('"');
             }
 
-            sb.Append('>');
-            if (!string.IsNullOrWhiteSpace(item.IconKey))
-            {
-                sb.Append("<span class=\"umbfy-card__icon\" data-icon=\"").Append(E(item.IconKey)).Append("\" aria-hidden=\"true\"></span>");
-            }
-
-            if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+            sb.Append("><div class=\"umbfy-card__inner\">");
+            // 0.76: the image leads (it sits on top, beside or behind the body depending on the card's width and
+            // type); the text lives in a body. An Icon card shows its icon instead of the image, an Image card no icon.
+            bool hasIcon = !string.IsNullOrWhiteSpace(item.IconKey) && look?.Type != "image";
+            if (!string.IsNullOrWhiteSpace(item.ImageUrl) && !(hasIcon && look?.Type == "icon"))
             {
                 sb.Append("<img class=\"umbfy-card__media\" src=\"").Append(E(item.ImageUrl))
                     .Append("\" alt=\"").Append(E(item.ImageAlt ?? string.Empty)).Append('"').Append(Rendering.ResponsiveImages.Attributes(item.ImageUrl, Rendering.ResponsiveImages.Card))
                     .Append(" loading=\"lazy\" decoding=\"async\" />");
+            }
+
+            sb.Append("<div class=\"umbfy-card__body\">");
+            if (hasIcon)
+            {
+                sb.Append("<span class=\"umbfy-card__mark\"><span class=\"umbfy-card__icon\" data-icon=\"").Append(E(item.IconKey!)).Append("\" aria-hidden=\"true\"></span></span>");
             }
 
             if (!string.IsNullOrWhiteSpace(item.Badge))
@@ -158,7 +162,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             }
 
             AppendButtons(sb, item.Buttons);
-            sb.Append("</article>");
+            sb.Append("</div></div></article>");
         }
 
         sb.Append("</div>");

@@ -1471,22 +1471,29 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-feature-grid__title { margin: 0 !important; font-size: var(--umbfy-type-h4-size, 1.15rem) !important; }
 .umbfy-feature-grid__title a { color: inherit; }
 .umbfy-feature-grid__item p { color: var(--umbfy-color-text-secondary, #334155); }
-/* Per-feature appearance (SK-08.13): scheme / Design & Motion / span on individual items. */
-.umbfy-feature-grid__item.umbfy-scheme,
-.umbfy-feature-grid__item.umbfy-has-bg,
-.umbfy-feature-grid__item:is([class*="umbfy-cd--border-"], .umbfy-cd--preset-outlined, .umbfy-cd--preset-soft, .umbfy-cd--preset-elevated) {
+/* Per-feature appearance (SK-08.13; 0.76 complete): a feature with a scheme, background, panel, border or shadow of its
+   own becomes a panel like a card, with its own corners, shadow, border and hover. Other features stay plain. */
+.umbfy-feature-grid__item:is(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"], [class*="umbfy-cd--border-"], [class*="umbfy-cd--shadow-"]) {
   padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem));
-  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+  border-radius: var(--umbfy-cd-radius, var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)));
+  transition: box-shadow var(--umbfy-motion-duration-normal, 200ms) var(--umbfy-motion-easing, ease), transform var(--umbfy-motion-duration-normal, 200ms) var(--umbfy-motion-easing, ease);
 }
 .umbfy-feature-grid__item.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
-.umbfy-feature-grid__item.umbfy-scheme .umbfy-feature-grid__icon { color: inherit; }
-.umbfy-feature-grid__item.umbfy-scheme :is(p, .umbfy-feature-grid__title) { color: inherit; }
+.umbfy-feature-grid__item[class*="umbfy-cd--preset-"]:not(.umbfy-scheme) { background: var(--umbfy-cd-bg, var(--umbfy-color-surface-primary, #fff)); }
+.umbfy-feature-grid__item.umbfy-cd--preset-inverted:not(.umbfy-scheme) { color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-feature-grid__item:is(.umbfy-scheme, .umbfy-cd--preset-inverted) .umbfy-feature-grid__icon { color: inherit; }
+.umbfy-feature-grid__item:is(.umbfy-scheme, .umbfy-cd--preset-inverted) :is(p, .umbfy-feature-grid__title, .umbfy-feature-grid__title a) { color: inherit; }
 .umbfy-feature-grid__item:is([class*="umbfy-cd--border-"], .umbfy-cd--preset-outlined) {
   border: var(--umbfy-cd-border, 0 solid transparent);
   border-top: var(--umbfy-cd-border-top, var(--umbfy-cd-border, 0 solid transparent));
 }
+.umbfy-feature-grid__item:is([class*="umbfy-cd--shadow-"], .umbfy-cd--preset-card, .umbfy-cd--preset-elevated) { box-shadow: var(--umbfy-cd-shadow, none); }
 .umbfy-feature-grid__item.umbfy-cd--hover-lift:is(:hover, :focus-within) { transform: translateY(-4px); }
 .umbfy-feature-grid__item.umbfy-cd--hover-scale:is(:hover, :focus-within) { transform: scale(1.02); }
+.umbfy-feature-grid__item.umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-color-primary, #2563eb); }
+.umbfy-feature-grid__item.umbfy-cd--hover-shadow:is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
+.umbfy-feature-grid__item.umbfy-cd--hover-color:not(.umbfy-scheme):is(:hover, :focus-within) { background-color: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, var(--umbfy-color-surface-primary, #fff)); }
+@media (prefers-reduced-motion: reduce) { .umbfy-feature-grid__item[class*="umbfy-cd--hover-"] { transform: none !important; transition: none !important; } }
 .umbfy-feature-grid__title.umbfy-type-display-xl { font-size: var(--umbfy-type-display-xl-size) !important; } .umbfy-feature-grid__title.umbfy-type-display-l { font-size: var(--umbfy-type-display-l-size) !important; } .umbfy-feature-grid__title.umbfy-type-h1 { font-size: var(--umbfy-type-h1-size) !important; } .umbfy-feature-grid__title.umbfy-type-h2 { font-size: var(--umbfy-type-h2-size) !important; } .umbfy-feature-grid__title.umbfy-type-h3 { font-size: var(--umbfy-type-h3-size) !important; } .umbfy-feature-grid__title.umbfy-type-h4 { font-size: var(--umbfy-type-h4-size) !important; } .umbfy-feature-grid__title.umbfy-type-h5 { font-size: var(--umbfy-type-h5-size) !important; } .umbfy-feature-grid__title.umbfy-type-h6 { font-size: var(--umbfy-type-h6-size) !important; } .umbfy-feature-grid__title.umbfy-type-body-large { font-size: var(--umbfy-type-body-large-size) !important; } .umbfy-feature-grid__title.umbfy-type-body { font-size: var(--umbfy-type-body-size) !important; } .umbfy-feature-grid__title.umbfy-type-body-small { font-size: var(--umbfy-type-body-small-size) !important; } .umbfy-feature-grid__title.umbfy-type-caption { font-size: var(--umbfy-type-caption-size) !important; } .umbfy-feature-grid__title.umbfy-type-label { font-size: var(--umbfy-type-label-size) !important; }
 @media (min-width: 64rem) {
   .umbfy-feature-grid__item.umbfy-card--span { grid-column: span var(--umbfy-span, 1); }
@@ -1506,24 +1513,49 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-component--variant-featured-first .umbfy-feature-grid__item:first-child { grid-column: span 2; font-size: 1.1rem; }
 }
 
+/* Cards (0.76). The card carries the look (panel, scheme, corners, shadow) and is a size container; inside, the image
+   comes first and the text sits in __body. The image goes beside the text (Horizontal type, Left / Right position,
+   Horizontal and Image Side styles) only when the card itself is 28rem wide or more, so a three-column grid or a
+   phone never squeezes it; narrower cards show it on top. */
 .umbfy-card {
-  display: flex; flex-direction: column; gap: var(--umbfy-space-2, .5rem); overflow: hidden;
-  padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+  position: relative; container: umbfy-card / inline-size;
+  display: flex; flex-direction: column; overflow: hidden; padding: 0;
+  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
   background: var(--umbfy-color-surface-primary, #fff); border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0);
   box-shadow: var(--umbfy-card-shadow, var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.06)));
   transition: box-shadow var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)) var(--umbfy-motion-easing, ease), transform var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)) var(--umbfy-motion-easing, ease);
 }
 .umbfy-card:has(a:hover) { box-shadow: var(--umbfy-card-shadow-hover, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1))); transform: translateY(var(--umbfy-hover-lift, -2px)); }
-.umbfy-card__media { display: block; width: calc(100% + 2 * var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem))); max-width: none; margin: calc(-1 * var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem))) calc(-1 * var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem))) var(--umbfy-space-2, .5rem); aspect-ratio: 16 / 10; object-fit: cover; }
+.umbfy-card__inner { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.umbfy-card__inner > .umbfy-card__body:only-child { grid-row: 1 / -1; }
+.umbfy-card__media { display: block; width: 100%; max-width: none; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+.umbfy-card__body { display: flex; flex-direction: column; gap: var(--umbfy-space-2, .5rem); min-width: 0; padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); }
+/* Under an image the text starts 1rem below it (as before 0.76); beside or on an image it keeps the full padding. */
+.umbfy-card__media + .umbfy-card__body { padding-top: var(--umbfy-space-4, 1rem); }
+.umbfy-card__body > .umbfy-btn-group { margin-top: auto; position: relative; z-index: 1; }
+.umbfy-card__body > :is(.umbfy-badge, .umbfy-card__mark) { align-self: flex-start; }
+.umbfy-text-center .umbfy-card__body > :is(.umbfy-badge, .umbfy-card__mark) { align-self: center; }
+.umbfy-text-end .umbfy-card__body > :is(.umbfy-badge, .umbfy-card__mark) { align-self: flex-end; }
 .umbfy-card__title { margin: 0 !important; font-size: var(--umbfy-type-h4-size, 1.15rem) !important; }
 .umbfy-card__title a { color: inherit; text-decoration: none; }
 .umbfy-card__title a::after { content: ""; position: absolute; inset: 0; }
-.umbfy-card { position: relative; }
 .umbfy-card p { color: var(--umbfy-color-text-secondary, #334155); }
-.umbfy-card .umbfy-btn-group { margin-top: auto; position: relative; z-index: 1; }
-.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card { border: 0; box-shadow: none; background: transparent; padding: 0; }
-/* 0.70: Image Top = the image inset in the card (rounded, inside the padding); Standard bleeds to the edges. */
-.umbfy-component--card-grid.umbfy-component--variant-image-top .umbfy-card__media { width: 100%; margin: 0 0 var(--umbfy-space-3, .75rem); border-radius: var(--umbfy-radius-medium, .5rem); }
+.umbfy-card__mark { display: inline-flex; line-height: 0; }
+.umbfy-card__icon { --umbfy-icon-size: 2rem; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-card.umbfy-scheme .umbfy-card__icon, .umbfy-card--media-background .umbfy-card__icon { color: inherit; }
+
+/* Grid styles. Minimal: text only, no panel. Image Top: the image inset in the card (rounded, inside the padding). */
+.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card { border: 0; box-shadow: none; background: transparent; }
+.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card__body { padding: 0; }
+.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card__media + .umbfy-card__body,
+.umbfy-card--type-minimal:not(.umbfy-scheme) .umbfy-card__media + .umbfy-card__body { padding-top: var(--umbfy-space-4, 1rem); }
+.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card__media { border-radius: var(--umbfy-radius-medium, .5rem); }
+.umbfy-component--card-grid.umbfy-component--variant-image-top .umbfy-card__media {
+  width: calc(100% - 2 * var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)));
+  margin: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)) var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)) 0;
+  border-radius: var(--umbfy-radius-medium, .5rem);
+}
+.umbfy-component--card-grid.umbfy-component--variant-image-top .umbfy-card__media + .umbfy-card__body { padding-top: calc(var(--umbfy-space-3, .75rem) + var(--umbfy-space-2, .5rem)); }
 
 /* Per-card appearance (SK-08.12): each card may carry its own scheme, type, media placement and span. */
 .umbfy-card.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
@@ -1532,42 +1564,69 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-card__title.umbfy-type-display-xl { font-size: var(--umbfy-type-display-xl-size) !important; } .umbfy-card__title.umbfy-type-display-l { font-size: var(--umbfy-type-display-l-size) !important; } .umbfy-card__title.umbfy-type-h1 { font-size: var(--umbfy-type-h1-size) !important; } .umbfy-card__title.umbfy-type-h2 { font-size: var(--umbfy-type-h2-size) !important; } .umbfy-card__title.umbfy-type-h3 { font-size: var(--umbfy-type-h3-size) !important; } .umbfy-card__title.umbfy-type-h4 { font-size: var(--umbfy-type-h4-size) !important; } .umbfy-card__title.umbfy-type-h5 { font-size: var(--umbfy-type-h5-size) !important; } .umbfy-card__title.umbfy-type-h6 { font-size: var(--umbfy-type-h6-size) !important; } .umbfy-card__title.umbfy-type-body-large { font-size: var(--umbfy-type-body-large-size) !important; } .umbfy-card__title.umbfy-type-body { font-size: var(--umbfy-type-body-size) !important; } .umbfy-card__title.umbfy-type-body-small { font-size: var(--umbfy-type-body-small-size) !important; } .umbfy-card__title.umbfy-type-caption { font-size: var(--umbfy-type-caption-size) !important; } .umbfy-card__title.umbfy-type-label { font-size: var(--umbfy-type-label-size) !important; } .umbfy-card__title.umbfy-type-button { font-size: var(--umbfy-type-button-size) !important; }
 @media (min-width: 40rem) and (max-width: 63.99rem) { .umbfy-card__title.umbfy-md-type-display-xl { font-size: var(--umbfy-type-display-xl-size) !important; } .umbfy-card__title.umbfy-md-type-display-l { font-size: var(--umbfy-type-display-l-size) !important; } .umbfy-card__title.umbfy-md-type-h1 { font-size: var(--umbfy-type-h1-size) !important; } .umbfy-card__title.umbfy-md-type-h2 { font-size: var(--umbfy-type-h2-size) !important; } .umbfy-card__title.umbfy-md-type-h3 { font-size: var(--umbfy-type-h3-size) !important; } .umbfy-card__title.umbfy-md-type-h4 { font-size: var(--umbfy-type-h4-size) !important; } .umbfy-card__title.umbfy-md-type-h5 { font-size: var(--umbfy-type-h5-size) !important; } .umbfy-card__title.umbfy-md-type-h6 { font-size: var(--umbfy-type-h6-size) !important; } .umbfy-card__title.umbfy-md-type-body-large { font-size: var(--umbfy-type-body-large-size) !important; } .umbfy-card__title.umbfy-md-type-body { font-size: var(--umbfy-type-body-size) !important; } .umbfy-card__title.umbfy-md-type-body-small { font-size: var(--umbfy-type-body-small-size) !important; } .umbfy-card__title.umbfy-md-type-caption { font-size: var(--umbfy-type-caption-size) !important; } .umbfy-card__title.umbfy-md-type-label { font-size: var(--umbfy-type-label-size) !important; } .umbfy-card__title.umbfy-md-type-button { font-size: var(--umbfy-type-button-size) !important; } }
 @media (max-width: 39.99rem) { .umbfy-card__title.umbfy-sm-type-display-xl { font-size: var(--umbfy-type-display-xl-size) !important; } .umbfy-card__title.umbfy-sm-type-display-l { font-size: var(--umbfy-type-display-l-size) !important; } .umbfy-card__title.umbfy-sm-type-h1 { font-size: var(--umbfy-type-h1-size) !important; } .umbfy-card__title.umbfy-sm-type-h2 { font-size: var(--umbfy-type-h2-size) !important; } .umbfy-card__title.umbfy-sm-type-h3 { font-size: var(--umbfy-type-h3-size) !important; } .umbfy-card__title.umbfy-sm-type-h4 { font-size: var(--umbfy-type-h4-size) !important; } .umbfy-card__title.umbfy-sm-type-h5 { font-size: var(--umbfy-type-h5-size) !important; } .umbfy-card__title.umbfy-sm-type-h6 { font-size: var(--umbfy-type-h6-size) !important; } .umbfy-card__title.umbfy-sm-type-body-large { font-size: var(--umbfy-type-body-large-size) !important; } .umbfy-card__title.umbfy-sm-type-body { font-size: var(--umbfy-type-body-size) !important; } .umbfy-card__title.umbfy-sm-type-body-small { font-size: var(--umbfy-type-body-small-size) !important; } .umbfy-card__title.umbfy-sm-type-caption { font-size: var(--umbfy-type-caption-size) !important; } .umbfy-card__title.umbfy-sm-type-label { font-size: var(--umbfy-type-label-size) !important; } .umbfy-card__title.umbfy-sm-type-button { font-size: var(--umbfy-type-button-size) !important; } }
-.umbfy-card__icon { --umbfy-icon-size: 2rem; color: var(--umbfy-color-primary, #2563eb); }
-.umbfy-card.umbfy-scheme .umbfy-card__icon, .umbfy-card--media-background .umbfy-card__icon { color: inherit; }
-.umbfy-card--type-icon .umbfy-card__icon { --umbfy-icon-size: 2.5rem; }
-/* 0.70: Image card = the picture leads (taller, no icon); a per-card Image Shape still wins (later rule). */
+/* Icon card: the icon in a soft tile instead of an image. */
+.umbfy-card--type-icon .umbfy-card__mark {
+  align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; margin-bottom: var(--umbfy-space-1, .25rem);
+  border-radius: var(--umbfy-radius-medium, .75rem); background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 12%, transparent);
+}
+.umbfy-card--type-icon .umbfy-card__icon { --umbfy-icon-size: 1.6rem; }
+.umbfy-card.umbfy-scheme.umbfy-card--type-icon .umbfy-card__mark { background: color-mix(in srgb, currentColor 16%, transparent); }
+/* Image card: the picture leads (taller); a per-card Image Shape still wins (later rule). */
 .umbfy-card--type-image .umbfy-card__media { aspect-ratio: 4 / 3; }
-.umbfy-card--type-image .umbfy-card__icon { display: none; }
 .umbfy-card--type-featured { border-width: 2px; border-color: var(--umbfy-color-primary, #2563eb); box-shadow: var(--umbfy-card-shadow-hover, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1))); }
-.umbfy-card--type-minimal:not(.umbfy-scheme) { border: 0; box-shadow: none; background: transparent; padding: 0; }
+.umbfy-card--type-minimal:not(.umbfy-scheme) { border: 0; box-shadow: none; background: transparent; }
+.umbfy-card--type-minimal:not(.umbfy-scheme) .umbfy-card__body { padding: 0; }
+.umbfy-card--type-minimal:not(.umbfy-scheme) .umbfy-card__media { border-radius: var(--umbfy-radius-medium, .5rem); }
 .umbfy-card--ratio-1-1 .umbfy-card__media { aspect-ratio: 1 / 1; }
 .umbfy-card--ratio-4-3 .umbfy-card__media { aspect-ratio: 4 / 3; }
 .umbfy-card--ratio-3-2 .umbfy-card__media { aspect-ratio: 3 / 2; }
 .umbfy-card--ratio-16-9 .umbfy-card__media { aspect-ratio: 16 / 9; }
 .umbfy-card--ratio-3-4 .umbfy-card__media { aspect-ratio: 3 / 4; }
 .umbfy-card--ratio-21-9 .umbfy-card__media { aspect-ratio: 21 / 9; }
-@media (min-width: 40rem) {
-  .umbfy-card--media-start, .umbfy-card--media-end { display: grid; grid-template-columns: 40% 1fr; column-gap: var(--umbfy-space-6, 1.5rem); align-content: start; }
-  .umbfy-card--media-start > :not(.umbfy-card__media), .umbfy-card--media-end > :not(.umbfy-card__media) { grid-column: 2; }
-  .umbfy-card--media-end { grid-template-columns: 1fr 40%; }
-  .umbfy-card--media-end > :not(.umbfy-card__media) { grid-column: 1; }
-  .umbfy-card--media-start .umbfy-card__media, .umbfy-card--media-end .umbfy-card__media { grid-row: 1 / span 6; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border-radius: var(--umbfy-radius-medium, .5rem); }
-  .umbfy-card--media-start .umbfy-card__media { grid-column: 1; }
-  .umbfy-card--media-end .umbfy-card__media { grid-column: 2; }
+
+/* Image beside the text, once the card has room for both. */
+@container umbfy-card (min-width: 28rem) {
+  :is(.umbfy-card--media-start, .umbfy-card--media-end) > .umbfy-card__inner,
+  :is(.umbfy-component--variant-horizontal, .umbfy-component--variant-image-side) .umbfy-card:not(.umbfy-card--media-top, .umbfy-card--media-background) > .umbfy-card__inner {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr);
+  }
+  :is(.umbfy-card--media-start, .umbfy-card--media-end) > .umbfy-card__inner > .umbfy-card__media,
+  :is(.umbfy-component--variant-horizontal, .umbfy-component--variant-image-side) .umbfy-card:not(.umbfy-card--media-top, .umbfy-card--media-background) .umbfy-card__media {
+    width: 100%; height: 100%; min-height: 12rem; margin: 0; aspect-ratio: auto; border-radius: 0;
+  }
+  :is(.umbfy-card--media-start, .umbfy-card--media-end) > .umbfy-card__inner > .umbfy-card__body,
+  :is(.umbfy-component--variant-horizontal, .umbfy-component--variant-image-side) .umbfy-card:not(.umbfy-card--media-top, .umbfy-card--media-background) .umbfy-card__body {
+    padding-top: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem));
+  }
+  .umbfy-card--media-end > .umbfy-card__inner { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .umbfy-card--media-end > .umbfy-card__inner > .umbfy-card__media { grid-column: 2; grid-row: 1; }
+  .umbfy-card--media-end > .umbfy-card__inner > .umbfy-card__body { grid-column: 1; grid-row: 1; }
+  .umbfy-component--variant-image-side .umbfy-card:not(.umbfy-card--media-top, .umbfy-card--media-background) .umbfy-card__media {
+    margin: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)) 0 var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)) var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem));
+    width: calc(100% - var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)));
+    height: calc(100% - 2 * var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem))); border-radius: var(--umbfy-radius-medium, .5rem);
+  }
 }
-/* Image behind the text: the card's scheme (dark by default) colours the overlay and the text. */
-.umbfy-card--media-background { overflow: hidden; min-height: 18rem; justify-content: flex-end; isolation: isolate; }
-.umbfy-card--media-background .umbfy-card__media { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; object-fit: cover; z-index: -2; }
-.umbfy-card--media-background::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--umbfy-s-bg, #0f172a); opacity: var(--umbfy-overlay-opacity, .65); }
+
+/* Image behind the text: a gradient in the card's scheme (dark by default) keeps the text readable on any photo. */
+.umbfy-card--media-background { min-height: 20rem; isolation: isolate; }
+.umbfy-card--media-background > .umbfy-card__inner { grid-template-rows: minmax(0, 1fr); align-items: end; }
+.umbfy-card--media-background .umbfy-card__media { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border-radius: 0; z-index: -2; }
+.umbfy-card--media-background .umbfy-card__body { grid-row: 1; padding-top: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); }
+.umbfy-card--media-background::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--umbfy-overlay-opacity, 1);
+  background: linear-gradient(to top,
+    color-mix(in srgb, var(--umbfy-s-bg, #0f172a) 94%, transparent) 0%,
+    color-mix(in srgb, var(--umbfy-s-bg, #0f172a) 80%, transparent) 55%,
+    color-mix(in srgb, var(--umbfy-s-bg, #0f172a) 45%, transparent) 100%);
+}
+.umbfy-card--media-background p { color: inherit; opacity: .92; }
+
+/* Width and height in the grid (desktops). Dense packing lets smaller cards fill the gaps a wide card leaves. */
 @media (min-width: 64rem) {
   .umbfy-card--span { grid-column: span var(--umbfy-span, 1); }
   .umbfy-card--row-span { grid-row: span var(--umbfy-row-span, 1); }
-}
-@media (min-width: 40rem) {
-  .umbfy-component--card-grid.umbfy-component--variant-horizontal .umbfy-card,
-  .umbfy-component--card-grid.umbfy-component--variant-image-side .umbfy-card { display: grid; grid-template-columns: 40% 1fr; column-gap: var(--umbfy-space-6, 1.5rem); }
-  .umbfy-component--card-grid.umbfy-component--variant-horizontal .umbfy-card__media,
-  .umbfy-component--card-grid.umbfy-component--variant-image-side .umbfy-card__media { grid-row: 1 / span 5; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border-radius: var(--umbfy-radius-medium, .5rem); }
+  .umbfy-card-grid__items:has(> .umbfy-card--span, > .umbfy-card--row-span) { grid-auto-flow: row dense; }
 }
 
 .umbfy-icon-list { display: grid; gap: var(--umbfy-space-4, 1rem); grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
@@ -2055,6 +2114,26 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-card.umbfy-cd--hover-shadow:is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
 .umbfy-card.umbfy-cd--hover-color:not(.umbfy-scheme):is(:hover, :focus-within) { background-color: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, var(--umbfy-color-surface-primary, #fff)); }
 @media (prefers-reduced-motion: reduce) { .umbfy-card[class*="umbfy-cd--hover-"] { transform: none !important; transition: none !important; } }
+/* 0.76: Item Design on statistics, testimonials and plans works like on cards: panel fill, corners, shadow, hover. */
+:is(.umbfy-stat, .umbfy-testimonial):is([class*="umbfy-cd--preset-"], [class*="umbfy-cd--shadow-"]) { padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is([class*="umbfy-cd--preset-"], [class*="umbfy-cd--radius-"], [class*="umbfy-cd--shadow-"]) {
+  border-radius: var(--umbfy-cd-radius, var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)));
+}
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan)[class*="umbfy-cd--preset-"]:not(.umbfy-scheme) { background: var(--umbfy-cd-bg, var(--umbfy-color-surface-primary, #fff)); }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--preset-inverted:not(.umbfy-scheme) { color: var(--umbfy-color-text-inverse, #f8fafc); }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--preset-inverted:not(.umbfy-scheme) :is(h1, h2, h3, h4, h5, h6, p, blockquote, cite, [class*="__value"], [class*="__label"], [class*="__desc"], [class*="__price"], [class*="__period"]) { color: inherit; }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is([class*="umbfy-cd--shadow-"], .umbfy-cd--preset-card, .umbfy-cd--preset-elevated) { box-shadow: var(--umbfy-cd-shadow, none); }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-lift:is(:hover, :focus-within) { transform: translateY(-4px); }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-scale:is(:hover, :focus-within) { transform: scale(1.02); }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-color-primary, #2563eb); }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-shadow:is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
+@media (prefers-reduced-motion: reduce) { :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan)[class*="umbfy-cd--hover-"] { transform: none !important; } }
+
+/* Badges on a coloured item or a photo take the item's text colour (white on white before). */
+:is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is(.umbfy-scheme, .umbfy-cd--preset-inverted) .umbfy-badge,
+.umbfy-card--media-background .umbfy-badge {
+  background: color-mix(in srgb, currentColor 18%, transparent); color: inherit;
+}
 
 /* Entrance animations. umbfy-motion.js (loaded only on pages that use them) adds .umbfy-motion-on to
    <html> before first paint and .umbfy-in when a component comes into view. Without JavaScript, with
@@ -2144,7 +2223,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-gap-extra-spacious .umbfy-feature-grid__items, .umbfy-gap-extra-spacious .umbfy-card-grid__items { gap: var(--umbfy-space-16, 4rem); }
 
 /* Badges inside cards and lists */
-.umbfy-card > .umbfy-badge, .umbfy-feature-grid__item > .umbfy-badge { justify-self: start; align-self: flex-start; }
+.umbfy-feature-grid__item > .umbfy-badge { justify-self: start; align-self: flex-start; }
 .umbfy-icon-list .umbfy-badge { vertical-align: middle; margin-inline-start: var(--umbfy-space-2, .5rem); }
 
 /* Feature Grid › Minimal list */
@@ -2209,6 +2288,11 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
 }
 .umbfy-testimonial.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
+/* 0.76: a quote with its own colours or panel is the card; the quote box inside stops drawing a second one. */
+.umbfy-testimonial:is(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"], [class*="umbfy-cd--border-"], [class*="umbfy-cd--shadow-"]) > blockquote {
+  padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit;
+}
+.umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) footer { color: inherit; opacity: .85; }
 .umbfy-testimonial.umbfy-scheme :is(blockquote, p, cite) { color: inherit; }
 .umbfy-testimonial:is([class*="umbfy-cd--border-"], .umbfy-cd--preset-outlined) {
   border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-s-border, var(--umbfy-color-border-default, #cbd5e1));

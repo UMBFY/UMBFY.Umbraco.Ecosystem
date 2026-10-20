@@ -137,7 +137,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType platform = await ChoiceAsync(SiteBuilderAliases.SocialPlatformDataTypeKey, "UMBFY - Social Platform", SchemaFolderCatalog.DtContentKey, SocialPlatformItems, false, created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType currency = await ChoiceAsync(SiteBuilderAliases.CurrencyDataTypeKey, "UMBFY - Currency", SchemaFolderCatalog.DtContentKey, CurrencyItems, true, created, skipped, cancellationToken).ConfigureAwait(false);
 
-        IDataType columns = await BoundedIntegerAsync(SiteBuilderAliases.GridColumnsDataTypeKey, "UMBFY - Grid Columns", 1, 6, created, skipped, cancellationToken).ConfigureAwait(false);
+        // 0.76: cards / features per row picked from drawings (still a whole number, so stored values are unchanged).
+        IDataType columns = await BoundedIntegerAsync(SiteBuilderAliases.GridColumnsDataTypeKey, "UMBFY - Grid Columns", 1, 6, created, skipped, cancellationToken, PropertyEditorCatalog.ColumnsPicker).ConfigureAwait(false);
         IDataType rating = await BoundedIntegerAsync(SiteBuilderAliases.RatingDataTypeKey, "UMBFY - Rating", 1, 5, created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType itemCount = await BoundedIntegerAsync(SiteBuilderAliases.ItemCountDataTypeKey, "UMBFY - Number of Items", 1, 24, created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType pageSize = await BoundedIntegerAsync(SiteBuilderAliases.PageSizeDataTypeKey, "UMBFY - Results per Page", 1, 50, created, skipped, cancellationToken).ConfigureAwait(false);
@@ -404,12 +405,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
             cancellationToken);
 
     private Task<IDataType> BoundedIntegerAsync(
-        Guid key, string name, int min, int max, List<string> created, List<string> skipped, CancellationToken cancellationToken) =>
+        Guid key, string name, int min, int max, List<string> created, List<string> skipped, CancellationToken cancellationToken, string? editorUiAlias = null) =>
         _siteDataTypes.EnsureConfiguredEditorAsync(
             key,
             name,
             Constants.PropertyEditors.Aliases.Integer,
-            StarterKitDataTypeCatalog.IntegerUiAlias,
+            editorUiAlias ?? StarterKitDataTypeCatalog.IntegerUiAlias,
             SchemaFolderCatalog.DtContentKey,
             ValueStorageType.Integer,
             new Dictionary<string, object> { ["min"] = min, ["max"] = max, ["step"] = 1 },

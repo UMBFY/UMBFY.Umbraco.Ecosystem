@@ -114,7 +114,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         IDataType aspectRatio = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.AspectRatioDataTypeKey, "UMBFY - Aspect Ratio", SchemaFolderCatalog.DtMediaKey,
-                ["auto", "16-9", "4-3", "3-2", "1-1", "3-4", "21-9"], null, reconcile: true, created, skipped, cancellationToken)
+                ["auto", "16-9", "4-3", "3-2", "1-1", "3-4", "21-9"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "aspect-ratio")
             .ConfigureAwait(false);
         IDataType iconPicker = await _siteDataTypes.EnsureStringEditorAsync(
                 SiteBuilderAliases.IconPickerDataTypeKey, "UMBFY - Icon Picker", SchemaFolderCatalog.DtContentKey,
@@ -382,6 +382,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await AdoptDesignEditorsAsync(dts, design, created, cancellationToken).ConfigureAwait(false);
         await RefineComponentFieldsAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
         await AdoptContentEditorsAsync(dts, created, cancellationToken).ConfigureAwait(false);
+        await RefineCardEditorsAsync(componentDesign, created, skipped, cancellationToken).ConfigureAwait(false);
 
         // Friendly names, descriptions and icons for the "Add block" catalogue (package-owned types only).
         foreach ((Guid key, string name, string description, string icon) in FriendlyElements)
