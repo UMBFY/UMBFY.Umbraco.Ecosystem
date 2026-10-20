@@ -29,6 +29,8 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string HeaderFooterNodesComplete = "v1-complete";
     public const string GlobalDefaultsRemovedStampKey = "UMBFY.StarterKit.GlobalDefaultsRemoved";
     public const string GlobalDefaultsRemovedComplete = "v1-complete";
+    public const string CountdownDatesStampKey = "UMBFY.StarterKit.CountdownDates";
+    public const string CountdownDatesComplete = "v1-complete";
 
     private readonly IStarterKitSchemaUpgrader _upgrader;
     private readonly StarterKitProvisioningGate _gate;

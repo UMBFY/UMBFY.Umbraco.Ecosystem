@@ -736,6 +736,12 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         CountdownContent c = model.Content;
         StringBuilder sb = OpenSection(model, "countdown", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
+        if (c.TargetUtc == DateTimeOffset.MinValue)
+        {
+            // No (valid) target date: no timer rather than one that counts to an invented moment.
+            return Close(sb);
+        }
+
         DateTimeOffset now = DateTimeOffset.UtcNow;
         TimeSpan remaining = c.TargetUtc - now;
         bool expired = remaining <= TimeSpan.Zero;
@@ -964,8 +970,10 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<div class=\"umbfy-container\">");
 
         // Shared heading chrome (composition): eyebrow position/align, weight, line — one path for every block.
-        // A CTA banner is centred by its stylesheet unless a variant lays it out side by side.
-        string? defaultAlign = component == "cta-banner" && model.VariantId is not ("horizontal" or "split") ? "center" : null;
+        // A CTA banner (unless a variant lays it out side by side) and a countdown are centred by their stylesheet.
+        string? defaultAlign = (component == "cta-banner" && model.VariantId is not ("horizontal" or "split")) || component == "countdown"
+            ? "center"
+            : null;
         HeadingValue chrome = HeadingMarkup.FollowSection(
             model.Heading ?? HeadingMarkup.FromParts(heading, headingLevel, eyebrow),
             HeadingMarkup.SectionAlign(model.CssClasses) ?? defaultAlign);

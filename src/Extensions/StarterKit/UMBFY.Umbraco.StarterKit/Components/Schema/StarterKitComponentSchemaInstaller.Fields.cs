@@ -28,6 +28,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// <summary>Names and help text per element (package-owned types only; aliases unchanged).</summary>
     internal static readonly IReadOnlyList<(Guid ElementKey, IReadOnlyDictionary<string, (string Name, string Description)> Labels)> ContentLabels =
     [
+        (ComponentSchemaAliases.CountdownContentKey, Labels(
+            ("targetDate", "Target date", "Date, time and time zone the timer counts down to. Without one no timer shows."),
+            ("expiredMessage", "Expired message", "Shown instead of the timer once it reaches zero (the timer shows zeros without one)."))),
         (ComponentSchemaAliases.CardGridContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
             ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
@@ -139,6 +142,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType itemCount = await BoundedIntegerAsync(SiteBuilderAliases.ItemCountDataTypeKey, "UMBFY - Number of Items", 1, 24, created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType pageSize = await BoundedIntegerAsync(SiteBuilderAliases.PageSizeDataTypeKey, "UMBFY - Results per Page", 1, 50, created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType tabNumber = await BoundedIntegerAsync(SiteBuilderAliases.TabNumberDataTypeKey, "UMBFY - Tab Number", 1, 20, created, skipped, cancellationToken).ConfigureAwait(false);
+        // 0.75: the countdown's moment is picked (date, time, time zone) instead of typed as ISO text. The upgrade
+        // turns stored text into the picker's value; the renderer reads both.
+        IDataType countdownDate = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.CountdownDateDataTypeKey,
+                "UMBFY - Countdown Date",
+                Marketing.CountdownDate.EditorAlias,
+                Marketing.CountdownDate.EditorUiAlias,
+                SchemaFolderCatalog.DtContentKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>
+                {
+                    ["timeFormat"] = "HH:mm",
+                    ["timeZones"] = new Dictionary<string, object> { ["mode"] = "all", ["timeZones"] = Array.Empty<string>() },
+                },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         // Only properties still on the package's original data type move (a site's own choice is kept).
         Guid[] text = [dts.TextBox.Key];
@@ -155,6 +176,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             (ComponentSchemaAliases.RelatedContentKey, "maxItems", itemCount, integer),
             (SiteBuilderAliases.SearchResultsBlockKey, "pageSize", pageSize, integer),
             (ComponentSchemaAliases.TabsContentKey, "defaultActiveIndex", tabNumber, integer),
+            (ComponentSchemaAliases.CountdownContentKey, Marketing.CountdownDate.PropertyAlias, countdownDate, text),
         ];
         foreach ((Guid element, string alias, IDataType target, Guid[] from) in repoints)
         {

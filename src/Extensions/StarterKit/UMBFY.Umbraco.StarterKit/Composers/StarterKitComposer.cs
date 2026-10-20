@@ -166,6 +166,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IWebsiteSettingsProvisioner, WebsiteSettingsProvisioner>();
         builder.Services.AddSingleton<IHeaderFooterConsolidator, HeaderFooterConsolidator>();
         builder.Services.AddSingleton<IGlobalDefaultsRetirement, GlobalDefaultsRetirement>();
+        builder.Services.AddSingleton<Components.Marketing.ICountdownDateUpgrade, Components.Marketing.CountdownDateUpgrade>();
         builder.AddNotificationHandler<ContentSavingNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentSavedNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentPublishedNotification, WebsiteSettingsNotificationHandler>();

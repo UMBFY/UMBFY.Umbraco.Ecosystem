@@ -1116,7 +1116,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "UMBFY Countdown Settings",
                 [
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
-                    Prop("targetDate", "Target date", dts.TextBox, "content", "Content", 2, "ISO date/time (e.g. 2026-12-01T09:00:00Z)."),
+                    Prop("targetDate", "Target date", dts.TextBox, "content", "Content", 2, "Date, time and time zone the timer counts down to. Without one no timer shows."),
                     Prop("expiredMessage", "Expired message", dts.TextBox, "content", "Content", 3),
                     Prop("daysLabel", "Days label", dts.TextBox, "content", "Content", 4),
                     Prop("hoursLabel", "Hours label", dts.TextBox, "content", "Content", 5),

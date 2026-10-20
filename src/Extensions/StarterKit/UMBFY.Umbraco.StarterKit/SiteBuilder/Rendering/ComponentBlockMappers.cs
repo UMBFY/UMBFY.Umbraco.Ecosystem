@@ -1,4 +1,3 @@
-using System.Globalization;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
@@ -456,7 +455,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.CountdownContent => Build(context, StarterKitConstants.CountdownComponentId, "countdown",
                 () =>
                 {
-                    DateTimeOffset target = ParseCountdownTarget(PublishedValues.Text(c, "targetDate"));
+                    DateTimeOffset target = CountdownTarget(c);
                     return new CountdownContent(
                         heading.Text,
                         target,
@@ -915,16 +914,28 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     }
 
     /// <summary>ISO-8601 or date-only target; invalid values fall back to tomorrow UTC so the block still renders.</summary>
-    internal static DateTimeOffset ParseCountdownTarget(string? value)
-    {
-        if (!string.IsNullOrWhiteSpace(value) &&
-            DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset target))
+    /// <summary>
+    /// The countdown's moment in UTC, or <see cref="DateTimeOffset.MinValue"/> when there is none. The date, time and
+    /// time zone picker (0.75) and the earlier typed ISO text both work. No date used to count to "tomorrow" on every
+    /// render: a timer that never ends.
+    /// </summary>
+    internal static DateTimeOffset CountdownTarget(IPublishedElement content) =>
+        PublishedValues.Raw(content, Components.Marketing.CountdownDate.PropertyAlias) switch
         {
-            return target.ToUniversalTime();
-        }
+            DateTimeOffset moment => moment.ToUniversalTime(),
+            DateTime date => new DateTimeOffset(date.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(date, DateTimeKind.Utc) : date).ToUniversalTime(),
+            // Umbraco's converter gives nothing for typed text (published before the upgrade, or a page with pending
+            // changes that the upgrade only saved): the stored value is read directly.
+            _ => ParseCountdownTarget(content.GetProperty(Components.Marketing.CountdownDate.PropertyAlias)?.GetSourceValue() switch
+            {
+                string text => text,
+                null => null,
+                object other => other.ToString(),
+            }),
+        };
 
-        return DateTimeOffset.UtcNow.AddDays(1);
-    }
+    internal static DateTimeOffset ParseCountdownTarget(string? value) =>
+        Components.Marketing.CountdownDate.Parse(value) ?? DateTimeOffset.MinValue;
 
     /// <summary>
     /// Related Content lists the published children of the picked page (in tree sort order), or the
