@@ -92,13 +92,20 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         string dir = model.Rtl ? " rtl" : string.Empty;
         SiteBuilder.Header.HeaderDesign design = model.Design ?? new SiteBuilder.Header.HeaderDesign();
         string designClasses = HeaderDesignClasses(model, design);
+        string? glassStyle = design.InlineStyle();
         sb.Append("<header class=\"")
             .Append(E(model.CssClasses)).Append(sticky).Append(transparent).Append(landing).Append(dir).Append(designClasses)
             .Append("\" data-umbfy-component=\"header\" data-umbfy-variant=\"")
             .Append(E(model.VariantId))
             .Append("\" data-umbfy-theme=\"")
             .Append(E(model.ThemeScopeAttribute))
-            .Append("\">");
+            .Append('"');
+        if (!string.IsNullOrEmpty(glassStyle))
+        {
+            sb.Append(" style=\"").Append(E(glassStyle)).Append('"');
+        }
+
+        sb.Append('>');
         if (model.Utility is { IsEmpty: false } utility)
         {
             sb.Append(RenderUtilityBar(utility));

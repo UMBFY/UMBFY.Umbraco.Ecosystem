@@ -5,7 +5,7 @@ using UMBFY.Umbraco.StarterKit.Components.Schema;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
 
-/// <summary>Turns typed countdown dates in stored content into the date, time and time zone picker's value (0.74).</summary>
+/// <summary>Turns typed countdown dates in stored content into the date, time and time zone picker's value (0.75).</summary>
 public interface ICountdownDateUpgrade
 {
     CountdownDateUpgradeResult Run();

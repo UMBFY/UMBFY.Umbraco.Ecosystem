@@ -295,8 +295,9 @@ body.umbfy-site {
 /* ---------------------------------------------------------------- header & navigation */
 .umbfy-component--header {
   position: relative; z-index: 50;
-  background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff)); color: var(--umbfy-header-fg, var(--umbfy-color-text-primary, #0f172a));
-  border-bottom: var(--umbfy-header-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0); padding: 0;
+  --umbfy-header-surface: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff));
+  background: var(--umbfy-header-surface); color: var(--umbfy-header-fg, var(--umbfy-color-text-primary, #0f172a));
+  border-bottom: var(--umbfy-header-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-header-border-color, var(--umbfy-color-border-subtle, #e2e8f0)); padding: 0;
   border-radius: var(--umbfy-header-radius, 0); box-shadow: var(--umbfy-header-shadow, none);
 }
 .umbfy-header--sticky { position: sticky; top: 0; }
@@ -419,11 +420,28 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-header--no-nav .umbfy-header__cta .umbfy-btn:not(:last-child) { display: none; }
 }
 
-/* Transparent header over the opening Hero; solid again once the page scrolls.
-   Force clear bg (wins over Header Design bg-solid / theme --umbfy-header-bg) until scroll — floating or not. */
-.umbfy-header--transparent { position: absolute; inset-inline: 0; top: 0; background: transparent !important; border-bottom-color: transparent; box-shadow: none; --umbfy-header-bg: transparent; transition: background-color var(--umbfy-motion-duration-normal, 250ms), box-shadow var(--umbfy-motion-duration-normal, 250ms); }
+/* Transparent / overlay positioning over the opening Hero.
+   Paint uses --umbfy-header-surface (cascaded from appearance + scroll behaviour). Never force a solid
+   scrolled background here: that painted a full-width bar behind Floating panels and ignored scroll-none.
+   Appearance classes and scroll-* rules set the surface; transparent stays transparent until configured. */
+.umbfy-header--transparent {
+  position: absolute; inset-inline: 0; top: 0;
+  --umbfy-header-surface: transparent;
+  background: var(--umbfy-header-surface, transparent);
+  border-bottom-color: transparent; box-shadow: none;
+  transition: background-color var(--umbfy-motion-duration-normal, 250ms), box-shadow var(--umbfy-motion-duration-normal, 250ms), color var(--umbfy-motion-duration-normal, 250ms);
+}
 .umbfy-header--transparent.umbfy-header--sticky { position: fixed; }
-.umbfy-header--transparent.umbfy-header--scrolled { background: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)) !important; color: var(--umbfy-header-sticky-nav, var(--umbfy-color-text-primary, #0f172a)); box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12)); --umbfy-header-bg: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)); }
+/* scroll-none: keep the initial appearance. Do not force --umbfy-header-surface transparent — that would
+   wipe Solid / Glass / Dark Glass on Floating headers. Opting out of the legacy solidify selectors is enough.
+   For a clear Floating outer band, keep the outer background transparent while scrolled. */
+.umbfy-header--transparent.umbfy-header--scroll-none.umbfy-header--scrolled:not(.umbfy-component--variant-floating):not(.umbfy-header--has-floating) {
+  background: var(--umbfy-header-surface, transparent);
+}
+.umbfy-component--variant-floating.umbfy-header--transparent.umbfy-header--scroll-none.umbfy-header--scrolled,
+.umbfy-header--has-floating.umbfy-header--transparent.umbfy-header--scroll-none.umbfy-header--scrolled {
+  background: transparent; box-shadow: none;
+}
 .umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-utility { background: transparent; color: inherit; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
 .umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__menu-toggle { border-color: currentColor; }
 /* Over a dark / image / video / brand Hero the header text and logo turn light.
@@ -608,20 +626,51 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header--gap-standard { --umbfy-header-menu-gap: 1.5rem; }
 .umbfy-header--gap-loose { --umbfy-header-menu-gap: 2.5rem; }
 
-/* Background */
-.umbfy-component--header.umbfy-header--bg-solid { --umbfy-header-bg: var(--umbfy-color-surface-primary, #fff); }
-.umbfy-component--header.umbfy-header--bg-translucent { --umbfy-header-bg: color-mix(in srgb, var(--umbfy-color-surface-primary, #fff) 78%, transparent); }
-/* The blur sits on a pseudo-element: a backdrop-filter on the header itself would trap the fixed phone menu inside it. */
-.umbfy-component--header.umbfy-header--bg-translucent:not(.umbfy-component--variant-floating)::before,
-.umbfy-component--variant-floating.umbfy-header--bg-translucent .umbfy-header__inner::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px);
+/* Appearance (layout stays on the Header Style / variant). Paint goes through --umbfy-header-bg;
+   the live surface is --umbfy-header-surface so scroll behaviour can swap it without fighting theme vars. */
+.umbfy-component--header { --umbfy-header-surface: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff)); }
+.umbfy-component--header.umbfy-header--bg-solid { --umbfy-header-bg: var(--umbfy-color-surface-primary, #fff); --umbfy-header-surface: var(--umbfy-header-bg); }
+.umbfy-component--header.umbfy-header--bg-transparent { --umbfy-header-bg: transparent; --umbfy-header-surface: transparent; }
+.umbfy-component--header.umbfy-header--bg-gradient {
+  --umbfy-header-bg: linear-gradient(180deg, var(--umbfy-color-surface-primary, #fff) 0%, color-mix(in srgb, var(--umbfy-color-surface-primary, #fff) 72%, transparent) 100%);
+  --umbfy-header-surface: var(--umbfy-header-bg);
 }
-.umbfy-component--header.umbfy-header--bg-brand { --umbfy-header-bg: var(--umbfy-color-primary, #2563eb); --umbfy-header-fg: var(--umbfy-color-button-primary-fg, #fff); }
-.umbfy-component--header.umbfy-header--bg-dark { --umbfy-header-bg: var(--umbfy-color-surface-inverse, #0f172a); --umbfy-header-fg: var(--umbfy-color-text-inverse, #f8fafc); }
-:is(.umbfy-header--bg-brand, .umbfy-header--bg-dark) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav > .umbfy-nav__list > .umbfy-nav__item > :is(.umbfy-nav__link, .umbfy-nav__toggle):hover,
-:is(.umbfy-header--bg-brand, .umbfy-header--bg-dark) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav > .umbfy-nav__list > :is(.umbfy-nav__item--active, .umbfy-nav__item--ancestor) > .umbfy-nav__link { color: inherit !important; opacity: .85; }
-:is(.umbfy-header--bg-brand, .umbfy-header--bg-dark) .umbfy-header__menu-toggle { border-color: currentColor; }
+/* Frosted Glass (glass + legacy translucent) and Dark Glass. Fill uses color-mix so the bar stays readable
+   when backdrop-filter is unsupported; blur lives on ::before only (a filter on the header traps the phone menu). */
+.umbfy-component--header:is(.umbfy-header--bg-translucent, .umbfy-header--bg-glass) {
+  --umbfy-header-glass-tint: var(--umbfy-header-glass-bg, var(--umbfy-color-surface-primary, #fff));
+  --umbfy-header-bg: color-mix(in srgb, var(--umbfy-header-glass-tint) calc(var(--umbfy-header-glass-opacity, 78) * 1%), transparent);
+  --umbfy-header-surface: var(--umbfy-header-bg);
+  --umbfy-header-border-color: color-mix(in srgb, var(--umbfy-color-border-subtle, #e2e8f0) calc(var(--umbfy-header-glass-border-opacity, 35) * 1%), transparent);
+}
+.umbfy-component--header.umbfy-header--bg-dark-glass {
+  --umbfy-header-glass-tint: var(--umbfy-header-glass-bg, var(--umbfy-color-surface-inverse, #0f172a));
+  --umbfy-header-bg: color-mix(in srgb, var(--umbfy-header-glass-tint) calc(var(--umbfy-header-glass-opacity, 72) * 1%), transparent);
+  --umbfy-header-surface: var(--umbfy-header-bg);
+  --umbfy-header-fg: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-header-border-color: color-mix(in srgb, #fff calc(var(--umbfy-header-glass-border-opacity, 28) * 1%), transparent);
+}
+.umbfy-component--header:is(.umbfy-header--bg-translucent, .umbfy-header--bg-glass, .umbfy-header--bg-dark-glass):not(.umbfy-component--variant-floating)::before,
+.umbfy-component--variant-floating:is(.umbfy-header--bg-translucent, .umbfy-header--bg-glass, .umbfy-header--bg-dark-glass) .umbfy-header__inner::before,
+.umbfy-header--custom:is(.umbfy-header--bg-translucent, .umbfy-header--bg-glass, .umbfy-header--bg-dark-glass) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: inherit;
+  -webkit-backdrop-filter: saturate(calc(var(--umbfy-header-glass-saturate, 140) * 1%)) blur(var(--umbfy-header-glass-blur, 12px));
+  backdrop-filter: saturate(calc(var(--umbfy-header-glass-saturate, 140) * 1%)) blur(var(--umbfy-header-glass-blur, 12px));
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .umbfy-component--header:is(.umbfy-header--bg-translucent, .umbfy-header--bg-glass) {
+    --umbfy-header-bg: color-mix(in srgb, var(--umbfy-header-glass-tint, var(--umbfy-color-surface-primary, #fff)) 92%, transparent);
+  }
+  .umbfy-component--header.umbfy-header--bg-dark-glass {
+    --umbfy-header-bg: color-mix(in srgb, var(--umbfy-header-glass-tint, var(--umbfy-color-surface-inverse, #0f172a)) 88%, transparent);
+  }
+}
+.umbfy-component--header.umbfy-header--bg-brand { --umbfy-header-bg: var(--umbfy-color-primary, #2563eb); --umbfy-header-fg: var(--umbfy-color-button-primary-fg, #fff); --umbfy-header-surface: var(--umbfy-header-bg); }
+.umbfy-component--header.umbfy-header--bg-dark { --umbfy-header-bg: var(--umbfy-color-surface-inverse, #0f172a); --umbfy-header-fg: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-header-surface: var(--umbfy-header-bg); }
+:is(.umbfy-header--bg-brand, .umbfy-header--bg-dark, .umbfy-header--bg-dark-glass) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav > .umbfy-nav__list > .umbfy-nav__item > :is(.umbfy-nav__link, .umbfy-nav__toggle):hover,
+:is(.umbfy-header--bg-brand, .umbfy-header--bg-dark, .umbfy-header--bg-dark-glass) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav > .umbfy-nav__list > :is(.umbfy-nav__item--active, .umbfy-nav__item--ancestor) > .umbfy-nav__link { color: inherit !important; opacity: .85; }
+:is(.umbfy-header--bg-brand, .umbfy-header--bg-dark, .umbfy-header--bg-dark-glass) .umbfy-header__menu-toggle { border-color: currentColor; }
 /* On the brand colour the primary button would disappear: it turns light with brand-coloured text. */
 .umbfy-header--bg-brand .umbfy-header__cta .umbfy-btn--primary { background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb) !important; border-color: transparent; }
 
@@ -648,31 +697,40 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header--offset-medium { --umbfy-header-offset: 1rem; }
 .umbfy-header--offset-large { --umbfy-header-offset: 1.5rem; }
 
-/* Floating: the header is a transparent band; its bar floats with rounded corners and a shadow. */
+/* Floating: the outer header is always a clear band; only the inner panel paints the surface.
+   Never paint a full-width background on the outer element while scrolled. */
 .umbfy-component--header.umbfy-component--variant-floating {
   background: transparent; border: 0; box-shadow: none; border-radius: 0; padding-top: var(--umbfy-header-offset, 1rem);
+  --umbfy-header-outer-surface: transparent;
 }
 .umbfy-component--variant-floating .umbfy-header__inner {
   width: calc(100% - 2 * var(--umbfy-container-gutter, 1rem));
-  background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff));
-  border: var(--umbfy-header-border-width, 1px) solid var(--umbfy-color-border-subtle, #e2e8f0);
+  background: var(--umbfy-header-surface, var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff)));
+  border: var(--umbfy-header-border-width, 1px) solid var(--umbfy-header-border-color, var(--umbfy-color-border-subtle, #e2e8f0));
   border-radius: var(--umbfy-header-radius, 1.25rem);
   box-shadow: var(--umbfy-header-shadow, 0 4px 14px rgba(15,23,42,.08));
   padding-inline: var(--umbfy-header-padding-x, 1.25rem);
   isolation: isolate;
+  position: relative;
 }
 .umbfy-component--variant-floating.umbfy-header--border-none .umbfy-header__inner { border: 0; }
 .umbfy-component--variant-floating .umbfy-utility { border-radius: var(--umbfy-header-radius, 1.25rem); margin: 0 var(--umbfy-container-gutter, 1rem) .5rem; }
-/* Floating + transparent: the pill bar stays clear over a Hero until the visitor scrolls
-   (wins over Header Design bg-solid / bg-dark so a cream or dark chip does not sit on the hero). */
+/* Floating over a Hero: clear the inner panel only when the initial appearance is transparent
+   (or unset — legacy overlay default). Explicit solid / glass / brand / dark / gradient keep their paint. */
 .umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent { --umbfy-header-height: 5.5rem; }
-.umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header__inner {
-  background: transparent !important;
+.umbfy-component--header.umbfy-component--variant-floating.umbfy-header--transparent:not(.umbfy-header--scrolled):where(
+  .umbfy-header--bg-transparent,
+  :not([class*="umbfy-header--bg-"])
+) .umbfy-header__inner {
+  background: transparent;
   border-color: transparent;
   box-shadow: none;
-  --umbfy-header-bg: transparent;
+  --umbfy-header-surface: transparent;
 }
-.umbfy-component--header.umbfy-component--variant-floating.umbfy-header--scrolled { background: transparent; box-shadow: none; }
+.umbfy-component--header.umbfy-component--variant-floating.umbfy-header--scrolled,
+.umbfy-component--header.umbfy-component--variant-floating.umbfy-header--stuck {
+  background: transparent; box-shadow: none;
+}
 
 /* Logo in the middle: the menu is split around it. */
 @media (min-width: 64rem) {
@@ -698,13 +756,67 @@ html.umbfy-nav-open { overflow: hidden; }
 /* Minimal: one focused button. */
 .umbfy-component--variant-minimal .umbfy-header__cta .umbfy-btn:not(:last-child) { display: none; }
 
-/* Scrolling: solid or elevated after scrolling, hide while scrolling down. */
-.umbfy-component--header.umbfy-header--scroll-solid.umbfy-header--scrolled:not(.umbfy-component--variant-floating) { --umbfy-header-bg: var(--umbfy-color-surface-primary, #fff); }
-.umbfy-component--variant-floating.umbfy-header--scroll-solid.umbfy-header--scrolled .umbfy-header__inner { background: var(--umbfy-color-surface-primary, #fff); }
+/* Scrolling: appearance changes only when configured.
+   - scroll-none → keep initial surface (transparent stays transparent).
+   - scroll-solid / scroll-change → opaque or scrolled-bg-* surface.
+   - scroll-elevate → shadow only (does not change appearance).
+   - no scroll-* on a transparent overlay → legacy Overlay default: solidify (inner panel only when Floating).
+   Floating always keeps the outer band clear. */
+.umbfy-header--transparent.umbfy-header--scrolled:not(.umbfy-header--scroll-none):not(.umbfy-header--scroll-solid):not(.umbfy-header--scroll-change):not(.umbfy-header--scroll-elevate):not([class*="umbfy-header--scrolled-bg-"]),
+.umbfy-component--header.umbfy-header--scroll-solid.umbfy-header--scrolled,
+.umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not([class*="umbfy-header--scrolled-bg-"]) {
+  --umbfy-header-surface: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff));
+  color: var(--umbfy-header-sticky-nav, var(--umbfy-color-text-primary, #0f172a));
+  box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12));
+}
+.umbfy-header--transparent.umbfy-header--scrolled:not(.umbfy-header--scroll-none):not(.umbfy-header--scroll-solid):not(.umbfy-header--scroll-change):not(.umbfy-header--scroll-elevate):not([class*="umbfy-header--scrolled-bg-"]):not(.umbfy-component--variant-floating):not(.umbfy-header--has-floating),
+.umbfy-component--header.umbfy-header--scroll-solid.umbfy-header--scrolled:not(.umbfy-component--variant-floating),
+.umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not(.umbfy-component--variant-floating):not([class*="umbfy-header--scrolled-bg-"]) {
+  background: var(--umbfy-header-surface);
+}
+.umbfy-component--variant-floating.umbfy-header--transparent.umbfy-header--scrolled:not(.umbfy-header--scroll-none):not(.umbfy-header--scroll-elevate) .umbfy-header__inner,
+.umbfy-component--variant-floating.umbfy-header--scroll-solid.umbfy-header--scrolled .umbfy-header__inner,
+.umbfy-component--variant-floating.umbfy-header--scroll-change.umbfy-header--scrolled:not([class*="umbfy-header--scrolled-bg-"]) .umbfy-header__inner {
+  background: var(--umbfy-header-surface);
+  border-color: var(--umbfy-header-border-color, var(--umbfy-color-border-subtle, #e2e8f0));
+  box-shadow: var(--umbfy-header-shadow, var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12)));
+}
+/* Explicit scrolled appearance (Header Design › Scrolled Appearance). */
+.umbfy-component--header.umbfy-header--scrolled.umbfy-header--scrolled-bg-solid { --umbfy-header-surface: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)); color: var(--umbfy-header-sticky-nav, var(--umbfy-color-text-primary, #0f172a)); }
+.umbfy-component--header.umbfy-header--scrolled.umbfy-header--scrolled-bg-transparent { --umbfy-header-surface: transparent; background: transparent; box-shadow: none; }
+.umbfy-component--header.umbfy-header--scrolled.umbfy-header--scrolled-bg-brand { --umbfy-header-surface: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
+.umbfy-component--header.umbfy-header--scrolled.umbfy-header--scrolled-bg-dark { --umbfy-header-surface: var(--umbfy-color-surface-inverse, #0f172a); color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-component--header.umbfy-header--scrolled.umbfy-header--scrolled-bg-gradient {
+  --umbfy-header-surface: linear-gradient(180deg, var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)) 0%, color-mix(in srgb, var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)) 72%, transparent) 100%);
+}
+.umbfy-component--header.umbfy-header--scrolled:is(.umbfy-header--scrolled-bg-glass, .umbfy-header--scrolled-bg-translucent) {
+  --umbfy-header-surface: color-mix(in srgb, var(--umbfy-header-glass-bg, var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff))) calc(var(--umbfy-header-glass-opacity, 78) * 1%), transparent);
+}
+.umbfy-component--header.umbfy-header--scrolled.umbfy-header--scrolled-bg-dark-glass {
+  --umbfy-header-surface: color-mix(in srgb, var(--umbfy-header-glass-bg, var(--umbfy-color-surface-inverse, #0f172a)) calc(var(--umbfy-header-glass-opacity, 72) * 1%), transparent);
+  color: var(--umbfy-color-text-inverse, #f8fafc);
+}
+.umbfy-component--header.umbfy-header--scrolled:is(.umbfy-header--scrolled-bg-solid, .umbfy-header--scrolled-bg-brand, .umbfy-header--scrolled-bg-dark, .umbfy-header--scrolled-bg-gradient, .umbfy-header--scrolled-bg-glass, .umbfy-header--scrolled-bg-translucent, .umbfy-header--scrolled-bg-dark-glass):not(.umbfy-component--variant-floating) {
+  background: var(--umbfy-header-surface);
+}
+.umbfy-component--variant-floating.umbfy-header--scrolled:is(.umbfy-header--scrolled-bg-solid, .umbfy-header--scrolled-bg-brand, .umbfy-header--scrolled-bg-dark, .umbfy-header--scrolled-bg-gradient, .umbfy-header--scrolled-bg-glass, .umbfy-header--scrolled-bg-translucent, .umbfy-header--scrolled-bg-dark-glass) .umbfy-header__inner {
+  background: var(--umbfy-header-surface);
+  border-color: var(--umbfy-header-border-color, var(--umbfy-color-border-subtle, #e2e8f0));
+}
+.umbfy-component--header.umbfy-header--scrolled:is(.umbfy-header--scrolled-bg-glass, .umbfy-header--scrolled-bg-translucent, .umbfy-header--scrolled-bg-dark-glass):not(.umbfy-component--variant-floating)::before,
+.umbfy-component--variant-floating.umbfy-header--scrolled:is(.umbfy-header--scrolled-bg-glass, .umbfy-header--scrolled-bg-translucent, .umbfy-header--scrolled-bg-dark-glass) .umbfy-header__inner::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  -webkit-backdrop-filter: saturate(calc(var(--umbfy-header-glass-saturate, 140) * 1%)) blur(var(--umbfy-header-glass-blur, 12px));
+  backdrop-filter: saturate(calc(var(--umbfy-header-glass-saturate, 140) * 1%)) blur(var(--umbfy-header-glass-blur, 12px));
+}
 .umbfy-component--header.umbfy-header--scroll-elevate.umbfy-header--scrolled { --umbfy-header-shadow: var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1)); }
-.umbfy-component--header.umbfy-header--transparent.umbfy-header--scroll-none.umbfy-header--scrolled { background: transparent; box-shadow: none; color: inherit; }
+.umbfy-component--variant-floating.umbfy-header--scroll-elevate.umbfy-header--scrolled .umbfy-header__inner { box-shadow: var(--umbfy-header-shadow); }
+.umbfy-header--glass-transition { transition: background-color var(--umbfy-motion-duration-normal, 250ms), box-shadow var(--umbfy-motion-duration-normal, 250ms), color var(--umbfy-motion-duration-normal, 250ms), backdrop-filter var(--umbfy-motion-duration-normal, 250ms); }
 .umbfy-header--hide-on-scroll.umbfy-header--sticky { transition: transform var(--umbfy-motion-menu, var(--umbfy-motion-duration-normal, 250ms)) var(--umbfy-motion-easing, ease), background-color var(--umbfy-motion-duration-normal, 250ms), box-shadow var(--umbfy-motion-duration-normal, 250ms); }
 .umbfy-header--hide-on-scroll.umbfy-header--sticky.umbfy-header--hidden { transform: translateY(-100%); }
+@media (prefers-reduced-motion: reduce) {
+  .umbfy-header--transparent, .umbfy-header--glass-transition, .umbfy-header--hide-on-scroll.umbfy-header--sticky { transition: none; }
+}
 
 /* Phone menu layouts: drawer (default), full screen, or a panel under the header. */
 .umbfy-header--mobile-fullscreen .umbfy-mobile-nav__panel { inset: 0; width: auto; padding: var(--umbfy-space-8, 2rem) var(--umbfy-space-6, 1.5rem); }
@@ -1072,9 +1184,10 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header-row--floating { padding-block: var(--umbfy-header-offset, .75rem) 0; }
 .umbfy-header-row--floating + .umbfy-header-row--floating { padding-top: .5rem; }
 .umbfy-header-row--floating > .umbfy-header-row__inner {
+  position: relative; isolation: isolate;
   width: calc(100% - 2 * var(--umbfy-container-gutter, 1rem));
-  background: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff)); color: var(--umbfy-header-fg, var(--umbfy-color-text-primary, #0f172a));
-  border: var(--umbfy-header-border-width, 1px) solid var(--umbfy-color-border-subtle, #e2e8f0);
+  background: var(--umbfy-header-surface, var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff))); color: var(--umbfy-header-fg, var(--umbfy-color-text-primary, #0f172a));
+  border: var(--umbfy-header-border-width, 1px) solid var(--umbfy-header-border-color, var(--umbfy-color-border-subtle, #e2e8f0));
   border-radius: var(--umbfy-header-radius, 1.25rem); box-shadow: var(--umbfy-header-shadow, 0 4px 14px rgba(15,23,42,.08));
   padding-inline: var(--umbfy-header-padding-x, 1.25rem);
 }
@@ -1082,15 +1195,23 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header-row--floating.umbfy-header-row--edge-none > .umbfy-header-row__inner { box-shadow: none; }
 .umbfy-header-row--floating.umbfy-header-row--edge-line > .umbfy-header-row__inner { box-shadow: none; }
 .umbfy-header-row--floating.umbfy-header-row--edge-line, .umbfy-header-row--floating.umbfy-header-row--edge-shadow { border: 0; box-shadow: none; }
-/* Custom floating + transparent: clear bar over a Hero until scrolled (same as the preset floating style). */
-.umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {
-  background: transparent !important;
+/* Custom floating + transparent appearance: clear bar over a Hero until scroll behaviour changes it. */
+.umbfy-header--custom.umbfy-header--transparent:not(.umbfy-header--scrolled):where(
+  .umbfy-header--bg-transparent,
+  :not([class*="umbfy-header--bg-"])
+) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {
+  background: transparent;
   border-color: transparent;
   box-shadow: none;
-  --umbfy-header-bg: transparent;
+  --umbfy-header-surface: transparent;
   color: inherit;
 }
-.umbfy-header--custom.umbfy-header--has-floating.umbfy-header--scrolled { background: transparent; box-shadow: none; }
+.umbfy-header--custom.umbfy-header--has-floating.umbfy-header--scrolled,
+.umbfy-header--custom.umbfy-header--has-floating.umbfy-header--stuck { background: transparent; box-shadow: none; }
+.umbfy-header--custom.umbfy-header--scrolled:is(.umbfy-header--scroll-solid, .umbfy-header--scroll-change, [class*="umbfy-header--scrolled-bg-"]) .umbfy-header-row--floating > .umbfy-header-row__inner:not(.umbfy-has-bg) {
+  background: var(--umbfy-header-surface, var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff)));
+  border-color: var(--umbfy-header-border-color, var(--umbfy-color-border-subtle, #e2e8f0));
+}
 
 /* Phones and tablets: the zones flow as one line; blocks moved into the phone menu leave the bar. */
 @media (max-width: 63.99rem) {

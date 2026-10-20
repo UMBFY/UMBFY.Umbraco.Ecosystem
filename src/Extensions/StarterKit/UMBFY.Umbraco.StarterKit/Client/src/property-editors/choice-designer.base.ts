@@ -1,4 +1,4 @@
-import { css, html, nothing, state, type TemplateResult } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, nothing, state, type CSSResultGroup, type TemplateResult } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { parseChoices, setChoice, type ChoiceCatalog, type ChoiceValue } from "../shared/choices.js";
@@ -40,7 +40,7 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     return Object.keys(this._value).length ? this._value : undefined;
   }
 
-  protected set(option: string, value: string | boolean | null): void {
+  protected set(option: string, value: string | boolean | number | null): void {
     this._value = setChoice(this._value, option, value);
     this.dispatchEvent(new UmbChangeEvent());
   }
@@ -147,7 +147,7 @@ export abstract class UmbfyChoiceDesignerElement extends UmbLitElement {
     </label>`;
   }
 
-  static override styles = css`
+  static override styles: CSSResultGroup = css`
     :host { display: block; font-family: var(--uui-font-family), sans-serif; }
     .cd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
     .cd-help { display: block; color: var(--uui-color-text-alt); font-size: 12.5px; font-weight: 400; line-height: 1.4; }

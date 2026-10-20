@@ -8,8 +8,8 @@ using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
 
-/// <summary>0.74: Countdown — picked target date, no invented timer, alignment and phone layout.</summary>
-public sealed class Sk074CountdownTests
+/// <summary>0.75: Countdown — picked target date, no invented timer, alignment and phone layout.</summary>
+public sealed class Sk075CountdownTests
 {
     private static readonly string Css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
     private static readonly string Key = ComponentSchemaAliases.CountdownContentKey.ToString();

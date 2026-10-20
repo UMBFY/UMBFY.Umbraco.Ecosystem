@@ -318,7 +318,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     }
 
     /// <summary>
-    /// 0.74: countdown target dates typed as ISO text become the date picker's value (once, after the schema step
+    /// 0.75: countdown target dates typed as ISO text become the date picker's value (once, after the schema step
     /// switched the field to the picker). Runs again on the next start until every page is done.
     /// </summary>
     private int UpgradeCountdownDates(List<string> notes)

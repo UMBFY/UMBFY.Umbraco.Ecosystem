@@ -7,7 +7,7 @@ using UMBFY.Umbraco.StarterKit.Components.Schema;
 namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
 
 /// <summary>
-/// The Countdown's target moment (0.74). Editors pick it with Umbraco's date, time and time zone picker, which
+/// The Countdown's target moment (0.75). Editors pick it with Umbraco's date, time and time zone picker, which
 /// stores the JSON text <c>{"date": "2030-06-15T09:00:00+00:00", "timeZone": "UTC"}</c> (a string, also inside
 /// blocks: Umbraco's value converter reads nothing else); earlier versions stored typed ISO text
 /// (<c>2030-06-15T09:00:00Z</c>). Both are read, and the upgrade turns stored text into the picker's value.

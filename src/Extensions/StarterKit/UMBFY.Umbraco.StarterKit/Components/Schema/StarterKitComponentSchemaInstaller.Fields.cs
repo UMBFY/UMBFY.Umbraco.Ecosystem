@@ -142,7 +142,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType itemCount = await BoundedIntegerAsync(SiteBuilderAliases.ItemCountDataTypeKey, "UMBFY - Number of Items", 1, 24, created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType pageSize = await BoundedIntegerAsync(SiteBuilderAliases.PageSizeDataTypeKey, "UMBFY - Results per Page", 1, 50, created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType tabNumber = await BoundedIntegerAsync(SiteBuilderAliases.TabNumberDataTypeKey, "UMBFY - Tab Number", 1, 20, created, skipped, cancellationToken).ConfigureAwait(false);
-        // 0.74: the countdown's moment is picked (date, time, time zone) instead of typed as ISO text. The upgrade
+        // 0.75: the countdown's moment is picked (date, time, time zone) instead of typed as ISO text. The upgrade
         // turns stored text into the picker's value; the renderer reads both.
         IDataType countdownDate = await _siteDataTypes.EnsureConfiguredEditorAsync(
                 SiteBuilderAliases.CountdownDateDataTypeKey,

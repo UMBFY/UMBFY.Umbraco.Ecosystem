@@ -916,7 +916,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     /// <summary>ISO-8601 or date-only target; invalid values fall back to tomorrow UTC so the block still renders.</summary>
     /// <summary>
     /// The countdown's moment in UTC, or <see cref="DateTimeOffset.MinValue"/> when there is none. The date, time and
-    /// time zone picker (0.74) and the earlier typed ISO text both work. No date used to count to "tomorrow" on every
+    /// time zone picker (0.75) and the earlier typed ISO text both work. No date used to count to "tomorrow" on every
     /// render: a timer that never ends.
     /// </summary>
     internal static DateTimeOffset CountdownTarget(IPublishedElement content) =>
