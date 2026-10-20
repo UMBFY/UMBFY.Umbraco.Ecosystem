@@ -640,6 +640,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// <summary>Help of the section Design &amp; Motion editor; the editor itself says that Default follows the theme.</summary>
     internal const string DesignAndMotionHelp = "Panel style, borders, corners, shadow, spacing, an entrance animation and hover effects.";
 
+    /// <summary>Help of Heading Style: what it adds to the Heading editor in Content (which owns tag, size and alignment).</summary>
+    internal const string HeadingStyleHelp =
+        "The heading's theme look: text style, colour, font and spacing. Tag, size, weight and alignment are set on the heading itself (Content › Heading).";
+
     /// <summary>Friendly labels + help text for the shared settings properties.</summary>
     internal static readonly IReadOnlyDictionary<string, (string Name, string Description)> SettingsLabels =
         new Dictionary<string, (string Name, string Description)>(StringComparer.Ordinal)
@@ -650,6 +654,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ["alignment"] = ("Width & Alignment", "Content width and text alignment."),
             ["gap"] = ("Gap", "Space between items."),
             ["responsive"] = ("Visibility", "Choose which devices show this block."),
+            [SiteBuilderAliases.HeadingStyle] = ("Heading Style", HeadingStyleHelp),
             ["typography"] = ("Body Text Style", "Size, weight and colour of the body text. The heading and intro have their own styles."),
         };
 

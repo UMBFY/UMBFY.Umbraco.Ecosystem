@@ -30,7 +30,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         CancellationToken cancellationToken)
     {
         IDataType headingStyle = await TypographyDataTypeAsync(
-            SiteBuilderAliases.HeadingStyleDataTypeKey, "UMBFY - Heading Style", "h1,h2,h3,h4,h5,h6,p", "h2", created, skipped, cancellationToken).ConfigureAwait(false);
+            SiteBuilderAliases.HeadingStyleDataTypeKey, "UMBFY - Heading Style", "h1,h2,h3,h4,h5,h6,p", "h2", created, skipped, cancellationToken, headingEditor: true).ConfigureAwait(false);
         IDataType textStyle = await TypographyDataTypeAsync(
             SiteBuilderAliases.TextStyleDataTypeKey, "UMBFY - Text Style", "p,div", "p", created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType titleStyle = await TypographyDataTypeAsync(
@@ -295,7 +295,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             if (HeadedSettingsKeys.Contains(key))
             {
                 props.Add(Prop(SiteBuilderAliases.HeadingStyle, "Heading Style", design.HeadingStyle, "appearance", "Design", 4,
-                    "Heading level (for search engines and screen readers) and its look, chosen separately. Default: Heading 2 in the theme's size."));
+                    HeadingStyleHelp));
                 if (!NoIntroSettingsKeys.Contains(key))
                 {
                     props.Add(Prop(SiteBuilderAliases.TextStyle, "Intro Text Style", design.TextStyle, "appearance", "Design", 5, "Look of the introduction below the heading."));
@@ -324,7 +324,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
     }
 
     private static readonly IReadOnlyDictionary<string, (string Name, string Description)> DesignAndMotionLabel =
-        Labels((SiteBuilderAliases.ComponentDesign, "Design & Motion", DesignAndMotionHelp));
+        Labels(
+            (SiteBuilderAliases.ComponentDesign, "Design & Motion", DesignAndMotionHelp),
+            (SiteBuilderAliases.HeadingStyle, "Heading Style", HeadingStyleHelp));
 
     /// <summary>Package tab of each settings property (properties in a site's own tab are left where they are).</summary>
     internal static readonly IReadOnlyDictionary<string, string> SettingsTabOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -497,7 +499,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         string defaultElement,
         List<string> created,
         List<string> skipped,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        bool headingEditor = false) =>
         _siteDataTypes.EnsureConfiguredEditorAsync(
             key,
             name,
@@ -505,7 +508,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
             PropertyEditorCatalog.TypographyPicker,
             SchemaFolderCatalog.DtThemeAppearanceKey,
             ValueStorageType.Ntext,
-            new Dictionary<string, object> { ["elements"] = elements, ["defaultElement"] = defaultElement },
+            // 0.77 headingEditor: the block's Heading editor (Content) owns tag, size, weight and alignment, so the
+            // picker offers only the look, colour and fine-tuning.
+            new Dictionary<string, object> { ["elements"] = elements, ["defaultElement"] = defaultElement, ["headingEditor"] = headingEditor },
             created,
             skipped,
             cancellationToken);

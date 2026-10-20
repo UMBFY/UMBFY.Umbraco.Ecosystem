@@ -77,6 +77,17 @@ Alignment), **Responsive** (Visibility) and **Advanced** — including blocks wh
 Visibility come from the Block Chrome composition, header/footer rows and items, and the Image block. Labels
 sit above the visual editors. Upgrades move package properties only; a site's own tabs and properties stay.
 
+**Background** (Background Editor): kind tiles (Theme / Colour / Gradient / Image / None / Custom), colour
+schemes as swatches, gradient shape + direction arrows + colour dots, image fit / focus pad and an overlay
+swatch + strength slider. The overlay for a Hero's own photo or video is offered on the Hero only (the editor
+reads the block's content type from the block workspace), or where a stored value uses it.
+
+**Heading vs Heading Style.** Content › Heading (Heading editor) owns the tag, size / weight, eyebrow, line and
+alignment. Settings › Heading Style (data type setting `headingEditor: true`) offers the theme look as tiles,
+colour, font, capitals, spacing and per-device looks only; an older value that sets the tag, alignment or
+weight there is shown with a one-click "Use the heading's own". Intro / Body Text Style and Card Title Style
+keep the full picker (their text has no editor of its own).
+
 ## Newsletter credentials in backoffice (0.42+)
 
 **Marketing › Newsletter** shows every shipped provider as toggleable cards. Selecting one reveals API key

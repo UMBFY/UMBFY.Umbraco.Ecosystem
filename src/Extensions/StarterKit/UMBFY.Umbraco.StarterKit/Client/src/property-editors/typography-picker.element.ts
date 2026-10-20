@@ -1,4 +1,4 @@
-import { html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
@@ -15,7 +15,10 @@ import {
   elementsFromConfig,
   presetForRole,
   typographySummary,
+  headingOwnedSettings,
+  headingLooks,
 } from "../shared/typography.js";
+import { controlStyles, optionGrid } from "../shared/visual-controls.js";
 
 const DEFAULT: TypographyStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "inherit" };
 
@@ -23,7 +26,9 @@ const DEFAULT: TypographyStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "in
  * UMBFY Typography Picker (SK-08.12 / SK-08.14): the HTML element (meaning) and the look (a theme text preset
  * plus optional weight, line height, tracking, family, scheme-relative colour, visual alignment and per-device
  * presets) are chosen separately.
- * Data type configuration: `elements` (allowed elements, e.g. "h2,h3,h4,p"), `defaultElement`, `allowH1`.
+ * Data type configuration: `elements` (allowed elements, e.g. "h2,h3,h4,p"), `defaultElement`, `allowH1`, and
+ * `headingEditor` (0.77): the block's Heading editor in Content owns tag, size, weight and alignment, so this picker
+ * offers the look (as tiles), colour and fine-tuning only, and shows any of those four still stored here with a Clear.
  */
 @customElement("umbfy-sk-typography-picker")
 export class UmbfySkTypographyPickerElement extends UmbLitElement {
@@ -41,6 +46,8 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
     this._elements = elementsFromConfig(config?.getValueByAlias<unknown>("elements"));
     this._defaultElement = config?.getValueByAlias<string>("defaultElement") || (this._elements.length ? this._elements[0] : "");
     this._allowH1 = config?.getValueByAlias<boolean>("allowH1") === true;
+    const owned = config?.getValueByAlias<unknown>("headingEditor");
+    this._headingEditor = owned === true || owned === "true" || owned === "1";
   }
 
   @property({ type: Boolean, reflect: true })
@@ -50,6 +57,7 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
   @state() private _elements: string[] = [];
   @state() private _defaultElement = "";
   @state() private _allowH1 = false;
+  @state() private _headingEditor = false;
   @state() private _palette?: DesignPalette;
 
   constructor() {
@@ -155,7 +163,35 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
     </div>`;
   }
 
+  /** Heading looks as tiles: an "Aa" at each size (theme styles first), so the size is picked by sight. */
+  #lookTiles(presets: DesignTextPreset[]): unknown {
+    const v = this._value;
+    const looks = headingLooks(presets, v.roleId);
+    const sample = (p: DesignTextPreset) => html`<span class="tp-look" style=${`font-family:${this._palette?.headingFont ?? "inherit"};font-size:${p.size ? `max(13px, min(calc(${p.size} * 0.6), 40px))` : "22px"};font-weight:${p.weight ?? "700"}`}>Aa</span>`;
+    return optionGrid({
+      label: "Look",
+      help: "Replaces the heading's size (Content › Heading › Typography).",
+      value: v.roleId ?? null,
+      inherit: { label: "Heading size", detail: "From Content", visual: html`<span class="tp-look tp-look--default">Aa</span>` },
+      options: looks.map((p) => ({ value: p.roleId, label: p.name, visual: sample(p), help: p.builtIn === false ? "Theme style" : undefined })),
+      layout: "tiles",
+      onChange: (roleId) => this.#commit({ roleId: roleId ?? "" }),
+    });
+  }
+
+  /** Older values of what the Heading editor now owns: still applied, shown so they can be cleared. */
+  #ownedNotice(): unknown {
+    const owned = headingOwnedSettings(this._value);
+    if (!this._headingEditor || owned.length === 0) return nothing;
+    return html`<div class="sk-warning tp-owned" role="status">
+      <span>Also set here: ${owned.map((o) => o.label).join(", ")}. These override the heading's own settings in Content.</span>
+      <button type="button" class="sk-btn" ?disabled=${this.readonly}
+        @click=${() => this.#commit(Object.fromEntries(owned.map((o) => [o.key, undefined])) as Partial<TypographyStyleValue>)}>Use the heading's own</button>
+    </div>`;
+  }
+
   override render() {
+    if (this._headingEditor) return this.#renderHeading();
     const v = this._value;
     const inherited = v.mode === "inherit";
     const presets = this.#presets();
@@ -242,7 +278,59 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
     `;
   }
 
-  static override styles = [editorStyles];
+  #renderHeading() {
+    const v = this._value;
+    const inherited = v.mode === "inherit";
+    const presets = this.#presets();
+    const preset = presetForRole(presets, v.roleId);
+    return html`
+      <div class="sk-editor">
+        <div class="sk-status">
+          <span class="sk-badge">${inherited ? "Follows the theme" : typographySummary(v, presets, this._defaultElement)}</span>
+          ${inherited ? nothing : html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#reset()}>Reset to theme</button>`}
+        </div>
+        ${this.#ownedNotice()}
+        ${this.#lookTiles(presets)}
+        ${this.#colour()}
+        <details class="sk-details">
+          <summary>More text options</summary>
+          <div class="sk-row">
+            ${this.#select("Font", "sk-type-family", v.family, TYPE_OPTIONS.family, (value) => this.#commit({ family: value }))}
+            ${this.#select("Capitals", "sk-type-transform", v.textTransform, TYPE_OPTIONS.transform, (value) => this.#commit({ textTransform: value }))}
+            ${this.#select("Letter spacing", "sk-type-ls", v.letterSpacing, TYPE_OPTIONS.letterSpacing, (value) => this.#commit({ letterSpacing: value }))}
+            ${this.#select("Line height", "sk-type-lh", v.lineHeight, TYPE_OPTIONS.lineHeight, (value) => this.#commit({ lineHeight: value }))}
+          </div>
+          <div class="sk-row">
+            ${this.#select("Tablet look", "sk-type-tablet", v.responsive?.tablet, presets.map((p) => ({ value: p.roleId, label: p.name })), (value) => this.#commit({ responsive: { ...v.responsive, tablet: value || undefined } }), "Same as desktop")}
+            ${this.#select("Phone look", "sk-type-mobile", v.responsive?.mobile, presets.map((p) => ({ value: p.roleId, label: p.name })), (value) => this.#commit({ responsive: { ...v.responsive, mobile: value || undefined } }), "Same as tablet")}
+          </div>
+        </details>
+        <div class="sk-preview" aria-live="polite">
+          <div class="sk-preview-caption">Preview · ${preset?.name ?? "heading size from Content"}${this._palette ? html` · ${this._palette.themeName}` : nothing}</div>
+          <div style=${[
+            `font-family:${v.family === "body" ? this._palette?.bodyFont ?? "inherit" : v.family === "mono" ? "monospace" : this._palette?.headingFont ?? "inherit"}`,
+            `font-size:${preset?.size ?? "1.75rem"}`,
+            `font-weight:${preset?.weight ?? "700"}`,
+            `line-height:${TYPE_OPTIONS.lineHeightValue(v.lineHeight) ?? preset?.lineHeight ?? "1.2"}`,
+            `letter-spacing:${TYPE_OPTIONS.letterSpacingValue(v.letterSpacing) ?? preset?.letterSpacing ?? "normal"}`,
+            `text-transform:${v.textTransform ?? preset?.textTransform ?? "none"}`,
+            "margin:0",
+          ].join(";")}>The quick brown fox jumps over the lazy dog</div>
+        </div>
+      </div>
+    `;
+  }
+
+  static override styles = [
+    editorStyles,
+    controlStyles,
+    css`
+      .vc-options--tiles { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+      .tp-look { display: grid; place-items: center; height: 40px; line-height: 1; color: var(--uui-color-text); }
+      .tp-look--default { font-size: 22px; font-weight: 700; opacity: .55; }
+      .tp-owned { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    `,
+  ];
 }
 
 export default UmbfySkTypographyPickerElement;

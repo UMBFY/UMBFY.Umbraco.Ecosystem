@@ -84,6 +84,24 @@ public sealed partial class Sk077SettingsTests
         Assert.Contains("StarterKitDataTypeCatalog.IconPositionItems, PropertyEditorCatalog.DropdownChipPicker", siteBuilder, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void HeadingStyle_LeavesTagSizeAndAlignmentToTheHeadingEditor()
+    {
+        string design = File.ReadAllText(Path.Combine(Schema, "StarterKitComponentSchemaInstaller.Design.cs"));
+        Assert.Contains("\"UMBFY - Heading Style\", \"h1,h2,h3,h4,h5,h6,p\", \"h2\", created, skipped, cancellationToken, headingEditor: true)", design, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"UMBFY - Card Title Style\", \"h2,h3,h4,h5,h6,p\", \"h3\", created, skipped, cancellationToken, headingEditor", design, StringComparison.Ordinal);
+        Assert.Contains("Content › Heading", StarterKitComponentSchemaInstaller.HeadingStyleHelp, StringComparison.Ordinal);
+        Assert.Equal(StarterKitComponentSchemaInstaller.HeadingStyleHelp, StarterKitComponentSchemaInstaller.SettingsLabels[SiteBuilderAliases.HeadingStyle].Description);
+    }
+
+    [Fact]
+    public void BackgroundEditor_KnowsTheHero()
+    {
+        // The overlay for a photo or video from Content is offered on the Hero only (and wherever a value uses it).
+        string choices = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/src/shared/background-choices.ts"));
+        Assert.Contains($"HERO_CONTENT_TYPE_KEY = \"{ComponentSchemaAliases.HeroContentKey:D}\"", choices, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex("""visual: "([a-z-]+)"|, "([a-z-]+)"\)\.ConfigureAwait""")]
     private static partial Regex VisualName();
 
