@@ -3,22 +3,18 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import {
-  abbreviateFingerprint,
   captureSnapshot,
   createEnvironment,
   deleteEnvironment,
   describeConnectionStatus,
   fetchEnvironments,
   fetchLatestSnapshot,
-  fetchSnapshotDetail,
-  fetchSnapshotHistory,
   testConnection,
   updateEnvironment,
   type ConnectionProbeDto,
   type EnvironmentDto,
   type EnvironmentUpsertDto,
   type SnapshotDetailDto,
-  type SnapshotSummaryDto,
 } from "../api/environments.api.js";
 import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "../modals/environment-form.modal.token.js";
 import { UMBFY_EM_ENVIRONMENT_DETAILS_MODAL } from "../modals/environment-details.modal.token.js";
@@ -69,10 +65,6 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
   @state() private _isEnabled = true;
   @state() private _latestByEnv: Record<string, SnapshotDetailDto | null> = {};
   @state() private _capturingId: string | null = null;
-  @state() private _historyEnvId: string | null = null;
-  @state() private _history: SnapshotSummaryDto[] = [];
-  @state() private _detail: SnapshotDetailDto | null = null;
-  @state() private _kindFilter = "";
   @state() private _snapshotError = "";
   @state() private _driftByEnv: Record<string, DriftSummaryDto | null> = {};
   @state() private _driftEnvId: string | null = null;
@@ -210,7 +202,7 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
         await this.#openDrift(item);
         break;
       case "history":
-        await this.#openHistory(item);
+        this.#openHistory(item);
         break;
       case "diagnostics":
         await this.#openDiagnostics(item);
@@ -311,8 +303,7 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     try {
       const snapshot = await this.#withAuth((getConfig) => captureSnapshot(getConfig, item.id));
       this._latestByEnv = { ...this._latestByEnv, [item.id]: snapshot };
-      this._detail = snapshot;
-      this._kindFilter = "";
+      globalThis.location.href = `${UMBFY_EM_SECTION_PATH}/view/snapshots?environmentId=${encodeURIComponent(item.id)}&snapshotId=${encodeURIComponent(snapshot.snapshotId)}`;
     } catch {
       this._snapshotError = this.localize.term("environmentManager_snapshotCaptureFailed");
     } finally {
@@ -320,35 +311,8 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     }
   }
 
-  async #openHistory(item: EnvironmentDto): Promise<void> {
-    this._historyEnvId = item.id;
-    this._detail = null;
-    this._kindFilter = "";
-    try {
-      const history = await this.#withAuth((getConfig) => fetchSnapshotHistory(getConfig, item.id));
-      this._history = history.items;
-    } catch {
-      this._history = [];
-    }
-  }
-
-  async #openDetail(environmentId: string, snapshotId: string): Promise<void> {
-    try {
-      this._detail = await this.#withAuth((getConfig) => fetchSnapshotDetail(getConfig, environmentId, snapshotId, false));
-      this._kindFilter = "";
-    } catch {
-      this._detail = null;
-    }
-  }
-
-  #closeHistory(): void {
-    this._historyEnvId = null;
-    this._history = [];
-  }
-
-  #closeDetail(): void {
-    this._detail = null;
-    this._kindFilter = "";
+  #openHistory(item: EnvironmentDto): void {
+    globalThis.location.href = `${UMBFY_EM_SECTION_PATH}/view/snapshots?environmentId=${encodeURIComponent(item.id)}`;
   }
 
   async #setBaseline(item: EnvironmentDto): Promise<void> {
@@ -502,23 +466,6 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     }
   }
 
-  #filteredItems(): SnapshotDetailDto["items"] {
-    if (!this._detail) {
-      return [];
-    }
-    if (!this._kindFilter) {
-      return this._detail.items;
-    }
-    return this._detail.items.filter((i) => i.kind === this._kindFilter);
-  }
-
-  #kinds(): string[] {
-    if (!this._detail) {
-      return [];
-    }
-    return [...new Set(this._detail.items.map((i) => i.kind))].sort();
-  }
-
   override render() {
     return html`
       <section class="environment-manager-page">
@@ -555,8 +502,6 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
 
         ${this._snapshotError ? html`<p class="error">${this._snapshotError}</p>` : nothing}
         ${this._showForm ? this.#renderForm() : nothing}
-        ${this._historyEnvId ? this.#renderHistory() : nothing}
-        ${this._detail ? this.#renderDetail() : nothing}
         ${this._driftEnvId ? this.#renderDrift() : nothing}
         ${this._diagnosticsEnvId ? this.#renderDiagnostics() : nothing}
         ${this._credentialsEnvId ? this.#renderCredentials() : nothing}
@@ -882,82 +827,6 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
             </ul>
           </aside>
         </div>
-      </section>
-    `;
-  }
-
-  #renderHistory() {
-    return html`
-      <section class="panel">
-        <header class="header">
-          <h2>${this.localize.term("environmentManager_snapshotHistory")}</h2>
-          <uui-button look="secondary" label=${this.localize.term("environmentManager_cancel")} @click=${this.#closeHistory}></uui-button>
-        </header>
-        ${this._history.length === 0
-          ? html`<p class="muted">${this.localize.term("environmentManager_snapshotNone")}</p>`
-          : html`
-              <ul>
-                ${repeat(
-                  this._history,
-                  (s) => s.snapshotId,
-                  (s) => html`
-                    <li>
-                      <div class="row">
-                        <div class="meta">
-                          <span>${s.status} · ${s.capturedUtc}</span>
-                          <span>${s.itemCount} items · schema v${s.schemaVersion}</span>
-                          <span>${abbreviateFingerprint(s.stateFingerprint, 12)}</span>
-                        </div>
-                        <uui-button
-                          look="secondary"
-                          label=${this.localize.term("environmentManager_viewSnapshot")}
-                          @click=${() => this.#openDetail(s.environmentId, s.snapshotId)}
-                        ></uui-button>
-                      </div>
-                    </li>
-                  `,
-                )}
-              </ul>
-            `}
-      </section>
-    `;
-  }
-
-  #renderDetail() {
-    const detail = this._detail!;
-    const items = this.#filteredItems();
-    return html`
-      <section class="panel">
-        <header class="header">
-          <div>
-            <h2>${this.localize.term("environmentManager_snapshotDetail")}</h2>
-            <p class="muted">${detail.status} · ${detail.capturedUtc} · ${abbreviateFingerprint(detail.stateFingerprint, 16)}</p>
-          </div>
-          <uui-button look="secondary" label=${this.localize.term("environmentManager_cancel")} @click=${this.#closeDetail}></uui-button>
-        </header>
-        <label>
-          <span>${this.localize.term("environmentManager_snapshotFilterAll")}</span>
-          <select .value=${this._kindFilter} @change=${(e: Event) => (this._kindFilter = (e.target as HTMLSelectElement).value)}>
-            <option value="">${this.localize.term("environmentManager_snapshotFilterAll")}</option>
-            ${this.#kinds().map((kind) => html`<option value=${kind}>${kind}</option>`)}
-          </select>
-        </label>
-        <ul class="items">
-          ${repeat(
-            items,
-            (i) => `${i.kind}:${i.stableKey}`,
-            (i) => html`
-              <li>
-                <strong>${i.displayName}</strong>
-                <div class="meta">
-                  <span>${i.kind}</span>
-                  <span>${i.stableKey}</span>
-                  <span>${abbreviateFingerprint(i.fingerprint, 12)}</span>
-                </div>
-              </li>
-            `,
-          )}
-        </ul>
       </section>
     `;
   }

@@ -170,8 +170,12 @@ export class UmbfyEmSectionMainViewsElement extends UmbLitElement {
               ${views.map((view) => {
                 const viewName = this.#getViewName(view);
                 const viewPath = this.#constructViewPath(view);
+                const onSnapshots =
+                  (this._activePath ?? "").includes("view/snapshots") &&
+                  viewPath === "view/environments";
                 const isActive =
                   this._activePath === viewPath ||
+                  onSnapshots ||
                   (this._defaultView === viewPath && this._activePath === "");
                 return html`
                   <uui-tab href="${this._routerPath}/${viewPath}" label=${viewName} ?active=${isActive}>
