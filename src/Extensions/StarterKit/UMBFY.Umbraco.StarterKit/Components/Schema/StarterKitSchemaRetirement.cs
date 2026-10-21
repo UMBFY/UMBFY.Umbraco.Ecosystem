@@ -283,8 +283,11 @@ public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
             return;
         }
 
+        // 0.78: a field nothing renders is removed even when content holds a value. On an element type the value
+        // stays in the stored block JSON (only the field goes), so nothing is lost; a document type's field would
+        // delete its values, so one in use is kept.
         bool inUse = type.IsElement ? _usage.BlockPropertyUsed(type.Key, property.Alias) : _usage.PropertyHasValues(property.Id);
-        if (inUse)
+        if (inUse && !type.IsElement)
         {
             diagnostics.Add($"retire-kept:{type.Alias}.{property.Alias}:has values");
             _logger.LogInformation("Kept the retired field {Alias}.{Property}: it holds values", type.Alias, property.Alias);
@@ -297,6 +300,11 @@ public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
         if (update.Success)
         {
             changed.Add($"{type.Alias}.{property.Alias}:retired");
+            if (inUse)
+            {
+                diagnostics.Add($"retire-removed-unrendered:{type.Alias}.{property.Alias}");
+                _logger.LogInformation("Removed the retired field {Alias}.{Property}: nothing renders it (its stored values stay in the block data)", type.Alias, property.Alias);
+            }
         }
         else
         {
@@ -348,7 +356,7 @@ public static class RetiredSchema
         key.ToString().StartsWith("a1000001-", StringComparison.OrdinalIgnoreCase) ||
         StarterKitComponentSchemaInstaller.ComponentSettings.Any(c => SiteBuilderAliases.VariantDataTypeKey(c.ComponentId) == key);
 
-    /// <summary>Fields that no renderer reads.</summary>
+    /// <summary>Fields that nothing renders, removed even when blocks hold a value (0.78).</summary>
     public static IReadOnlyList<RetiredProperty> Properties { get; } =
     [
         // Never read: cards come from the Items field.
@@ -367,17 +375,16 @@ public static class RetiredSchema
         // Never read: overlay strength lives on Style → Background (and Hero background/video variants).
         new(ComponentSchemaAliases.HeroSettingsKey, "overlay"),
 
-        // Hero Design clutter: Content › Heading Editor owns heading look; Background handles contrast.
-        // These two overlapped each other and were unused / confusing next to the Heading Editor.
-        new(ComponentSchemaAliases.HeroSettingsKey, SiteBuilderAliases.HeadingStyle),
-        new(ComponentSchemaAliases.HeroSettingsKey, SiteBuilderAliases.TextStyle),
+        // (0.78: Hero Heading Style and Intro Text Style are no longer retired. The Hero renders both, and since 0.77
+        // Heading Style leaves tag, size and alignment to the Heading editor, as on every headed block.)
 
         // 0.70: Tabs and Video have no introduction, so Intro Text Style styled nothing.
         new(ComponentSchemaAliases.TabsSettingsKey, SiteBuilderAliases.TextStyle),
         new(ComponentSchemaAliases.VideoEmbedSettingsKey, SiteBuilderAliases.TextStyle),
 
         // Text Colour retired everywhere: dark / image / brand backgrounds switch via umbfy-on-dark.
-        // The picker invited non-text tokens (Accent Foreground, surfaces) and fought auto-contrast.
+        // The picker invited non-text tokens (Accent Foreground, surfaces) and fought auto-contrast. 0.78: no longer
+        // rendered at all (on dark backgrounds it was ignored; on light ones the stored values made text unreadable).
         .. TextTokenRetirements,
     ];
 

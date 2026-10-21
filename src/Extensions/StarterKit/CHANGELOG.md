@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.78.0
+
+**No unused fields left.** Every field the package still installed or kept is now read by the website; the rest are removed on upgrade, also where blocks hold a value for them.
+
+- **Removed even when blocks hold a value** (nothing rendered them): Text Colour on every block and row, Intro Text Style on Tabs and Video (they have no introduction), the Hero's old Overlay field, Cards "Equal Height" and "Data Source", the Button's Colour Token, and Icon / Description on top-level menu items (they only show on the links inside a dropdown or mega menu, which keep them). The values stay in the stored block data, so nothing is lost; the field is just gone from the editor. The "UMBFY - Color Token Picker" data type goes with them.
+- **Text Colour is no longer rendered.** On dark, brand and image backgrounds it was already ignored; on light backgrounds the values sites still held (white text from before 0.67) made the text unreadable. Text colours come from the background's colour scheme.
+- **Hero: Heading Style and Intro Text Style are back.** The Hero always rendered them; they were hidden in schema v17 because they clashed with the Heading editor, which 0.77 resolved. The Hero now has the same Design tab as every headed block.
+- A field on a document type (where removing it would delete stored values) is still kept while it holds values. There is none today.
+
 ## 0.77.0
 
 **Block settings: every short choice is a picture, every block has the same tabs in the same order.** Covers the settings of every block, of header and footer rows and items, and of the Image block. Nothing stored changes: the editors are swapped on the same data types and only package properties move between package tabs. Pages render exactly as before (no renderer, view or stylesheet change).

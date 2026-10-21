@@ -181,7 +181,7 @@ public sealed class SiteBuilderTests
     }
 
     [Fact]
-    public void Appearance_LegacyTextColourNeverOverridesAutoContrast()
+    public void Appearance_LegacyTextColourIsNoLongerRendered()
     {
         (BlockMappingServices services, _) = Services();
         string legacyText = Json(("mode", "preset"), ("tokenId", "color.text.primary")).ToJsonString();
@@ -193,8 +193,9 @@ public sealed class SiteBuilderTests
         Assert.Contains("color:var(--umbfy-color-text-inverse)", dark.InlineStyle, StringComparison.Ordinal);
         Assert.DoesNotContain("--umbfy-color-text-primary", dark.InlineStyle, StringComparison.Ordinal);
 
+        // 0.78: a stored Text Colour does nothing on light backgrounds either (it made white-on-light text).
         BlockAppearance light = services.Appearance.Map(null, Fake.Element("settings", ("textToken", legacyText)));
-        Assert.Contains("--umbfy-color-text-primary", light.InlineStyle, StringComparison.Ordinal);
+        Assert.Null(light.InlineStyle);
     }
 
     [Fact]
