@@ -145,7 +145,14 @@ public sealed class DashboardEnvironmentItem
         DateTimeOffset? lastSnapshotUtc,
         string? detectedUmbracoVersion = null,
         string? detectedPackageVersion = null,
-        bool isLocalInstance = false)
+        bool isLocalInstance = false,
+        int? snapshotItemCount = null,
+        string? snapshotStatus = null,
+        bool driftBaselineConfigured = false,
+        string? driftStatus = null,
+        int driftActiveFindings = 0,
+        DateTimeOffset? lastSuccessfulConnectionUtc = null,
+        IReadOnlyList<string>? readinessWarnings = null)
     {
         Id = id;
         Name = name ?? string.Empty;
@@ -157,6 +164,13 @@ public sealed class DashboardEnvironmentItem
         DetectedUmbracoVersion = detectedUmbracoVersion;
         DetectedPackageVersion = detectedPackageVersion;
         IsLocalInstance = isLocalInstance;
+        SnapshotItemCount = snapshotItemCount;
+        SnapshotStatus = snapshotStatus;
+        DriftBaselineConfigured = driftBaselineConfigured;
+        DriftStatus = driftStatus;
+        DriftActiveFindings = driftActiveFindings;
+        LastSuccessfulConnectionUtc = lastSuccessfulConnectionUtc;
+        ReadinessWarnings = (readinessWarnings ?? Array.Empty<string>()).ToArray();
     }
 
     public Guid Id { get; }
@@ -169,6 +183,13 @@ public sealed class DashboardEnvironmentItem
     public string? DetectedUmbracoVersion { get; }
     public string? DetectedPackageVersion { get; }
     public bool IsLocalInstance { get; }
+    public int? SnapshotItemCount { get; }
+    public string? SnapshotStatus { get; }
+    public bool DriftBaselineConfigured { get; }
+    public string? DriftStatus { get; }
+    public int DriftActiveFindings { get; }
+    public DateTimeOffset? LastSuccessfulConnectionUtc { get; }
+    public IReadOnlyList<string> ReadinessWarnings { get; }
 }
 
 public sealed class DashboardDeploymentSummary

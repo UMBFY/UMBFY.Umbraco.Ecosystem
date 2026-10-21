@@ -201,4 +201,28 @@ export const manifests: Array<UmbExtensionManifest> = [
     name: "Environment Manager Settings Modal",
     element: () => import("./modals/settings.modal.element.js"),
   },
+  {
+    type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.EnvironmentDetails",
+    name: "Environment Manager Environment Details Modal",
+    element: () => import("./modals/environment-details.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.ActivityDetails",
+    name: "Environment Manager Activity Details Modal",
+    element: () => import("./modals/activity-details.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.SetupWizard",
+    name: "Environment Manager Setup Wizard Modal",
+    element: () => import("./modals/setup-wizard.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.LicenseActivate",
+    name: "Environment Manager License Activate Modal",
+    element: () => import("./modals/license-activate.modal.element.js"),
+  },
 ];

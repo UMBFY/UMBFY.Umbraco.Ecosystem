@@ -128,6 +128,14 @@ export class UmbfyEmSectionMainViewsElement extends UmbLitElement {
     this._routes = routes;
   }
 
+  #settingsHref(): string {
+    return `${this._routerPath ?? UMBFY_EM_SECTION_PATH}/view/settings`;
+  }
+
+  #isSettingsActive(): boolean {
+    return (this._activePath ?? "").includes("view/settings");
+  }
+
   override render() {
     const primary = this._views.filter((v) => this.#isPrimary(v));
     return this._routes.length > 0
@@ -139,17 +147,6 @@ export class UmbfyEmSectionMainViewsElement extends UmbLitElement {
               <span class="version">v${UMBFY_EM_PACKAGE_VERSION}</span>
             </div>
             ${this.#renderViews(primary)}
-            <div slot="action-menu" class="gear">
-              <uui-button
-                look="secondary"
-                compact
-                href=${`${this._routerPath ?? UMBFY_EM_SECTION_PATH}/view/settings`}
-                label=${this.localize.term("environmentManager_navSettings")}
-                title=${this.localize.term("environmentManager_navSettings")}
-              >
-                <umb-icon name="icon-settings"></umb-icon>
-              </uui-button>
-            </div>
             <umb-router-slot
               .routes=${this._routes}
               @init=${(event: CustomEvent & { target: { absoluteRouterPath?: string } }) => {
@@ -168,23 +165,33 @@ export class UmbfyEmSectionMainViewsElement extends UmbLitElement {
   #renderViews(views: EmSectionViewManifest[]) {
     return views.length > 0
       ? html`
-          <uui-tab-group slot="navigation" id="views" data-testid="em-primary-nav">
-            ${views.map((view) => {
-              const viewName = this.#getViewName(view);
-              const viewPath = this.#constructViewPath(view);
-              const isActive =
-                this._activePath === viewPath ||
-                (this._defaultView === viewPath && this._activePath === "");
-              return html`
-                <uui-tab href="${this._routerPath}/${viewPath}" label=${viewName} ?active=${isActive}>
-                  <div slot="icon">
-                    <umb-icon name=${view.meta.icon ?? "icon-document"}></umb-icon>
-                  </div>
-                  ${viewName}
-                </uui-tab>
-              `;
-            })}
-          </uui-tab-group>
+          <div slot="navigation" class="nav-row" data-testid="em-primary-nav">
+            <uui-tab-group id="views">
+              ${views.map((view) => {
+                const viewName = this.#getViewName(view);
+                const viewPath = this.#constructViewPath(view);
+                const isActive =
+                  this._activePath === viewPath ||
+                  (this._defaultView === viewPath && this._activePath === "");
+                return html`
+                  <uui-tab href="${this._routerPath}/${viewPath}" label=${viewName} ?active=${isActive}>
+                    <div slot="icon">
+                      <umb-icon name=${view.meta.icon ?? "icon-document"}></umb-icon>
+                    </div>
+                    ${viewName}
+                  </uui-tab>
+                `;
+              })}
+            </uui-tab-group>
+            <a
+              class="settings-link ${this.#isSettingsActive() ? "active" : ""}"
+              href=${this.#settingsHref()}
+              title=${this.localize.term("environmentManager_navSettings")}
+              aria-label=${this.localize.term("environmentManager_navSettings")}
+            >
+              <umb-icon name="icon-settings"></umb-icon>
+            </a>
+          </div>
         `
       : nothing;
   }
@@ -222,17 +229,55 @@ export class UmbfyEmSectionMainViewsElement extends UmbLitElement {
         font-family: var(--uui-font-family-monospace, monospace);
       }
 
-      .gear {
+      .nav-row {
         display: flex;
-        align-items: center;
+        align-items: stretch;
+        gap: var(--uui-size-space-2);
+        min-width: 0;
+        width: 100%;
       }
 
       #views {
         --uui-tab-divider: var(--uui-color-divider-standalone);
+        flex: 1 1 auto;
+        min-width: 0;
       }
 
       #views uui-tab:first-child {
         border-left: 1px solid var(--uui-color-divider-standalone);
+      }
+
+      .settings-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        align-self: stretch;
+        width: auto;
+        min-width: 2.75rem;
+        padding: 0 var(--uui-size-space-3);
+        margin-left: var(--uui-size-space-2);
+        border: none;
+        border-left: 1px solid var(--uui-color-divider-standalone);
+        border-radius: 0;
+        color: var(--uui-color-text-alt);
+        text-decoration: none;
+        flex: 0 0 auto;
+      }
+
+      .settings-link:hover,
+      .settings-link:focus-visible {
+        color: var(--uui-color-interactive);
+        background: color-mix(in srgb, var(--uui-color-border) 28%, transparent);
+        outline: none;
+      }
+
+      .settings-link.active {
+        color: var(--uui-color-current, var(--uui-color-interactive));
+        box-shadow: inset 0 -2px 0 var(--uui-color-current, currentColor);
+      }
+
+      .settings-link umb-icon {
+        font-size: 1.15rem;
       }
 
       div[slot="icon"] {

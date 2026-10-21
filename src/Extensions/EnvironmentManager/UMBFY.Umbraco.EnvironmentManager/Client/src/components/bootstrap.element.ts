@@ -68,8 +68,12 @@ export class UmbfyEnvironmentManagerBootstrapElement extends UmbLitElement {
   }
 
   async #preview(): Promise<void> {
-    if (!this._sourceId || !this._targetId || this._sourceId === this._targetId) {
+    if (!this._sourceId || !this._targetId) {
       this._message = this.localize.term("environmentManager_bootstrapSelectBoth");
+      return;
+    }
+    if (this._sourceId === this._targetId) {
+      this._message = "Source and target must be different environments.";
       return;
     }
     this._busy = true;
@@ -91,8 +95,12 @@ export class UmbfyEnvironmentManagerBootstrapElement extends UmbLitElement {
   }
 
   async #generate(): Promise<void> {
-    if (!this._sourceId || !this._targetId || this._sourceId === this._targetId) {
+    if (!this._sourceId || !this._targetId) {
       this._message = this.localize.term("environmentManager_bootstrapSelectBoth");
+      return;
+    }
+    if (this._sourceId === this._targetId) {
+      this._message = "Source and target must be different environments.";
       return;
     }
     this._busy = true;
@@ -142,10 +150,13 @@ export class UmbfyEnvironmentManagerBootstrapElement extends UmbLitElement {
                       ${this._envs.map((e) => html`<option value=${e.id}>${e.name} (${e.type})</option>`)}
                     </select>
                   </label>
+                  ${this._sourceId && this._targetId && this._sourceId === this._targetId
+                    ? html`<p class="error" role="alert">Source and target must be different environments.</p>`
+                    : nothing}
                   <div class="actions">
                     <uui-button
                       look="secondary"
-                      .disabled=${this._busy}
+                      .disabled=${this._busy || this._sourceId === this._targetId}
                       label=${this._busy
                         ? this.localize.term("environmentManager_bootstrapPreviewing")
                         : this.localize.term("environmentManager_bootstrapPreview")}
@@ -153,7 +164,7 @@ export class UmbfyEnvironmentManagerBootstrapElement extends UmbLitElement {
                     ></uui-button>
                     <uui-button
                       look="primary"
-                      .disabled=${this._busy || (this._preview && !this._preview.isBootstrapCandidate)}
+                      .disabled=${this._busy || this._sourceId === this._targetId || (this._preview && !this._preview.isBootstrapCandidate)}
                       label=${this._busy
                         ? this.localize.term("environmentManager_bootstrapGenerating")
                         : this.localize.term("environmentManager_bootstrapGenerate")}
