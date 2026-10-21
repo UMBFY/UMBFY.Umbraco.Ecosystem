@@ -297,10 +297,7 @@
           {
             "type": "listing",
             "heading": "Related Content",
-            "items": [
-              { "title": "Related one", "description": "Sample." },
-              { "title": "Related two", "description": "Sample." }
-            ],
+            "maxItems": 3,
             "settings": { "variant": "standard" }
           },
           {

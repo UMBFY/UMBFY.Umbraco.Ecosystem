@@ -337,6 +337,7 @@ public sealed class BlueprintValueConverter
 
     private Guid AddElement(BlueprintContentType element, JsonObject node, JsonArray target)
     {
+        node = CurrentFields(element, node);
         Guid key = _newKey();
         JsonArray values = [];
         foreach ((string alias, JsonNode? raw) in node)
@@ -366,6 +367,118 @@ public sealed class BlueprintValueConverter
             ["values"] = values,
         });
         return key;
+    }
+
+    /// <summary>
+    /// Kit fields named after properties a section no longer has (they were retired once the Heading editor got its
+    /// own eyebrow and the Hero its Media Source) map onto the current ones, so a fresh install imports them instead of
+    /// skipping them: <c>eyebrow</c> (and <c>headingLevel</c>) go into the heading; <c>media</c> / <c>mediaUrl</c> /
+    /// <c>videoUrl</c> / <c>mediaAlt</c> become the Media Source. A section that still has the old property keeps it.
+    /// </summary>
+    private JsonObject CurrentFields(BlueprintContentType element, JsonObject node)
+    {
+        bool Lacks(string alias) => node.ContainsKey(alias) && !element.Properties.ContainsKey(alias);
+        bool moveEyebrow = Lacks("eyebrow") && element.Properties.ContainsKey("heading");
+        bool moveLevel = Lacks("headingLevel") && element.Properties.ContainsKey("heading");
+        bool moveMedia = element.Properties.ContainsKey("mediaSource") && !node.ContainsKey("mediaSource") &&
+                         (Lacks("media") || Lacks("mediaUrl") || Lacks("videoUrl"));
+        if (!moveEyebrow && !moveLevel && !moveMedia)
+        {
+            return node;
+        }
+
+        JsonObject result = (JsonObject)node.DeepClone();
+        if (moveEyebrow || moveLevel)
+        {
+            JsonObject heading = result["heading"] switch
+            {
+                JsonObject existing => existing,
+                { } plain => new JsonObject { ["text"] = Text(plain) },
+                null => new JsonObject { ["text"] = string.Empty },
+            };
+            if (moveEyebrow && Text(result["eyebrow"]) is { Length: > 0 } eyebrow && Text(heading["eyebrow"]).Length == 0)
+            {
+                heading["eyebrow"] = eyebrow;
+            }
+
+            if (moveLevel && heading["element"] is null && Text(result["headingLevel"]).Trim().ToLowerInvariant() is { Length: > 0 } level)
+            {
+                string tag = level.Length == 1 && char.IsAsciiDigit(level[0]) ? "h" + level : level;
+                if (Components.HeadingValue.Elements.Contains(tag))
+                {
+                    heading["element"] = tag;
+                }
+            }
+
+            result["heading"] = heading;
+            result.Remove("eyebrow");
+            result.Remove("headingLevel");
+        }
+
+        if (moveMedia)
+        {
+            JsonObject source = new();
+            string video = Text(result["videoUrl"]).Trim();
+            string imageUrl = Text(result["mediaUrl"]).Trim();
+            Guid? image = result["media"] is { } reference ? MediaKey(Text(reference)) : null;
+            if (video.Length > 0)
+            {
+                source["kind"] = video.Contains("youtu", StringComparison.OrdinalIgnoreCase) ? "youtube"
+                    : video.Contains("vimeo", StringComparison.OrdinalIgnoreCase) ? "vimeo" : "video";
+                source["url"] = video;
+                if (image is { } poster)
+                {
+                    source["posterKey"] = poster.ToString();
+                }
+                else if (imageUrl.Length > 0)
+                {
+                    source["posterUrl"] = imageUrl;
+                }
+            }
+            else if (image is { } mediaKey)
+            {
+                source["kind"] = "image";
+                source["mediaKey"] = mediaKey.ToString();
+            }
+            else if (imageUrl.Length > 0)
+            {
+                source["kind"] = "image";
+                source["url"] = imageUrl;
+            }
+
+            if (source.Count > 0)
+            {
+                if (Text(result["mediaAlt"]).Trim() is { Length: > 0 } alt)
+                {
+                    source["alt"] = alt;
+                }
+
+                result["mediaSource"] = source;
+            }
+
+            foreach (string alias in new[] { "media", "mediaUrl", "videoUrl", "mediaAlt" })
+            {
+                if (!element.Properties.ContainsKey(alias))
+                {
+                    result.Remove(alias);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>A <c>$media:</c> reference (or bare name) to the key of the media item the import created.</summary>
+    private Guid? MediaKey(string reference)
+    {
+        string name = reference.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal) ? reference[BlueprintTokens.Media.Length..] : reference;
+        if (_refs.Media.TryGetValue(name, out Guid key))
+        {
+            return key;
+        }
+
+        _refs.Warnings.Add($"Unknown media '{reference}'.");
+        return null;
     }
 
     /// <summary>Friendly shorthands for the most common list items and kit fields.</summary>
@@ -544,10 +657,8 @@ public sealed class BlueprintValueConverter
         IEnumerable<string> refs = value is JsonArray array ? array.Select(Text) : [Text(value)];
         foreach (string reference in refs)
         {
-            string key = reference.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal) ? reference[BlueprintTokens.Media.Length..] : reference;
-            if (!_refs.Media.TryGetValue(key, out Guid mediaKey))
+            if (MediaKey(reference) is not { } mediaKey)
             {
-                _refs.Warnings.Add($"Unknown media '{reference}'.");
                 continue;
             }
 
