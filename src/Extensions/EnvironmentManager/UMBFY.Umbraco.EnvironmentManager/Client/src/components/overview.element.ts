@@ -19,7 +19,6 @@ import {
   humanizeConnectionStatus,
 } from "../ui/status-copy.js";
 import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "../modals/environment-form.modal.token.js";
-import { UMBFY_EM_SETTINGS_MODAL } from "../modals/settings.modal.token.js";
 import { UMBFY_EM_SETUP_WIZARD_MODAL } from "../modals/setup-wizard.modal.token.js";
 import { UMBFY_EM_ENVIRONMENT_DETAILS_MODAL } from "../modals/environment-details.modal.token.js";
 import { fetchEnvironments, type EnvironmentDto } from "../api/environments.api.js";
@@ -168,16 +167,6 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
     }
   }
 
-  async #openSettings(): Promise<void> {
-    try {
-      await umbOpenModal(this, UMBFY_EM_SETTINGS_MODAL, {
-        data: { initialTab: "help" },
-      });
-    } catch {
-      /* cancelled */
-    }
-  }
-
   async #openSetup(): Promise<void> {
     try {
       await umbOpenModal(this, UMBFY_EM_SETUP_WIZARD_MODAL, { data: {} });
@@ -237,14 +226,6 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
             ${readiness
               ? html`<umbfy-em-status-badge status=${readiness.label} label=${readiness.label}></umbfy-em-status-badge>`
               : nothing}
-            <uui-button
-              look="secondary"
-              compact
-              label=${this.localize.term("environmentManager_navSettings")}
-              @click=${() => this.#openSettings()}
-            >
-              <umb-icon name="icon-settings"></umb-icon>
-            </uui-button>
             <uui-button
               look="secondary"
               label=${this.localize.term("environmentManager_deploymentsRefresh")}
@@ -367,70 +348,73 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                             ${repeat(
                               sortTopology(data.environments.items),
                               (e) => e.id,
-                              (e) => html`
-                                <article class="env-card">
-                                  <header class="row">
-                                    <div>
-                                      <strong>${e.name}</strong>
-                                      <p class="em-meta">
-                                        ${e.environmentType}
-                                        ${e.isLocalInstance ? " · Local instance" : ""}
-                                      </p>
-                                    </div>
-                                    <umbfy-em-status-badge
-                                      status=${e.connectionStatus}
-                                      label=${humanizeConnectionStatus(e.connectionStatus)}
-                                    ></umbfy-em-status-badge>
-                                  </header>
-                                  <dl class="env-meta-grid">
-                                    <div>
-                                      <dt>Umbraco</dt>
-                                      <dd>${e.detectedUmbracoVersion ?? "—"}</dd>
-                                    </div>
-                                    <div>
-                                      <dt>Last check</dt>
-                                      <dd>${e.lastCheckedUtc ? formatRelativeTime(e.lastCheckedUtc) : "—"}</dd>
-                                    </div>
-                                    <div>
-                                      <dt>Snapshot</dt>
-                                      <dd>
-                                        ${e.snapshotStatus
-                                          ? `${e.snapshotStatus}${e.snapshotItemCount != null ? ` · ${e.snapshotItemCount} items` : ""}`
-                                          : e.lastSnapshotUtc
-                                            ? formatRelativeTime(e.lastSnapshotUtc)
-                                            : "None"}
-                                      </dd>
-                                    </div>
-                                    <div>
-                                      <dt>Drift</dt>
-                                      <dd>
-                                        ${e.driftBaselineConfigured
-                                          ? `${e.driftStatus ?? "Ready"}${e.driftActiveFindings ? ` · ${e.driftActiveFindings} findings` : ""}`
-                                          : "Baseline not configured"}
-                                      </dd>
-                                    </div>
-                                  </dl>
-                                  ${(e.readinessWarnings?.length ?? 0) > 0
-                                    ? html`<ul class="warn-list">
-                                        ${e.readinessWarnings!.slice(0, 2).map((w) => html`<li>${w}</li>`)}
-                                      </ul>`
-                                    : nothing}
-                                  <div class="card-actions">
-                                    <uui-button
-                                      look="secondary"
-                                      compact
-                                      label="Details"
-                                      @click=${() => this.#openEnvDetails(e.id)}
-                                    ></uui-button>
-                                    <uui-button
-                                      look="secondary"
-                                      compact
-                                      href=${`${UMBFY_EM_SECTION_PATH}/view/sync-deploy`}
-                                      label="Compare"
-                                    ></uui-button>
-                                  </div>
-                                </article>
-                              `,
+                              (e) => {
+                                const typeKey = (e.environmentType || "custom").toLowerCase();
+                                const snapshotText = e.snapshotStatus
+                                  ? `${e.snapshotStatus}${e.snapshotItemCount != null ? ` · ${e.snapshotItemCount}` : ""}`
+                                  : e.lastSnapshotUtc
+                                    ? formatRelativeTime(e.lastSnapshotUtc)
+                                    : "None";
+                                const driftText = e.driftBaselineConfigured
+                                  ? `${e.driftStatus ?? "Ready"}${e.driftActiveFindings ? ` · ${e.driftActiveFindings}` : ""}`
+                                  : "No baseline";
+                                return html`
+                                  <article class="env-card type-${typeKey}" data-env-type=${e.environmentType}>
+                                    <header class="env-card__head">
+                                      <div class="env-card__title">
+                                        <span class="type-chip">${e.environmentType}</span>
+                                        ${e.isLocalInstance
+                                          ? html`<span class="local-chip">This instance</span>`
+                                          : nothing}
+                                      </div>
+                                      <umbfy-em-status-badge
+                                        status=${e.connectionStatus}
+                                        label=${humanizeConnectionStatus(e.connectionStatus)}
+                                      ></umbfy-em-status-badge>
+                                    </header>
+                                    <h3 class="env-card__name">${e.name}</h3>
+                                    <ul class="env-card__stats">
+                                      <li>
+                                        <span class="stat-label">Umbraco</span>
+                                        <span class="stat-value">${e.detectedUmbracoVersion ?? "—"}</span>
+                                      </li>
+                                      <li>
+                                        <span class="stat-label">Checked</span>
+                                        <span class="stat-value"
+                                          >${e.lastCheckedUtc ? formatRelativeTime(e.lastCheckedUtc) : "—"}</span
+                                        >
+                                      </li>
+                                      <li>
+                                        <span class="stat-label">Snapshot</span>
+                                        <span class="stat-value">${snapshotText}</span>
+                                      </li>
+                                      <li>
+                                        <span class="stat-label">Drift</span>
+                                        <span class="stat-value ${e.driftBaselineConfigured ? "" : "muted"}"
+                                          >${driftText}</span
+                                        >
+                                      </li>
+                                    </ul>
+                                    ${(e.readinessWarnings?.length ?? 0) > 0
+                                      ? html`<p class="env-card__warn">${e.readinessWarnings![0]}</p>`
+                                      : nothing}
+                                    <footer class="env-card__foot">
+                                      <uui-button
+                                        look="primary"
+                                        compact
+                                        label="Details"
+                                        @click=${() => this.#openEnvDetails(e.id)}
+                                      ></uui-button>
+                                      <uui-button
+                                        look="outline"
+                                        compact
+                                        href=${`${UMBFY_EM_SECTION_PATH}/view/sync-deploy`}
+                                        label="Compare"
+                                      ></uui-button>
+                                    </footer>
+                                  </article>
+                                `;
+                              },
                             )}
                           </div>
                         `}
@@ -492,47 +476,138 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
 
       .env-grid {
         display: grid;
-        gap: var(--uui-size-space-3);
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        gap: var(--uui-size-space-4);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 340px));
+        justify-content: start;
       }
 
       .env-card {
-        border: 1px solid var(--uui-color-border);
-        border-radius: var(--uui-border-radius);
-        padding: var(--uui-size-space-4);
         display: grid;
         gap: var(--uui-size-space-3);
+        padding: var(--uui-size-space-4);
+        border: 1px solid var(--uui-color-border);
+        border-radius: calc(var(--uui-border-radius) + 2px);
         background: var(--uui-color-surface);
+        box-shadow: 0 1px 0 color-mix(in srgb, var(--uui-color-border) 55%, transparent);
+        border-top: 3px solid var(--em-env-accent, var(--uui-color-border-emphasis));
+        min-height: 100%;
+        width: 100%;
+        max-width: 340px;
       }
 
-      .env-meta-grid {
+      .env-card.type-local {
+        --em-env-accent: #145da0;
+      }
+      .env-card.type-development,
+      .env-card.type-testing,
+      .env-card.type-qa {
+        --em-env-accent: #2e7d32;
+      }
+      .env-card.type-staging,
+      .env-card.type-uat,
+      .env-card.type-preproduction {
+        --em-env-accent: #ed6c02;
+      }
+      .env-card.type-production {
+        --em-env-accent: #c62828;
+      }
+
+      .env-card__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: var(--uui-size-space-2);
+      }
+
+      .env-card__title {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-1);
+      }
+
+      .type-chip,
+      .local-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.1rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        line-height: 1.4;
+      }
+
+      .type-chip {
+        color: var(--em-env-accent, var(--uui-color-text));
+        background: color-mix(in srgb, var(--em-env-accent, var(--uui-color-border)) 14%, transparent);
+        border: 1px solid color-mix(in srgb, var(--em-env-accent, var(--uui-color-border)) 35%, transparent);
+      }
+
+      .local-chip {
+        color: var(--uui-color-text-alt);
+        background: var(--uui-color-surface-alt, transparent);
+        border: 1px solid var(--uui-color-border);
+      }
+
+      .env-card__name {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+
+      .env-card__stats {
+        list-style: none;
+        margin: 0;
+        padding: var(--uui-size-space-3) 0 0;
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: var(--uui-size-space-2);
-        margin: 0;
+        gap: var(--uui-size-space-3) var(--uui-size-space-2);
+        border-top: 1px solid var(--uui-color-border);
       }
 
-      .env-meta-grid dt {
+      .env-card__stats li {
+        display: grid;
+        gap: 0.15rem;
+        min-width: 0;
+      }
+
+      .stat-label {
         color: var(--uui-color-text-alt);
-        font-size: 0.8rem;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        font-weight: 600;
       }
 
-      .env-meta-grid dd {
-        margin: 0;
+      .stat-value {
         font-size: 0.9rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
       }
 
-      .warn-list {
+      .stat-value.muted {
+        color: var(--uui-color-text-alt);
+        font-weight: 500;
+      }
+
+      .env-card__warn {
         margin: 0;
-        padding-left: 1.1rem;
-        color: var(--uui-color-warning-contrast, inherit);
-        font-size: 0.85rem;
+        padding: var(--uui-size-space-2) var(--uui-size-space-3);
+        border-radius: var(--uui-border-radius);
+        border-left: 3px solid var(--uui-color-warning);
+        background: color-mix(in srgb, var(--uui-color-warning) 10%, transparent);
+        font-size: 0.82rem;
+        line-height: 1.35;
       }
 
-      .card-actions {
+      .env-card__foot {
         display: flex;
         flex-wrap: wrap;
         gap: var(--uui-size-space-2);
+        margin-top: auto;
+        padding-top: var(--uui-size-space-1);
       }
 
       .activity {
