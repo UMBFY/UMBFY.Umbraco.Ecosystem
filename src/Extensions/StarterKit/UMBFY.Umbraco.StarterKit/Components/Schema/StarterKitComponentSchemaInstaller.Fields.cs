@@ -51,6 +51,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.CtaBannerContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
+            ("media", "Image", "Below the copy (Centered), beside it (Split) or behind it under an overlay (Full Background). Horizontal and Compact are one-row strips and don't show it."),
+            ("mediaAlt", "Image Alt Text", "Describes the image for screen readers. Empty uses the media item's alt text. A Full Background image is always treated as decoration."),
             ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.HeroContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
@@ -388,7 +390,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.FeatureGridContentKey, ["heading", "description", "columns", "buttons"]),
         (ComponentSchemaAliases.CardGridContentKey, ["heading", "description", "columns", "buttons"]),
         (ComponentSchemaAliases.ContentMediaContentKey, ["heading", "body", "media", "mediaAlt", "buttons"]),
-        (ComponentSchemaAliases.CtaBannerContentKey, ["heading", "description", "media", "buttons"]),
+        (ComponentSchemaAliases.CtaBannerContentKey, ["heading", "description", "media", "mediaAlt", "buttons"]),
         (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "buttons"]),
     ];
 

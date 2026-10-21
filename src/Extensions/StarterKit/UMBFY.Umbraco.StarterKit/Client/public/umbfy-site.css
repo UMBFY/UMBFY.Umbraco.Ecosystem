@@ -244,11 +244,11 @@ body.umbfy-site {
 /* Theme default for heading alignment. No fallback on purpose: unset, both declarations fall back to
    inherited/initial values, exactly as before the setting existed. Sections with their own alignment win. */
 .umbfy-section-header { text-align: var(--umbfy-section-header-align); margin-inline: var(--umbfy-section-header-margin); }
-:is(.umbfy-text-start, .umbfy-text-center, .umbfy-text-end, .umbfy-component--cta-banner) .umbfy-section-header { text-align: inherit; }
+:is(.umbfy-text-start, .umbfy-text-center, .umbfy-text-end) .umbfy-section-header { text-align: inherit; }
 .umbfy-text-start .umbfy-section-header { margin-inline: 0; }
 /* End: the (max 48rem) heading box moves to the end too; with margin 0 end-aligned text sat mid-page. */
 .umbfy-text-end .umbfy-section-header { margin-inline: auto 0; }
-.umbfy-text-center .umbfy-section-header, .umbfy-component--cta-banner .umbfy-section-header { margin-inline: auto; }
+.umbfy-text-center .umbfy-section-header { margin-inline: auto; }
 .umbfy-eyebrow {
   margin: 0 0 var(--umbfy-space-2, .5rem) !important;
   font-size: var(--umbfy-type-label-size, .8rem); font-weight: var(--umbfy-type-label-weight, 600);
@@ -1699,17 +1699,50 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-component--content-media.umbfy-component--variant-overlapping .umbfy-content-media__media img { box-shadow: var(--umbfy-shadow-elevated, 0 25px 50px rgba(15,23,42,.25)); }
 .umbfy-component--content-media.umbfy-component--variant-contained .umbfy-content-media__media { padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); background: var(--umbfy-color-surface-secondary, #f1f5f9); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); }
 
-/* ---------------------------------------------------------------- CTA banner */
-.umbfy-component--cta-banner { text-align: center; }
+/* ---------------------------------------------------------------- CTA banner
+   0.81: one layout per style. The renderer writes .umbfy-cta-banner--{style}, --has-media / --no-media, and the
+   alignment (umbfy-text-*) on __inner, so the Alignment setting moves the copy, the buttons and the image together. */
+.umbfy-component--cta-banner { container: umbfy-cta / inline-size; }
 .umbfy-component--cta-banner:not(.umbfy-has-bg) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
+/* Headings read the text variables, so they flip with the brand band (except over a Full Background image). */
+.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) {
+  --umbfy-color-text-primary: var(--umbfy-color-button-primary-fg, #fff);
+  --umbfy-color-text-secondary: var(--umbfy-color-button-primary-fg, #fff);
+  --umbfy-color-text-heading: var(--umbfy-color-button-primary-fg, #fff);
+}
 /* Full-strength text on the brand colour: dimmed text fails WCAG AA (4.5:1) on mid-tone brands such as orange. */
 .umbfy-component--cta-banner:not(.umbfy-has-bg) .umbfy-lead, .umbfy-component--cta-banner:not(.umbfy-has-bg) .umbfy-eyebrow { color: inherit; }
-.umbfy-component--cta-banner .umbfy-btn-group { justify-content: center; }
-.umbfy-component--cta-banner.umbfy-component--variant-horizontal .umbfy-container { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--umbfy-space-6, 1.5rem); text-align: start; }
-.umbfy-component--cta-banner.umbfy-component--variant-horizontal .umbfy-section-header { margin: 0; }
-.umbfy-component--cta-banner.umbfy-component--variant-horizontal .umbfy-btn-group { margin: 0; }
-.umbfy-component--cta-banner.umbfy-component--variant-compact { --umbfy-block-pad: var(--umbfy-space-8, 2rem); }
-.umbfy-component--cta-banner.umbfy-component--variant-compact .umbfy-section-header { margin-bottom: var(--umbfy-space-4, 1rem); }
+/* On the default brand band a Primary button would match the band: it takes the band's text colour, and an Outline
+   button becomes a light outline so the pair stays distinct (a button given its own Button Style keeps it). */
+.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]) {
+  background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb); border-color: var(--umbfy-color-button-primary-fg, #fff);
+}
+.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]):hover {
+  background: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 88%, var(--umbfy-color-primary, #2563eb)); color: var(--umbfy-color-primary, #2563eb);
+}
+.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]) {
+  background: transparent; color: var(--umbfy-color-button-primary-fg, #fff); border-color: currentColor;
+}
+.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]):hover {
+  background: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 14%, transparent); color: var(--umbfy-color-button-primary-fg, #fff);
+}
+/* Inside a Section / Columns the band keeps its colour, so it needs its own padding. */
+.umbfy-layout .umbfy-block.umbfy-component--cta-banner { padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); }
+.umbfy-cta-banner__inner { display: grid; gap: var(--umbfy-space-8, 2rem); }
+.umbfy-cta-banner__content > .umbfy-section-header { margin-bottom: 0; }
+.umbfy-cta-banner__content > .umbfy-cta-banner__actions { margin-top: var(--umbfy-space-6, 1.5rem); }
+.umbfy-cta-banner__media img { display: block; width: 100%; height: auto; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); }
+/* Centered: the image sits under the copy at a contained width, following the alignment. */
+.umbfy-cta-banner--centered .umbfy-cta-banner__media { width: 100%; max-width: 56rem; margin-inline: auto; }
+.umbfy-cta-banner__inner.umbfy-text-start .umbfy-cta-banner__media { margin-inline: 0; }
+.umbfy-cta-banner__inner.umbfy-text-end .umbfy-cta-banner__media { margin-inline: auto 0; }
+/* Horizontal / Compact: one row, copy then buttons; wraps (buttons under the copy) when there is no room. */
+:is(.umbfy-cta-banner--horizontal, .umbfy-cta-banner--compact) .umbfy-cta-banner__content { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--umbfy-space-4, 1rem) var(--umbfy-space-8, 2rem); }
+:is(.umbfy-cta-banner--horizontal, .umbfy-cta-banner--compact) .umbfy-cta-banner__content > .umbfy-section-header { flex: 1 1 24rem; margin: 0; }
+:is(.umbfy-cta-banner--horizontal, .umbfy-cta-banner--compact) .umbfy-cta-banner__content > .umbfy-cta-banner__actions { flex: 0 1 auto; margin: 0; }
+/* Section space rather than block padding, so the Spacing presets still win. */
+.umbfy-cta-banner--compact { --umbfy-section-space: var(--umbfy-space-8, 2rem); }
+.umbfy-cta-banner--compact .umbfy-cta-banner__content > .umbfy-section-header .umbfy-lead { margin-top: var(--umbfy-space-1, .25rem); }
 
 /* ---------------------------------------------------------------- FAQ */
 .umbfy-faq__list { max-width: 48rem; border-top: 1px solid var(--umbfy-color-border-default, #cbd5e1); }
@@ -2296,19 +2329,15 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   .umbfy-component--content-media.umbfy-media-width-full .umbfy-content-media__grid { grid-template-columns: 1fr; }
 }
 
-/* CTA banner: media (shown since 0.25), Split, Full Background */
-.umbfy-cta-banner__media img { display: block; width: 100%; height: auto; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); }
-.umbfy-component--cta-banner .umbfy-cta-banner__media { margin-top: var(--umbfy-space-8, 2rem); }
-@media (min-width: 64rem) {
-  .umbfy-component--cta-banner.umbfy-component--variant-split .umbfy-container { display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: var(--umbfy-space-16, 4rem); text-align: start; }
-  .umbfy-component--cta-banner.umbfy-component--variant-split .umbfy-btn-group { justify-content: flex-start; grid-column: 1; }
-  .umbfy-component--cta-banner.umbfy-component--variant-split .umbfy-cta-banner__media { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+/* CTA banner: Split (copy beside the image once the band is wide enough) and Full Background. */
+@container umbfy-cta (min-width: 48rem) {
+  .umbfy-cta-banner--split.umbfy-cta-banner--has-media .umbfy-cta-banner__inner { grid-template-columns: 1fr 1fr; align-items: center; column-gap: var(--umbfy-space-16, 4rem); }
 }
-.umbfy-component--cta-banner.umbfy-component--variant-full-background { position: relative; isolation: isolate; --umbfy-block-pad: var(--umbfy-space-24, 6rem); }
-.umbfy-component--cta-banner.umbfy-component--variant-full-background .umbfy-cta-banner__media { position: absolute; inset: 0; z-index: -1; margin: 0; }
-.umbfy-component--cta-banner.umbfy-component--variant-full-background .umbfy-cta-banner__media img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
-.umbfy-component--cta-banner.umbfy-component--variant-full-background .umbfy-cta-banner__media::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .55); }
-.umbfy-component--cta-banner.umbfy-component--variant-full-background:has(.umbfy-cta-banner__media) { color: #fff; }
+.umbfy-cta-banner--full-background { --umbfy-section-space: var(--umbfy-space-24, 6rem); }
+.umbfy-cta-banner--backdrop { isolation: isolate; overflow: hidden; }
+.umbfy-cta-banner__backdrop { position: absolute; inset: 0; z-index: -1; }
+.umbfy-cta-banner__backdrop img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.umbfy-cta-banner__backdrop::after { content: ""; position: absolute; inset: 0; background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .55); }
 
 /* FAQ: Two Column, Bordered, Minimal */
 @media (min-width: 64rem) {

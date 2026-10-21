@@ -9,7 +9,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { editorStyles } from "../shared/styles.js";
-import { describeVariant } from "../shared/variants.js";
+import { componentFor, describeVariant } from "../shared/variants.js";
 
 /**
  * Visual variant picker for UMBFY components.
@@ -67,10 +67,11 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
 
     // Unset value = the component's default (first item), shown as selected so editors never see "nothing".
     const active = this._selected && this._items.includes(this._selected) ? this._selected : this._items[0];
+    const component = componentFor(this._items);
     return html`
       <div class="grid" role="radiogroup" aria-label="Style">
         ${this._items.map((id) => {
-          const variant = describeVariant(id);
+          const variant = describeVariant(id, component);
           const checked = id === active;
           return html`
             <button
@@ -224,6 +225,25 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         grid-row: 1 / span 3;
         background: var(--uui-color-surface);
         border: 2px solid var(--uui-color-selected);
+        opacity: 0.6;
+      }
+      /* One row: copy on the left, a button on the right (CTA Banner › Horizontal). */
+      .thumb[data-layout="strip"] {
+        grid-template-columns: 1fr 1fr 28%;
+        grid-template-rows: 5px 4px;
+        column-gap: 4px;
+        height: 2.5rem;
+      }
+      .thumb[data-layout="strip"] i:nth-child(1) {
+        grid-column: 1 / span 2;
+      }
+      .thumb[data-layout="strip"] i:nth-child(2) {
+        grid-column: 1;
+      }
+      .thumb[data-layout="strip"] i:nth-child(3) {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+        background: var(--uui-color-selected);
         opacity: 0.6;
       }
       /* A large statement above the columns (Agency footer). */

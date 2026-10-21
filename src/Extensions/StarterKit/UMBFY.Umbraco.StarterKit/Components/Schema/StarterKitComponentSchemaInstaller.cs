@@ -835,6 +835,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 [
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 2),
+                    Prop("mediaAlt", "Media Alt", dts.TextBox, "content", "Content", 3),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],

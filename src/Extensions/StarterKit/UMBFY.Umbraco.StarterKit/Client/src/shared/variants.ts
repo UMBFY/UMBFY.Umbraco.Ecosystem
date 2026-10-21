@@ -1,6 +1,6 @@
-import { UMBFY_VARIANTS } from "./variants.generated.js";
+import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.js";
 
-export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form";
+export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip";
 
 export interface VariantDescription {
   id: string;
@@ -9,8 +9,27 @@ export interface VariantDescription {
   layout: VariantLayout;
 }
 
+/** Thumbnails that differ from the id-based guess for one component. */
+const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, VariantLayout>>>> = {
+  "umbfy.component.cta-banner": { horizontal: "strip" },
+};
+
+/**
+ * The component a style picker belongs to: the one whose styles are exactly the data type's items (the installer
+ * writes them from the registry). Undefined when none or several match, so shared wording is used instead.
+ */
+export function componentFor(items: readonly string[]): string | undefined {
+  const wanted = [...items].sort().join("|");
+  const matches = Object.entries(UMBFY_COMPONENT_VARIANTS)
+    .filter(([, variants]) => variants.map((v) => v.id).sort().join("|") === wanted)
+    .map(([id]) => id);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 /** Schematic used by the picker thumbnail, derived from the variant id. */
-export function layoutFor(id: string): VariantLayout {
+export function layoutFor(id: string, component?: string): VariantLayout {
+  const own = component ? COMPONENT_LAYOUTS[component]?.[id] : undefined;
+  if (own) return own;
   if (id === "showcase") return "showcase";
   if (id === "split-form") return "form";
   if (/background|campaign/.test(id)) return "background";
@@ -23,9 +42,9 @@ export function layoutFor(id: string): VariantLayout {
   return "stack";
 }
 
-/** Friendly name/description for a variant id (falls back to a humanised id). */
-export function describeVariant(id: string): VariantDescription {
-  const known = UMBFY_VARIANTS[id];
+/** Friendly name/description for a variant id, in the component's own words when known (falls back to a humanised id). */
+export function describeVariant(id: string, component?: string): VariantDescription {
+  const known = (component ? UMBFY_COMPONENT_VARIANTS[component]?.find((v) => v.id === id) : undefined) ?? UMBFY_VARIANTS[id];
   const name = known?.name ?? id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-  return { id, name, description: known?.description ?? "", layout: layoutFor(id) };
+  return { id, name, description: known?.description ?? "", layout: layoutFor(id, component) };
 }

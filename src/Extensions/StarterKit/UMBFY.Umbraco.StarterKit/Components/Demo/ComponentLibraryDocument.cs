@@ -251,7 +251,7 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
             var id when id == StarterKitConstants.ContentMediaComponentId =>
                 _marketing.RenderContentMedia(new(new ContentMediaContent($"Content + Media · {variant.Name}", RichTextHtml: "<p>Body copy beside or above media.</p>", MediaUrl: DemoSvg, MediaAlt: "Demo", Buttons: cta), variant.Id, theme, css)),
             var id when id == StarterKitConstants.CtaBannerComponentId =>
-                _marketing.RenderCtaBanner(new(new CtaBannerContent($"CTA · {variant.Name}", Description: "Primary conversion band.", Buttons: cta, MediaUrl: variant.Id is "split" or "full-background" ? DemoSvg : null), variant.Id, theme, css)),
+                _marketing.RenderCtaBanner(new(new CtaBannerContent($"CTA · {variant.Name}", Description: "Primary conversion band.", Buttons: cta, MediaUrl: DemoSvg, MediaAlt: "Product preview"), variant.Id, theme, css)),
             var id when id == StarterKitConstants.FaqAccordionComponentId =>
                 _marketing.RenderFaq(new(new FaqAccordionContent($"FAQ · {variant.Name}", Faqs()), variant.Id, theme, css)),
             var id when id == StarterKitConstants.TestimonialsComponentId =>

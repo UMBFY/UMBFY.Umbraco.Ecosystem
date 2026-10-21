@@ -201,17 +201,38 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     public string RenderCtaBanner(MarketingRenderModel<CtaBannerContent> model)
     {
         CtaBannerContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "cta-banner", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
-        AppendButtons(sb, c.Buttons);
-        if (!string.IsNullOrWhiteSpace(c.MediaUrl))
+        CtaBannerLayout layout = CtaBannerLayout.For(model.VariantId, c.MediaUrl, HeadingMarkup.SectionAlign(model.CssClasses));
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "cta-banner", layout.SectionClasses);
+
+        // Full Background: the image is a decorative backdrop under an overlay (the copy carries the message).
+        if (layout.Backdrop)
         {
-            sb.Append("<div class=\"umbfy-cta-banner__media\"><img src=\"").Append(E(c.MediaUrl))
+            sb.Append("<div class=\"umbfy-cta-banner__backdrop\" aria-hidden=\"true\"><img src=\"").Append(E(c.MediaUrl!))
+                .Append("\" alt=\"\"").Append(Rendering.ResponsiveImages.Attributes(c.MediaUrl, Rendering.ResponsiveImages.Full))
+                .Append(" loading=\"lazy\" decoding=\"async\" width=\"1600\" height=\"900\" /></div>");
+        }
+
+        sb.Append("<div class=\"umbfy-container\"><div class=\"umbfy-cta-banner__inner umbfy-text-").Append(layout.Align)
+            .Append("\"><div class=\"umbfy-cta-banner__content\">");
+        AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, layout.Align);
+        if (c.Buttons is { Buttons.Count: > 0 })
+        {
+            sb.Append(_foundation.RenderButtonGroup(new UmbfyButtonGroupRenderModel(
+                c.Buttons, ButtonGroupAppearance.CtaDefaults with { Alignment = layout.ButtonAlign }, "umbfy-cta-banner__actions")));
+        }
+
+        sb.Append("</div>");
+        if (layout.MediaColumn)
+        {
+            sb.Append("<div class=\"umbfy-cta-banner__media\"><img src=\"").Append(E(c.MediaUrl!))
                 .Append("\" alt=\"").Append(E(c.MediaAlt ?? string.Empty)).Append('"')
-                .Append(Rendering.ResponsiveImages.Attributes(c.MediaUrl, Rendering.ResponsiveImages.Half))
+                .Append(Rendering.ResponsiveImages.Attributes(c.MediaUrl, layout.Sizes))
                 .Append(" loading=\"lazy\" decoding=\"async\" width=\"800\" height=\"600\" /></div>");
         }
 
-        return Close(sb);
+        sb.Append("</div></div></section>");
+        return sb.ToString();
     }
 
     public string RenderFaq(MarketingRenderModel<FaqAccordionContent> model)
@@ -951,8 +972,24 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         string? description)
     {
         StringBuilder sb = new();
+        OpenSectionTag(sb, model, component, null);
+        sb.Append("<div class=\"umbfy-container\">");
+
+        // A countdown is centred by its stylesheet.
+        AppendIntro(sb, model, headingLevel, heading, eyebrow, description, component == "countdown" ? "center" : null);
+        return sb;
+    }
+
+    private static void OpenSectionTag<T>(StringBuilder sb, MarketingRenderModel<T> model, string component, string? extraClasses)
+    {
         string rtl = model.Rtl ? " rtl" : string.Empty;
-        sb.Append("<section class=\"").Append(E(model.CssClasses)).Append(rtl).Append('"');
+        sb.Append("<section class=\"").Append(E(model.CssClasses)).Append(rtl);
+        if (!string.IsNullOrEmpty(extraClasses))
+        {
+            sb.Append(' ').Append(extraClasses);
+        }
+
+        sb.Append('"');
         if (!string.IsNullOrWhiteSpace(model.AnchorId))
         {
             sb.Append(" id=\"").Append(E(model.AnchorId)).Append('"');
@@ -971,13 +1008,18 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append('>');
-        sb.Append("<div class=\"umbfy-container\">");
+    }
 
-        // Shared heading chrome (composition): eyebrow position/align, weight, line — one path for every block.
-        // A CTA banner (unless a variant lays it out side by side) and a countdown are centred by their stylesheet.
-        string? defaultAlign = (component == "cta-banner" && model.VariantId is not ("horizontal" or "split")) || component == "countdown"
-            ? "center"
-            : null;
+    /// <summary>Shared heading chrome (composition): eyebrow position/align, weight, line — one path for every block.</summary>
+    private static void AppendIntro<T>(
+        StringBuilder sb,
+        MarketingRenderModel<T> model,
+        int headingLevel,
+        string heading,
+        string? eyebrow,
+        string? description,
+        string? defaultAlign)
+    {
         HeadingValue chrome = HeadingMarkup.FollowSection(
             model.Heading ?? HeadingMarkup.FromParts(heading, headingLevel, eyebrow),
             HeadingMarkup.SectionAlign(model.CssClasses) ?? defaultAlign);
@@ -989,8 +1031,6 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 LeadStyle: model.LeadStyle,
                 LeadHtml: lead,
                 LeadIsEncoded: true)));
-
-        return sb;
     }
 
     private static string Close(StringBuilder sb)
