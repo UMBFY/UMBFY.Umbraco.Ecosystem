@@ -9,6 +9,13 @@ export type DashboardEnvironmentItemDto = {
   detectedUmbracoVersion?: string | null;
   detectedPackageVersion?: string | null;
   isLocalInstance?: boolean;
+  snapshotItemCount?: number | null;
+  snapshotStatus?: string | null;
+  driftBaselineConfigured?: boolean;
+  driftStatus?: string | null;
+  driftActiveFindings?: number;
+  lastSuccessfulConnectionUtc?: string | null;
+  readinessWarnings?: string[];
 };
 
 export type DashboardSummaryDto = {

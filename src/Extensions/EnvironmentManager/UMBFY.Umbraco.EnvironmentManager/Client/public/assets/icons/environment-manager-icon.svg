@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="UMBFY Environment Manager">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="48" x2="448" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B3D6E"/>
+      <stop offset="55%" stop-color="#145DA0"/>
+      <stop offset="100%" stop-color="#1E88C8"/>
+    </linearGradient>
+    <linearGradient id="plate" x1="150" y1="120" x2="360" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A2F54"/>
+      <stop offset="100%" stop-color="#123F6B"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded app tile -->
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="url(#bg)"/>
+  <!-- Hex silhouette -->
+  <path d="M256 78 L392 156 L392 312 L256 390 L120 312 L120 156 Z" fill="url(#plate)" opacity="0.95"/>
+  <path d="M256 98 L372 166 L372 302 L256 370 L140 302 L140 166 Z" fill="none" stroke="#7EC8F0" stroke-width="10" opacity="0.35"/>
+  <!-- Sync arc between environments -->
+  <path d="M168 250 C190 180, 322 180, 344 250" fill="none" stroke="#5AD1C5" stroke-width="14" stroke-linecap="round"/>
+  <path d="M328 228 L352 252 L318 262" fill="none" stroke="#5AD1C5" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Three environment nodes -->
+  <circle cx="168" cy="250" r="28" fill="#7EE0CF"/>
+  <circle cx="256" cy="188" r="28" fill="#8AB4FF"/>
+  <circle cx="344" cy="250" r="28" fill="#4EA8DE"/>
+  <!-- Node inner dots -->
+  <circle cx="168" cy="250" r="10" fill="#0A2F54"/>
+  <circle cx="256" cy="188" r="10" fill="#0A2F54"/>
+  <circle cx="344" cy="250" r="10" fill="#0A2F54"/>
+  <!-- Deployment / verification mark -->
+  <circle cx="256" cy="318" r="42" fill="#E8F4FC"/>
+  <path d="M236 318 L250 332 L280 300" fill="none" stroke="#145DA0" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

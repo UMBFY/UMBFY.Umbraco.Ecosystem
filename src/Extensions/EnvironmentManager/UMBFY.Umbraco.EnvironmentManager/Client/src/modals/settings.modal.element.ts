@@ -1,13 +1,22 @@
 import { css, html, customElement } from "@umbraco-cms/backoffice/external/lit";
-import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
+import { UmbModalBaseElement, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { UMBFY_EM_PACKAGE_VERSION, UMBFY_EM_SECTION_PATH } from "../constants.js";
 import type { EmSettingsModalData, EmSettingsModalValue } from "./settings.modal.token.js";
+import { UMBFY_EM_SETUP_WIZARD_MODAL } from "./setup-wizard.modal.token.js";
 
 @customElement("umbfy-em-settings-modal")
 export class UmbfyEmSettingsModalElement extends UmbModalBaseElement<
   EmSettingsModalData,
   EmSettingsModalValue
 > {
+  async #openSetup(): Promise<void> {
+    try {
+      await umbOpenModal(this, UMBFY_EM_SETUP_WIZARD_MODAL, { data: {} });
+    } catch {
+      /* cancelled */
+    }
+  }
+
   override render() {
     return html`
       <umb-body-layout headline="Environment Manager settings">
@@ -34,10 +43,11 @@ export class UmbfyEmSettingsModalElement extends UmbModalBaseElement<
               <li>Test connection, capture snapshots, then use Schema Sync &amp; Deploy.</li>
               <li>Review Activity for history, verification, and recovery eligibility.</li>
             </ol>
-            <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/setup`} label="Open setup wizard"></uui-button>
+            <uui-button look="primary" label="Open setup wizard" @click=${() => this.#openSetup()}></uui-button>
           </section>
           <section>
             <h3>Advanced</h3>
+            <p>Bootstrap a fresh target from a source snapshot when the destination has near-zero managed schema.</p>
             <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/bootstrap`} label="Bootstrap"></uui-button>
           </section>
         </div>

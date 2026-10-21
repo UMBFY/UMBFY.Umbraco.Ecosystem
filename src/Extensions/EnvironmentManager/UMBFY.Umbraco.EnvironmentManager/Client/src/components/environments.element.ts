@@ -21,8 +21,11 @@ import {
   type SnapshotSummaryDto,
 } from "../api/environments.api.js";
 import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "../modals/environment-form.modal.token.js";
+import { UMBFY_EM_ENVIRONMENT_DETAILS_MODAL } from "../modals/environment-details.modal.token.js";
+import { UMBFY_EM_SECTION_PATH } from "../constants.js";
 import { emShellStyles } from "../ui/shared-styles.js";
 import "../ui/page-header.element.js";
+import "../ui/status-badge.element.js";
 import {
   acknowledgeFinding,
   checkDrift,
@@ -165,6 +168,67 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
       await this.#load();
     } catch {
       /* cancelled */
+    }
+  }
+
+  async #openDetails(item: EnvironmentDto, tab?: "overview" | "connection" | "snapshots" | "drift" | "diagnostics"): Promise<void> {
+    try {
+      await umbOpenModal(this, UMBFY_EM_ENVIRONMENT_DETAILS_MODAL, {
+        data: { environment: item, initialTab: tab },
+      });
+      await this.#load();
+    } catch {
+      /* cancelled */
+    }
+  }
+
+  async #runMenuAction(item: EnvironmentDto, action: string): Promise<void> {
+    switch (action) {
+      case "details":
+        await this.#openDetails(item);
+        break;
+      case "edit":
+        await this.#openEdit(item);
+        break;
+      case "test":
+        await this.#test(item);
+        break;
+      case "capture":
+        if (!this.#canCapture(item)) {
+          this._snapshotError = this.localize.term("environmentManager_snapshotNone");
+          return;
+        }
+        await this.#capture(item);
+        break;
+      case "baseline":
+        await this.#setBaseline(item);
+        break;
+      case "drift":
+        await this.#checkDrift(item);
+        break;
+      case "view-drift":
+        await this.#openDrift(item);
+        break;
+      case "history":
+        await this.#openHistory(item);
+        break;
+      case "diagnostics":
+        await this.#openDiagnostics(item);
+        break;
+      case "credentials":
+        await this.#openCredentials(item);
+        break;
+      case "compare":
+        window.location.href = `${UMBFY_EM_SECTION_PATH}/view/sync-deploy`;
+        break;
+      case "activity":
+        window.location.href = `${UMBFY_EM_SECTION_PATH}/view/activity`;
+        break;
+      case "remove":
+        await this.#remove(item);
+        break;
+      default:
+        break;
     }
   }
 
@@ -509,11 +573,33 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
                   </div>
                 `
               : html`
-                  <ul>
+                  <div class="table-wrap desktop-only">
+                    <table class="env-table">
+                      <thead>
+                        <tr>
+                          <th>Environment</th>
+                          <th>Type</th>
+                          <th>Connection</th>
+                          <th>Umbraco</th>
+                          <th>Snapshot</th>
+                          <th>Drift</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${repeat(
+                          this._items,
+                          (item) => item.id,
+                          (item) => this.#renderEnvironmentRow(item),
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul class="mobile-cards">
                     ${repeat(
                       this._items,
                       (item) => item.id,
-                      (item) => this.#renderEnvironment(item),
+                      (item) => this.#renderEnvironmentCard(item),
                     )}
                   </ul>
                 `}
@@ -521,85 +607,102 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     `;
   }
 
-  #renderEnvironment(item: EnvironmentDto) {
+  #snapshotLabel(item: EnvironmentDto): string {
     const latest = this._latestByEnv[item.id];
+    if (!latest) return "None";
+    return `${latest.status} · ${latest.itemCount}`;
+  }
+
+  #driftLabel(item: EnvironmentDto): string {
     const drift = this._driftByEnv[item.id];
-    const capturing = this._capturingId === item.id;
-    const driftBusy = this._driftBusyId === item.id;
+    if (!drift?.baselineSnapshotId) return "No baseline";
+    return `${drift.status}${drift.active ? ` · ${drift.active}` : ""}`;
+  }
+
+  #menu(item: EnvironmentDto) {
     return html`
-      <li>
+      <select
+        class="action-menu"
+        aria-label=${`Actions for ${item.name}`}
+        @change=${(e: Event) => {
+          const el = e.target as HTMLSelectElement;
+          const value = el.value;
+          el.value = "";
+          if (value) void this.#runMenuAction(item, value);
+        }}
+      >
+        <option value="">Actions…</option>
+        <option value="details">View details</option>
+        <option value="edit">Edit</option>
+        <option value="test">Test connection</option>
+        <option value="capture">Capture snapshot</option>
+        <option value="baseline">Set baseline</option>
+        <option value="drift">Check drift</option>
+        <option value="view-drift">View drift</option>
+        <option value="history">Snapshots</option>
+        <option value="diagnostics">Diagnostics</option>
+        <option value="credentials">Credentials</option>
+        <option value="compare">Compare</option>
+        <option value="activity">View activity</option>
+        <option value="remove">Remove</option>
+      </select>
+    `;
+  }
+
+  #renderEnvironmentRow(item: EnvironmentDto) {
+    const latest = this._latestByEnv[item.id];
+    const warnBaseline = latest && !this._driftByEnv[item.id]?.baselineSnapshotId;
+    const busy =
+      this._capturingId === item.id
+        ? "Capturing…"
+        : this._driftBusyId === item.id
+          ? "Checking drift…"
+          : "";
+    return html`
+      <tr>
+        <td>
+          <strong>${item.name}</strong>
+          ${item.type.toLowerCase() === "local" ? html`<div class="meta">Local instance</div>` : nothing}
+          ${warnBaseline ? html`<div class="meta warn">Set drift baseline</div>` : nothing}
+          ${busy ? html`<div class="meta">${busy}</div>` : nothing}
+        </td>
+        <td>${item.type}</td>
+        <td>
+          <umbfy-em-status-badge
+            status=${item.connectionStatus}
+            label=${describeConnectionStatus(item.connectionStatus)}
+          ></umbfy-em-status-badge>
+        </td>
+        <td>${item.detectedUmbracoVersion ?? "—"}</td>
+        <td>${this.#snapshotLabel(item)}</td>
+        <td>${this.#driftLabel(item)}</td>
+        <td>
+          <div class="row-actions">
+            <uui-button look="secondary" compact label="Details" @click=${() => this.#openDetails(item)}></uui-button>
+            ${this.#menu(item)}
+          </div>
+        </td>
+      </tr>
+    `;
+  }
+
+  #renderEnvironmentCard(item: EnvironmentDto) {
+    return html`
+      <li class="env-card">
         <div class="row">
           <div>
             <strong>${item.name}</strong>
             <div class="meta">
-              <span>${item.type}${item.isProduction ? ` · ${this.localize.term("environmentManager_production")}` : ""}</span>
-              ${item.endpoint ? html`<span>${item.endpoint}</span>` : nothing}
-              <span>Connection: ${describeConnectionStatus(item.connectionStatus)}</span>
-              <span
-                >${this.localize.term("environmentManager_driftStatus")}:
-                ${drift?.baselineSnapshotId
-                  ? `${drift.status}${drift.active ? ` · ${drift.active} findings` : ""}`
-                  : this.localize.term("environmentManager_driftNoBaseline")}</span
-              >
-              ${item.detectedUmbracoVersion
-                ? html`<span>Umbraco ${item.detectedUmbracoVersion}${item.detectedPackageVersion ? ` · EM ${item.detectedPackageVersion}` : ""}</span>`
-                : nothing}
-              ${item.verifiedRemoteIdentity
-                ? html`<span>${this.localize.term("environmentManager_remoteIdentity")}: ${item.verifiedRemoteIdentity}</span>`
-                : nothing}
-              ${item.discoveredCapabilities?.length
-                ? html`<span>${this.localize.term("environmentManager_capabilities")}: ${item.discoveredCapabilities.join(", ")}</span>`
-                : nothing}
-            </div>
-            <div class="snapshot-panel">
-              <strong>${this.localize.term("environmentManager_latestSnapshot")}</strong>
-              ${latest
-                ? html`
-                    <div class="meta">
-                      <span>${this.localize.term("environmentManager_snapshotStatus")}: ${latest.status}</span>
-                      <span>${this.localize.term("environmentManager_snapshotCaptured")}: ${latest.capturedUtc}</span>
-                      <span>${this.localize.term("environmentManager_snapshotItems")}: ${latest.itemCount}</span>
-                      <span>${this.localize.term("environmentManager_snapshotSchema")}: v${latest.schemaVersion}</span>
-                      <span>${this.localize.term("environmentManager_snapshotFingerprint")}: ${abbreviateFingerprint(latest.stateFingerprint)}</span>
-                      ${latest.umbracoVersion ? html`<span>Umbraco ${latest.umbracoVersion}</span>` : nothing}
-                    </div>
-                  `
-                : html`<p class="muted">${this.localize.term("environmentManager_snapshotNone")}</p>`}
-              <p class="muted">${this.localize.term("environmentManager_driftReadOnly")}</p>
+              <span>${item.type}</span>
+              <span>${describeConnectionStatus(item.connectionStatus)}</span>
+              <span>Umbraco ${item.detectedUmbracoVersion ?? "—"}</span>
+              <span>Snapshot: ${this.#snapshotLabel(item)}</span>
+              <span>Drift: ${this.#driftLabel(item)}</span>
             </div>
           </div>
-          <div class="actions">
-            <uui-button look="secondary" label=${this.localize.term("environmentManager_testConnection")} @click=${() => this.#test(item)}></uui-button>
-            ${this.#canCapture(item)
-              ? html`
-                  <uui-button
-                    look="primary"
-                    .disabled=${capturing}
-                    label=${capturing
-                      ? this.localize.term("environmentManager_snapshotCapturing")
-                      : this.localize.term("environmentManager_captureSnapshot")}
-                    @click=${() => this.#capture(item)}
-                  ></uui-button>
-                `
-              : nothing}
-            <uui-button
-              look="secondary"
-              .disabled=${driftBusy || !latest}
-              label=${this.localize.term("environmentManager_driftSetBaseline")}
-              @click=${() => this.#setBaseline(item)}
-            ></uui-button>
-            <uui-button
-              look="primary"
-              .disabled=${driftBusy || !drift?.baselineSnapshotId}
-              label=${driftBusy ? this.localize.term("environmentManager_driftChecking") : this.localize.term("environmentManager_driftCheckNow")}
-              @click=${() => this.#checkDrift(item)}
-            ></uui-button>
-            <uui-button look="secondary" label=${this.localize.term("environmentManager_driftView")} @click=${() => this.#openDrift(item)}></uui-button>
-            <uui-button look="secondary" label=${this.localize.term("environmentManager_viewHistory")} @click=${() => this.#openHistory(item)}></uui-button>
-            <uui-button look="secondary" label=${this.localize.term("environmentManager_diagnosticsOpen")} @click=${() => this.#openDiagnostics(item)}></uui-button>
-            <uui-button look="secondary" label=${this.localize.term("environmentManager_credentialsOpen")} @click=${() => this.#openCredentials(item)}></uui-button>
-            <uui-button look="secondary" label=${this.localize.term("environmentManager_edit")} @click=${() => this.#openEdit(item)}></uui-button>
-            <uui-button look="danger" label=${this.localize.term("environmentManager_remove")} @click=${() => this.#remove(item)}></uui-button>
+          <div class="row-actions">
+            <uui-button look="primary" compact label="Details" @click=${() => this.#openDetails(item)}></uui-button>
+            ${this.#menu(item)}
           </div>
         </div>
       </li>
@@ -968,6 +1071,53 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     .actions {
       display: grid;
       gap: var(--uui-size-space-1);
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    .env-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .env-table th,
+    .env-table td {
+      text-align: left;
+      padding: var(--uui-size-space-3) var(--uui-size-space-2);
+      border-bottom: 1px solid var(--uui-color-border);
+      vertical-align: top;
+    }
+    .env-table th {
+      color: var(--uui-color-text-alt);
+      font-size: 0.85rem;
+    }
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-2);
+      align-items: center;
+    }
+    .action-menu {
+      min-height: 2rem;
+      max-width: 10rem;
+    }
+    .meta.warn {
+      color: var(--uui-color-warning-contrast, inherit);
+    }
+    .mobile-cards {
+      display: none;
+    }
+    @media (max-width: 900px) {
+      .desktop-only {
+        display: none;
+      }
+      .mobile-cards {
+        display: grid;
+      }
+      .env-card {
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        padding: var(--uui-size-space-3);
+      }
     }
     .snapshot-panel {
       margin-top: var(--uui-size-space-3);

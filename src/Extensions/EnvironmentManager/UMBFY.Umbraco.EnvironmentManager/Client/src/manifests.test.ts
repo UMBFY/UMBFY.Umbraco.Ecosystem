@@ -43,10 +43,14 @@ describe("manifests", () => {
     );
   });
 
-  it("registers environment and settings modals", () => {
+  it("registers environment, settings, details, activity, setup, and license modals", () => {
     const modals = manifests.filter((m) => m.type === "modal").map((m) => m.alias);
     expect(modals).toContain("UMBFY.EnvironmentManager.Modal.EnvironmentForm");
     expect(modals).toContain("UMBFY.EnvironmentManager.Modal.Settings");
+    expect(modals).toContain("UMBFY.EnvironmentManager.Modal.EnvironmentDetails");
+    expect(modals).toContain("UMBFY.EnvironmentManager.Modal.ActivityDetails");
+    expect(modals).toContain("UMBFY.EnvironmentManager.Modal.SetupWizard");
+    expect(modals).toContain("UMBFY.EnvironmentManager.Modal.LicenseActivate");
   });
 
   it("orders Sync & Deploy above Activity and Settings", () => {

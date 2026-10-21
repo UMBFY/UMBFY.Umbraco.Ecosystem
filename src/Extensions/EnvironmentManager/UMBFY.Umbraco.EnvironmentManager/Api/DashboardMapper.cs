@@ -30,6 +30,13 @@ internal static class DashboardMapper
                     DetectedUmbracoVersion = e.DetectedUmbracoVersion,
                     DetectedPackageVersion = e.DetectedPackageVersion,
                     IsLocalInstance = e.IsLocalInstance,
+                    SnapshotItemCount = e.SnapshotItemCount,
+                    SnapshotStatus = e.SnapshotStatus,
+                    DriftBaselineConfigured = e.DriftBaselineConfigured,
+                    DriftStatus = e.DriftStatus,
+                    DriftActiveFindings = e.DriftActiveFindings,
+                    LastSuccessfulConnectionUtc = e.LastSuccessfulConnectionUtc,
+                    ReadinessWarnings = e.ReadinessWarnings.ToArray(),
                 }).ToArray(),
             },
             Deployments = new DashboardDeploymentsResponseModel

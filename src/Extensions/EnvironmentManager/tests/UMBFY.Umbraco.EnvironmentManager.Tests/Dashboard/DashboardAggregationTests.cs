@@ -118,6 +118,8 @@ public sealed class DashboardAggregationTests
         Assert.Equal(ConnectionStatus.Healthy.ToString(), summary.Environments.Items[0].ConnectionStatus);
         Assert.True(summary.Environments.Items[0].IsLocalInstance);
         Assert.Equal("18.2.1", summary.Environments.Items[0].DetectedUmbracoVersion);
+        Assert.False(summary.Environments.Items[0].DriftBaselineConfigured);
+        Assert.Null(summary.Environments.Items[0].SnapshotStatus);
     }
 
     private static EnvironmentDashboardService CreateService(
