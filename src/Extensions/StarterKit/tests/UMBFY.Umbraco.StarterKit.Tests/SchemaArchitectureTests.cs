@@ -77,7 +77,8 @@ public sealed class SchemaArchitectureTests
         Assert.Contains("h1", StarterKitDataTypeCatalog.HeadingLevelItems);
         Assert.Equal(["small", "medium", "large", "viewport"], StarterKitDataTypeCatalog.HeroHeightItems);
         Assert.Contains(StarterKitDataTypeCatalog.AllNamedKeys, x => x.Name == StarterKitDataTypeCatalog.HeroHeightName);
-        Assert.Contains("md", StarterKitDataTypeCatalog.ButtonSizeItems);
+        // The values the button renderer reads (stored "sm" / "md" / "lg" from schema v4 still map to them).
+        Assert.Equal(["small", "medium", "large"], StarterKitDataTypeCatalog.ButtonSizeItems);
     }
 
     [Fact]

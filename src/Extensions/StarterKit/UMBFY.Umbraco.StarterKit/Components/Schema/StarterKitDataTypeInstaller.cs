@@ -215,9 +215,12 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.ContainerWidthName,
                 SchemaFolderCatalog.DtLayoutResponsiveKey,
                 StarterKitDataTypeCatalog.ContainerWidthItems,
+                PropertyEditorCatalog.VisualChoice,
+                reconcile: true,
                 created,
                 skipped,
-                cancellationToken)
+                cancellationToken,
+                visual: "media-width")
             .ConfigureAwait(false);
 
         IDataType singleImage = await EnsureMediaPickerAsync(

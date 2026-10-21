@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.77.0
+
+**Block settings: every short choice is a picture, every block has the same tabs in the same order.** Covers the settings of every block, of header and footer rows and items, and of the Image block. Nothing stored changes: the editors are swapped on the same data types and only package properties move between package tabs. Pages render exactly as before (no renderer, view or stylesheet change).
+
+Editing:
+
+- **Pictures instead of drop-downs** for Two Columns Column Widths, Text + Image Media Width, Contact Form and Newsletter Style, Header row Shape / Height / Bottom Edge, Footer row Column Widths / On Phones and Footer item Alignment. Each shows a Default tile with what an empty value renders (e.g. 50 / 50, Stacked, one column on phones).
+- **One tab layout everywhere: Design, Layout, Responsive, Advanced.** The 21 blocks that take Background, Spacing and Visibility from the Block Chrome composition showed four tabs (Design, Appearance, Layout, Responsive) because the composition had its own "Appearance" tab; Background now sits in Design, Spacing in Layout. Header/footer rows and items and the Image block had "Appearance" / "Visibility" tabs; they follow the same layout (a row's Spacing and Width under Layout, Move into the Phone Menu under Responsive).
+- **One order:** Style first, then Background, the text styles and Design & Motion; a block's own layout choices before Gap, Spacing and Width & Alignment. Contact Form and Newsletter listed Style fourth.
+- **Labels above the visual editors** on every block (Contact Form, Newsletter, Section, Two and Three Columns, Search Results and header/footer rows had them squeezed to the side). "Responsive Settings" is "Visibility" everywhere; the Text block's whole-block style is "Body Text Style" (next to Heading and Intro Text Style); Design & Motion no longer repeats its intro.
+- **Background is picked by sight.** The kind (Theme, Colour, Gradient, Image, None, Custom) is a row of tiles in the theme's colours; colour schemes are swatches with their contrast; a gradient takes a shape (straight or from the centre), one of eight direction arrows and two colour dots; image overlays take a colour swatch and a strength slider with named stops (Light, Medium, Strong). The overlay for a Hero's own photo or video only shows on the Hero (or where a value already uses it); it showed on every block.
+- **Heading Style no longer competes with the Heading editor.** Content › Heading owns the tag, size, weight and alignment; Heading Style keeps the theme look (drawn as "Aa" tiles at each size), colour, font and spacing. Its HTML element, alignment, justify and weight are gone (the heading's weight is applied with priority, so Heading Style's weight never showed on section headings). A heading style that still holds one of those says so, with "Use the heading's own" to clear it; until cleared it applies as before.
+- **Button Size and Icon Position** keep their chip pickers. A second installer step reset them to plain drop-downs on every upgrade, and Button Size to the old "sm / md / lg" list in between.
+
+Unused properties: every property a new site gets is read by the renderer. Fields retired earlier (Text Colour, Intro Text Style on Tabs and Video, menu link icon and description) are still removed on upgrade when no content uses them; where a value is stored they stay, because the renderer still applies that value.
+
+Upgrades: the schema installer no longer rewrites anything on a run with nothing to change (heading help text, Gallery "Open Images Full Size", Button Size / Icon Position and empty composed tabs went back and forth on every run).
+
 ## 0.76.0
 
 **Cards: every choice is a picture, each card has its own style and shape, and every card type renders properly.** Covers Card Grid cards and the per-item settings of Feature Grid, Statistics, Testimonials and Pricing. Nothing stored changes: the editors are swapped on the same data types, and the new Item Design stores the same Component Design value. Kit sites change only inside card sections (44 of 216 pages; card text identical): card images now fill the card's width.

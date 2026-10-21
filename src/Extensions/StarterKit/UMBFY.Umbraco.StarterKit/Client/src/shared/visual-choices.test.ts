@@ -3,8 +3,19 @@ import {
   ASPECT_RATIOS,
   CARD_TYPES,
   CARD_WIDTHS,
+  COLUMN_RATIOS,
+  CONTACT_FORM_STYLES,
+  FOOTER_COLUMN_WIDTHS,
+  FOOTER_PHONE_LAYOUTS,
   GRID_COLUMNS,
+  HEADER_EDGES,
+  HEADER_HEIGHTS,
+  HEADER_SHAPES,
   IMAGE_POSITIONS,
+  ITEM_ALIGNMENTS,
+  MEDIA_WIDTHS,
+  NEWSLETTER_STYLES,
+  VISUAL_CHOICE_SETS,
   selectedVisual,
   visualChoiceSet,
   visualOptions,
@@ -69,5 +80,48 @@ describe("item design (0.76)", () => {
     expect(matchStyleLook({ preset: "elevated", radius: "medium", shadow: "elevated" }, ITEM_LOOKS)).toBe("elevated");
     expect(itemDefault("preset")).toBe("Theme card");
     expect(itemDefault("radius")).toBe("From the theme");
+  });
+});
+
+describe("section and builder settings (0.77)", () => {
+  // The items each data type stores (server: StarterKitComponentSchemaInstaller / FooterBuilderChoices / HeaderBuilderChoices).
+  const sets: Array<[string, string[]]> = [
+    ["column-ratio", ["50-50", "33-67", "67-33", "25-75", "75-25"]],
+    ["media-width", ["narrow", "default", "wide", "full"]],
+    ["footer-columns", ["equal", "wide-first", "wide-middle", "wide-last"]],
+    ["footer-phone", ["stack", "two", "center"]],
+    ["item-align", ["start", "center", "end"]],
+    ["header-shape", ["standard", "floating"]],
+    ["header-height", ["standard", "compact", "tall"]],
+    ["header-edge", ["none", "line", "shadow"]],
+    ["contact-form", ["stacked", "split", "card"]],
+    ["newsletter", ["stacked", "inline", "card", "banner"]],
+  ];
+
+  it("draws every stored value; the value the renderer falls back to is the Default tile", () => {
+    for (const [id, items] of sets) {
+      const set = visualChoiceSet(id, items)!;
+      expect(set, id).toBe(VISUAL_CHOICE_SETS[id]);
+      const tiles = visualOptions(set, items);
+      // Every value but the Default one has its own drawn tile, and nothing unknown is added.
+      expect(tiles.every((o) => o.visual), id).toBe(true);
+      expect([...set.defaultValues!, ...tiles.map((o) => o.value)].sort(), id).toEqual([...items].sort());
+      expect(selectedVisual(set, set.defaultValues![0]), id).toBeNull();
+      expect(set.inherit.visual, id).toBeDefined();
+    }
+  });
+
+  it("keeps the renderers' fallbacks as Default", () => {
+    expect(COLUMN_RATIOS.defaultValues).toEqual(["50-50"]);
+    expect(MEDIA_WIDTHS.defaultValues).toEqual(["default"]);
+    expect(FOOTER_COLUMN_WIDTHS.defaultValues).toEqual(["equal"]);
+    expect(FOOTER_PHONE_LAYOUTS.defaultValues).toEqual(["stack"]);
+    expect(ITEM_ALIGNMENTS.defaultValues).toEqual(["start"]);
+    expect(HEADER_SHAPES.defaultValues).toEqual(["standard"]);
+    expect(HEADER_HEIGHTS.defaultValues).toEqual(["standard"]);
+    expect(HEADER_EDGES.defaultValues).toEqual(["none"]);
+    expect(CONTACT_FORM_STYLES.defaultValues).toEqual(["stacked"]);
+    expect(NEWSLETTER_STYLES.defaultValues).toEqual(["stacked"]);
+    expect(CONTACT_FORM_STYLES.inherit.detail).toBe("Stacked");
   });
 });

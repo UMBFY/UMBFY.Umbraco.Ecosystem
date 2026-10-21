@@ -33,7 +33,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         IDataType style = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.NewsletterStyleDataTypeKey, "UMBFY - Newsletter Style", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["stacked", "inline", "card", "banner"], null, reconcile: true, created, skipped, cancellationToken)
+                ["stacked", "inline", "card", "banner"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "newsletter")
             .ConfigureAwait(false);
         IDataType nameFields = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.NewsletterNameFieldsDataTypeKey, "UMBFY - Newsletter Name Fields", SchemaFolderCatalog.DtThemeAppearanceKey,

@@ -20,13 +20,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
         List<string> skipped,
         CancellationToken cancellationToken)
     {
-        async Task<IDataType> Dropdown(Guid key, string name, IReadOnlyList<string> items) =>
-            await _siteDataTypes.EnsureDropdownAsync(key, name, SchemaFolderCatalog.DtThemeAppearanceKey, items.ToArray(), null, reconcile: true, created, skipped, cancellationToken)
+        // 0.77: a visual name draws each choice (Visual Choice editor); the stored value stays the same.
+        async Task<IDataType> Dropdown(Guid key, string name, IReadOnlyList<string> items, string? visual = null) =>
+            await _siteDataTypes.EnsureDropdownAsync(
+                    key, name, SchemaFolderCatalog.DtThemeAppearanceKey, items.ToArray(), visual is null ? null : PropertyEditorCatalog.VisualChoice,
+                    reconcile: true, created, skipped, cancellationToken, visual)
                 .ConfigureAwait(false);
 
-        IDataType shape = await Dropdown(HeaderBuilderAliases.ShapeDataTypeKey, "UMBFY - Header Row Shape", HeaderBuilderChoices.Shapes).ConfigureAwait(false);
-        IDataType height = await Dropdown(HeaderBuilderAliases.HeightDataTypeKey, "UMBFY - Header Row Height", HeaderBuilderChoices.Heights).ConfigureAwait(false);
-        IDataType edge = await Dropdown(HeaderBuilderAliases.EdgeDataTypeKey, "UMBFY - Header Row Edge", HeaderBuilderChoices.Edges).ConfigureAwait(false);
+        IDataType shape = await Dropdown(HeaderBuilderAliases.ShapeDataTypeKey, "UMBFY - Header Row Shape", HeaderBuilderChoices.Shapes, "header-shape").ConfigureAwait(false);
+        IDataType height = await Dropdown(HeaderBuilderAliases.HeightDataTypeKey, "UMBFY - Header Row Height", HeaderBuilderChoices.Heights, "header-height").ConfigureAwait(false);
+        IDataType edge = await Dropdown(HeaderBuilderAliases.EdgeDataTypeKey, "UMBFY - Header Row Edge", HeaderBuilderChoices.Edges, "header-edge").ConfigureAwait(false);
         IDataType logoSize = await Dropdown(HeaderBuilderAliases.LogoSizeDataTypeKey, "UMBFY - Header Logo Size", HeaderBuilderChoices.LogoSizes).ConfigureAwait(false);
         IDataType textStyle = await Dropdown(HeaderBuilderAliases.TextStyleDataTypeKey, "UMBFY - Header Text Style", HeaderBuilderChoices.TextStyles).ConfigureAwait(false);
         IDataType socialStyle = await Dropdown(HeaderBuilderAliases.SocialStyleDataTypeKey, "UMBFY - Header Social Style", HeaderBuilderChoices.SocialStyles).ConfigureAwait(false);
@@ -108,9 +111,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 HeaderBuilderAliases.ItemSettingsKey, HeaderBuilderAliases.ItemSettings, "Header Item Settings",
                 "Phone menu and visibility of a header item.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
-                    Prop(HeaderBuilderAliases.InPhoneMenu, "Move into the Phone Menu", nav.ToggleOn, "appearance", "Appearance", 0,
+                    Prop(HeaderBuilderAliases.InPhoneMenu, "Move into the Phone Menu", nav.ToggleOn, "responsive", "Responsive", 1,
                         "On phones, show this in the menu that opens from the menu button instead of in the bar. Menus always go there; the logo never does."),
-                    Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this item on specific devices."),
+                    Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this item on specific devices."),
                     Prop(SiteBuilderAliases.HideBlock, "Hide This Item", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the item without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);

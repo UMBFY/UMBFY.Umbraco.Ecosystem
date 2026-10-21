@@ -77,3 +77,17 @@ export function typographySummary(value: TypographyStyleValue, presets: DesignTe
   if (value.responsive?.tablet || value.responsive?.mobile) parts.push("per device");
   return parts.join(" · ");
 }
+
+/** Settings a block's Heading editor owns (0.77); stored here they still apply, so the picker shows and clears them. */
+export function headingOwnedSettings(value: TypographyStyleValue): Array<{ key: keyof TypographyStyleValue; label: string }> {
+  const owned: Array<{ key: keyof TypographyStyleValue; label: string }> = [];
+  if (value.element) owned.push({ key: "element", label: `HTML tag ${value.element}` });
+  if (value.alignment) owned.push({ key: "alignment", label: `alignment ${value.alignment === "start" ? "left" : value.alignment === "end" ? "right" : value.alignment}` });
+  if (value.weight) owned.push({ key: "weight", label: `weight ${value.weight}` });
+  return owned;
+}
+
+/** Looks offered for a heading: the theme's own styles, Display and Heading sizes, and the current one if it is another. */
+export function headingLooks(presets: ReadonlyArray<DesignTextPreset>, current: string | undefined): DesignTextPreset[] {
+  return presets.filter((p) => p.builtIn === false || p.group === "Display" || p.group === "Heading" || p.roleId === current);
+}

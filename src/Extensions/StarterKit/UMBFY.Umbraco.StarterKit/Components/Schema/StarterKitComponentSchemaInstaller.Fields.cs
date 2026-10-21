@@ -46,11 +46,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("body", "Body", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.ContentMediaContentKey, Labels(
-            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
             ("body", "Body", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.CtaBannerContentKey, Labels(
-            ("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph)."),
+            ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
             ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.HeroContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
@@ -122,7 +122,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.ImageGalleryContentKey, Labels(
             ("items", "Images with Captions", "Images with their own alt text and caption, shown first."),
             ("images", "More Images", "Quick add: images without captions (alt text comes from the media item)."),
-            ("enableLightbox", "Open Full Size", "Let visitors open each image full size in a new tab."))),
+            ("enableLightbox", GalleryZoomName, GalleryZoomDescription))),
         (ComponentSchemaAliases.GalleryItemKey, Labels(
             ("image", "Image", "The photo or graphic."),
             ("altText", "Alt Text", "Describe the image for screen readers."),
@@ -217,9 +217,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
         foreach (Guid element in HeadingEditorElements)
         {
             await RepointPropertyAsync(element, "heading", dts.Heading, fromTextBox, created, cancellationToken).ConfigureAwait(false);
+            // 0.77: the same help as ContentLabels (two texts made every upgrade rewrite them back and forth).
             await EnsurePropertyLabelsAsync(
                     element,
-                    Labels(("heading", "Heading", "Title text and the HTML tag (h1–h6 or paragraph).")),
+                    Labels(("heading", "Heading", EyebrowInHeadingElements.Contains(element)
+                        ? "Title, HTML tag, optional eyebrow, weight and line."
+                        : "Title text and the HTML tag (h1–h6 or paragraph).")),
                     created,
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -363,7 +366,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// <summary>
     /// Section content types where eyebrow lives in the Heading editor; the separate field is Advanced/legacy.
     /// </summary>
-    private static readonly Guid[] EyebrowInHeadingElements =
+    internal static readonly Guid[] EyebrowInHeadingElements =
     [
         ComponentSchemaAliases.HeroContentKey,
         ComponentSchemaAliases.FeatureGridContentKey,

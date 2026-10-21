@@ -21,15 +21,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
         List<string> skipped,
         CancellationToken cancellationToken)
     {
-        async Task<IDataType> Dropdown(Guid key, string name, string[] items) =>
-            await _siteDataTypes.EnsureDropdownAsync(key, name, SchemaFolderCatalog.DtThemeAppearanceKey, items, null, reconcile: true, created, skipped, cancellationToken)
+        // 0.77: a visual name draws each choice (Visual Choice editor); the stored value stays the same.
+        async Task<IDataType> Dropdown(Guid key, string name, string[] items, string? visual = null) =>
+            await _siteDataTypes.EnsureDropdownAsync(
+                    key, name, SchemaFolderCatalog.DtThemeAppearanceKey, items, visual is null ? null : PropertyEditorCatalog.VisualChoice,
+                    reconcile: true, created, skipped, cancellationToken, visual)
                 .ConfigureAwait(false);
 
-        IDataType columnWidths = await Dropdown(FooterBuilderAliases.ColumnWidthsDataTypeKey, "UMBFY - Footer Column Widths", FooterBuilderChoices.ColumnWidths.ToArray()).ConfigureAwait(false);
-        IDataType phoneLayout = await Dropdown(FooterBuilderAliases.PhoneLayoutDataTypeKey, "UMBFY - Footer Phone Layout", FooterBuilderChoices.PhoneLayouts.ToArray()).ConfigureAwait(false);
+        IDataType columnWidths = await Dropdown(FooterBuilderAliases.ColumnWidthsDataTypeKey, "UMBFY - Footer Column Widths", FooterBuilderChoices.ColumnWidths.ToArray(), "footer-columns").ConfigureAwait(false);
+        IDataType phoneLayout = await Dropdown(FooterBuilderAliases.PhoneLayoutDataTypeKey, "UMBFY - Footer Phone Layout", FooterBuilderChoices.PhoneLayouts.ToArray(), "footer-phone").ConfigureAwait(false);
         IDataType contactStyle = await Dropdown(FooterBuilderAliases.ContactStyleDataTypeKey, "UMBFY - Footer Contact Style", FooterBuilderChoices.ContactStyles.ToArray()).ConfigureAwait(false);
         IDataType socialStyle = await Dropdown(FooterBuilderAliases.SocialStyleDataTypeKey, "UMBFY - Footer Social Style", FooterBuilderChoices.SocialStyles.ToArray()).ConfigureAwait(false);
-        IDataType itemAlign = await Dropdown(FooterBuilderAliases.ItemAlignDataTypeKey, "UMBFY - Footer Item Alignment", FooterBuilderChoices.Alignments.ToArray()).ConfigureAwait(false);
+        IDataType itemAlign = await Dropdown(FooterBuilderAliases.ItemAlignDataTypeKey, "UMBFY - Footer Item Alignment", FooterBuilderChoices.Alignments.ToArray(), "item-align").ConfigureAwait(false);
         IDataType linksLayout = await Dropdown(FooterBuilderAliases.LinksLayoutDataTypeKey, "UMBFY - Footer Links Layout", FooterBuilderChoices.LinkLayouts.ToArray()).ConfigureAwait(false);
         IDataType textStyle = await Dropdown(FooterBuilderAliases.TextStyleDataTypeKey, "UMBFY - Footer Text Style", FooterBuilderChoices.TextStyles.ToArray()).ConfigureAwait(false);
         IDataType imageSize = await Dropdown(FooterBuilderAliases.ImageSizeDataTypeKey, "UMBFY - Footer Image Size", FooterBuilderChoices.ImageSizes.ToArray()).ConfigureAwait(false);
@@ -122,8 +125,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 FooterBuilderAliases.ItemSettingsKey, FooterBuilderAliases.ItemSettings, "Footer Item Settings",
                 "Alignment and visibility of a footer item.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
-                    Prop(FooterBuilderAliases.Align, "Alignment", itemAlign, "appearance", "Appearance", 0, "Start, centre or end of its column."),
-                    Prop("responsive", "Visibility", dts.Responsive, "responsive", "Visibility", 0, "Hide this item on specific devices."),
+                    Prop(FooterBuilderAliases.Align, "Alignment", itemAlign, "layout", "Layout", 0, "Start, centre or end of its column."),
+                    Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this item on specific devices."),
                     Prop(SiteBuilderAliases.HideBlock, "Hide This Item", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the item without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
