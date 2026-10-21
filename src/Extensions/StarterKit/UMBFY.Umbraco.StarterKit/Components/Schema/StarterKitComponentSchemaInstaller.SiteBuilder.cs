@@ -304,6 +304,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
         IDataType newsletterTarget = await EnsureNewsletterElementsAsync(dts, layoutAppearance, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureHeroFormAsync(created, skipped, cancellationToken).ConfigureAwait(false);
 
         // 3. Universal settings + variant pickers + icon pickers on existing components ---------
         foreach ((_, Guid settingsKey) in ComponentSettings)
@@ -657,6 +658,42 @@ public sealed partial class StarterKitComponentSchemaInstaller
             [SiteBuilderAliases.HeadingStyle] = ("Heading Style", HeadingStyleHelp),
             ["typography"] = ("Body Text Style", "Size, weight and colour of the body text. The heading and intro have their own styles."),
         };
+
+    /// <summary>
+    /// 0.80: Hero › Split with Form shows one Contact Form or Newsletter Signup beside the copy. The form is the same
+    /// block as on a page (own settings, delivery and spam protection), held in the Hero's Form field.
+    /// </summary>
+    private async Task EnsureHeroFormAsync(List<string> created, List<string> skipped, CancellationToken cancellationToken)
+    {
+        if (_contentTypes.Get(ComponentSchemaAliases.HeroContentKey) is not { } hero)
+        {
+            return;
+        }
+
+        IDataType forms = await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.HeroFormDataTypeKey,
+                "UMBFY - Hero Form",
+                [
+                    (SiteBuilderAliases.ContactFormBlockKey, SiteBuilderAliases.ContactFormSettingsKey),
+                    (SiteBuilderAliases.NewsletterBlockKey, SiteBuilderAliases.NewsletterSettingsKey),
+                ],
+                SchemaFolderCatalog.DtContentKey,
+                maxBlocks: 1,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (await EnsureMissingPropertiesAsync(
+                hero,
+                [
+                    FullWidthProp(SiteBuilderAliases.HeroForm, "Form", forms, "content", "Content", 5,
+                        "A contact form or newsletter signup beside the text. Shown when Style is Split with Form."),
+                ],
+                cancellationToken).ConfigureAwait(false))
+        {
+            created.Add(ComponentSchemaAliases.HeroContent + ":form");
+        }
+    }
 
     private async Task EnsurePropertyLabelsAsync(
         Guid contentTypeKey,

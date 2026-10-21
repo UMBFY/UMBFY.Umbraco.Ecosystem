@@ -213,6 +213,19 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         background: var(--uui-color-selected);
         opacity: 0.4;
       }
+      /* Copy beside a form card (Hero › Split with Form): the card is outlined like a form panel. */
+      .thumb[data-layout="form"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 4px 3px 3px;
+        column-gap: 6px;
+      }
+      .thumb[data-layout="form"] i:first-child {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+        background: var(--uui-color-surface);
+        border: 2px solid var(--uui-color-selected);
+        opacity: 0.6;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

@@ -30,6 +30,20 @@ public interface IStarterKitDataTypeInstaller
         string? blockLabel = null,
         int maxBlocks = 50);
 
+    /// <summary>
+    /// 0.80: a Block List offering several element types, each with its settings type. Created once; an existing data
+    /// type (and anything a site changed on it) is kept.
+    /// </summary>
+    Task<IDataType> EnsureBlockListAsync(
+        Guid key,
+        string name,
+        IReadOnlyList<(Guid Content, Guid? Settings)> blocks,
+        Guid folderKey,
+        int maxBlocks,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default);
+
     /// <summary>0.76: what each entry of an existing Block List shows (no-op when the data type is missing or already labelled).</summary>
     Task EnsureBlockListLabelAsync(Guid key, string label, List<string> created, CancellationToken cancellationToken = default);
 
@@ -522,6 +536,49 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         return blockLabel is null
             ? dataType
             : await WithBlockLabelAsync(dataType, blockLabel, created, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IDataType> EnsureBlockListAsync(
+        Guid key,
+        string name,
+        IReadOnlyList<(Guid Content, Guid? Settings)> blocks,
+        Guid folderKey,
+        int maxBlocks,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (await _dataTypes.GetAsync(key).ConfigureAwait(false) is { } existing)
+        {
+            skipped.Add("datatype:" + name);
+            return existing;
+        }
+
+        var configuration = new BlockListConfiguration
+        {
+            Blocks =
+            [
+                .. blocks.Select(b => new BlockListConfiguration.BlockConfiguration
+                {
+                    ContentElementTypeKey = b.Content,
+                    SettingsElementTypeKey = b.Settings,
+                }),
+            ],
+            ValidationLimit = new BlockListConfiguration.NumberRange { Min = 0, Max = maxBlocks },
+        };
+
+        return await CreateDataTypeAsync(
+                key,
+                name,
+                Constants.PropertyEditors.Aliases.BlockList,
+                StarterKitDataTypeCatalog.BlockListUiAlias,
+                folderKey,
+                configuration,
+                ValueStorageType.Ntext,
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task EnsureBlockListLabelAsync(Guid key, string label, List<string> created, CancellationToken cancellationToken = default)

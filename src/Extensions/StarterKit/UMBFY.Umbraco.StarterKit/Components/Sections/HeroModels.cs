@@ -20,8 +20,15 @@ public sealed record HeroContent(
     string HeadingLine = "none",
     string HeadingLineWidth = "m",
     MediaSourceKind MediaKind = MediaSourceKind.None,
-    bool HeadingIsParagraph = false)
+    bool HeadingIsParagraph = false,
+    string? FormHtml = null)
 {
+    /// <summary>
+    /// Split with Form: the embedded Contact Form / Newsletter Signup, already rendered by its own mapper (trusted
+    /// package markup, written as is).
+    /// </summary>
+    public bool HasForm => !string.IsNullOrWhiteSpace(FormHtml);
+
     public bool HasMedia =>
         MediaKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo
             ? !string.IsNullOrWhiteSpace(EmbedUrl)

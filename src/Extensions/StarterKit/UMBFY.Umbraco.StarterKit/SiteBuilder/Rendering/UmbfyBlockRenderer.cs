@@ -151,6 +151,19 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             return PreviewNote(context, $"No renderer is registered for the block type “{alias}”.");
         }
 
+        // Embedded blocks (the Hero's Form) render through their own mappers into the area of the same name.
+        foreach ((string slot, BlockListModel items) in EmbeddedBlocks.ToRender(content, settings))
+        {
+            StringBuilder embedded = new();
+            foreach (BlockListItem item in items)
+            {
+                embedded.Append(await RenderBlockAsync(html, item.Content, item.Settings, item.ContentKey, new Dictionary<string, string>(), context)
+                    .ConfigureAwait(false));
+            }
+
+            areas = new Dictionary<string, string>(areas, StringComparer.OrdinalIgnoreCase) { [slot] = embedded.ToString() };
+        }
+
         UmbfyBlockView? view;
         try
         {

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.80.0
+
+**Hero › Split with Form.** A new Hero style: the copy on one side and a Contact Form or Newsletter Signup on the other, in a raised card. It's for lead-generation and demo-request pages.
+
+- **Same form blocks.** The form goes in the Hero's new **Form** field (Content tab). It is the same block as on a page, with its own fields, delivery (email, backoffice, newsletter provider), spam checks and thank-you message. Submissions land in the backoffice like any other form.
+- **Readable on any background.** The card always uses the theme's surface colours, so the form reads on a dark or image Hero too. Inside the card, the form's own band, padding, and split or card style are left out.
+- **Side by side only when there's room.** The card sits beside the copy when the Hero's content is wide enough. On tablets, phones and Narrow Heroes it stacks under the copy, and the supporting line stays with the copy.
+- **Fallback.** Without a form, the style shows the Hero's media like a split Hero. A newsletter form with no newsletter set up is hidden from visitors, as on a page.
+- **Upgrades.** The style and the field are added on upgrade. No existing Hero changes. Pages with a form in the Hero are never served from the output cache.
+- **Upgrade time.** A site jumping straight from 0.77 or earlier also runs the 0.78 eyebrow migration in the same upgrade. On a large SQLite site that takes longer: about 11 minutes for 9,000 pages, while visitors get 503 until it's done.
+
 ## 0.79.0
 
 **Hero › Product Showcase.** A new Hero style for product launches and SaaS home pages: eyebrow, heading, text, buttons and the supporting line centred at a readable width, then a wide screenshot, video or embed spanning the container in a soft frame. On phones the buttons stack and the shot follows the copy. Style › Text alignment still moves the copy to the start or end; the shot always spans. A Showcase hero without media is a centred text hero.

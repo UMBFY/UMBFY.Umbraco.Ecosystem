@@ -58,6 +58,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "single": { name: "Single Quote", description: "One highlighted quote." },
   "single-column": { name: "Single Column", description: "Stacked FAQ." },
   "split": { name: "Split", description: "" },
+  "split-form": { name: "Split with Form", description: "Text beside a contact form or newsletter signup (Content \u203A Form)." },
   "split-left": { name: "Split \u2014 Text Left", description: "Text left, media right." },
   "split-right": { name: "Split \u2014 Text Right", description: "Media left, text right." },
   "stacked": { name: "Stacked", description: "" },
