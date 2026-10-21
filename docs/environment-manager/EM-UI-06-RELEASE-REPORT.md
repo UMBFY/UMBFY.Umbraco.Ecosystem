@@ -28,7 +28,7 @@
 | `npm test` | Pass (29) |
 | `npm run build` | Pass |
 | Backend execution engine | Untouched |
-| Umbraco 17/18 live browser matrix | Partial / pending disposable host evidence |
+| Umbraco 17/18 live browser matrix | Blocked in this agent VM (`dotnet` / `pwsh` unavailable); checklist retained in EM-UI-05 |
 | Full modal inventory | Partial (form + settings done; details still page panels) |
 
 ## Outstanding work
