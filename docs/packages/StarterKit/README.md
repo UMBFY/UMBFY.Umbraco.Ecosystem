@@ -114,6 +114,7 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 - SK-05: `umbfy.component.text-section`
 - SK-06: Header, Navigation, Footer, Branding, Hero, Section, Columns, Button Group, Social Links, Breadcrumbs
 - Docs: [FOUNDATION-COMPONENTS.md](./FOUNDATION-COMPONENTS.md), [MARKETING-COMPONENTS.md](./MARKETING-COMPONENTS.md), [HERO.md](./HERO.md), [BUTTON-GROUP.md](./BUTTON-GROUP.md)
+- Parked for v2: [ROADMAP-V2.md](./ROADMAP-V2.md) (Hero ideas and follow-ups)
 
 ## Installation approach
 
