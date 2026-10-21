@@ -128,15 +128,12 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         if (darkSurface)
         {
             // Dark/brand/image background: accents follow the text colour and text switches to the theme's
-            // inverse colour so headings and body stay readable. A legacy Text Colour (retired in 0.67, still
-            // stored on older blocks) no longer overrides this: it was how dark-on-dark text happened.
+            // inverse colour so headings and body stay readable. (The Text Colour of blocks saved before 0.67 is
+            // no longer read anywhere since 0.78; text colours come from the background's scheme.)
             classes.Add("umbfy-on-dark");
             AppendStyle(style, "color", "var(--umbfy-color-text-inverse)");
         }
-        else
-        {
-            ApplyLegacyTextColor(settings, style);
-        }
+
         ApplySpacing(settings, "spacing", "umbfy-pad-", classes, style);
         ApplyGap(settings, classes, style);
         ApplyLayout(settings, classes);
@@ -363,22 +360,6 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         }
 
         return null;
-    }
-
-    /// <summary>Text Colour (textToken) of blocks saved before 0.67, on light backgrounds only.</summary>
-    private static void ApplyLegacyTextColor(IPublishedElement settings, StringBuilder style)
-    {
-        TokenStyleValue? text = PublishedValues.Json<TokenStyleValue>(settings, "textToken");
-        string? token = text?.Mode == StyleValueMode.Preset ? text.TokenId : null;
-        token ??= text is null ? PublishedValues.Text(settings, "textToken") : null;
-        if (TokenVar(token) is not { } color)
-        {
-            return;
-        }
-
-        AppendStyle(style, "color", color);
-        AppendStyle(style, "--umbfy-color-text-primary", color);
-        AppendStyle(style, "--umbfy-color-text-secondary", color);
     }
 
     private static void ApplySpacing(

@@ -260,13 +260,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
     }
 
     /// <summary>
-    /// Settings elements of blocks with a heading (sections and columns have none of their own).
-    /// Hero is excluded: Content › Heading Editor already owns heading look; Design Text Colour / Style
-    /// fields were overlapping and unused on Hero (retired in schema v17).
+    /// Settings elements of blocks with a heading (sections and columns have none of their own). 0.78: the Hero too
+    /// (it renders both styles; Heading Style keeps to the look, the Heading editor owns tag, size and alignment).
     /// </summary>
     private static IEnumerable<Guid> HeadedSettingsKeys => ComponentDesignSettingsKeys.Except(
         [SiteBuilderAliases.SectionBlockSettingsKey, SiteBuilderAliases.TwoColumnsSettingsKey, SiteBuilderAliases.ThreeColumnsSettingsKey,
-         SiteBuilderAliases.SearchResultsSettingsKey, ComponentSchemaAliases.HeroSettingsKey]);
+         SiteBuilderAliases.SearchResultsSettingsKey]);
 
     /// <summary>Headed blocks without an introduction field, so no Intro Text Style (0.70: it styled nothing).</summary>
     internal static readonly Guid[] NoIntroSettingsKeys = [ComponentSchemaAliases.TabsSettingsKey, ComponentSchemaAliases.VideoEmbedSettingsKey];

@@ -192,11 +192,12 @@ public sealed class DesignAdoptionTests
     // ------------------------------------------------------------------ heading semantics on other components
 
     [Fact]
-    public void HeroSettings_RetiresOverlappingTextColourAndStyles()
+    public void HeroSettings_RetiresTextColour_KeepsHeadingAndIntroStyles()
     {
         Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == "textToken");
-        Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == SiteBuilderAliases.HeadingStyle);
-        Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == SiteBuilderAliases.TextStyle);
+        // 0.78: the Hero renders Heading Style and Intro Text Style, like every headed block.
+        Assert.DoesNotContain(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == SiteBuilderAliases.HeadingStyle);
+        Assert.DoesNotContain(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.HeroSettingsKey && p.Alias == SiteBuilderAliases.TextStyle);
         // Text Colour is retired on every component settings element (auto-contrast replaces it).
         Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == ComponentSchemaAliases.TextSectionSettingsKey && p.Alias == "textToken");
         Assert.Contains(RetiredSchema.Properties, p => p.ContentTypeKey == SiteBuilderAliases.SectionBlockSettingsKey && p.Alias == "textToken");
