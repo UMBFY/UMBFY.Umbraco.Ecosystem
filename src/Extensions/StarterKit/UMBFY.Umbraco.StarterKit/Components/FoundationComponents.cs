@@ -171,6 +171,7 @@ public sealed class HeroComponent : IComponentDescriptor
         new("video", "Video Background", "Text over a looping muted video with an unmute control."),
         new("app-mock", "App Mockup", "Text beside a phone-framed product shot."),
         new("showcase", "Product Showcase", "Centered text and actions above a wide screenshot or video."),
+        new("split-form", "Split with Form", "Text beside a contact form or newsletter signup (Content › Form)."),
     ];
     public string DefaultVariantId => "centered";
 

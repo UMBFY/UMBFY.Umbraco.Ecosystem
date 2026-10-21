@@ -219,7 +219,8 @@ public sealed class HeadingEditorTests
         Assert.DoesNotContain("eyebrow", cta.ContentOrder);
 
         (Guid Element, string[] ContentOrder) hero = Assert.Single(tabs, t => t.Element == ComponentSchemaAliases.HeroContentKey);
-        Assert.Equal(["heading", "description", "supportingText", "mediaSource", "buttons"], hero.ContentOrder);
+        // 0.80: the embedded form (Split with Form) comes last.
+        Assert.Equal(["heading", "description", "supportingText", "mediaSource", "buttons", "form"], hero.ContentOrder);
         Assert.DoesNotContain("eyebrow", hero.ContentOrder);
 
         (Guid Element, string[] ContentOrder) feature = Assert.Single(tabs, t => t.Element == ComponentSchemaAliases.FeatureGridContentKey);

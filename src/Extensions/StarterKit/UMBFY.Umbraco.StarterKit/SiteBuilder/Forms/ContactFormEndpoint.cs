@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration.Models;
@@ -355,7 +356,8 @@ public sealed class ContactFormSubmissionHandler
         return raw switch
         {
             BlockGridModel grid => FindInGrid(grid, blockKey),
-            BlockListModel list => list.FirstOrDefault(i => i.Content.Key == blockKey)?.Content,
+            BlockListModel list => list.FirstOrDefault(i => i.Content.Key == blockKey)?.Content
+                                   ?? list.Select(i => EmbeddedBlocks.Find(i.Content, blockKey)).FirstOrDefault(f => f is not null),
             _ => null,
         };
     }
@@ -367,6 +369,12 @@ public sealed class ContactFormSubmissionHandler
             if (item.Content.Key == key)
             {
                 return item.Content;
+            }
+
+            // A form inside a block (Hero › Split with Form) posts its own key.
+            if (EmbeddedBlocks.Find(item.Content, key) is { } embedded)
+            {
+                return embedded;
             }
 
             foreach (BlockGridArea area in item.Areas)

@@ -450,6 +450,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         bool appMock = model.Variant.Id == "app-mock";
         // Product Showcase: the copy (supporting line included) reads first, then a wide shot fills the container.
         bool showcase = model.Variant.Id == "showcase";
+        // The supporting line belongs to the copy: above the shot (Showcase) or the form card (Split with Form).
+        bool supportWithCopy = showcase || model.Content.HasForm;
         // Card / Elevated / Inverted (panel): paint media + colour on the floating panel. Plain or
         // full-width keeps the band (full section). See COMPONENT-MOTION.md §2 / HERO.md.
         bool panelSurface = HeroUsesPanelSurface(model.CssClasses);
@@ -580,12 +582,17 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 model.Content.Buttons!, ButtonGroupAppearance.HeroDefaults, "umbfy-hero__actions")));
         }
 
-        if (showcase)
+        if (supportWithCopy)
         {
             AppendHeroSupport(sb, model.Content);
         }
 
-        if (model.Content.HasMedia && !model.Settings.UseOverlay)
+        if (model.Content.HasForm)
+        {
+            // A light card on the theme's surface scheme, whatever the hero behind it, so fields always read.
+            sb.Append("<div class=\"umbfy-hero__form umbfy-scheme umbfy-scheme--surface\">").Append(model.Content.FormHtml).Append("</div>");
+        }
+        else if (model.Content.HasMedia && !model.Settings.UseOverlay)
         {
             string loading = model.Settings.PrioritizeImage ? "eager" : "lazy";
             string fetch = model.Settings.PrioritizeImage ? " fetchpriority=\"high\"" : string.Empty;
@@ -651,7 +658,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append("</div>");
         }
 
-        if (!showcase)
+        if (!supportWithCopy)
         {
             AppendHeroSupport(sb, model.Content);
         }

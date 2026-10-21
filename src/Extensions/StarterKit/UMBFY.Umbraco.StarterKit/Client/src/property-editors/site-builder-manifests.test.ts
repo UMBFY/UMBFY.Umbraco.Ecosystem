@@ -42,6 +42,9 @@ describe("site builder editors", () => {
     // 0.79 Hero › Product Showcase: copy above a wide shot.
     expect(layoutFor("showcase")).toBe("showcase");
     expect(describeVariant("showcase").name).toBe("Product Showcase");
+    // 0.80 Hero › Split with Form: copy beside a form card.
+    expect(layoutFor("split-form")).toBe("form");
+    expect(describeVariant("split-form").name).toBe("Split with Form");
   });
 
   it("ships a unique, safe icon catalogue", () => {

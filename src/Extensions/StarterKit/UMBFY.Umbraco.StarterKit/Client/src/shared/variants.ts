@@ -1,6 +1,6 @@
 import { UMBFY_VARIANTS } from "./variants.generated.js";
 
-export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase";
+export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form";
 
 export interface VariantDescription {
   id: string;
@@ -12,6 +12,7 @@ export interface VariantDescription {
 /** Schematic used by the picker thumbnail, derived from the variant id. */
 export function layoutFor(id: string): VariantLayout {
   if (id === "showcase") return "showcase";
+  if (id === "split-form") return "form";
   if (/background|campaign/.test(id)) return "background";
   if (id === "agency") return "statement";
   if (/^(split-right|image-left)$/.test(id)) return "split-right";

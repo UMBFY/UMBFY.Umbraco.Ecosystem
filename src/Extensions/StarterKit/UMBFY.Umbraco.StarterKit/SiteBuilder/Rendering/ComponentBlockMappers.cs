@@ -150,6 +150,12 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             HeadingIsParagraph: heading.Element == "p");
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
+        // Split with Form shows the embedded form (rendered into the "form" area); other styles ignore it.
+        if (variant.Id == "split-form" && context.Area(SiteBuilderAliases.HeroForm) is { Length: > 0 } form)
+        {
+            content = content with { FormHtml = form };
+        }
+
         bool centered = HeroComponent.CentersText(variant.Id);
         // Style › Text alignment wins over the variant's default (before 0.72 the hero ignored it).
         string? chosenAlign = look.Classes.FirstOrDefault(cls => cls is "umbfy-text-start" or "umbfy-text-center" or "umbfy-text-end")?["umbfy-text-".Length..];
@@ -173,7 +179,7 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             BlockMappingServices.CssClasses(
                 "hero",
                 look,
-                content.HasMedia ? "umbfy-hero--has-media" : "umbfy-hero--text-only",
+                content.HasForm ? "umbfy-hero--has-form" : content.HasMedia ? "umbfy-hero--has-media" : "umbfy-hero--text-only",
                 heightClass ?? string.Empty),
             StylesheetUrl: null,
             InlineStyle: look.InlineStyle,

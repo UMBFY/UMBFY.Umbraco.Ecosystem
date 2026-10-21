@@ -53,6 +53,9 @@ public static class SiteBuilderAliases
     public const string NewsletterBlock = "umbfyNewsletterSignup";
     public const string NewsletterSettings = "umbfyNewsletterSignupSettings";
 
+    /// <summary>Hero content: the embedded form (Split with Form).</summary>
+    public const string HeroForm = "form";
+
     // Block Grid area aliases
     public const string AreaContent = "content";
     public const string AreaLeft = "left";
@@ -230,6 +233,9 @@ public static class SiteBuilderAliases
     public static readonly Guid ContactFormSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000021");
     public static readonly Guid NewsletterBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000022");
     public static readonly Guid NewsletterSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000023");
+
+    /// <summary>0.80: Block List of one Contact Form or Newsletter Signup, shown by Hero › Split with Form.</summary>
+    public static readonly Guid HeroFormDataTypeKey = Guid.Parse("a1000001-0008-4000-8000-0000000000bd");
     public static readonly Guid SearchResultsBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000024");
     public static readonly Guid SearchResultsSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000025");
     public static readonly Guid SettingsRootDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000030");
