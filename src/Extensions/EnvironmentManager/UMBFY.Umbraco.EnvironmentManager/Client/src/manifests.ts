@@ -5,6 +5,8 @@ const sectionCondition = {
   match: UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS,
 };
 
+const legacyRedirectElement = () => import("./components/legacy-redirect.element.js");
+
 export const manifests: Array<UmbExtensionManifest> = [
   {
     type: "localization",
@@ -21,11 +23,13 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS,
     name: "UMBFY Environment Manager",
     weight: 45,
+    element: () => import("./ui/umbfy-em-section.element.js"),
     meta: {
       label: "#environmentManager_sectionLabel",
       pathname: "environment-manager",
     },
   },
+  // —— Primary navigation (exactly four) ——
   {
     type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Overview",
@@ -54,10 +58,51 @@ export const manifests: Array<UmbExtensionManifest> = [
   },
   {
     type: "sectionView",
-    alias: "UMBFY.EnvironmentManager.SectionView.Compare",
-    name: "Environment Manager Compare",
-    element: () => import("./components/compare.element.js"),
+    alias: "UMBFY.EnvironmentManager.SectionView.SyncDeploy",
+    name: "Environment Manager Sync & Deploy",
+    element: () => import("./components/sync-deploy.element.js"),
     weight: 80,
+    meta: {
+      label: "#environmentManager_navSyncDeploy",
+      pathname: "sync-deploy",
+      icon: "icon-arrival",
+    },
+    conditions: [sectionCondition],
+  },
+  {
+    type: "sectionView",
+    alias: "UMBFY.EnvironmentManager.SectionView.Activity",
+    name: "Environment Manager Activity",
+    element: () => import("./components/activity.element.js"),
+    weight: 70,
+    meta: {
+      label: "#environmentManager_navActivity",
+      pathname: "activity",
+      icon: "icon-activity",
+    },
+    conditions: [sectionCondition],
+  },
+  // —— Settings (gear / Help — not a primary tab) ——
+  {
+    type: "sectionView",
+    alias: "UMBFY.EnvironmentManager.SectionView.Settings",
+    name: "Environment Manager Settings",
+    element: () => import("./components/settings.element.js"),
+    weight: 40,
+    meta: {
+      label: "#environmentManager_navSettings",
+      pathname: "settings",
+      icon: "icon-settings",
+    },
+    conditions: [sectionCondition],
+  },
+  // —— Legacy pathnames (routable, hidden from primary tabs) ——
+  {
+    type: "sectionView",
+    alias: "UMBFY.EnvironmentManager.SectionView.Compare",
+    name: "Environment Manager Compare (legacy)",
+    element: legacyRedirectElement,
+    weight: 20,
     meta: {
       label: "#environmentManager_navCompare",
       pathname: "compare",
@@ -68,9 +113,9 @@ export const manifests: Array<UmbExtensionManifest> = [
   {
     type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Deployments",
-    name: "Environment Manager Deployments",
-    element: () => import("./components/deployments.element.js"),
-    weight: 70,
+    name: "Environment Manager Deployments (legacy)",
+    element: legacyRedirectElement,
+    weight: 19,
     meta: {
       label: "#environmentManager_navDeployments",
       pathname: "deployments",
@@ -81,9 +126,9 @@ export const manifests: Array<UmbExtensionManifest> = [
   {
     type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Verification",
-    name: "Environment Manager Verification",
-    element: () => import("./components/verification.element.js"),
-    weight: 68,
+    name: "Environment Manager Verification (legacy)",
+    element: legacyRedirectElement,
+    weight: 18,
     meta: {
       label: "#environmentManager_navVerification",
       pathname: "verification",
@@ -94,9 +139,9 @@ export const manifests: Array<UmbExtensionManifest> = [
   {
     type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Recovery",
-    name: "Environment Manager Recovery",
-    element: () => import("./components/recovery.element.js"),
-    weight: 65,
+    name: "Environment Manager Recovery (legacy)",
+    element: legacyRedirectElement,
+    weight: 17,
     meta: {
       label: "#environmentManager_navRecovery",
       pathname: "recovery",
@@ -106,36 +151,10 @@ export const manifests: Array<UmbExtensionManifest> = [
   },
   {
     type: "sectionView",
-    alias: "UMBFY.EnvironmentManager.SectionView.Activity",
-    name: "Environment Manager Activity",
-    element: () => import("./components/activity.element.js"),
-    weight: 58,
-    meta: {
-      label: "#environmentManager_navActivity",
-      pathname: "activity",
-      icon: "icon-activity",
-    },
-    conditions: [sectionCondition],
-  },
-  {
-    type: "sectionView",
-    alias: "UMBFY.EnvironmentManager.SectionView.Settings",
-    name: "Environment Manager Settings",
-    element: () => import("./components/settings.element.js"),
-    weight: 56,
-    meta: {
-      label: "#environmentManager_navSettings",
-      pathname: "settings",
-      icon: "icon-settings",
-    },
-    conditions: [sectionCondition],
-  },
-  {
-    type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Setup",
-    name: "Environment Manager Setup",
+    name: "Environment Manager Setup (legacy)",
     element: () => import("./components/setup.element.js"),
-    weight: 48,
+    weight: 16,
     meta: {
       label: "#environmentManager_navSetup",
       pathname: "setup",
@@ -146,9 +165,9 @@ export const manifests: Array<UmbExtensionManifest> = [
   {
     type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Bootstrap",
-    name: "Environment Manager Bootstrap",
+    name: "Environment Manager Bootstrap (legacy)",
     element: () => import("./components/bootstrap.element.js"),
-    weight: 46,
+    weight: 15,
     meta: {
       label: "#environmentManager_navBootstrap",
       pathname: "bootstrap",
@@ -159,14 +178,27 @@ export const manifests: Array<UmbExtensionManifest> = [
   {
     type: "sectionView",
     alias: "UMBFY.EnvironmentManager.SectionView.Licensing",
-    name: "Environment Manager Licensing",
+    name: "Environment Manager Licensing (legacy)",
     element: () => import("./components/licensing.element.js"),
-    weight: 44,
+    weight: 14,
     meta: {
       label: "#environmentManager_navLicensing",
       pathname: "licensing",
       icon: "icon-lock",
     },
     conditions: [sectionCondition],
+  },
+  // Modals
+  {
+    type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.EnvironmentForm",
+    name: "Environment Manager Environment Form Modal",
+    element: () => import("./modals/environment-form.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.Settings",
+    name: "Environment Manager Settings Modal",
+    element: () => import("./modals/settings.modal.element.js"),
   },
 ];
