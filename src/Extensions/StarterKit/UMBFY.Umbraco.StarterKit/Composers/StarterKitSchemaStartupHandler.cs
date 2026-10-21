@@ -31,6 +31,8 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string GlobalDefaultsRemovedComplete = "v1-complete";
     public const string CountdownDatesStampKey = "UMBFY.StarterKit.CountdownDates";
     public const string CountdownDatesComplete = "v1-complete";
+    public const string LegacyEyebrowsStampKey = "UMBFY.StarterKit.LegacyEyebrows";
+    public const string LegacyEyebrowsComplete = "v1-complete";
 
     private readonly IStarterKitSchemaUpgrader _upgrader;
     private readonly StarterKitProvisioningGate _gate;
