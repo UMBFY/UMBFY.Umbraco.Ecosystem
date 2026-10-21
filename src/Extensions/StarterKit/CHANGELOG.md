@@ -9,6 +9,7 @@
 - **Hero: Heading Style and Intro Text Style are back.** The Hero always rendered them; they were hidden in schema v17 because they clashed with the Heading editor, which 0.77 resolved. The Hero now has the same Design tab as every headed block.
 - **"Eyebrow (legacy)" is gone.** On Hero, Features, Text + Image, Call to Action and the other sections whose Heading has its own eyebrow, the old separate Eyebrow moves into the heading on upgrade (only where the heading has none, which is what the page showed), then the field and its emptied Advanced tab are removed. A plain-text heading becomes the Heading editor's value and keeps its old heading level. Pages with no unpublished changes are published again, so the live page is unchanged; while a page has unpublished changes the field stays (its live version still holds the eyebrow) and the step runs again on the next start, until those pages are published.
 - A field on a document type (where removing it would delete stored values) is still kept while it holds values. There is none today.
+- **Starter sites import their hero images and eyebrows again.** On a fresh install (and on sites where 0.78 removed the old fields) the starter kits' section eyebrows and hero images were skipped, because the kits still named the retired fields. The importer now puts an eyebrow (and an old heading level) into the Heading, and a hero image or video into the Media Source; sections that still have those fields keep them. Every starter kit now imports without warnings.
 
 ## 0.77.0
 
