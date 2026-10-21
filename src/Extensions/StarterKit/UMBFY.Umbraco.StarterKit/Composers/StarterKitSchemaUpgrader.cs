@@ -64,6 +64,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     private readonly IHeaderFooterConsolidator _headerFooter;
     private readonly IGlobalDefaultsRetirement _globalDefaults;
     private readonly ICountdownDateUpgrade _countdownDates;
+    private readonly ILegacyEyebrowUpgrade _legacyEyebrows;
     private readonly IUmbracoContextFactory _umbracoContexts;
     private readonly ILogger<StarterKitSchemaUpgrader> _logger;
 
@@ -77,6 +78,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         IHeaderFooterConsolidator headerFooter,
         IGlobalDefaultsRetirement globalDefaults,
         ICountdownDateUpgrade countdownDates,
+        ILegacyEyebrowUpgrade legacyEyebrows,
         IUmbracoContextFactory umbracoContexts,
         ILogger<StarterKitSchemaUpgrader> logger)
     {
@@ -89,6 +91,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         _headerFooter = headerFooter;
         _globalDefaults = globalDefaults;
         _countdownDates = countdownDates;
+        _legacyEyebrows = legacyEyebrows;
         _umbracoContexts = umbracoContexts;
         _logger = logger;
     }
@@ -108,7 +111,8 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
                !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(GlobalDefaultsRemovedStampKey), GlobalDefaultsRemovedComplete, StringComparison.Ordinal) ||
-               !string.Equals(_keyValues.GetValue(CountdownDatesStampKey), CountdownDatesComplete, StringComparison.Ordinal);
+               !string.Equals(_keyValues.GetValue(CountdownDatesStampKey), CountdownDatesComplete, StringComparison.Ordinal) ||
+               !string.Equals(_keyValues.GetValue(LegacyEyebrowsStampKey), LegacyEyebrowsComplete, StringComparison.Ordinal);
     }
 
     public SchemaUpgradeStatus GetStatus()
@@ -186,6 +190,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             changes += await ConsolidateHeadersAndFootersAsync(notes).ConfigureAwait(false);
             changes += await RemoveGlobalDefaultsAsync(notes).ConfigureAwait(false);
             changes += UpgradeCountdownDates(notes);
+            changes += UpgradeLegacyEyebrows(notes);
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, true, stamp, changes, notes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -344,6 +349,35 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         }
 
         return result.PagesUpdated;
+    }
+
+    /// <summary>
+    /// 0.78: legacy section eyebrows move into the heading, then the "Eyebrow (legacy)" fields are removed. Runs again
+    /// on the next start while pages with unpublished changes still show one on their live version.
+    /// </summary>
+    private int UpgradeLegacyEyebrows(List<string> notes)
+    {
+        if (string.Equals(_keyValues.GetValue(LegacyEyebrowsStampKey), LegacyEyebrowsComplete, StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
+        LegacyEyebrowUpgradeResult result = _legacyEyebrows.Run();
+        foreach (string message in result.Messages)
+        {
+            _logger.LogInformation("UMBFY eyebrows: {Message}", message);
+        }
+
+        if (result.IsComplete)
+        {
+            _keyValues.SetValue(LegacyEyebrowsStampKey, LegacyEyebrowsComplete);
+        }
+        else
+        {
+            notes.AddRange(result.Messages.Where(m => m.Contains("could not", StringComparison.Ordinal) || m.Contains("stays until", StringComparison.Ordinal)));
+        }
+
+        return result.PagesUpdated + result.Messages.Count(m => m.StartsWith("Removed ", StringComparison.Ordinal));
     }
 
     private SchemaUpgradeRun? ReadLastRun()
