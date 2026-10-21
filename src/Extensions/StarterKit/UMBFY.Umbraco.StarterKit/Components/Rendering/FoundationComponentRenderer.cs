@@ -62,7 +62,7 @@ public sealed class FoundationComponentRenderer : IFoundationComponentRenderer
             EffectiveTheme theme = _themes.Resolve(null);
 
             ComponentAppearanceSettings componentAppearance = component.DefaultAppearance;
-            if (variant.Id.StartsWith("centered", StringComparison.OrdinalIgnoreCase))
+            if (variant.Id.StartsWith("centered", StringComparison.OrdinalIgnoreCase) || variant.Id == "showcase")
             {
                 componentAppearance = componentAppearance with { Alignment = "center" };
             }
@@ -77,8 +77,7 @@ public sealed class FoundationComponentRenderer : IFoundationComponentRenderer
                 .ConfigureAwait(false);
 
             bool overlay = variant.Id is "background" or "video";
-            bool centered = variant.Id.Contains("centered", StringComparison.Ordinal)
-                            || variant.Id is "background" or "video";
+            bool centered = HeroComponent.CentersText(variant.Id);
             HeroSettings settings = new(
                 variant.Id,
                 sectionAppearance ?? componentAppearance,

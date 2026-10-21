@@ -448,6 +448,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         bool videoOverlay = model.Settings.UseOverlay && model.Content.HasVideo;
         bool imageOverlay = model.Settings.UseOverlay && !videoOverlay && !string.IsNullOrWhiteSpace(model.Content.MediaUrl);
         bool appMock = model.Variant.Id == "app-mock";
+        // Product Showcase: the copy (supporting line included) reads first, then a wide shot fills the container.
+        bool showcase = model.Variant.Id == "showcase";
         // Card / Elevated / Inverted (panel): paint media + colour on the floating panel. Plain or
         // full-width keeps the band (full section). See COMPONENT-MOTION.md §2 / HERO.md.
         bool panelSurface = HeroUsesPanelSurface(model.CssClasses);
@@ -578,6 +580,11 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 model.Content.Buttons!, ButtonGroupAppearance.HeroDefaults, "umbfy-hero__actions")));
         }
 
+        if (showcase)
+        {
+            AppendHeroSupport(sb, model.Content);
+        }
+
         if (model.Content.HasMedia && !model.Settings.UseOverlay)
         {
             string loading = model.Settings.PrioritizeImage ? "eager" : "lazy";
@@ -637,20 +644,28 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             {
                 sb.Append("<img src=\"").Append(E(model.Content.MediaUrl)).Append("\" alt=\"")
                     .Append(E(model.Content.MediaAlt ?? string.Empty)).Append('"')
-                    .Append(ResponsiveImages.Attributes(model.Content.MediaUrl, ResponsiveImages.Half))
+                    .Append(ResponsiveImages.Attributes(model.Content.MediaUrl, showcase ? ResponsiveImages.Full : ResponsiveImages.Half))
                     .Append(" loading=\"").Append(loading).Append('"').Append(fetch).Append(" width=\"960\" height=\"640\" />");
             }
 
             sb.Append("</div>");
         }
 
-        if (!string.IsNullOrWhiteSpace(model.Content.SupportingText))
+        if (!showcase)
         {
-            sb.Append("<p class=\"umbfy-hero__support\">").Append(E(model.Content.SupportingText)).Append("</p>");
+            AppendHeroSupport(sb, model.Content);
         }
 
         sb.Append("</div></section>");
         return sb.ToString();
+    }
+
+    private static void AppendHeroSupport(StringBuilder sb, HeroContent content)
+    {
+        if (!string.IsNullOrWhiteSpace(content.SupportingText))
+        {
+            sb.Append("<p class=\"umbfy-hero__support\">").Append(E(content.SupportingText)).Append("</p>");
+        }
     }
 
     /// <summary>

@@ -150,8 +150,7 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             HeadingIsParagraph: heading.Element == "p");
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
-        bool centered = variant.Id.StartsWith("centered", StringComparison.Ordinal)
-                        || variant.Id is "background" or "video";
+        bool centered = HeroComponent.CentersText(variant.Id);
         // Style › Text alignment wins over the variant's default (before 0.72 the hero ignored it).
         string? chosenAlign = look.Classes.FirstOrDefault(cls => cls is "umbfy-text-start" or "umbfy-text-center" or "umbfy-text-end")?["umbfy-text-".Length..];
         HeroSettings settings = new(
