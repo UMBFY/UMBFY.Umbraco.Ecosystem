@@ -71,16 +71,7 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
 
         foreach (var env in environments)
         {
-            // Local instances with no remote API auth are trusted for local schema operations —
-            // do not treat Unknown/Unauthorized as remote connection failures.
-            bool localTrusted = env.Type == EnvironmentType.Local
-                                && env.Connection.AuthenticationType == AuthenticationType.None
-                                && env.IsEnabled;
-            ConnectionStatus displayStatus = localTrusted
-                                             && env.Connection.Status is ConnectionStatus.Unknown
-                                                 or ConnectionStatus.Unauthorized
-                ? ConnectionStatus.Healthy
-                : env.Connection.Status;
+            ConnectionStatus displayStatus = ConnectionDisplayStatus.ForEnvironment(env);
 
             if (displayStatus is ConnectionStatus.Healthy or ConnectionStatus.Degraded)
             {
@@ -92,13 +83,45 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
                 healthy++;
             }
 
-            DateTimeOffset? lastSnapshot = null;
             var latest = await _snapshots
                 .GetLatestSuccessfulAsync(env.Id, cancellationToken)
                 .ConfigureAwait(false);
-            if (latest is not null)
+            DateTimeOffset? lastSnapshot = latest?.CapturedUtc;
+            EnvironmentBaseline? baseline = await _drift
+                .GetBaselineAsync(env.Id, cancellationToken)
+                .ConfigureAwait(false);
+            DriftCheck? latestDriftCheck = await _drift
+                .GetLatestCheckAsync(env.Id, cancellationToken)
+                .ConfigureAwait(false);
+            int activeDriftFindings = await _drift
+                .CountFindingsAsync(
+                    env.Id,
+                    status: DriftFindingStatus.Active,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            string driftStatus = latestDriftCheck?.Status.ToString()
+                                 ?? (baseline is null ? DriftStatus.Unknown.ToString() : DriftStatus.Clean.ToString());
+
+            List<string> warnings = [];
+            if (latest is not null && baseline is null)
             {
-                lastSnapshot = latest.CapturedUtc;
+                warnings.Add("Snapshot available — configure a drift baseline to enable drift detection.");
+            }
+
+            if (!env.IsEnabled)
+            {
+                warnings.Add("Environment is disabled.");
+            }
+
+            if (displayStatus is ConnectionStatus.Unavailable or ConnectionStatus.Unauthorized
+                or ConnectionStatus.Incompatible or ConnectionStatus.IdentityMismatch)
+            {
+                warnings.Add($"Connection requires attention ({displayStatus}).");
+            }
+
+            if (activeDriftFindings > 0)
+            {
+                warnings.Add($"{activeDriftFindings} active drift finding(s).");
             }
 
             envItems.Add(new DashboardEnvironmentItem(
@@ -111,7 +134,14 @@ public sealed class EnvironmentDashboardService : IEnvironmentDashboardService
                 lastSnapshot,
                 env.Connection.DetectedUmbracoVersion,
                 env.Connection.DetectedPackageVersion,
-                isLocalInstance: env.Type == EnvironmentType.Local));
+                isLocalInstance: env.Type == EnvironmentType.Local,
+                snapshotItemCount: latest?.ItemCount,
+                snapshotStatus: latest?.Status.ToString(),
+                driftBaselineConfigured: baseline is not null,
+                driftStatus: driftStatus,
+                driftActiveFindings: activeDriftFindings,
+                lastSuccessfulConnectionUtc: env.Connection.LastSuccessfulConnectionUtc,
+                readinessWarnings: warnings));
         }
 
         var now = DateTimeOffset.UtcNow;

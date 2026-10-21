@@ -70,6 +70,13 @@ public sealed class DashboardEnvironmentItemResponseModel
     public string? DetectedUmbracoVersion { get; init; }
     public string? DetectedPackageVersion { get; init; }
     public bool IsLocalInstance { get; init; }
+    public int? SnapshotItemCount { get; init; }
+    public string? SnapshotStatus { get; init; }
+    public bool DriftBaselineConfigured { get; init; }
+    public string? DriftStatus { get; init; }
+    public int DriftActiveFindings { get; init; }
+    public DateTimeOffset? LastSuccessfulConnectionUtc { get; init; }
+    public string[] ReadinessWarnings { get; init; } = [];
 }
 
 public sealed class DashboardDeploymentsResponseModel

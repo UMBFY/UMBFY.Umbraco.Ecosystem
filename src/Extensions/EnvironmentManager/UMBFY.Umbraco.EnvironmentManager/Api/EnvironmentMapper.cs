@@ -24,7 +24,7 @@ internal static class EnvironmentMapper
             HasCredential = environment.Connection.HasCredentialReference,
             ExpectedRemoteIdentity = environment.Connection.ExpectedRemoteIdentity,
             VerifiedRemoteIdentity = environment.Connection.VerifiedRemoteIdentity,
-            ConnectionStatus = environment.Connection.Status.ToString(),
+            ConnectionStatus = ConnectionDisplayStatus.ForEnvironment(environment).ToString(),
             LastCheckedUtc = environment.Connection.LastCheckedUtc,
             LastSuccessfulConnectionUtc = environment.Connection.LastSuccessfulConnectionUtc,
             DetectedUmbracoVersion = environment.Connection.DetectedUmbracoVersion,

@@ -20,6 +20,9 @@ import {
 } from "../ui/status-copy.js";
 import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "../modals/environment-form.modal.token.js";
 import { UMBFY_EM_SETTINGS_MODAL } from "../modals/settings.modal.token.js";
+import { UMBFY_EM_SETUP_WIZARD_MODAL } from "../modals/setup-wizard.modal.token.js";
+import { UMBFY_EM_ENVIRONMENT_DETAILS_MODAL } from "../modals/environment-details.modal.token.js";
+import { fetchEnvironments, type EnvironmentDto } from "../api/environments.api.js";
 import "../ui/page-header.element.js";
 import "../ui/metric-card.element.js";
 import "../ui/status-badge.element.js";
@@ -38,6 +41,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
   @state() private _refreshedAt = "";
   @state() private _activeDeployment?: DeploymentDto;
   @state() private _localEnsureError = "";
+  @state() private _envById: Record<string, EnvironmentDto> = {};
 
   #abort?: AbortController;
   #pollTimer?: ReturnType<typeof setInterval>;
@@ -93,6 +97,14 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       }
       this._data = data;
       this._refreshedAt = formatLocalTimestamp(new Date().toISOString());
+      try {
+        const listed = await fetchEnvironments(getConfig, this.#abort.signal);
+        const map: Record<string, EnvironmentDto> = {};
+        for (const item of listed.items) map[item.id] = item;
+        this._envById = map;
+      } catch {
+        this._envById = {};
+      }
       await this.#refreshActiveTransfer(getConfig, data, this.#abort.signal);
       this.#stopPoll();
       this.#pollTimer = setInterval(() => void this.#pollActiveTransfer(), POLL_MS);
@@ -161,6 +173,31 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       await umbOpenModal(this, UMBFY_EM_SETTINGS_MODAL, {
         data: { initialTab: "help" },
       });
+    } catch {
+      /* cancelled */
+    }
+  }
+
+  async #openSetup(): Promise<void> {
+    try {
+      await umbOpenModal(this, UMBFY_EM_SETUP_WIZARD_MODAL, { data: {} });
+      await this.#load();
+    } catch {
+      /* cancelled */
+    }
+  }
+
+  async #openEnvDetails(id: string): Promise<void> {
+    const env = this._envById[id];
+    if (!env) {
+      window.location.href = `${UMBFY_EM_SECTION_PATH}/view/environments`;
+      return;
+    }
+    try {
+      await umbOpenModal(this, UMBFY_EM_ENVIRONMENT_DETAILS_MODAL, {
+        data: { environment: env },
+      });
+      await this.#load();
     } catch {
       /* cancelled */
     }
@@ -242,7 +279,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                             <uui-button
                               look="secondary"
                               label="Setup guide"
-                              @click=${() => this.#openSettings()}
+                              @click=${() => this.#openSetup()}
                             ></uui-button>
                           </div>
                         </umbfy-em-empty-state>
@@ -260,8 +297,8 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                           <uui-button
                             look="secondary"
                             compact
-                            href=${`${UMBFY_EM_SECTION_PATH}/view/setup`}
-                            label="Open"
+                            label="Open setup"
+                            @click=${() => this.#openSetup()}
                           ></uui-button>
                         </div>
                       `
@@ -313,74 +350,120 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                       `
                     : nothing}
 
-                  <div class="lower">
-                    <section class="em-panel" aria-labelledby="env-sum">
-                      <div class="em-panel-head">
-                        <h2 id="env-sum">${this.localize.term("environmentManager_overviewEnvTable")}</h2>
-                        <uui-button
-                          look="secondary"
-                          compact
-                          href=${`${UMBFY_EM_SECTION_PATH}/view/environments`}
-                          label=${this.localize.term("environmentManager_overviewViewAll")}
-                        ></uui-button>
-                      </div>
-                      ${data.environments.items.length === 0
-                        ? html`<p class="em-muted">${this.localize.term("environmentManager_overviewEmptyTopology")}</p>`
-                        : html`
-                            <ul class="env-list" data-testid="overview-env-list">
-                              ${repeat(
-                                sortTopology(data.environments.items),
-                                (e) => e.id,
-                                (e) => html`
-                                  <li>
-                                    <div class="row">
+                  <section class="em-panel" aria-labelledby="env-sum">
+                    <div class="em-panel-head">
+                      <h2 id="env-sum">Configured environments</h2>
+                      <uui-button
+                        look="secondary"
+                        compact
+                        href=${`${UMBFY_EM_SECTION_PATH}/view/environments`}
+                        label=${this.localize.term("environmentManager_overviewViewAll")}
+                      ></uui-button>
+                    </div>
+                    ${data.environments.items.length === 0
+                      ? html`<p class="em-muted">${this.localize.term("environmentManager_overviewEmptyTopology")}</p>`
+                      : html`
+                          <div class="env-grid" data-testid="overview-env-list">
+                            ${repeat(
+                              sortTopology(data.environments.items),
+                              (e) => e.id,
+                              (e) => html`
+                                <article class="env-card">
+                                  <header class="row">
+                                    <div>
                                       <strong>${e.name}</strong>
-                                      <umbfy-em-status-badge
-                                        status=${e.connectionStatus}
-                                        label=${humanizeConnectionStatus(e.connectionStatus)}
-                                      ></umbfy-em-status-badge>
+                                      <p class="em-meta">
+                                        ${e.environmentType}
+                                        ${e.isLocalInstance ? " · Local instance" : ""}
+                                      </p>
                                     </div>
-                                    <p class="em-meta">
-                                      ${e.environmentType}
-                                      ${e.isLocalInstance ? " · This instance" : ""}
-                                      ${e.detectedUmbracoVersion ? ` · Umbraco ${e.detectedUmbracoVersion}` : ""}
-                                    </p>
-                                  </li>
-                                `,
-                              )}
-                            </ul>
-                          `}
-                    </section>
+                                    <umbfy-em-status-badge
+                                      status=${e.connectionStatus}
+                                      label=${humanizeConnectionStatus(e.connectionStatus)}
+                                    ></umbfy-em-status-badge>
+                                  </header>
+                                  <dl class="env-meta-grid">
+                                    <div>
+                                      <dt>Umbraco</dt>
+                                      <dd>${e.detectedUmbracoVersion ?? "—"}</dd>
+                                    </div>
+                                    <div>
+                                      <dt>Last check</dt>
+                                      <dd>${e.lastCheckedUtc ? formatRelativeTime(e.lastCheckedUtc) : "—"}</dd>
+                                    </div>
+                                    <div>
+                                      <dt>Snapshot</dt>
+                                      <dd>
+                                        ${e.snapshotStatus
+                                          ? `${e.snapshotStatus}${e.snapshotItemCount != null ? ` · ${e.snapshotItemCount} items` : ""}`
+                                          : e.lastSnapshotUtc
+                                            ? formatRelativeTime(e.lastSnapshotUtc)
+                                            : "None"}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt>Drift</dt>
+                                      <dd>
+                                        ${e.driftBaselineConfigured
+                                          ? `${e.driftStatus ?? "Ready"}${e.driftActiveFindings ? ` · ${e.driftActiveFindings} findings` : ""}`
+                                          : "Baseline not configured"}
+                                      </dd>
+                                    </div>
+                                  </dl>
+                                  ${(e.readinessWarnings?.length ?? 0) > 0
+                                    ? html`<ul class="warn-list">
+                                        ${e.readinessWarnings!.slice(0, 2).map((w) => html`<li>${w}</li>`)}
+                                      </ul>`
+                                    : nothing}
+                                  <div class="card-actions">
+                                    <uui-button
+                                      look="secondary"
+                                      compact
+                                      label="Details"
+                                      @click=${() => this.#openEnvDetails(e.id)}
+                                    ></uui-button>
+                                    <uui-button
+                                      look="secondary"
+                                      compact
+                                      href=${`${UMBFY_EM_SECTION_PATH}/view/sync-deploy`}
+                                      label="Compare"
+                                    ></uui-button>
+                                  </div>
+                                </article>
+                              `,
+                            )}
+                          </div>
+                        `}
+                  </section>
 
-                    <section class="em-panel" aria-labelledby="act-sum">
-                      <div class="em-panel-head">
-                        <h2 id="act-sum">${this.localize.term("environmentManager_overviewActivity")}</h2>
-                        <uui-button
-                          look="secondary"
-                          compact
-                          href=${`${UMBFY_EM_SECTION_PATH}/view/activity`}
-                          label=${this.localize.term("environmentManager_overviewViewAll")}
-                        ></uui-button>
-                      </div>
-                      ${data.recentActivity.length === 0
-                        ? html`<p class="em-muted">${this.localize.term("environmentManager_overviewActivityEmpty")}</p>`
-                        : html`
-                            <ul class="activity">
-                              ${repeat(
-                                data.recentActivity.slice(0, 6),
-                                (a, i) => `${a.occurredUtc}-${i}`,
-                                (a) => html`
-                                  <li>
-                                    <strong>${humanizeActivityKind(a.kind)}</strong>
-                                    <span>${a.summary}</span>
-                                    <span class="em-meta">${formatRelativeTime(a.occurredUtc)}</span>
-                                  </li>
-                                `,
-                              )}
-                            </ul>
-                          `}
-                    </section>
-                  </div>
+                  <section class="em-panel" aria-labelledby="act-sum">
+                    <div class="em-panel-head">
+                      <h2 id="act-sum">${this.localize.term("environmentManager_overviewActivity")}</h2>
+                      <uui-button
+                        look="secondary"
+                        compact
+                        href=${`${UMBFY_EM_SECTION_PATH}/view/activity`}
+                        label=${this.localize.term("environmentManager_overviewViewAll")}
+                      ></uui-button>
+                    </div>
+                    ${data.recentActivity.length === 0
+                      ? html`<p class="em-muted">${this.localize.term("environmentManager_overviewActivityEmpty")}</p>`
+                      : html`
+                          <ul class="activity">
+                            ${repeat(
+                              data.recentActivity.slice(0, 8),
+                              (a, i) => `${a.occurredUtc}-${i}`,
+                              (a) => html`
+                                <li>
+                                  <strong>${humanizeActivityKind(a.kind)}</strong>
+                                  <span>${a.summary}</span>
+                                  <span class="em-meta">${formatRelativeTime(a.occurredUtc)}</span>
+                                </li>
+                              `,
+                            )}
+                          </ul>
+                        `}
+                  </section>
                 `
               : nothing}
       </section>
@@ -407,12 +490,51 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
         background: var(--uui-color-surface-alt, transparent);
       }
 
-      .lower {
+      .env-grid {
         display: grid;
-        gap: 20px;
+        gap: var(--uui-size-space-3);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
       }
 
-      .env-list,
+      .env-card {
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        padding: var(--uui-size-space-4);
+        display: grid;
+        gap: var(--uui-size-space-3);
+        background: var(--uui-color-surface);
+      }
+
+      .env-meta-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--uui-size-space-2);
+        margin: 0;
+      }
+
+      .env-meta-grid dt {
+        color: var(--uui-color-text-alt);
+        font-size: 0.8rem;
+      }
+
+      .env-meta-grid dd {
+        margin: 0;
+        font-size: 0.9rem;
+      }
+
+      .warn-list {
+        margin: 0;
+        padding-left: 1.1rem;
+        color: var(--uui-color-warning-contrast, inherit);
+        font-size: 0.85rem;
+      }
+
+      .card-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-2);
+      }
+
       .activity {
         list-style: none;
         margin: 0;
@@ -421,7 +543,6 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
         gap: var(--uui-size-space-3);
       }
 
-      .env-list li,
       .activity li {
         display: grid;
         gap: 0.2rem;
@@ -441,12 +562,6 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--uui-size-space-2);
-      }
-
-      @media (min-width: 1024px) {
-        .lower {
-          grid-template-columns: 1fr 1fr;
-        }
       }
     `,
   ];

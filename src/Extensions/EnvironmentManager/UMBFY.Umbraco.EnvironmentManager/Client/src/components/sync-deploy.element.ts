@@ -28,6 +28,10 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
         ></umbfy-em-page-header>
 
         <p class="scope" role="note">${this.localize.term("environmentManager_syncDeployScopeNote")}</p>
+        <p class="scope license-note" role="note">
+          Free edition may restrict schema deployment, bootstrap, verification, recovery, or advanced approvals.
+          Restricted capabilities are enforced by the licensing service — open Licensing for enabled vs restricted features.
+        </p>
 
         <ol class="steps" aria-label="Sync and deploy steps">
           <li class=${this._step === 1 ? "active" : ""}>

@@ -1,15 +1,21 @@
 import { css, html, nothing, customElement, state, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import { activateLicense, fetchLicenseStatus, type LicenseStatusDto } from "../api/licensing.api.js";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { fetchLicenseStatus, type LicenseStatusDto } from "../api/licensing.api.js";
+import { humanizeCapabilities } from "../ui/capability-labels.js";
+import { UMBFY_EM_LICENSE_ACTIVATE_MODAL } from "../modals/license-activate.modal.token.js";
+import { emShellStyles } from "../ui/shared-styles.js";
+import "../ui/page-header.element.js";
+import "../ui/status-badge.element.js";
 
 @customElement("umbfy-environment-manager-licensing")
 export class UmbfyEnvironmentManagerLicensingElement extends UmbLitElement {
   @state() private _status?: LicenseStatusDto;
   @state() private _loading = true;
   @state() private _error = false;
-  @state() private _envelope = "";
   @state() private _message = "";
+  @state() private _showTechnical = false;
 
   #abort?: AbortController;
 
@@ -30,9 +36,7 @@ export class UmbfyEnvironmentManagerLicensingElement extends UmbLitElement {
     this._error = false;
     try {
       const auth = await this.getContext(UMB_AUTH_CONTEXT);
-      if (!auth) {
-        throw new Error("Missing auth context");
-      }
+      if (!auth) throw new Error("Missing auth context");
       const getConfig = async () => auth.getOpenApiConfiguration();
       this._status = await fetchLicenseStatus(getConfig, this.#abort.signal);
     } catch {
@@ -43,150 +47,160 @@ export class UmbfyEnvironmentManagerLicensingElement extends UmbLitElement {
     }
   }
 
-  async #activate(): Promise<void> {
-    this._message = "";
+  async #openActivate(): Promise<void> {
     try {
-      const auth = await this.getContext(UMB_AUTH_CONTEXT);
-      if (!auth) {
-        throw new Error("Missing auth context");
-      }
-      const getConfig = async () => auth.getOpenApiConfiguration();
-      const result = await activateLicense(getConfig, this._envelope.trim());
-      this._message = result.message;
+      const result = await umbOpenModal(this, UMBFY_EM_LICENSE_ACTIVATE_MODAL, { data: {} });
+      this._message = result?.message ?? "License activated.";
       await this.#load();
-    } catch (error) {
-      this._message = (error as Error).message;
+    } catch {
+      /* cancelled */
     }
   }
 
   override render() {
     const s = this._status;
+    const granted = humanizeCapabilities(s?.grantedCapabilities);
+    const restricted = humanizeCapabilities(s?.restrictedCapabilities);
+
     return html`
-      <section class="shell">
-        <header>
-          <h1>Licensing</h1>
-          <p>Commercial edition, activation, and capability entitlements. Remote API credentials are separate.</p>
-        </header>
+      <section class="environment-manager-page" data-testid="em-licensing">
+        <umbfy-em-page-header
+          heading="Licensing"
+          subtitle="Edition status and enabled features. Remote API credentials are managed separately in Settings."
+        >
+          <div slot="actions">
+            <uui-button look="secondary" label="Refresh" @click=${() => this.#load()}></uui-button>
+            <uui-button look="primary" label="Activate license" @click=${() => this.#openActivate()}></uui-button>
+          </div>
+        </umbfy-em-page-header>
+
+        ${this._message ? html`<p class="ok" role="status">${this._message}</p>` : nothing}
 
         ${this._loading
-          ? html`<p class="muted">Loading license status…</p>`
+          ? html`<p class="em-muted">Loading license status…</p>`
           : this._error
-            ? html`<p class="error">Unable to load license status.</p>`
+            ? html`<p class="em-error">Unable to load license status.</p>`
             : s
               ? html`
-                  <section class="card">
-                    <h2>License status</h2>
-                    <dl>
-                      <dt>Edition</dt>
-                      <dd>${s.edition}</dd>
-                      <dt>Activated</dt>
-                      <dd>${s.activated ? "Yes" : "No"}</dd>
-                      <dt>License id</dt>
-                      <dd>${s.licenseId ?? "—"}</dd>
-                      <dt>Expires</dt>
-                      <dd>${s.expiresUtc ?? "—"}</dd>
-                      <dt>Hub state</dt>
-                      <dd>${s.hubState} (${s.connectivity})</dd>
-                      <dt>Site counting</dt>
-                      <dd>${s.siteCountingModel}</dd>
-                      <dt>Policy</dt>
-                      <dd>${s.policyVersion}</dd>
-                    </dl>
-                    ${s.warnings.length
-                      ? html`<ul class="warn">
-                          ${repeat(
-                            s.warnings,
-                            (w) => w,
-                            (w) => html`<li>${w}</li>`,
-                          )}
-                        </ul>`
-                      : nothing}
-                  </section>
+                  <div class="cards">
+                    <uui-box headline="License">
+                      <dl class="grid">
+                        <dt>Edition</dt>
+                        <dd>${s.edition}</dd>
+                        <dt>Status</dt>
+                        <dd>
+                          <umbfy-em-status-badge
+                            status=${s.activated ? "Healthy" : "Warning"}
+                            label=${s.activated ? "Activated" : "Not activated"}
+                          ></umbfy-em-status-badge>
+                        </dd>
+                        <dt>Expires</dt>
+                        <dd>${s.expiresUtc ?? "—"}</dd>
+                        <dt>License id</dt>
+                        <dd>${s.licenseId ?? "—"}</dd>
+                        <dt>Connectivity</dt>
+                        <dd>${s.hubState} (${s.connectivity})</dd>
+                      </dl>
+                      ${s.warnings.length
+                        ? html`<ul class="warn">
+                            ${repeat(
+                              s.warnings,
+                              (w) => w,
+                              (w) => html`<li>${w}</li>`,
+                            )}
+                          </ul>`
+                        : nothing}
+                    </uui-box>
 
-                  <section class="card">
-                    <h2>Capabilities</h2>
-                    <p class="muted">Granted</p>
-                    <ul>
-                      ${repeat(
-                        s.grantedCapabilities,
-                        (c) => c,
-                        (c) => html`<li>${c}</li>`,
-                      )}
-                    </ul>
-                    <p class="muted">Restricted</p>
-                    <ul>
-                      ${repeat(
-                        s.restrictedCapabilities,
-                        (c) => c,
-                        (c) => html`<li>${c}</li>`,
-                      )}
-                    </ul>
-                  </section>
+                    <uui-box headline="Enabled features">
+                      ${granted.length
+                        ? html`<ul class="features">
+                            ${granted.map((c) => html`<li>${c}</li>`)}
+                          </ul>`
+                        : html`<p class="em-muted">No granted features reported.</p>`}
+                    </uui-box>
 
-                  <section class="card">
-                    <h2>Activate license</h2>
-                    <p class="muted">Paste a signed license envelope JSON. Administrators only. Never paste private signing keys.</p>
-                    <textarea
-                      .value=${this._envelope}
-                      @input=${(e: Event) => (this._envelope = (e.target as HTMLTextAreaElement).value)}
-                      rows="8"
-                      placeholder='{"payload":"...","signature":"...","kid":"env14-test-2026","alg":"RS256"}'
-                    ></textarea>
-                    <uui-button look="primary" label="Activate" @click=${() => this.#activate()}></uui-button>
-                    ${this._message ? html`<p class="muted">${this._message}</p>` : nothing}
-                  </section>
+                    <uui-box headline="Restricted features">
+                      ${restricted.length
+                        ? html`
+                            <p class="em-muted">
+                              These capabilities require a commercial license or upgrade. Free edition blocks are enforced
+                              by the server during Sync &amp; Deploy.
+                            </p>
+                            <ul class="features restricted">
+                              ${restricted.map((c) => html`<li>${c}</li>`)}
+                            </ul>
+                          `
+                        : html`<p class="em-muted">No restricted features reported.</p>`}
+                    </uui-box>
+                  </div>
+
+                  <details class="tech" ?open=${this._showTechnical} @toggle=${(e: Event) => (this._showTechnical = (e.target as HTMLDetailsElement).open)}>
+                    <summary>Advanced diagnostics (technical entitlement identifiers)</summary>
+                    <pre>${JSON.stringify(
+                      {
+                        grantedCapabilities: s.grantedCapabilities,
+                        restrictedCapabilities: s.restrictedCapabilities,
+                        policyVersion: s.policyVersion,
+                        siteCountingModel: s.siteCountingModel,
+                      },
+                      null,
+                      2,
+                    )}</pre>
+                  </details>
                 `
               : nothing}
       </section>
     `;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      padding: var(--uui-size-layout-1);
-    }
-    .shell {
-      max-width: 48rem;
-      display: grid;
-      gap: var(--uui-size-space-5);
-    }
-    h1,
-    h2 {
-      margin: 0 0 var(--uui-size-space-2);
-    }
-    .card {
-      border: 1px solid var(--uui-color-border);
-      border-radius: var(--uui-border-radius);
-      padding: var(--uui-size-space-4);
-      display: grid;
-      gap: var(--uui-size-space-3);
-    }
-    dl {
-      display: grid;
-      grid-template-columns: 10rem 1fr;
-      gap: var(--uui-size-space-2);
-      margin: 0;
-    }
-    dt {
-      color: var(--uui-color-text-alt);
-    }
-    dd {
-      margin: 0;
-    }
-    textarea {
-      width: 100%;
-      font-family: var(--uui-font-family-monospace, monospace);
-      font-size: 12px;
-    }
-    .muted {
-      color: var(--uui-color-text-alt);
-    }
-    .error,
-    .warn {
-      color: var(--uui-color-danger);
-    }
-  `;
+  static override styles = [
+    emShellStyles,
+    css`
+      .cards {
+        display: grid;
+        gap: var(--uui-size-space-4);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 8rem 1fr;
+        gap: var(--uui-size-space-2);
+        margin: 0;
+      }
+      dt {
+        color: var(--uui-color-text-alt);
+      }
+      dd {
+        margin: 0;
+      }
+      .features {
+        margin: 0;
+        padding-left: 1.2rem;
+        display: grid;
+        gap: 0.35rem;
+      }
+      .features.restricted li {
+        color: var(--uui-color-warning-contrast, inherit);
+      }
+      .warn {
+        color: var(--uui-color-warning-contrast, inherit);
+      }
+      .ok {
+        color: var(--uui-color-positive, inherit);
+      }
+      .tech {
+        margin-top: var(--uui-size-space-5);
+      }
+      .tech pre {
+        overflow: auto;
+        font-size: 12px;
+        background: var(--uui-color-surface-alt, transparent);
+        padding: var(--uui-size-space-3);
+        border-radius: var(--uui-border-radius);
+      }
+    `,
+  ];
 }
 
 export default UmbfyEnvironmentManagerLicensingElement;
