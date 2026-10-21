@@ -7,3 +7,22 @@ export const UMBFY_EM_ICON_SRC = "/App_Plugins/UMBFY.EnvironmentManager/assets/e
 export const UMBFY_EM_PACKAGE_VERSION = "1.0.0-rc.1";
 
 export const UMBFY_EM_SECTION_PATH = "section/environment-manager";
+
+/** Section views shown in the primary tab strip (exactly four operational destinations). */
+export const UMBFY_EM_PRIMARY_NAV_ALIASES = [
+  "UMBFY.EnvironmentManager.SectionView.Overview",
+  "UMBFY.EnvironmentManager.SectionView.Environments",
+  "UMBFY.EnvironmentManager.SectionView.SyncDeploy",
+  "UMBFY.EnvironmentManager.SectionView.Activity",
+] as const;
+
+/** Legacy pathnames kept for bookmarks; routed but hidden from primary tabs. */
+export const UMBFY_EM_LEGACY_REDIRECTS: Record<string, string> = {
+  compare: "sync-deploy",
+  deployments: "activity",
+  verification: "activity",
+  recovery: "activity",
+  setup: "settings",
+  bootstrap: "settings",
+  licensing: "settings",
+};

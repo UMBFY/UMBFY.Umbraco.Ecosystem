@@ -1,6 +1,7 @@
 import { css, html, nothing, customElement, state, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import {
   abbreviateFingerprint,
   captureSnapshot,
@@ -19,6 +20,9 @@ import {
   type SnapshotDetailDto,
   type SnapshotSummaryDto,
 } from "../api/environments.api.js";
+import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "../modals/environment-form.modal.token.js";
+import { emShellStyles } from "../ui/shared-styles.js";
+import "../ui/page-header.element.js";
 import {
   acknowledgeFinding,
   checkDrift,
@@ -142,32 +146,26 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     }
   }
 
-  #openCreate(): void {
-    this._editing = null;
-    this._name = "";
-    this._type = "Development";
-    this._endpoint = "";
-    this._authenticationType = "ApiKey";
-    this._expectedRemoteIdentity = "";
-    this._apiKey = "";
-    this._isEnabled = true;
-    this._formError = "";
-    this._probe = null;
-    this._showForm = true;
+  async #openCreate(): Promise<void> {
+    try {
+      await umbOpenModal(this, UMBFY_EM_ENVIRONMENT_FORM_MODAL, {
+        data: { mode: "create" },
+      });
+      await this.#load();
+    } catch {
+      /* cancelled */
+    }
   }
 
-  #openEdit(item: EnvironmentDto): void {
-    this._editing = item;
-    this._name = item.name;
-    this._type = item.type;
-    this._endpoint = item.endpoint ?? "";
-    this._authenticationType = item.authenticationType || "None";
-    this._expectedRemoteIdentity = item.expectedRemoteIdentity ?? "";
-    this._apiKey = "";
-    this._isEnabled = item.isEnabled;
-    this._formError = "";
-    this._probe = null;
-    this._showForm = true;
+  async #openEdit(item: EnvironmentDto): Promise<void> {
+    try {
+      await umbOpenModal(this, UMBFY_EM_ENVIRONMENT_FORM_MODAL, {
+        data: { mode: "edit", environment: item },
+      });
+      await this.#load();
+    } catch {
+      /* cancelled */
+    }
   }
 
   #closeForm(): void {
@@ -459,14 +457,19 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
 
   override render() {
     return html`
-      <section class="shell">
-        <header class="header">
-          <div>
-            <h1>${this.localize.term("environmentManager_environmentsTitle")}</h1>
-            <p>${this.localize.term("environmentManager_environmentsSubtitle")}</p>
+      <section class="environment-manager-page">
+        <umbfy-em-page-header
+          heading=${this.localize.term("environmentManager_environmentsTitle")}
+          subtitle=${this.localize.term("environmentManager_environmentsSubtitle")}
+        >
+          <div slot="actions">
+            <uui-button
+              look="primary"
+              label=${this.localize.term("environmentManager_addEnvironment")}
+              @click=${() => this.#openCreate()}
+            ></uui-button>
           </div>
-          <uui-button look="primary" label=${this.localize.term("environmentManager_addEnvironment")} @click=${this.#openCreate}></uui-button>
-        </header>
+        </umbfy-em-page-header>
 
         ${this._probe
           ? html`
@@ -912,10 +915,11 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     `;
   }
 
-  static override styles = css`
+  static override styles = [
+    emShellStyles,
+    css`
     :host {
       display: block;
-      padding: var(--uui-size-layout-1);
     }
     .shell {
       max-width: 60rem;
@@ -1055,7 +1059,8 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
       word-break: break-all;
       font-family: var(--uui-font-family-monospace);
     }
-  `;
+  `,
+  ];
 }
 
 export default UmbfyEnvironmentManagerEnvironmentsElement;
