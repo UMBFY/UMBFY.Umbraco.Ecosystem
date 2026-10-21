@@ -39,6 +39,9 @@ describe("site builder editors", () => {
     // SK-08.4.5 footer layouts get their own schematics.
     expect(["corporate", "agency", "minimal", "product", "campaign"].map(layoutFor)).toEqual(["grid", "statement", "compact", "grid", "background"]);
     expect(layoutFor("centered")).toBe("center");
+    // 0.79 Hero › Product Showcase: copy above a wide shot.
+    expect(layoutFor("showcase")).toBe("showcase");
+    expect(describeVariant("showcase").name).toBe("Product Showcase");
   });
 
   it("ships a unique, safe icon catalogue", () => {

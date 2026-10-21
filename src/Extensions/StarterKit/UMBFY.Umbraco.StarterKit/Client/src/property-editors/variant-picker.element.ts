@@ -195,6 +195,24 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
       .thumb[data-layout="compact"] i:not(:first-child) {
         display: none;
       }
+      /* Short centred copy above a wide product shot (Hero › Product Showcase). */
+      .thumb[data-layout="showcase"] {
+        grid-template-rows: 4px 3px 1fr;
+        justify-items: center;
+        align-content: stretch;
+      }
+      .thumb[data-layout="showcase"] i:nth-child(1) {
+        width: 60%;
+      }
+      .thumb[data-layout="showcase"] i:nth-child(2) {
+        width: 40%;
+      }
+      .thumb[data-layout="showcase"] i:nth-child(3) {
+        width: 100%;
+        margin-top: 2px;
+        background: var(--uui-color-selected);
+        opacity: 0.4;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

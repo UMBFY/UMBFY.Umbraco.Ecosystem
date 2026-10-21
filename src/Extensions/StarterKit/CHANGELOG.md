@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.79.0
+
+**Hero › Product Showcase.** A new Hero style for product launches and SaaS home pages: eyebrow, heading, text, buttons and the supporting line centred at a readable width, then a wide screenshot, video or embed spanning the container in a soft frame. On phones the buttons stack and the shot follows the copy. Style › Text alignment still moves the copy to the start or end; the shot always spans. A Showcase hero without media is a centred text hero.
+
+- The picker shows its own thumbnail (short copy above a wide shot).
+- Upgrades add the style to the Hero's Style picker automatically; no existing hero changes.
+
 ## 0.78.0
 
 **No unused fields left.** Every field the package still installed or kept is now read by the website; the rest are removed on upgrade, also where blocks hold a value for them.

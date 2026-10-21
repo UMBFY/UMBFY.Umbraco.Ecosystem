@@ -170,8 +170,13 @@ public sealed class HeroComponent : IComponentDescriptor
         new("minimal", "Minimal Hero", "Compact text-only hero."),
         new("video", "Video Background", "Text over a looping muted video with an unmute control."),
         new("app-mock", "App Mockup", "Text beside a phone-framed product shot."),
+        new("showcase", "Product Showcase", "Centered text and actions above a wide screenshot or video."),
     ];
     public string DefaultVariantId => "centered";
+
+    /// <summary>Variants whose copy is centred by default (Style › Text alignment can still override it).</summary>
+    internal static bool CentersText(string variantId) =>
+        variantId.StartsWith("centered", StringComparison.Ordinal) || variantId is "background" or "video" or "showcase";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
     public ComponentCapability Capabilities =>
         ComponentCapability.SupportsVariants | ComponentCapability.SupportsAppearanceTokens |

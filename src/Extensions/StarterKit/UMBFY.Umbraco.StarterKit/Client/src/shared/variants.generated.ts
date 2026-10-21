@@ -53,6 +53,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "product": { name: "Product", description: "Link columns for products, documentation and support, with an optional newsletter signup." },
   "responsive": { name: "Responsive", description: "Responsive frame." },
   "seventy-thirty": { name: "70/30", description: "Wide then narrow." },
+  "showcase": { name: "Product Showcase", description: "Centered text and actions above a wide screenshot or video." },
   "simple": { name: "Simple", description: "Single-row footer." },
   "single": { name: "Single Quote", description: "One highlighted quote." },
   "single-column": { name: "Single Column", description: "Stacked FAQ." },

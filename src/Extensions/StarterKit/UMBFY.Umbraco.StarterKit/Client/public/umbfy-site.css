@@ -1428,6 +1428,23 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-end > .umbfy-hero__actions { justify-content: flex-end; }
 .umbfy-component--hero.umbfy-component--variant-minimal { background: transparent; padding-block: var(--umbfy-block-pad, var(--umbfy-space-12, 3rem)); }
 .umbfy-component--hero.umbfy-component--variant-minimal .umbfy-hero__heading { font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3rem)) !important; }
+/* Product Showcase (0.79): copy at a readable measure, then a wide product shot across the container. The copy
+   follows the alignment rules above; the shot always spans the container. */
+.umbfy-component--hero.umbfy-component--variant-showcase .umbfy-hero__inner > :not(.umbfy-hero__media) { max-width: 48rem; }
+.umbfy-component--hero.umbfy-component--variant-showcase .umbfy-hero__inner.umbfy-align-center > :not(.umbfy-hero__media) { margin-inline: auto; }
+.umbfy-component--hero.umbfy-component--variant-showcase .umbfy-hero__inner.umbfy-align-end > :not(.umbfy-hero__media) { margin-inline-start: auto; }
+.umbfy-component--hero.umbfy-component--variant-showcase .umbfy-hero__media {
+  /* Beats the 56rem cap on embedded video: a showcase spans the container whatever the media. */
+  justify-self: stretch; width: 100%; margin-top: var(--umbfy-space-8, 2rem);
+}
+.umbfy-component--hero.umbfy-component--variant-showcase .umbfy-hero__media img,
+.umbfy-component--hero.umbfy-component--variant-showcase .umbfy-hero__media video,
+.umbfy-component--hero.umbfy-component--variant-showcase .umbfy-hero__embed {
+  width: 100%; border: 1px solid var(--umbfy-color-border, rgba(15,23,42,.1));
+}
+@media (min-width: 48rem) {
+  .umbfy-component--hero.umbfy-component--variant-showcase .umbfy-hero__media { margin-top: var(--umbfy-space-12, 3rem); }
+}
 
 /* ---------------------------------------------------------------- grids: features, cards, icon list */
 .umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-team__list, .umbfy-process__list, .umbfy-schedule__list, .umbfy-case-study__list, .umbfy-countdown__units {
