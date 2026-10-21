@@ -5,6 +5,7 @@ export default {
     navSetup: "Setup",
     navEnvironments: "Environments",
     navCompare: "Compare",
+    navSyncDeploy: "Sync & Deploy",
     navDeployments: "Deployments",
     navVerification: "Verification",
     navRecovery: "Recovery",
@@ -16,6 +17,15 @@ export default {
     overviewTitle: "Environment Manager",
     overviewSubtitle:
       "Manage your Umbraco environments, promote schema changes safely, and monitor live operations.",
+    overviewWelcomeDetail:
+      "V1 synchronizes Umbraco schema between environments. Local is detected automatically — add Staging or Production to compare and deploy schema changes.",
+    overviewMetricActiveOps: "Active Operations",
+    overviewMetricAttention: "Needs Attention",
+    syncDeployTitle: "Schema Sync & Deploy",
+    syncDeploySubtitle:
+      "Select environments, compare schema, review the plan, then execute an authorized deployment.",
+    syncDeployScopeNote:
+      "Schema Sync & Deploy — content and media transfer are out of scope for V1.",
     overviewTopologyTitle: "Environment Topology",
     overviewActiveTransfer: "Active Transfer",
     overviewNoActiveTransfer: "No active transfers.",
