@@ -39,8 +39,16 @@ describe("manifests", () => {
         "bootstrap",
         "licensing",
         "settings",
+        "snapshots",
       ]),
     );
+  });
+
+  it("registers Snapshots as a routable view outside the primary nav", () => {
+    const snapshots = manifests.find((m) => m.alias === "UMBFY.EnvironmentManager.SectionView.Snapshots");
+    expect(snapshots?.type).toBe("sectionView");
+    expect((snapshots?.meta as { pathname?: string }).pathname).toBe("snapshots");
+    expect(UMBFY_EM_PRIMARY_NAV_ALIASES).not.toContain("UMBFY.EnvironmentManager.SectionView.Snapshots");
   });
 
   it("registers environment, settings, details, activity, setup, and license modals", () => {

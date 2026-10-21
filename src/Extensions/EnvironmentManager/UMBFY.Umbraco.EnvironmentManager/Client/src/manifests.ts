@@ -96,6 +96,20 @@ export const manifests: Array<UmbExtensionManifest> = [
     },
     conditions: [sectionCondition],
   },
+  // —— Snapshots (routable from Environments; hidden from primary tabs) ——
+  {
+    type: "sectionView",
+    alias: "UMBFY.EnvironmentManager.SectionView.Snapshots",
+    name: "Environment Manager Snapshots",
+    element: () => import("./components/snapshots.element.js"),
+    weight: 30,
+    meta: {
+      label: "#environmentManager_snapshotHistory",
+      pathname: "snapshots",
+      icon: "icon-camera",
+    },
+    conditions: [sectionCondition],
+  },
   // —— Legacy pathnames (routable, hidden from primary tabs) ——
   {
     type: "sectionView",

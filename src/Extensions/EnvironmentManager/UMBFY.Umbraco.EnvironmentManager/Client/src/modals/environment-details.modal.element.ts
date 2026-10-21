@@ -30,6 +30,7 @@ import type {
   EnvironmentDetailsModalData,
   EnvironmentDetailsModalValue,
 } from "./environment-details.modal.token.js";
+import { UMBFY_EM_SECTION_PATH } from "../constants.js";
 import "../ui/status-badge.element.js";
 import { formatLocalTimestamp, formatRelativeTime } from "../ui/status-copy.js";
 
@@ -297,6 +298,18 @@ export class UmbfyEmEnvironmentDetailsModalElement extends UmbModalBaseElement<
     `;
   }
 
+  #snapshotsHref(snapshotId?: string): string {
+    const id = this._env?.id ?? "";
+    const params = new URLSearchParams({ environmentId: id });
+    if (snapshotId) params.set("snapshotId", snapshotId);
+    return `${UMBFY_EM_SECTION_PATH}/view/snapshots?${params.toString()}`;
+  }
+
+  #openSnapshotsPage(snapshotId?: string): void {
+    this.modalContext?.reject();
+    globalThis.location.href = this.#snapshotsHref(snapshotId);
+  }
+
   #renderSnapshots() {
     return html`
       <uui-box headline="Snapshots">
@@ -308,14 +321,32 @@ export class UmbfyEmEnvironmentDetailsModalElement extends UmbModalBaseElement<
               </p>
             `
           : html`<p class="muted">No successful snapshot yet.</p>`}
-        <uui-button look="primary" .disabled=${!!this._busy} label="Capture snapshot" @click=${() => this.#capture()}></uui-button>
+        <div class="actions">
+          <uui-button look="primary" .disabled=${!!this._busy} label="Capture snapshot" @click=${() => this.#capture()}></uui-button>
+          <uui-button look="secondary" label="Open snapshots page" @click=${() => this.#openSnapshotsPage()}></uui-button>
+          ${this._latest
+            ? html`
+                <uui-button
+                  look="secondary"
+                  label="View latest detail"
+                  @click=${() => this.#openSnapshotsPage(this._latest!.snapshotId)}
+                ></uui-button>
+              `
+            : nothing}
+        </div>
         ${this._busy === "history"
           ? html`<p class="muted">Loading history…</p>`
           : this._history.length
             ? html`
                 <ul class="list">
                   ${this._history.map(
-                    (h) => html`<li>${h.status} · ${h.itemCount} items · ${formatRelativeTime(h.capturedUtc)}</li>`,
+                    (h) => html`
+                      <li>
+                        <button type="button" class="linkish" @click=${() => this.#openSnapshotsPage(h.snapshotId)}>
+                          ${h.status} · ${h.itemCount} items · ${formatRelativeTime(h.capturedUtc)}
+                        </button>
+                      </li>
+                    `,
                   )}
                 </ul>
               `
@@ -405,6 +436,17 @@ export class UmbfyEmEnvironmentDetailsModalElement extends UmbModalBaseElement<
       padding-left: 1.2rem;
       display: grid;
       gap: 0.35rem;
+    }
+    .linkish {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--uui-color-interactive);
+      cursor: pointer;
+      font: inherit;
+      padding: 0;
+      text-align: left;
+      text-decoration: underline;
     }
   `;
 }
