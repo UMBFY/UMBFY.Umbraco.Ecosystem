@@ -68,6 +68,11 @@ describe("site builder editors", () => {
     expect(["image-right", "image-left", "image-bottom", "overlapping", "split-screen-left", "background"].map((id) => layoutFor(id, contentMedia)))
       .toEqual(["split-left", "split-right", "stack-bottom", "overlap", "edge-left", "background"]);
     expect(describeVariant("background", contentMedia).name).toBe("Image Background");
+    // 0.84 Testimonials.
+    const testimonials = componentFor(["grid", "single", "highlighted", "featured-card", "carousel", "masonry", "split", "minimal"]);
+    expect(testimonials).toBe("umbfy.component.testimonials");
+    expect(["single", "highlighted", "carousel", "masonry", "split"].map((id) => layoutFor(id, testimonials)))
+      .toEqual(["center", "lead-row", "carousel", "masonry", "split-right"]);
   });
 
   it("ships a unique, safe icon catalogue", () => {

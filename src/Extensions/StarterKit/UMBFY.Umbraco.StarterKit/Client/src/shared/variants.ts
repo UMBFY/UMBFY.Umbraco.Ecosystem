@@ -1,6 +1,6 @@
 import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.js";
 
-export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained";
+export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained" | "lead-row" | "carousel" | "masonry";
 
 export interface VariantDescription {
   id: string;
@@ -13,6 +13,16 @@ export interface VariantDescription {
 const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, VariantLayout>>>> = {
   "umbfy.component.cta-banner": { horizontal: "strip" },
   "umbfy.component.feature-grid": { bordered: "outlined", minimal: "list", "featured-first": "featured" },
+  "umbfy.component.testimonials": {
+    grid: "grid",
+    single: "center",
+    highlighted: "lead-row",
+    "featured-card": "outlined",
+    carousel: "carousel",
+    masonry: "masonry",
+    split: "split-right",
+    minimal: "list",
+  },
   "umbfy.component.content-media": {
     "image-right": "split-left",
     "image-left": "split-right",

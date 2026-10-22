@@ -362,65 +362,99 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     public string RenderTestimonials(MarketingRenderModel<TestimonialsContent> model)
     {
         TestimonialsContent c = model.Content;
+        string variant = TestimonialsLayout.Normalize(model.VariantId);
         StringBuilder sb = OpenSection(model, "testimonials", c.HeadingLevel, c.Heading, null, c.Description);
-        sb.Append("<ul class=\"umbfy-testimonials__list\"").Append(CarouselAttributes(model, "Testimonials")).Append('>');
+        bool carousel = variant == "carousel" && c.Items.Count > 1;
+        if (carousel)
+        {
+            // Progressive enhancement: the list scrolls sideways on its own; umbfy-carousel.js shows the buttons.
+            sb.Append("<div class=\"umbfy-carousel\" data-umbfy-carousel>");
+        }
+
+        sb.Append("<ul class=\"umbfy-testimonials__list umbfy-testimonials__list--").Append(variant).Append('"')
+            .Append(CarouselAttributes(model, "Testimonials")).Append('>');
         foreach (TestimonialItem item in c.Items)
         {
-            CardAppearance? look = item.Appearance;
-            sb.Append("<li class=\"umbfy-testimonial");
-            AppendItemAppearance(sb, look);
-            sb.Append("<blockquote>");
-            if (item.Rating is int rating && rating > 0)
-            {
-                rating = Math.Min(rating, 5);
-                sb.Append("<p class=\"umbfy-testimonial__rating\" role=\"img\" aria-label=\"Rated ").Append(rating).Append(" out of 5\">")
-                    .Append(new string('★', rating)).Append("<span aria-hidden=\"true\" class=\"umbfy-testimonial__rating-empty\">")
-                    .Append(new string('★', 5 - rating)).Append("</span></p>");
-            }
-
-            if (look?.Text is { } quoteStyle)
-            {
-                sb.Append(quoteStyle.Open()).Append(E(item.Quote)).Append(quoteStyle.Close());
-            }
-            else
-            {
-                sb.Append("<p>").Append(E(item.Quote)).Append("</p>");
-            }
-
-            sb.Append("<footer>");
-            if (!string.IsNullOrWhiteSpace(item.AvatarUrl))
-            {
-                sb.Append("<img class=\"umbfy-testimonial__avatar\" src=\"").Append(E(item.AvatarUrl))
-                    .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"48\" height=\"48\" />");
-            }
-
-            if (!string.IsNullOrWhiteSpace(item.LogoUrl))
-            {
-                sb.Append("<img class=\"umbfy-testimonial__logo\" src=\"").Append(E(item.LogoUrl))
-                    .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"96\" height=\"32\" />");
-            }
-
-            if (look?.Title is { } citeStyle)
-            {
-                sb.Append(citeStyle.Open());
-            }
-            else
-            {
-                sb.Append("<cite>");
-            }
-
-            sb.Append(E(item.AuthorName));
-            if (!string.IsNullOrWhiteSpace(item.Role) || !string.IsNullOrWhiteSpace(item.Organization))
-            {
-                sb.Append(" — ").Append(E(string.Join(", ", new[] { item.Role, item.Organization }.Where(s => !string.IsNullOrWhiteSpace(s))!)));
-            }
-
-            sb.Append(look?.Title is { } styledCite ? styledCite.Close() : "</cite>")
-                .Append("</footer></blockquote></li>");
+            AppendTestimonial(sb, item, variant);
         }
 
         sb.Append("</ul>");
+        if (carousel)
+        {
+            sb.Append("<div class=\"umbfy-carousel__controls\" hidden>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous testimonials\"><span aria-hidden=\"true\">&#8249;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"Next testimonials\"><span aria-hidden=\"true\">&#8250;</span></button>")
+                .Append("</div></div>");
+        }
+
         return Close(sb);
+    }
+
+    /// <summary>
+    /// One testimonial (0.84): a figure with the rating, the quote in a blockquote (the quoted words only) and the
+    /// attribution in a figcaption: avatar, name and role / organisation, logo.
+    /// </summary>
+    private static void AppendTestimonial(StringBuilder sb, TestimonialItem item, string variant)
+    {
+        CardAppearance? look = item.Appearance;
+        bool hasAvatar = !string.IsNullOrWhiteSpace(item.AvatarUrl);
+        sb.Append("<li class=\"umbfy-testimonial");
+        if (variant == "split" && hasAvatar)
+        {
+            sb.Append(" umbfy-testimonial--photo");
+        }
+
+        AppendItemAppearance(sb, look);
+        sb.Append("<figure class=\"umbfy-testimonial__figure\">");
+
+        // Photo Spotlight: the person's photo, large, beside the quote (the name is in the caption, so alt is empty).
+        if (variant == "split" && hasAvatar)
+        {
+            sb.Append("<div class=\"umbfy-testimonial__photo\"><img src=\"").Append(E(item.AvatarUrl!)).Append("\" alt=\"\"")
+                .Append(Rendering.ResponsiveImages.Attributes(item.AvatarUrl, "(min-width: 48rem) 20rem, 100vw"))
+                .Append(" loading=\"lazy\" decoding=\"async\" width=\"480\" height=\"600\" /></div>");
+        }
+
+        sb.Append("<div class=\"umbfy-testimonial__body\">");
+
+        // The company logo leads the card (in the caption row it squeezed the name in narrow cards). The organisation
+        // is named in the caption, so the logo is decorative.
+        if (!string.IsNullOrWhiteSpace(item.LogoUrl))
+        {
+            sb.Append("<img class=\"umbfy-testimonial__logo\" src=\"").Append(E(item.LogoUrl))
+                .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"96\" height=\"32\" />");
+        }
+
+        if (item.Rating is int rating && rating > 0)
+        {
+            rating = Math.Min(rating, 5);
+            sb.Append("<p class=\"umbfy-testimonial__rating\" role=\"img\" aria-label=\"Rated ").Append(rating).Append(" out of 5\">")
+                .Append(new string('★', rating)).Append("<span aria-hidden=\"true\" class=\"umbfy-testimonial__rating-empty\">")
+                .Append(new string('★', 5 - rating)).Append("</span></p>");
+        }
+
+        sb.Append("<blockquote class=\"umbfy-testimonial__quote\">");
+        UmbfyTextStyle quoteStyle = look?.Text ?? new UmbfyTextStyle("p");
+        sb.Append(quoteStyle.Open()).Append(E(item.Quote)).Append(quoteStyle.Close()).Append("</blockquote>");
+
+        sb.Append("<figcaption class=\"umbfy-testimonial__author\">");
+        if (hasAvatar && variant != "split")
+        {
+            sb.Append("<img class=\"umbfy-testimonial__avatar\" src=\"").Append(E(item.AvatarUrl!))
+                .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"48\" height=\"48\" />");
+        }
+
+        // A div: the name may use an editor's Title Style element (p, h4…), which a span cannot hold.
+        sb.Append("<div class=\"umbfy-testimonial__who\">");
+        UmbfyTextStyle nameStyle = look?.Title ?? new UmbfyTextStyle("cite");
+        sb.Append(nameStyle.Open("umbfy-testimonial__name")).Append(E(item.AuthorName)).Append(nameStyle.Close());
+        string role = string.Join(", ", new[] { item.Role, item.Organization }.Where(s => !string.IsNullOrWhiteSpace(s))!);
+        if (role.Length > 0)
+        {
+            sb.Append("<span class=\"umbfy-testimonial__role\">").Append(E(role)).Append("</span>");
+        }
+
+        sb.Append("</div></figcaption></div></figure></li>");
     }
 
     public string RenderStatistics(MarketingRenderModel<StatisticsContent> model)

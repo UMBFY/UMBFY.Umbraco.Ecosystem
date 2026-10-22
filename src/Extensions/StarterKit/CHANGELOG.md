@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.84.0
+
+**Testimonials: eight styles, correct quote markup, carousel buttons.**
+
+- **The attribution reads properly.** Avatar, name and role used to land on separate lines with large gaps, with the name and role in the same weight. Now the avatar sits beside the name (bold) and the role and organisation (muted, on the line below). The company logo leads the card instead of squeezing the name.
+- **Correct quote markup.** Each testimonial is a figure: the rating, then the quote in a blockquote that holds only the quoted words, then the attribution in a figcaption. Before, the rating and the attribution were inside the blockquote, as if they were part of the quote.
+- **New styles:**
+  - **Wall of Quotes:** cards of different heights packed in columns.
+  - **Photo Spotlight:** a large photo of the person beside each quote, alternating sides.
+  - **Minimal List:** an accent line beside each quote, without cards.
+- **Existing styles:**
+  - **Single Quote** is large and centred, with the attribution centred under it.
+  - **Highlighted Quote** keeps a clean attribution on the brand colour.
+  - **Featured Card** gets a large quote mark.
+- **Carousel buttons.** The Carousel gets Previous / Next buttons that disable at the ends and hide when everything fits. It still scrolls by swipe, trackpad and keyboard, and without JavaScript. The script (`umbfy-carousel.js`) loads with the other page scripts.
+- **Dark, brand and image sections:** the cards are translucent, so the section's light text stays readable.
+- **Title Style on the name** may be any element (`p`, `h4`…); it now sits in valid markup.
+- **Style picker:** Grid (the default) comes first. Every style has a description and its own thumbnail.
+- No schema or content changes. Overridden `Testimonials/Default.cshtml` views keep their markup. See `docs/packages/StarterKit/TESTIMONIALS.md`.
+
 ## 0.83.0
 
 **Content + Media: nine layouts, and video.**

@@ -1835,16 +1835,6 @@ html.umbfy-nav-open { overflow: hidden; }
 
 /* ---------------------------------------------------------------- testimonials, statistics, logos */
 .umbfy-testimonials__list { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
-.umbfy-testimonial blockquote {
-  margin: 0; height: 100%; display: flex; flex-direction: column; gap: var(--umbfy-space-4, 1rem);
-  padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
-  background: var(--umbfy-color-surface-primary, #fff); border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0);
-}
-.umbfy-testimonial blockquote p { font-size: 1.1rem; }
-.umbfy-testimonial blockquote p::before { content: "“"; }
-.umbfy-testimonial blockquote p::after { content: "”"; }
-.umbfy-testimonial footer { margin-top: auto; font-size: .9rem; color: var(--umbfy-color-text-muted, #64748b); }
-.umbfy-testimonial cite { font-style: normal; font-weight: 600; }
 
 .umbfy-statistics__list { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); text-align: center; }
 .umbfy-stat__value { font-size: var(--umbfy-type-display-l-size, clamp(2.25rem, 4vw + 1rem, 3.25rem)); font-weight: 800; line-height: 1.1; color: var(--umbfy-color-primary, #2563eb); margin: 0 !important; }
@@ -2435,13 +2425,35 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--faq.umbfy-component--variant-minimal .umbfy-faq__item { border: 0; }
 .umbfy-component--faq.umbfy-component--variant-minimal .umbfy-faq__item > summary { padding-block: var(--umbfy-space-2, .5rem); }
 
-/* Testimonials: rating and avatar (shown since 0.25), Single, Highlighted, Featured Card, Carousel */
+/* Testimonials (0.84): a figure per quote — rating, the quote (blockquote: the quoted words only), the attribution.
+   The card is the figure; a quote with its own colours or panel (Design settings) is the card instead. */
+.umbfy-testimonial { display: flex; min-width: 0; }
+.umbfy-testimonial__figure {
+  margin: 0; flex: 1; min-width: 0; display: flex; gap: var(--umbfy-space-8, 2rem);
+  padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+  background: var(--umbfy-color-surface-primary, #fff); border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0);
+}
+.umbfy-testimonial__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--umbfy-space-4, 1rem); }
+.umbfy-testimonial__quote { margin: 0; }
+.umbfy-testimonial__quote > * { margin: 0; line-height: 1.6; }
+.umbfy-testimonial__quote > :not([class*="umbfy-type-"]) { font-size: 1.1rem; }
+.umbfy-testimonial__quote > :first-child::before { content: "\201C"; }
+.umbfy-testimonial__quote > :last-child::after { content: "\201D"; }
 .umbfy-testimonial__rating { margin: 0 !important; color: var(--umbfy-color-status-warning, #b45309); letter-spacing: .1em; font-size: 1rem !important; }
-.umbfy-testimonial blockquote .umbfy-testimonial__rating::before, .umbfy-testimonial blockquote .umbfy-testimonial__rating::after { content: none; }
 .umbfy-testimonial__rating-empty { opacity: .25; }
-.umbfy-testimonial footer { display: flex; align-items: center; gap: var(--umbfy-space-3, .75rem); flex-wrap: wrap; }
-.umbfy-testimonial__avatar { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; flex: none; }
-.umbfy-testimonial__logo { height: 1.75rem; width: auto; max-width: 6rem; object-fit: contain; flex: none; opacity: .85; }
+.umbfy-testimonial__author { margin-top: auto; display: flex; align-items: center; gap: var(--umbfy-space-3, .75rem); font-size: .9rem; }
+.umbfy-testimonial__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.umbfy-testimonial__name { font-style: normal; }
+.umbfy-testimonial__name:not([class*="umbfy-type-"]) { font-weight: 600; color: var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a)); }
+.umbfy-testimonial__role { color: var(--umbfy-color-text-muted, #64748b); }
+/* Two classes: the site-wide img { height: auto } would otherwise size these by their files. */
+.umbfy-testimonial .umbfy-testimonial__avatar { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; flex: none; }
+.umbfy-testimonial .umbfy-testimonial__logo { display: block; height: 1.75rem; width: auto; max-width: 8rem; object-fit: contain; object-position: left center; opacity: .85; }
+.umbfy-testimonials__list--single .umbfy-testimonial__logo { object-position: center; }
+/* On a dark, brand or image section a white card would carry the section's light text: a translucent card instead. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-testimonial:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) > .umbfy-testimonial__figure {
+  background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .2);
+}
 /* SK-08.13: per-testimonial Design settings (scheme, panel, span) */
 .umbfy-testimonial.umbfy-scheme,
 .umbfy-testimonial.umbfy-has-bg,
@@ -2450,11 +2462,12 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
 }
 .umbfy-testimonial.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
-/* 0.76: a quote with its own colours or panel is the card; the quote box inside stops drawing a second one. */
-.umbfy-testimonial:is(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"], [class*="umbfy-cd--border-"], [class*="umbfy-cd--shadow-"]) > blockquote {
-  padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit;
+/* 0.76: a quote with its own colours or panel is the card; the figure inside stops drawing a second one. */
+.umbfy-testimonial:is(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"], [class*="umbfy-cd--border-"], [class*="umbfy-cd--shadow-"]) > .umbfy-testimonial__figure {
+  padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; box-shadow: none;
 }
-.umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) footer { color: inherit; opacity: .85; }
+.umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) :is(.umbfy-testimonial__role, .umbfy-testimonial__name) { color: inherit; }
+.umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) .umbfy-testimonial__role { opacity: .85; }
 .umbfy-testimonial.umbfy-scheme :is(blockquote, p, cite) { color: inherit; }
 .umbfy-testimonial:is([class*="umbfy-cd--border-"], .umbfy-cd--preset-outlined) {
   border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-s-border, var(--umbfy-color-border-default, #cbd5e1));
@@ -2462,16 +2475,51 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 @media (min-width: 48rem) {
   .umbfy-testimonial.umbfy-card--span { grid-column: span var(--umbfy-span, 1); }
 }
-.umbfy-component--testimonials.umbfy-component--variant-single .umbfy-testimonials__list { grid-template-columns: 1fr; max-width: 48rem; margin-inline: auto; }
-.umbfy-component--testimonials.umbfy-component--variant-single .umbfy-testimonial blockquote { border: 0; background: transparent; text-align: center; align-items: center; }
-.umbfy-component--testimonials.umbfy-component--variant-single .umbfy-testimonial blockquote > p:not(.umbfy-testimonial__rating) { font-size: var(--umbfy-type-h3-size, 1.35rem); }
-.umbfy-component--testimonials.umbfy-component--variant-highlighted .umbfy-testimonial:first-child { grid-column: 1 / -1; }
-.umbfy-component--testimonials.umbfy-component--variant-highlighted .umbfy-testimonial:first-child blockquote { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); border-color: transparent; }
-.umbfy-component--testimonials.umbfy-component--variant-highlighted .umbfy-testimonial:first-child blockquote > p:not(.umbfy-testimonial__rating) { font-size: var(--umbfy-type-h3-size, 1.35rem); }
-.umbfy-component--testimonials.umbfy-component--variant-highlighted .umbfy-testimonial:first-child footer { color: inherit; }
-.umbfy-component--testimonials.umbfy-component--variant-featured-card .umbfy-testimonial blockquote {
+/* Single Quote: large and centred, without a card; further quotes follow one under another. */
+.umbfy-testimonials__list--single { grid-template-columns: 1fr; max-width: 48rem; margin-inline: auto; gap: var(--umbfy-space-12, 3rem); }
+.umbfy-testimonials__list--single .umbfy-testimonial__figure { border: 0; background: transparent; padding: 0; text-align: center; }
+.umbfy-testimonials__list--single .umbfy-testimonial__body { align-items: center; gap: var(--umbfy-space-6, 1.5rem); }
+.umbfy-testimonials__list--single .umbfy-testimonial__quote > :not([class*="umbfy-type-"]) { font-size: var(--umbfy-type-h3-size, 1.35rem); line-height: 1.45; }
+.umbfy-testimonials__list--single .umbfy-testimonial__author { justify-content: center; }
+.umbfy-testimonials__list--single .umbfy-testimonial__who { flex: 0 1 auto; text-align: start; }
+/* Highlighted Quote: the first quote leads, full width on the brand colour. */
+.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child { grid-column: 1 / -1; }
+.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) > .umbfy-testimonial__figure {
+  background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); border-color: transparent;
+  padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem));
+}
+.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child .umbfy-testimonial__quote > :not([class*="umbfy-type-"]) { font-size: var(--umbfy-type-h3-size, 1.35rem); line-height: 1.45; }
+.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) :is(.umbfy-testimonial__name, .umbfy-testimonial__role, .umbfy-testimonial__quote > *) { color: inherit; }
+.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child .umbfy-testimonial__rating { color: inherit; }
+/* Featured Card: raised cards with an accent edge and a large quote mark. */
+.umbfy-testimonials__list--featured-card .umbfy-testimonial__figure {
   box-shadow: var(--umbfy-card-shadow, var(--umbfy-shadow-medium, 0 10px 25px rgba(15,23,42,.1))); border-top: 4px solid var(--umbfy-color-primary, #2563eb);
 }
+.umbfy-testimonials__list--featured-card .umbfy-testimonial__body::before {
+  content: "\201C"; display: block; height: 2.25rem; margin-bottom: calc(-1 * var(--umbfy-space-2, .5rem));
+  font: 700 4rem/1 Georgia, "Times New Roman", serif; color: var(--umbfy-color-primary, #2563eb);
+}
+/* Wall of Quotes: cards of different heights packed in columns. */
+.umbfy-testimonials__list--masonry { display: block; columns: 18rem 3; column-gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); }
+.umbfy-testimonials__list--masonry > .umbfy-testimonial { display: block; break-inside: avoid; margin-bottom: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); }
+.umbfy-testimonials__list--masonry .umbfy-testimonial__figure { display: flex; }
+/* Photo Spotlight: a large photo beside each quote; without a photo, a large quote. */
+.umbfy-testimonials__list--split { grid-template-columns: 1fr; gap: var(--umbfy-space-12, 3rem); }
+.umbfy-testimonials__list--split .umbfy-testimonial__figure { border: 0; background: transparent; padding: 0; flex-direction: column; align-items: center; }
+.umbfy-testimonials__list--split .umbfy-testimonial__quote > :not([class*="umbfy-type-"]) { font-size: var(--umbfy-type-h3-size, 1.35rem); line-height: 1.45; }
+.umbfy-testimonial__photo { width: 100%; max-width: 18rem; flex: none; }
+.umbfy-testimonial__photo img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); }
+@media (min-width: 48rem) {
+  .umbfy-testimonials__list--split .umbfy-testimonial__figure { flex-direction: row; gap: var(--umbfy-space-12, 3rem); }
+  .umbfy-testimonials__list--split > .umbfy-testimonial:nth-child(even) .umbfy-testimonial__figure { flex-direction: row-reverse; }
+  .umbfy-testimonial__photo { width: 34%; max-width: 20rem; }
+}
+/* Minimal List: no cards — an accent line beside each quote. */
+.umbfy-testimonials__list--minimal .umbfy-testimonial__figure {
+  background: transparent; border: 0; border-radius: 0; padding: 0 0 0 var(--umbfy-space-6, 1.5rem);
+  border-inline-start: 3px solid var(--umbfy-color-primary, #2563eb);
+}
+/* Carousel: one row that scrolls sideways; umbfy-carousel.js reveals the previous / next buttons. */
 .umbfy-component--testimonials.umbfy-component--variant-carousel .umbfy-testimonials__list,
 .umbfy-component--image-gallery.umbfy-component--variant-carousel .umbfy-gallery__list {
   display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: min(85%, 24rem);
@@ -2480,6 +2528,15 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--testimonials.umbfy-component--variant-carousel .umbfy-testimonials__list > *,
 .umbfy-component--image-gallery.umbfy-component--variant-carousel .umbfy-gallery__list > * { scroll-snap-align: start; }
 :is(.umbfy-testimonials__list, .umbfy-gallery__list):focus-visible { outline: 2px solid var(--umbfy-color-focus-ring, #2563eb); outline-offset: 4px; }
+.umbfy-carousel__controls { display: flex; justify-content: flex-end; gap: var(--umbfy-space-2, .5rem); margin-top: var(--umbfy-space-4, 1rem); }
+.umbfy-carousel__controls[hidden] { display: none; }
+.umbfy-carousel__button {
+  display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; cursor: pointer;
+  font-size: 1.5rem; line-height: 1; color: inherit; background: transparent; border-radius: 50%;
+  border: var(--umbfy-border-width, 1px) solid currentColor;
+}
+.umbfy-carousel__button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.umbfy-carousel__button:disabled { opacity: .35; cursor: default; }
 
 /* Statistics: Inline, Cards, Highlighted */
 .umbfy-stat__icon { display: inline-block; width: 1.75rem; height: 1.75rem; color: var(--umbfy-color-primary, #2563eb); }
