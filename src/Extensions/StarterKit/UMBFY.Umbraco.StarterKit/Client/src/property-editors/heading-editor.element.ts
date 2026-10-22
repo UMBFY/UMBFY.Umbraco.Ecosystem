@@ -5,9 +5,12 @@ import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/
 import { SCHEMA_VERSION } from "../shared/contracts.js";
 import { editorStyles } from "../shared/styles.js";
 import { elementsFromConfig } from "../shared/typography.js";
+import { controlStyles, onRadioKeys } from "../shared/visual-controls.js";
 
 export type EyebrowPosition = "top" | "bottom" | "none";
 export type EyebrowAlign = "start" | "center" | "end";
+/** 0.87: "auto" follows the section's text alignment; Left / Centre / Right are explicit. */
+export type HeadingAlign = "auto" | EyebrowAlign;
 export type HeadingWeight = "s" | "m" | "l" | "d";
 export type HeadingLine = "none" | "top" | "bottom" | "eyebrow-top" | "eyebrow-bottom";
 export type HeadingLineWidth = "s" | "m" | "l";
@@ -18,7 +21,9 @@ export interface HeadingValue {
   element?: string;
   eyebrow?: string;
   eyebrowPosition?: EyebrowPosition;
+  /** Resolved alignment, kept for views and renderers older than 0.87 ("start" also when following the section). */
   eyebrowAlign?: EyebrowAlign;
+  align?: HeadingAlign;
   weight?: HeadingWeight;
   line?: HeadingLine;
   lineWidth?: HeadingLineWidth;
@@ -31,6 +36,7 @@ const DEFAULT: HeadingValue = {
   eyebrow: "",
   eyebrowPosition: "top",
   eyebrowAlign: "start",
+  align: "auto",
   weight: "m",
   line: "none",
   lineWidth: "m",
@@ -44,6 +50,13 @@ const WEIGHT_OPTIONS: readonly { value: HeadingWeight; label: string }[] = [
   { value: "d", label: "Display" },
 ];
 
+const ALIGN_OPTIONS: readonly { value: HeadingAlign; label: string; help: string }[] = [
+  { value: "auto", label: "Follow section", help: "Lines up with the section (Settings › Width & Alignment)" },
+  { value: "start", label: "Left", help: "Always left, also in a centred section" },
+  { value: "center", label: "Centre", help: "Always centred" },
+  { value: "end", label: "Right", help: "Always right" },
+];
+
 const LINE_OPTIONS: readonly { value: HeadingLine; label: string; icon: "none" | "above-aa" | "below-aa" | "above-ey" | "below-ey" }[] = [
   { value: "none", label: "None", icon: "none" },
   { value: "top", label: "Above heading", icon: "above-aa" },
@@ -52,9 +65,36 @@ const LINE_OPTIONS: readonly { value: HeadingLine; label: string; icon: "none" |
   { value: "eyebrow-bottom", label: "Below eyebrow", icon: "below-ey" },
 ];
 
+const POSITION_OPTIONS: readonly { value: EyebrowPosition; label: string }[] = [
+  { value: "top", label: "Above" },
+  { value: "bottom", label: "Below" },
+  { value: "none", label: "Hidden" },
+];
+
+const LINE_WIDTH_OPTIONS: readonly { value: HeadingLineWidth; label: string }[] = [
+  { value: "s", label: "Short" },
+  { value: "m", label: "Medium" },
+  { value: "l", label: "Long" },
+];
+
+/** Summary of the choices under "More heading options", e.g. "Eyebrow below · Line above heading". */
+export function headingExtrasSummary(value: HeadingValue): string {
+  const parts: string[] = [];
+  const position = value.eyebrowPosition || "top";
+  if (position === "bottom") parts.push("Eyebrow below");
+  if (position === "none" && value.eyebrow?.trim()) parts.push("Eyebrow hidden");
+  const line = value.line || "none";
+  if (line !== "none") {
+    const label = LINE_OPTIONS.find((o) => o.value === line)?.label ?? line;
+    parts.push(`Line ${label.toLowerCase()}`);
+  }
+  return parts.length ? parts.join(" · ") : "Eyebrow position, decorative line";
+}
+
 /**
- * Compact Heading editor: live preview + a single Heading Settings accordion
- * (SK-UX-HEADING-01). Fits the native Block Grid sidebar.
+ * Heading editor (0.87): what is typed is always in view. The eyebrow and heading text are plain fields; tag, size
+ * and alignment sit in one row of visual choices under them; eyebrow position and the decorative line are under
+ * "More heading options". A live preview shows the result. Fits the Block Grid sidebar.
  */
 @customElement("umbfy-sk-heading-editor")
 export class UmbfySkHeadingEditorElement extends UmbLitElement {
@@ -87,39 +127,14 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
   @state() private _value: HeadingValue = { ...DEFAULT };
   @state() private _elements: string[] = [...DEFAULT_ELEMENTS];
   @state() private _defaultElement = "h2";
-  /** Accordion open state is UI-only — never written into the content value. */
-  @state() private _settingsOpen = false;
 
   #commit(patch: Partial<HeadingValue>): void {
     if (this.readonly) return;
-    this._value = { ...this._value, ...patch, schemaVersion: SCHEMA_VERSION };
+    const next = { ...this._value, ...patch, schemaVersion: SCHEMA_VERSION };
+    // Mirror the choice into eyebrowAlign, so a site that rolls back to an older version renders the same.
+    next.eyebrowAlign = next.align === "center" || next.align === "end" ? next.align : "start";
+    this._value = next;
     this.dispatchEvent(new UmbChangeEvent());
-  }
-
-  #tagChip(el: string): string {
-    return el === "p" ? "P" : el.toUpperCase();
-  }
-
-  #weightLabel(w: HeadingWeight): string {
-    return WEIGHT_OPTIONS.find((o) => o.value === w)?.label ?? "Medium";
-  }
-
-  #lineLabel(line: HeadingLine): string {
-    return LINE_OPTIONS.find((o) => o.value === line)?.label ?? "None";
-  }
-
-  #eyebrowLabel(p: EyebrowPosition): string {
-    if (p === "bottom") return "Below heading";
-    if (p === "none") return "No eyebrow";
-    return "Above heading";
-  }
-
-  #summary(): string {
-    const element = (this._value.element || this._defaultElement).toUpperCase();
-    const weight = this.#weightLabel(this._value.weight || "m");
-    const line = this._value.line || "none";
-    const third = line !== "none" ? this.#lineLabel(line) : this.#eyebrowLabel(this._value.eyebrowPosition || "top");
-    return `${element} · ${weight} · ${third}`;
   }
 
   #effectiveLine(): HeadingLine {
@@ -130,206 +145,125 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
     return line;
   }
 
-  #eyebrowEnabled(): boolean {
-    return (this._value.eyebrowPosition || "top") !== "none";
-  }
-
   override render() {
-    const element = this._value.element || this._defaultElement;
-    const position = this._value.eyebrowPosition || "top";
-    const align = this._value.eyebrowAlign || "start";
-    const weight = this._value.weight || "m";
-    const line = this._value.line || "none";
-    const lineWidth = this._value.lineWidth || "m";
-    const effectiveLine = this.#effectiveLine();
-    const eyebrow = this._value.eyebrow ?? "";
-    const title = this._value.text ?? "";
-    const showEyebrow = this.#eyebrowEnabled() && !!eyebrow.trim();
-    const lineEnabled = line !== "none";
+    const v = this._value;
+    const element = this._elements.includes(v.element ?? "") ? v.element! : this._defaultElement;
+    const eyebrow = v.eyebrow ?? "";
+    const title = v.text ?? "";
+    const align = v.align ?? "auto";
+    const showEyebrow = (v.eyebrowPosition || "top") !== "none" && !!eyebrow.trim();
 
     return html`
-      <div class="sk-editor sk-heading">
-        <div class="sk-heading-label">Heading</div>
-        ${this.#preview(title, eyebrow, showEyebrow, position, align, weight, effectiveLine, lineWidth, element)}
+      <fieldset class="sk-editor sk-heading" ?disabled=${this.readonly}>
+        <legend class="vc-visually-hidden">Heading</legend>
+        <label class="sk-field sk-field--stack">
+          <span class="sk-field-label">Eyebrow <span class="sk-optional">optional</span></span>
+          <input
+            class="sk-input sk-input--eyebrow"
+            type="text"
+            .value=${eyebrow}
+            placeholder="A short line above the heading, e.g. OUR SERVICES"
+            @input=${(e: Event) => this.#commit({ eyebrow: (e.target as HTMLInputElement).value })}
+          />
+        </label>
+        <label class="sk-field sk-field--stack">
+          <span class="sk-field-label">Heading text</span>
+          <textarea
+            class="sk-textarea sk-textarea--title"
+            data-weight=${v.weight || "m"}
+            rows="1"
+            .value=${title}
+            placeholder="Write the heading"
+            @input=${(e: Event) => this.#commit({ text: (e.target as HTMLTextAreaElement).value })}
+          ></textarea>
+        </label>
 
-        <section class="sk-acc" ?data-open=${this._settingsOpen}>
-          <h3 class="sk-acc-heading">
-            <button
-              type="button"
-              class="sk-acc-head"
-              id="sk-heading-settings-head"
-              aria-expanded=${this._settingsOpen ? "true" : "false"}
-              aria-controls="sk-heading-settings"
-              @click=${() => {
-                this._settingsOpen = !this._settingsOpen;
-              }}
-            >
-              <span class="sk-acc-text">
-                <span class="sk-acc-title">Heading Settings</span>
-                <span class="sk-acc-summary">${this.#summary()}</span>
-              </span>
-              <span class="sk-acc-chevron" aria-hidden="true"></span>
-            </button>
-          </h3>
-          ${this._settingsOpen
-            ? html`<div
-                class="sk-acc-body"
-                id="sk-heading-settings"
-                role="region"
-                aria-labelledby="sk-heading-settings-head"
-              >
-                ${this.#settings(element, position, align, weight, line, lineWidth, eyebrow, title, lineEnabled)}
-              </div>`
-            : nothing}
-        </section>
-      </div>
+        <div class="sk-heading-row">
+          ${this.#group("HTML tag", "sk-group--tags", this._elements.map((el) => ({
+            value: el,
+            label: el === "p" ? "P" : el.toUpperCase(),
+            title: el === "p" ? "Paragraph: not a heading for search engines and screen readers" : el === "h1" ? "Heading 1: one per page, normally the hero" : `Heading ${el.slice(1)}`,
+          })), element, (el) => this.#commit({ element: el }))}
+          ${this.#group("Size", "", WEIGHT_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: o.label })), v.weight || "m", (w) => this.#commit({ weight: w as HeadingWeight }))}
+          ${this.#group("Alignment", "sk-group--align", ALIGN_OPTIONS.map((o) => ({
+            value: o.value,
+            label: o.label,
+            title: `${o.label}: ${o.help}`,
+            icon: html`<span class="sk-align-glyph sk-align-glyph--${o.value}" aria-hidden="true"><i></i><i></i><i></i></span>`,
+          })), align, (a) => this.#commit({ align: a as HeadingAlign }))}
+        </div>
+        ${element === "h1"
+          ? html`<p class="sk-note" role="status">Use one H1 per page, normally the page's main (hero) heading.</p>`
+          : nothing}
+
+        <details class="sk-more">
+          <summary>
+            <span class="sk-more-title">More heading options</span>
+            <span class="sk-more-summary">${headingExtrasSummary(v)}</span>
+          </summary>
+          <div class="sk-more-body">${this.#extras(eyebrow)}</div>
+        </details>
+
+        ${this.#preview(title, eyebrow, showEyebrow, element)}
+      </fieldset>
     `;
   }
 
-  #preview(
-    title: string,
-    eyebrow: string,
-    showEyebrow: boolean,
-    position: EyebrowPosition,
-    align: EyebrowAlign,
-    weight: HeadingWeight,
-    line: HeadingLine,
-    lineWidth: HeadingLineWidth,
-    element: string,
+  /** A labelled single-choice row (WAI-ARIA radio group: one tab stop, arrow keys move and select). */
+  #group(
+    label: string,
+    cls: string,
+    options: ReadonlyArray<{ value: string; label: string; title: string; icon?: unknown }>,
+    current: string,
+    onChange: (value: string) => void,
   ) {
-    const eyebrowEl = showEyebrow
-      ? html`<div class="sk-prev-eyebrow" data-line=${line === "eyebrow-top" || line === "eyebrow-bottom" ? line : "none"}>
-          ${line === "eyebrow-top" ? html`<span class="sk-prev-line" data-width=${lineWidth} aria-hidden="true"></span>` : nothing}
-          <span class="sk-prev-eyebrow-text">${eyebrow}</span>
-          ${line === "eyebrow-bottom" ? html`<span class="sk-prev-line" data-width=${lineWidth} aria-hidden="true"></span>` : nothing}
-        </div>`
-      : nothing;
-
-    const titleEl = html`<div class="sk-prev-title" data-line=${line === "top" || line === "bottom" ? line : "none"}>
-      ${line === "top" ? html`<span class="sk-prev-line" data-width=${lineWidth} aria-hidden="true"></span>` : nothing}
-      <span class="sk-prev-title-text">${title.trim() ? title : html`<span class="sk-prev-empty">Heading text</span>`}</span>
-      ${line === "bottom" ? html`<span class="sk-prev-line" data-width=${lineWidth} aria-hidden="true"></span>` : nothing}
+    const stop = options.some((o) => o.value === current) ? current : options[0]?.value;
+    // Icon-only choices say the current one in words next to the label.
+    const named = options.some((o) => o.icon) ? options.find((o) => o.value === current)?.label : undefined;
+    return html`<div class="sk-group ${cls}">
+      <span class="sk-field-label">${label}${named ? html` <span class="sk-current">· ${named}</span>` : nothing}</span>
+      <div class="sk-seg" role="radiogroup" aria-label=${label} @keydown=${onRadioKeys}>
+        ${options.map(
+          (o) => html`<button
+            type="button"
+            role="radio"
+            class="sk-seg-btn"
+            aria-checked=${o.value === current ? "true" : "false"}
+            tabindex=${o.value === stop ? "0" : "-1"}
+            title=${o.title}
+            aria-label=${o.icon ? o.label : nothing}
+            @click=${() => onChange(o.value)}
+          >${o.icon ?? o.label}</button>`,
+        )}
+      </div>
     </div>`;
-
-    return html`
-      <div
-        class="sk-preview"
-        data-weight=${weight}
-        data-align=${align}
-        aria-live="polite"
-        aria-label=${`Preview · ${element}`}
-      >
-        ${position === "top" || position === "none" ? eyebrowEl : nothing}
-        ${titleEl}
-        ${position === "bottom" ? eyebrowEl : nothing}
-      </div>
-    `;
   }
 
-  #settings(
-    element: string,
-    position: EyebrowPosition,
-    align: EyebrowAlign,
-    weight: HeadingWeight,
-    line: HeadingLine,
-    lineWidth: HeadingLineWidth,
-    eyebrow: string,
-    title: string,
-    lineEnabled: boolean,
-  ) {
-    const eyebrowOn = this.#eyebrowEnabled();
-
+  #extras(eyebrow: string) {
+    const v = this._value;
+    const position = v.eyebrowPosition || "top";
+    const eyebrowOn = position !== "none" && !!eyebrow.trim();
+    const line = v.line || "none";
     return html`
-      <label class="sk-field sk-field--stack">
-        <span class="sk-field-label">Heading text</span>
-        <textarea
-          class="sk-textarea"
-          rows="2"
-          ?disabled=${this.readonly}
-          .value=${title}
-          placeholder="Heading text"
-          aria-label="Heading text"
-          @input=${(e: Event) => this.#commit({ text: (e.target as HTMLTextAreaElement).value })}
-        ></textarea>
-      </label>
-
-      <div class="sk-field sk-field--stack">
-        <span class="sk-field-label" id="sk-tag-label">HTML tag</span>
-        <div class="sk-chips sk-chips--tags" role="radiogroup" aria-labelledby="sk-tag-label">
-          ${this._elements.map(
-            (el) => html`<button
-              type="button"
-              role="radio"
-              aria-checked=${element === el ? "true" : "false"}
-              aria-label=${el === "p" ? "Paragraph" : `Heading ${el.slice(1)}`}
-              class="sk-chip"
-              ?disabled=${this.readonly}
-              @click=${() => this.#commit({ element: el })}
-            >${this.#tagChip(el)}</button>`,
-          )}
-        </div>
-      </div>
-
-      <div class="sk-field sk-field--stack">
-        <span class="sk-field-label" id="sk-type-label">Typography</span>
-        <div class="sk-chips" role="radiogroup" aria-labelledby="sk-type-label">
-          ${WEIGHT_OPTIONS.map(
-            (o) => html`<button
-              type="button"
-              role="radio"
-              aria-checked=${weight === o.value ? "true" : "false"}
-              class="sk-chip"
-              ?disabled=${this.readonly}
-              @click=${() => this.#commit({ weight: o.value })}
-            >${o.label}</button>`,
-          )}
-        </div>
-      </div>
-
-      <div class="sk-field sk-field--stack">
-        <span class="sk-field-label">Eyebrow</span>
-        <input
-          class="sk-input"
-          type="text"
-          ?disabled=${this.readonly}
-          .value=${eyebrow}
-          placeholder="Optional eyebrow"
-          aria-label="Eyebrow text"
-          @input=${(e: Event) => this.#commit({ eyebrow: (e.target as HTMLInputElement).value })}
-        />
-        <div class="sk-chips" role="radiogroup" aria-label="Eyebrow position">
-          ${([
-            ["top", "Top"],
-            ["bottom", "Bottom"],
-            ["none", "None"],
-          ] as const).map(
-            ([v, label]) => html`<button
-              type="button"
-              role="radio"
-              aria-checked=${position === v ? "true" : "false"}
-              class="sk-chip"
-              ?disabled=${this.readonly}
-              @click=${() => this.#commit({ eyebrowPosition: v })}
-            >${label}</button>`,
-          )}
-        </div>
-      </div>
-
+      ${this.#group("Eyebrow position", "", POSITION_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: o.value === "none" ? "Keep the text but do not show it" : `${o.label} the heading` })), position, (p) => this.#commit({ eyebrowPosition: p as EyebrowPosition }))}
+      ${eyebrow.trim() ? nothing : html`<p class="sk-note">Type an eyebrow above to show it.</p>`}
       <div class="sk-field sk-field--stack">
         <span class="sk-field-label" id="sk-line-label">Decorative line</span>
-        <div class="sk-line-opts" role="radiogroup" aria-labelledby="sk-line-label">
+        <div class="sk-line-opts" role="radiogroup" aria-labelledby="sk-line-label" @keydown=${onRadioKeys}>
           ${LINE_OPTIONS.map((o) => {
             const eyebrowLine = o.value === "eyebrow-top" || o.value === "eyebrow-bottom";
-            const disabled = this.readonly || (eyebrowLine && !eyebrowOn);
+            const unavailable = eyebrowLine && !eyebrowOn;
             return html`<button
               type="button"
               role="radio"
               aria-checked=${line === o.value ? "true" : "false"}
-              aria-label=${o.label}
+              aria-disabled=${unavailable ? "true" : "false"}
+              tabindex=${line === o.value ? "0" : "-1"}
               class="sk-line-btn"
-              title=${o.label}
-              ?disabled=${disabled}
-              @click=${() => this.#commit({ line: o.value })}
+              title=${unavailable ? `${o.label}: needs a visible eyebrow` : o.label}
+              @click=${() => {
+                if (!unavailable) this.#commit({ line: o.value });
+              }}
             >
               ${this.#lineIcon(o.icon)}
               <span class="sk-line-btn-label">${o.label}</span>
@@ -337,49 +271,41 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
           })}
         </div>
       </div>
-
-      ${lineEnabled
-        ? html`<div class="sk-field sk-field--stack">
-            <span class="sk-field-label" id="sk-linewidth-label">Line width</span>
-            <div class="sk-chips" role="radiogroup" aria-labelledby="sk-linewidth-label">
-              ${([
-                ["s", "Short"],
-                ["m", "Medium"],
-                ["l", "Long"],
-              ] as const).map(
-                ([v, label]) => html`<button
-                  type="button"
-                  role="radio"
-                  aria-checked=${lineWidth === v ? "true" : "false"}
-                  class="sk-chip"
-                  ?disabled=${this.readonly}
-                  @click=${() => this.#commit({ lineWidth: v })}
-                >${label}</button>`,
-              )}
-            </div>
-          </div>`
+      ${line !== "none"
+        ? this.#group("Line width", "", LINE_WIDTH_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: `${o.label} line` })), v.lineWidth || "m", (w) => this.#commit({ lineWidth: w as HeadingLineWidth }))
         : nothing}
+    `;
+  }
 
-      <div class="sk-field sk-field--stack">
-        <span class="sk-field-label" id="sk-align-label">Alignment</span>
-        <div class="sk-chips" role="radiogroup" aria-labelledby="sk-align-label">
-          ${([
-            ["start", "Left"],
-            ["center", "Center"],
-            ["end", "Right"],
-          ] as const).map(
-            ([v, label]) => html`<button
-              type="button"
-              role="radio"
-              aria-checked=${align === v ? "true" : "false"}
-              class="sk-chip"
-              ?disabled=${this.readonly}
-              title=${label}
-              aria-label=${label}
-              @click=${() => this.#commit({ eyebrowAlign: v })}
-            >${label}</button>`,
-          )}
-        </div>
+  #preview(title: string, eyebrow: string, showEyebrow: boolean, element: string) {
+    const v = this._value;
+    const line = this.#effectiveLine();
+    const lineWidth = v.lineWidth || "m";
+    const position = v.eyebrowPosition || "top";
+    const align = v.align ?? "auto";
+    const bar = html`<span class="sk-prev-line" data-width=${lineWidth} aria-hidden="true"></span>`;
+    const eyebrowEl = showEyebrow
+      ? html`<div class="sk-prev-eyebrow">
+          ${line === "eyebrow-top" ? bar : nothing}
+          <span class="sk-prev-eyebrow-text">${eyebrow}</span>
+          ${line === "eyebrow-bottom" ? bar : nothing}
+        </div>`
+      : nothing;
+    const titleEl = html`<div class="sk-prev-title">
+      ${line === "top" ? bar : nothing}
+      <span class="sk-prev-title-text">${title.trim() ? title : html`<span class="sk-prev-empty">Heading text</span>`}</span>
+      ${line === "bottom" ? bar : nothing}
+    </div>`;
+    const caption = [element.toUpperCase(), WEIGHT_OPTIONS.find((o) => o.value === (v.weight || "m"))?.label, ALIGN_OPTIONS.find((o) => o.value === align)?.label]
+      .filter(Boolean)
+      .join(" · ");
+
+    return html`
+      <div class="sk-preview" data-weight=${v.weight || "m"} data-align=${align === "auto" ? "start" : align} aria-hidden="true">
+        <span class="sk-preview-caption">Preview · ${caption}</span>
+        ${position === "top" ? eyebrowEl : nothing}
+        ${titleEl}
+        ${position === "bottom" ? eyebrowEl : nothing}
       </div>
     `;
   }
@@ -399,16 +325,210 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
 
   static override styles = [
     editorStyles,
+    controlStyles,
     css`
       .sk-heading {
         gap: var(--uui-size-space-3);
         min-width: 0;
         max-width: 100%;
+        border: 0;
+        padding: 0;
+        margin: 0;
       }
-      .sk-heading-label {
-        font-size: var(--uui-type-small-size);
-        font-weight: 700;
-        color: var(--uui-color-text);
+      .sk-field--stack {
+        display: grid;
+        gap: 4px;
+        margin: 0;
+      }
+      .sk-field-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--uui-color-text-alt);
+      }
+      .sk-optional {
+        font-weight: 400;
+        opacity: 0.8;
+      }
+      .sk-textarea,
+      .sk-input {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--uui-color-border-standalone, var(--uui-color-border));
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface);
+        color: inherit;
+        font: inherit;
+        padding: 0.45rem 0.6rem;
+        max-width: 100%;
+      }
+      .sk-input--eyebrow {
+        font-size: 12.5px;
+        letter-spacing: 0.03em;
+      }
+      .sk-textarea--title {
+        resize: vertical;
+        field-sizing: content;
+        min-height: 2.4rem;
+        line-height: 1.25;
+        font-weight: 650;
+        font-size: 1.1rem;
+      }
+      .sk-textarea--title[data-weight="s"] { font-size: 1rem; font-weight: 550; }
+      .sk-textarea--title[data-weight="l"] { font-size: 1.25rem; font-weight: 700; }
+      .sk-textarea--title[data-weight="d"] { font-size: 1.4rem; font-weight: 800; }
+      .sk-textarea:focus,
+      .sk-input:focus {
+        outline: 2px solid var(--uui-color-focus);
+        outline-offset: 1px;
+      }
+
+      /* —— Tag / size / alignment row —— */
+      .sk-heading-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-3) var(--uui-size-space-4);
+        align-items: flex-end;
+      }
+      .sk-group {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+        justify-items: start;
+      }
+      .sk-current {
+        font-weight: 400;
+      }
+      .sk-seg {
+        display: inline-flex;
+        flex-wrap: wrap;
+        border: 1px solid var(--uui-color-border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--uui-color-surface);
+        max-width: 100%;
+      }
+      .sk-seg-btn {
+        appearance: none;
+        border: 0;
+        border-inline-end: 1px solid var(--uui-color-border);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        min-height: 30px;
+        padding: 0 0.6rem;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-grid;
+        place-items: center;
+      }
+      .sk-seg-btn:last-child {
+        border-inline-end: 0;
+      }
+      .sk-group--tags .sk-seg-btn {
+        min-width: 2.1rem;
+        padding: 0 0.35rem;
+      }
+      .sk-seg-btn:hover {
+        background: var(--uui-color-surface-emphasis);
+      }
+      .sk-seg-btn:focus-visible {
+        outline: 2px solid var(--uui-color-focus);
+        outline-offset: -2px;
+      }
+      .sk-seg-btn[aria-checked="true"] {
+        background: color-mix(in srgb, var(--uui-color-selected) 14%, var(--uui-color-surface));
+        color: var(--uui-color-selected);
+        box-shadow: inset 0 -2px 0 var(--uui-color-selected);
+      }
+      fieldset:disabled .sk-seg-btn,
+      fieldset:disabled .sk-line-btn {
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+
+      /* Alignment glyphs: three lines, aligned like the text; "Follow section" shows a centred block with arrows. */
+      .sk-align-glyph {
+        display: grid;
+        gap: 2px;
+        width: 16px;
+      }
+      .sk-align-glyph i {
+        display: block;
+        height: 2px;
+        border-radius: 1px;
+        background: currentColor;
+      }
+      .sk-align-glyph i:nth-child(2) { width: 65%; }
+      .sk-align-glyph i:nth-child(3) { width: 85%; }
+      .sk-align-glyph--center { justify-items: center; }
+      .sk-align-glyph--end { justify-items: end; }
+      .sk-align-glyph--auto {
+        justify-items: center;
+        width: 18px;
+        padding: 1px;
+        border: 1px dashed currentColor;
+        border-radius: 3px;
+        box-sizing: border-box;
+      }
+      .sk-align-glyph--auto i { height: 1.5px; opacity: 0.8; }
+
+      .sk-note {
+        margin: 0;
+        font-size: 12px;
+        color: var(--uui-color-text-alt);
+      }
+
+      /* —— More options —— */
+      .sk-more {
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface);
+      }
+      .sk-more > summary {
+        display: grid;
+        gap: 1px;
+        padding: 0.5rem 0.75rem;
+        cursor: pointer;
+        list-style: none;
+        position: relative;
+        padding-inline-end: 2rem;
+      }
+      .sk-more > summary::-webkit-details-marker { display: none; }
+      .sk-more > summary::after {
+        content: "";
+        position: absolute;
+        inset-inline-end: 0.85rem;
+        top: 50%;
+        width: 0.45rem;
+        height: 0.45rem;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: translateY(-70%) rotate(45deg);
+        opacity: 0.55;
+      }
+      .sk-more[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
+      .sk-more > summary:focus-visible {
+        outline: 2px solid var(--uui-color-focus);
+        outline-offset: -2px;
+      }
+      .sk-more-title {
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+      .sk-more-summary {
+        font-size: 11px;
+        color: var(--uui-color-text-alt);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sk-more-body {
+        display: grid;
+        gap: var(--uui-size-space-3);
+        padding: 0.75rem;
+        border-top: 1px solid var(--uui-color-border);
       }
 
       /* —— Live preview —— */
@@ -422,61 +542,43 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
         background: var(--uui-color-surface-alt, var(--uui-color-surface));
         min-width: 0;
         overflow-wrap: anywhere;
-        word-break: break-word;
       }
-      .sk-preview[data-align="center"] {
-        text-align: center;
-        align-items: center;
-      }
-      .sk-preview[data-align="end"] {
-        text-align: end;
-        align-items: flex-end;
-      }
-      .sk-prev-eyebrow {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        max-width: 100%;
-      }
-      .sk-prev-eyebrow-text {
-        font-size: var(--uui-type-small-size);
+      .sk-preview-caption {
+        font-size: 10.5px;
         font-weight: 600;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         color: var(--uui-color-text-alt);
+        text-align: start;
+        align-self: stretch;
       }
+      .sk-preview[data-align="center"] { text-align: center; align-items: center; }
+      .sk-preview[data-align="end"] { text-align: end; align-items: flex-end; }
+      .sk-prev-eyebrow,
       .sk-prev-title {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
         max-width: 100%;
+        align-items: inherit;
       }
-      .sk-prev-title-text {
-        font-weight: 650;
-        line-height: 1.25;
-        color: inherit;
+      .sk-prev-eyebrow-text {
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--uui-color-text-alt);
       }
+      .sk-prev-title-text { line-height: 1.25; }
       .sk-prev-empty {
         color: var(--uui-color-text-alt);
         opacity: 0.7;
         font-weight: 500;
       }
-      .sk-preview[data-weight="s"] .sk-prev-title-text {
-        font-weight: 500;
-        font-size: 1.05rem;
-      }
-      .sk-preview[data-weight="m"] .sk-prev-title-text {
-        font-weight: 650;
-        font-size: 1.25rem;
-      }
-      .sk-preview[data-weight="l"] .sk-prev-title-text {
-        font-weight: 750;
-        font-size: 1.45rem;
-      }
-      .sk-preview[data-weight="d"] .sk-prev-title-text {
-        font-weight: 800;
-        font-size: 1.7rem;
-      }
+      .sk-preview[data-weight="s"] .sk-prev-title-text { font-weight: 550; font-size: 1.05rem; }
+      .sk-preview[data-weight="m"] .sk-prev-title-text { font-weight: 650; font-size: 1.25rem; }
+      .sk-preview[data-weight="l"] .sk-prev-title-text { font-weight: 750; font-size: 1.45rem; }
+      .sk-preview[data-weight="d"] .sk-prev-title-text { font-weight: 800; font-size: 1.7rem; }
       .sk-prev-line {
         display: block;
         height: 3px;
@@ -484,177 +586,15 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
         background: var(--uui-color-selected);
         max-width: 100%;
       }
-      .sk-prev-line[data-width="s"] {
-        width: var(--umbfy-heading-line-short, 40px);
-      }
-      .sk-prev-line[data-width="m"] {
-        width: var(--umbfy-heading-line-medium, 80px);
-      }
-      .sk-prev-line[data-width="l"] {
-        width: var(--umbfy-heading-line-long, 120px);
-      }
-      .sk-preview[data-align="center"] .sk-prev-line {
-        margin-inline: auto;
-      }
-      .sk-preview[data-align="end"] .sk-prev-line {
-        margin-inline-start: auto;
-      }
+      .sk-prev-line[data-width="s"] { width: 40px; }
+      .sk-prev-line[data-width="m"] { width: 80px; }
+      .sk-prev-line[data-width="l"] { width: 120px; }
 
-      /* —— Single accordion —— */
-      .sk-acc {
-        border: 1px solid var(--uui-color-border);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface);
-        min-width: 0;
-      }
-      .sk-acc-heading {
-        margin: 0;
-        font: inherit;
-      }
-      .sk-acc-head {
-        appearance: none;
-        display: flex;
-        align-items: center;
-        gap: var(--uui-size-space-2);
-        width: 100%;
-        box-sizing: border-box;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: start;
-        padding: var(--uui-size-space-3) var(--uui-size-space-4);
-        cursor: pointer;
-      }
-      .sk-acc-head:focus-visible {
-        outline: 2px solid var(--uui-color-focus);
-        outline-offset: -2px;
-      }
-      .sk-acc-text {
-        display: flex;
-        flex-direction: column;
-        gap: 0.1rem;
-        min-width: 0;
-        flex: 1;
-      }
-      .sk-acc-title {
-        font-weight: 700;
-        font-size: var(--uui-type-small-size);
-      }
-      .sk-acc-summary {
-        font-size: 11px;
-        line-height: 1.3;
-        color: var(--uui-color-text-alt);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .sk-acc-chevron {
-        flex: 0 0 auto;
-        width: 0.55rem;
-        height: 0.55rem;
-        border-right: 2px solid currentColor;
-        border-bottom: 2px solid currentColor;
-        transform: rotate(45deg);
-        opacity: 0.55;
-        transition: transform 0.15s ease;
-      }
-      .sk-acc[data-open] .sk-acc-chevron {
-        transform: rotate(-135deg);
-        margin-top: 0.25rem;
-      }
-      .sk-acc-body {
-        display: grid;
-        gap: var(--uui-size-space-4);
-        padding: 0 var(--uui-size-space-4) var(--uui-size-space-4);
-        border-top: 1px solid var(--uui-color-border);
-        padding-top: var(--uui-size-space-3);
-        min-width: 0;
-      }
-
-      /* —— Fields —— */
-      .sk-field--stack {
-        display: grid;
-        gap: var(--uui-size-space-2);
-      }
-      .sk-field-label {
-        font-size: var(--uui-type-small-size);
-        font-weight: 600;
-        color: var(--uui-color-text-alt);
-      }
-      .sk-textarea,
-      .sk-input {
-        width: 100%;
-        box-sizing: border-box;
-        border: 1px solid var(--uui-color-border);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface);
-        color: inherit;
-        font: inherit;
-        padding: 0.4rem 0.55rem;
-        resize: vertical;
-        max-width: 100%;
-      }
-      .sk-textarea:focus,
-      .sk-input:focus {
-        outline: 2px solid var(--uui-color-focus);
-        outline-offset: 1px;
-      }
-      .sk-chips {
-        display: inline-flex;
-        flex-wrap: wrap;
-        gap: 0;
-        border: 1px solid var(--uui-color-border);
-        border-radius: 8px;
-        overflow: hidden;
-        width: fit-content;
-        max-width: 100%;
-      }
-      .sk-chips--tags {
-        display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
-        width: 100%;
-        overflow: hidden;
-      }
-      .sk-chip {
-        appearance: none;
-        border: 0;
-        border-right: 1px solid var(--uui-color-border);
-        background: var(--uui-color-surface);
-        color: inherit;
-        font: inherit;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 0.35rem 0.55rem;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .sk-chips--tags .sk-chip {
-        border-right: 1px solid var(--uui-color-border);
-        text-align: center;
-        padding-inline: 0.25rem;
-      }
-      .sk-chip:last-child {
-        border-right: 0;
-      }
-      .sk-chip:focus-visible {
-        outline: 2px solid var(--uui-color-focus);
-        outline-offset: -2px;
-        z-index: 1;
-      }
-      .sk-chip[aria-checked="true"] {
-        background: color-mix(in srgb, var(--uui-color-selected) 14%, var(--uui-color-surface));
-        color: var(--uui-color-selected);
-      }
-      .sk-chip:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
-
+      /* —— Decorative line tiles —— */
       .sk-line-opts {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
-        gap: var(--uui-size-space-2);
+        grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+        gap: 6px;
       }
       .sk-line-btn {
         appearance: none;
@@ -682,7 +622,7 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
         background: color-mix(in srgb, var(--uui-color-selected) 12%, var(--uui-color-surface));
         color: var(--uui-color-selected);
       }
-      .sk-line-btn:disabled {
+      .sk-line-btn[aria-disabled="true"] {
         opacity: 0.4;
         cursor: not-allowed;
       }
@@ -699,10 +639,7 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
         min-height: 1.6rem;
         justify-content: center;
       }
-      .sk-line-icon--none {
-        font-size: 0.95rem;
-        opacity: 0.7;
-      }
+      .sk-line-icon--none { font-size: 0.95rem; opacity: 0.7; }
       .sk-line-icon-bar {
         display: block;
         width: 1.1rem;
@@ -715,17 +652,6 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
         font-weight: 700;
         letter-spacing: 0.02em;
         line-height: 1;
-      }
-
-      @container (max-width: 20rem) {
-        .sk-chips--tags {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
-      }
-      @media (max-width: 22rem) {
-        .sk-chips--tags {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
       }
     `,
   ];
@@ -746,6 +672,13 @@ export function normalizeHeadingValue(raw: unknown): HeadingValue {
       eyebrowPosition:
         o.eyebrowPosition === "bottom" || o.eyebrowPosition === "none" ? o.eyebrowPosition : "top",
       eyebrowAlign: o.eyebrowAlign === "center" || o.eyebrowAlign === "end" ? o.eyebrowAlign : "start",
+      // Before 0.87 there was no "align": "start" (the default) followed the section, centre / end were fixed.
+      align:
+        o.align === "auto" || o.align === "start" || o.align === "center" || o.align === "end"
+          ? o.align
+          : o.eyebrowAlign === "center" || o.eyebrowAlign === "end"
+            ? o.eyebrowAlign
+            : "auto",
       weight: o.weight === "s" || o.weight === "l" || o.weight === "d" ? o.weight : "m",
       line:
         o.line === "top" ||

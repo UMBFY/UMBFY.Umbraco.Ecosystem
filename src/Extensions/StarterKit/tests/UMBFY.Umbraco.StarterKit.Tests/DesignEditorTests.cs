@@ -267,9 +267,10 @@ public sealed class DesignEditorTests
             Assert.Contains($".umbfy-scheme--{id} {{ --umbfy-s-bg: var(--umbfy-scheme-{id}-bg);", css);
         }
 
-        // 0.33 cascade kept: the site rule hides the theme's outline border (pixel-identical upgrade); theme-defined
-        // styles use .umbfy-btn.umbfy-btn--{id} and still win.
+        // The site rule keeps a transparent border on every button; theme-defined styles use .umbfy-btn.umbfy-btn--{id}
+        // and still win. 0.87: built-in Outline buttons show the theme's outline border again.
         Assert.Contains("border: 1px solid transparent; border-radius: var(--umbfy-button-radius", css);
+        Assert.Contains(".umbfy-btn.umbfy-btn--outline { border-color: var(--umbfy-button-outline-border, currentColor); }", css);
         Assert.DoesNotContain(":where(.umbfy-btn)", css);
         // Card Settings' Design & Motion applies to the card itself.
         Assert.Contains(".umbfy-card:is([class*=\"umbfy-cd--border-\"], .umbfy-cd--preset-outlined)", css);

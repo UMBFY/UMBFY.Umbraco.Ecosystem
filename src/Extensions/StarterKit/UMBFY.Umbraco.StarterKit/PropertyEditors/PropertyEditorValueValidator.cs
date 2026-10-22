@@ -19,7 +19,8 @@ public sealed class PropertyEditorValueValidator
 
     private static readonly HashSet<string> ContainerWidths = new(StringComparer.OrdinalIgnoreCase)
     {
-        "narrow", "standard", "wide", "extra-wide", "full-width",
+        // The ids the Width & Alignment editor writes and BlockAppearance renders ("full-width" kept for older values).
+        "narrow", "default", "standard", "wide", "extra-wide", "full", "full-width",
     };
 
     private static readonly HashSet<string> Alignments = new(StringComparer.OrdinalIgnoreCase)

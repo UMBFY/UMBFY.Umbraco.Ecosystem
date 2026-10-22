@@ -23,7 +23,7 @@ import { controlStyles, optionGrid } from "../shared/visual-controls.js";
 const DEFAULT: TypographyStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "inherit" };
 
 /**
- * UMBFY Typography Picker (SK-08.12 / SK-08.14): the HTML element (meaning) and the look (a theme text preset
+ * UMBFY Typography Picker (SK-08.12 / SK-08.14; visual choices in 0.87): the HTML element (meaning) and the look (a theme text preset
  * plus optional weight, line height, tracking, family, scheme-relative colour, visual alignment and per-device
  * presets) are chosen separately.
  * Data type configuration: `elements` (allowed elements, e.g. "h2,h3,h4,p"), `defaultElement`, `allowH1`, and
@@ -82,85 +82,83 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
     this.dispatchEvent(new UmbChangeEvent());
   }
 
-  #select(label: string, id: string, current: string | undefined, options: readonly { value: string; label: string }[], onChange: (v: string) => void, placeholder = "Theme default") {
-    return html`<div class="sk-field">
-      <label for=${id}>${label}</label>
-      <select id=${id} class="sk-select" ?disabled=${this.readonly} .value=${current ?? ""} @change=${(e: Event) => onChange((e.target as HTMLSelectElement).value)}>
-        <option value="">${placeholder}</option>
-        ${options.map((o) => html`<option value=${o.value} ?selected=${o.value === current}>${o.label}</option>`)}
-      </select>
-    </div>`;
+  /** A row of pills for one fine-tuning choice; Default clears it (the look's own value applies). */
+  #pills(label: string, current: string | undefined, options: readonly { value: string; label: string }[], onChange: (v: string) => void, inherit = { label: "Default", detail: "from the look" }) {
+    return optionGrid({
+      label,
+      value: current ?? null,
+      inherit,
+      options: options.map((o) => ({ value: o.value, label: o.label })),
+      layout: "pills",
+      onChange: (value) => onChange(value ?? ""),
+    });
+  }
+
+  /** Look per device: the same pills, Default following the larger device. */
+  #deviceLooks(presets: DesignTextPreset[]) {
+    const v = this._value;
+    const options = presets.map((p) => ({ value: p.roleId, label: p.name }));
+    return html`
+      ${this.#pills("Tablet look", v.responsive?.tablet, options, (value) => this.#commit({ responsive: { ...v.responsive, tablet: value || undefined } }), { label: "Same as desktop", detail: "default" })}
+      ${this.#pills("Phone look", v.responsive?.mobile, options, (value) => this.#commit({ responsive: { ...v.responsive, mobile: value || undefined } }), { label: "Same as tablet", detail: "default" })}
+    `;
   }
 
   #presets(): DesignTextPreset[] {
     return this._palette?.textPresets?.length ? this._palette.textPresets : TEXT_PRESETS;
   }
 
+  /** Alignment as pictures; Default follows the section (Settings › Width & Alignment), Left is explicit. */
   #alignment(): unknown {
-    const current = this._value.alignment ?? "";
-    return html`<div class="sk-field">
-      <span class="sk-label" id="sk-type-align-label">Alignment</span>
-      <div class="sk-align" role="radiogroup" aria-labelledby="sk-type-align-label">
-        <button
-          type="button"
-          class="sk-align-btn"
-          role="radio"
-          aria-checked=${!current || current === "start" ? "true" : "false"}
-          ?disabled=${this.readonly}
-          title="Left"
-          @click=${() => this.#commit({ alignment: "start" })}
-        >
-          <span class="sk-align-icon sk-align-icon--start" aria-hidden="true"></span>
-          <span>Left</span>
-        </button>
-        ${ALIGN_CHIPS.filter((c) => c.value !== "start").map(
-          (chip) => html`<button
-            type="button"
-            class="sk-align-btn"
-            role="radio"
-            aria-checked=${current === chip.value ? "true" : "false"}
-            ?disabled=${this.readonly}
-            title=${chip.label}
-            @click=${() => this.#commit({ alignment: chip.value })}
-          >
-            <span class="sk-align-icon sk-align-icon--${chip.value}" aria-hidden="true"></span>
-            <span>${chip.label}</span>
-          </button>`,
-        )}
-      </div>
-    </div>`;
+    const glyph = (value: string) => html`<span class="tp-align tp-align--${value}"><i></i><i></i><i></i></span>`;
+    return optionGrid({
+      label: "Alignment",
+      value: this._value.alignment ?? null,
+      inherit: { label: "Follow section", detail: "Width & Alignment", visual: glyph("auto") },
+      options: [
+        ...ALIGN_CHIPS.map((c) => ({ value: c.value as string, label: c.label as string, visual: glyph(c.value) })),
+        { value: "justify", label: "Justify", visual: glyph("justify"), help: "Long text only" },
+      ],
+      layout: "tiles",
+      onChange: (alignment) => this.#commit({ alignment: alignment ?? "" }),
+    });
   }
 
   #colour(): unknown {
     const current = this._value.colorTokenId ?? "";
     const legacy = current.startsWith("color.") ? current : "";
-    return html`<div class="sk-field">
-      <span class="sk-label" id="sk-type-color-label">Text colour</span>
-      <div class="sk-chips" role="radiogroup" aria-labelledby="sk-type-color-label">
-        <button
-          type="button"
-          class="sk-btn"
-          role="radio"
-          aria-pressed=${!current ? "true" : "false"}
-          ?disabled=${this.readonly}
-          @click=${() => this.#commit({ colorTokenId: "" })}
-        >Follows background</button>
-        ${TEXT_COLOR_ROLES.map(
-          (role) => html`<button
-            type="button"
-            class="sk-btn"
-            role="radio"
-            aria-pressed=${current === role.value ? "true" : "false"}
-            title=${role.hint}
-            ?disabled=${this.readonly}
-            @click=${() => this.#commit({ colorTokenId: role.value })}
-          >${role.label}</button>`,
-        )}
-      </div>
-      ${legacy
-        ? html`<p class="sk-help">This text still uses a legacy colour token (${legacy}). Pick one of the options above to replace it.</p>`
-        : nothing}
-    </div>`;
+    return html`${optionGrid({
+      label: "Text colour",
+      value: current || null,
+      inherit: { label: "Automatic", detail: "readable on the background" },
+      options: TEXT_COLOR_ROLES.map((role) => ({ value: role.value, label: role.label, help: role.hint })),
+      layout: "pills",
+      onChange: (colorTokenId) => this.#commit({ colorTokenId: colorTokenId ?? "" }),
+    })}
+    ${legacy
+      ? html`<p class="sk-help">This text still uses a legacy colour token (${legacy}). Pick one of the options above to replace it.</p>`
+      : nothing}`;
+  }
+
+  /** Every look as an "Aa" tile at its size (theme styles first), so the size is picked by sight. */
+  #allLookTiles(presets: DesignTextPreset[]): unknown {
+    const v = this._value;
+    const ordered = [...presets.filter((p) => p.builtIn === false), ...presets.filter((p) => p.builtIn !== false)];
+    const font = (p: DesignTextPreset) =>
+      p.group === "Body" || p.group === "Small" ? this._palette?.bodyFont ?? "inherit" : this._palette?.headingFont ?? "inherit";
+    return optionGrid({
+      label: "Look (text style)",
+      value: v.roleId ?? null,
+      inherit: { label: "Theme default", detail: "for this text", visual: html`<span class="tp-look tp-look--default">Aa</span>` },
+      options: ordered.map((p) => ({
+        value: p.roleId,
+        label: p.name,
+        help: p.builtIn === false ? "Theme style" : p.group,
+        visual: html`<span class="tp-look" style=${`font-family:${font(p)};font-size:${p.size ? `max(12px, min(calc(${p.size} * 0.6), 38px))` : "20px"};font-weight:${p.weight ?? (p.group === "Body" || p.group === "Small" ? "400" : "700")}`}>Aa</span>`,
+      })),
+      layout: "tiles",
+      onChange: (roleId) => this.#commit({ roleId: roleId ?? "" }),
+    });
   }
 
   /** Heading looks as tiles: an "Aa" at each size (theme styles first), so the size is picked by sight. */
@@ -197,9 +195,6 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
     const presets = this.#presets();
     const preset = presetForRole(presets, v.roleId);
     const element = v.element || this._defaultElement;
-    const themeStyles = presets.filter((p) => p.builtIn === false);
-    const builtIns = presets.filter((p) => p.builtIn !== false);
-    const groups = [...new Set(builtIns.map((p) => p.group))];
     const showH1Warning = element === "h1" && !this._allowH1;
 
     return html`
@@ -209,29 +204,22 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
           ${inherited ? nothing : html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#reset()}>Reset to theme</button>`}
         </div>
 
-        <div class="sk-row">
-          ${this._elements.length > 1
-            ? this.#select(
-                "HTML element (meaning)",
-                "sk-type-element",
-                v.element,
-                this._elements.map((e) => ({ value: e, label: e === "p" ? "Paragraph (p)" : e === "div" ? "Block (div)" : e === "span" ? "Inline (span)" : `Heading ${e.slice(1)} (${e})` })),
-                (value) => this.#commit({ element: value }),
-                `Default (${this._defaultElement})`,
-              )
-            : nothing}
-          <div class="sk-field">
-            <label for="sk-type-preset">Look (text style)</label>
-            <select id="sk-type-preset" class="sk-select" ?disabled=${this.readonly} .value=${v.roleId ?? ""} @change=${(e: Event) => this.#commit({ roleId: (e.target as HTMLSelectElement).value })}>
-              <option value="">Theme default</option>
-              ${themeStyles.length
-                ? html`<optgroup label="Theme styles">${themeStyles.map((p) => html`<option value=${p.roleId} ?selected=${p.roleId === v.roleId}>${p.name}</option>`)}</optgroup>`
-                : nothing}
-              ${groups.map((g) => html`<optgroup label=${g}>${builtIns.filter((p) => p.group === g).map((p) => html`<option value=${p.roleId} ?selected=${p.roleId === v.roleId}>${p.name}</option>`)}</optgroup>`)}
-            </select>
-          </div>
-        </div>
-
+        ${this._elements.length > 1
+          ? optionGrid({
+              label: "HTML element (meaning)",
+              help: "What the text is for search engines and screen readers. The look sets its size.",
+              value: v.element ?? null,
+              inherit: { label: "Default", detail: this._defaultElement === "p" ? "paragraph" : this._defaultElement.toUpperCase() },
+              options: this._elements.map((e) => ({
+                value: e,
+                label: e === "p" ? "Paragraph" : e === "div" ? "Block" : e === "span" ? "Inline" : e.toUpperCase(),
+                ariaLabel: e === "p" ? "Paragraph (p)" : e === "div" ? "Block (div)" : e === "span" ? "Inline (span)" : `Heading ${e.slice(1)} (${e})`,
+              })),
+              layout: "pills",
+              onChange: (element) => this.#commit({ element: element ?? "" }),
+            })
+          : nothing}
+        ${this.#allLookTiles(presets)}
         ${this.#alignment()}
         ${this.#colour()}
 
@@ -241,18 +229,12 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
 
         <details class="sk-details">
           <summary>More text options</summary>
-          <div class="sk-row">
-            ${this.#select("Weight", "sk-type-weight", v.weight, TYPE_OPTIONS.weight, (value) => this.#commit({ weight: value }))}
-            ${this.#select("Line height", "sk-type-lh", v.lineHeight, TYPE_OPTIONS.lineHeight, (value) => this.#commit({ lineHeight: value }))}
-            ${this.#select("Letter spacing", "sk-type-ls", v.letterSpacing, TYPE_OPTIONS.letterSpacing, (value) => this.#commit({ letterSpacing: value }))}
-            ${this.#select("Font", "sk-type-family", v.family, TYPE_OPTIONS.family, (value) => this.#commit({ family: value }))}
-            ${this.#select("Capitals", "sk-type-transform", v.textTransform, TYPE_OPTIONS.transform, (value) => this.#commit({ textTransform: value }))}
-            ${this.#select("Justify", "sk-type-justify", v.alignment === "justify" ? "justify" : "", [{ value: "justify", label: "Justify" }], (value) => this.#commit({ alignment: value || "start" }), "Off")}
-          </div>
-          <div class="sk-row">
-            ${this.#select("Tablet look", "sk-type-tablet", v.responsive?.tablet, presets.map((p) => ({ value: p.roleId, label: p.name })), (value) => this.#commit({ responsive: { ...v.responsive, tablet: value || undefined } }), "Same as desktop")}
-            ${this.#select("Phone look", "sk-type-mobile", v.responsive?.mobile, presets.map((p) => ({ value: p.roleId, label: p.name })), (value) => this.#commit({ responsive: { ...v.responsive, mobile: value || undefined } }), "Same as tablet")}
-          </div>
+          ${this.#pills("Weight", v.weight, TYPE_OPTIONS.weight, (value) => this.#commit({ weight: value }))}
+          ${this.#pills("Line height", v.lineHeight, TYPE_OPTIONS.lineHeight, (value) => this.#commit({ lineHeight: value }))}
+          ${this.#pills("Letter spacing", v.letterSpacing, TYPE_OPTIONS.letterSpacing, (value) => this.#commit({ letterSpacing: value }))}
+          ${this.#pills("Font", v.family, TYPE_OPTIONS.family, (value) => this.#commit({ family: value }))}
+          ${this.#pills("Capitals", v.textTransform, TYPE_OPTIONS.transform, (value) => this.#commit({ textTransform: value }))}
+          ${this.#deviceLooks(presets)}
         </details>
 
         <div class="sk-preview" aria-live="polite">
@@ -294,16 +276,11 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
         ${this.#colour()}
         <details class="sk-details">
           <summary>More text options</summary>
-          <div class="sk-row">
-            ${this.#select("Font", "sk-type-family", v.family, TYPE_OPTIONS.family, (value) => this.#commit({ family: value }))}
-            ${this.#select("Capitals", "sk-type-transform", v.textTransform, TYPE_OPTIONS.transform, (value) => this.#commit({ textTransform: value }))}
-            ${this.#select("Letter spacing", "sk-type-ls", v.letterSpacing, TYPE_OPTIONS.letterSpacing, (value) => this.#commit({ letterSpacing: value }))}
-            ${this.#select("Line height", "sk-type-lh", v.lineHeight, TYPE_OPTIONS.lineHeight, (value) => this.#commit({ lineHeight: value }))}
-          </div>
-          <div class="sk-row">
-            ${this.#select("Tablet look", "sk-type-tablet", v.responsive?.tablet, presets.map((p) => ({ value: p.roleId, label: p.name })), (value) => this.#commit({ responsive: { ...v.responsive, tablet: value || undefined } }), "Same as desktop")}
-            ${this.#select("Phone look", "sk-type-mobile", v.responsive?.mobile, presets.map((p) => ({ value: p.roleId, label: p.name })), (value) => this.#commit({ responsive: { ...v.responsive, mobile: value || undefined } }), "Same as tablet")}
-          </div>
+          ${this.#pills("Font", v.family, TYPE_OPTIONS.family, (value) => this.#commit({ family: value }))}
+          ${this.#pills("Capitals", v.textTransform, TYPE_OPTIONS.transform, (value) => this.#commit({ textTransform: value }))}
+          ${this.#pills("Letter spacing", v.letterSpacing, TYPE_OPTIONS.letterSpacing, (value) => this.#commit({ letterSpacing: value }))}
+          ${this.#pills("Line height", v.lineHeight, TYPE_OPTIONS.lineHeight, (value) => this.#commit({ lineHeight: value }))}
+          ${this.#deviceLooks(presets)}
         </details>
         <div class="sk-preview" aria-live="polite">
           <div class="sk-preview-caption">Preview · ${preset?.name ?? "heading size from Content"}${this._palette ? html` · ${this._palette.themeName}` : nothing}</div>
@@ -329,6 +306,15 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
       .tp-look { display: grid; place-items: center; height: 40px; line-height: 1; color: var(--uui-color-text); }
       .tp-look--default { font-size: 22px; font-weight: 700; opacity: .55; }
       .tp-owned { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+      .sk-details > summary { margin-bottom: 10px; }
+      .tp-align { display: grid; gap: 3px; width: 22px; height: 22px; align-content: center; }
+      .tp-align i { display: block; height: 2px; border-radius: 1px; background: currentColor; }
+      .tp-align i:nth-child(2) { width: 62%; }
+      .tp-align i:nth-child(3) { width: 82%; }
+      .tp-align--center { justify-items: center; }
+      .tp-align--end { justify-items: end; }
+      .tp-align--justify i { width: 100%; }
+      .tp-align--auto { justify-items: center; padding: 3px; box-sizing: border-box; border: 1px dashed currentColor; border-radius: 4px; opacity: .7; }
     `,
   ];
 }

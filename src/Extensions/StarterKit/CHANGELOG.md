@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.87.0
+
+**Easier editors: a heading you write in place, visual text styles, and Width & Alignment without surprises.**
+
+### Heading editor
+
+- **Write in place.** The eyebrow and heading text are always-visible fields at the top. Before, the text was
+  inside a collapsed "Heading Settings" panel.
+- **One row of choices** under the text: HTML tag, Size and Alignment.
+- **More heading options** (collapsed, with a summary) holds the eyebrow position, decorative line and line width.
+- **Alignment: a new Follow section choice.**
+  - Follow section is the default: the heading takes the section's text alignment.
+  - Left, Centre and Right are fixed. Left now stays left in a centred section; before, Left also meant "follow".
+  - Stored as a new `align` value. Headings saved before 0.87 render exactly as before.
+- **Labels.** Consistent ("Centre", "Size"); every choice row works with the arrow keys.
+
+### Text styles (Heading Style, Intro / Body Text Style, Card Title Style)
+
+- **No drop-down lists.**
+  - The look is a grid of "Aa" tiles at their sizes.
+  - The HTML element, weight, line height, letter spacing, font, capitals and per-device looks are pills.
+- **Alignment as pictures.** A Follow section default, plus Left, Centre, Right and Justify.
+- **Text colour.** "Automatic" (the default) and "Text" (the scheme's text colour) replace the two options both
+  named like a default.
+
+### Width & Alignment
+
+- **Visual choices.** Width bars drawn to scale, text-alignment and vertical-alignment pictures, each with a
+  Default that keeps the block's own design, and a summary such as "Wide width · Centre text".
+- **Fixed: picking an alignment no longer fixes the width.** Before, it silently stored "Standard". Changes also
+  keep a stored media position.
+- **Fixed: the validation API accepts the widths the editor writes** (`default`, `full`).
+
+### Buttons
+
+- **Outline buttons show their border on websites again.** It was hidden by the site stylesheet since 0.11; see
+  BUTTON-STYLE-PICKER.md. Other button styles are unchanged.
+
 ## 0.86.0
 
 **Accordion / FAQ and Tabs: every style production-ready, FAQ structured data, tabs with images, icons and deep links.**

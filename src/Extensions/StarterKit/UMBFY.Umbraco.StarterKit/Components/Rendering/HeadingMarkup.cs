@@ -144,12 +144,12 @@ public static class HeadingMarkup
     }
 
     /// <summary>
-    /// The heading editor's default alignment ("start") follows the section's text alignment, so a heading in a
-    /// centred section is centred instead of sitting left inside a centred box. Centre / end chosen in the heading
-    /// editor still win.
+    /// A heading set to follow the section (the default, and pre-0.87 values left at "start") takes the section's
+    /// text alignment, so a heading in a centred section is centred instead of sitting left inside a centred box.
+    /// Left, Centre or Right chosen in the heading editor win.
     /// </summary>
     public static HeadingValue FollowSection(HeadingValue heading, string? sectionAlign) =>
-        heading.EyebrowAlign == "start" && sectionAlign is "center" or "end"
+        heading.FollowsSection && sectionAlign is "center" or "end"
             ? heading with { EyebrowAlign = sectionAlign }
             : heading;
 

@@ -276,6 +276,10 @@ body.umbfy-site {
   text-decoration: none; border: 1px solid transparent; border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem)); cursor: pointer;
   text-transform: var(--umbfy-button-text-transform, none);
 }
+/* 0.87: the transparent border above hid the theme's Outline border (both rules are one class; this file loads
+   last). Outline buttons show the theme's outline border colour again; the other variants keep a border that
+   matches their background. */
+.umbfy-btn.umbfy-btn--outline { border-color: var(--umbfy-button-outline-border, currentColor); }
 .umbfy-btn--small { padding: .45em 1em; font-size: .875rem; }
 @media (max-width: 39.99rem) { .umbfy-btn--full-mobile { width: 100%; } }
 .umbfy-btn--large { padding: .9em 1.8em; font-size: 1.1rem; }

@@ -9,9 +9,24 @@ Since 0.34.0 (SK-08.12) the picker separates **what the text is** from **how it 
 | Tablet / phone look | `responsive.tablet/mobile.roleId` | `umbfy-md-type-*` / `umbfy-sm-type-*` |
 | Weight, line height, letter spacing, font, case | `weight`, `lineHeight`, `letterSpacing`, `family`, `transform` | `umbfy-fw-*`, `umbfy-lh-*`, `umbfy-ls-*`, `umbfy-ff-*`, `umbfy-tt-*` |
 | Colour | `colorTokenId` (theme token) | existing token classes |
-| Alignment | `alignment` | `umbfy-text-*` |
+| Alignment | `alignment` (empty follows the section) | `umbfy-text-*` |
 
 Only classes are emitted: no inline font sizes, no font URLs, no free CSS.
+
+## Editor (0.87)
+
+Every choice is visual; there are no drop-down lists.
+
+- **HTML element:** pills (H2, Paragraph…) with **Default** showing the data type's element.
+- **Look:** an "Aa" tile per preset at its size (theme styles first), with **Theme default**.
+- **Alignment:** pictures for **Follow section** (default: the section's Width & Alignment), Left, Centre, Right
+  and Justify. Left is stored as `start` and stays left in a centred section.
+- **Text colour:** **Automatic** (readable on the background), Text, Muted, Link, Brand.
+- **More text options:** weight, line height, letter spacing, font, capitals, and the tablet / phone look, each as
+  pills with a **Default** that keeps the look's own value.
+
+With the block's Heading editor (`headingEditor`, Heading Style), the picker offers the look tiles, colour and
+fine-tuning only; tag, size and alignment are set on the heading itself.
 
 ## Presets
 
