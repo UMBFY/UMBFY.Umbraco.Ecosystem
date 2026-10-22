@@ -30,3 +30,12 @@ Related follow-ups found while building v1 Hero styles:
 - **Upgrade time:** an element-type change (e.g. 0.80's Hero Form field) makes Umbraco refresh cached pages that use
   it; combined with a content migration in the same upgrade this was slow on a large SQLite site (see 0.80 CHANGELOG).
   Consider running content migrations before schema changes that touch widely used element types.
+
+## Call to Action
+
+v1 (0.81) gave each of the five existing styles its own layout. New styles parked for v2:
+
+| Idea | What | Notes |
+| --- | --- | --- |
+| Card | The CTA as a raised panel on the page background instead of a full-width band | Check first whether the Component Designer's card / panel presets already give this look; add a style only if not. |
+| Split — image left | Split with the image before the copy | Small: one layout flag in `CtaBannerLayout` and a picker thumbnail. |

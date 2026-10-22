@@ -57,6 +57,11 @@ describe("site builder editors", () => {
     expect(layoutFor("horizontal")).toBe("split-left");
     expect(layoutFor("split", cta)).toBe("split-left");
     expect(componentFor(["centered", "not-a-style"])).toBeUndefined();
+    // 0.82 Feature Grid: its own thumbnails for the styles that differ from the id-based guess.
+    const features = componentFor(["icon-top", "icon-left", "bordered", "minimal", "featured-first"]);
+    expect(features).toBe("umbfy.component.feature-grid");
+    expect(["icon-top", "bordered", "minimal", "featured-first"].map((id) => layoutFor(id, features))).toEqual(["grid", "outlined", "list", "featured"]);
+    expect(describeVariant("minimal", features).description).toContain("compact list");
   });
 
   it("ships a unique, safe icon catalogue", () => {

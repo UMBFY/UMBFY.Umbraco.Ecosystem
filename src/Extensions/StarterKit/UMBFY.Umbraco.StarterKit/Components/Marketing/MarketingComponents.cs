@@ -33,11 +33,11 @@ public sealed class FeatureGridComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.FeatureGridSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("icon-top", "Icon Top", "Icon above title."),
-        new("icon-left", "Icon Left", "Icon beside title."),
-        new("bordered", "Bordered Cards", "Card borders."),
-        new("minimal", "Minimal List", "Compact list."),
-        new("featured-first", "Featured First", "Emphasize first item."),
+        new("icon-top", "Icon Top", "Icon above each title, in columns."),
+        new("icon-left", "Icon Left", "Icon beside each feature's text, in columns."),
+        new("bordered", "Bordered Cards", "Each feature in an outlined card."),
+        new("minimal", "Minimal List", "A compact list: a small icon beside each title, a divider between features."),
+        new("featured-first", "Featured First", "The first feature leads in a highlighted panel, the rest around it."),
     ];
     public string DefaultVariantId => "icon-top";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

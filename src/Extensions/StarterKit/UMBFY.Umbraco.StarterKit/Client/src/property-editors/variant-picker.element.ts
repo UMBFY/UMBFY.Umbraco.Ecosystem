@@ -246,6 +246,35 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         background: var(--uui-color-selected);
         opacity: 0.6;
       }
+      /* Three outlined cells (Feature Grid › Bordered Cards). */
+      .thumb[data-layout="outlined"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+      }
+      .thumb[data-layout="outlined"] i {
+        background: transparent;
+        border: 2px solid var(--uui-color-border-emphasis);
+      }
+      /* Rows with a small mark beside each line (Feature Grid › Minimal List). */
+      .thumb[data-layout="list"] {
+        grid-template-rows: repeat(3, 4px);
+        row-gap: 7px;
+      }
+      .thumb[data-layout="list"] i {
+        width: 80%;
+        border-left: 6px solid var(--uui-color-selected);
+      }
+      /* One large leading tile beside two small ones (Feature Grid › Featured First). */
+      .thumb[data-layout="featured"] {
+        grid-template-columns: 2fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        align-content: stretch;
+      }
+      .thumb[data-layout="featured"] i:first-child {
+        grid-row: 1 / span 2;
+        background: var(--uui-color-selected);
+        opacity: 0.5;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;
