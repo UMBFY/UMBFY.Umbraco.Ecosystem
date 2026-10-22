@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.89.0
+
+**Logo Cloud: seven styles including a pausable scrolling row, logo colour and size, columns and buttons.**
+
+- **Styles** (ids unchanged; names say what each style is):
+  - **Grid** (default), **Row**, **Bordered Grid** and **Faded** (was "Muted/Grayscale").
+  - New **Scrolling Row:** a seamless loop with a Pause switch.
+    - It stops on hover and focus, and stays still under reduced motion.
+    - It runs the other way on right-to-left pages, and needs no script.
+  - New **Tiles:** each logo on its own tile.
+  - New **Side by Side:** heading, introduction and buttons beside the logos.
+- **Logo Colour** (new setting): Greyscale (default, colour on hover), Full colour, or One colour (the text colour,
+  white on dark backgrounds).
+- **Logo Size** (new setting): Small, Medium (default) or Large.
+- **Columns per device:** Grid Layout now works on Logo Cloud.
+- **Buttons:** a new optional field under the logos (beside them in Side by Side).
+- **Fixed: no layout shift.** Logos use their own width and height instead of a fixed 160 × 64 box.
+- **Fixed: linked text brands.** A brand shown as text keeps its link, in the brand-name style.
+- **Style picker:** every style has a description and its own thumbnail. Colour and size are visual pickers.
+
 ## 0.88.0
 
 **Statistics: six styles, numbers in the page language, an optional count-up, columns per device and buttons.**

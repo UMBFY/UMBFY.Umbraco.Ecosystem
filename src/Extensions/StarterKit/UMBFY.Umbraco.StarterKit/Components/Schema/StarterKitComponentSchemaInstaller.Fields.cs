@@ -111,7 +111,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("rating", "Rating", "Stars out of 5. Empty: no stars."))),
         (ComponentSchemaAliases.LogoItemKey, Labels(
             ("brandName", "Brand Name", "Name shown when there is no logo image, and used as fallback alt text."),
-            ("logo", "Logo", "Brand mark. Only use logos you have permission to show."),
+            ("logo", "Logo", "Brand mark, ideally SVG or a transparent PNG. Only use logos you have permission to show."),
             ("altText", "Alt Text", "Describe the logo for screen readers. Defaults to the brand name."),
             ("link", "Link", "Optional link when the visitor clicks the logo."))),
         (ComponentSchemaAliases.FaqItemKey, Labels(
@@ -132,6 +132,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("aspectRatio", "Shape", "Shape of the player. Default: widescreen 16:9."),
             ("poster", "Poster", "Image shown before play. Recommended for privacy and speed."),
             ("caption", "Caption", "Optional line under the player."))),
+        (ComponentSchemaAliases.LogoCloudContentKey, Labels(
+            ("description", "Description", "Short paragraph under the heading."),
+            ("buttons", "Buttons", LogoCloudButtonsHelp))),
         (ComponentSchemaAliases.StatisticsContentKey, Labels(
             ("description", "Description", "Short paragraph under the heading."),
             ("buttons", "Buttons", StatisticsButtonsHelp))),
@@ -420,6 +423,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.FaqItemKey, ["question", "answer", "iconKey", "initiallyOpen"]),
         (ComponentSchemaAliases.TabsContentKey, ["heading", "description", "defaultActiveIndex"]),
         (ComponentSchemaAliases.StatisticsContentKey, ["heading", "description", "buttons"]),
+        (ComponentSchemaAliases.LogoCloudContentKey, ["heading", "description", "buttons"]),
         (ComponentSchemaAliases.StatisticItemKey, ["value", "prefix", "suffix", "label", "description", "displayText", "iconKey"]),
         (ComponentSchemaAliases.TabItemKey, ["label", "iconKey", "content", "media", "mediaAlt", "buttons"]),
         (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "yearlyPrice", "yearlyBillingPeriod", "buttons"]),

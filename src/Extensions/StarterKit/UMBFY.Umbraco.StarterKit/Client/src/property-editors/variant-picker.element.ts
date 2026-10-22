@@ -620,6 +620,74 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
           linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) 6px 58% / calc(30% - 14px) 3px no-repeat,
           var(--uui-color-surface-alt);
       }
+      /* Logo Cloud (0.89): each mark is a logo shape. */
+      .thumb[data-layout^="logos-"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr 1fr;
+        gap: 6px 8px;
+        align-content: center;
+      }
+      .thumb[data-layout^="logos-"] i {
+        height: 10px;
+        align-self: center;
+        border-radius: 99px 3px 3px 99px;
+        background: var(--uui-color-border-emphasis);
+        opacity: 0.8;
+      }
+      .thumb[data-layout^="logos-"]::before,
+      .thumb[data-layout^="logos-"]::after {
+        content: "";
+        height: 10px;
+        align-self: center;
+        border-radius: 99px 3px 3px 99px;
+        background: var(--uui-color-border-emphasis);
+        opacity: 0.8;
+      }
+      .thumb[data-layout="logos-row"],
+      .thumb[data-layout="logos-marquee"] {
+        grid-template-columns: repeat(5, 1fr);
+        grid-template-rows: 1fr;
+        gap: 5px;
+      }
+      .thumb[data-layout="logos-marquee"] {
+        mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+        grid-template-columns: repeat(5, 1fr);
+        margin-inline: -6px;
+      }
+      .thumb[data-layout="logos-bordered"] {
+        gap: 0;
+        border: 1px solid var(--uui-color-border-emphasis);
+        padding: 0;
+        background: repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 1px), var(--uui-color-border-emphasis) calc(33.3% - 1px) 33.3%),
+          linear-gradient(transparent calc(50% - 0.5px), var(--uui-color-border-emphasis) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+      }
+      .thumb[data-layout="logos-bordered"] :is(i),
+      .thumb[data-layout="logos-bordered"]::before,
+      .thumb[data-layout="logos-bordered"]::after {
+        margin-inline: 22%;
+      }
+      .thumb[data-layout="logos-faded"] i,
+      .thumb[data-layout="logos-faded"]::before,
+      .thumb[data-layout="logos-faded"]::after {
+        opacity: 0.35;
+      }
+      .thumb[data-layout="logos-tiles"] i,
+      .thumb[data-layout="logos-tiles"]::before,
+      .thumb[data-layout="logos-tiles"]::after {
+        height: 16px;
+        border-radius: 4px;
+        background: linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) center / 55% 5px no-repeat,
+          var(--uui-color-surface);
+        border: 1.5px solid var(--uui-color-border-emphasis);
+        opacity: 1;
+      }
+      .thumb[data-layout="logos-split"] {
+        grid-template-columns: 1fr 1fr;
+        padding-inline-start: 42%;
+        background: linear-gradient(var(--uui-color-selected), var(--uui-color-selected)) 6px 40% / calc(42% - 14px) 5px no-repeat,
+          linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) 6px 58% / calc(30% - 14px) 3px no-repeat,
+          var(--uui-color-surface-alt);
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

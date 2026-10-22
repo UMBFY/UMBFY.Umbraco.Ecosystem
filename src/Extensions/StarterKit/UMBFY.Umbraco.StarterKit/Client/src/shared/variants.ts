@@ -2,7 +2,8 @@ import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.j
 
 export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained" | "lead-row" | "carousel" | "masonry" | "spotlight" | "table" | "rows" | "columns"
   | "accordion" | "accordion-columns" | "accordion-split" | "numbered" | "tabs-underline" | "tabs-side" | "tabs-pills" | "tabs-boxed" | "tabs-segmented"
-  | "stats-grid" | "stats-row" | "stats-cards" | "stats-band" | "stats-divided" | "stats-split";
+  | "stats-grid" | "stats-row" | "stats-cards" | "stats-band" | "stats-divided" | "stats-split"
+  | "logos-grid" | "logos-row" | "logos-bordered" | "logos-faded" | "logos-marquee" | "logos-tiles" | "logos-split";
 
 export interface VariantDescription {
   id: string;
@@ -32,6 +33,15 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     minimal: "compact",
     split: "accordion-split",
     numbered: "numbered",
+  },
+  "umbfy.component.logo-cloud": {
+    "static-grid": "logos-grid",
+    "inline-row": "logos-row",
+    bordered: "logos-bordered",
+    muted: "logos-faded",
+    marquee: "logos-marquee",
+    cards: "logos-tiles",
+    split: "logos-split",
   },
   "umbfy.component.statistics": {
     grid: "stats-grid",

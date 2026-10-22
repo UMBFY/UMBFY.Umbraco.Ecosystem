@@ -154,7 +154,8 @@ public sealed class Sk088StatisticsTests
         string design = Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Components/Schema/StarterKitComponentSchemaInstaller.Design.cs");
         Assert.Contains("Prop(\"buttons\", \"Buttons\", buttonGroup, \"content\", \"Content\", 2, StatisticsButtonsHelp)", design, StringComparison.Ordinal);
         Assert.Contains("Prop(\"countUp\", \"Count Up\", dts.TrueFalse", design, StringComparison.Ordinal);
-        Assert.Contains("ComponentSchemaAliases.StatisticsSettingsKey];", design, StringComparison.Ordinal);
+        string gridKeys = design.Split("private static readonly Guid[] GridSettingsKeys =")[1].Split(';')[0];
+        Assert.Contains("ComponentSchemaAliases.StatisticsSettingsKey", gridKeys, StringComparison.Ordinal);
         Assert.Equal(
             ["grid", "inline", "cards", "highlighted", "divided", "split"],
             StatisticsComponent.Instance.SupportedVariants.Select(v => v.Id));

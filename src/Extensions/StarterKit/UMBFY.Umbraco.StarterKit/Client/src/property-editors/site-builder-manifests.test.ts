@@ -95,6 +95,12 @@ describe("site builder editors", () => {
     expect(["grid", "inline", "cards", "highlighted", "divided", "split"].map((id) => layoutFor(id, stats)))
       .toEqual(["stats-grid", "stats-row", "stats-cards", "stats-band", "stats-divided", "stats-split"]);
     expect(describeVariant("highlighted", stats).name).toBe("Brand Band");
+    // 0.89 Logo Cloud.
+    const logos = componentFor(["static-grid", "inline-row", "bordered", "muted", "marquee", "cards", "split"]);
+    expect(logos).toBe("umbfy.component.logo-cloud");
+    expect(["static-grid", "inline-row", "bordered", "muted", "marquee", "cards", "split"].map((id) => layoutFor(id, logos)))
+      .toEqual(["logos-grid", "logos-row", "logos-bordered", "logos-faded", "logos-marquee", "logos-tiles", "logos-split"]);
+    expect(describeVariant("marquee", logos).name).toBe("Scrolling Row");
   });
 
   it("ships a unique, safe icon catalogue", () => {

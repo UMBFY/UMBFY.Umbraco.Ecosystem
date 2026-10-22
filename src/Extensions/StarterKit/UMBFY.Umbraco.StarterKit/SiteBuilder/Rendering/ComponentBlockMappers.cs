@@ -386,7 +386,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     heading.Text,
                     LogoItems(c),
                     PublishedValues.Text(c, "description"),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c),
+                    LogoColour: LogoCloudLayout.Colour(PublishedValues.Text(context.Settings, "logoColour")),
+                    LogoSize: LogoCloudLayout.Size(PublishedValues.Text(context.Settings, "logoSize"))),
                 content => content.Items.Count > 0,
                 _markup.RenderLogoCloud),
 
@@ -735,7 +738,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 logo?.Url,
                 alt ?? brand,
                 BlockMappingServices.ItemLink(item),
-                order++));
+                order++,
+                logo?.Width,
+                logo?.Height));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<LogoItem>(c, "itemsJson");
