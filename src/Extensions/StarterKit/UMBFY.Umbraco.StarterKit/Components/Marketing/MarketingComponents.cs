@@ -213,7 +213,7 @@ public sealed class StatisticsComponent : IComponentDescriptor
     public string Id => StarterKitConstants.StatisticsComponentId;
     public string Name => "Statistics";
     public string Category => ComponentCategory.ContentAndText.Id;
-    public string Description => "Numeric counters with readable final values.";
+    public string Description => "Key figures with labels, in six styles, with an optional count-up.";
     public string Icon => "icon-chart";
     public IReadOnlyList<string> Keywords { get; } = ["stats", "counters", "metrics", "numbers"];
     public string ContentSchemaReference => "umbfy.content.statistics/1";
@@ -222,10 +222,12 @@ public sealed class StatisticsComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.StatisticsSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("inline", "Inline", "Inline metrics."),
-        new("grid", "Grid", "Metric grid."),
-        new("cards", "Cards", "Card metrics."),
-        new("highlighted", "Highlighted", "Emphasized statistics."),
+        new("grid", "Grid", "Figures in even columns, centred. Set the columns per device in Grid Layout."),
+        new("inline", "Row", "A compact row of figures that wraps on small screens. Good under a hero."),
+        new("cards", "Cards", "Each figure in its own card."),
+        new("highlighted", "Brand Band", "The figures on a band in the brand colour."),
+        new("divided", "Divided", "Figures side by side, separated by thin lines; stacked with lines between on phones."),
+        new("split", "Side by Side", "Heading, introduction and buttons beside a two-column block of figures."),
     ];
     public string DefaultVariantId => "grid";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

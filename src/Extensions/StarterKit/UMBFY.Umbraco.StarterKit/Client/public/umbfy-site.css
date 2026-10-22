@@ -1498,20 +1498,20 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-gap-none .umbfy-feature-grid__items, .umbfy-gap-none .umbfy-card-grid__items { gap: 0; }
 /* Grid Layout (SK-08.12): columns, gap and alignment per device. Each device falls back to the larger one;
    desktop falls back to the block's Columns. Spans never exceed the columns (clamped on render), so no overflow. */
-.umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items) {
+.umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-statistics__list) {
   grid-template-columns: repeat(var(--umbfy-grid-cols-sm, var(--umbfy-grid-cols-md, var(--umbfy-grid-cols, var(--umbfy-cols, 3)))), minmax(0, 1fr));
   gap: var(--umbfy-grid-gap-sm, var(--umbfy-grid-gap-md, var(--umbfy-grid-gap, var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)))));
   align-items: var(--umbfy-grid-align-sm, var(--umbfy-grid-align-md, var(--umbfy-grid-align, stretch)));
 }
 @media (min-width: 40rem) {
-  .umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items) {
+  .umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-statistics__list) {
     grid-template-columns: repeat(var(--umbfy-grid-cols-md, var(--umbfy-grid-cols, var(--umbfy-cols, 3))), minmax(0, 1fr));
     gap: var(--umbfy-grid-gap-md, var(--umbfy-grid-gap, var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem))));
     align-items: var(--umbfy-grid-align-md, var(--umbfy-grid-align, stretch));
   }
 }
 @media (min-width: 64rem) {
-  .umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items) {
+  .umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-statistics__list) {
     grid-template-columns: repeat(var(--umbfy-grid-cols, var(--umbfy-cols, 3)), minmax(0, 1fr));
     gap: var(--umbfy-grid-gap, var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)));
     align-items: var(--umbfy-grid-align, stretch);
@@ -2713,6 +2713,37 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff);
 }
 .umbfy-component--statistics.umbfy-component--variant-highlighted :is(.umbfy-stat__value, .umbfy-stat__desc) { color: inherit; }
+/* Statistics 0.88: Divided, Side by Side, buttons and count-up. */
+.umbfy-statistics__list--divided, .umbfy-grid--fixed .umbfy-statistics__list--divided { gap: 0; }
+.umbfy-statistics__list--divided > .umbfy-stat { padding: var(--umbfy-space-4, 1rem) var(--umbfy-space-6, 1.5rem); }
+.umbfy-statistics__list--divided > .umbfy-stat + .umbfy-stat { border-top: 1px solid var(--umbfy-s-border, var(--umbfy-color-border-default, #cbd5e1)); }
+@media (min-width: 40rem) {
+  .umbfy-grid--fixed .umbfy-statistics__list--divided,
+  .umbfy-statistics__list--divided { display: flex; }
+  .umbfy-statistics__list--divided > .umbfy-stat { flex: 1 1 0; min-inline-size: 0; }
+  .umbfy-statistics__list--divided > .umbfy-stat + .umbfy-stat { border-top: 0; border-inline-start: 1px solid var(--umbfy-s-border, var(--umbfy-color-border-default, #cbd5e1)); }
+}
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-statistics__list--divided > .umbfy-stat + .umbfy-stat { border-color: color-mix(in srgb, currentColor 30%, transparent); }
+.umbfy-statistics__split { display: grid; gap: var(--umbfy-space-8, 2rem); }
+.umbfy-statistics__split > .umbfy-statistics__intro > :first-child { margin-top: 0; }
+.umbfy-statistics__list--split:not(.umbfy-grid--fixed *) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.umbfy-statistics__list--split { text-align: start; }
+.umbfy-statistics__list--split .umbfy-stat { min-inline-size: 0; }
+@media (min-width: 64rem) {
+  .umbfy-statistics__split { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--umbfy-space-12, 3rem); align-items: center; }
+  .umbfy-statistics__list--split:not(.umbfy-grid--fixed *) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Phones: Divided is one column with lines between; Side by Side puts its buttons after the figures. */
+@media (max-width: 39.99rem) {
+  .umbfy-statistics__list--divided, .umbfy-grid--fixed .umbfy-statistics__list--divided { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 63.99rem) {
+  .umbfy-statistics__intro { display: contents; }
+  .umbfy-statistics__split > .umbfy-statistics__list { order: 1; }
+  .umbfy-statistics__intro > .umbfy-btn-group { order: 2; margin-top: 0; }
+}
+/* Count Up: digits keep their width while they change, so the row does not jitter. */
+.umbfy-stat__value[data-umbfy-count] { font-variant-numeric: tabular-nums; }
 
 /* Logo Cloud: Static Grid, Inline Row, Bordered, Muted */
 .umbfy-component--logo-cloud.umbfy-component--variant-static-grid .umbfy-logo-cloud__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); justify-items: center; }

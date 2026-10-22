@@ -524,12 +524,43 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     public string RenderStatistics(MarketingRenderModel<StatisticsContent> model)
     {
         StatisticsContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "statistics", c.HeadingLevel, c.Heading, null, c.Description);
-        sb.Append("<ul class=\"umbfy-statistics__list\">");
+        string variant = StatisticsLayout.Normalize(model.VariantId);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "statistics", null);
+        sb.Append("<div class=\"umbfy-container\">");
+        if (StatisticsLayout.IntroBeside(variant))
+        {
+            // Side by Side: heading, introduction and buttons in their own column beside the figures.
+            sb.Append("<div class=\"umbfy-statistics__split\"><div class=\"umbfy-statistics__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Description, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendStatistics(sb, c, variant);
+            sb.Append("</div>");
+        }
+        else
+        {
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Description, null);
+            AppendStatistics(sb, c, variant);
+            AppendButtons(sb, c.Buttons);
+        }
+
+        return Close(sb);
+    }
+
+    /// <summary>
+    /// The figures (0.88). Numbers use the page language's format. With Count Up, a figure without Display Text
+    /// carries its target, decimals, prefix and suffix; umbfy-stats.js counts up to it once in view and puts the
+    /// server's text back at the end, so the final figure always matches the page without script.
+    /// </summary>
+    private static void AppendStatistics(StringBuilder sb, StatisticsContent c, string variant)
+    {
+        CultureInfo culture = CultureInfo.CurrentCulture;
+        sb.Append("<ul class=\"umbfy-statistics__list umbfy-statistics__list--").Append(variant).Append("\">");
         foreach (StatisticItem item in c.Items)
         {
             CardAppearance? look = item.Appearance;
-            string display = MarketingValidation.FormatStatistic(item, CultureInfo.InvariantCulture);
+            string display = MarketingValidation.FormatStatistic(item, culture);
             sb.Append("<li class=\"umbfy-stat");
             AppendItemAppearance(sb, look);
             if (!string.IsNullOrWhiteSpace(item.IconKey))
@@ -541,8 +572,23 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append('<').Append(E(value.Tag)).Append(" class=\"")
                 .Append(E(string.Join(' ', new[] { "umbfy-stat__value", value.Classes }.Where(s => !string.IsNullOrWhiteSpace(s)))))
                 .Append("\" data-umbfy-stat-value=\"")
-                .Append(E(item.Value.ToString(CultureInfo.InvariantCulture))).Append("\">")
-                .Append(E(display)).Append("</").Append(E(value.Tag)).Append('>');
+                .Append(E(item.Value.ToString(CultureInfo.InvariantCulture))).Append('"');
+            if (c.CountUp && string.IsNullOrWhiteSpace(item.DisplayText) && item.Value > 0)
+            {
+                sb.Append(" data-umbfy-count data-umbfy-decimals=\"")
+                    .Append(StatisticsLayout.Decimals(item.Value).ToString(CultureInfo.InvariantCulture)).Append('"');
+                if (!string.IsNullOrEmpty(item.Prefix))
+                {
+                    sb.Append(" data-umbfy-prefix=\"").Append(E(item.Prefix)).Append('"');
+                }
+
+                if (!string.IsNullOrEmpty(item.Suffix))
+                {
+                    sb.Append(" data-umbfy-suffix=\"").Append(E(item.Suffix)).Append('"');
+                }
+            }
+
+            sb.Append('>').Append(E(display)).Append("</").Append(E(value.Tag)).Append('>');
             if (look?.Text is { } labelStyle)
             {
                 sb.Append(labelStyle.Open("umbfy-stat__label")).Append(E(item.Label)).Append(labelStyle.Close());
@@ -561,7 +607,6 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("</ul>");
-        return Close(sb);
     }
 
     public string RenderLogoCloud(MarketingRenderModel<LogoCloudContent> model)

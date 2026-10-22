@@ -571,6 +571,55 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         grid-column: 2;
         grid-row: 1 / -1;
       }
+      /* Statistics (0.88): each mark is a big figure over a short label line. */
+      .thumb[data-layout^="stats-"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+        column-gap: 5px;
+        align-content: stretch;
+      }
+      .thumb[data-layout^="stats-"] i {
+        border-radius: 3px;
+        background:
+          linear-gradient(var(--uui-color-selected), var(--uui-color-selected)) center 34% / 62% 7px no-repeat,
+          linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) center 72% / 42% 3px no-repeat;
+        opacity: 1;
+      }
+      .thumb[data-layout="stats-row"] {
+        grid-template-rows: 50%;
+        align-content: center;
+        column-gap: 2px;
+      }
+      .thumb[data-layout="stats-cards"] i {
+        border: 2px solid var(--uui-color-border-emphasis);
+      }
+      .thumb[data-layout="stats-band"] {
+        background: var(--uui-color-selected);
+      }
+      .thumb[data-layout="stats-band"] i {
+        background:
+          linear-gradient(#fff, #fff) center 34% / 62% 7px no-repeat,
+          linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.6)) center 72% / 42% 3px no-repeat;
+      }
+      .thumb[data-layout="stats-divided"] {
+        column-gap: 0;
+      }
+      .thumb[data-layout="stats-divided"] i {
+        border-radius: 0;
+        border-inline-start: 2px solid var(--uui-color-border-emphasis);
+      }
+      .thumb[data-layout="stats-divided"] i:first-child {
+        border-inline-start: 0;
+      }
+      .thumb[data-layout="stats-split"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        row-gap: 4px;
+        padding-inline-start: 42%;
+        background: linear-gradient(var(--uui-color-selected), var(--uui-color-selected)) 6px 40% / calc(42% - 14px) 5px no-repeat,
+          linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) 6px 58% / calc(30% - 14px) 3px no-repeat,
+          var(--uui-color-surface-alt);
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

@@ -72,7 +72,9 @@ public sealed record StatisticsContent(
     string Heading,
     IReadOnlyList<StatisticItem> Items,
     string? Description = null,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    bool CountUp = false);
 
 public sealed record LogoCloudContent(
     string Heading,
