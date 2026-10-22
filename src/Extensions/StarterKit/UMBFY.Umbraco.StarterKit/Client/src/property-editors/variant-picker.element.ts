@@ -688,6 +688,256 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
           linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) 6px 58% / calc(30% - 14px) 3px no-repeat,
           var(--uui-color-surface-alt);
       }
+      /* 0.91 Team, Process, Case Studies, Page Listing: each mark is a person, a step, a project or a page. */
+      .thumb:is([data-layout^="team-"], [data-layout^="steps-"], [data-layout^="work-"], [data-layout^="pages-"]) {
+        --e: var(--uui-color-border-emphasis);
+        --s: var(--uui-color-selected);
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+        gap: 6px;
+      }
+      .thumb:is([data-layout^="team-"], [data-layout^="steps-"], [data-layout^="work-"], [data-layout^="pages-"]) i {
+        border-radius: 2px;
+        background-color: transparent;
+      }
+      /* A person: photo, name, role. */
+      .thumb[data-layout^="team-"] i {
+        background: linear-gradient(var(--e), var(--e)) 50% 0 / 100% 58% no-repeat,
+          linear-gradient(var(--s), var(--s)) 50% 80% / 70% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 50% 100% / 46% 2px no-repeat;
+      }
+      .thumb:is([data-layout="team-round"], [data-layout="team-compact"]) i {
+        background: radial-gradient(circle at 50% 27%, var(--e) 0 28%, transparent 29%),
+          linear-gradient(var(--s), var(--s)) 50% 80% / 70% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 50% 100% / 46% 2px no-repeat;
+      }
+      .thumb[data-layout="team-compact"] {
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+      }
+      .thumb[data-layout="team-compact"]::before,
+      .thumb[data-layout="team-compact"]::after {
+        content: "";
+        background: radial-gradient(circle at 50% 27%, var(--e) 0 28%, transparent 29%),
+          linear-gradient(var(--s), var(--s)) 50% 80% / 70% 3px no-repeat;
+      }
+      .thumb[data-layout="team-cards"] i {
+        border: 1.5px solid var(--e);
+        border-radius: 3px;
+        background-color: var(--uui-color-surface);
+        background-size: 76% 46%, 56% 3px, 36% 2px;
+        background-position: 50% 4px, 50% 78%, 50% 92%;
+      }
+      .thumb[data-layout="team-featured"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 4px 6px;
+      }
+      .thumb[data-layout="team-featured"] i:first-child {
+        grid-column: 1 / -1;
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 30% 100% no-repeat,
+          linear-gradient(var(--s), var(--s)) 40% 25% / 40% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 40% 70% / 50% 2px no-repeat;
+      }
+      .thumb[data-layout="team-featured"] i:not(:first-child) {
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 34% 100% no-repeat,
+          linear-gradient(var(--s), var(--s)) 90% 40% / 50% 3px no-repeat;
+      }
+      .thumb:is([data-layout="team-list"], [data-layout="steps-list"], [data-layout="pages-list"], [data-layout="pages-titles"]) {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(3, 1fr);
+        gap: 4px;
+      }
+      .thumb[data-layout="team-list"] i,
+      .thumb[data-layout="pages-list"] i {
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 14% 100% no-repeat,
+          linear-gradient(var(--s), var(--s)) 20% 20% / 36% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 21% 85% / 62% 2px no-repeat;
+      }
+      .thumb[data-layout="team-list"] i {
+        background-image: radial-gradient(circle at 7% 50%, var(--e) 0 5px, transparent 5.5px),
+          linear-gradient(var(--s), var(--s)), linear-gradient(var(--e), var(--e));
+        background-size: 100% 100%, 36% 3px, 62% 2px;
+      }
+      .thumb:is([data-layout="team-split"], [data-layout="steps-split"]) {
+        grid-template-columns: 1fr 1fr;
+        padding-inline-start: 42%;
+        background: linear-gradient(var(--uui-color-selected), var(--uui-color-selected)) 6px 40% / calc(42% - 14px) 5px no-repeat,
+          linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) 6px 58% / calc(30% - 14px) 3px no-repeat,
+          var(--uui-color-surface-alt);
+      }
+      .thumb[data-layout="team-split"] i:nth-child(3) {
+        display: none;
+      }
+      /* A step: a numbered marker and its text. */
+      .thumb[data-layout^="steps-"] i {
+        background: radial-gradient(circle at 5px 5px, var(--s) 0 4px, transparent 4.5px),
+          linear-gradient(var(--e), var(--e)) 0 70% / 80% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 0 95% / 60% 2px no-repeat;
+      }
+      .thumb[data-layout="steps-list"] i,
+      .thumb[data-layout="steps-split"] i {
+        background: radial-gradient(circle at 5px 50%, var(--s) 0 4px, transparent 4.5px),
+          linear-gradient(var(--e), var(--e)) 14px 30% / 50% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 14px 85% / 70% 2px no-repeat;
+      }
+      .thumb[data-layout="steps-split"] {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(3, 1fr);
+        gap: 3px;
+      }
+      .thumb[data-layout="steps-row"] {
+        background: linear-gradient(var(--e), var(--e)) 12px 11px / calc(100% - 24px) 1.5px no-repeat, var(--uui-color-surface-alt);
+      }
+      .thumb[data-layout="steps-timeline"] {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(3, 1fr);
+        gap: 3px;
+        padding-inline-start: 10px;
+        background: linear-gradient(var(--e), var(--e)) 14px 6px / 1.5px calc(100% - 12px) no-repeat, var(--uui-color-surface-alt);
+      }
+      .thumb[data-layout="steps-timeline"] i {
+        background: radial-gradient(circle at 4px 50%, var(--s) 0 3.5px, transparent 4px),
+          linear-gradient(var(--e), var(--e)) 14px 30% / 46% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 14px 85% / 66% 2px no-repeat;
+      }
+      .thumb[data-layout="steps-cards"] i {
+        border: 1.5px solid var(--e);
+        border-radius: 3px;
+        background-color: var(--uui-color-surface);
+        background-position: 4px 4px, 4px 70%, 4px 92%;
+        background-size: 100% 100%, 70% 3px, 50% 2px;
+      }
+      .thumb[data-layout="steps-icons"] i {
+        background: linear-gradient(var(--s), var(--s)) 0 0 / 11px 11px no-repeat,
+          linear-gradient(var(--e), var(--e)) 0 70% / 80% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 0 95% / 60% 2px no-repeat;
+      }
+      .thumb[data-layout="steps-zigzag"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: repeat(3, 1fr);
+        gap: 2px 12px;
+        background: linear-gradient(var(--e), var(--e)) 50% 6px / 1.5px calc(100% - 12px) no-repeat, var(--uui-color-surface-alt);
+      }
+      .thumb[data-layout="steps-zigzag"] i {
+        background: linear-gradient(var(--e), var(--e)) 100% 30% / 70% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 100% 85% / 90% 2px no-repeat;
+      }
+      .thumb[data-layout="steps-zigzag"] i:nth-child(2) {
+        grid-column: 2;
+        grid-row: 2;
+        background-position: 0 30%, 0 85%;
+      }
+      .thumb[data-layout="steps-zigzag"] i:nth-child(3) {
+        grid-column: 1;
+        grid-row: 3;
+      }
+      /* A project: image, title and its result. */
+      .thumb[data-layout^="work-"] i {
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 100% 60% no-repeat,
+          linear-gradient(var(--e), var(--e)) 0 80% / 80% 3px no-repeat,
+          linear-gradient(var(--s), var(--s)) 0 100% / 50% 2.5px no-repeat;
+      }
+      .thumb[data-layout="work-compact"] {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+      }
+      .thumb[data-layout="work-compact"]::before {
+        content: "";
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 100% 60% no-repeat,
+          linear-gradient(var(--e), var(--e)) 0 80% / 80% 3px no-repeat;
+      }
+      .thumb[data-layout="work-overlay"] i {
+        background: linear-gradient(var(--uui-color-surface), var(--uui-color-surface)) 4px calc(100% - 9px) / 60% 3px no-repeat,
+          linear-gradient(var(--s), var(--s)) 4px calc(100% - 4px) / 40% 2px no-repeat,
+          var(--e);
+      }
+      .thumb[data-layout="work-featured"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1.4fr 1fr;
+        gap: 4px 6px;
+      }
+      .thumb[data-layout="work-featured"] i:first-child {
+        grid-column: 1 / -1;
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 48% 100% no-repeat,
+          linear-gradient(var(--e), var(--e)) 100% 30% / 44% 3px no-repeat,
+          linear-gradient(var(--s), var(--s)) 90% 70% / 30% 2.5px no-repeat;
+      }
+      .thumb[data-layout="work-featured"] i:not(:first-child) {
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 40% 100% no-repeat,
+          linear-gradient(var(--e), var(--e)) 100% 50% / 50% 3px no-repeat;
+      }
+      .thumb[data-layout="work-rows"] {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 4px;
+      }
+      .thumb[data-layout="work-rows"] i {
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 46% 100% no-repeat,
+          linear-gradient(var(--e), var(--e)) 100% 30% / 44% 3px no-repeat,
+          linear-gradient(var(--s), var(--s)) 90% 75% / 30% 2.5px no-repeat;
+      }
+      .thumb[data-layout="work-rows"] i:nth-child(2) {
+        background-position: 100% 0, 0 30%, 10% 75%;
+      }
+      .thumb[data-layout="work-rows"] i:nth-child(3) {
+        display: none;
+      }
+      .thumb[data-layout="work-carousel"] {
+        grid-template-columns: repeat(4, 1fr);
+        margin-inline: -4px;
+        mask-image: linear-gradient(90deg, #000 70%, transparent);
+      }
+      .thumb[data-layout="work-carousel"]::after {
+        content: "";
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 100% 60% no-repeat;
+      }
+      /* A page: image, date, title. */
+      .thumb[data-layout^="pages-"] i {
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 100% 52% no-repeat,
+          linear-gradient(var(--s), var(--s)) 0 68% / 40% 2px no-repeat,
+          linear-gradient(var(--e), var(--e)) 0 88% / 85% 3px no-repeat;
+      }
+      .thumb[data-layout="pages-cards"] i {
+        border: 1px solid var(--e);
+        border-radius: 3px;
+      }
+      .thumb[data-layout="pages-compact"] {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+      }
+      .thumb[data-layout="pages-compact"]::before {
+        content: "";
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 100% 40% no-repeat,
+          linear-gradient(var(--e), var(--e)) 0 70% / 85% 3px no-repeat;
+      }
+      .thumb[data-layout="pages-compact"] i {
+        background-size: 100% 40%, 40% 2px, 85% 3px;
+        background-position: 0 0, 0 55%, 0 75%;
+      }
+      .thumb[data-layout="pages-featured"] {
+        grid-template-columns: 1.6fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 4px 6px;
+      }
+      .thumb[data-layout="pages-featured"] i:first-child {
+        grid-row: 1 / -1;
+        background-size: 100% 62%, 40% 2px, 85% 3px;
+        background-position: 0 0, 0 78%, 0 96%;
+      }
+      .thumb[data-layout="pages-featured"] i:not(:first-child) {
+        background: linear-gradient(var(--e), var(--e)) 0 0 / 40% 100% no-repeat,
+          linear-gradient(var(--e), var(--e)) 100% 50% / 50% 3px no-repeat;
+      }
+      .thumb[data-layout="pages-featured"] i:nth-child(3) {
+        grid-column: 2;
+      }
+      .thumb[data-layout="pages-titles"] i {
+        border-bottom: 1px solid var(--e);
+        border-radius: 0;
+        background: linear-gradient(var(--s), var(--s)) 0 40% / 58% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 100% 40% / 20% 2px no-repeat;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

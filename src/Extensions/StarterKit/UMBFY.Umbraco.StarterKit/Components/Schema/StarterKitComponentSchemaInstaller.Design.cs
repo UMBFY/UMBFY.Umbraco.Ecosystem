@@ -224,6 +224,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         await EnsureFormFieldsAsync(dts, created, cancellationToken).ConfigureAwait(false);
+        await EnsureListingFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
 
         if (_contentTypes.Get(ComponentSchemaAliases.LogoCloudContentKey) is { } logoCloudContent)
         {
@@ -372,6 +373,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         [
             ComponentSchemaAliases.CardGridSettingsKey, ComponentSchemaAliases.FeatureGridSettingsKey,
             ComponentSchemaAliases.StatisticsSettingsKey, ComponentSchemaAliases.LogoCloudSettingsKey,
+            ComponentSchemaAliases.TeamSettingsKey, ComponentSchemaAliases.ProcessSettingsKey,
+            ComponentSchemaAliases.CaseStudySettingsKey, ComponentSchemaAliases.RelatedContentSettingsKey,
         ];
 
     internal const string LogoCloudButtonsHelp = "Under the logos (beside them in Side by Side), e.g. \"See our customers\".";

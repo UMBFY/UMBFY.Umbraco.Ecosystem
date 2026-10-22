@@ -140,7 +140,8 @@ public sealed class Sk088StatisticsTests
     [Fact]
     public void Stylesheet_StylesTheNewStyles_GridLayoutColumns_AndCountUp()
     {
-        Assert.Contains(".umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-statistics__list)", Css, StringComparison.Ordinal);
+        // The Grid Layout selector lists every grid that follows it (more were added later, e.g. 0.91 Team).
+        Assert.Contains(".umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-statistics__list", Css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-statistics__list--divided > .umbfy-stat + .umbfy-stat", Css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-statistics__split { display: grid;", Css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-stat__value[data-umbfy-count] { font-variant-numeric: tabular-nums; }", Css, StringComparison.Ordinal);

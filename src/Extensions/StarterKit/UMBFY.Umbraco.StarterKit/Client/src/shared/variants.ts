@@ -3,7 +3,11 @@ import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.j
 export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained" | "lead-row" | "carousel" | "masonry" | "spotlight" | "table" | "rows" | "columns"
   | "accordion" | "accordion-columns" | "accordion-split" | "numbered" | "tabs-underline" | "tabs-side" | "tabs-pills" | "tabs-boxed" | "tabs-segmented"
   | "stats-grid" | "stats-row" | "stats-cards" | "stats-band" | "stats-divided" | "stats-split"
-  | "logos-grid" | "logos-row" | "logos-bordered" | "logos-faded" | "logos-marquee" | "logos-tiles" | "logos-split";
+  | "logos-grid" | "logos-row" | "logos-bordered" | "logos-faded" | "logos-marquee" | "logos-tiles" | "logos-split"
+  | "team-grid" | "team-cards" | "team-featured" | "team-compact" | "team-round" | "team-list" | "team-split"
+  | "steps-list" | "steps-row" | "steps-timeline" | "steps-cards" | "steps-icons" | "steps-zigzag" | "steps-split"
+  | "work-grid" | "work-featured" | "work-rows" | "work-compact" | "work-overlay" | "work-carousel"
+  | "pages-cards" | "pages-compact" | "pages-list" | "pages-featured" | "pages-titles";
 
 export interface VariantDescription {
   id: string;
@@ -33,6 +37,39 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     minimal: "compact",
     split: "accordion-split",
     numbered: "numbered",
+  },
+  "umbfy.component.team": {
+    grid: "team-grid",
+    cards: "team-cards",
+    featured: "team-featured",
+    compact: "team-compact",
+    circle: "team-round",
+    list: "team-list",
+    split: "team-split",
+  },
+  "umbfy.component.process": {
+    numbered: "steps-list",
+    horizontal: "steps-row",
+    vertical: "steps-timeline",
+    cards: "steps-cards",
+    icons: "steps-icons",
+    alternating: "steps-zigzag",
+    split: "steps-split",
+  },
+  "umbfy.component.case-study": {
+    grid: "work-grid",
+    featured: "work-featured",
+    alternating: "work-rows",
+    compact: "work-compact",
+    overlay: "work-overlay",
+    carousel: "work-carousel",
+  },
+  "umbfy.component.related-content": {
+    standard: "pages-cards",
+    compact: "pages-compact",
+    list: "pages-list",
+    featured: "pages-featured",
+    minimal: "pages-titles",
   },
   "umbfy.component.logo-cloud": {
     "static-grid": "logos-grid",

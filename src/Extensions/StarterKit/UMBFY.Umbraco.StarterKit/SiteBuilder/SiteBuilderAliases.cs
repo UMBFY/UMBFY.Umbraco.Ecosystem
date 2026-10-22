@@ -346,6 +346,12 @@ public static class SiteBuilderAliases
     public static readonly Guid LogoColourDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000034");
     public static readonly Guid LogoSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000035");
 
+    // 0.91 Team / Page Listing: photo shape (Visual Choice), member social links, hand-picked pages, sort order.
+    public static readonly Guid PhotoShapeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000036");
+    public static readonly Guid SocialLinksDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000037");
+    public static readonly Guid ListingPagesDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000038");
+    public static readonly Guid ListingSortDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000039");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");

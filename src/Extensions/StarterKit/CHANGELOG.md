@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.91.0
+
+**Team, Process, Case Studies and Page Listing: new styles, buttons, columns per device, and a far more capable Page
+Listing.**
+
+- **Team:** new **List** and **Side by Side** styles; clearer names (Round Photos).
+  - **Photo Shape** setting (Square, Portrait, Round) as a visual picker.
+  - **Social Links** per member, labelled by platform (LinkedIn, X, GitHub…) or the link's title.
+  - Section **Buttons**; photos use their real size and a responsive `srcset`.
+  - Photos without their own alt text are decorative (the name is beside them).
+- **Process:**
+  - Steps in a Row now draws the connecting line its description promised.
+  - New **Zigzag Timeline** and **Side by Side** styles; Timeline has solid markers on a line.
+  - Section **Buttons**; a step label shows above the title when the step has an icon.
+- **Case Studies:**
+  - New **Carousel** style (scrolls sideways, with previous / next buttons).
+  - **Key Result** per project, highlighted.
+  - Linked projects are clickable as a whole card; section **Buttons**; real image sizes.
+- **Page Listing** (was "Related Content" in the catalogue):
+  - New **List**, **Featured First** and **Titles Only** styles.
+  - **Or Pick Pages** (hand-picked, in order) and an **Order** choice (automatic, newest, oldest, A–Z, page order).
+  - **Hide Images / Dates / Excerpts** switches and **Buttons**.
+  - The current page is never listed; dates are `<time>` elements.
+- **Grid Layout** (columns per device) on all four.
+- **Fixed:**
+  - A link that cannot be resolved rendered as `href=""`; it now renders as text.
+  - Team Featured First misplaced its text.
+  - Linked names and titles turned link-blue.
+- **Schema:** additive only. 4 data types and 12 optional fields; the Team and Case Studies Columns field uses the column
+  picker. Content saved before 0.91 renders in the same style. See `docs/packages/StarterKit/TEAM-PROCESS-WORK-LISTING.md`.
+
 ## 0.90.0
 
 **Contact Form and Newsletter Signup: translatable texts, a topic choice, required phone, contact details and a
