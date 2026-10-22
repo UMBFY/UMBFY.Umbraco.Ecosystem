@@ -780,25 +780,31 @@
           {
             "type": "tabs",
             "heading": "Built for every team",
+            "description": "One workspace, shaped to how each team works.",
             "items": [
               {
                 "label": "Marketing",
+                "iconKey": "target",
                 "content": "<p>Plan campaigns, approve content and track results in one shared calendar.</p><ul><li>Content calendar</li><li>Approval workflows</li><li>Campaign dashboards</li></ul>"
               },
               {
                 "label": "Engineering",
+                "iconKey": "code",
                 "content": "<p>Sprints, bugs and releases — connected to your Git provider.</p><ul><li>Git integration</li><li>Release notes</li><li>Incident playbooks</li></ul>"
               },
               {
                 "label": "Operations",
+                "iconKey": "sliders",
                 "content": "<p>Standardise requests and automate hand-offs between teams.</p><ul><li>Request forms</li><li>SLA tracking</li><li>Automated routing</li></ul>"
               },
               {
                 "label": "Leadership",
+                "iconKey": "trending-up",
                 "content": "<p>Live portfolio views and goals that roll up automatically.</p><ul><li>OKRs</li><li>Portfolio dashboards</li><li>Weekly digests</li></ul>"
               }
             ],
             "settings": {
+              "variant": "pills",
               "background": {
                 "kind": "semantic",
                 "colorTokenId": "color.surface.secondary"
@@ -1007,11 +1013,17 @@
                 "answer": "<p>In ISO 27001-certified data centres in the EU, encrypted at rest and in transit.</p>"
               }
             ],
-            "settings": {
-              "alignment": {
-                "textAlignment": "center",
-                "containerWidth": "narrow"
+            "introduction": "Plans, invoices and discounts. Anything else, our team replies within a few hours.",
+            "faqStructuredData": true,
+            "buttons": [
+              {
+                "label": "Contact sales",
+                "style": "primary",
+                "page": "contact"
               }
+            ],
+            "settings": {
+              "variant": "split"
             }
           },
           {

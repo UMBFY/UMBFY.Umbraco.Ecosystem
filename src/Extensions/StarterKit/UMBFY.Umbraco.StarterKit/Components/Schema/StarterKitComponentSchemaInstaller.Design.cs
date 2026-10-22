@@ -184,6 +184,53 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        // 0.86 Accordion / FAQ and Tabs: icons, buttons, FAQ structured data, tab images and anchors.
+        if (_contentTypes.Get(ComponentSchemaAliases.FaqItemKey) is { } faqItem)
+        {
+            await EnsureMissingPropertiesAsync(
+                    faqItem,
+                    [Prop("iconKey", "Icon", iconPicker, "content", "Content", 3, "Optional icon before the question.")],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.FaqContentKey) is { } faqContent)
+        {
+            await EnsureMissingPropertiesAsync(
+                    faqContent,
+                    [
+                        Prop("buttons", "Buttons", buttonGroup, "content", "Content", 3, "Under the items (beside them in Side by Side), e.g. \"Contact support\"."),
+                        Prop("faqStructuredData", "Mark Up as FAQ for Search Engines", dts.TrueFalse, "content", "Content", 4,
+                            "Adds FAQPage structured data with these questions and answers. Use it on one FAQ per page."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.TabItemKey) is { } tabItem)
+        {
+            await EnsureMissingPropertiesAsync(
+                    tabItem,
+                    [
+                        Prop("iconKey", "Icon", iconPicker, "content", "Content", 2, "Optional icon before the label."),
+                        Prop("media", "Image", dts.SingleImage, "content", "Content", 3, "Optional image beside the content (under it on phones)."),
+                        Prop("mediaAlt", "Image Alt Text", dts.TextBox, "content", "Content", 4, "Describes the image for screen readers. Empty uses the media item's alt text."),
+                        Prop("buttons", "Buttons", buttonGroup, "content", "Content", 5, "Buttons under the content."),
+                        Prop("anchorId", "Anchor Id", dts.TextBox, "advanced", "Advanced", 0, "A link to #this-id opens this tab, e.g. \"billing\" → yoursite.com/page#billing."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.TabsContentKey) is { } tabsContent)
+        {
+            await EnsureMissingPropertiesAsync(
+                    tabsContent,
+                    [Prop("description", "Description", dts.Description, "content", "Content", 1, "Short paragraph under the heading.")],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         if (_contentTypes.Get(ComponentSchemaAliases.CardItemKey) is { } cardItem)
         {
             await EnsureMissingPropertiesAsync(

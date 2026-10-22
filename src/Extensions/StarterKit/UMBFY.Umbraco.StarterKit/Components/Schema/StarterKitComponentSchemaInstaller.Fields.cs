@@ -118,7 +118,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("question", "Question", "The question visitors see."),
             ("answer", "Answer", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("initiallyOpen", "Open by Default", "Show this answer open when the page loads."),
-            ("anchorId", "Anchor Id", "Lets you link straight to this question, e.g. \"refunds\" → page#refunds."))),
+            ("anchorId", "Anchor Id", "Lets you link straight to this question, e.g. \"refunds\" → page#refunds."),
+            ("iconKey", "Icon", "Optional icon before the question."))),
+        (ComponentSchemaAliases.FaqContentKey, Labels(
+            ("introduction", "Introduction", "Short paragraph under the heading."),
+            ("allowMultipleOpen", "Allow Several Open", "Off: opening one item closes the others."),
+            ("buttons", "Buttons", "Under the items (beside them in Side by Side), e.g. \"Contact support\"."),
+            ("faqStructuredData", "Mark Up as FAQ for Search Engines", "Adds FAQPage structured data with these questions and answers. Use it on one FAQ per page."))),
         (ComponentSchemaAliases.RelatedContentKey, Labels(
             ("maxItems", "Number of Items", "How many pages to show (1–24, default 6)."))),
         (ComponentSchemaAliases.VideoEmbedContentKey, Labels(
@@ -127,10 +133,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("poster", "Poster", "Image shown before play. Recommended for privacy and speed."),
             ("caption", "Caption", "Optional line under the player."))),
         (ComponentSchemaAliases.TabsContentKey, Labels(
-            ("defaultActiveIndex", "Open Tab", "Number of the tab that is open first (1 = first tab)."))),
+            ("description", "Description", "Short paragraph under the heading."),
+            ("defaultActiveIndex", "Open Tab", "Number of the tab that is open first (1 = first tab). A link to a tab's Anchor Id opens that tab instead."))),
         (ComponentSchemaAliases.TabItemKey, Labels(
             ("label", "Tab Label", "Short label on the tab button."),
-            ("content", "Panel Content", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."))),
+            ("content", "Panel Content", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
+            ("iconKey", "Icon", "Optional icon before the label."),
+            ("media", "Image", "Optional image beside the content (under it on phones)."),
+            ("mediaAlt", "Image Alt Text", "Describes the image for screen readers. Empty uses the media item's alt text."),
+            ("buttons", "Buttons", "Buttons under the content."),
+            ("anchorId", "Anchor Id", "A link to #this-id opens this tab, e.g. \"billing\" → yoursite.com/page#billing."))),
         (ComponentSchemaAliases.ImageGalleryContentKey, Labels(
             ("items", "Images with Captions", "Images with their own alt text and caption, shown first."),
             ("images", "More Images", "Quick add: images without captions (alt text comes from the media item)."),
@@ -401,6 +413,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.CardGridContentKey, ["heading", "description", "columns", "buttons"]),
         (ComponentSchemaAliases.ContentMediaContentKey, ["heading", "body", "media", "mediaAlt", "video", "buttons"]),
         (ComponentSchemaAliases.CtaBannerContentKey, ["heading", "description", "media", "mediaAlt", "buttons"]),
+        (ComponentSchemaAliases.FaqContentKey, ["heading", "introduction", "allowMultipleOpen", "buttons", "faqStructuredData"]),
+        (ComponentSchemaAliases.FaqItemKey, ["question", "answer", "iconKey", "initiallyOpen"]),
+        (ComponentSchemaAliases.TabsContentKey, ["heading", "description", "defaultActiveIndex"]),
+        (ComponentSchemaAliases.TabItemKey, ["label", "iconKey", "content", "media", "mediaAlt", "buttons"]),
         (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "yearlyPrice", "yearlyBillingPeriod", "buttons"]),
     ];
 

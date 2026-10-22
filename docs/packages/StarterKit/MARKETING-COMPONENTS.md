@@ -17,7 +17,7 @@ Production content & marketing library built on the SK-05/SK-06 Component Framew
 | Card Grid | `umbfy.component.card-grid` | `umbfyCardGrid` | cards |
 | Content + Media | `umbfy.component.content-media` | `umbfyContentMedia` | content |
 | CTA Banner | `umbfy.component.cta-banner` | `umbfyCtaBanner` | cta |
-| FAQ Accordion | `umbfy.component.faq-accordion` | `umbfyFaq` | content |
+| Accordion / FAQ | `umbfy.component.faq-accordion` | `umbfyFaq` | content |
 | Testimonials | `umbfy.component.testimonials` | `umbfyTestimonials` | cards |
 | Statistics | `umbfy.component.statistics` | `umbfyStatistics` | content |
 | Logo Cloud | `umbfy.component.logo-cloud` | `umbfyLogoCloud` | cards |

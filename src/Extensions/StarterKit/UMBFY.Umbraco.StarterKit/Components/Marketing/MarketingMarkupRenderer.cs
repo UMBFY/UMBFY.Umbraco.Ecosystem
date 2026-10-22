@@ -330,19 +330,63 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     public string RenderFaq(MarketingRenderModel<FaqAccordionContent> model)
     {
         FaqAccordionContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "faq", c.HeadingLevel, c.Heading, null, c.Introduction);
-        sb.Append("<div class=\"umbfy-faq__list\">");
+        string variant = AccordionLayout.Normalize(model.VariantId);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "faq", null);
+        sb.Append("<div class=\"umbfy-container\">");
+        if (AccordionLayout.IntroBeside(variant))
+        {
+            // Side by Side: heading, introduction and buttons in their own column beside the items.
+            sb.Append("<div class=\"umbfy-faq__split\"><div class=\"umbfy-faq__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Introduction, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendAccordion(sb, model, c, variant);
+            sb.Append("</div>");
+        }
+        else
+        {
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Introduction, null);
+            AppendAccordion(sb, model, c, variant);
+            AppendButtons(sb, c.Buttons);
+        }
+
+        if (c.StructuredData && FaqStructuredData.Json(c.Items) is { } json)
+        {
+            sb.Append("<script type=\"application/ld+json\">").Append(json).Append("</script>");
+        }
+
+        return Close(sb);
+    }
+
+    /// <summary>
+    /// The items as native disclosure widgets (0.86): keyboard, screen readers, find-in-page and printing work
+    /// without script. One open at a time shares a <c>name</c> across the items.
+    /// </summary>
+    private static void AppendAccordion<T>(StringBuilder sb, MarketingRenderModel<T> model, FaqAccordionContent c, string variant)
+    {
+        sb.Append("<div class=\"umbfy-faq__list umbfy-faq__list--").Append(variant).Append("\">");
+        // Two Columns: the first half in one column, the rest in the other, fixed on the server so opening an
+        // item never moves questions between columns (CSS columns re-flowed them).
+        int split = variant == "two-column" ? (c.Items.Count + 1) / 2 : -1;
+        if (split >= 0)
+        {
+            sb.Append("<div class=\"umbfy-faq__column\">");
+        }
+
+        int number = 0;
         foreach (FaqItem item in c.Items)
         {
+            if (number == split && number > 0)
+            {
+                sb.Append("</div><div class=\"umbfy-faq__column\">");
+            }
+
+            number++;
             sb.Append("<details class=\"umbfy-faq__item\"");
             if (!string.IsNullOrWhiteSpace(item.AnchorId))
             {
                 sb.Append(" id=\"").Append(E(item.AnchorId)).Append('"');
-            }
-
-            if (item.InitiallyOpen)
-            {
-                sb.Append(" open");
             }
 
             if (!c.AllowMultipleOpen)
@@ -350,13 +394,33 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append(" name=\"umbfy-faq-").Append(E(InstanceToken(model))).Append('"');
             }
 
-            sb.Append("><summary>").Append(E(item.Question)).Append("</summary>");
+            if (item.InitiallyOpen)
+            {
+                sb.Append(" open");
+            }
+
+            sb.Append("><summary class=\"umbfy-faq__question\">");
+            if (variant == "numbered")
+            {
+                sb.Append("<span class=\"umbfy-faq__number\" aria-hidden=\"true\">").Append(number.ToString("00", CultureInfo.InvariantCulture)).Append("</span>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.IconKey))
+            {
+                sb.Append("<span class=\"umbfy-faq__icon\" data-icon=\"").Append(E(item.IconKey)).Append("\" aria-hidden=\"true\"></span>");
+            }
+
+            sb.Append("<span class=\"umbfy-faq__title\">").Append(E(item.Question)).Append("</span><span class=\"umbfy-faq__toggle\" aria-hidden=\"true\"></span></summary>");
             sb.Append("<div class=\"umbfy-faq__answer\">").Append(SanitizeBasicHtml(item.AnswerHtml)).Append("</div>");
             sb.Append("</details>");
         }
 
+        if (split >= 0)
+        {
+            sb.Append("</div>");
+        }
+
         sb.Append("</div>");
-        return Close(sb);
     }
 
     public string RenderTestimonials(MarketingRenderModel<TestimonialsContent> model)
@@ -897,46 +961,67 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     public string RenderTabs(MarketingRenderModel<TabsContent> model)
     {
         TabsContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "tabs", c.HeadingLevel, c.Heading, null, null);
+        string variant = TabsLayout.Normalize(model.VariantId);
+        StringBuilder sb = OpenSection(model, "tabs", c.HeadingLevel, c.Heading, null, c.Description);
         int active = Math.Clamp(c.DefaultActiveIndex, 0, Math.Max(0, c.Items.Count - 1));
         string prefix = "umbfy-" + InstanceToken(model);
-        sb.Append("<div class=\"umbfy-tabs\" data-umbfy-tabs>");
+        sb.Append("<div class=\"umbfy-tabs umbfy-tabs--").Append(variant).Append("\" data-umbfy-tabs>");
         sb.Append("<div role=\"tablist\" class=\"umbfy-tabs__list\"")
-            .Append(string.Equals(model.VariantId, "vertical", StringComparison.OrdinalIgnoreCase) ? " aria-orientation=\"vertical\"" : string.Empty)
+            .Append(TabsLayout.IsVertical(variant) ? " aria-orientation=\"vertical\"" : string.Empty)
+            .Append(string.IsNullOrWhiteSpace(c.Heading) ? string.Empty : " aria-label=\"" + E(c.Heading) + "\"")
             .Append('>');
         for (int i = 0; i < c.Items.Count; i++)
         {
             TabItem tab = c.Items[i];
-            string tabId = $"{prefix}-tab-{i}";
-            string panelId = tab.PanelId ?? $"{prefix}-panel-{i}";
             bool selected = i == active;
-            sb.Append("<button type=\"button\" role=\"tab\" id=\"").Append(tabId)
-                .Append("\" aria-controls=\"").Append(E(panelId))
+            sb.Append("<button type=\"button\" role=\"tab\" id=\"").Append(prefix).Append("-tab-").Append(i)
+                .Append("\" class=\"umbfy-tabs__tab\" aria-controls=\"").Append(E(PanelId(tab, prefix, i)))
                 .Append("\" aria-selected=\"").Append(selected ? "true" : "false")
                 .Append("\" tabindex=\"").Append(selected ? "0" : "-1")
-                .Append("\" data-umbfy-tab>").Append(E(tab.Label)).Append("</button>");
+                .Append("\" data-umbfy-tab>");
+            if (!string.IsNullOrWhiteSpace(tab.IconKey))
+            {
+                sb.Append("<span class=\"umbfy-tabs__icon\" data-icon=\"").Append(E(tab.IconKey)).Append("\" aria-hidden=\"true\"></span>");
+            }
+
+            sb.Append("<span>").Append(E(tab.Label)).Append("</span></button>");
         }
 
         sb.Append("</div>");
         for (int i = 0; i < c.Items.Count; i++)
         {
             TabItem tab = c.Items[i];
-            string tabId = $"{prefix}-tab-{i}";
-            string panelId = tab.PanelId ?? $"{prefix}-panel-{i}";
-            bool selected = i == active;
-            sb.Append("<div role=\"tabpanel\" id=\"").Append(E(panelId))
-                .Append("\" aria-labelledby=\"").Append(tabId).Append('"');
-            if (!selected)
+            bool media = !string.IsNullOrWhiteSpace(tab.MediaUrl);
+            // Inactive panels are hidden "until found": the browser's find-in-page still reaches them and
+            // umbfy-tabs.js opens their tab. The panel is focusable so keyboard users reach plain-text content.
+            sb.Append("<div role=\"tabpanel\" class=\"umbfy-tabs__panel").Append(media ? " umbfy-tabs__panel--media" : string.Empty)
+                .Append("\" id=\"").Append(E(PanelId(tab, prefix, i)))
+                .Append("\" aria-labelledby=\"").Append(prefix).Append("-tab-").Append(i).Append("\" tabindex=\"0\"");
+            if (i != active)
             {
-                sb.Append(" hidden");
+                sb.Append(" hidden=\"until-found\"");
             }
 
-            sb.Append('>').Append(SanitizeBasicHtml(tab.ContentHtml)).Append("</div>");
+            sb.Append("><div class=\"umbfy-tabs__body umbfy-richtext\">").Append(SanitizeBasicHtml(tab.ContentHtml));
+            AppendButtons(sb, tab.Buttons);
+            sb.Append("</div>");
+            if (media)
+            {
+                sb.Append("<div class=\"umbfy-tabs__media\"><img src=\"").Append(E(tab.MediaUrl)).Append("\" alt=\"").Append(E(tab.MediaAlt ?? string.Empty)).Append('"')
+                    .Append(Rendering.ResponsiveImages.Attributes(tab.MediaUrl, Rendering.ResponsiveImages.Half))
+                    .Append(" loading=\"lazy\" decoding=\"async\"></div>");
+            }
+
+            sb.Append("</div>");
         }
 
         sb.Append("</div>");
         return Close(sb);
     }
+
+    /// <summary>The tab's own anchor (so a link to #pricing-faq opens it), else a generated id.</summary>
+    private static string PanelId(TabItem tab, string prefix, int index) =>
+        string.IsNullOrWhiteSpace(tab.PanelId) ? $"{prefix}-panel-{index}" : tab.PanelId!;
 
     public string RenderTeam(MarketingRenderModel<TeamContent> model)
     {

@@ -147,21 +147,23 @@ public sealed class FaqAccordionComponent : IComponentDescriptor
 {
     public static FaqAccordionComponent Instance { get; } = new();
     public string Id => StarterKitConstants.FaqAccordionComponentId;
-    public string Name => "FAQ Accordion";
+    public string Name => "Accordion / FAQ";
     public string Category => ComponentCategory.ContentAndText.Id;
-    public string Description => "Accessible FAQ using details/summary.";
+    public string Description => "Questions and answers, or any content that opens on demand. Can mark itself up as an FAQ for search engines.";
     public string Icon => "icon-help-alt";
-    public IReadOnlyList<string> Keywords { get; } = ["faq", "accordion", "questions"];
+    public IReadOnlyList<string> Keywords { get; } = ["faq", "accordion", "questions", "collapse", "expand"];
     public string ContentSchemaReference => "umbfy.content.faq/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
     public string ContentElementAlias => ComponentSchemaAliases.FaqContent;
     public string SettingsElementAlias => ComponentSchemaAliases.FaqSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("single-column", "Single Column", "Stacked FAQ."),
-        new("two-column", "Two Column", "Two FAQ columns."),
-        new("bordered", "Bordered", "Bordered items."),
-        new("minimal", "Minimal", "Quiet list."),
+        new("single-column", "List", "Items one under another, divided by lines, at a readable width."),
+        new("two-column", "Two Columns", "Items in two columns on wide screens (one on phones). Good for many short questions."),
+        new("bordered", "Cards", "Each item in its own card; the open item stands out."),
+        new("minimal", "Minimal", "No lines or cards: the questions in bold with a small toggle. For quiet pages."),
+        new("split", "Side by Side", "The heading, introduction and buttons in a column beside the items (stacked on phones)."),
+        new("numbered", "Numbered", "Each item with its number (01, 02…), e.g. for steps or a policy."),
     ];
     public string DefaultVariantId => "single-column";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -412,7 +414,7 @@ public sealed class TabsComponent : IComponentDescriptor
     public string Id => StarterKitConstants.TabsComponentId;
     public string Name => "Tabs";
     public string Category => ComponentCategory.ContentAndText.Id;
-    public string Description => "Accessible WAI-ARIA tabs with progressive enhancement.";
+    public string Description => "Content in tabs: text, an image and buttons per tab. Keyboard accessible, linkable by anchor.";
     public string Icon => "icon-layout-list";
     public IReadOnlyList<string> Keywords { get; } = ["tabs", "panels", "sections"];
     public string ContentSchemaReference => "umbfy.content.tabs/1";
@@ -421,8 +423,11 @@ public sealed class TabsComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.TabsSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("horizontal", "Horizontal", "Top tabs."),
-        new("vertical", "Vertical", "Side tabs."),
+        new("horizontal", "Underline", "Tabs in a row above the content, the active one underlined. The row scrolls sideways on phones."),
+        new("vertical", "Side Tabs", "Tabs in a column beside the content (in a row on phones)."),
+        new("pills", "Pills", "Rounded tabs; the active one filled with the primary colour."),
+        new("boxed", "Boxed", "Folder tabs joined to a framed content panel."),
+        new("segmented", "Segmented", "A centred switch of equal options in a track, like a toggle. Best for two to four tabs."),
     ];
     public string DefaultVariantId => "horizontal";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

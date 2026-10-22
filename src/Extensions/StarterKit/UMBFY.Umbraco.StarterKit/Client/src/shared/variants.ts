@@ -1,6 +1,7 @@
 import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.js";
 
-export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained" | "lead-row" | "carousel" | "masonry" | "spotlight" | "table" | "rows" | "columns";
+export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained" | "lead-row" | "carousel" | "masonry" | "spotlight" | "table" | "rows" | "columns"
+  | "accordion" | "accordion-columns" | "accordion-split" | "numbered" | "tabs-underline" | "tabs-side" | "tabs-pills" | "tabs-boxed" | "tabs-segmented";
 
 export interface VariantDescription {
   id: string;
@@ -22,6 +23,21 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     masonry: "masonry",
     split: "split-right",
     minimal: "list",
+  },
+  "umbfy.component.faq-accordion": {
+    "single-column": "accordion",
+    "two-column": "accordion-columns",
+    bordered: "rows",
+    minimal: "compact",
+    split: "accordion-split",
+    numbered: "numbered",
+  },
+  "umbfy.component.tabs": {
+    horizontal: "tabs-underline",
+    vertical: "tabs-side",
+    pills: "tabs-pills",
+    boxed: "tabs-boxed",
+    segmented: "tabs-segmented",
   },
   "umbfy.component.pricing-table": {
     "three-plans": "outlined",

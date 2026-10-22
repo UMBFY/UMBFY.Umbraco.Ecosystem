@@ -79,6 +79,16 @@ describe("site builder editors", () => {
     expect(["three-plans", "two-plans", "comparison", "compact", "single", "minimal"].map((id) => layoutFor(id, pricing)))
       .toEqual(["outlined", "spotlight", "table", "rows", "form", "columns"]);
     expect(describeVariant("two-plans", pricing).name).toBe("Spotlight");
+    // 0.86 Accordion / FAQ and Tabs.
+    const faq = componentFor(["single-column", "two-column", "bordered", "minimal", "split", "numbered"]);
+    expect(faq).toBe("umbfy.component.faq-accordion");
+    expect(["single-column", "two-column", "bordered", "split", "numbered"].map((id) => layoutFor(id, faq)))
+      .toEqual(["accordion", "accordion-columns", "rows", "accordion-split", "numbered"]);
+    expect(describeVariant("split", faq).name).toBe("Side by Side");
+    const tabs = componentFor(["horizontal", "vertical", "pills", "boxed", "segmented"]);
+    expect(tabs).toBe("umbfy.component.tabs");
+    expect(["horizontal", "vertical", "pills", "boxed", "segmented"].map((id) => layoutFor(id, tabs)))
+      .toEqual(["tabs-underline", "tabs-side", "tabs-pills", "tabs-boxed", "tabs-segmented"]);
   });
 
   it("ships a unique, safe icon catalogue", () => {

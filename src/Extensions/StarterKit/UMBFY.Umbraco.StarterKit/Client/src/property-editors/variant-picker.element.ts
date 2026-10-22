@@ -453,6 +453,124 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         border-inline-start: 0;
         border-top: 3px solid var(--uui-color-selected);
       }
+      /* Lines with a toggle at the end, the middle one open (Accordion › List). */
+      .thumb[data-layout="accordion"],
+      .thumb[data-layout="accordion-columns"],
+      .thumb[data-layout="accordion-split"],
+      .thumb[data-layout="numbered"] {
+        grid-template-rows: 6px 14px 6px;
+        row-gap: 4px;
+        align-content: center;
+      }
+      .thumb[data-layout^="accordion"] i,
+      .thumb[data-layout="numbered"] i {
+        border-radius: 0;
+        background: transparent;
+        border-bottom: 2px solid var(--uui-color-border-emphasis);
+        box-shadow: inset -6px 0 0 -3px var(--uui-color-selected);
+      }
+      .thumb[data-layout^="accordion"] i:nth-child(2),
+      .thumb[data-layout="numbered"] i:nth-child(2) {
+        background: var(--uui-color-selected);
+        opacity: 0.35;
+      }
+      /* Two columns of lines (Accordion › Two Columns). */
+      .thumb[data-layout="accordion-columns"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 6px 6px;
+        column-gap: 6px;
+      }
+      .thumb[data-layout="accordion-columns"] i:nth-child(2) {
+        background: transparent;
+        opacity: 1;
+      }
+      /* A heading column beside the lines (Accordion › Side by Side). */
+      .thumb[data-layout="accordion-split"] {
+        padding-inline-start: 40%;
+        background: linear-gradient(var(--uui-color-selected), var(--uui-color-selected)) 6px 8px / calc(40% - 14px) 5px no-repeat,
+          var(--uui-color-surface-alt);
+      }
+      /* A number before each line (Accordion › Numbered). */
+      .thumb[data-layout="numbered"] i {
+        border-left: 6px solid var(--uui-color-selected);
+      }
+      /* Tabs above a panel: a row of tab marks, then content lines. */
+      .thumb[data-layout^="tabs-"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 7px 1fr;
+        column-gap: 3px;
+        row-gap: 5px;
+        align-content: stretch;
+      }
+      .thumb[data-layout^="tabs-"] i {
+        border-radius: 1px;
+        height: 7px;
+        opacity: 0.5;
+      }
+      .thumb[data-layout^="tabs-"] i:first-child {
+        background: var(--uui-color-selected);
+        opacity: 1;
+      }
+      .thumb[data-layout^="tabs-"]::after {
+        content: "";
+        grid-column: 1 / -1;
+        border-radius: 2px;
+        background: repeating-linear-gradient(var(--uui-color-border-emphasis) 0 3px, transparent 3px 7px);
+        opacity: 0.6;
+      }
+      .thumb[data-layout="tabs-underline"] i {
+        height: 5px;
+        border-bottom: 2px solid var(--uui-color-border-emphasis);
+        background: transparent;
+      }
+      .thumb[data-layout="tabs-underline"] i:first-child {
+        border-bottom-color: var(--uui-color-selected);
+        background: transparent;
+      }
+      .thumb[data-layout="tabs-pills"] i {
+        border-radius: 99px;
+      }
+      .thumb[data-layout="tabs-boxed"] {
+        row-gap: 0;
+      }
+      .thumb[data-layout="tabs-boxed"] i {
+        background: transparent;
+        border: 2px solid var(--uui-color-border-emphasis);
+        border-bottom: 0;
+        border-radius: 2px 2px 0 0;
+      }
+      .thumb[data-layout="tabs-boxed"]::after {
+        border: 2px solid var(--uui-color-border-emphasis);
+        border-top: 0;
+      }
+      .thumb[data-layout="tabs-segmented"] {
+        padding-inline: 18%;
+        column-gap: 1px;
+      }
+      .thumb[data-layout="tabs-segmented"] i {
+        border-radius: 99px;
+        background: var(--uui-color-border);
+        opacity: 1;
+      }
+      .thumb[data-layout="tabs-segmented"]::after {
+        margin-inline: -20%;
+      }
+      /* Side tabs: a column of tab marks beside the content. */
+      .thumb[data-layout="tabs-side"] {
+        grid-template-columns: 30% 1fr;
+        grid-template-rows: repeat(3, 6px);
+        row-gap: 4px;
+        column-gap: 6px;
+        align-content: center;
+      }
+      .thumb[data-layout="tabs-side"] i {
+        grid-column: 1;
+        height: 6px;
+      }
+      .thumb[data-layout="tabs-side"]::after {
+        grid-column: 2;
+        grid-row: 1 / -1;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;
