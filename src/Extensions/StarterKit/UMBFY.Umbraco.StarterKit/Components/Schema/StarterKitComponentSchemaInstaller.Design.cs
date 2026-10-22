@@ -223,6 +223,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        await EnsureFormFieldsAsync(dts, created, cancellationToken).ConfigureAwait(false);
+
         if (_contentTypes.Get(ComponentSchemaAliases.LogoCloudContentKey) is { } logoCloudContent)
         {
             await EnsureMissingPropertiesAsync(

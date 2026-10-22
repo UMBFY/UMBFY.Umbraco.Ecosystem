@@ -212,6 +212,9 @@ public static class SiteBuilderAliases
     /// <summary>Contact form: optional "also send me the newsletter" checkbox text.</summary>
     public const string ContactNewsletterOptIn = "newsletterOptIn";
 
+    /// <summary>0.90: Contact Form / Newsletter Signup page visitors go to after sending (conversion tracking).</summary>
+    public const string ThankYouPage = "thankYouPage";
+
     // Universal block settings (added to every component settings element)
     public const string AnchorId = "anchorId";
     public const string HideBlock = "hideBlock";

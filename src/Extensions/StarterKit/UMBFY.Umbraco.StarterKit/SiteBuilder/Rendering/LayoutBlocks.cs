@@ -126,12 +126,14 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
     public string RenderContactForm(Forms.ContactFormRenderModel m)
     {
         string id = m.InstanceId;
+        Forms.FormTexts t = m.Texts ?? Forms.FormTexts.Default;
         StringBuilder sb = new();
         sb.Append("<section class=\"").Append(E(m.CssClasses)).Append('"');
         AppendCommon(sb, m.AnchorId, m.InlineStyle);
         sb.Append("><div class=\"umbfy-container\"><div class=\"umbfy-contact-form__layout\">");
 
-        if (!string.IsNullOrWhiteSpace(m.Heading) || !string.IsNullOrWhiteSpace(m.Description))
+        bool details = m.Details is { Any: true };
+        if (!string.IsNullOrWhiteSpace(m.Heading) || !string.IsNullOrWhiteSpace(m.Description) || details)
         {
             sb.Append("<div class=\"umbfy-contact-form__intro\">");
             if (!string.IsNullOrWhiteSpace(m.Heading))
@@ -143,6 +145,11 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
             {
                 UmbfyTextStyle lead = m.LeadStyle ?? new UmbfyTextStyle("p");
                 sb.Append(lead.Open("umbfy-contact-form__description")).Append(E(m.Description)).Append(lead.Close());
+            }
+
+            if (details)
+            {
+                AppendContactDetails(sb, m.Details!, t);
             }
 
             sb.Append("</div>");
@@ -163,40 +170,62 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
 
         sb.Append("<div class=\"umbfy-contact-form__status").Append(m.ShowError ? " umbfy-contact-form__status--error" : string.Empty)
             .Append("\" role=\"status\" aria-live=\"polite\" tabindex=\"-1\"").Append(m.ShowError ? string.Empty : " hidden").Append('>')
-            .Append(m.ShowError ? "Sorry, your message could not be sent. Please check the form and try again." : string.Empty)
+            .Append(m.ShowError ? E(t[Forms.FormTexts.SendFailed]) : string.Empty)
             .Append("</div>");
 
         sb.Append("<form class=\"umbfy-contact-form__form\" method=\"post\" action=\"").Append(E(m.ActionUrl))
-            .Append("\" data-umbfy-contact-form data-success=\"").Append(E(m.SuccessMessage)).Append("\">");
+            .Append("\" data-umbfy-contact-form data-success=\"").Append(E(m.SuccessMessage)).Append('"');
+        AppendMessages(sb, t);
+        sb.Append('>');
         Hidden(sb, m.AntiforgeryFieldName, m.AntiforgeryToken);
         Hidden(sb, Forms.ContactFormFields.Timing, m.TimingToken);
         Hidden(sb, Forms.ContactFormFields.Page, m.PageKey.ToString("N"));
         Hidden(sb, Forms.ContactFormFields.Block, m.BlockKey.ToString("N"));
+        if (!string.IsNullOrWhiteSpace(m.Culture))
+        {
+            Hidden(sb, Forms.ContactFormFields.Language, m.Culture);
+        }
 
         // Honeypot: invisible to people, irresistible to bots.
         sb.Append("<div class=\"umbfy-hp\" aria-hidden=\"true\"><label>Leave this empty<input type=\"text\" name=\"")
             .Append(Forms.ContactFormFields.Honeypot).Append("\" tabindex=\"-1\" autocomplete=\"off\" /></label></div>");
 
         sb.Append("<div class=\"umbfy-form-grid\">");
-        Field(sb, id, Forms.ContactFormFields.Name, "Name", "text", "name", required: true, Forms.ContactFormValidator.MaxName);
-        Field(sb, id, Forms.ContactFormFields.Email, "Email", "email", "email", required: true, Forms.ContactFormValidator.MaxEmail);
-        if (m.ShowPhone)
+        Field(sb, id, Forms.ContactFormFields.Name, t[Forms.FormTexts.Name], "text", "name", required: true, Forms.ContactFormValidator.MaxName);
+        Field(sb, id, Forms.ContactFormFields.Email, t[Forms.FormTexts.Email], "email", "email", required: true, Forms.ContactFormValidator.MaxEmail);
+        if (m.ShowPhone || m.PhoneRequired)
         {
-            Field(sb, id, Forms.ContactFormFields.Phone, "Phone", "tel", "tel", required: false, Forms.ContactFormValidator.MaxPhone);
+            Field(sb, id, Forms.ContactFormFields.Phone, t[Forms.FormTexts.Phone], "tel", "tel", required: m.PhoneRequired, Forms.ContactFormValidator.MaxPhone);
         }
 
         if (m.ShowCompany)
         {
-            Field(sb, id, Forms.ContactFormFields.Company, "Company", "text", "organization", required: false, Forms.ContactFormValidator.MaxCompany);
+            Field(sb, id, Forms.ContactFormFields.Company, t[Forms.FormTexts.Company], "text", "organization", required: false, Forms.ContactFormValidator.MaxCompany);
         }
 
-        if (m.ShowSubject)
+        if (m.Topics is { Count: > 0 } topics)
         {
-            Field(sb, id, Forms.ContactFormFields.Subject, "Subject", "text", "off", required: false, Forms.ContactFormValidator.MaxSubject, wide: true);
+            // Topic Options: a required choice; the server accepts only these values.
+            string topicId = id + "-" + Forms.ContactFormFields.Subject;
+            sb.Append("<div class=\"umbfy-field umbfy-field--wide\"><label for=\"").Append(topicId).Append("\">").Append(E(t[Forms.FormTexts.Topic]))
+                .Append(" <span class=\"umbfy-field__required\" aria-hidden=\"true\">*</span></label><select id=\"").Append(topicId)
+                .Append("\" name=\"").Append(Forms.ContactFormFields.Subject).Append("\" required aria-describedby=\"").Append(topicId)
+                .Append("-error\"><option value=\"\">").Append(E(t[Forms.FormTexts.TopicPlaceholder])).Append("</option>");
+            foreach (string topic in topics)
+            {
+                sb.Append("<option>").Append(E(topic)).Append("</option>");
+            }
+
+            sb.Append("</select><p class=\"umbfy-field__error\" id=\"").Append(topicId).Append("-error\" hidden></p></div>");
+        }
+        else if (m.ShowSubject)
+        {
+            Field(sb, id, Forms.ContactFormFields.Subject, t[Forms.FormTexts.Subject], "text", "off", required: false, Forms.ContactFormValidator.MaxSubject, wide: true);
         }
 
         string messageId = id + "-" + Forms.ContactFormFields.Message;
-        sb.Append("<div class=\"umbfy-field umbfy-field--wide\"><label for=\"").Append(messageId).Append("\">Message <span class=\"umbfy-field__required\" aria-hidden=\"true\">*</span></label>")
+        sb.Append("<div class=\"umbfy-field umbfy-field--wide\"><label for=\"").Append(messageId).Append("\">").Append(E(t[Forms.FormTexts.Message]))
+            .Append(" <span class=\"umbfy-field__required\" aria-hidden=\"true\">*</span></label>")
             .Append("<textarea id=\"").Append(messageId).Append("\" name=\"").Append(Forms.ContactFormFields.Message)
             .Append("\" rows=\"6\" required maxlength=\"").Append(Forms.ContactFormValidator.MaxMessage)
             .Append("\" aria-describedby=\"").Append(messageId).Append("-error\"></textarea>")
@@ -232,6 +261,7 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
     public string RenderNewsletter(Marketing.NewsletterRenderModel m)
     {
         string id = m.InstanceId;
+        Forms.FormTexts t = m.Texts ?? Forms.FormTexts.Default;
         StringBuilder sb = new();
         sb.Append("<section class=\"").Append(E(m.CssClasses)).Append('"');
         AppendCommon(sb, m.AnchorId, m.InlineStyle);
@@ -268,8 +298,8 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
 
         string? error = m.Result switch
         {
-            "rejected" => "That email address can't be subscribed. Please check it or use another one.",
-            "error" => "Sorry, that didn't work. Please check the form and try again.",
+            "rejected" => t[Forms.FormTexts.NewsletterRejected],
+            "error" => t[Forms.FormTexts.NewsletterError],
             _ => null,
         };
         sb.Append("<div class=\"umbfy-newsletter__status").Append(error is null ? string.Empty : " umbfy-newsletter__status--error")
@@ -277,10 +307,17 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
             .Append(E(error)).Append("</div>");
 
         sb.Append("<form class=\"umbfy-newsletter__form\" method=\"post\" action=\"").Append(E(m.ActionUrl))
-            .Append("\" data-umbfy-newsletter data-success=\"").Append(E(m.SuccessMessage)).Append("\">");
+            .Append("\" data-umbfy-newsletter data-success=\"").Append(E(m.SuccessMessage)).Append('"');
+        AppendMessages(sb, t);
+        sb.Append('>');
         Hidden(sb, Forms.ContactFormFields.Timing, m.TimingToken);
         Hidden(sb, Forms.ContactFormFields.Page, m.PageKey.ToString("N"));
         Hidden(sb, Forms.ContactFormFields.Block, m.BlockKey.ToString("N"));
+        if (!string.IsNullOrWhiteSpace(m.Culture))
+        {
+            Hidden(sb, Forms.ContactFormFields.Language, m.Culture);
+        }
+
         if (m.SourceKey is { } source)
         {
             Hidden(sb, Marketing.NewsletterBlockFields.Source, source.ToString("N"));
@@ -292,15 +329,15 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
         sb.Append("<div class=\"umbfy-newsletter__fields\">");
         if (m.NameFields is "first" or "full")
         {
-            Field(sb, id, Marketing.NewsletterBlockFields.FirstName, "First name", "text", "given-name", required: false, Forms.ContactFormValidator.MaxName);
+            Field(sb, id, Marketing.NewsletterBlockFields.FirstName, t[Forms.FormTexts.FirstName], "text", "given-name", required: false, Forms.ContactFormValidator.MaxName);
         }
 
         if (m.NameFields == "full")
         {
-            Field(sb, id, Marketing.NewsletterBlockFields.LastName, "Last name", "text", "family-name", required: false, Forms.ContactFormValidator.MaxName);
+            Field(sb, id, Marketing.NewsletterBlockFields.LastName, t[Forms.FormTexts.LastName], "text", "family-name", required: false, Forms.ContactFormValidator.MaxName);
         }
 
-        Field(sb, id, Marketing.NewsletterBlockFields.Email, "Email", "email", "email", required: true, Forms.ContactFormValidator.MaxEmail);
+        Field(sb, id, Marketing.NewsletterBlockFields.Email, t[Forms.FormTexts.Email], "email", "email", required: true, Forms.ContactFormValidator.MaxEmail);
         sb.Append("<div class=\"umbfy-newsletter__actions\"><button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">")
             .Append(E(m.ButtonLabel)).Append("</button></div></div>");
 
@@ -351,6 +388,69 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
             .Append(required ? " required" : string.Empty)
             .Append(" aria-describedby=\"").Append(id).Append("-error\" />")
             .Append("<p class=\"umbfy-field__error\" id=\"").Append(id).Append("-error\" hidden></p></div>");
+    }
+
+    /// <summary>
+    /// Messages umbfy-forms.js shows while validating and sending (0.90), in the page's language. Only the ones the
+    /// site has translated are written; the script has the English defaults.
+    /// </summary>
+    private static void AppendMessages(StringBuilder sb, Forms.FormTexts t)
+    {
+        foreach ((string attribute, string key) in FormMessageAttributes)
+        {
+            if (t.Own(key) is { } text)
+            {
+                sb.Append(" data-msg-").Append(attribute).Append("=\"").Append(E(text)).Append('"');
+            }
+        }
+    }
+
+    private static readonly (string Attribute, string Key)[] FormMessageAttributes =
+    [
+        ("required", Forms.FormTexts.Required),
+        ("email", Forms.FormTexts.InvalidEmail),
+        ("long", Forms.FormTexts.TooLong),
+        ("tick", Forms.FormTexts.TickBox),
+        ("choose", Forms.FormTexts.ChooseTopic),
+        ("error", Forms.FormTexts.GenericError),
+        ("network", Forms.FormTexts.NetworkError),
+    ];
+
+    /// <summary>Contact details (0.90): email and phone as links, address and hours with their line breaks.</summary>
+    private static void AppendContactDetails(StringBuilder sb, Forms.ContactDetails d, Forms.FormTexts t)
+    {
+        sb.Append("<ul class=\"umbfy-contact-form__details\" aria-label=\"").Append(E(t[Forms.FormTexts.ContactDetails])).Append("\">");
+        if (!string.IsNullOrWhiteSpace(d.Email) && Forms.ContactFormValidator.IsEmail(d.Email.Trim()))
+        {
+            sb.Append("<li class=\"umbfy-contact-form__detail umbfy-contact-form__detail--email\"><span class=\"umbfy-contact-form__detail-icon\" data-icon=\"mail\" aria-hidden=\"true\"></span>")
+                .Append("<a href=\"mailto:").Append(E(d.Email.Trim())).Append("\">").Append(E(d.Email.Trim())).Append("</a></li>");
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.Phone))
+        {
+            sb.Append("<li class=\"umbfy-contact-form__detail umbfy-contact-form__detail--phone\"><span class=\"umbfy-contact-form__detail-icon\" data-icon=\"phone\" aria-hidden=\"true\"></span>");
+            string? tel = Forms.ContactDetails.TelHref(d.Phone);
+            if (tel is null)
+            {
+                sb.Append("<span>").Append(E(d.Phone.Trim())).Append("</span></li>");
+            }
+            else
+            {
+                sb.Append("<a href=\"").Append(E(tel)).Append("\">").Append(E(d.Phone.Trim())).Append("</a></li>");
+            }
+        }
+
+        foreach ((string? value, string kind, string icon) in new[] { (d.Address, "address", "map-pin"), (d.Hours, "hours", "clock") })
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                sb.Append("<li class=\"umbfy-contact-form__detail umbfy-contact-form__detail--").Append(kind)
+                    .Append("\"><span class=\"umbfy-contact-form__detail-icon\" data-icon=\"").Append(icon).Append("\" aria-hidden=\"true\"></span><span>")
+                    .Append(E(value.Trim()).ReplaceLineEndings("<br>")).Append("</span></li>");
+            }
+        }
+
+        sb.Append("</ul>");
     }
 
     private static void AppendCommon(StringBuilder sb, string? anchor, string? style)

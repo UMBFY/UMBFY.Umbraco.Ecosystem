@@ -20,6 +20,7 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
     private readonly IAntiforgery _antiforgery;
     private readonly ContactFormTimingTokens _tokens;
     private readonly IEmailSender _email;
+    private readonly IUmbfyFormTexts? _texts;
 
     public ContactFormBlockMapper(
         BlockMappingServices services,
@@ -27,7 +28,8 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
         IHttpContextAccessor http,
         IAntiforgery antiforgery,
         ContactFormTimingTokens tokens,
-        IEmailSender email)
+        IEmailSender email,
+        IUmbfyFormTexts? texts = null)
     {
         _services = services;
         _markup = markup;
@@ -35,6 +37,7 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
         _antiforgery = antiforgery;
         _tokens = tokens;
         _email = email;
+        _texts = texts;
     }
 
     public IReadOnlyCollection<string> ContentTypeAliases { get; } = [SiteBuilderAliases.ContactFormBlock];
@@ -73,6 +76,7 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
         string? result = http.Request.Query[ContactFormFields.ResultQuery];
 
         HeadingValue heading = HeadingValue.Read(c, "heading");
+        FormTexts texts = _texts?.For() ?? FormTexts.Default;
         ContactFormRenderModel model = new(
             heading.Text,
             PublishedValues.Text(c, "description"),
@@ -81,9 +85,9 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
             PublishedValues.Bool(c, "showSubject"),
             PublishedValues.Text(c, "consentText"),
             privacyUrl,
-            privacy?.Label ?? "Privacy policy",
-            PublishedValues.Text(c, "submitLabel") ?? "Send message",
-            PublishedValues.Text(c, "successMessage") ?? "Thanks — we'll be in touch soon.",
+            privacy?.Label ?? texts[FormTexts.PrivacyPolicy],
+            PublishedValues.Text(c, "submitLabel") ?? texts[FormTexts.Send],
+            PublishedValues.Text(c, "successMessage") ?? texts[FormTexts.ContactSent],
             ContactFormFields.Endpoint,
             page.Key,
             context.BlockKey,
@@ -102,7 +106,16 @@ public sealed class ContactFormBlockMapper : IUmbfyBlockMapper
             NewsletterOptIn: PublishedValues.Text(c, SiteBuilderAliases.ContactNewsletterOptIn),
             HeadingStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
             HeadingChrome: heading,
-            LeadStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+            LeadStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
+            Texts: texts,
+            Culture: System.Globalization.CultureInfo.CurrentUICulture.Name,
+            PhoneRequired: PublishedValues.Bool(c, "phoneRequired"),
+            Topics: ContactFormRules.ParseTopics(PublishedValues.Text(c, "topicOptions")),
+            Details: new ContactDetails(
+                PublishedValues.Text(c, "contactEmail"),
+                PublishedValues.Text(c, "contactPhone"),
+                PublishedValues.Text(c, "contactAddress"),
+                PublishedValues.Text(c, "openingHours")));
 
         return new UmbfyBlockView(null, "ContactForm", variant, model, () => _markup.RenderContactForm(model));
     }

@@ -178,7 +178,9 @@ public sealed record NewsletterRenderModel(
     Guid? SourceKey = null,
     UmbfyTextStyle? HeadingStyle = null,
     HeadingValue? HeadingChrome = null,
-    UmbfyTextStyle? LeadStyle = null);
+    UmbfyTextStyle? LeadStyle = null,
+    FormTexts? Texts = null,
+    string? Culture = null);
 
 /// <summary>
 /// Maps <c>umbfyNewsletterSignup</c>. Unlike the contact form it carries no antiforgery token, so pages
@@ -195,6 +197,7 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
     private readonly ContactFormTimingTokens _tokens;
     private readonly IUmbfySiteSettingsService _sites;
     private readonly IMarketingConnections _connections;
+    private readonly IUmbfyFormTexts? _texts;
 
     public NewsletterBlockMapper(
         BlockMappingServices services,
@@ -202,7 +205,8 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
         IHttpContextAccessor http,
         ContactFormTimingTokens tokens,
         IUmbfySiteSettingsService sites,
-        IMarketingConnections connections)
+        IMarketingConnections connections,
+        IUmbfyFormTexts? texts = null)
     {
         _services = services;
         _markup = markup;
@@ -210,6 +214,7 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
         _tokens = tokens;
         _sites = sites;
         _connections = connections;
+        _texts = texts;
     }
 
     public IReadOnlyCollection<string> ContentTypeAliases { get; } = [SiteBuilderAliases.NewsletterBlock];
@@ -243,9 +248,10 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
         HttpContext? http = _http.HttpContext;
         bool isThisForm = string.Equals(http?.Request.Query["b"], context.BlockKey.ToString("N"), StringComparison.Ordinal);
         string? result = isThisForm ? http?.Request.Query[NewsletterBlockFields.ResultQuery].ToString() : null;
+        FormTexts texts = _texts?.For() ?? FormTexts.Default;
         string success = target?.DoubleOptIn == true
-            ? PublishedValues.Text(c, "confirmMessage") ?? "Almost done: please check your inbox and click the link to confirm."
-            : PublishedValues.Text(c, "successMessage") ?? "Thanks for subscribing!";
+            ? PublishedValues.Text(c, "confirmMessage") ?? texts[FormTexts.NewsletterConfirm]
+            : PublishedValues.Text(c, "successMessage") ?? texts[FormTexts.NewsletterThanks];
 
         HeadingValue heading = HeadingValue.Read(c, "heading");
         NewsletterRenderModel model = new(
@@ -254,8 +260,8 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
             NameFields(PublishedValues.Text(c, "nameFields")),
             PublishedValues.Text(c, "consentText"),
             BlockAppearanceMapper.SafeUrl(privacy?.Url),
-            privacy?.Label ?? "Privacy policy",
-            PublishedValues.Text(c, "buttonLabel") ?? "Subscribe",
+            privacy?.Label ?? texts[FormTexts.PrivacyPolicy],
+            PublishedValues.Text(c, "buttonLabel") ?? texts[FormTexts.Subscribe],
             success,
             NewsletterBlockFields.Endpoint,
             page.Key,
@@ -271,7 +277,9 @@ public sealed class NewsletterBlockMapper : IUmbfyBlockMapper
             problem,
             HeadingStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
             HeadingChrome: heading,
-            LeadStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements));
+            LeadStyle: Rendering.BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
+            Texts: texts,
+            Culture: System.Globalization.CultureInfo.CurrentUICulture.Name);
 
         if (context.Render.Footer is not null)
         {
