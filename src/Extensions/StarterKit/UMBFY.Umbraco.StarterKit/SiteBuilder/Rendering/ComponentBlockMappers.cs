@@ -307,16 +307,29 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 {
                     string? alt = PublishedValues.Text(c, "mediaAlt");
                     UmbfyImage? image = _services.Media.Image(c, "media", alt);
+
+                    // 0.83: an optional video (file, YouTube or Vimeo) in the media's place; an image picked there
+                    // stands in for an empty Image field.
+                    MediaSourceValue picked = MediaSourceValue.Read(c, SiteBuilderAliases.ContentMediaVideo);
+                    MediaSourceValue video = picked.ResolveUrls(_services.Media);
+                    string? mediaUrl = image?.Url ?? (video.Kind is MediaSourceKind.Image ? video.Url : null);
+
+                    // Poster: the video's own, else the Image, else the YouTube / Vimeo cover.
+                    string? ownPoster = picked.PosterKey is not null || picked.PosterUrl is not null ? video.PosterUrl : null;
                     return new ContentMediaContent(
                         heading.Text,
                         eyebrow,
                         RichText.Sanitize(PublishedValues.Html(c, "body")),
-                        image?.Url,
-                        image?.Alt ?? alt,
+                        mediaUrl,
+                        image?.Alt ?? alt ?? video.Alt,
                         _services.ButtonGroup(c),
-                        HeadingLevel: headingLevel);
+                        HeadingLevel: headingLevel,
+                        VideoKind: video.Kind is MediaSourceKind.Image ? MediaSourceKind.None : video.Kind,
+                        VideoUrl: video.Kind is MediaSourceKind.Video ? video.Url : null,
+                        EmbedUrl: video.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo ? video.EmbedUrl : null,
+                        PosterUrl: video.Kind is MediaSourceKind.Image ? null : ownPoster ?? mediaUrl ?? picked.ThumbnailUrl);
                 },
-                content => content.Heading.Length > 0 || !string.IsNullOrEmpty(content.RichTextHtml) || content.MediaUrl is not null,
+                content => content.Heading.Length > 0 || !string.IsNullOrEmpty(content.RichTextHtml) || content.HasMedia,
                 _markup.RenderContentMedia),
 
             ComponentSchemaAliases.CtaBannerContent => Build(context, StarterKitConstants.CtaBannerComponentId, "cta-banner",

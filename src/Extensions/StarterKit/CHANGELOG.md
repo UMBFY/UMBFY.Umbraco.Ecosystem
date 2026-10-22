@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.83.0
+
+**Content + Media: nine layouts, and video.**
+
+- **The heading sits with its text.** On Image Left and Image Right the heading spanned both columns above the grid, leaving the text column with only the body, floating mid-height beside the image. It is now in the text column, and on Image Top it stays with its text under the image.
+- **New styles:**
+  - **Image Bottom:** text first, then a wide image.
+  - **Split Screen — Image Right / Left:** the image fills one half of the section up to the screen edge, at full section height. On phones it opens the section edge to edge.
+  - **Image Background:** the image covers the section behind a text card that follows Alignment.
+- **Overlapping really overlaps.** A raised text card overlaps a large image; before, it was Image Right with a shadow. On phones the card rises over the bottom of the image.
+- **Contained Media:** the frame is tinted from the text colour, so it also reads on dark sections.
+- **Video.** A new optional Video field: a video file, YouTube or Vimeo, shown instead of the image in every style except Image Background.
+  - Files play with controls (never autoplay).
+  - YouTube and Vimeo sit behind a click-to-play poster and load only when played.
+  - The poster is the video's own, else the Image, else the provider's cover.
+- **Text cards** (Overlapping, Image Background) use the theme's surface colours, so they read over any image.
+- **Media Width** sets the media's share on whichever side it is. Narrow used to make the media wider under Image Left.
+- **Without media** every style is a text section at a readable width.
+- **Style picker:** Image Right (the default) comes first. Every style has a description and its own thumbnail.
+- **Video block: the play button shows again.** On a YouTube / Vimeo video with a poster, the poster image covered the play button, so only the picture showed. This also affected the Video block.
+- **Upgrades:** the Video field is added; no content changes. Overridden `ContentMedia/Default.cshtml` views keep their markup. See `docs/packages/StarterKit/CONTENT-MEDIA.md`.
+
 ## 0.82.0
 
 **Feature Grid: every style works as named.**

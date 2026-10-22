@@ -1709,19 +1709,71 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-icon-list [data-icon] { color: var(--umbfy-color-primary, #2563eb); margin-top: .1em; }
 .umbfy-icon-list p { color: var(--umbfy-color-text-secondary, #334155); margin: .25rem 0 0; }
 
-/* ---------------------------------------------------------------- content + media */
-.umbfy-content-media__grid { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: center; }
-.umbfy-content-media__media img { display: block; width: 100%; height: auto; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); }
+/* ---------------------------------------------------------------- content + media
+   0.83: one layout per style. The renderer writes .umbfy-content-media--{style}, the mode (--columns, --stacked,
+   --overlap, --split-screen, --background), --media-first and --has-media / --no-media. The heading lives in the copy. */
+.umbfy-content-media__grid { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: center; --umbfy-cm-media: 1fr; }
+.umbfy-content-media__copy > .umbfy-section-header { margin-bottom: var(--umbfy-space-5, 1.25rem); }
+.umbfy-content-media__copy > .umbfy-btn-group { margin-top: var(--umbfy-space-6, 1.5rem); }
+.umbfy-content-media__media :is(img, video) { display: block; width: 100%; height: auto; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); }
+.umbfy-content-media__media .umbfy-video { aspect-ratio: 16 / 9; }
+/* Without media every style is a text section at a readable width. */
+.umbfy-content-media--no-media .umbfy-content-media__copy { max-width: 48rem; }
+.umbfy-media-width-narrow .umbfy-content-media__grid { --umbfy-cm-media: .6fr; }
+.umbfy-media-width-wide .umbfy-content-media__grid { --umbfy-cm-media: 1.5fr; }
 @media (min-width: 64rem) {
-  .umbfy-content-media__grid { grid-template-columns: 1fr 1fr; gap: var(--umbfy-space-16, 4rem); }
-  .umbfy-component--content-media.umbfy-component--variant-image-left .umbfy-content-media__media { order: -1; }
-  .umbfy-component--content-media.umbfy-component--variant-image-top .umbfy-content-media__grid { grid-template-columns: 1fr; }
-  .umbfy-component--content-media.umbfy-component--variant-image-top .umbfy-content-media__media { order: -1; }
-  .umbfy-component--content-media.umbfy-media-width-narrow .umbfy-content-media__grid { grid-template-columns: 2fr 1fr; }
-  .umbfy-component--content-media.umbfy-media-width-wide .umbfy-content-media__grid { grid-template-columns: 1fr 1.5fr; }
+  /* Image Right / Image Left / Contained: side by side; Media Width sets the media's share (Full stacks). */
+  .umbfy-content-media--columns.umbfy-content-media--has-media .umbfy-content-media__grid { grid-template-columns: minmax(0, 1fr) minmax(0, var(--umbfy-cm-media)); gap: var(--umbfy-space-16, 4rem); }
+  .umbfy-content-media--columns.umbfy-content-media--has-media.umbfy-content-media--media-first .umbfy-content-media__grid { grid-template-columns: minmax(0, var(--umbfy-cm-media)) minmax(0, 1fr); }
+  .umbfy-content-media--columns.umbfy-media-width-full .umbfy-content-media__grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
-.umbfy-component--content-media.umbfy-component--variant-overlapping .umbfy-content-media__media img { box-shadow: var(--umbfy-shadow-elevated, 0 25px 50px rgba(15,23,42,.25)); }
-.umbfy-component--content-media.umbfy-component--variant-contained .umbfy-content-media__media { padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); background: var(--umbfy-color-surface-secondary, #f1f5f9); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); }
+/* Image Top / Image Bottom: the media spans the container; the copy keeps a readable width and follows the alignment. */
+.umbfy-content-media--stacked .umbfy-content-media__grid { gap: var(--umbfy-space-10, 2.5rem); }
+.umbfy-content-media--stacked .umbfy-content-media__copy { max-width: 48rem; }
+.umbfy-text-center:is(.umbfy-content-media--stacked, .umbfy-content-media--no-media) .umbfy-content-media__copy { justify-self: center; }
+.umbfy-text-end:is(.umbfy-content-media--stacked, .umbfy-content-media--no-media) .umbfy-content-media__copy { justify-self: end; }
+/* Contained: the media sits in a frame tinted from the text colour (reads on light and dark sections). */
+.umbfy-content-media--contained .umbfy-content-media__media {
+  padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); background: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+}
+/* A copy card (Overlapping, Image Background): surface colours from the theme, so it reads over any image. */
+.umbfy-content-media__card {
+  padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem));
+  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+  box-shadow: var(--umbfy-shadow-elevated, 0 25px 50px rgba(15, 23, 42, .18));
+}
+/* Overlapping: on phones the card rises over the bottom of the media; on desktops it overlaps the media's edge. */
+.umbfy-content-media--overlap.umbfy-content-media--has-media .umbfy-content-media__grid { gap: 0; }
+.umbfy-content-media--overlap .umbfy-content-media__card { position: relative; margin: calc(-1 * var(--umbfy-space-12, 3rem)) var(--umbfy-space-4, 1rem) 0; }
+@media (min-width: 64rem) {
+  .umbfy-content-media--overlap.umbfy-content-media--has-media .umbfy-content-media__grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .umbfy-content-media--overlap.umbfy-content-media--has-media .umbfy-content-media__media { grid-column: 1 / span 8; grid-row: 1; }
+  .umbfy-content-media--overlap .umbfy-content-media__card { grid-column: 7 / -1; grid-row: 1; z-index: 1; margin: 0; }
+}
+/* Split Screen: the media fills one half of the section up to the screen edge (on phones it leads, edge to edge). */
+.umbfy-content-media--split-screen > .umbfy-content-media__media { margin-bottom: var(--umbfy-space-8, 2rem); }
+.umbfy-content-media--split-screen > .umbfy-content-media__media :is(img, video) { border-radius: 0; aspect-ratio: 16 / 10; object-fit: cover; }
+.umbfy-content-media--split-screen > .umbfy-content-media__media .umbfy-video { border-radius: 0; }
+@media (max-width: 63.99rem) {
+  .umbfy-content-media--split-screen.umbfy-content-media--has-media { padding-block-start: 0; }
+}
+@media (min-width: 64rem) {
+  .umbfy-content-media--split-screen.umbfy-content-media--has-media .umbfy-content-media__grid { grid-template-columns: 1fr 1fr; min-height: 24rem; }
+  .umbfy-content-media--split-screen.umbfy-content-media--has-media .umbfy-content-media__copy { grid-column: 1; padding-inline-end: var(--umbfy-space-12, 3rem); }
+  .umbfy-content-media--split-screen.umbfy-content-media--media-first .umbfy-content-media__copy { grid-column: 2; padding-inline: var(--umbfy-space-12, 3rem) 0; }
+  .umbfy-content-media--split-screen > .umbfy-content-media__media { position: absolute; inset-block: 0; inset-inline-end: 0; width: 50%; margin: 0; }
+  .umbfy-content-media--split-screen.umbfy-content-media--media-first > .umbfy-content-media__media { inset-inline: 0 auto; }
+  .umbfy-content-media--split-screen > .umbfy-content-media__media :is(img, video) { height: 100%; aspect-ratio: auto; }
+  .umbfy-content-media--split-screen > .umbfy-content-media__media--video { display: flex; align-items: center; background: #000; }
+}
+/* Image Background: the image covers the section behind a copy card that follows the alignment. */
+.umbfy-content-media--background.umbfy-content-media--has-media { isolation: isolate; overflow: hidden; --umbfy-section-space: var(--umbfy-space-24, 6rem); }
+.umbfy-content-media__backdrop { position: absolute; inset: 0; z-index: -1; }
+.umbfy-content-media__backdrop img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.umbfy-content-media--background .umbfy-content-media__card { max-width: 36rem; }
+.umbfy-text-center.umbfy-content-media--background .umbfy-content-media__card { justify-self: center; }
+.umbfy-text-end.umbfy-content-media--background .umbfy-content-media__card { justify-self: end; }
 
 /* ---------------------------------------------------------------- CTA banner
    0.81: one layout per style. The renderer writes .umbfy-cta-banner--{style}, --has-media / --no-media, and the
@@ -2358,10 +2410,6 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--related-content.umbfy-component--variant-compact .umbfy-card { --umbfy-card-padding: var(--umbfy-space-4, 1rem); }
 .umbfy-component--related-content.umbfy-component--variant-compact .umbfy-card__media { aspect-ratio: 16 / 7; }
 
-/* Content + Media › media width Full: the media gets the whole row */
-@media (min-width: 64rem) {
-  .umbfy-component--content-media.umbfy-media-width-full .umbfy-content-media__grid { grid-template-columns: 1fr; }
-}
 
 /* CTA banner: Split (copy beside the image once the band is wide enough) and Full Background. */
 @container umbfy-cta (min-width: 48rem) {

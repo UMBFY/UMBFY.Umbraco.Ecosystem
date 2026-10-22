@@ -275,6 +275,83 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         background: var(--uui-color-selected);
         opacity: 0.5;
       }
+      /* Copy above a wide media block (Content + Media › Image Bottom). */
+      .thumb[data-layout="stack-bottom"] {
+        grid-template-rows: 4px 3px 1fr;
+        align-content: stretch;
+      }
+      .thumb[data-layout="stack-bottom"] i:nth-child(1) {
+        width: 60%;
+      }
+      .thumb[data-layout="stack-bottom"] i:nth-child(2) {
+        width: 40%;
+      }
+      .thumb[data-layout="stack-bottom"] i:nth-child(3) {
+        margin-top: 2px;
+        background: var(--uui-color-selected);
+        opacity: 0.4;
+      }
+      /* A card overlapping a large media block (Content + Media › Overlapping). */
+      .thumb[data-layout="overlap"] {
+        grid-template-columns: repeat(6, 1fr);
+        grid-template-rows: 1fr;
+        align-items: center;
+      }
+      .thumb[data-layout="overlap"] i:nth-child(1) {
+        grid-column: 1 / span 4;
+        grid-row: 1;
+        height: 100%;
+        background: var(--uui-color-selected);
+        opacity: 0.4;
+      }
+      .thumb[data-layout="overlap"] i:nth-child(2) {
+        grid-column: 4 / -1;
+        grid-row: 1;
+        height: 60%;
+        background: var(--uui-color-surface);
+        border: 2px solid var(--uui-color-border-emphasis);
+      }
+      .thumb[data-layout="overlap"] i:nth-child(3) {
+        display: none;
+      }
+      /* Media up to the edge of the thumbnail (Content + Media › Split Screen). */
+      .thumb[data-layout="edge-right"],
+      .thumb[data-layout="edge-left"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 4px 3px 3px;
+        column-gap: 6px;
+        padding-inline-end: 0;
+      }
+      .thumb[data-layout="edge-left"] {
+        padding-inline: 0 6px;
+      }
+      .thumb[data-layout="edge-right"] i:first-child,
+      .thumb[data-layout="edge-left"] i:first-child {
+        grid-column: 2;
+        grid-row: 1 / -1;
+        align-self: stretch;
+        margin-block: -6px;
+        border-radius: 0;
+        background: var(--uui-color-selected);
+        opacity: 0.4;
+      }
+      .thumb[data-layout="edge-left"] i:first-child {
+        grid-column: 1;
+      }
+      /* Copy beside media in a tinted frame (Content + Media › Contained Media). */
+      .thumb[data-layout="contained"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      .thumb[data-layout="contained"] i:first-child {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        background: var(--uui-color-selected);
+        opacity: 0.4;
+        outline: 3px solid var(--uui-color-border);
+        outline-offset: -1px;
+        box-shadow: 0 0 0 4px var(--uui-color-border);
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

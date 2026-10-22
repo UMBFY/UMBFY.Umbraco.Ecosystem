@@ -1,6 +1,6 @@
 import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.js";
 
-export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined";
+export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained";
 
 export interface VariantDescription {
   id: string;
@@ -13,6 +13,17 @@ export interface VariantDescription {
 const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, VariantLayout>>>> = {
   "umbfy.component.cta-banner": { horizontal: "strip" },
   "umbfy.component.feature-grid": { bordered: "outlined", minimal: "list", "featured-first": "featured" },
+  "umbfy.component.content-media": {
+    "image-right": "split-left",
+    "image-left": "split-right",
+    "image-top": "showcase",
+    "image-bottom": "stack-bottom",
+    overlapping: "overlap",
+    contained: "contained",
+    "split-screen-right": "edge-right",
+    "split-screen-left": "edge-left",
+    background: "background",
+  },
 };
 
 /**

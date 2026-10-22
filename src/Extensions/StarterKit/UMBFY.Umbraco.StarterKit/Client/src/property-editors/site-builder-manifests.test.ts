@@ -62,6 +62,12 @@ describe("site builder editors", () => {
     expect(features).toBe("umbfy.component.feature-grid");
     expect(["icon-top", "bordered", "minimal", "featured-first"].map((id) => layoutFor(id, features))).toEqual(["grid", "outlined", "list", "featured"]);
     expect(describeVariant("minimal", features).description).toContain("compact list");
+    // 0.83 Content + Media: every style has its own thumbnail and wording.
+    const contentMedia = componentFor(["image-right", "image-left", "image-top", "image-bottom", "overlapping", "contained", "split-screen-right", "split-screen-left", "background"]);
+    expect(contentMedia).toBe("umbfy.component.content-media");
+    expect(["image-right", "image-left", "image-bottom", "overlapping", "split-screen-left", "background"].map((id) => layoutFor(id, contentMedia)))
+      .toEqual(["split-left", "split-right", "stack-bottom", "overlap", "edge-left", "background"]);
+    expect(describeVariant("background", contentMedia).name).toBe("Image Background");
   });
 
   it("ships a unique, safe icon catalogue", () => {
