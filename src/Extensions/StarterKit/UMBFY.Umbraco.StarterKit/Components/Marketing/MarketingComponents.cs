@@ -244,7 +244,7 @@ public sealed class LogoCloudComponent : IComponentDescriptor
     public string Id => StarterKitConstants.LogoCloudComponentId;
     public string Name => "Logo Cloud";
     public string Category => ComponentCategory.CardsAndListings.Id;
-    public string Description => "Brand logos with accessible names.";
+    public string Description => "Client or partner logos in seven styles, with colour and size choices.";
     public string Icon => "icon-pictures-alt-2";
     public IReadOnlyList<string> Keywords { get; } = ["logo", "brands", "partners", "customers"];
     public string ContentSchemaReference => "umbfy.content.logo-cloud/1";
@@ -253,10 +253,13 @@ public sealed class LogoCloudComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.LogoCloudSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("static-grid", "Static Grid", "Static logo grid."),
-        new("inline-row", "Inline Row", "Single row."),
-        new("bordered", "Bordered Grid", "Bordered cells."),
-        new("muted", "Muted/Grayscale", "Desaturated logos."),
+        new("static-grid", "Grid", "Logos in even columns, centred. Set the columns per device in Grid Layout."),
+        new("inline-row", "Row", "One row spread across the width; scrolls sideways on phones."),
+        new("bordered", "Bordered Grid", "Each logo in a cell of a ruled grid."),
+        new("muted", "Faded", "Softened logos in a centred wrap, for a quiet trust line."),
+        new("marquee", "Scrolling Row", "Logos glide past in a loop, with a Pause switch. Still under reduced motion."),
+        new("cards", "Tiles", "Each logo on its own tile."),
+        new("split", "Side by Side", "Heading, introduction and buttons beside the logos."),
     ];
     public string DefaultVariantId => "static-grid";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

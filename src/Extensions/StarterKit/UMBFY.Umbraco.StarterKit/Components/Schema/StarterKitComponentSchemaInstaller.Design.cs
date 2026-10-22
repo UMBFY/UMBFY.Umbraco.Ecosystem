@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
@@ -222,6 +223,35 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        if (_contentTypes.Get(ComponentSchemaAliases.LogoCloudContentKey) is { } logoCloudContent)
+        {
+            await EnsureMissingPropertiesAsync(
+                    logoCloudContent,
+                    [Prop("buttons", "Buttons", buttonGroup, "content", "Content", 2, LogoCloudButtonsHelp)],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.LogoCloudSettingsKey) is { } logoCloudSettings)
+        {
+            IDataType logoColour = await _siteDataTypes.EnsureDropdownAsync(
+                    SiteBuilderAliases.LogoColourDataTypeKey, "UMBFY - Logo Colour", SchemaFolderCatalog.DtThemeAppearanceKey,
+                    LogoCloudLayout.Colours, PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "logo-colour")
+                .ConfigureAwait(false);
+            IDataType logoSize = await _siteDataTypes.EnsureDropdownAsync(
+                    SiteBuilderAliases.LogoSizeDataTypeKey, "UMBFY - Logo Size", SchemaFolderCatalog.DtThemeAppearanceKey,
+                    LogoCloudLayout.Sizes, PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "logo-size")
+                .ConfigureAwait(false);
+            await EnsureMissingPropertiesAsync(
+                    logoCloudSettings,
+                    [
+                        Prop("logoColour", "Logo Colour", logoColour, "appearance", "Design", 6, LogoColourHelp),
+                        Prop("logoSize", "Logo Size", logoSize, "appearance", "Design", 7, "How tall the logos are. Wide logos are narrowed to keep the row even."),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         if (_contentTypes.Get(ComponentSchemaAliases.StatisticsContentKey) is { } statisticsContent)
         {
             await EnsureMissingPropertiesAsync(
@@ -337,7 +367,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     /// <summary>Grids whose columns can be set per device.</summary>
     private static readonly Guid[] GridSettingsKeys =
-        [ComponentSchemaAliases.CardGridSettingsKey, ComponentSchemaAliases.FeatureGridSettingsKey, ComponentSchemaAliases.StatisticsSettingsKey];
+        [
+            ComponentSchemaAliases.CardGridSettingsKey, ComponentSchemaAliases.FeatureGridSettingsKey,
+            ComponentSchemaAliases.StatisticsSettingsKey, ComponentSchemaAliases.LogoCloudSettingsKey,
+        ];
+
+    internal const string LogoCloudButtonsHelp = "Under the logos (beside them in Side by Side), e.g. \"See our customers\".";
+
+    internal const string LogoColourHelp =
+        "Greyscale (default): grey logos that show their colours on hover. Full colour: as uploaded. One colour: every logo in the text colour (white on dark backgrounds).";
 
     internal const string StatisticsButtonsHelp = "Under the figures (beside them in Side by Side), e.g. \"See our case studies\".";
 

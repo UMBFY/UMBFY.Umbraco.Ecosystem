@@ -80,7 +80,10 @@ public sealed record LogoCloudContent(
     string Heading,
     IReadOnlyList<LogoItem> Items,
     string? Description = null,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    string LogoColour = "greyscale",
+    string LogoSize = "medium");
 
 public sealed record PricingTableContent(
     string Heading,

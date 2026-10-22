@@ -612,44 +612,104 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     public string RenderLogoCloud(MarketingRenderModel<LogoCloudContent> model)
     {
         LogoCloudContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "logo-cloud", c.HeadingLevel, c.Heading, null, c.Description);
-        sb.Append("<ul class=\"umbfy-logo-cloud__list\">");
+        string variant = LogoCloudLayout.Normalize(model.VariantId);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "logo-cloud", LogoCloudLayout.SectionClasses(LogoCloudLayout.Colour(c.LogoColour), LogoCloudLayout.Size(c.LogoSize)));
+        sb.Append("<div class=\"umbfy-container\">");
+        if (LogoCloudLayout.IntroBeside(variant))
+        {
+            // Side by Side: heading, introduction and buttons in their own column beside the logos.
+            sb.Append("<div class=\"umbfy-logo-cloud__split\"><div class=\"umbfy-logo-cloud__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Description, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendLogos(sb, c, variant);
+            sb.Append("</div>");
+        }
+        else
+        {
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Description, null);
+            AppendLogos(sb, c, variant);
+            AppendButtons(sb, c.Buttons);
+        }
+
+        return Close(sb);
+    }
+
+    /// <summary>
+    /// The logos (0.89). Scrolling Row repeats the list once for a seamless loop; the copy is hidden from assistive
+    /// technology and its links are out of the tab order. A Pause switch (a native checkbox, no script) stops it, and
+    /// it never moves under reduced motion.
+    /// </summary>
+    private void AppendLogos(StringBuilder sb, LogoCloudContent c, string variant)
+    {
+        if (LogoCloudLayout.Scrolls(variant))
+        {
+            sb.Append("<div class=\"umbfy-logo-cloud__marquee\" style=\"--umbfy-marquee-duration:")
+                .Append(LogoCloudLayout.LoopSeconds(c.Items.Count).ToString(CultureInfo.InvariantCulture)).Append("s\">")
+                .Append("<label class=\"umbfy-logo-cloud__pause\"><input type=\"checkbox\" class=\"umbfy-logo-cloud__pause-input\"><span>Pause</span></label>")
+                .Append("<div class=\"umbfy-logo-cloud__track\">");
+            AppendLogoList(sb, c, variant, copy: false);
+            AppendLogoList(sb, c, variant, copy: true);
+            sb.Append("</div></div>");
+            return;
+        }
+
+        AppendLogoList(sb, c, variant, copy: false);
+    }
+
+    private void AppendLogoList(StringBuilder sb, LogoCloudContent c, string variant, bool copy)
+    {
+        sb.Append("<ul class=\"umbfy-logo-cloud__list umbfy-logo-cloud__list--").Append(variant).Append('"');
+        if (copy)
+        {
+            sb.Append(" aria-hidden=\"true\"");
+        }
+
+        sb.Append('>');
         foreach (LogoItem item in c.Items)
         {
             sb.Append("<li class=\"umbfy-logo-cloud__item\">");
             string alt = string.IsNullOrWhiteSpace(item.AltText) ? item.BrandName : item.AltText!;
+            StringBuilder mark = new();
             if (!string.IsNullOrWhiteSpace(item.LogoUrl))
             {
-                string img = $"<img src=\"{E(item.LogoUrl)}\" alt=\"{E(alt)}\" loading=\"lazy\" decoding=\"async\" width=\"160\" height=\"64\" />";
-                if (item.Link is not null)
+                // The media item's own size, so the browser reserves the right shape (no layout shift); none when unknown.
+                mark.Append("<img src=\"").Append(E(item.LogoUrl)).Append("\" alt=\"").Append(copy ? string.Empty : E(alt)).Append('"');
+                if (item.Width is > 0 && item.Height is > 0)
                 {
-                    UmbfyLink? link = _links.Resolve(item.Link);
-                    if (link is not null)
-                    {
-                        sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
-                        AppendTargetRel(sb, link);
-                        sb.Append('>').Append(img).Append("</a>");
-                    }
-                    else
-                    {
-                        sb.Append(img);
-                    }
+                    mark.Append(" width=\"").Append(item.Width.Value.ToString(CultureInfo.InvariantCulture))
+                        .Append("\" height=\"").Append(item.Height.Value.ToString(CultureInfo.InvariantCulture)).Append('"');
                 }
-                else
-                {
-                    sb.Append(img);
-                }
+
+                mark.Append(" loading=\"lazy\" decoding=\"async\" />");
             }
             else
             {
-                sb.Append("<span class=\"umbfy-logo-cloud__text\">").Append(E(item.BrandName)).Append("</span>");
+                mark.Append("<span class=\"umbfy-logo-cloud__text\">").Append(E(item.BrandName)).Append("</span>");
+            }
+
+            UmbfyLink? link = item.Link is null ? null : _links.Resolve(item.Link);
+            if (link is not null)
+            {
+                sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
+                AppendTargetRel(sb, link);
+                if (copy)
+                {
+                    sb.Append(" tabindex=\"-1\"");
+                }
+
+                sb.Append('>').Append(mark).Append("</a>");
+            }
+            else
+            {
+                sb.Append(mark);
             }
 
             sb.Append("</li>");
         }
 
         sb.Append("</ul>");
-        return Close(sb);
     }
 
     public string RenderPricing(MarketingRenderModel<PricingTableContent> model)

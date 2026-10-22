@@ -339,6 +339,10 @@ public static class SiteBuilderAliases
     /// <summary>0.76: Component Design limited to one card or item (look, corners, shadow, border, padding, hover).</summary>
     public static readonly Guid ItemDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000033");
 
+    // 0.89 Logo Cloud: logo colour and size, picked from drawings (Visual Choice on DropDown.Flexible).
+    public static readonly Guid LogoColourDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000034");
+    public static readonly Guid LogoSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000035");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");

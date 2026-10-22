@@ -125,3 +125,13 @@ describe("section and builder settings (0.77)", () => {
     expect(CONTACT_FORM_STYLES.inherit.detail).toBe("Stacked");
   });
 });
+
+describe("logo cloud choices (0.89)", () => {
+  it("draws colour and size, with Greyscale and Medium as the Default tile", () => {
+    const colour = visualChoiceSet("logo-colour", ["greyscale", "colour", "mono"]);
+    expect(colour?.inherit.label).toBe("Default");
+    expect(visualOptions(colour, ["greyscale", "colour", "mono"]).map((o) => o.label)).toEqual(["Full colour", "One colour"]);
+    const size = visualChoiceSet("logo-size", ["small", "medium", "large"]);
+    expect(visualOptions(size, ["small", "medium", "large"]).map((o) => o.value)).toEqual(["small", "large"]);
+  });
+});

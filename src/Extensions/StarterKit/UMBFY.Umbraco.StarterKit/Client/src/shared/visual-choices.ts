@@ -306,12 +306,33 @@ export const NEWSLETTER_STYLES: VisualChoiceSet = firstIsDefault("newsletter", "
   { value: "banner", label: "Banner", help: "Full-width strip", visual: draw(svg`<rect class="img" x="1" y="10" width="58" height="24" rx="3" />${line(6, 16, 20, "line line--light line--title")}${line(6, 22, 16, "line line--light")}<rect class="field field--light" x="30" y="17" width="16" height="6" rx="2" /><rect class="button" x="47" y="17" width="9" height="6" rx="3" />`) },
 ]);
 
+/** Three logo marks in a row (a circle and a word mark each), in the given classes, `h` units tall. */
+const logos = (cls: [string, string, string], h = 8) => {
+  const y = 22 - h / 2;
+  return draw(svg`${[0, 1, 2].map((i) => {
+    const x = 3 + i * 19;
+    return svg`<circle class=${cls[i]} cx=${x + h / 2} cy="22" r=${h / 2} /><rect class=${cls[i]} x=${x + h + 1.5} y=${y + h * 0.25} width=${15 - h} height=${h * 0.5} rx="1" />`;
+  })}`);
+};
+
+export const LOGO_COLOURS: VisualChoiceSet = firstIsDefault("logo-colour", "Logo colour", [
+  { value: "greyscale", label: "Greyscale", help: "Colour on hover", visual: logos(["line", "line", "line"]) },
+  { value: "colour", label: "Full colour", help: "As uploaded", visual: logos(["icon", "badge", "button"]) },
+  { value: "mono", label: "One colour", help: "Text colour", visual: logos(["line line--title", "line line--title", "line line--title"]) },
+]);
+
+export const LOGO_SIZES: VisualChoiceSet = firstIsDefault("logo-size", "Logo size", [
+  { value: "medium", label: "Medium", visual: logos(["line line--title", "line line--title", "line line--title"], 8) },
+  { value: "small", label: "Small", visual: logos(["line line--title", "line line--title", "line line--title"], 5) },
+  { value: "large", label: "Large", visual: logos(["line line--title", "line line--title", "line line--title"], 11) },
+]);
+
 /** Every set by its id (the data type's `visual` setting). */
 export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
   [
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
     COLUMN_RATIOS, MEDIA_WIDTHS, FOOTER_COLUMN_WIDTHS, FOOTER_PHONE_LAYOUTS, ITEM_ALIGNMENTS,
-    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES,
+    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES,
   ].map((s) => [s.id, s]),
 );
 

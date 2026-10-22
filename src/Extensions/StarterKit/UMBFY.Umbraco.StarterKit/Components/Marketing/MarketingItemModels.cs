@@ -72,7 +72,9 @@ public sealed record LogoItem(
     string? LogoUrl = null,
     string? AltText = null,
     UmbfyLinkInput? Link = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    int? Width = null,
+    int? Height = null);
 
 /// <summary>Statistic / counter item. SK-08.13: optional per-item appearance.</summary>
 public sealed record StatisticItem(
