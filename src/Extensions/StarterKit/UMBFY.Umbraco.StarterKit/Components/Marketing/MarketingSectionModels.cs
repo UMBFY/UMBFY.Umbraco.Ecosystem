@@ -31,7 +31,18 @@ public sealed record ContentMediaContent(
     string? MediaUrl = null,
     string? MediaAlt = null,
     UmbfyButtonGroup? Buttons = null,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    // 0.83: a video shown instead of the image (the image, or the video's own poster, is its poster).
+    MediaSourceKind VideoKind = MediaSourceKind.None,
+    string? VideoUrl = null,
+    string? EmbedUrl = null,
+    string? PosterUrl = null)
+{
+    public bool HasVideo => VideoKind is MediaSourceKind.Video && !string.IsNullOrWhiteSpace(VideoUrl)
+        || VideoKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && !string.IsNullOrWhiteSpace(EmbedUrl);
+
+    public bool HasMedia => HasVideo || !string.IsNullOrWhiteSpace(MediaUrl);
+}
 
 public sealed record CtaBannerContent(
     string Heading,

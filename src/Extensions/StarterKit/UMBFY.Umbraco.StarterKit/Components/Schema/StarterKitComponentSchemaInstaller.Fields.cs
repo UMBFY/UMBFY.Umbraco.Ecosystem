@@ -47,6 +47,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.ContentMediaContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
+            ("media", "Image", "Beside, above, below or behind the text, depending on the style. Image Background uses it as a decorative backdrop."),
+            ("mediaAlt", "Image Alt Text", "Describes the image for screen readers. Empty uses the media item's alt text."),
             ("body", "Body", "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
             ("buttons", "Buttons", "Buttons under the heading and body."))),
         (ComponentSchemaAliases.CtaBannerContentKey, Labels(
@@ -389,7 +391,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.HeroContentKey, ["heading", "description", "supportingText", "mediaSource", "buttons", "form"]),
         (ComponentSchemaAliases.FeatureGridContentKey, ["heading", "description", "columns", "buttons"]),
         (ComponentSchemaAliases.CardGridContentKey, ["heading", "description", "columns", "buttons"]),
-        (ComponentSchemaAliases.ContentMediaContentKey, ["heading", "body", "media", "mediaAlt", "buttons"]),
+        (ComponentSchemaAliases.ContentMediaContentKey, ["heading", "body", "media", "mediaAlt", "video", "buttons"]),
         (ComponentSchemaAliases.CtaBannerContentKey, ["heading", "description", "media", "mediaAlt", "buttons"]),
         (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "buttons"]),
     ];

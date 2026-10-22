@@ -187,9 +187,41 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     public string RenderContentMedia(MarketingRenderModel<ContentMediaContent> model)
     {
         ContentMediaContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "content-media", c.HeadingLevel, c.Heading, c.Eyebrow, null);
-        sb.Append("<div class=\"umbfy-content-media__grid\">");
-        sb.Append("<div class=\"umbfy-content-media__copy\">");
+        // Background shows a picture behind the copy (the image, or the video's poster); a video is never played there.
+        bool background = ContentMediaLayout.Normalize(model.VariantId) == "background";
+        ContentMediaLayout layout = ContentMediaLayout.For(
+            model.VariantId,
+            background ? !string.IsNullOrWhiteSpace(c.MediaUrl ?? c.PosterUrl) : c.HasMedia);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "content-media", layout.SectionClasses);
+
+        // Background: the image covers the section behind the copy card (decorative: the copy carries the message).
+        // Split Screen: the media fills half the section up to the screen edge, so it sits outside the container.
+        if (layout.HasMedia && layout.Mode == ContentMediaMode.Background)
+        {
+            string backdrop = (c.MediaUrl ?? c.PosterUrl)!;
+            sb.Append("<div class=\"umbfy-content-media__backdrop\" aria-hidden=\"true\"><img src=\"").Append(E(backdrop))
+                .Append("\" alt=\"\"").Append(Rendering.ResponsiveImages.Attributes(backdrop, layout.Sizes))
+                .Append(" loading=\"lazy\" decoding=\"async\" width=\"1600\" height=\"900\" /></div>");
+        }
+        else if (layout.HasMedia && layout.Mode == ContentMediaMode.SplitScreen)
+        {
+            AppendContentMedia(sb, c, layout);
+        }
+
+        sb.Append("<div class=\"umbfy-container\"><div class=\"umbfy-content-media__grid\">");
+        bool mediaInGrid = layout.HasMedia && layout.Mode is not (ContentMediaMode.Background or ContentMediaMode.SplitScreen);
+        if (mediaInGrid && layout.MediaFirst)
+        {
+            AppendContentMedia(sb, c, layout);
+        }
+
+        // A card on the theme's surface scheme where the copy sits over media, so it reads whatever the image.
+        bool card = layout.HasMedia && layout.Mode is ContentMediaMode.Overlap or ContentMediaMode.Background;
+        sb.Append(card
+            ? "<div class=\"umbfy-content-media__copy umbfy-content-media__card umbfy-scheme umbfy-scheme--surface\">"
+            : "<div class=\"umbfy-content-media__copy\">");
+        AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, null, null);
         if (!string.IsNullOrWhiteSpace(c.RichTextHtml))
         {
             // Answer/rich text must already be sanitized by caller; encode as text if looks unsafe.
@@ -200,16 +232,62 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         AppendButtons(sb, c.Buttons);
         sb.Append("</div>");
-        if (!string.IsNullOrWhiteSpace(c.MediaUrl))
+        if (mediaInGrid && !layout.MediaFirst)
         {
-            sb.Append("<div class=\"umbfy-content-media__media\"><img src=\"").Append(E(c.MediaUrl))
-                .Append("\" alt=\"").Append(E(c.MediaAlt ?? string.Empty)).Append('"')
-                .Append(Rendering.ResponsiveImages.Attributes(c.MediaUrl, Rendering.ResponsiveImages.Half))
-                .Append(" loading=\"lazy\" decoding=\"async\" width=\"800\" height=\"600\" /></div>");
+            AppendContentMedia(sb, c, layout);
         }
 
         sb.Append("</div>");
         return Close(sb);
+    }
+
+    /// <summary>
+    /// The media of a Content + Media block: a video (file with controls; YouTube / Vimeo behind a click-to-play
+    /// poster, so the player loads only when asked) or the image.
+    /// </summary>
+    private static void AppendContentMedia(StringBuilder sb, ContentMediaContent c, ContentMediaLayout layout)
+    {
+        string? poster = c.PosterUrl ?? c.MediaUrl;
+        string title = !string.IsNullOrWhiteSpace(c.MediaAlt) ? c.MediaAlt! : c.Heading;
+        sb.Append("<div class=\"umbfy-content-media__media");
+        if (c.HasVideo)
+        {
+            sb.Append(" umbfy-content-media__media--video");
+        }
+
+        sb.Append("\">");
+        if (c.VideoKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && c.HasVideo)
+        {
+            sb.Append("<div class=\"umbfy-video\"><iframe src=\"").Append(E(c.EmbedUrl!)).Append('"');
+            if (!string.IsNullOrWhiteSpace(poster))
+            {
+                sb.Append(" srcdoc=\"").Append(E(PosterDocument(c.EmbedUrl!, poster, title))).Append('"');
+            }
+
+            sb.Append(" title=\"").Append(E(title))
+                .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe></div>");
+        }
+        else if (c.HasVideo)
+        {
+            sb.Append("<video controls playsinline preload=\"metadata\"");
+            if (!string.IsNullOrWhiteSpace(poster))
+            {
+                sb.Append(" poster=\"").Append(E(poster)).Append('"');
+            }
+
+            sb.Append(" aria-label=\"").Append(E(title)).Append("\"><source src=\"").Append(E(c.VideoUrl!)).Append("\" type=\"")
+                .Append(c.VideoUrl!.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
+                .Append("\"></video>");
+        }
+        else
+        {
+            sb.Append("<img src=\"").Append(E(c.MediaUrl!))
+                .Append("\" alt=\"").Append(E(c.MediaAlt ?? string.Empty)).Append('"')
+                .Append(Rendering.ResponsiveImages.Attributes(c.MediaUrl, layout.Sizes))
+                .Append(" loading=\"lazy\" decoding=\"async\" width=\"800\" height=\"600\" />");
+        }
+
+        sb.Append("</div>");
     }
 
     public string RenderCtaBanner(MarketingRenderModel<CtaBannerContent> model)
@@ -634,16 +712,19 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             ? " tabindex=\"0\" aria-label=\"" + label + " (scroll sideways)\""
             : string.Empty;
 
-    private static string PosterDocument(VideoEmbedContent c)
+    private static string PosterDocument(VideoEmbedContent c) => PosterDocument(c.EmbedUrl!, c.PosterUrl!, c.Heading);
+
+    private static string PosterDocument(string embedUrl, string posterUrl, string title)
     {
-        string separator = c.EmbedUrl!.Contains('?', StringComparison.Ordinal) ? "&" : "?";
+        string separator = embedUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
         return "<style>*{margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#000}"
             + "a,img{position:absolute;inset:0;width:100%;height:100%}img{object-fit:cover}"
-            + "a{display:flex;align-items:center;justify-content:center}"
-            + "span{width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:32px/72px sans-serif;text-align:center}"
+            + "a{display:flex;align-items:center;justify-content:center;text-decoration:none}"
+            // The button is positioned so it paints above the (positioned) poster image (0.83: it was hidden under it).
+            + "span{position:relative;width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:32px/72px sans-serif;text-align:center}"
             + "a:focus-visible span,a:hover span{background:#000}</style>"
-            + "<a href=\"" + E(c.EmbedUrl + separator + "autoplay=1") + "\" aria-label=\"Play video: " + E(c.Heading) + "\">"
-            + "<img src=\"" + E(c.PosterUrl!) + "\" alt=\"\"><span aria-hidden=\"true\">&#9654;</span></a>";
+            + "<a href=\"" + E(embedUrl + separator + "autoplay=1") + "\" aria-label=\"Play video: " + E(title) + "\">"
+            + "<img src=\"" + E(posterUrl) + "\" alt=\"\"><span aria-hidden=\"true\">&#9654;</span></a>";
     }
 
     public string RenderTabs(MarketingRenderModel<TabsContent> model)

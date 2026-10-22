@@ -809,6 +809,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     FullWidthProp("body", "Body", dts.RichText, "content", "Content", 1, "Formatted text (TipTap). Links, lists, headings and basic formatting are allowed."),
                     Prop("media", "Media", dts.SingleImage, "content", "Content", 2),
                     Prop("mediaAlt", "Media Alt", dts.TextBox, "content", "Content", 3),
+                    FullWidthProp(SiteBuilder.SiteBuilderAliases.ContentMediaVideo, "Video", dts.MediaSource, "content", "Content", 4, "Optional: a video file, YouTube or Vimeo shown instead of the image. The image (or the video's own poster) is shown until it plays."),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],

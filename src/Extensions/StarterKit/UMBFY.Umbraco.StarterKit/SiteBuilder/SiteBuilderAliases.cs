@@ -56,6 +56,9 @@ public static class SiteBuilderAliases
     /// <summary>Hero content: the embedded form (Split with Form).</summary>
     public const string HeroForm = "form";
 
+    /// <summary>Content + Media › Video (0.83): a video file, YouTube or Vimeo shown in the media's place.</summary>
+    public const string ContentMediaVideo = "video";
+
     // Block Grid area aliases
     public const string AreaContent = "content";
     public const string AreaLeft = "left";

@@ -94,11 +94,15 @@ public sealed class ContentMediaComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.ContentMediaSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("image-left", "Image Left", "Media before text."),
-        new("image-right", "Image Right", "Text before media."),
-        new("image-top", "Image Top", "Stacked media first."),
-        new("overlapping", "Overlapping Media", "Offset media."),
-        new("contained", "Contained Media", "Inset media frame."),
+        new("image-right", "Image Right", "Text on the left, the image or video on the right."),
+        new("image-left", "Image Left", "The image or video on the left, text on the right."),
+        new("image-top", "Image Top", "A wide image or video above the text."),
+        new("image-bottom", "Image Bottom", "The text first, then a wide image or video below it."),
+        new("overlapping", "Overlapping", "A raised text card overlapping a large image."),
+        new("contained", "Contained Media", "Text beside the image, which sits in a tinted frame."),
+        new("split-screen-right", "Split Screen — Image Right", "The image fills the right half of the section, up to the screen edge."),
+        new("split-screen-left", "Split Screen — Image Left", "The image fills the left half of the section, up to the screen edge."),
+        new("background", "Image Background", "The image fills the section behind a text card."),
     ];
     public string DefaultVariantId => "image-right";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
