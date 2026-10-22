@@ -83,7 +83,17 @@ public sealed record PricingTableContent(
     IReadOnlyList<PricingPlan> Plans,
     string? Description = null,
     int HeadingLevel = 2,
-    UmbfyButtonGroup? Buttons = null);
+    UmbfyButtonGroup? Buttons = null,
+    PricingBilling? Billing = null);
+
+/// <summary>
+/// The monthly / yearly switch above the plans (0.85). Shown only when a plan has a yearly price.
+/// </summary>
+public sealed record PricingBilling(
+    string MonthlyLabel = "Monthly",
+    string YearlyLabel = "Yearly",
+    string? YearlyNote = null,
+    bool StartOnYearly = false);
 
 public sealed record ImageGalleryContent(
     string Heading,

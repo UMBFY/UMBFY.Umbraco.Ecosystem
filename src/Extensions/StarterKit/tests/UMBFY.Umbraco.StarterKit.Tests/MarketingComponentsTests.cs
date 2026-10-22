@@ -250,7 +250,7 @@ public sealed class MarketingComponentsTests
         ],
         diagnostics);
         Assert.Single(plans);
-        Assert.Equal("USD 29", MarketingValidation.FormatPrice(plans[0]));
+        Assert.Equal("$29", MarketingValidation.FormatPrice(plans[0], System.Globalization.CultureInfo.GetCultureInfo("en-US")));
         Assert.Contains(diagnostics, d => d.Contains("missing-price", StringComparison.Ordinal));
     }
 

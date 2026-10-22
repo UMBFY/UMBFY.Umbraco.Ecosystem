@@ -526,6 +526,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     Prop("displayPriceText", "Display Price Text", dts.TextBox, "content", "Content", 5),
                     Prop("highlighted", "Highlighted", dts.TrueFalse, "content", "Content", 6),
                     Prop("badge", "Badge", dts.TextBox, "content", "Content", 7),
+                    Prop("yearlyPrice", "Yearly Price", dts.Decimal, "content", "Content", 10),
+                    Prop("yearlyBillingPeriod", "Yearly Billing Period", dts.TextBox, "content", "Content", 11),
                     // buttons added earlier once Button Group DT exists (see EnsureInstalledCoreAsync).
                     Prop("featuresJson", "Features (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                     Prop("buttonsJson", "Buttons (legacy)", dts.TextArea, "advanced", "Advanced", 91, isLegacy: true),
@@ -944,6 +946,10 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 [
                     FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
                     Prop("plans", "Plans", pricingPlans, "items", "Items", 0),
+                    Prop("monthlyLabel", "Monthly Label", dts.TextBox, "items", "Items", 1),
+                    Prop("yearlyLabel", "Yearly Label", dts.TextBox, "items", "Items", 2),
+                    Prop("yearlyNote", "Yearly Note", dts.TextBox, "items", "Items", 3),
+                    Prop("startOnYearly", "Start on Yearly", dts.TrueFalse, "items", "Items", 4),
                     Prop("plansJson", "Plans (legacy)", dts.TextArea, "advanced", "Advanced", 90, isLegacy: true),
                 ],
                 AppearanceProps(dts, ComponentSchemaAliases.PricingSettingsKey, minimal: true),

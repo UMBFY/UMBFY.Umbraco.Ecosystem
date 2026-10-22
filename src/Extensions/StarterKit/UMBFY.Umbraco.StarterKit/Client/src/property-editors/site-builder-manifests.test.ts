@@ -73,6 +73,12 @@ describe("site builder editors", () => {
     expect(testimonials).toBe("umbfy.component.testimonials");
     expect(["single", "highlighted", "carousel", "masonry", "split"].map((id) => layoutFor(id, testimonials)))
       .toEqual(["center", "lead-row", "carousel", "masonry", "split-right"]);
+    // 0.85 Pricing: ids kept, names say what each style is now.
+    const pricing = componentFor(["three-plans", "two-plans", "comparison", "compact", "single", "minimal"]);
+    expect(pricing).toBe("umbfy.component.pricing-table");
+    expect(["three-plans", "two-plans", "comparison", "compact", "single", "minimal"].map((id) => layoutFor(id, pricing)))
+      .toEqual(["outlined", "spotlight", "table", "rows", "form", "columns"]);
+    expect(describeVariant("two-plans", pricing).name).toBe("Spotlight");
   });
 
   it("ships a unique, safe icon catalogue", () => {

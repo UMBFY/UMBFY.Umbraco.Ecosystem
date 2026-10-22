@@ -148,9 +148,9 @@ public sealed class DesignAdoptionTests
             Appearance: new CardAppearance("umbfy-scheme umbfy-scheme--brand", "--umbfy-span:2;", new UmbfyTextStyle("h4"), new UmbfyTextStyle("p", "umbfy-type-body-small")));
         string pricing = renderer.RenderPricing(new MarketingRenderModel<PricingTableContent>(
             new PricingTableContent("Plans", [free, pro]), "three-plans", string.Empty, "umbfy-component"));
-        Assert.Contains("<article class=\"umbfy-pricing__plan\" role=\"listitem\"><h3>Starter</h3>", pricing);
-        Assert.Contains("umbfy-pricing__plan is-highlighted umbfy-scheme umbfy-scheme--brand\" role=\"listitem\" style=\"--umbfy-span:2;\"", pricing);
-        Assert.Contains("<h4>Team</h4>", pricing);
+        Assert.Contains("<li class=\"umbfy-pricing__plan\"><div class=\"umbfy-pricing__head\"><h3 class=\"umbfy-pricing__name\">Starter</h3>", pricing);
+        Assert.Contains("umbfy-pricing__plan is-highlighted umbfy-scheme umbfy-scheme--brand\" style=\"--umbfy-span:2;\"", pricing);
+        Assert.Contains("<h4 class=\"umbfy-pricing__name\">Team</h4>", pricing);
         Assert.Contains("umbfy-pricing__desc umbfy-type-body-small\">For teams</p>", pricing);
     }
 

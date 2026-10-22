@@ -82,6 +82,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("description", "Description", "Optional line below the label."),
             ("displayText", "Display Text", "Shown instead of the number when it is not a plain figure, e.g. \"24/7\"."),
             ("iconKey", "Icon", "Optional icon above the number (e.g. users, chart). Leave empty for a plain figure."))),
+        (ComponentSchemaAliases.PricingContentKey, Labels(
+            ("plans", "Plans", "Up to six plans. Each can have its own Design settings (background, type styles, width)."),
+            ("monthlyLabel", "Monthly Label", "Switch option for the regular prices. Empty: \"Monthly\". The switch shows only when a plan has a Yearly Price."),
+            ("yearlyLabel", "Yearly Label", "Switch option for the yearly prices. Empty: \"Yearly\"."),
+            ("yearlyNote", "Yearly Note", "Optional highlight beside the yearly option, e.g. \"Save 20%\"."),
+            ("startOnYearly", "Start on Yearly", "Show the yearly prices first."))),
         (ComponentSchemaAliases.PricingPlanKey, Labels(
             ("name", "Plan Name", "e.g. \"Starter\" or \"Team\"."),
             ("description", "Description", "Short pitch for who this plan suits."),
@@ -91,8 +97,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("displayPriceText", "Price Text", "Shown instead of the price, e.g. \"Free\" or \"Contact us\"."),
             ("highlighted", "Highlight This Plan", "Gives the plan the featured look."),
             ("badge", "Badge", "Small label, e.g. \"Popular\"."),
-            ("features", "Features", "One feature per line. Start a line with \"-\" to show it as not included."),
-            ("buttons", "Buttons", "Call-to-action buttons under the plan details."))),
+            ("features", "Features", "One feature per line. Start a line with \"-\" to show it as not included. Write \"Storage: 10 GB\" to show a value in the Comparison Table."),
+            ("buttons", "Buttons", "Call-to-action buttons under the plan details."),
+            ("yearlyPrice", "Yearly Price", "Optional: the price shown when visitors pick yearly billing. Setting it on any plan shows the Monthly / Yearly switch."),
+            ("yearlyBillingPeriod", "Yearly Billing Period", "e.g. \"per month, billed yearly\". Empty uses the Billing Period."))),
         (ComponentSchemaAliases.TestimonialItemKey, Labels(
             ("quote", "Quote", "The words of the person. Use only quotes you have permission to publish."),
             ("authorName", "Author", "Name of the person quoted."),
@@ -393,7 +401,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.CardGridContentKey, ["heading", "description", "columns", "buttons"]),
         (ComponentSchemaAliases.ContentMediaContentKey, ["heading", "body", "media", "mediaAlt", "video", "buttons"]),
         (ComponentSchemaAliases.CtaBannerContentKey, ["heading", "description", "media", "mediaAlt", "buttons"]),
-        (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "buttons"]),
+        (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "yearlyPrice", "yearlyBillingPeriod", "buttons"]),
     ];
 
     private Task<IDataType> ChoiceAsync(

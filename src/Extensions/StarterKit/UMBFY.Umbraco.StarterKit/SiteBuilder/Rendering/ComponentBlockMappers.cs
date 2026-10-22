@@ -392,7 +392,12 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     PricingPlans(c, BlockMappingServices.DesktopColumns(context.Settings, 3)),
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel,
-                    Buttons: _services.ButtonGroup(c)),
+                    Buttons: _services.ButtonGroup(c),
+                    Billing: new PricingBilling(
+                        PublishedValues.Text(c, "monthlyLabel") ?? "Monthly",
+                        PublishedValues.Text(c, "yearlyLabel") ?? "Yearly",
+                        PublishedValues.Text(c, "yearlyNote"),
+                        PublishedValues.Bool(c, "startOnYearly"))),
                 content => content.Plans.Count > 0,
                 _markup.RenderPricing),
 
@@ -755,7 +760,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 PricingFeatures(plan),
                 _services.ButtonGroup(plan, appearance: ButtonGroupAppearance.CtaDefaults),
                 order++,
-                Appearance: _services.CardAppearance(settings, columns)));
+                Appearance: _services.CardAppearance(settings, columns),
+                YearlyPrice: PublishedValues.Decimal(plan, "yearlyPrice"),
+                YearlyBillingPeriod: PublishedValues.Text(plan, "yearlyBillingPeriod")));
         }
 
         return plans.Count > 0 ? plans : BlockMappingServices.LegacyItems<PricingPlan>(c, "plansJson");

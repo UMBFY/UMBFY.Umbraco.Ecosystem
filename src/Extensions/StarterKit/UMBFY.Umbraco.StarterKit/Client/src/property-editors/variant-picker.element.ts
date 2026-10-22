@@ -393,6 +393,66 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
       .thumb[data-layout="masonry"] i:nth-child(3) {
         height: 80%;
       }
+      /* Three cells, the middle one filled and taller (Pricing › Spotlight). */
+      .thumb[data-layout="spotlight"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+        align-items: center;
+      }
+      .thumb[data-layout="spotlight"] i {
+        height: 70%;
+        background: transparent;
+        border: 2px solid var(--uui-color-border-emphasis);
+      }
+      .thumb[data-layout="spotlight"] i:nth-child(2) {
+        height: 100%;
+        border-color: var(--uui-color-selected);
+        background: var(--uui-color-selected);
+        opacity: 0.6;
+      }
+      /* Header row above ruled rows (Pricing › Comparison Table). */
+      .thumb[data-layout="table"] {
+        grid-template-rows: 8px repeat(2, 3px);
+        row-gap: 6px;
+        align-content: center;
+      }
+      .thumb[data-layout="table"] i {
+        border-radius: 0;
+        background: transparent;
+        border-bottom: 2px solid var(--uui-color-border-emphasis);
+      }
+      .thumb[data-layout="table"] i:first-child {
+        background: var(--uui-color-selected);
+        opacity: 0.5;
+        border-bottom: 0;
+      }
+      /* Full-width outlined rows (Pricing › List). */
+      .thumb[data-layout="rows"] {
+        grid-template-rows: repeat(3, 1fr);
+        align-content: stretch;
+        row-gap: 3px;
+      }
+      .thumb[data-layout="rows"] i {
+        background: transparent;
+        border: 2px solid var(--uui-color-border-emphasis);
+        box-shadow: inset -14px 0 0 -10px var(--uui-color-selected);
+      }
+      /* Columns divided by lines, no cards (Pricing › Minimal). */
+      .thumb[data-layout="columns"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+        column-gap: 0;
+        align-content: stretch;
+      }
+      .thumb[data-layout="columns"] i {
+        border-radius: 0;
+        background: transparent;
+        border-inline-start: 2px solid var(--uui-color-border-emphasis);
+      }
+      .thumb[data-layout="columns"] i:first-child {
+        border-inline-start: 0;
+        border-top: 3px solid var(--uui-color-selected);
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

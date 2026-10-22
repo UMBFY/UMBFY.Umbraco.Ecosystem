@@ -605,7 +605,7 @@
             "description": "For growing teams that need more power.",
             "price": 29,
             "currencyCode": "EUR",
-            "billingPeriod": "user / month",
+            "billingPeriod": "per user / month",
             "badge": "Most popular",
             "highlighted": true,
             "buttons": [
@@ -919,8 +919,10 @@
                 "features": "Unlimited users\nUnlimited projects\nAdvanced automations\nReporting dashboards\nPriority email support\n- SSO",
                 "description": "For growing teams that need more power.",
                 "price": 29,
+                "yearlyPrice": 23,
+                "yearlyBillingPeriod": "per user / month, billed yearly",
                 "currencyCode": "EUR",
-                "billingPeriod": "user / month",
+                "billingPeriod": "per user / month",
                 "badge": "Most popular",
                 "highlighted": true,
                 "buttons": [
@@ -945,6 +947,7 @@
                 ]
               }
             ],
+            "yearlyNote": "Save 20%",
             "settings": {
               "variant": "three-plans"
             }
