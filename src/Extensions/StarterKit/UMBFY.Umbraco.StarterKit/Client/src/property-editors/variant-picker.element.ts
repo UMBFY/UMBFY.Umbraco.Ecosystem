@@ -352,6 +352,47 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         outline-offset: -1px;
         box-shadow: 0 0 0 4px var(--uui-color-border);
       }
+      /* A full-width lead above two cells (Testimonials › Highlighted Quote). */
+      .thumb[data-layout="lead-row"] {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        align-content: stretch;
+      }
+      .thumb[data-layout="lead-row"] i:first-child {
+        grid-column: 1 / -1;
+        background: var(--uui-color-selected);
+        opacity: 0.5;
+      }
+      /* Cells running off the edge, with arrows (Testimonials › Carousel). */
+      .thumb[data-layout="carousel"] {
+        grid-template-columns: 1fr 1fr 0.5fr;
+        grid-template-rows: 1fr;
+        padding-inline-end: 0;
+        align-content: stretch;
+      }
+      .thumb[data-layout="carousel"] i {
+        border: 2px solid var(--uui-color-border-emphasis);
+        background: transparent;
+      }
+      .thumb[data-layout="carousel"] i:last-child {
+        border-right: 0;
+        border-radius: 2px 0 0 2px;
+      }
+      /* Columns of cells with different heights (Testimonials › Wall of Quotes). */
+      .thumb[data-layout="masonry"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+        align-items: start;
+      }
+      .thumb[data-layout="masonry"] i:nth-child(1) {
+        height: 100%;
+      }
+      .thumb[data-layout="masonry"] i:nth-child(2) {
+        height: 60%;
+      }
+      .thumb[data-layout="masonry"] i:nth-child(3) {
+        height: 80%;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

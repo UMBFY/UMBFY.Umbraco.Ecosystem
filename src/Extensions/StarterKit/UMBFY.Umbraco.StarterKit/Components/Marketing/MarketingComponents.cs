@@ -187,11 +187,14 @@ public sealed class TestimonialsComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.TestimonialsSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("single", "Single Quote", "One highlighted quote."),
-        new("grid", "Grid", "Multiple quotes."),
-        new("highlighted", "Highlighted Quote", "Emphasis layout."),
-        new("featured-card", "Featured Card", "Card presentation."),
-        new("carousel", "Carousel", "Quotes in a row that scrolls sideways (swipe, trackpad or keyboard)."),
+        new("grid", "Grid", "Quotes in cards, side by side."),
+        new("single", "Single Quote", "One large centred quote (more quotes follow it, one under another)."),
+        new("highlighted", "Highlighted Quote", "The first quote leads full width on the brand colour; the rest in cards below."),
+        new("featured-card", "Featured Card", "Raised cards with a large quote mark and an accent edge."),
+        new("carousel", "Carousel", "Quotes in a row that scrolls sideways, with previous / next buttons (also swipe, trackpad or keyboard)."),
+        new("masonry", "Wall of Quotes", "Cards of different heights packed in columns: good for many short quotes."),
+        new("split", "Photo Spotlight", "A large photo of the person beside each quote (the avatar); without a photo, a large quote."),
+        new("minimal", "Minimal List", "No cards: quotes with an accent line, in columns."),
     ];
     public string DefaultVariantId => "grid";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

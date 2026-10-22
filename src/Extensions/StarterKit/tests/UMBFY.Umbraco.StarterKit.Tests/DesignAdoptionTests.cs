@@ -134,11 +134,14 @@ public sealed class DesignAdoptionTests
 
         string quotes = renderer.RenderTestimonials(new MarketingRenderModel<TestimonialsContent>(
             new TestimonialsContent("Quotes", [plain, styled]), "grid", string.Empty, "umbfy-component"));
-        Assert.Contains("<li class=\"umbfy-testimonial\"><blockquote>", quotes);
-        Assert.Contains("<cite>Sam — Lead, Contoso</cite>", quotes);
+        // 0.84: figure / blockquote / figcaption; a plain quote carries no Design classes.
+        Assert.Contains("<li class=\"umbfy-testimonial\"><figure class=\"umbfy-testimonial__figure\">", quotes);
+        Assert.Contains("<cite class=\"umbfy-testimonial__name\">Sam</cite><span class=\"umbfy-testimonial__role\">Lead, Contoso</span>", quotes);
         Assert.Contains("umbfy-testimonial umbfy-scheme umbfy-scheme--soft\"", quotes);
         Assert.Contains("umbfy-testimonial__logo\" src=\"/logo.svg\"", quotes);
         Assert.Contains("umbfy-type-body-large\">Styled quote.</p>", quotes);
+        // A Title Style element (here p) sits in a div, never inside a span.
+        Assert.Contains("<div class=\"umbfy-testimonial__who\"><p class=\"umbfy-testimonial__name umbfy-type-label\">Jordan</p></div>", quotes);
 
         PricingPlan free = new("Starter", 0, DisplayPriceText: "Free", Description: "For trying out");
         PricingPlan pro = new("Team", 29, BillingPeriod: "month", Highlighted: true, Badge: "Popular", Description: "For teams",
