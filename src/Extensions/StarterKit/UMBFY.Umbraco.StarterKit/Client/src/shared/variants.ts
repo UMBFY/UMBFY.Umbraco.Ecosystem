@@ -1,7 +1,8 @@
 import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.js";
 
 export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained" | "lead-row" | "carousel" | "masonry" | "spotlight" | "table" | "rows" | "columns"
-  | "accordion" | "accordion-columns" | "accordion-split" | "numbered" | "tabs-underline" | "tabs-side" | "tabs-pills" | "tabs-boxed" | "tabs-segmented";
+  | "accordion" | "accordion-columns" | "accordion-split" | "numbered" | "tabs-underline" | "tabs-side" | "tabs-pills" | "tabs-boxed" | "tabs-segmented"
+  | "stats-grid" | "stats-row" | "stats-cards" | "stats-band" | "stats-divided" | "stats-split";
 
 export interface VariantDescription {
   id: string;
@@ -31,6 +32,14 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     minimal: "compact",
     split: "accordion-split",
     numbered: "numbered",
+  },
+  "umbfy.component.statistics": {
+    grid: "stats-grid",
+    inline: "stats-row",
+    cards: "stats-cards",
+    highlighted: "stats-band",
+    divided: "stats-divided",
+    split: "stats-split",
   },
   "umbfy.component.tabs": {
     horizontal: "tabs-underline",

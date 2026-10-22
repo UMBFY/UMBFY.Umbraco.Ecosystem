@@ -222,6 +222,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        if (_contentTypes.Get(ComponentSchemaAliases.StatisticsContentKey) is { } statisticsContent)
+        {
+            await EnsureMissingPropertiesAsync(
+                    statisticsContent,
+                    [Prop("buttons", "Buttons", buttonGroup, "content", "Content", 2, StatisticsButtonsHelp)],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.StatisticsSettingsKey) is { } statisticsSettings)
+        {
+            await EnsureMissingPropertiesAsync(
+                    statisticsSettings,
+                    [Prop("countUp", "Count Up", dts.TrueFalse, "appearance", "Design", 6, StatisticsCountUpHelp)],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         if (_contentTypes.Get(ComponentSchemaAliases.TabsContentKey) is { } tabsContent)
         {
             await EnsureMissingPropertiesAsync(
@@ -318,7 +336,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
     internal static readonly Guid[] NoIntroSettingsKeys = [ComponentSchemaAliases.TabsSettingsKey, ComponentSchemaAliases.VideoEmbedSettingsKey];
 
     /// <summary>Grids whose columns can be set per device.</summary>
-    private static readonly Guid[] GridSettingsKeys = [ComponentSchemaAliases.CardGridSettingsKey, ComponentSchemaAliases.FeatureGridSettingsKey];
+    private static readonly Guid[] GridSettingsKeys =
+        [ComponentSchemaAliases.CardGridSettingsKey, ComponentSchemaAliases.FeatureGridSettingsKey, ComponentSchemaAliases.StatisticsSettingsKey];
+
+    internal const string StatisticsButtonsHelp = "Under the figures (beside them in Side by Side), e.g. \"See our case studies\".";
+
+    internal const string StatisticsCountUpHelp =
+        "Numbers count up from zero when they scroll into view. Figures with Display Text stay as typed; nothing moves for visitors who prefer reduced motion.";
 
     /// <summary>
     /// SK-08.12.6: puts the shared editors on the components (Heading Style, Text Style, Grid Layout, CSS class) and

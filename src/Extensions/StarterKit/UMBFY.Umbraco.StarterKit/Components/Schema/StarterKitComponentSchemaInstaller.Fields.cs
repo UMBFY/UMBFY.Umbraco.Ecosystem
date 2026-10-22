@@ -132,6 +132,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("aspectRatio", "Shape", "Shape of the player. Default: widescreen 16:9."),
             ("poster", "Poster", "Image shown before play. Recommended for privacy and speed."),
             ("caption", "Caption", "Optional line under the player."))),
+        (ComponentSchemaAliases.StatisticsContentKey, Labels(
+            ("description", "Description", "Short paragraph under the heading."),
+            ("buttons", "Buttons", StatisticsButtonsHelp))),
         (ComponentSchemaAliases.TabsContentKey, Labels(
             ("description", "Description", "Short paragraph under the heading."),
             ("defaultActiveIndex", "Open Tab", "Number of the tab that is open first (1 = first tab). A link to a tab's Anchor Id opens that tab instead."))),
@@ -416,6 +419,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.FaqContentKey, ["heading", "introduction", "allowMultipleOpen", "buttons", "faqStructuredData"]),
         (ComponentSchemaAliases.FaqItemKey, ["question", "answer", "iconKey", "initiallyOpen"]),
         (ComponentSchemaAliases.TabsContentKey, ["heading", "description", "defaultActiveIndex"]),
+        (ComponentSchemaAliases.StatisticsContentKey, ["heading", "description", "buttons"]),
+        (ComponentSchemaAliases.StatisticItemKey, ["value", "prefix", "suffix", "label", "description", "displayText", "iconKey"]),
         (ComponentSchemaAliases.TabItemKey, ["label", "iconKey", "content", "media", "mediaAlt", "buttons"]),
         (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "yearlyPrice", "yearlyBillingPeriod", "buttons"]),
     ];

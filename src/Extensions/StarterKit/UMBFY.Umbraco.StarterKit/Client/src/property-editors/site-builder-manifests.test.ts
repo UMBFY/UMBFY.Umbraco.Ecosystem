@@ -89,6 +89,12 @@ describe("site builder editors", () => {
     expect(tabs).toBe("umbfy.component.tabs");
     expect(["horizontal", "vertical", "pills", "boxed", "segmented"].map((id) => layoutFor(id, tabs)))
       .toEqual(["tabs-underline", "tabs-side", "tabs-pills", "tabs-boxed", "tabs-segmented"]);
+    // 0.88 Statistics: every style has its own thumbnail; ids kept, names say what each style is.
+    const stats = componentFor(["grid", "inline", "cards", "highlighted", "divided", "split"]);
+    expect(stats).toBe("umbfy.component.statistics");
+    expect(["grid", "inline", "cards", "highlighted", "divided", "split"].map((id) => layoutFor(id, stats)))
+      .toEqual(["stats-grid", "stats-row", "stats-cards", "stats-band", "stats-divided", "stats-split"]);
+    expect(describeVariant("highlighted", stats).name).toBe("Brand Band");
   });
 
   it("ships a unique, safe icon catalogue", () => {

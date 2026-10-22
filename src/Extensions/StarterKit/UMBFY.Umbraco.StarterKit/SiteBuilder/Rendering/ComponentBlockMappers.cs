@@ -375,7 +375,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     heading.Text,
                     StatisticItems(c, BlockMappingServices.DesktopColumns(context.Settings, 4)),
                     PublishedValues.Text(c, "description"),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c),
+                    CountUp: PublishedValues.Bool(context.Settings, "countUp")),
                 content => content.Items.Count > 0,
                 _markup.RenderStatistics),
 

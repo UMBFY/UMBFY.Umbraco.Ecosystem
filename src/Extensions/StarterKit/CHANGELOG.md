@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.88.0
+
+**Statistics: six styles, numbers in the page language, an optional count-up, columns per device and buttons.**
+
+- **Styles** (ids unchanged; names say what each style is):
+  - **Grid** (default), **Row** (was "Inline"), **Cards** and **Brand Band** (was "Highlighted").
+  - New **Divided:** figures separated by thin lines; one column with lines between on phones.
+  - New **Side by Side:** heading, introduction and buttons beside a two-column block of figures.
+- **Numbers in the page language.** Grouping and decimals follow the language ("1,500", "1.500", "98,5"). Before,
+  every language showed "1500".
+- **Count Up** (new setting): numbers count up when they scroll into view.
+  - They end on exactly the rendered text, and screen readers hear only the final figure.
+  - Nothing moves under reduced motion; Display Text never counts.
+- **Columns per device:** Grid Layout now works on Statistics (columns, gap and alignment per device).
+- **Buttons:** a new optional field under the figures (beside them in Side by Side).
+- **Style picker:** every style has a description and its own thumbnail.
+
 ## 0.87.0
 
 **Easier editors: a heading you write in place, visual text styles, and Width & Alignment without surprises.**

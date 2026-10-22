@@ -47,14 +47,23 @@ public static class MarketingValidation
 
     public static string FormatStatistic(StatisticItem item, CultureInfo? culture = null)
     {
-        culture ??= CultureInfo.InvariantCulture;
+        culture ??= CultureInfo.CurrentCulture;
         if (!string.IsNullOrWhiteSpace(item.DisplayText))
         {
             return item.DisplayText!;
         }
 
-        string number = item.Value.ToString("0.##", culture);
-        return $"{item.Prefix}{number}{item.Suffix}";
+        return $"{item.Prefix}{FormatStatisticNumber(item.Value, culture)}{item.Suffix}";
+    }
+
+    /// <summary>
+    /// The figure in the page language's number format (0.88): digit grouping ("1,500", "1.500", "1 500") and the
+    /// decimals it was written with ("98.5", "98,5").
+    /// </summary>
+    public static string FormatStatisticNumber(decimal value, CultureInfo? culture = null)
+    {
+        culture ??= CultureInfo.CurrentCulture;
+        return value.ToString("N" + StatisticsLayout.Decimals(value).ToString(CultureInfo.InvariantCulture), culture);
     }
 
     /// <summary>
