@@ -1,6 +1,6 @@
 import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.js";
 
-export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained" | "lead-row" | "carousel" | "masonry";
+export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined" | "stack-bottom" | "overlap" | "edge-right" | "edge-left" | "contained" | "lead-row" | "carousel" | "masonry" | "spotlight" | "table" | "rows" | "columns";
 
 export interface VariantDescription {
   id: string;
@@ -22,6 +22,14 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     masonry: "masonry",
     split: "split-right",
     minimal: "list",
+  },
+  "umbfy.component.pricing-table": {
+    "three-plans": "outlined",
+    "two-plans": "spotlight",
+    comparison: "table",
+    compact: "rows",
+    single: "form",
+    minimal: "columns",
   },
   "umbfy.component.content-media": {
     "image-right": "split-left",

@@ -66,7 +66,7 @@ Every option listed here emitted a CSS class with no style rule. Each now has on
 | Testimonials | Single, Highlighted, Featured Card, Carousel (scroll-snap row, keyboard-focusable) |
 | Statistics | Inline, Cards, Highlighted |
 | Logo Cloud | Static Grid, Inline Row (one row from tablets up), Bordered, Muted |
-| Pricing | Two Plans, Three Plans, Comparison, Compact |
+| Pricing | Cards, Spotlight, Comparison Table, List, Single Plan, Minimal (0.85) |
 | Image Gallery | Masonry, Featured, Carousel |
 | Icon List | Vertical, Two Column, Inline (chips), Checklist (✓ markers) |
 | Video | Contained |

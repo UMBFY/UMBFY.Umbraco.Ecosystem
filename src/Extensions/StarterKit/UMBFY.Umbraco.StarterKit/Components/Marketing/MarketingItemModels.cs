@@ -101,7 +101,13 @@ public sealed record PricingPlan(
     IReadOnlyList<PricingFeature>? Features = null,
     UmbfyButtonGroup? Buttons = null,
     int SortOrder = 0,
-    CardAppearance? Appearance = null);
+    CardAppearance? Appearance = null,
+    decimal? YearlyPrice = null,
+    string? YearlyBillingPeriod = null)
+{
+    /// <summary>The plan has its own price when the visitor picks yearly billing (0.85).</summary>
+    public bool HasYearlyPrice => YearlyPrice is not null && string.IsNullOrWhiteSpace(DisplayPriceText);
+}
 
 /// <summary>Gallery media item.</summary>
 public sealed record GalleryItem(

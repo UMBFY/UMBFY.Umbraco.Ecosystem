@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.85.0
+
+**Pricing: six styles, readable prices, a monthly / yearly switch and a real comparison table.**
+
+- **Prices read like prices.** "USD 29" is now "$29", with the currency's symbol in the page language's number format ("29 €" on a German page). Whole amounts show no decimals. Currencies with a shared or unfamiliar sign say which ("CA$", "CHF 49"). The billing period sits small beside the amount instead of on its own line.
+- **Monthly / yearly switch.** New optional **Yearly Price** and **Yearly Billing Period** on each plan. When any plan has a yearly price, a Monthly / Yearly switch appears above the plans, with optional labels, a "Save 20%" note and a choice to start on yearly. It is built from native radio buttons, so it works with the keyboard and without JavaScript. Plans without a yearly price (Free, Custom) show one price either way.
+- **Comparison is a real table.** Plans are columns and every feature is a row, ticked or dashed per plan, built from the plans' own feature lines. "Storage: 10 GB" lines show their value. On phones the table scrolls sideways with the feature names pinned. Before, Comparison was the cards joined together.
+- **New styles:**
+  - **Single Plan:** one plan at full width, features in two columns beside a price box.
+  - **Minimal:** no cards; columns divided by lines, the highlighted plan marked with an accent.
+- **Existing styles, renamed for what they are (stored values unchanged):**
+  - **Cards** (was Three Plans; the default): one column per plan, up to four in a row, and one or two plans centred.
+  - **Spotlight** (was Two Plans): the highlighted plan stands raised on the brand colour.
+  - **List** (was Compact): one plan per row, with name, features, price and button.
+- **Plan markup:** a list of plans (`ul` / `li` instead of `div role="list"`). The badge is a pill above the name, filled in the primary colour on the highlighted plan. Features that are not included say so to screen readers; they used to be only struck through.
+- **Dark, brand and image sections:** cards and the table are translucent, so the section's light text stays readable.
+- **Style picker:** Cards first. Every style has a description and its own thumbnail.
+- **SaaS kit:** the pricing page shows yearly prices (Growth €23 per user / month, billed yearly; "Save 20%").
+- **Schema:** additive only. Six new optional fields. Existing content renders as before apart from the layouts above. See `docs/packages/StarterKit/PRICING-TABLE.md`.
+
 ## 0.84.0
 
 **Testimonials: eight styles, correct quote markup, carousel buttons.**

@@ -278,10 +278,12 @@ public sealed class PricingTableComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.PricingSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("two-plans", "Two Plans", "Two columns."),
-        new("three-plans", "Three Plans", "Three columns."),
-        new("comparison", "Comparison", "Comparison layout."),
-        new("compact", "Compact", "Dense pricing."),
+        new("three-plans", "Cards", "Plans in equal cards side by side, one column per plan (up to four in a row)."),
+        new("two-plans", "Spotlight", "Cards, with the highlighted plan raised on the brand colour."),
+        new("comparison", "Comparison Table", "Plans as columns and every feature as a row, ticked per plan. \"Storage: 10 GB\" lines show the value."),
+        new("compact", "List", "One plan per row: name, features, price and button. Good for many plans or add-ons."),
+        new("single", "Single Plan", "One plan at full width: features in two columns beside a price box. More plans follow, one under another."),
+        new("minimal", "Minimal", "No cards: plans in columns divided by lines, the highlighted plan marked with an accent."),
     ];
     public string DefaultVariantId => "three-plans";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

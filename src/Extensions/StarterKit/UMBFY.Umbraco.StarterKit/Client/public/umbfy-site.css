@@ -1858,24 +1858,67 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-on-dark .umbfy-logo-cloud__item a:hover img { filter: brightness(0) invert(1); }
 .umbfy-on-dark .umbfy-logo-cloud__item a:is(:hover, :focus-visible) img { opacity: 1; }
 
-/* ---------------------------------------------------------------- pricing */
-.umbfy-pricing__plans { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: stretch; }
+/* ---------------------------------------------------------------- pricing (0.85) */
+/* One column per plan (up to four), a pair or a single plan centred; List and Single Plan stack full width. */
+.umbfy-pricing__plans { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.umbfy-pricing__plans--cols-1:not(.umbfy-pricing__plans--compact, .umbfy-pricing__plans--single) { max-width: 28rem; margin-inline: auto; }
+@media (min-width: 40rem) {
+  .umbfy-pricing__plans:not(.umbfy-pricing__plans--compact, .umbfy-pricing__plans--single, .umbfy-pricing__plans--cols-1) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .umbfy-pricing__plans--cols-2:not(.umbfy-pricing__plans--compact, .umbfy-pricing__plans--single) { max-width: 52rem; margin-inline: auto; }
+}
+@media (min-width: 64rem) {
+  .umbfy-pricing__plans--cols-3:not(.umbfy-pricing__plans--compact, .umbfy-pricing__plans--single) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .umbfy-pricing__plans--cols-4:not(.umbfy-pricing__plans--compact, .umbfy-pricing__plans--single) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .umbfy-pricing__plan {
-  display: flex; flex-direction: column; gap: var(--umbfy-space-2, .5rem); position: relative;
+  display: flex; flex-direction: column; gap: var(--umbfy-space-5, 1.25rem); position: relative; min-width: 0; text-align: start;
   padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
   background: var(--umbfy-color-surface-primary, #fff); border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-default, #cbd5e1);
 }
-.umbfy-pricing__plan.is-highlighted { border: 2px solid var(--umbfy-color-primary, #2563eb); box-shadow: var(--umbfy-shadow-large, 0 20px 40px rgba(15,23,42,.15)); }
-.umbfy-pricing__plan h3 { margin: 0 !important; }
-.umbfy-pricing__price { font-size: 2.25rem; font-weight: 800; line-height: 1.1; margin: var(--umbfy-space-2, .5rem) 0 0 !important; }
-.umbfy-pricing__period { color: var(--umbfy-color-text-muted, #64748b); font-size: .9rem; }
-.umbfy-pricing__features { list-style: none; margin: var(--umbfy-space-4, 1rem) 0; padding: 0; display: grid; gap: var(--umbfy-space-2, .5rem); }
+.umbfy-pricing__head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--umbfy-space-2, .5rem); }
+/* Two classes: the site's heading and paragraph margins would otherwise space these apart. */
+.umbfy-component--pricing :is(.umbfy-pricing__name, .umbfy-pricing__desc, .umbfy-pricing__price, .umbfy-pricing__badge) { margin: 0 !important; }
+.umbfy-component--pricing .umbfy-pricing__badge { display: inline-block; }
+.umbfy-pricing__desc:not([class*="umbfy-type-"]) { color: var(--umbfy-color-text-secondary, #334155); }
+/* The amount large, the billing period small beside it. Only the switch's chosen prices show (see below). */
+.umbfy-pricing__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .45rem; line-height: 1.1; }
+.umbfy-pricing__price > [data-billing] { display: contents; }
+.umbfy-pricing__price > [data-billing="yearly"] { display: none; }
+.umbfy-pricing__amount { font-family: var(--umbfy-font-heading, inherit); font-size: 2.5rem; font-weight: 800; letter-spacing: -.02em; color: var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a)); }
+.umbfy-pricing__period { font-size: .9rem; color: var(--umbfy-color-text-muted, #64748b); }
+.umbfy-pricing__features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--umbfy-space-2, .5rem); }
 .umbfy-pricing__features li { display: flex; gap: var(--umbfy-space-2, .5rem); }
-.umbfy-pricing__features li::before { content: "✓"; color: var(--umbfy-color-status-success, #15803d); font-weight: 700; }
-.umbfy-pricing__features li[data-included="false"] { color: var(--umbfy-color-text-muted, #64748b); text-decoration: line-through; }
-.umbfy-pricing__features li[data-included="false"]::before { content: "✕"; color: var(--umbfy-color-text-muted, #64748b); }
-.umbfy-pricing__plan .umbfy-btn-group { margin-top: auto; }
+.umbfy-pricing__features li::before { content: "✓"; flex: none; width: 1.1em; color: var(--umbfy-color-status-success, #15803d); font-weight: 700; }
+.umbfy-pricing__features li[data-included="false"] { color: var(--umbfy-color-text-muted, #64748b); }
+.umbfy-pricing__features li[data-included="false"]::before { content: "✕"; color: inherit; font-weight: 400; }
+.umbfy-pricing__plan > .umbfy-btn-group { margin-top: auto; }
 .umbfy-pricing__plan .umbfy-btn { flex: 1; }
+/* The highlighted plan: a primary ring and a filled badge (a plan with its own colours keeps them). */
+.umbfy-pricing__plan.is-highlighted:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) {
+  border-color: var(--umbfy-color-primary, #2563eb); box-shadow: 0 0 0 1px var(--umbfy-color-primary, #2563eb), var(--umbfy-shadow-large, 0 20px 40px rgba(15,23,42,.15));
+}
+.umbfy-pricing__plan.is-highlighted:not(.umbfy-scheme, [class*="umbfy-cd--preset-inverted"]) .umbfy-pricing__badge {
+  background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff);
+}
+
+/* Monthly / yearly switch: native radios in a pill. The section shows the prices of the checked option. */
+.umbfy-pricing__billing { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-1, .25rem); width: fit-content; margin: 0 0 var(--umbfy-space-8, 2rem); padding: .3rem; border: 1px solid var(--umbfy-color-border-default, #cbd5e1); border-radius: var(--umbfy-radius-pill, 999px); }
+.umbfy-text-center .umbfy-pricing__billing { margin-inline: auto; }
+.umbfy-text-end .umbfy-pricing__billing { margin-inline-start: auto; }
+.umbfy-pricing__billing-option { display: inline-flex; align-items: center; gap: var(--umbfy-space-2, .5rem); padding: .45rem 1.1rem; border-radius: var(--umbfy-radius-pill, 999px); cursor: pointer; font-weight: 600; font-size: .95rem; }
+.umbfy-pricing__billing-input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.umbfy-pricing__billing-option:has(:checked) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
+.umbfy-pricing__billing-option:has(:focus-visible) { outline: 2px solid var(--umbfy-color-focus-ring, #2563eb); outline-offset: 2px; }
+.umbfy-pricing__save { font-size: .75rem; font-weight: 700; padding: .1em .55em; border-radius: var(--umbfy-radius-pill, 999px); background: color-mix(in srgb, var(--umbfy-color-status-success, #15803d) 16%, transparent); color: var(--umbfy-color-status-success, #15803d); }
+.umbfy-pricing__billing-option:has(:checked) .umbfy-pricing__save { background: color-mix(in srgb, currentColor 22%, transparent); color: inherit; }
+.umbfy-component--pricing:has(.umbfy-pricing__billing-input[value="yearly"]:checked) .umbfy-pricing__price > [data-billing="monthly"] { display: none; }
+.umbfy-component--pricing:has(.umbfy-pricing__billing-input[value="yearly"]:checked) .umbfy-pricing__price > [data-billing="yearly"] { display: contents; }
+
+/* On a dark, brand or image section a white card would carry the section's light text: a translucent card instead. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__plan:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .2); color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-pricing__plan:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]), .umbfy-pricing__compare) :is(.umbfy-pricing__amount, .umbfy-pricing__desc:not([class*="umbfy-type-"]), .umbfy-pricing__period, .umbfy-pricing__features li) { color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__period { opacity: .8; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__billing { border-color: rgb(255 255 255 / .3); }
 
 /* ---------------------------------------------------------------- gallery, video, image */
 .umbfy-gallery__list { display: grid; gap: var(--umbfy-space-3, .75rem); grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
@@ -2595,11 +2638,10 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--logo-cloud.umbfy-component--variant-muted .umbfy-logo-cloud__item a:hover img { filter: grayscale(1); opacity: .5; }
 .umbfy-component--logo-cloud.umbfy-component--variant-muted .umbfy-logo-cloud__text { opacity: .45; }
 
-/* Pricing: description (shown since 0.25), Two Plans, Three Plans, Comparison, Compact */
-.umbfy-pricing__desc { color: var(--umbfy-color-text-secondary, #334155); margin: 0 !important; }
 /* SK-08.13: per-plan Design settings */
 .umbfy-pricing__plan.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); border-color: var(--umbfy-s-border, transparent); }
-.umbfy-pricing__plan.umbfy-scheme :is(h1, h2, h3, h4, h5, h6, p, .umbfy-pricing__desc, .umbfy-pricing__price, .umbfy-pricing__period) { color: inherit; }
+.umbfy-pricing__plan.umbfy-scheme :is(h1, h2, h3, h4, h5, h6, p, .umbfy-pricing__desc, .umbfy-pricing__amount, .umbfy-pricing__period, .umbfy-pricing__features li) { color: inherit; }
+.umbfy-pricing__plan.umbfy-scheme .umbfy-pricing__features li::before { color: inherit; }
 .umbfy-pricing__plan:is([class*="umbfy-cd--border-"], .umbfy-cd--preset-outlined) {
   border-style: solid;
   border-width: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px));
@@ -2607,21 +2649,73 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 @media (min-width: 48rem) {
   .umbfy-pricing__plan.umbfy-card--span { grid-column: span var(--umbfy-span, 1); }
 }
-@media (min-width: 48rem) {
-  .umbfy-component--pricing.umbfy-component--variant-two-plans .umbfy-pricing__plans { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 52rem; margin-inline: auto; }
-}
+
+/* Spotlight: the highlighted plan stands on the brand colour (the renderer adds the scheme) and rises above the row. */
 @media (min-width: 64rem) {
-  .umbfy-component--pricing.umbfy-component--variant-three-plans .umbfy-pricing__plans { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .umbfy-component--pricing.umbfy-component--variant-comparison .umbfy-pricing__plans { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 0; }
-  .umbfy-component--pricing.umbfy-component--variant-comparison .umbfy-pricing__plan { border-radius: 0; }
-  .umbfy-component--pricing.umbfy-component--variant-comparison .umbfy-pricing__plan + .umbfy-pricing__plan { border-left: 0; }
-  .umbfy-component--pricing.umbfy-component--variant-comparison .umbfy-pricing__plan:first-child { border-start-start-radius: var(--umbfy-card-radius, 1rem); border-end-start-radius: var(--umbfy-card-radius, 1rem); }
-  .umbfy-component--pricing.umbfy-component--variant-comparison .umbfy-pricing__plan:last-child { border-start-end-radius: var(--umbfy-card-radius, 1rem); border-end-end-radius: var(--umbfy-card-radius, 1rem); }
-  .umbfy-component--pricing.umbfy-component--variant-comparison .umbfy-pricing__plan.is-highlighted { position: relative; z-index: 1; transform: scale(1.03); }
+  .umbfy-pricing__plans--two-plans { align-items: center; }
+  .umbfy-pricing__plans--two-plans > .umbfy-pricing__plan.is-highlighted { z-index: 1; padding-block: calc(var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)) * 1.5); box-shadow: var(--umbfy-shadow-large, 0 20px 40px rgba(15,23,42,.15)); }
 }
-.umbfy-component--pricing.umbfy-component--variant-compact .umbfy-pricing__plan { padding: var(--umbfy-space-5, 1.25rem); gap: var(--umbfy-space-1, .25rem); }
-.umbfy-component--pricing.umbfy-component--variant-compact .umbfy-pricing__price { font-size: 1.6rem; }
-.umbfy-component--pricing.umbfy-component--variant-compact .umbfy-pricing__features { margin-block: var(--umbfy-space-2, .5rem); gap: var(--umbfy-space-1, .25rem); font-size: .9rem; }
+.umbfy-pricing__plans--two-plans > .umbfy-pricing__plan.is-highlighted .umbfy-pricing__amount { font-size: 3rem; }
+
+/* Minimal: no cards, columns divided by lines; the highlighted plan carries an accent line. */
+.umbfy-pricing__plans--minimal { gap: 0; }
+.umbfy-pricing__plans--minimal > .umbfy-pricing__plan:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding-inline: var(--umbfy-space-6, 1.5rem); }
+.umbfy-pricing__plans--minimal > .umbfy-pricing__plan + .umbfy-pricing__plan { border-top: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); }
+.umbfy-pricing__plans--minimal > .umbfy-pricing__plan.is-highlighted:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { box-shadow: inset 0 3px 0 var(--umbfy-color-primary, #2563eb); }
+@media (min-width: 40rem) {
+  .umbfy-pricing__plans--minimal > .umbfy-pricing__plan + .umbfy-pricing__plan { border-top: 0; border-inline-start: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); }
+}
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__plans--minimal > .umbfy-pricing__plan:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: transparent; border-color: rgb(255 255 255 / .2); }
+
+/* List: one plan per row (name, features, price, button), stacked on phones. */
+.umbfy-pricing__plans--compact { gap: var(--umbfy-space-3, .75rem); }
+.umbfy-pricing__plans--compact > .umbfy-pricing__plan { padding: var(--umbfy-space-5, 1.25rem) var(--umbfy-space-6, 1.5rem); gap: var(--umbfy-space-3, .75rem); }
+.umbfy-pricing__plans--compact .umbfy-pricing__amount { font-size: 1.75rem; }
+.umbfy-pricing__plans--compact .umbfy-pricing__features { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-1, .25rem) var(--umbfy-space-4, 1rem); font-size: .9rem; }
+@media (min-width: 48rem) {
+  .umbfy-pricing__plans--compact > .umbfy-pricing__plan { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(8rem, auto) minmax(9rem, auto); grid-template-areas: "head features price actions"; align-items: center; column-gap: var(--umbfy-space-6, 1.5rem); }
+  .umbfy-pricing__plans--compact .umbfy-pricing__head { grid-area: head; }
+  .umbfy-pricing__plans--compact .umbfy-pricing__features { grid-area: features; }
+  .umbfy-pricing__plans--compact .umbfy-pricing__price { grid-area: price; justify-content: flex-end; flex-direction: column; align-items: flex-end; text-align: end; }
+  .umbfy-pricing__plans--compact > .umbfy-pricing__plan > .umbfy-btn-group { grid-area: actions; margin: 0; }
+}
+
+/* Single Plan: features in two columns beside a price box; each further plan another panel. */
+@media (min-width: 48rem) {
+  .umbfy-pricing__plans--single > .umbfy-pricing__plan { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(15rem, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "head price" "features actions"; column-gap: var(--umbfy-space-10, 2.5rem); row-gap: 0; isolation: isolate; }
+  .umbfy-pricing__plans--single > .umbfy-pricing__plan::before { content: ""; grid-area: 1 / 2 / 3 / 3; z-index: -1; border-radius: calc(var(--umbfy-card-radius, 1rem) * .75); background: color-mix(in srgb, currentColor 5%, transparent); }
+  .umbfy-pricing__plans--single .umbfy-pricing__head { grid-area: head; padding-bottom: var(--umbfy-space-5, 1.25rem); }
+  .umbfy-pricing__plans--single .umbfy-pricing__features { grid-area: features; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: var(--umbfy-space-6, 1.5rem); }
+  .umbfy-pricing__plans--single .umbfy-pricing__price { grid-area: price; align-self: end; padding: var(--umbfy-space-6, 1.5rem) var(--umbfy-space-6, 1.5rem) var(--umbfy-space-4, 1rem); }
+  .umbfy-pricing__plans--single > .umbfy-pricing__plan > .umbfy-btn-group { grid-area: actions; align-self: start; margin: 0; padding: 0 var(--umbfy-space-6, 1.5rem) var(--umbfy-space-6, 1.5rem); }
+}
+
+/* Comparison Table: plans as columns, features as rows; scrolls sideways on phones with the feature names pinned. */
+.umbfy-pricing__compare { overflow-x: auto; border: 1px solid var(--umbfy-color-border-default, #cbd5e1); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); background: var(--umbfy-color-surface-primary, #fff); }
+.umbfy-pricing__compare:focus-visible { outline: 2px solid var(--umbfy-color-focus-ring, #2563eb); outline-offset: 2px; }
+.umbfy-pricing__table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.umbfy-pricing__table thead th { min-width: 9rem; }
+.umbfy-pricing__table :is(tbody th, .umbfy-pricing__corner) { width: 1%; min-width: 7.5rem; }
+@media (min-width: 48rem) { .umbfy-pricing__table :is(tbody th, .umbfy-pricing__corner) { width: 26%; } }
+.umbfy-pricing__table :is(th, td) { padding: var(--umbfy-space-3, .75rem) var(--umbfy-space-4, 1rem); text-align: center; vertical-align: middle; border-bottom: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); }
+.umbfy-pricing__table thead :is(th, td) { vertical-align: top; padding-block: var(--umbfy-space-6, 1.5rem); font-weight: 400; }
+.umbfy-pricing__table thead th > * + * { margin-top: var(--umbfy-space-2, .5rem) !important; }
+.umbfy-pricing__table .umbfy-pricing__name { font-weight: 700; font-size: var(--umbfy-type-h4-size, 1.15rem); color: var(--umbfy-color-text-heading, inherit); }
+.umbfy-pricing__table .umbfy-pricing__price { justify-content: center; }
+.umbfy-pricing__table .umbfy-pricing__amount { font-size: 1.75rem; }
+.umbfy-pricing__table .umbfy-pricing__desc { font-size: .9rem; }
+.umbfy-pricing__table .umbfy-btn-group { justify-content: center; margin-top: var(--umbfy-space-4, 1rem) !important; }
+.umbfy-pricing__table tbody th { text-align: start; font-weight: 500; }
+.umbfy-pricing__table :is(tbody th, .umbfy-pricing__corner) { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--umbfy-color-surface-primary, #fff); }
+.umbfy-pricing__table tbody tr:last-child > * { border-bottom: 0; }
+.umbfy-pricing__table .is-highlighted { background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 6%, transparent); }
+.umbfy-pricing__table thead .is-highlighted { box-shadow: inset 0 3px 0 var(--umbfy-color-primary, #2563eb); }
+.umbfy-pricing__mark--yes::before { content: "✓"; font-weight: 700; color: var(--umbfy-color-status-success, #15803d); }
+.umbfy-pricing__mark--no::before { content: "—"; color: var(--umbfy-color-text-muted, #64748b); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__compare { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .2); color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__table :is(tbody th, .umbfy-pricing__corner) { background: var(--umbfy-s-bg, #0f172a); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__table :is(th, td) { border-color: rgb(255 255 255 / .15); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__mark--no::before { color: inherit; opacity: .6; }
 
 /* Gallery: full-size links (shown since 0.25), Masonry, Featured (Carousel above) */
 .umbfy-gallery__zoom { display: block; cursor: zoom-in; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-medium, .5rem)); }

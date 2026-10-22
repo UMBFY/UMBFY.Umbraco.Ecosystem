@@ -57,6 +57,10 @@ public static class MarketingValidation
         return $"{item.Prefix}{number}{item.Suffix}";
     }
 
+    /// <summary>
+    /// The plan's price as visitors read it: Price Text when set, else the amount with its currency symbol in the
+    /// page language's number format ("€29", "29,00 €", "CHF 49"). Whole amounts show no decimals.
+    /// </summary>
     public static string FormatPrice(PricingPlan plan, CultureInfo? culture = null)
     {
         if (!string.IsNullOrWhiteSpace(plan.DisplayPriceText))
@@ -64,15 +68,36 @@ public static class MarketingValidation
             return plan.DisplayPriceText!;
         }
 
-        if (plan.Price is null)
+        return plan.Price is { } price ? FormatAmount(price, plan.CurrencyCode, culture) : string.Empty;
+    }
+
+    /// <summary>An amount in a currency (ISO code; unknown → USD), in <paramref name="culture"/> (default: the current one).</summary>
+    public static string FormatAmount(decimal amount, string? currencyCode, CultureInfo? culture = null)
+    {
+        culture ??= CultureInfo.CurrentCulture;
+        string currency = IsIsoCurrency(currencyCode) ? currencyCode!.Trim().ToUpperInvariant() : "USD";
+        string symbol = CurrencySymbols.TryGetValue(currency, out string? known) ? known : currency;
+        NumberFormatInfo format = (NumberFormatInfo)culture.NumberFormat.Clone();
+        format.CurrencySymbol = symbol;
+        format.CurrencyDecimalDigits = amount == decimal.Truncate(amount) ? 0 : 2;
+        if (symbol.All(char.IsLetter) && symbol.Length > 1)
         {
-            return string.Empty;
+            // A word-like symbol ("CHF", "kr") needs a space where the language glues a sign to the number ("$5").
+            format.CurrencyPositivePattern = format.CurrencyPositivePattern switch { 0 => 2, 1 => 3, _ => format.CurrencyPositivePattern };
         }
 
-        culture ??= CultureInfo.InvariantCulture;
-        string currency = IsIsoCurrency(plan.CurrencyCode) ? plan.CurrencyCode.ToUpperInvariant() : "USD";
-        return string.Create(culture, $"{currency} {plan.Price.Value:0.##}");
+        return amount.ToString("C", format);
     }
+
+    /// <summary>Symbols visitors recognise. Dollar currencies other than USD say which; the rest use the ISO code.</summary>
+    private static readonly Dictionary<string, string> CurrencySymbols = new(StringComparer.Ordinal)
+    {
+        ["USD"] = "$", ["EUR"] = "€", ["GBP"] = "£", ["JPY"] = "¥", ["CNY"] = "¥", ["INR"] = "₹", ["KRW"] = "₩",
+        ["AUD"] = "A$", ["CAD"] = "CA$", ["NZD"] = "NZ$", ["HKD"] = "HK$", ["SGD"] = "S$", ["MXN"] = "MX$", ["BRL"] = "R$",
+        ["CHF"] = "CHF", ["SEK"] = "kr", ["NOK"] = "kr", ["DKK"] = "kr", ["ISK"] = "kr", ["PLN"] = "zł", ["CZK"] = "Kč",
+        ["HUF"] = "Ft", ["ZAR"] = "R", ["TRY"] = "₺", ["ILS"] = "₪", ["UAH"] = "₴", ["PHP"] = "₱", ["THB"] = "฿",
+        ["VND"] = "₫", ["NGN"] = "₦",
+    };
 }
 
 /// <summary>Allow-listed video embed URL builder. Rejects arbitrary iframe HTML.</summary>

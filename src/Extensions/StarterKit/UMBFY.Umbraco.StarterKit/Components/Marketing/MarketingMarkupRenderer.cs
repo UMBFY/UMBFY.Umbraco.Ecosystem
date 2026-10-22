@@ -546,80 +546,213 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     public string RenderPricing(MarketingRenderModel<PricingTableContent> model)
     {
         PricingTableContent c = model.Content;
+        string variant = PricingLayout.Normalize(model.VariantId);
         StringBuilder sb = OpenSection(model, "pricing", c.HeadingLevel, c.Heading, null, c.Description);
-        sb.Append("<div class=\"umbfy-pricing__plans\" role=\"list\">");
-        foreach (PricingPlan plan in c.Plans)
+        if (c.Plans.Any(p => p.HasYearlyPrice))
         {
-            CardAppearance? look = plan.Appearance;
-            sb.Append("<article class=\"umbfy-pricing__plan");
-            if (plan.Highlighted)
+            AppendBillingSwitch(sb, model, c.Billing ?? new PricingBilling());
+        }
+
+        if (PricingLayout.IsTable(variant))
+        {
+            AppendPricingTable(sb, c);
+        }
+        else
+        {
+            sb.Append("<ul class=\"umbfy-pricing__plans umbfy-pricing__plans--").Append(variant)
+                .Append(" umbfy-pricing__plans--cols-").Append(PricingLayout.Columns(c.Plans.Count)).Append("\">");
+            foreach (PricingPlan plan in c.Plans)
             {
-                sb.Append(" is-highlighted");
+                AppendPlan(sb, plan, variant);
             }
 
-            if (!string.IsNullOrWhiteSpace(look?.Classes))
+            sb.Append("</ul>");
+        }
+
+        AppendButtons(sb, c.Buttons); // 0.70: the section's own buttons (e.g. "Compare all plans") under the plans.
+        return Close(sb);
+    }
+
+    /// <summary>
+    /// Monthly / yearly switch (0.85): native radios, so it works with the keyboard and without JavaScript. The
+    /// stylesheet shows the prices of the checked option (<c>:has()</c>); without it the monthly prices stay.
+    /// </summary>
+    private static void AppendBillingSwitch<T>(StringBuilder sb, MarketingRenderModel<T> model, PricingBilling billing)
+    {
+        string name = "umbfy-billing-" + InstanceToken(model);
+        sb.Append("<fieldset class=\"umbfy-pricing__billing\"><legend class=\"umbfy-visually-hidden\">Billing period</legend>");
+        foreach ((string value, string label, bool chosen) in new[]
+                 {
+                     ("monthly", billing.MonthlyLabel, !billing.StartOnYearly),
+                     ("yearly", billing.YearlyLabel, billing.StartOnYearly),
+                 })
+        {
+            sb.Append("<label class=\"umbfy-pricing__billing-option\"><input class=\"umbfy-pricing__billing-input\" type=\"radio\" name=\"")
+                .Append(name).Append("\" value=\"").Append(value).Append('"').Append(chosen ? " checked" : string.Empty).Append("><span>")
+                .Append(E(label)).Append("</span>");
+            if (value == "yearly" && !string.IsNullOrWhiteSpace(billing.YearlyNote))
             {
-                sb.Append(' ').Append(E(look.Classes));
+                sb.Append("<span class=\"umbfy-pricing__save\">").Append(E(billing.YearlyNote)).Append("</span>");
             }
 
-            sb.Append("\" role=\"listitem\"");
-            if (!string.IsNullOrWhiteSpace(look?.Style))
-            {
-                sb.Append(" style=\"").Append(E(look.Style)).Append('"');
-            }
+            sb.Append("</label>");
+        }
 
-            sb.Append('>');
-            if (!string.IsNullOrWhiteSpace(plan.Badge))
-            {
-                sb.Append("<p class=\"umbfy-badge\">").Append(E(plan.Badge)).Append("</p>");
-            }
+        sb.Append("</fieldset>");
+    }
 
-            if (look?.Title is { } title)
+    private void AppendPlan(StringBuilder sb, PricingPlan plan, string variant)
+    {
+        CardAppearance? look = plan.Appearance;
+        sb.Append("<li class=\"umbfy-pricing__plan");
+        if (plan.Highlighted)
+        {
+            sb.Append(" is-highlighted");
+            bool ownColours = look?.Classes is { } own && (own.Contains("umbfy-scheme", StringComparison.Ordinal) || own.Contains("umbfy-cd--preset-", StringComparison.Ordinal));
+            if (PricingLayout.BrandsHighlight(variant) && !ownColours)
             {
-                sb.Append(title.Open()).Append(E(plan.Name)).Append(title.Close());
+                sb.Append(" umbfy-scheme umbfy-scheme--brand");
             }
-            else
-            {
-                sb.Append("<h3>").Append(E(plan.Name)).Append("</h3>");
-            }
+        }
 
-            sb.Append("<p class=\"umbfy-pricing__price\">").Append(E(MarketingValidation.FormatPrice(plan))).Append("</p>");
-            if (!string.IsNullOrWhiteSpace(plan.BillingPeriod))
-            {
-                sb.Append("<p class=\"umbfy-pricing__period\">").Append(E(plan.BillingPeriod)).Append("</p>");
-            }
+        AppendItemAppearance(sb, look);
+        sb.Append("<div class=\"umbfy-pricing__head\">");
+        if (!string.IsNullOrWhiteSpace(plan.Badge))
+        {
+            sb.Append("<p class=\"umbfy-badge umbfy-pricing__badge\">").Append(E(plan.Badge)).Append("</p>");
+        }
 
-            if (!string.IsNullOrWhiteSpace(plan.Description))
-            {
-                if (look?.Text is { } text)
-                {
-                    sb.Append(text.Open("umbfy-pricing__desc")).Append(E(plan.Description)).Append(text.Close());
-                }
-                else
-                {
-                    sb.Append("<p class=\"umbfy-pricing__desc\">").Append(E(plan.Description)).Append("</p>");
-                }
-            }
-
-            if (plan.Features is { Count: > 0 })
-            {
-                sb.Append("<ul class=\"umbfy-pricing__features\">");
-                foreach (PricingFeature feature in plan.Features)
-                {
-                    sb.Append("<li data-included=\"").Append(feature.Included ? "true" : "false").Append("\">")
-                        .Append(E(feature.Text)).Append("</li>");
-                }
-
-                sb.Append("</ul>");
-            }
-
-            AppendButtons(sb, plan.Buttons);
-            sb.Append("</article>");
+        UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("h3");
+        sb.Append(title.Open("umbfy-pricing__name")).Append(E(plan.Name)).Append(title.Close());
+        if (!string.IsNullOrWhiteSpace(plan.Description))
+        {
+            UmbfyTextStyle text = look?.Text ?? new UmbfyTextStyle("p");
+            sb.Append(text.Open("umbfy-pricing__desc")).Append(E(plan.Description)).Append(text.Close());
         }
 
         sb.Append("</div>");
-        AppendButtons(sb, c.Buttons); // 0.70: the section's own buttons (e.g. "Compare all plans") under the plans.
-        return Close(sb);
+        AppendPrice(sb, plan);
+        if (plan.Features is { Count: > 0 })
+        {
+            sb.Append("<ul class=\"umbfy-pricing__features\">");
+            foreach (PricingFeature feature in plan.Features)
+            {
+                sb.Append("<li data-included=\"").Append(feature.Included ? "true" : "false").Append("\">");
+                if (!feature.Included)
+                {
+                    sb.Append("<span class=\"umbfy-visually-hidden\">Not included: </span>");
+                }
+
+                sb.Append(E(feature.Text)).Append("</li>");
+            }
+
+            sb.Append("</ul>");
+        }
+
+        AppendButtons(sb, plan.Buttons);
+        sb.Append("</li>");
+    }
+
+    /// <summary>
+    /// The amount large and the billing period beside it. With a yearly price both are written and the
+    /// stylesheet shows the one the billing switch picks.
+    /// </summary>
+    private static void AppendPrice(StringBuilder sb, PricingPlan plan)
+    {
+        string amount = MarketingValidation.FormatPrice(plan);
+        if (amount.Length == 0)
+        {
+            return;
+        }
+
+        sb.Append("<p class=\"umbfy-pricing__price\">");
+        if (plan.HasYearlyPrice)
+        {
+            sb.Append("<span data-billing=\"monthly\">");
+            AppendAmount(sb, amount, plan.BillingPeriod);
+            sb.Append("</span><span data-billing=\"yearly\">");
+            AppendAmount(sb, MarketingValidation.FormatAmount(plan.YearlyPrice!.Value, plan.CurrencyCode), plan.YearlyBillingPeriod ?? plan.BillingPeriod);
+            sb.Append("</span>");
+        }
+        else
+        {
+            AppendAmount(sb, amount, plan.BillingPeriod);
+        }
+
+        sb.Append("</p>");
+    }
+
+    private static void AppendAmount(StringBuilder sb, string amount, string? period)
+    {
+        sb.Append("<span class=\"umbfy-pricing__amount\">").Append(E(amount)).Append("</span>");
+        if (!string.IsNullOrWhiteSpace(period))
+        {
+            sb.Append("<span class=\"umbfy-pricing__period\">").Append(E(period)).Append("</span>");
+        }
+    }
+
+    /// <summary>
+    /// Comparison Table (0.85): plans as columns, every feature (in the order plans list them) as a row. A feature
+    /// written "Storage: 10 GB" shows its value; others show included / not included (also for plans without it).
+    /// </summary>
+    private void AppendPricingTable(StringBuilder sb, PricingTableContent c)
+    {
+        IReadOnlyList<PricingComparison.Row> rows = PricingComparison.Rows(c.Plans);
+        string label = string.IsNullOrWhiteSpace(c.Heading) ? "Compare plans" : c.Heading;
+        sb.Append("<div class=\"umbfy-pricing__compare\" role=\"region\" aria-label=\"").Append(E(label))
+            .Append("\" tabindex=\"0\"><table class=\"umbfy-pricing__table\"><thead><tr><td class=\"umbfy-pricing__corner\"></td>");
+        foreach (PricingPlan plan in c.Plans)
+        {
+            // A table header may not hold headings, so the plan name is a paragraph here.
+            sb.Append("<th scope=\"col\" class=\"umbfy-pricing__col").Append(plan.Highlighted ? " is-highlighted" : string.Empty).Append("\">");
+            if (!string.IsNullOrWhiteSpace(plan.Badge))
+            {
+                sb.Append("<p class=\"umbfy-badge umbfy-pricing__badge\">").Append(E(plan.Badge)).Append("</p>");
+            }
+
+            sb.Append("<p class=\"umbfy-pricing__name\">").Append(E(plan.Name)).Append("</p>");
+            AppendPrice(sb, plan);
+            if (!string.IsNullOrWhiteSpace(plan.Description))
+            {
+                sb.Append("<p class=\"umbfy-pricing__desc\">").Append(E(plan.Description)).Append("</p>");
+            }
+
+            AppendButtons(sb, plan.Buttons);
+            sb.Append("</th>");
+        }
+
+        sb.Append("</tr></thead>");
+        if (rows.Count > 0)
+        {
+            sb.Append("<tbody>");
+            foreach (PricingComparison.Row row in rows)
+            {
+                sb.Append("<tr><th scope=\"row\">").Append(E(row.Label)).Append("</th>");
+                for (int i = 0; i < c.Plans.Count; i++)
+                {
+                    sb.Append("<td").Append(c.Plans[i].Highlighted ? " class=\"is-highlighted\"" : string.Empty).Append('>');
+                    PricingComparison.Cell cell = row.Cells[i];
+                    if (cell.Value is { } value)
+                    {
+                        sb.Append(E(value));
+                    }
+                    else
+                    {
+                        sb.Append("<span class=\"umbfy-pricing__mark umbfy-pricing__mark--").Append(cell.Included ? "yes" : "no")
+                            .Append("\" aria-hidden=\"true\"></span><span class=\"umbfy-visually-hidden\">")
+                            .Append(cell.Included ? "Included" : "Not included").Append("</span>");
+                    }
+
+                    sb.Append("</td>");
+                }
+
+                sb.Append("</tr>");
+            }
+
+            sb.Append("</tbody>");
+        }
+
+        sb.Append("</table></div>");
     }
 
     public string RenderGallery(MarketingRenderModel<ImageGalleryContent> model)
