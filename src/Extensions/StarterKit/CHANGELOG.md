@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.86.0
+
+**Accordion / FAQ and Tabs: every style production-ready, FAQ structured data, tabs with images, icons and deep links.**
+
+### Accordion / FAQ (was "FAQ Accordion")
+
+- **Styles** (ids unchanged; names say what each style is):
+  - **List** (default): the base style.
+  - **Two Columns:** the items split into two fixed halves. Opening an item no longer moves questions between columns, as the CSS columns did.
+  - **Cards:** the open card stands out.
+  - **Minimal:** no lines or cards.
+  - New **Side by Side:** heading, introduction and buttons in a sticky column beside the items.
+  - New **Numbered:** 01, 02… before each question.
+- **Toggle.** A plus that becomes a minus. It used to rotate into an "×".
+- **Smooth opening** where the browser can animate it, with none under reduced motion.
+- **Item icons:** a new optional Icon field before the question.
+- **Buttons:** a new optional field under the items (beside them in Side by Side), e.g. "Contact support".
+- **Mark Up as FAQ for Search Engines:** a new option that adds FAQPage structured data with the questions and answers. Only answered items are included, and the JSON is safe inside the page.
+- Still no script: native disclosure widgets handle the keyboard, screen readers, printing and find-in-page.
+
+### Tabs
+
+- **Styles** (ids unchanged):
+  - **Underline** (default) and **Side Tabs**.
+  - New **Pills:** the active tab filled.
+  - New **Boxed:** folder tabs joined to a framed panel.
+  - New **Segmented:** a centred switch in a track.
+- **Richer tabs:** a new optional Icon, Image (beside the content, under it on phones), Image Alt Text and Buttons per tab, and a Description under the heading.
+- **Deep links:** a tab's new Anchor Id opens it from a link (`#billing`), on load and when the hash changes.
+- **Find-in-page:** inactive panels are `hidden="until-found"`, so the browser's find-in-page searches them and opens their tab.
+- **Keyboard:** arrow keys are reversed on right-to-left pages, and panels can take focus.
+- **Phones:** a tab row that does not fit scrolls sideways instead of wrapping. Side Tabs become a row.
+- **Tab list named:** it takes the heading as its accessible name.
+
+### Both
+
+- **Dark, brand and image sections:** lines, cards, tabs and frames follow the section's light text.
+- **Style picker:** every style has a description and its own thumbnail.
+- **SaaS kit:** the pricing page's billing FAQ is Side by Side, marked up as FAQ, with a "Contact sales" button. The product page's tabs are Pills with icons and a description.
+- **Schema:** additive only (FAQ: Buttons, Mark Up as FAQ, item Icon; Tabs: Description, tab Icon, Image, Image Alt Text, Buttons, Anchor Id).
+- **Overrides:** overridden `FaqAccordion` / `Tabs` views keep their markup. See `FAQ-ACCORDION.md` and `TABS.md`, "Upgrading to 0.86".
+
 ## 0.85.0
 
 **Pricing: six styles, readable prices, a monthly / yearly switch and a real comparison table.**

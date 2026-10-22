@@ -58,7 +58,9 @@ public sealed record FaqAccordionContent(
     IReadOnlyList<FaqItem> Items,
     string? Introduction = null,
     bool AllowMultipleOpen = true,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    bool StructuredData = false);
 
 public sealed record TestimonialsContent(
     string Heading,
@@ -128,7 +130,8 @@ public sealed record TabsContent(
     string Heading,
     IReadOnlyList<TabItem> Items,
     int DefaultActiveIndex = 0,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    string? Description = null);
 
 public sealed record TeamContent(
     string Heading,

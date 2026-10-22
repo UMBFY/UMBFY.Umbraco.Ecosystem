@@ -62,7 +62,7 @@ Every option listed here emitted a CSS class with no style rule. Each now has on
 | Card Grid | Featured (first card spans 2 × 2) |
 | Related Content | Compact |
 | Call to Action | Split, Full Background |
-| FAQ | Two Column, Bordered, Minimal |
+| FAQ | List, Two Columns, Cards, Minimal, Side by Side, Numbered (0.86) |
 | Testimonials | Single, Highlighted, Featured Card, Carousel (scroll-snap row, keyboard-focusable) |
 | Statistics | Inline, Cards, Highlighted |
 | Logo Cloud | Static Grid, Inline Row (one row from tablets up), Bordered, Muted |
@@ -70,7 +70,7 @@ Every option listed here emitted a CSS class with no style rule. Each now has on
 | Image Gallery | Masonry, Featured, Carousel |
 | Icon List | Vertical, Two Column, Inline (chips), Checklist (✓ markers) |
 | Video | Contained |
-| Tabs | Vertical (side tabs from tablets up, `aria-orientation="vertical"`) |
+| Tabs | Underline, Side Tabs, Pills, Boxed, Segmented (0.86) |
 
 **Other fixes:**
 

@@ -355,7 +355,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     FaqItems(c),
                     PublishedValues.Text(c, "introduction"),
                     PublishedValues.Bool(c, "allowMultipleOpen", defaultValue: true),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c),
+                    StructuredData: PublishedValues.Bool(c, "faqStructuredData")),
                 content => content.Items.Count > 0,
                 _markup.RenderFaq),
 
@@ -457,7 +459,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     heading.Text,
                     TabItems(c),
                     Math.Max(0, (PublishedValues.Int(c, "defaultActiveIndex") ?? 1) - 1),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Description: PublishedValues.Text(c, "description")),
                 content => content.Items.Count > 0,
                 _markup.RenderTabs),
 
@@ -645,7 +648,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 RichText.Sanitize(PublishedValues.Html(item, "answer")),
                 BlockAppearanceMapper.SanitizeAnchor(PublishedValues.Text(item, "anchorId")),
                 PublishedValues.Bool(item, "initiallyOpen"),
-                order++));
+                order++,
+                PublishedValues.Text(item, "iconKey")));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<FaqItem>(c, "itemsJson");
@@ -819,7 +823,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<GalleryItem>(c, "itemsJson");
     }
 
-    private static IReadOnlyList<TabItem> TabItems(IPublishedElement c)
+    private IReadOnlyList<TabItem> TabItems(IPublishedElement c)
     {
         List<TabItem> items = [];
         int order = 0;
@@ -831,7 +835,17 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 continue;
             }
 
-            items.Add(new TabItem(label, RichText.Sanitize(PublishedValues.Html(item, "content")), SortOrder: order++));
+            string? alt = PublishedValues.Text(item, "mediaAlt");
+            UmbfyImage? image = _services.Media.Image(item, "media", alt);
+            items.Add(new TabItem(
+                label,
+                RichText.Sanitize(PublishedValues.Html(item, "content")),
+                BlockAppearanceMapper.SanitizeAnchor(PublishedValues.Text(item, "anchorId")),
+                order++,
+                PublishedValues.Text(item, "iconKey"),
+                image?.Url,
+                alt ?? image?.Alt,
+                _services.ButtonGroup(item)));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<TabItem>(c, "itemsJson");

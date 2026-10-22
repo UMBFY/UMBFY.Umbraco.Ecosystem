@@ -63,7 +63,8 @@ public sealed record FaqItem(
     string AnswerHtml,
     string? AnchorId = null,
     bool InitiallyOpen = false,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? IconKey = null);
 
 /// <summary>Logo cloud entry.</summary>
 public sealed record LogoItem(
@@ -122,7 +123,11 @@ public sealed record TabItem(
     string Label,
     string ContentHtml,
     string? PanelId = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? IconKey = null,
+    string? MediaUrl = null,
+    string? MediaAlt = null,
+    UmbfyButtonGroup? Buttons = null);
 
 /// <summary>Team member card.</summary>
 public sealed record TeamMember(
