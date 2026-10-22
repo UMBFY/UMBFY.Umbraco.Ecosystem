@@ -1,5 +1,21 @@
 # Section Layout (Container & Columns)
 
+## Width & Alignment editor (0.87)
+
+The **Width & Alignment** setting (`alignment`, Layout picker) on sections and blocks has three visual choices:
+
+| Choice | Stored | Options | Default |
+| --- | --- | --- | --- |
+| Content width | `containerWidth` | Narrow, Standard, Wide, Extra Wide, Full (bars drawn to scale) | the block's own width |
+| Text alignment | `textAlignment` | Left, Centre, Right | as designed |
+| Vertical alignment | `contentAlignment` | Top, Centre, Bottom, Stretch | as designed |
+
+- **Each choice is independent.** Before 0.87 the first choice also stored the width as Standard, and changing one
+  could drop a stored media position; both are fixed. Clearing every choice returns the value to inherit.
+- **Use block defaults** resets all three.
+- The older width id `default` renders as Standard and shows as Standard.
+- Headings set to **Follow section** take the text alignment chosen here.
+
 ## Section Container
 
 | Field | Value |

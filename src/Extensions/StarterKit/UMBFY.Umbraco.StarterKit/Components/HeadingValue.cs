@@ -8,6 +8,11 @@ namespace UMBFY.Umbraco.StarterKit.Components;
 /// <summary>
 /// Stored value of the Heading editor: title, HTML tag, optional eyebrow, typography weight,
 /// decorative line placement and width.
+/// <para>
+/// Alignment (0.87): <see cref="Align"/> is "auto" (follow the section), "start", "center" or "end". Values saved
+/// before 0.87 have no Align; their <see cref="EyebrowAlign"/> "start" follows the section, as it always did.
+/// <see cref="EyebrowAlign"/> stays the resolved alignment, so older views keep working.
+/// </para>
 /// </summary>
 public sealed record HeadingValue(
     string Text,
@@ -17,11 +22,13 @@ public sealed record HeadingValue(
     string EyebrowAlign = "start",
     string Weight = "m",
     string Line = "none",
-    string LineWidth = "m")
+    string LineWidth = "m",
+    string? Align = null)
 {
     public static readonly IReadOnlyList<string> Elements = ["h1", "h2", "h3", "h4", "h5", "h6", "p"];
     public static readonly IReadOnlyList<string> Positions = ["top", "bottom", "none"];
     public static readonly IReadOnlyList<string> Aligns = ["start", "center", "end"];
+    public static readonly IReadOnlyList<string> AlignChoices = ["auto", "start", "center", "end"];
     public static readonly IReadOnlyList<string> Weights = ["s", "m", "l", "d"];
     public static readonly IReadOnlyList<string> Lines = ["none", "top", "bottom", "eyebrow-top", "eyebrow-bottom"];
     public static readonly IReadOnlyList<string> LineWidths = ["s", "m", "l"];
@@ -42,7 +49,13 @@ public sealed record HeadingValue(
 
     /// <summary>True when the editor set more than the text: an eyebrow, a line, a weight or an alignment.</summary>
     public bool HasChrome =>
-        ShowsEyebrow || EffectiveLine != "none" || Weight != "m" || EyebrowAlign is "center" or "end";
+        ShowsEyebrow || EffectiveLine != "none" || Weight != "m" || EyebrowAlign is "center" or "end" || !FollowsSection;
+
+    /// <summary>
+    /// True when the heading takes the section's alignment: "Follow section" (auto), or a pre-0.87 value left at
+    /// "start". An explicit Left / Centre / Right wins over the section.
+    /// </summary>
+    public bool FollowsSection => Align is null ? EyebrowAlign == "start" : Align == "auto";
 
     /// <summary>Eyebrow is shown when text exists and position is not <c>none</c>.</summary>
     public bool ShowsEyebrow => HasEyebrow && !string.Equals(EyebrowPosition, "none", StringComparison.Ordinal);
@@ -186,6 +199,12 @@ public sealed record HeadingValue(
 
         string position = Pick(dto.EyebrowPosition, Positions, "top");
         string align = Pick(dto.EyebrowAlign, Aligns, "start");
+        string? choice = string.IsNullOrWhiteSpace(dto.Align) ? null : Pick(dto.Align, AlignChoices, "auto");
+        if (choice is not null)
+        {
+            align = choice == "auto" ? "start" : choice;
+        }
+
         string weight = Pick(dto.Weight, Weights, "m");
         string line = Pick(dto.Line, Lines, "none");
         string lineWidth = Pick(dto.LineWidth, LineWidths, "m");
@@ -199,7 +218,8 @@ public sealed record HeadingValue(
             align,
             weight,
             line,
-            lineWidth);
+            lineWidth,
+            choice);
     }
 
     private static string Pick(string? raw, IReadOnlyList<string> allowed, string fallback)
@@ -217,5 +237,6 @@ public sealed record HeadingValue(
         string? Weight = null,
         string? Line = null,
         string? LineWidth = null,
+        string? Align = null,
         string? SchemaVersion = null);
 }

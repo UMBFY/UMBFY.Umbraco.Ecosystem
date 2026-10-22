@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeHeadingValue } from "./heading-editor.element.js";
+import { headingExtrasSummary, normalizeHeadingValue } from "./heading-editor.element.js";
 
 describe("normalizeHeadingValue", () => {
   it("keeps legacy plain text", () => {
@@ -73,5 +73,28 @@ describe("normalizeHeadingValue", () => {
       lineWidth: "m",
     });
     expect(normalizeHeadingValue(null)).toMatchObject({ text: "", element: "h2" });
+  });
+});
+
+describe("heading alignment (0.87)", () => {
+  it("reads values saved before 0.87: start follows the section, centre / end stay fixed", () => {
+    expect(normalizeHeadingValue({ text: "A", eyebrowAlign: "start" }).align).toBe("auto");
+    expect(normalizeHeadingValue({ text: "A" }).align).toBe("auto");
+    expect(normalizeHeadingValue({ text: "A", eyebrowAlign: "center" }).align).toBe("center");
+    expect(normalizeHeadingValue({ text: "A", eyebrowAlign: "end" }).align).toBe("end");
+    expect(normalizeHeadingValue("Plain").align).toBe("auto");
+  });
+
+  it("keeps an explicit choice, including Left", () => {
+    for (const align of ["auto", "start", "center", "end"] as const) {
+      expect(normalizeHeadingValue({ align, eyebrowAlign: "start" }).align).toBe(align);
+    }
+    expect(normalizeHeadingValue({ align: "justify" }).align).toBe("auto");
+  });
+
+  it("summarises the extra options", () => {
+    expect(headingExtrasSummary(normalizeHeadingValue({}))).toBe("Eyebrow position, decorative line");
+    expect(headingExtrasSummary(normalizeHeadingValue({ eyebrow: "Hi", eyebrowPosition: "bottom", line: "top" }))).toBe("Eyebrow below · Line above heading");
+    expect(headingExtrasSummary(normalizeHeadingValue({ eyebrow: "Hi", eyebrowPosition: "none" }))).toBe("Eyebrow hidden");
   });
 });

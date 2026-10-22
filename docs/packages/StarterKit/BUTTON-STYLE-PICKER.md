@@ -19,7 +19,7 @@ does not define renders as Primary, and the picker says so.
 The picker previews each style with the page's theme colours. Link destination stays separate content
 ([BUTTON-GROUP.md](./BUTTON-GROUP.md)).
 
-> Known gap (pre-existing since 0.11): the site stylesheet's `.umbfy-btn { border: 1px solid transparent }` hides
-> the theme's outline border, so built-in **Outline** buttons render without a visible border on websites while
-> the picker preview shows one. Kept as is in 0.34.0 because changing it would restyle every existing website;
-> theme-defined outline styles are not affected.
+> 0.87: built-in **Outline** buttons show the theme's outline border on websites, as the picker preview does. The site
+> stylesheet's `.umbfy-btn { border: 1px solid transparent }` hid it from 0.11 to 0.86; a
+> `.umbfy-btn.umbfy-btn--outline { border-color: var(--umbfy-button-outline-border, currentColor) }` rule now restores
+> it. Other variants are unchanged: their border matches their background. Theme-defined styles still win.

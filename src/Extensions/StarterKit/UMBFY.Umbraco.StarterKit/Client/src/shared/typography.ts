@@ -22,7 +22,7 @@ export const TEXT_PRESETS: DesignTextPreset[] = [
  * these follow the section's colour scheme instead (uSkinned-style).
  */
 export const TEXT_COLOR_ROLES = [
-  { value: "scheme.fg", label: "Default", hint: "Matches the background" },
+  { value: "scheme.fg", label: "Text", hint: "The main text colour of the background" },
   { value: "scheme.muted", label: "Muted", hint: "Softer secondary text" },
   { value: "scheme.link", label: "Link", hint: "Link colour of the scheme" },
   { value: "brand", label: "Brand", hint: "Primary brand colour" },
