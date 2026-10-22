@@ -124,11 +124,11 @@ public sealed class CtaBannerComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.CtaBannerSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("centered", "Centered", "Centered copy and actions."),
-        new("horizontal", "Horizontal", "Inline actions."),
-        new("split", "Split", "Text and media split."),
-        new("full-background", "Full Background", "Immersive background."),
-        new("compact", "Compact", "Dense CTA strip."),
+        new("centered", "Centered", "Copy and buttons centred, with the image below."),
+        new("horizontal", "Horizontal", "One row: copy on the left, buttons on the right. No image."),
+        new("split", "Split", "Copy and buttons beside the image (centred without one)."),
+        new("full-background", "Full Background", "The image fills the band behind light text, under a dark overlay."),
+        new("compact", "Compact", "A slim one-row strip with tighter spacing. No image."),
     ];
     public string DefaultVariantId => "centered";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

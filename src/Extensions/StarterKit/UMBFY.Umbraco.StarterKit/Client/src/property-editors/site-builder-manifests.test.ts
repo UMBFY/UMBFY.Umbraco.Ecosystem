@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { siteBuilderManifests } from "./site-builder-manifests.js";
 import { SITE_BUILDER_EDITOR_ALIASES } from "../constants.js";
-import { describeVariant, layoutFor } from "../shared/variants.js";
+import { componentFor, describeVariant, layoutFor } from "../shared/variants.js";
 import { UMBFY_ICONS } from "../shared/icons.generated.js";
 
 describe("site builder editors", () => {
@@ -45,6 +45,18 @@ describe("site builder editors", () => {
     // 0.80 Hero › Split with Form: copy beside a form card.
     expect(layoutFor("split-form")).toBe("form");
     expect(describeVariant("split-form").name).toBe("Split with Form");
+  });
+
+  it("uses the component's own wording and thumbnails when the picker's styles identify it (0.81)", () => {
+    const cta = componentFor(["centered", "horizontal", "split", "full-background", "compact"]);
+    expect(cta).toBe("umbfy.component.cta-banner");
+    // "horizontal" and "compact" are shared ids: generic text is empty, the CTA's own text is not.
+    expect(describeVariant("compact").description).toBe("");
+    expect(describeVariant("compact", cta).description).toContain("No image");
+    expect(layoutFor("horizontal", cta)).toBe("strip");
+    expect(layoutFor("horizontal")).toBe("split-left");
+    expect(layoutFor("split", cta)).toBe("split-left");
+    expect(componentFor(["centered", "not-a-style"])).toBeUndefined();
   });
 
   it("ships a unique, safe icon catalogue", () => {

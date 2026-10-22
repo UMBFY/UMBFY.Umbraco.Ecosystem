@@ -316,17 +316,18 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.CtaBannerContent => Build(context, StarterKitConstants.CtaBannerComponentId, "cta-banner",
                 () =>
                 {
-                    UmbfyImage? image = _services.Media.Image(c, "media");
+                    string? alt = PublishedValues.Text(c, "mediaAlt");
+                    UmbfyImage? image = _services.Media.Image(c, "media", alt);
                     return new CtaBannerContent(
                         heading.Text,
                         eyebrow,
                         PublishedValues.Text(c, "description"),
                         image?.Url,
-                        image?.Alt,
+                        image?.Alt ?? alt,
                         _services.ButtonGroup(c, appearance: ButtonGroupAppearance.CtaDefaults),
                         HeadingLevel: headingLevel);
                 },
-                content => content.Heading.Length > 0 || content.Buttons is not null,
+                content => content.Heading.Length > 0 || !string.IsNullOrWhiteSpace(content.Description) || content.Buttons is { Buttons.Count: > 0 },
                 _markup.RenderCtaBanner),
 
             ComponentSchemaAliases.FaqContent => Build(context, StarterKitConstants.FaqAccordionComponentId, "faq",

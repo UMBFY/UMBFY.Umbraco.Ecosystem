@@ -712,6 +712,25 @@ public sealed class SiteBuilderTests
                 .Append(" },\n");
         }
 
+        sb.Append("};\n\n");
+
+        // Per component: a style picker matches its data type's items to one component, so shared ids such as
+        // "compact" get that component's own wording.
+        sb.Append("export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: string; name: string; description: string }[]>> = {\n");
+        foreach (IComponentDescriptor component in registry.GetAll().OrderBy(c => c.Id, StringComparer.Ordinal))
+        {
+            sb.Append("  ").Append(System.Text.Json.JsonSerializer.Serialize(component.Id)).Append(": [\n");
+            foreach (ComponentVariant variant in component.SupportedVariants)
+            {
+                sb.Append("    { id: ").Append(System.Text.Json.JsonSerializer.Serialize(variant.Id))
+                    .Append(", name: ").Append(System.Text.Json.JsonSerializer.Serialize(variant.Name))
+                    .Append(", description: ").Append(System.Text.Json.JsonSerializer.Serialize(variant.Description))
+                    .Append(" },\n");
+            }
+
+            sb.Append("  ],\n");
+        }
+
         sb.Append("};\n");
         return sb.ToString();
     }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.81.0
+
+**Call to Action: every style laid out properly.** The five CTA Banner styles shared one flat layout, so the image and buttons landed in the wrong places: a full-width image under every style, a third column in Horizontal, buttons outside the text column in Split, and a dark heading on a dark overlay in Full Background. Each style now has its own layout.
+
+- **Centered.** Copy, then buttons, then the image at a contained width.
+- **Horizontal / Compact.** One row: copy on the left, buttons on the right, wrapping under the copy on phones. These strips don't show the image (it stays in the field). Compact uses tighter spacing.
+- **Split.** Copy and buttons beside the image once the band is wide enough, stacked on phones. Without an image it renders as Centered.
+- **Full Background.** The image covers the band under a dark overlay, with light text. It is treated as decoration (hidden from screen readers). Without an image it is a taller plain band.
+- **Alignment works.** Style › Alignment moves the heading, description, buttons and image together. Before, the buttons and heading box stayed centred whatever was chosen.
+- **Spacing presets win.** Compact and Full Background no longer override the Spacing setting.
+- **Buttons on the default brand band.** A Primary button was the same colour as the band, so only its label showed. It now takes the band's text colour, and an Outline button becomes a light outline, so the pair stays distinct. Buttons with their own Button Style keep it. This applies to the CTAs in the starter kits.
+- **Inside a Section or Columns** the coloured band gets padding and rounded corners instead of text touching its edges.
+- **New field: Image Alt Text.** Describes the image for screen readers; it overrides the media item's alt text. The Image field's help says which styles show it.
+- **A CTA with only a description** now renders (before it needed a heading or buttons).
+- **Style picker.** The cards show the CTA's own descriptions, including which styles show the image, and Horizontal has its own thumbnail. This works for every component: when a picker's styles match one component, it uses that component's wording instead of a blank description for shared style names such as "Compact".
+- **Upgrades.** The field is added on upgrade; no content changes. Sites that override `CtaBanner/Default.cshtml` keep their markup. Custom CSS that targeted the old CTA markup should be checked. See `docs/packages/StarterKit/CTA-COMPONENTS.md`.
+
 ## 0.80.0
 
 **Hero › Split with Form.** A new Hero style: the copy on one side and a Contact Form or Newsletter Signup on the other, in a raised card. It's for lead-generation and demo-request pages.

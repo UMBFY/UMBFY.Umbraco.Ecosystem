@@ -52,7 +52,8 @@ public sealed class ThemeDesigner2Tests
 
         string css = Stylesheet();
         Assert.Contains(".umbfy-section-header { text-align: var(--umbfy-section-header-align); margin-inline: var(--umbfy-section-header-margin); }", css, StringComparison.Ordinal);
-        Assert.Contains(":is(.umbfy-text-start, .umbfy-text-center, .umbfy-text-end, .umbfy-component--cta-banner) .umbfy-section-header { text-align: inherit; }", css, StringComparison.Ordinal);
+        // 0.81: the CTA banner writes its own umbfy-text-* class (on __inner), so it no longer needs a selector here.
+        Assert.Contains(":is(.umbfy-text-start, .umbfy-text-center, .umbfy-text-end) .umbfy-section-header { text-align: inherit; }", css, StringComparison.Ordinal);
         Assert.Contains("max-width: var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem)));", css, StringComparison.Ordinal);
         Assert.Contains("font-weight: var(--umbfy-body-weight, 400);", css, StringComparison.Ordinal);
     }

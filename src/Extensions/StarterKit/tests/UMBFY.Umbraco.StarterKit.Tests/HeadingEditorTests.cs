@@ -214,7 +214,7 @@ public sealed class HeadingEditorTests
         Assert.Contains(ComponentSchemaAliases.TextSectionContentKey, buttonKeys);
 
         (Guid Element, string[] ContentOrder) cta = Assert.Single(tabs, t => t.Element == ComponentSchemaAliases.CtaBannerContentKey);
-        Assert.Equal(["heading", "description", "media", "buttons"], cta.ContentOrder);
+        Assert.Equal(["heading", "description", "media", "mediaAlt", "buttons"], cta.ContentOrder);
         Assert.True(Array.IndexOf(cta.ContentOrder, "heading") < Array.IndexOf(cta.ContentOrder, "buttons"));
         Assert.DoesNotContain("eyebrow", cta.ContentOrder);
 
