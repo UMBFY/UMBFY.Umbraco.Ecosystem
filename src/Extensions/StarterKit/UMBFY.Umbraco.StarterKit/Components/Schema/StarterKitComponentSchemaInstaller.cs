@@ -39,6 +39,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     private readonly IStarterKitSchemaRetirement _retirement;
     private readonly IOptions<StarterKitOptions> _options;
     private readonly ILogger<StarterKitComponentSchemaInstaller> _logger;
+    private readonly IDictionaryItemService? _dictionary;
+    private readonly ILanguageService? _languages;
 
     public StarterKitComponentSchemaInstaller(
         IContentTypeService contentTypes,
@@ -50,7 +52,9 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         IComponentRegistry registry,
         IStarterKitSchemaRetirement retirement,
         IOptions<StarterKitOptions> options,
-        ILogger<StarterKitComponentSchemaInstaller> logger)
+        ILogger<StarterKitComponentSchemaInstaller> logger,
+        IDictionaryItemService? dictionary = null,
+        ILanguageService? languages = null)
     {
         _contentTypes = contentTypes;
         _shortStringHelper = shortStringHelper;
@@ -62,6 +66,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         _retirement = retirement;
         _options = options;
         _logger = logger;
+        _dictionary = dictionary;
+        _languages = languages;
     }
 
     public async Task<ComponentSchemaInstallationResult> EnsureInstalledAsync(

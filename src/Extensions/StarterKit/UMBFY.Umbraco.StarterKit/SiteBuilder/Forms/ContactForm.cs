@@ -35,7 +35,35 @@ public sealed record ContactFormRenderModel(
     string? NewsletterOptIn = null,
     UmbfyTextStyle? HeadingStyle = null,
     HeadingValue? HeadingChrome = null,
-    UmbfyTextStyle? LeadStyle = null);
+    UmbfyTextStyle? LeadStyle = null,
+    FormTexts? Texts = null,
+    string? Culture = null,
+    bool PhoneRequired = false,
+    IReadOnlyList<string>? Topics = null,
+    ContactDetails? Details = null);
+
+/// <summary>
+/// Contact details shown with the form (0.90): an email (mailto), a phone (tel), a postal address and opening hours.
+/// Address and hours keep their line breaks.
+/// </summary>
+public sealed record ContactDetails(string? Email, string? Phone, string? Address, string? Hours)
+{
+    public bool Any => !string.IsNullOrWhiteSpace(Email) || !string.IsNullOrWhiteSpace(Phone) ||
+                       !string.IsNullOrWhiteSpace(Address) || !string.IsNullOrWhiteSpace(Hours);
+
+    /// <summary>The number for a tel: link: digits and a leading +, nothing else.</summary>
+    public static string? TelHref(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return null;
+        }
+
+        string trimmed = phone.Trim();
+        string digits = new(trimmed.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length is < 3 or > 20 ? null : "tel:" + (trimmed.StartsWith('+') ? "+" : string.Empty) + digits;
+    }
+}
 
 /// <summary>Posted contact form values (already trimmed).</summary>
 public sealed record ContactFormInput(
@@ -46,6 +74,20 @@ public sealed record ContactFormInput(
     string? Subject,
     string Message,
     bool Consent);
+
+/// <summary>What a contact form asks for (0.90), for the server-side check of a submission.</summary>
+public sealed record ContactFormRules(bool RequireConsent, bool PhoneRequired = false, IReadOnlyList<string>? Topics = null)
+{
+    /// <summary>Topic Options: one per line, trimmed, de-duplicated, at most 20 of up to 100 characters.</summary>
+    public static IReadOnlyList<string> ParseTopics(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? []
+            : value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(t => t.Length is > 0 and <= 100)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(20)
+                .ToArray();
+}
 
 public static class ContactFormFields
 {
@@ -60,6 +102,7 @@ public static class ContactFormFields
     public const string Timing = "_ts";
     public const string Page = "_page";
     public const string Block = "_block";
+    public const string Language = "_lang";
 
     public const string Endpoint = "/umbraco/umbfy/forms/contact";
     public const string ResultQuery = "umbfy-form";
@@ -75,50 +118,66 @@ public static class ContactFormValidator
     public const int MaxSubject = 200;
     public const int MaxMessage = 5000;
 
-    public static IReadOnlyDictionary<string, string> Validate(ContactFormInput input, bool requireConsent)
+    public static IReadOnlyDictionary<string, string> Validate(ContactFormInput input, bool requireConsent) =>
+        Validate(input, new ContactFormRules(requireConsent), FormTexts.Default);
+
+    /// <summary>Checks a submission against what the form asks for, with messages in the form's language.</summary>
+    public static IReadOnlyDictionary<string, string> Validate(ContactFormInput input, ContactFormRules rules, FormTexts texts)
     {
         Dictionary<string, string> errors = new(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(input.Name))
         {
-            errors[ContactFormFields.Name] = "Please enter your name.";
+            errors[ContactFormFields.Name] = texts[FormTexts.NameRequired];
         }
         else if (input.Name.Length > MaxName)
         {
-            errors[ContactFormFields.Name] = "Your name is too long.";
+            errors[ContactFormFields.Name] = texts[FormTexts.TooLong];
         }
 
         if (!IsEmail(input.Email))
         {
-            errors[ContactFormFields.Email] = "Please enter a valid email address.";
+            errors[ContactFormFields.Email] = texts[FormTexts.InvalidEmail];
         }
 
         if (input.Phone is { Length: > MaxPhone })
         {
-            errors[ContactFormFields.Phone] = "The phone number is too long.";
+            errors[ContactFormFields.Phone] = texts[FormTexts.TooLong];
+        }
+        else if (rules.PhoneRequired && string.IsNullOrWhiteSpace(input.Phone))
+        {
+            errors[ContactFormFields.Phone] = texts[FormTexts.Required];
         }
 
         if (input.Company is { Length: > MaxCompany })
         {
-            errors[ContactFormFields.Company] = "The company name is too long.";
+            errors[ContactFormFields.Company] = texts[FormTexts.TooLong];
         }
 
-        if (input.Subject is { Length: > MaxSubject })
+        if (rules.Topics is { Count: > 0 } topics)
         {
-            errors[ContactFormFields.Subject] = "The subject is too long.";
+            // A topic list: the answer must be one of its options (never free text from a tampered post).
+            if (string.IsNullOrWhiteSpace(input.Subject) || !topics.Contains(input.Subject, StringComparer.Ordinal))
+            {
+                errors[ContactFormFields.Subject] = texts[FormTexts.ChooseTopic];
+            }
+        }
+        else if (input.Subject is { Length: > MaxSubject })
+        {
+            errors[ContactFormFields.Subject] = texts[FormTexts.TooLong];
         }
 
         if (string.IsNullOrWhiteSpace(input.Message))
         {
-            errors[ContactFormFields.Message] = "Please enter a message.";
+            errors[ContactFormFields.Message] = texts[FormTexts.MessageRequired];
         }
         else if (input.Message.Length > MaxMessage)
         {
-            errors[ContactFormFields.Message] = $"Please keep your message under {MaxMessage} characters.";
+            errors[ContactFormFields.Message] = texts[FormTexts.TooLong];
         }
 
-        if (requireConsent && !input.Consent)
+        if (rules.RequireConsent && !input.Consent)
         {
-            errors[ContactFormFields.Consent] = "Please tick the box to continue.";
+            errors[ContactFormFields.Consent] = texts[FormTexts.TickBox];
         }
 
         return errors;

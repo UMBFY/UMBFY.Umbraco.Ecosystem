@@ -56,6 +56,7 @@ public sealed class ContactFormSubmissionHandler
     private readonly ILogger<ContactFormSubmissionHandler> _logger;
     private readonly TimeProvider _time;
     private readonly Marketing.INewsletterService? _newsletter;
+    private readonly IUmbfyFormTexts? _texts;
 
     public ContactFormSubmissionHandler(
         IAntiforgery antiforgery,
@@ -70,7 +71,8 @@ public sealed class ContactFormSubmissionHandler
         IUmbfySiteSettingsService siteSettings,
         ILogger<ContactFormSubmissionHandler> logger,
         TimeProvider? time = null,
-        Marketing.INewsletterService? newsletter = null)
+        Marketing.INewsletterService? newsletter = null,
+        IUmbfyFormTexts? texts = null)
     {
         _antiforgery = antiforgery;
         _tokens = tokens;
@@ -85,6 +87,7 @@ public sealed class ContactFormSubmissionHandler
         _logger = logger;
         _time = time ?? TimeProvider.System;
         _newsletter = newsletter;
+        _texts = texts;
     }
 
     public async Task<IResult> HandleAsync(HttpContext http)
@@ -95,16 +98,18 @@ public sealed class ContactFormSubmissionHandler
             return Fail(wantsJson, null, StatusCodes.Status415UnsupportedMediaType, "Unsupported request.");
         }
 
+        IFormCollection form = await http.Request.ReadFormAsync(http.RequestAborted).ConfigureAwait(false);
+        // 0.90: messages in the language the form was rendered in.
+        FormTexts texts = _texts?.For(UmbfyFormTexts.Culture(form[ContactFormFields.Language])) ?? FormTexts.Default;
         if (!await _antiforgery.IsRequestValidAsync(http).ConfigureAwait(false))
         {
-            return Fail(wantsJson, null, StatusCodes.Status400BadRequest, "Your session expired. Please reload the page and try again.");
+            return Fail(wantsJson, null, StatusCodes.Status400BadRequest, texts[FormTexts.SessionExpired]);
         }
 
-        IFormCollection form = await http.Request.ReadFormAsync(http.RequestAborted).ConfigureAwait(false);
         if (!Guid.TryParseExact(form[ContactFormFields.Page], "N", out Guid pageKey) ||
             !Guid.TryParseExact(form[ContactFormFields.Block], "N", out Guid blockKey))
         {
-            return Fail(wantsJson, null, StatusCodes.Status400BadRequest, "Unknown form.");
+            return Fail(wantsJson, null, StatusCodes.Status400BadRequest, texts[FormTexts.Unavailable]);
         }
 
         StarterKitFormOptions options = _options.Value.Forms;
@@ -113,44 +118,48 @@ public sealed class ContactFormSubmissionHandler
         IPublishedElement? block = page is null ? null : FindBlock(page, blockKey);
         if (page is null || block is null)
         {
-            return Fail(wantsJson, null, StatusCodes.Status404NotFound, "This form is no longer available.");
+            return Fail(wantsJson, null, StatusCodes.Status404NotFound, texts[FormTexts.Unavailable]);
         }
 
         string returnUrl = ReturnUrl(page, blockKey);
+        string? thankYou = ThankYouUrl(block);
 
         // Bots: honeypot filled or the form was submitted impossibly fast → pretend success, store nothing.
         if (!string.IsNullOrEmpty(form[ContactFormFields.Honeypot]))
         {
-            return Success(wantsJson, returnUrl, block);
+            return Success(wantsJson, returnUrl, block, texts, thankYou);
         }
 
         TimingTokenResult timing = _tokens.Validate(form[ContactFormFields.Timing], pageKey, blockKey, options.MinimumFillSeconds);
         if (timing == TimingTokenResult.TooFast)
         {
-            return Success(wantsJson, returnUrl, block);
+            return Success(wantsJson, returnUrl, block, texts, thankYou);
         }
 
         if (timing != TimingTokenResult.Valid)
         {
-            return Fail(wantsJson, returnUrl, StatusCodes.Status400BadRequest, "This form has expired. Please reload the page and try again.");
+            return Fail(wantsJson, returnUrl, StatusCodes.Status400BadRequest, texts[FormTexts.Expired]);
         }
 
         if (!TryConsumeRateLimit(http, options))
         {
-            return Fail(wantsJson, returnUrl, StatusCodes.Status429TooManyRequests, "Too many messages. Please try again in a few minutes.");
+            return Fail(wantsJson, returnUrl, StatusCodes.Status429TooManyRequests, texts[FormTexts.TooMany]);
         }
+
+        IReadOnlyList<string> topics = ContactFormRules.ParseTopics(PublishedValues.Text(block, "topicOptions"));
+        bool phoneRequired = PublishedValues.Bool(block, "phoneRequired");
 
         ContactFormInput input = new(
             Clean(form[ContactFormFields.Name]) ?? string.Empty,
             Clean(form[ContactFormFields.Email]) ?? string.Empty,
-            PublishedValues.Bool(block, "showPhone") ? Clean(form[ContactFormFields.Phone]) : null,
+            PublishedValues.Bool(block, "showPhone") || phoneRequired ? Clean(form[ContactFormFields.Phone]) : null,
             PublishedValues.Bool(block, "showCompany") ? Clean(form[ContactFormFields.Company]) : null,
-            PublishedValues.Bool(block, "showSubject") ? Clean(form[ContactFormFields.Subject]) : null,
+            PublishedValues.Bool(block, "showSubject") || topics.Count > 0 ? Clean(form[ContactFormFields.Subject]) : null,
             Clean(form[ContactFormFields.Message], keepNewLines: true) ?? string.Empty,
             string.Equals(form[ContactFormFields.Consent], "true", StringComparison.OrdinalIgnoreCase));
 
-        bool requireConsent = PublishedValues.Text(block, "consentText") is not null;
-        IReadOnlyDictionary<string, string> errors = ContactFormValidator.Validate(input, requireConsent);
+        ContactFormRules rules = new(PublishedValues.Text(block, "consentText") is not null, phoneRequired, topics);
+        IReadOnlyDictionary<string, string> errors = ContactFormValidator.Validate(input, rules, texts);
         if (errors.Count > 0)
         {
             return wantsJson
@@ -206,10 +215,10 @@ public sealed class ContactFormSubmissionHandler
         if (!options.StoreSubmissions && status != FormSubmissionStatus.Sent)
         {
             // Nowhere to keep the lead: tell the visitor rather than silently dropping it.
-            return Fail(wantsJson, returnUrl, StatusCodes.Status503ServiceUnavailable, "Sorry, your message could not be sent right now. Please email us instead.");
+            return Fail(wantsJson, returnUrl, StatusCodes.Status503ServiceUnavailable, texts[FormTexts.EmailUs]);
         }
 
-        return Success(wantsJson, returnUrl, block);
+        return Success(wantsJson, returnUrl, block, texts, thankYou);
     }
 
     /// <summary>
@@ -418,10 +427,18 @@ public sealed class ContactFormSubmissionHandler
                ContactFormFields.ResultQuery + "=sent&b=" + blockKey.ToString("N") + "#umbfy-form-" + instance;
     }
 
-    private static IResult Success(bool json, string returnUrl, IPublishedElement block) =>
+    /// <summary>
+    /// Success: the Thank-you Page when the block has one (0.90; script and no-script alike), else the form's own
+    /// thank-you message.
+    /// </summary>
+    private static IResult Success(bool json, string returnUrl, IPublishedElement block, FormTexts texts, string? thankYou) =>
         json
-            ? Results.Json(new { ok = true, message = PublishedValues.Text(block, "successMessage") ?? "Thanks — we'll be in touch soon." })
-            : Results.Redirect(returnUrl, permanent: false);
+            ? Results.Json(new { ok = true, message = PublishedValues.Text(block, "successMessage") ?? texts[FormTexts.ContactSent], redirect = thankYou })
+            : Results.Redirect(thankYou ?? returnUrl, permanent: false);
+
+    /// <summary>The block's Thank-you Page as a safe local or http(s) URL, or null.</summary>
+    internal static string? ThankYouUrl(IPublishedElement block) =>
+        Rendering.BlockAppearanceMapper.SafeUrl(PublishedValues.Link(block, SiteBuilderAliases.ThankYouPage)?.Url);
 
     private static IResult Fail(bool json, string? returnUrl, int status, string message) =>
         json || returnUrl is null

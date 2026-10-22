@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.90.0
+
+**Contact Form and Newsletter Signup: translatable texts, a topic choice, required phone, contact details and a
+thank-you page.**
+
+- **Translatable texts:** every visitor-facing label and message has a Dictionary item under
+  **Translation › Umbfy.Forms** (35 items, created in English on install; existing items are never changed).
+  - Server messages follow the language the visitor saw (the page culture is posted with the form).
+  - Browser validation messages are translated too, with no extra markup on untranslated sites.
+- **Topic Options** (new field): one topic per line. Visitors must pick one from a list; it replaces the free-text
+  Subject field. The server accepts only the listed topics.
+- **Phone Number Is Required** (new field): makes the phone field required and shows it.
+- **Contact Details** (new tab): email (mailto link), phone (tel link), address and opening hours beside the form,
+  each with an icon. Address and hours keep their line breaks.
+- **Thank-you Page** (new field on both forms): after a successful send, visitors go to this page, with or without
+  JavaScript. The conversion event still fires first.
+- **Select styling:** dropdowns in forms match the text fields, with a custom arrow and focus ring.
+- **Schema:** additive only (seven optional fields, 35 Dictionary items). Forms without them render as before. See `docs/packages/StarterKit/FORMS.md`.
+
 ## 0.89.0
 
 **Logo Cloud: seven styles including a pausable scrolling row, logo colour and size, columns and buttons.**

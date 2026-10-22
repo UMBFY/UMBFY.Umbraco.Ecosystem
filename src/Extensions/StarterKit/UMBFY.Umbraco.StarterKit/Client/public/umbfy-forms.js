@@ -6,7 +6,9 @@
  * Campaign attribution: utm_* / click ids from the landing URL are sent with each submission. They are
  * remembered across pages (sessionStorage) only once the visitor accepted analytics or marketing
  * cookies; without consent only the current page's URL is used.
- * A successful submission dispatches "umbfy:conversion" ({ type: "contact" | "newsletter" }).
+ * A successful submission dispatches "umbfy:conversion" ({ type: "contact" | "newsletter" }), then opens the
+ * form's Thank-you Page when it has one.
+ * Messages come from the form's data-msg-* attributes (the site's translations, 0.90), else English.
  */
 (() => {
   const ATTRIBUTION_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "fbclid", "msclkid"];
@@ -76,17 +78,28 @@
     form.querySelectorAll(".umbfy-field__error").forEach((el) => { el.textContent = ""; el.hidden = true; });
   };
 
+  const DEFAULT_MESSAGES = {
+    required: "This field is required.",
+    email: "Please enter a valid email address.",
+    long: "This is too long.",
+    tick: "Please tick the box to continue.",
+    choose: "Please choose a topic.",
+    error: "Sorry, something went wrong. Please try again.",
+    network: "Network error — please check your connection and try again.",
+  };
+  const msg = (form, key) => form.getAttribute("data-msg-" + key) || DEFAULT_MESSAGES[key];
+
   const validate = (form) => {
     let firstInvalid = null;
-    form.querySelectorAll("input[required], textarea[required], input[type=email]").forEach((field) => {
+    form.querySelectorAll("input[required], textarea[required], select[required], input[type=email]").forEach((field) => {
       if (field.closest(".umbfy-hp")) return;
       let message = "";
       if (field.validity.valueMissing) {
-        message = field.type === "checkbox" ? "Please tick the box to continue." : "This field is required.";
+        message = field.type === "checkbox" ? msg(form, "tick") : field.tagName === "SELECT" ? msg(form, "choose") : msg(form, "required");
       } else if (field.validity.typeMismatch) {
-        message = "Please enter a valid email address.";
+        message = msg(form, "email");
       } else if (field.validity.tooLong) {
-        message = "This is too long.";
+        message = msg(form, "long");
       }
       setError(form, field.name, message);
       if (message && !firstInvalid) firstInvalid = field;
@@ -129,6 +142,8 @@
           form.remove();
           if (status) status.focus?.();
           window.dispatchEvent(new CustomEvent("umbfy:conversion", { detail: { type: isNewsletter ? "newsletter" : "contact" } }));
+          // Thank-you Page: only a local path or an http(s) address from the server.
+          if (typeof data.redirect === "string" && /^(\/(?!\/)|https?:\/\/)/.test(data.redirect)) location.assign(data.redirect);
           return;
         }
         if (data.errors) {
@@ -136,10 +151,10 @@
           const first = form.querySelector("[aria-invalid=true]");
           if (first) first.focus();
         } else {
-          showStatus("error", data.message || "Sorry, something went wrong. Please try again.");
+          showStatus("error", data.message || msg(form, "error"));
         }
       } catch {
-        showStatus("error", "Network error — please check your connection and try again.");
+        showStatus("error", msg(form, "network"));
       } finally {
         if (button && form.isConnected) { button.disabled = false; button.removeAttribute("aria-busy"); }
       }
