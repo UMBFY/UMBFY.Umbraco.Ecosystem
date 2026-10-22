@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.82.0
+
+**Feature Grid: every style works as named.**
+
+- **Featured First** really leads. Before, the first feature just took two columns with no emphasis, leaving a gap beside the second. Now it sits in a tinted panel with a larger icon and title. On desktops it is two columns wide, and two rows tall when the grid has three or more columns, with the other features packed around it. On phones it leads the list. The tint follows the text colour, so it reads on any background, and a first feature with its own background or Design keeps it.
+- **Minimal List** is a compact list: a divider above each feature, a small icon on the title's line, and the text under the title. Before, it looked like Icon Top with smaller text.
+- **Bordered Cards on a dark, brand or image section** were white cards holding the section's white text. They are now translucent with a light border.
+- **Icons and badges on dark, brand and image sections** take the section's text colour. A brand-coloured icon vanished on a brand band, and badges showed light text on a light pill.
+- **Icon Left / Minimal:** a feature without an icon no longer leaves an empty gutter.
+- **Title Style wins.** Minimal forced its title size over an editor's Title Style. Now it only sizes titles that have none, as does Featured First.
+- **Style picker:** every style has a description saying what it looks like. Bordered Cards, Minimal List and Featured First have their own thumbnails.
+- No schema or content changes. See `docs/packages/StarterKit/FEATURE-GRID.md`.
+
 ## 0.81.0
 
 **Call to Action: every style laid out properly.** The five CTA Banner styles shared one flat layout, so the image and buttons landed in the wrong places: a full-width image under every style, a third column in Horizontal, buttons outside the text column in Split, and a dark heading on a dark overlay in Full Background. Each style now has its own layout.

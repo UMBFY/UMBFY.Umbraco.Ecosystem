@@ -1,6 +1,6 @@
 import { UMBFY_COMPONENT_VARIANTS, UMBFY_VARIANTS } from "./variants.generated.js";
 
-export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip";
+export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | "grid" | "background" | "compact" | "statement" | "showcase" | "form" | "strip" | "featured" | "list" | "outlined";
 
 export interface VariantDescription {
   id: string;
@@ -12,6 +12,7 @@ export interface VariantDescription {
 /** Thumbnails that differ from the id-based guess for one component. */
 const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, VariantLayout>>>> = {
   "umbfy.component.cta-banner": { horizontal: "strip" },
+  "umbfy.component.feature-grid": { bordered: "outlined", minimal: "list", "featured-first": "featured" },
 };
 
 /**

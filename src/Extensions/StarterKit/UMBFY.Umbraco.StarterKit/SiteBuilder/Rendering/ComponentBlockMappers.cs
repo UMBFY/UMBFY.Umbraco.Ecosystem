@@ -273,14 +273,20 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         return context.ContentTypeAlias switch
         {
             ComponentSchemaAliases.FeatureGridContent => Build(context, StarterKitConstants.FeatureGridComponentId, "feature-grid",
-                () => new FeatureGridContent(
-                    heading.Text,
-                    FeatureItems(c, BlockMappingServices.DesktopColumns(context.Settings, BlockMappingServices.Columns(PublishedValues.Int(c, "columns")))),
-                    eyebrow,
-                    PublishedValues.Text(c, "description"),
-                    _services.ButtonGroup(c),
-                    HeadingLevel: headingLevel,
-                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                () =>
+                {
+                    int columns = BlockMappingServices.Columns(PublishedValues.Int(c, "columns"));
+                    int desktop = BlockMappingServices.DesktopColumns(context.Settings, columns);
+                    return new FeatureGridContent(
+                        heading.Text,
+                        FeatureItems(c, desktop),
+                        eyebrow,
+                        PublishedValues.Text(c, "description"),
+                        _services.ButtonGroup(c),
+                        HeadingLevel: headingLevel,
+                        Columns: columns,
+                        DesktopColumns: desktop);
+                },
                 content => content.Items.Count > 0 || content.Heading.Length > 0,
                 _markup.RenderFeatureGrid),
 

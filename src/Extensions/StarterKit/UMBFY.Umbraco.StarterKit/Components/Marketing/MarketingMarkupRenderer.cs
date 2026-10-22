@@ -49,11 +49,25 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         StringBuilder sb = OpenSection(model, "feature-grid", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
         // Div grid (not ul/li): these are layout cards, not a semantic list — same pattern as pricing plans.
         sb.Append("<div class=\"umbfy-feature-grid__items\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
-        foreach (FeatureItem item in c.Items)
+
+        // 0.82 Featured First: the first feature leads (two columns wide; two rows tall when there are 3+ columns).
+        string? featured = model.VariantId == "featured-first" && c.Items.Count > 1
+            ? (c.DesktopColumns > 0 ? c.DesktopColumns : c.Columns) >= 3 && c.Items.Count > 2
+                ? " umbfy-feature-grid__item--featured umbfy-feature-grid__item--featured-tall"
+                : " umbfy-feature-grid__item--featured"
+            : null;
+        for (int i = 0; i < c.Items.Count; i++)
         {
+            FeatureItem item = c.Items[i];
+
             // SK-08.13: a feature with its own settings carries classes/style; others match the grid as before.
             CardAppearance? look = item.Appearance;
             sb.Append("<div class=\"umbfy-feature-grid__item");
+            if (i == 0 && featured is not null)
+            {
+                sb.Append(featured);
+            }
+
             if (!string.IsNullOrWhiteSpace(look?.Classes))
             {
                 sb.Append(' ').Append(E(look.Classes));

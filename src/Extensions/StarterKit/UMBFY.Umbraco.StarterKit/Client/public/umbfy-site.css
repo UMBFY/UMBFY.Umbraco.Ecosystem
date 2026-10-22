@@ -1518,7 +1518,12 @@ html.umbfy-nav-open { overflow: hidden; }
 
 .umbfy-feature-grid__item { display: grid; gap: var(--umbfy-space-2, .5rem); align-content: start; }
 .umbfy-feature-grid__icon { --umbfy-icon-size: 2rem; color: var(--umbfy-color-primary, #2563eb); }
-.umbfy-has-bg-image .umbfy-feature-grid__icon { color: inherit; }
+/* On a dark, brand or image section, icons and badges of features without their own colours take the section's text
+   colour: a brand-coloured icon disappears on a brand band, and the light badge pill held light text (0.82). */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-feature-grid__item:not(.umbfy-scheme, [class*="umbfy-cd--preset-"]) .umbfy-feature-grid__icon { color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-feature-grid__item:not(.umbfy-scheme, [class*="umbfy-cd--preset-"]) .umbfy-badge {
+  background: color-mix(in srgb, currentColor 18%, transparent); color: inherit;
+}
 .umbfy-feature-grid__title { margin: 0 !important; font-size: var(--umbfy-type-h4-size, 1.15rem) !important; }
 .umbfy-feature-grid__title a { color: inherit; }
 .umbfy-feature-grid__item p { color: var(--umbfy-color-text-secondary, #334155); }
@@ -1549,19 +1554,38 @@ html.umbfy-nav-open { overflow: hidden; }
 @media (min-width: 64rem) {
   .umbfy-feature-grid__item.umbfy-card--span { grid-column: span var(--umbfy-span, 1); }
 }
-.umbfy-component--variant-icon-left .umbfy-feature-grid__item { grid-template-columns: auto 1fr; column-gap: var(--umbfy-space-4, 1rem); }
-.umbfy-component--variant-icon-left .umbfy-feature-grid__item > :not(.umbfy-feature-grid__icon) { grid-column: 2; }
+/* Icon Left: the icon in its own column beside the text (a feature without an icon keeps the full width). */
+.umbfy-component--variant-icon-left .umbfy-feature-grid__item:has(> .umbfy-feature-grid__icon) { grid-template-columns: auto 1fr; column-gap: var(--umbfy-space-4, 1rem); }
+.umbfy-component--variant-icon-left .umbfy-feature-grid__item:has(> .umbfy-feature-grid__icon) > :not(.umbfy-feature-grid__icon) { grid-column: 2; }
 .umbfy-component--variant-icon-left .umbfy-feature-grid__icon { grid-row: 1 / span 3; }
 .umbfy-component--variant-bordered .umbfy-feature-grid__item {
   padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0);
   border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); background: var(--umbfy-color-surface-primary, #fff);
 }
-.umbfy-component--variant-minimal .umbfy-feature-grid__icon { --umbfy-icon-size: 1.5rem; }
+/* On a dark, brand or image section a white card would carry the section's light text: use a translucent card. */
+.umbfy-on-dark.umbfy-component--variant-bordered .umbfy-feature-grid__item:not(.umbfy-scheme, [class*="umbfy-cd--preset-"]),
+.umbfy-has-bg-image.umbfy-component--variant-bordered .umbfy-feature-grid__item:not(.umbfy-scheme, [class*="umbfy-cd--preset-"]) {
+  background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .22);
+}
+.umbfy-component--variant-minimal .umbfy-feature-grid__icon { --umbfy-icon-size: 1.25rem; }
 /* Icons and badges follow the block's alignment (they are grid items, so text-align alone leaves them at the start). */
 :is(.umbfy-text-center, .umbfy-text-end):not(.umbfy-component--variant-icon-left) .umbfy-feature-grid__item > :is(.umbfy-feature-grid__icon, .umbfy-badge) { justify-self: center; }
 .umbfy-text-end:not(.umbfy-component--variant-icon-left) .umbfy-feature-grid__item > :is(.umbfy-feature-grid__icon, .umbfy-badge) { justify-self: end; }
+/* Featured First (0.82): the first feature leads in a tinted panel (tinted from the text colour, so it reads on any
+   background); a feature with its own background or Design keeps it. Two columns wide on desktops, two rows tall when
+   the grid has 3+ columns (the renderer adds --featured-tall); the other features pack around it. */
+.umbfy-feature-grid__item--featured {
+  padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)); align-content: center;
+  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+}
+.umbfy-feature-grid__item--featured:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: color-mix(in srgb, currentColor 6%, transparent); }
+.umbfy-feature-grid__item--featured .umbfy-feature-grid__icon { --umbfy-icon-size: 2.75rem; }
+.umbfy-feature-grid__item--featured .umbfy-feature-grid__title:not([class*="umbfy-type-"]) { font-size: var(--umbfy-type-h3-size, 1.35rem) !important; }
+.umbfy-feature-grid__item--featured > p { font-size: var(--umbfy-type-body-large-size, 1.125rem); }
 @media (min-width: 64rem) {
-  .umbfy-component--variant-featured-first .umbfy-feature-grid__item:first-child { grid-column: span 2; font-size: 1.1rem; }
+  .umbfy-feature-grid__items:has(> .umbfy-feature-grid__item--featured) { grid-auto-flow: dense; }
+  .umbfy-feature-grid__item--featured { grid-column: span 2; }
+  .umbfy-feature-grid__item--featured-tall { grid-row: span 2; }
 }
 
 /* Cards (0.76). The card carries the look (panel, scheme, corners, shadow) and is a size container; inside, the image
@@ -2311,9 +2335,19 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-icon-list .umbfy-badge { vertical-align: middle; margin-inline-start: var(--umbfy-space-2, .5rem); }
 
 /* Feature Grid › Minimal list */
-.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__items { gap: var(--umbfy-space-4, 1rem) var(--umbfy-space-8, 2rem); }
-.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__item { gap: var(--umbfy-space-1, .25rem); }
-.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__title { font-size: var(--umbfy-type-body-size, 1rem) !important; }
+/* 0.82: a compact list. A divider above each feature; the small icon sits on the title's line (the title moves up to
+   the first row, the badge follows it), the text lines up under the title. */
+.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__items { gap: var(--umbfy-space-5, 1.25rem) var(--umbfy-space-8, 2rem); }
+.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__item {
+  gap: var(--umbfy-space-1, .25rem) var(--umbfy-space-3, .75rem);
+  padding-top: var(--umbfy-space-4, 1rem); border-top: var(--umbfy-border-width, 1px) solid var(--umbfy-color-border-subtle, #e2e8f0);
+}
+.umbfy-on-dark.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__item { border-top-color: rgb(255 255 255 / .22); }
+.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__title:not([class*="umbfy-type-"]) { font-size: var(--umbfy-type-body-size, 1rem) !important; }
+.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__item > .umbfy-feature-grid__title { order: -1; }
+.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__item > .umbfy-feature-grid__icon { order: -2; align-self: center; }
+.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__item:has(> .umbfy-feature-grid__icon) { grid-template-columns: auto 1fr; }
+.umbfy-component--feature-grid.umbfy-component--variant-minimal .umbfy-feature-grid__item:has(> .umbfy-feature-grid__icon) > :not(.umbfy-feature-grid__icon) { grid-column: 2; }
 
 /* Card Grid › Featured: the first card leads */
 @media (min-width: 64rem) {

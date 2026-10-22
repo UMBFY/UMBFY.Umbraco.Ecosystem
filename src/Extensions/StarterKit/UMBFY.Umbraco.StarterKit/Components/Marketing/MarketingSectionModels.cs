@@ -10,7 +10,9 @@ public sealed record FeatureGridContent(
     string? Description = null,
     UmbfyButtonGroup? Buttons = null,
     int HeadingLevel = 2,
-    int Columns = 3);
+    int Columns = 3,
+    // Columns on desktops after the Grid Layout setting (0 = Columns). Featured First only spans two rows from 3 up.
+    int DesktopColumns = 0);
 
 public sealed record CardGridContent(
     string Heading,
