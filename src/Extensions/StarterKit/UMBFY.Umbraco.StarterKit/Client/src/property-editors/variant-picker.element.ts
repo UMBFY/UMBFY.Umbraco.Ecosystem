@@ -938,6 +938,96 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         background: linear-gradient(var(--s), var(--s)) 0 40% / 58% 3px no-repeat,
           linear-gradient(var(--e), var(--e)) 100% 40% / 20% 2px no-repeat;
       }
+      /* 0.92 Gallery: each mark is an image. Video: the player (with its play button) and the text beside it. */
+      .thumb:is([data-layout^="gallery-"], [data-layout^="video-"]) {
+        --e: var(--uui-color-border-emphasis);
+        --s: var(--uui-color-selected);
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+        gap: 4px;
+      }
+      .thumb:is([data-layout^="gallery-"], [data-layout^="video-"]) i,
+      .thumb[data-layout^="gallery-"]::after {
+        border-radius: 2px;
+        background: var(--e);
+      }
+      .thumb[data-layout="gallery-grid"] i {
+        align-self: center;
+        aspect-ratio: 4 / 3;
+      }
+      .thumb[data-layout="gallery-masonry"] i {
+        align-self: start;
+        height: 100%;
+      }
+      .thumb[data-layout="gallery-masonry"] i:nth-child(2) {
+        height: 62%;
+      }
+      .thumb[data-layout="gallery-masonry"] i:nth-child(3) {
+        height: 82%;
+      }
+      .thumb[data-layout="gallery-featured"] {
+        grid-template-columns: 2fr 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      .thumb[data-layout="gallery-featured"] i:first-child {
+        grid-row: 1 / -1;
+      }
+      .thumb[data-layout="gallery-carousel"] {
+        grid-template-columns: repeat(4, 1fr);
+        margin-inline: -4px;
+        mask-image: linear-gradient(90deg, #000 70%, transparent);
+      }
+      .thumb[data-layout="gallery-carousel"] i {
+        align-self: center;
+        aspect-ratio: 3 / 4;
+      }
+      .thumb:is([data-layout="gallery-carousel"], [data-layout="gallery-mosaic"])::after {
+        content: "";
+      }
+      .thumb[data-layout="gallery-carousel"]::after {
+        align-self: center;
+        aspect-ratio: 3 / 4;
+      }
+      .thumb[data-layout="gallery-mosaic"] {
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: 1fr 1fr;
+      }
+      .thumb[data-layout="gallery-mosaic"] i:first-child {
+        grid-column: span 2;
+        grid-row: span 2;
+      }
+      .thumb[data-layout="gallery-mosaic"]::before {
+        content: "";
+        order: 1;
+        border-radius: 2px;
+        background: var(--e);
+      }
+      .thumb[data-layout="gallery-mosaic"]::after {
+        order: 1;
+      }
+      .thumb[data-layout^="video-"] i:first-child {
+        grid-column: 1 / -1;
+        align-self: center;
+        aspect-ratio: 16 / 9;
+        background: radial-gradient(circle, var(--s) 0 5px, transparent 5.5px), var(--e);
+      }
+      .thumb[data-layout^="video-"] i:not(:first-child) {
+        display: none;
+      }
+      .thumb[data-layout="video-centred"] i:first-child {
+        justify-self: center;
+        width: 66%;
+      }
+      .thumb:is([data-layout="video-text"], [data-layout="video-first"]) {
+        background: linear-gradient(var(--s), var(--s)) 6px 40% / calc(36% - 12px) 5px no-repeat,
+          linear-gradient(var(--e), var(--e)) 6px 58% / calc(28% - 12px) 3px no-repeat,
+          var(--uui-color-surface-alt);
+        padding-inline-start: 40%;
+      }
+      .thumb[data-layout="video-first"] {
+        background-position: calc(100% - 6px) 40%, calc(100% - 6px) 58%, 0 0;
+        padding-inline: 6px 40%;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

@@ -107,7 +107,9 @@ public sealed record ImageGalleryContent(
     IReadOnlyList<GalleryItem> Items,
     string? Description = null,
     bool EnableLightbox = false,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    string ImageShape = "auto");
 
 public sealed record IconListContent(
     string Heading,
@@ -127,6 +129,10 @@ public sealed record RelatedContentSection(
     bool HideExcerpts = false,
     int Columns = 3);
 
+/// <summary>
+/// Video Embed. YouTube / Vimeo play in an allow-listed iframe (<see cref="Provider"/> + <see cref="EmbedUrl"/>);
+/// since 0.92 a video file from Media plays in a native player (<see cref="VideoUrl"/>).
+/// </summary>
 public sealed record VideoEmbedContent(
     string Heading,
     ApprovedVideoProvider Provider,
@@ -134,7 +140,22 @@ public sealed record VideoEmbedContent(
     string? PosterUrl = null,
     string? Caption = null,
     string AspectRatio = "16/9",
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    string? VideoUrl = null,
+    string? Description = null,
+    UmbfyButtonGroup? Buttons = null,
+    string? Title = null)
+{
+    public bool HasFile => !string.IsNullOrWhiteSpace(VideoUrl);
+
+    public bool HasEmbed => Provider != ApprovedVideoProvider.None && !string.IsNullOrWhiteSpace(EmbedUrl);
+
+    public bool HasVideo => HasFile || HasEmbed;
+
+    /// <summary>The player's accessible name: Title (the video's alt text), else the heading, else "Video".</summary>
+    public string PlayerTitle => !string.IsNullOrWhiteSpace(Title) ? Title!
+        : !string.IsNullOrWhiteSpace(Heading) ? Heading : "Video";
+}
 
 public sealed record TabsContent(
     string Heading,

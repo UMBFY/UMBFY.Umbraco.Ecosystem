@@ -88,7 +88,8 @@ public sealed class Sk070PropertyCleanupTests
     public void Schema_NoIntroTextStyleWhereThereIsNoIntro_AndItIsRetiredOnUpgrade()
     {
         Assert.Contains(new RetiredProperty(ComponentSchemaAliases.TabsSettingsKey, SiteBuilderAliases.TextStyle), RetiredSchema.Properties);
-        Assert.Contains(new RetiredProperty(ComponentSchemaAliases.VideoEmbedSettingsKey, SiteBuilderAliases.TextStyle), RetiredSchema.Properties);
+        // 0.92: Video has a Description again, so its Intro Text Style is installed, not retired.
+        Assert.DoesNotContain(new RetiredProperty(ComponentSchemaAliases.VideoEmbedSettingsKey, SiteBuilderAliases.TextStyle), RetiredSchema.Properties);
     }
 
     [Fact]

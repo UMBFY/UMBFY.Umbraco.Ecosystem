@@ -3,6 +3,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import "@umbraco-cms/backoffice/media";
 import type { UmbInputMediaElement } from "@umbraco-cms/backoffice/media";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
+import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { SCHEMA_VERSION } from "../shared/contracts.js";
 import { editorStyles } from "../shared/styles.js";
 
@@ -35,6 +36,8 @@ const KINDS: Array<{ id: MediaSourceKind; title: string; help: string }> = [
 /**
  * Typed media for Hero (and similar): Image / Video file use the media picker; YouTube / Vimeo take a
  * share URL plus an optional poster from Media (server falls back to the provider cover when empty).
+ * Data type settings (0.92): `kinds` limits the types offered (e.g. "video,youtube,vimeo" for Video Embed) and
+ * `poster: false` hides the poster picker where the block has its own Poster field.
  */
 @customElement("umbfy-sk-media-source")
 export class UmbfySkMediaSourceElement extends UmbLitElement {
@@ -47,10 +50,19 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
     return this._value.kind === "none" ? undefined : this._value;
   }
 
+  @property({ attribute: false })
+  public set config(config: UmbPropertyEditorConfigCollection | undefined) {
+    const kinds = readKinds(config?.getValueByAlias<unknown>("kinds"));
+    this._kinds = kinds.length > 0 ? KINDS.filter((k) => kinds.includes(k.id)) : KINDS;
+    this._poster = config?.getValueByAlias<unknown>("poster") !== false;
+  }
+
   @property({ type: Boolean, reflect: true })
   public readonly = false;
 
   @state() private _value: MediaSourceValue = { ...DEFAULT };
+  @state() private _kinds = KINDS;
+  @state() private _poster = true;
 
   #commit(patch: Partial<MediaSourceValue>): void {
     if (this.readonly) return;
@@ -95,9 +107,9 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
     const kind = this._value.kind;
     return html`
       <div class="sk-editor">
-        <p class="sk-help">Pick one media type. Click again to clear. Image and video open the media picker; YouTube / Vimeo need a share link (poster optional — cover image is used when empty).</p>
+        <p class="sk-help">${this.#help()}</p>
         <div class="grid" role="group" aria-label="Media type">
-          ${KINDS.map((k) => {
+          ${this._kinds.map((k) => {
             const checked = kind === k.id;
             return html`
               <button
@@ -115,13 +127,27 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
           })}
         </div>
         ${kind === "none"
-          ? html`<p class="sk-help tip">No media — the hero shows text and buttons only.</p>`
+          ? html`<p class="sk-help tip">Nothing selected.</p>`
           : this.#fields(kind)}
       </div>
     `;
   }
 
+  #help(): string {
+    const picker = this._kinds.some((k) => k.id === "image" || k.id === "video");
+    const links = this._kinds.some((k) => k.id === "youtube" || k.id === "vimeo");
+    return [
+      "Pick one type. Click again to clear.",
+      picker ? "Image and video file open the media picker." : "",
+      links ? `YouTube / Vimeo need a share link${this._poster ? " (poster optional: the cover image is used when empty)" : ""}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+
   #fields(kind: MediaSourceKind) {
+    // A file link typed before this field used the media picker (0.92 Video Embed): still played until a file is picked.
+    const linkedFile = kind === "video" && !this._value.mediaKey && this._value.url ? this._value.url : undefined;
     return html`
       <div class="fields">
         ${kind === "image"
@@ -140,6 +166,7 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
               "Pick a .mp4 or .webm file from Media.",
             )
           : nothing}
+        ${linkedFile ? html`<p class="hint">Currently linked: <code>${linkedFile}</code>. Pick a file to replace it.</p>` : nothing}
         ${kind === "youtube" || kind === "vimeo"
           ? html`<label class="field">
               <span class="label">${kind === "youtube" ? "YouTube URL" : "Vimeo URL"}</span>
@@ -166,7 +193,7 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
               />
             </label>`
           : nothing}
-        ${kind === "video" || kind === "youtube" || kind === "vimeo"
+        ${this._poster && (kind === "video" || kind === "youtube" || kind === "vimeo")
           ? this.#mediaPicker(
               "Poster image (optional)",
               this._value.posterKey,
@@ -247,7 +274,26 @@ export class UmbfySkMediaSourceElement extends UmbLitElement {
   ];
 }
 
+function readKinds(raw: unknown): MediaSourceKind[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
+  return list.map((k) => String(k).trim().toLowerCase()).filter((k): k is MediaSourceKind => KINDS.some((x) => x.id === k));
+}
+
+/** A plain link stored before the field used this editor: YouTube, Vimeo or a video file. */
+function fromLink(raw: string): MediaSourceValue {
+  const url = raw.trim();
+  const kind: MediaSourceKind = /(^|\.|\/\/)(youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(url)
+    ? "youtube"
+    : /(^|\.|\/\/)vimeo\.com\//i.test(url)
+      ? "vimeo"
+      : /\.(mp4|webm)([?#]|$)/i.test(url)
+        ? "video"
+        : "none";
+  return kind === "none" ? { ...DEFAULT } : { ...DEFAULT, kind, url };
+}
+
 function normalize(raw: unknown): MediaSourceValue {
+  if (typeof raw === "string") return fromLink(raw);
   if (!raw || typeof raw !== "object") return { ...DEFAULT };
   const o = raw as MediaSourceValue;
   const allowed = ["image", "video", "youtube", "vimeo"] as const;

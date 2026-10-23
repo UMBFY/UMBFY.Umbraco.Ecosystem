@@ -7,7 +7,9 @@ export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | 
   | "team-grid" | "team-cards" | "team-featured" | "team-compact" | "team-round" | "team-list" | "team-split"
   | "steps-list" | "steps-row" | "steps-timeline" | "steps-cards" | "steps-icons" | "steps-zigzag" | "steps-split"
   | "work-grid" | "work-featured" | "work-rows" | "work-compact" | "work-overlay" | "work-carousel"
-  | "pages-cards" | "pages-compact" | "pages-list" | "pages-featured" | "pages-titles";
+  | "pages-cards" | "pages-compact" | "pages-list" | "pages-featured" | "pages-titles"
+  | "gallery-grid" | "gallery-masonry" | "gallery-featured" | "gallery-carousel" | "gallery-mosaic"
+  | "video-wide" | "video-centred" | "video-text" | "video-first";
 
 export interface VariantDescription {
   id: string;
@@ -70,6 +72,19 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     list: "pages-list",
     featured: "pages-featured",
     minimal: "pages-titles",
+  },
+  "umbfy.component.image-gallery": {
+    grid: "gallery-grid",
+    masonry: "gallery-masonry",
+    featured: "gallery-featured",
+    carousel: "gallery-carousel",
+    mosaic: "gallery-mosaic",
+  },
+  "umbfy.component.video-embed": {
+    responsive: "video-wide",
+    contained: "video-centred",
+    split: "video-text",
+    "split-reverse": "video-first",
   },
   "umbfy.component.logo-cloud": {
     "static-grid": "logos-grid",

@@ -248,7 +248,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     private static void AppendContentMedia(StringBuilder sb, ContentMediaContent c, ContentMediaLayout layout)
     {
         string? poster = c.PosterUrl ?? c.MediaUrl;
-        string title = !string.IsNullOrWhiteSpace(c.MediaAlt) ? c.MediaAlt! : c.Heading;
+        string title = !string.IsNullOrWhiteSpace(c.MediaAlt) ? c.MediaAlt!
+            : !string.IsNullOrWhiteSpace(c.Heading) ? c.Heading : "Video";
         sb.Append("<div class=\"umbfy-content-media__media");
         if (c.HasVideo)
         {
@@ -258,26 +259,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("\">");
         if (c.VideoKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && c.HasVideo)
         {
-            sb.Append("<div class=\"umbfy-video\"><iframe src=\"").Append(E(c.EmbedUrl!)).Append('"');
-            if (!string.IsNullOrWhiteSpace(poster))
-            {
-                sb.Append(" srcdoc=\"").Append(E(PosterDocument(c.EmbedUrl!, poster, title))).Append('"');
-            }
-
-            sb.Append(" title=\"").Append(E(title))
-                .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe></div>");
+            sb.Append("<div class=\"umbfy-video\">");
+            AppendVideoFrame(sb, c.EmbedUrl!, poster, title);
+            sb.Append("</div>");
         }
         else if (c.HasVideo)
         {
-            sb.Append("<video controls playsinline preload=\"metadata\"");
-            if (!string.IsNullOrWhiteSpace(poster))
-            {
-                sb.Append(" poster=\"").Append(E(poster)).Append('"');
-            }
-
-            sb.Append(" aria-label=\"").Append(E(title)).Append("\"><source src=\"").Append(E(c.VideoUrl!)).Append("\" type=\"")
-                .Append(c.VideoUrl!.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4")
-                .Append("\"></video>");
+            AppendVideoFile(sb, c.VideoUrl!, poster, title);
         }
         else
         {
@@ -924,39 +912,78 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("</table></div>");
     }
 
+    /// <summary>
+    /// Image Gallery (0.92). Grid, Featured First and Mosaic sit in columns (Grid Layout applies), Masonry keeps each
+    /// image's own shape, Carousel scrolls sideways with previous / next buttons. With Open in Lightbox each image is a
+    /// link to a large version: umbfy-lightbox.js shows it over the page; without JavaScript the link opens the image.
+    /// </summary>
     public string RenderGallery(MarketingRenderModel<ImageGalleryContent> model)
     {
         ImageGalleryContent c = model.Content;
+        string variant = GalleryLayout.Normalize(model.VariantId);
+        string? ratio = GalleryLayout.Ratio(variant, c.ImageShape);
+        bool carousel = variant == "carousel" && c.Items.Count > 1;
         StringBuilder sb = OpenSection(model, "image-gallery", c.HeadingLevel, c.Heading, null, c.Description);
-        sb.Append("<ul class=\"umbfy-gallery__list\"").Append(CarouselAttributes(model, "Images")).Append('>');
-        foreach (GalleryItem item in c.Items)
+        if (carousel)
         {
-            bool zoom = c.EnableLightbox && !string.IsNullOrWhiteSpace(item.ImageUrl);
-            sb.Append("<li><figure>");
-            if (zoom)
+            sb.Append("<div class=\"umbfy-carousel\" data-umbfy-carousel>");
+        }
+
+        sb.Append("<ul class=\"umbfy-gallery__list umbfy-gallery__list--").Append(variant).Append('"');
+        if (ratio is not null)
+        {
+            sb.Append(" style=\"--umbfy-gallery-ratio:").Append(ratio).Append('"');
+        }
+
+        if (c.EnableLightbox)
+        {
+            sb.Append(" data-umbfy-lightbox");
+        }
+
+        sb.Append(CarouselAttributes(model, "Images")).Append('>');
+        for (int i = 0; i < c.Items.Count; i++)
+        {
+            GalleryItem item = c.Items[i];
+            bool lead = GalleryLayout.IsLead(variant, i);
+            sb.Append("<li class=\"umbfy-gallery__item").Append(lead ? " umbfy-gallery__item--lead" : string.Empty).Append("\"><figure class=\"umbfy-gallery__figure\">");
+            if (c.EnableLightbox)
             {
-                // "Open images full size": a plain link to the original, so it also works without JavaScript.
-                sb.Append("<a class=\"umbfy-gallery__zoom\" href=\"").Append(E(item.ImageUrl)).Append("\" target=\"_blank\" rel=\"noopener\">");
+                // A large version (resized when the image can be), so the lightbox never loads a camera original.
+                string large = Rendering.ResponsiveImages.SrcSet(item.ImageUrl) is null
+                    ? item.ImageUrl
+                    : Rendering.ResponsiveImages.WidthUrl(item.ImageUrl, 1920);
+                sb.Append("<a class=\"umbfy-gallery__zoom\" href=\"").Append(E(large)).Append("\" data-umbfy-lightbox-item>");
             }
 
-            sb.Append("<img src=\"").Append(E(item.ThumbnailUrl ?? item.ImageUrl))
+            string src = item.ThumbnailUrl ?? item.ImageUrl;
+            sb.Append("<img src=\"").Append(E(src))
                 .Append("\" alt=\"").Append(E(item.AltText ?? string.Empty)).Append('"')
-                .Append(Rendering.ResponsiveImages.Attributes(item.ThumbnailUrl ?? item.ImageUrl, Rendering.ResponsiveImages.Thumbnail))
-                .Append(" loading=\"lazy\" decoding=\"async\" width=\"400\" height=\"300\" />");
-            if (zoom)
+                .Append(Rendering.ResponsiveImages.Attributes(src, lead ? Rendering.ResponsiveImages.Half : Rendering.ResponsiveImages.Card))
+                .Append(" loading=\"lazy\" decoding=\"async\" width=\"").Append(item.Width ?? 1200)
+                .Append("\" height=\"").Append(item.Height ?? 900).Append("\" />");
+            if (c.EnableLightbox)
             {
-                sb.Append("<span class=\"umbfy-visually-hidden\"> (opens the full-size image in a new tab)</span></a>");
+                sb.Append("<span class=\"umbfy-visually-hidden\"> (view larger)</span></a>");
             }
 
             if (!string.IsNullOrWhiteSpace(item.Caption))
             {
-                sb.Append("<figcaption>").Append(E(item.Caption)).Append("</figcaption>");
+                sb.Append("<figcaption class=\"umbfy-gallery__caption\">").Append(E(item.Caption)).Append("</figcaption>");
             }
 
             sb.Append("</figure></li>");
         }
 
         sb.Append("</ul>");
+        if (carousel)
+        {
+            sb.Append("<div class=\"umbfy-carousel__controls\" hidden>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous images\"><span aria-hidden=\"true\">&#8249;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"Next images\"><span aria-hidden=\"true\">&#8250;</span></button>")
+                .Append("</div></div>");
+        }
+
+        AppendButtons(sb, c.Buttons);
         return Close(sb);
     }
 
@@ -1121,33 +1148,95 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
     }
 
+    /// <summary>
+    /// Video Embed (0.92). Full Width and Centred put the player under the heading; Text Beside and Video First put the
+    /// heading, description and buttons beside it (above it on phones). A file from Media plays in the native player;
+    /// YouTube / Vimeo play in an allow-listed iframe that, with a poster, loads only when the visitor presses play.
+    /// </summary>
     public string RenderVideo(MarketingRenderModel<VideoEmbedContent> model)
     {
         VideoEmbedContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "video-embed", c.HeadingLevel, c.Heading, null, null);
-        if (string.IsNullOrWhiteSpace(c.EmbedUrl) || c.Provider == ApprovedVideoProvider.None)
+        string variant = VideoLayout.Normalize(model.VariantId);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "video-embed", null);
+        sb.Append("<div class=\"umbfy-container\">");
+        if (VideoLayout.IntroBeside(variant))
         {
-            sb.Append("<p class=\"umbfy-video__unavailable\">Video unavailable.</p>");
-            return Close(sb);
+            sb.Append("<div class=\"umbfy-video-embed__split umbfy-video-embed__split--").Append(variant).Append("\"><div class=\"umbfy-video-embed__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Description, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendVideoPlayer(sb, c, variant);
+            sb.Append("</div>");
+        }
+        else
+        {
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Description, null);
+            AppendVideoPlayer(sb, c, variant);
+            AppendButtons(sb, c.Buttons);
         }
 
-        sb.Append("<div class=\"umbfy-video\" style=\"aspect-ratio:").Append(SafeAspectRatio(c.AspectRatio)).Append("\">");
-        sb.Append("<iframe src=\"").Append(E(c.EmbedUrl)).Append('"');
-        if (!string.IsNullOrWhiteSpace(c.PosterUrl))
+        return Close(sb);
+    }
+
+    private static void AppendVideoPlayer(StringBuilder sb, VideoEmbedContent c, string variant)
+    {
+        sb.Append("<div class=\"umbfy-video-embed__media umbfy-video-embed__media--").Append(variant).Append("\">");
+        if (!c.HasVideo)
         {
-            // Poster: the player loads only when the visitor presses play (also without JavaScript).
-            sb.Append(" srcdoc=\"").Append(E(PosterDocument(c))).Append('"');
+            // Only reached in preview: on the site a Video without a playable source is not rendered.
+            sb.Append("<p class=\"umbfy-video__unavailable\">Video unavailable.</p></div>");
+            return;
         }
 
-        sb.Append(" title=\"").Append(E(c.Heading))
-            .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe>");
+        sb.Append("<div class=\"umbfy-video").Append(c.HasFile ? " umbfy-video--file" : string.Empty)
+            .Append("\" style=\"aspect-ratio:").Append(SafeAspectRatio(c.AspectRatio)).Append("\">");
+        if (c.HasFile)
+        {
+            AppendVideoFile(sb, c.VideoUrl!, c.PosterUrl, c.PlayerTitle);
+        }
+        else
+        {
+            AppendVideoFrame(sb, c.EmbedUrl!, c.PosterUrl, c.PlayerTitle);
+        }
+
         sb.Append("</div>");
         if (!string.IsNullOrWhiteSpace(c.Caption))
         {
             sb.Append("<p class=\"umbfy-video__caption\">").Append(E(c.Caption)).Append("</p>");
         }
 
-        return Close(sb);
+        sb.Append("</div>");
+    }
+
+    /// <summary>
+    /// YouTube / Vimeo in a sandboxed iframe. With a poster the player loads only when the visitor presses play
+    /// (also without JavaScript): the iframe starts as a small poster page linking to the player.
+    /// </summary>
+    private static void AppendVideoFrame(StringBuilder sb, string embedUrl, string? posterUrl, string title)
+    {
+        sb.Append("<iframe src=\"").Append(E(embedUrl)).Append('"');
+        if (!string.IsNullOrWhiteSpace(posterUrl))
+        {
+            sb.Append(" srcdoc=\"").Append(E(PosterDocument(embedUrl, posterUrl, title))).Append('"');
+        }
+
+        sb.Append(" title=\"").Append(E(title))
+            .Append("\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"></iframe>");
+    }
+
+    /// <summary>A video file in the native player: nothing downloads until play when there is a poster.</summary>
+    private static void AppendVideoFile(StringBuilder sb, string url, string? posterUrl, string title)
+    {
+        bool poster = !string.IsNullOrWhiteSpace(posterUrl);
+        sb.Append("<video controls playsinline preload=\"").Append(poster ? "none" : "metadata").Append('"');
+        if (poster)
+        {
+            sb.Append(" poster=\"").Append(E(posterUrl!)).Append('"');
+        }
+
+        sb.Append(" aria-label=\"").Append(E(title)).Append("\"><source src=\"").Append(E(url)).Append("\" type=\"")
+            .Append(MediaSourceValue.VideoMimeType(url)).Append("\"></video>");
     }
 
     /// <summary>A carousel scrolls sideways, so keyboard users must be able to focus it (WCAG 2.1.1).</summary>
@@ -1155,8 +1244,6 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         string.Equals(model.VariantId, "carousel", StringComparison.OrdinalIgnoreCase)
             ? " tabindex=\"0\" aria-label=\"" + label + " (scroll sideways)\""
             : string.Empty;
-
-    private static string PosterDocument(VideoEmbedContent c) => PosterDocument(c.EmbedUrl!, c.PosterUrl!, c.Heading);
 
     private static string PosterDocument(string embedUrl, string posterUrl, string title)
     {

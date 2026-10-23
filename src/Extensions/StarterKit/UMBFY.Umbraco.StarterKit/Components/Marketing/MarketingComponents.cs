@@ -307,7 +307,7 @@ public sealed class ImageGalleryComponent : IComponentDescriptor
     public string Id => StarterKitConstants.ImageGalleryComponentId;
     public string Name => "Image Gallery";
     public string Category => ComponentCategory.MediaAndGalleries.Id;
-    public string Description => "Responsive image gallery with optional lightbox.";
+    public string Description => "Images in a grid, masonry, mosaic or carousel, with an optional lightbox.";
     public string Icon => "icon-pictures-alt";
     public IReadOnlyList<string> Keywords { get; } = ["gallery", "images", "photos"];
     public string ContentSchemaReference => "umbfy.content.image-gallery/1";
@@ -316,14 +316,15 @@ public sealed class ImageGalleryComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.ImageGallerySettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("grid", "Grid", "Equal grid."),
-        new("masonry", "Masonry-like", "Varied heights."),
-        new("featured", "Featured Image", "Lead image."),
-        new("carousel", "Carousel", "Images in a row that scrolls sideways (swipe, trackpad or keyboard)."),
+        new("grid", "Grid", "Images of one shape in even columns."),
+        new("masonry", "Masonry", "Each image keeps its own shape, in columns like a pinboard."),
+        new("featured", "Featured First", "The first image large, the rest beside and below it."),
+        new("carousel", "Carousel", "One row that scrolls sideways (swipe, trackpad or keyboard), with previous / next buttons."),
+        new("mosaic", "Mosaic", "One large tile and four small ones, repeating and switching sides; captions on the images."),
     ];
     public string DefaultVariantId => "grid";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
-    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentCapability Capabilities => Mc.WithButtons;
     public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
     public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:image-gallery"];
     public string ViewFolder => "ImageGallery";
@@ -395,21 +396,23 @@ public sealed class VideoEmbedComponent : IComponentDescriptor
     public string Id => StarterKitConstants.VideoEmbedComponentId;
     public string Name => "Video Embed";
     public string Category => ComponentCategory.MediaAndGalleries.Id;
-    public string Description => "Allow-listed video embeds with safe iframe attributes.";
+    public string Description => "A video file from Media, or YouTube / Vimeo in a safe player that loads on play.";
     public string Icon => "icon-video";
-    public IReadOnlyList<string> Keywords { get; } = ["video", "youtube", "vimeo", "embed"];
+    public IReadOnlyList<string> Keywords { get; } = ["video", "youtube", "vimeo", "embed", "mp4"];
     public string ContentSchemaReference => "umbfy.content.video-embed/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
     public string ContentElementAlias => ComponentSchemaAliases.VideoEmbedContent;
     public string SettingsElementAlias => ComponentSchemaAliases.VideoEmbedSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("responsive", "Responsive", "Responsive frame."),
-        new("contained", "Contained", "Contained frame."),
+        new("responsive", "Full Width", "The player across the container, under the heading."),
+        new("contained", "Centred", "A narrower player in the middle, for talking heads and short clips."),
+        new("split", "Text Beside", "Heading, description and buttons on the left, the video on the right."),
+        new("split-reverse", "Video First", "The video on the left, heading, description and buttons on the right."),
     ];
     public string DefaultVariantId => "responsive";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
-    public ComponentCapability Capabilities => Mc.Standard | ComponentCapability.SupportsTracking;
+    public ComponentCapability Capabilities => Mc.WithButtons | ComponentCapability.SupportsTracking;
     public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
     public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:video-embed"];
     public string ViewFolder => "VideoEmbed";

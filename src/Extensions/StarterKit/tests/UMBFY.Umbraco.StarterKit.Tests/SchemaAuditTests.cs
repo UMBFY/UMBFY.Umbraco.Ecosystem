@@ -107,8 +107,10 @@ public sealed class SchemaAuditTests
         GalleryItem item = new("/media/full.jpg", "Boat", ThumbnailUrl: "/media/thumb.jpg");
         Assert.DoesNotContain("<a ", Renderer.RenderGallery(Model(new ImageGalleryContent("G", [item]))));
         string zoom = Renderer.RenderGallery(Model(new ImageGalleryContent("G", [item], EnableLightbox: true)));
-        Assert.Contains("href=\"/media/full.jpg\"", zoom);
-        Assert.Contains("rel=\"noopener\"", zoom);
+        Assert.Contains("href=\"/media/full.jpg?width=1920\"", zoom); // 0.92: a large version, not the original
+        // 0.92: the lightbox opens it over the page (no new tab); the plain link is the no-JavaScript fallback.
+        Assert.Contains("data-umbfy-lightbox-item", zoom);
+        Assert.DoesNotContain("target=\"_blank\"", zoom);
     }
 
     [Fact]

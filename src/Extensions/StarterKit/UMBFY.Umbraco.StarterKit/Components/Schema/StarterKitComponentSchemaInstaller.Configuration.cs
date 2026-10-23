@@ -21,8 +21,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "The start of a website. Its company details, navigation and design come from its configuration in Global Configuration.";
 
     private const string SiteSettingsPickerName = "Website Configuration";
-    private const string GalleryZoomName = "Open Images Full Size";
-    private const string GalleryZoomDescription = "Each image links to its full-size version (opens in a new tab).";
+    private const string GalleryZoomName = "Open in Lightbox";
+    private const string GalleryZoomDescription =
+        "Clicking an image shows it large over the page, with previous / next, captions and swipe. Without JavaScript the image opens on its own.";
 
     private const string SiteSettingsPickerDescription =
         "The settings this website uses: company details, header and footer, design, domains and marketing. " +

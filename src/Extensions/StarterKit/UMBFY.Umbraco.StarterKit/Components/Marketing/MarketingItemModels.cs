@@ -119,7 +119,9 @@ public sealed record GalleryItem(
     string? AltText = null,
     string? Caption = null,
     string? ThumbnailUrl = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    int? Width = null,
+    int? Height = null);
 
 /// <summary>Tab panel item.</summary>
 public sealed record TabItem(

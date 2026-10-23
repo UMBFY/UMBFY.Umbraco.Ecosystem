@@ -82,7 +82,67 @@ public sealed record MediaSourceValue(
             }
         }
 
-        return new MediaSourceValue(MediaSourceKind.None);
+        // 0.92: a field that held a plain link before it moved to this editor (Video Embed's "sourceUrl") keeps its
+        // stored text. Read it from the source when the JSON converter did not hand it over.
+        return FromUrl(raw is { Length: > 0 } && !raw.TrimStart().StartsWith('{') ? raw : SourceText(content, alias));
+    }
+
+    /// <summary>
+    /// A plain link as a media source: YouTube / Vimeo, or a video file (.mp4 / .webm) on https or this site.
+    /// Anything else is no media.
+    /// </summary>
+    public static MediaSourceValue FromUrl(string? url)
+    {
+        string? text = url?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return new MediaSourceValue(MediaSourceKind.None);
+        }
+
+        var embed = VideoEmbedValidator.TryResolve(text);
+        if (embed.Ok)
+        {
+            return new MediaSourceValue(
+                embed.Provider == ApprovedVideoProvider.Vimeo ? MediaSourceKind.Vimeo : MediaSourceKind.YouTube,
+                Url: text,
+                EmbedUrl: embed.EmbedUrl,
+                ThumbnailUrl: embed.ThumbnailUrl);
+        }
+
+        bool local = text.StartsWith('/') && !text.StartsWith("//", StringComparison.Ordinal);
+        bool secure = text.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        return (local || secure) && IsVideoFile(text)
+            ? new MediaSourceValue(MediaSourceKind.Video, Url: text)
+            : new MediaSourceValue(MediaSourceKind.None);
+    }
+
+    /// <summary>True for an .mp4 or .webm address (query string and fragment ignored).</summary>
+    public static bool IsVideoFile(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        string path = url.Split('?', '#')[0];
+        return path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
+               path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The MIME type of a video file for its &lt;source type&gt;.</summary>
+    public static string VideoMimeType(string url) =>
+        url.Split('?', '#')[0].EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ? "video/webm" : "video/mp4";
+
+    private static string? SourceText(IPublishedElement content, string alias)
+    {
+        try
+        {
+            return content.GetProperty(alias)?.GetSourceValue() as string;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -186,7 +246,7 @@ public sealed record MediaSourceValue(
 
         if (kind is MediaSourceKind.Video && mediaKey is null && url is not null)
         {
-            bool ok = LooksLikeVideoFile(url);
+            bool ok = IsVideoFile(url);
             if (!ok)
             {
                 kind = MediaSourceKind.None;
@@ -206,10 +266,6 @@ public sealed record MediaSourceValue(
 
         return new MediaSourceValue(kind, url, alt, poster, embed, mediaKey, posterKey, thumbnail);
     }
-
-    private static bool LooksLikeVideoFile(string url) =>
-        url.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
-        url.EndsWith(".webm", StringComparison.OrdinalIgnoreCase);
 
     private static Guid? ParseGuid(string? raw) =>
         Guid.TryParse(raw, out Guid key) && key != Guid.Empty ? key : null;
