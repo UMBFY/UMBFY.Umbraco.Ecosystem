@@ -352,6 +352,9 @@ public static class SiteBuilderAliases
     public static readonly Guid ListingPagesDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000038");
     public static readonly Guid ListingSortDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000039");
 
+    // 0.92 Video Embed: the Media Source editor limited to a video file, YouTube or Vimeo (the block has its own poster).
+    public static readonly Guid VideoSourceDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003a");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");

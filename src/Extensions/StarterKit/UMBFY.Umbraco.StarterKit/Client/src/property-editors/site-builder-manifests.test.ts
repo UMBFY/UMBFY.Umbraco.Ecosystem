@@ -116,6 +116,17 @@ describe("site builder editors", () => {
     expect(pages).toBe("umbfy.component.related-content");
     expect(describeVariant("minimal", pages).name).toBe("Titles Only");
     expect(layoutFor("list", pages)).toBe("pages-list");
+    // 0.92 Gallery and Video.
+    const gallery = componentFor(["grid", "masonry", "featured", "carousel", "mosaic"]);
+    expect(gallery).toBe("umbfy.component.image-gallery");
+    expect(["grid", "masonry", "featured", "carousel", "mosaic"].map((id) => layoutFor(id, gallery)))
+      .toEqual(["gallery-grid", "gallery-masonry", "gallery-featured", "gallery-carousel", "gallery-mosaic"]);
+    expect(describeVariant("featured", gallery).name).toBe("Featured First");
+    const video = componentFor(["responsive", "contained", "split", "split-reverse"]);
+    expect(video).toBe("umbfy.component.video-embed");
+    expect(["responsive", "contained", "split", "split-reverse"].map((id) => layoutFor(id, video)))
+      .toEqual(["video-wide", "video-centred", "video-text", "video-first"]);
+    expect(describeVariant("split-reverse", video).name).toBe("Video First");
   });
 
   it("ships a unique, safe icon catalogue", () => {

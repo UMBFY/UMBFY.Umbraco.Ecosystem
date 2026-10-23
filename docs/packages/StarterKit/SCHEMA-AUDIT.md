@@ -43,7 +43,7 @@ Upgrades are automatic. Administrators can check them, and run them again, under
 | Card Grid | Card **Badge** | Above the card's eyebrow and title |
 | Icon List | Item **Badge** | Next to the title (it already showed in Feature Grid) |
 | Call to Action | **Media** | Below the buttons. With **Split**, beside the text; with **Full Background**, behind it with a dark overlay |
-| Image Gallery | **Open Images Full Size** (was "Enable Lightbox") | Each image links to its full-size file in a new tab. No script |
+| Image Gallery | **Open in Lightbox** (0.92; was "Open Images Full Size", before that "Enable Lightbox") | A click shows the image in an accessible modal (`umbfy-lightbox.js`); without JavaScript the link opens a resized version |
 | Video | **Poster** | Shown with a play button. The player (YouTube/Vimeo) loads only when the visitor presses play. No script, no third-party request before that |
 
 Existing sites change only where these fields hold content. On the 17 validation sites (243 pages):

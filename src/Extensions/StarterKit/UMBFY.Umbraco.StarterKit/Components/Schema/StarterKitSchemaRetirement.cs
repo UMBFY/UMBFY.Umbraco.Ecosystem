@@ -378,9 +378,9 @@ public static class RetiredSchema
         // (0.78: Hero Heading Style and Intro Text Style are no longer retired. The Hero renders both, and since 0.77
         // Heading Style leaves tag, size and alignment to the Heading editor, as on every headed block.)
 
-        // 0.70: Tabs and Video have no introduction, so Intro Text Style styled nothing.
+        // 0.70: Tabs has no introduction, so Intro Text Style styled nothing. (0.92: Video has a Description again, so
+        // its Intro Text Style is back.)
         new(ComponentSchemaAliases.TabsSettingsKey, SiteBuilderAliases.TextStyle),
-        new(ComponentSchemaAliases.VideoEmbedSettingsKey, SiteBuilderAliases.TextStyle),
 
         // Text Colour retired everywhere: dark / image / brand backgrounds switch via umbfy-on-dark.
         // The picker invited non-text tokens (Accent Foreground, surfaces) and fought auto-contrast. 0.78: no longer

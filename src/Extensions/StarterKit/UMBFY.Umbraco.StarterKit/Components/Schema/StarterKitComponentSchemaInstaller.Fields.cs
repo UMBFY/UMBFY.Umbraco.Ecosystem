@@ -166,10 +166,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("imageAlt", "Image Alt", "Describe what the image shows, or leave empty if it only illustrates the title."),
             ("link", "Link", "Optional page with the full case study."))),
         (ComponentSchemaAliases.VideoEmbedContentKey, Labels(
-            ("sourceUrl", "Video Link", "YouTube or Vimeo link. The player loads only when the visitor presses play if a poster is set."),
+            ("description", "Description", "Short paragraph under the heading (beside the video in Text Beside and Video First)."),
+            ("sourceUrl", "Video", VideoSourceHelp),
             ("aspectRatio", "Shape", "Shape of the player. Default: widescreen 16:9."),
-            ("poster", "Poster", "Image shown before play. Recommended for privacy and speed."),
-            ("caption", "Caption", "Optional line under the player."))),
+            ("poster", "Poster", "Image shown before play. Recommended: YouTube and Vimeo then load only when the visitor presses play, and a video file downloads nothing until then."),
+            ("caption", "Caption", "Optional line under the player."),
+            ("buttons", "Buttons", VideoButtonsHelp))),
         (ComponentSchemaAliases.LogoCloudContentKey, Labels(
             ("description", "Description", "Short paragraph under the heading."),
             ("buttons", "Buttons", LogoCloudButtonsHelp))),
@@ -188,9 +190,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("buttons", "Buttons", "Buttons under the content."),
             ("anchorId", "Anchor Id", "A link to #this-id opens this tab, e.g. \"billing\" → yoursite.com/page#billing."))),
         (ComponentSchemaAliases.ImageGalleryContentKey, Labels(
+            ("description", "Description", "Short paragraph under the heading."),
             ("items", "Images with Captions", "Images with their own alt text and caption, shown first."),
             ("images", "More Images", "Quick add: images without captions (alt text comes from the media item)."),
-            ("enableLightbox", GalleryZoomName, GalleryZoomDescription))),
+            ("enableLightbox", GalleryZoomName, GalleryZoomDescription),
+            ("buttons", "Buttons", GalleryButtonsHelp))),
         (ComponentSchemaAliases.GalleryItemKey, Labels(
             ("image", "Image", "The photo or graphic."),
             ("altText", "Alt Text", "Describe the image for screen readers."),
@@ -471,6 +475,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.CaseStudyContentKey, ["heading", "description", "columns", "buttons"]),
         (ComponentSchemaAliases.CaseStudyItemKey, ["title", "category", "client", "summary", "result", "image", "imageAlt", "link"]),
         (ComponentSchemaAliases.RelatedContentKey, ["heading", "description", "maxItems", "hideImages", "hideDates", "hideExcerpts", "buttons"]),
+        (ComponentSchemaAliases.ImageGalleryContentKey, ["heading", "description", "enableLightbox", "buttons"]),
+        (ComponentSchemaAliases.VideoEmbedContentKey, ["heading", "description", "sourceUrl", "poster", "aspectRatio", "caption", "buttons"]),
         (ComponentSchemaAliases.StatisticItemKey, ["value", "prefix", "suffix", "label", "description", "displayText", "iconKey"]),
         (ComponentSchemaAliases.TabItemKey, ["label", "iconKey", "content", "media", "mediaAlt", "buttons"]),
         (ComponentSchemaAliases.PricingPlanKey, ["name", "description", "price", "currencyCode", "billingPeriod", "displayPriceText", "highlighted", "badge", "features", "yearlyPrice", "yearlyBillingPeriod", "buttons"]),

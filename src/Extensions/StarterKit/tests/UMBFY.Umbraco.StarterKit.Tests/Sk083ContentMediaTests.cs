@@ -92,7 +92,8 @@ public sealed class Sk083ContentMediaTests
         string html = Render("image-right", new ContentMediaContent(
             "Demo", MediaUrl: Image, VideoKind: MediaSourceKind.Video, VideoUrl: "/media/demo.mp4", PosterUrl: Image));
 
-        Assert.Contains("<video controls playsinline preload=\"metadata\" poster=\"/media/team.jpg\" aria-label=\"Demo\"><source src=\"/media/demo.mp4\" type=\"video/mp4\"></video>", html, StringComparison.Ordinal);
+        // 0.92: behind a poster nothing downloads until play.
+        Assert.Contains("<video controls playsinline preload=\"none\" poster=\"/media/team.jpg\" aria-label=\"Demo\"><source src=\"/media/demo.mp4\" type=\"video/mp4\"></video>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("autoplay", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<img", html, StringComparison.Ordinal);
     }

@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.92.0
+
+**Image Gallery and Video: a real lightbox, Mosaic, image shape and columns, video files from Media, and text with buttons
+beside the video.**
+
+- **Image Gallery:**
+  - **Open in Lightbox** (was "Open Images Full Size", which only opened the file in a new tab):
+    - Images open in an accessible modal with previous / next, arrow keys, swipe, captions and a counter.
+    - Without JavaScript the link still opens a resized version.
+  - New **Mosaic** style: large and small tiles in groups of five, the large tile switching sides.
+  - The **Carousel** gets previous / next buttons.
+  - Clearer names: Masonry, Featured First.
+  - **Image Shape** setting (shared visual picker), **Grid Layout** (columns per device) and **Buttons**.
+  - Two columns on phones instead of one long column.
+  - Images use their real size, and a missing alt text is decorative.
+- **Video:**
+  - **Video files from Media** (.mp4 / .webm) in the native player: nothing downloads before play when a poster is set.
+  - The **Video** field now uses a picker (file, YouTube or Vimeo). Links typed before 0.92 keep working, in the
+    editor and on the site.
+  - New **Text Beside** and **Video First** styles. **Description**, **Buttons** and Intro Text Style.
+  - Clearer names: Full Width, Centred.
+- **Fixed:**
+  - A video without a heading had an empty player title.
+  - The player is now named after the video's alt text, else the heading, else "Video" (also in Content + Media).
+  - Content + Media shares the same players: a video file behind a poster no longer downloads before play.
+- **Schema:** additive only.
+  - One data type (UMBFY - Video Source) and four optional fields.
+  - The Video link field moves to the new data type while it is still on the package's text box; stored values stay
+    as they are.
+  - See `docs/packages/StarterKit/GALLERY-VIDEO.md`.
+
 ## 0.91.0
 
 **Team, Process, Case Studies and Page Listing: new styles, buttons, columns per device, and a far more capable Page

@@ -225,6 +225,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         await EnsureFormFieldsAsync(dts, created, cancellationToken).ConfigureAwait(false);
         await EnsureListingFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureMediaFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
 
         if (_contentTypes.Get(ComponentSchemaAliases.LogoCloudContentKey) is { } logoCloudContent)
         {
@@ -366,7 +367,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
          SiteBuilderAliases.SearchResultsSettingsKey]);
 
     /// <summary>Headed blocks without an introduction field, so no Intro Text Style (0.70: it styled nothing).</summary>
-    internal static readonly Guid[] NoIntroSettingsKeys = [ComponentSchemaAliases.TabsSettingsKey, ComponentSchemaAliases.VideoEmbedSettingsKey];
+    internal static readonly Guid[] NoIntroSettingsKeys = [ComponentSchemaAliases.TabsSettingsKey];
 
     /// <summary>Grids whose columns can be set per device.</summary>
     private static readonly Guid[] GridSettingsKeys =
@@ -375,6 +376,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ComponentSchemaAliases.StatisticsSettingsKey, ComponentSchemaAliases.LogoCloudSettingsKey,
             ComponentSchemaAliases.TeamSettingsKey, ComponentSchemaAliases.ProcessSettingsKey,
             ComponentSchemaAliases.CaseStudySettingsKey, ComponentSchemaAliases.RelatedContentSettingsKey,
+            ComponentSchemaAliases.ImageGallerySettingsKey,
         ];
 
     internal const string LogoCloudButtonsHelp = "Under the logos (beside them in Side by Side), e.g. \"See our customers\".";

@@ -414,7 +414,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     GalleryItems(c),
                     PublishedValues.Text(c, "description"),
                     PublishedValues.Bool(c, "enableLightbox"),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c),
+                    ImageShape: PublishedValues.Text(context.Settings, "imageShape") ?? "auto"),
                 content => content.Items.Count > 0,
                 _markup.RenderGallery),
 
@@ -449,19 +451,26 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             ComponentSchemaAliases.VideoEmbedContent => Build(context, StarterKitConstants.VideoEmbedComponentId, "video-embed",
                 () =>
                 {
-                    (bool ok, ApprovedVideoProvider provider, string? embed, string? thumb, _) =
-                        VideoEmbedValidator.TryResolve(PublishedValues.Text(c, "sourceUrl"));
-                    string? poster = _services.Media.Image(c, "poster")?.Url ?? thumb;
+                    // 0.92: "sourceUrl" uses the Video Source editor (a file from Media, YouTube or Vimeo); a link typed
+                    // before 0.92 is still read as text.
+                    MediaSourceValue video = MediaSourceValue.Read(c, "sourceUrl").ResolveUrls(_services.Media);
+                    bool embed = video.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && !string.IsNullOrWhiteSpace(video.EmbedUrl);
+                    bool file = video.Kind is MediaSourceKind.Video && MediaSourceValue.IsVideoFile(video.Url);
                     return new VideoEmbedContent(
                         heading.Text,
-                        ok ? provider : ApprovedVideoProvider.None,
-                        ok ? embed : null,
-                        poster,
+                        embed ? (video.Kind is MediaSourceKind.Vimeo ? ApprovedVideoProvider.Vimeo : ApprovedVideoProvider.YouTube) : ApprovedVideoProvider.None,
+                        embed ? video.EmbedUrl : null,
+                        // The block's Poster, else the source's own (for YouTube / Vimeo: the provider's cover image).
+                        _services.Media.Image(c, "poster")?.Url ?? video.PosterUrl,
                         PublishedValues.Text(c, "caption"),
                         MarketingMarkupRenderer.SafeAspectRatio(PublishedValues.Text(c, "aspectRatio")),
-                        HeadingLevel: headingLevel);
+                        HeadingLevel: headingLevel,
+                        VideoUrl: file ? video.Url : null,
+                        Description: PublishedValues.Text(c, "description"),
+                        Buttons: _services.ButtonGroup(c),
+                        Title: video.Alt);
                 },
-                content => content.EmbedUrl is not null || context.Render.IsPreview,
+                content => content.HasVideo || context.Render.IsPreview,
                 _markup.RenderVideo),
 
             ComponentSchemaAliases.TabsContent => Build(context, StarterKitConstants.TabsComponentId, "tabs",
@@ -828,12 +837,12 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 continue;
             }
 
-            items.Add(new GalleryItem(image.Url, image.Alt, PublishedValues.Text(item, "caption"), SortOrder: order++));
+            items.Add(new GalleryItem(image.Url, image.Alt, PublishedValues.Text(item, "caption"), SortOrder: order++, Width: image.Width, Height: image.Height));
         }
 
         foreach (UmbfyImage image in _services.Media.Images(c, "images").Take(60 - items.Count))
         {
-            items.Add(new GalleryItem(image.Url, image.Alt, SortOrder: order++));
+            items.Add(new GalleryItem(image.Url, image.Alt, SortOrder: order++, Width: image.Width, Height: image.Height));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<GalleryItem>(c, "itemsJson");
