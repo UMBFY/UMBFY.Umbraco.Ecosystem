@@ -337,7 +337,7 @@ public sealed class IconListComponent : IComponentDescriptor
     public string Id => StarterKitConstants.IconListComponentId;
     public string Name => "Icon List";
     public string Category => ComponentCategory.FeaturesAndBenefits.Id;
-    public string Description => "Icon + text list items.";
+    public string Description => "Short points with an icon each: benefits, features, what's included.";
     public string Icon => "icon-checkbox";
     public IReadOnlyList<string> Keywords { get; } = ["icon", "list", "checklist", "benefits"];
     public string ContentSchemaReference => "umbfy.content.icon-list/1";
@@ -346,14 +346,17 @@ public sealed class IconListComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.IconListSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("vertical", "Vertical", "Stacked list."),
-        new("two-column", "Two Column", "Two columns."),
-        new("inline", "Inline", "Inline chips."),
-        new("checklist", "Checklist", "Check-style markers."),
+        new("vertical", "List", "One item per row, icon beside the text."),
+        new("two-column", "Two Columns", "Items in two columns (one on phones)."),
+        new("inline", "Chips", "Short items as rounded chips in a row; descriptions hidden."),
+        new("checklist", "Checklist", "A green tick before each item instead of its icon."),
+        new("grid", "Icon Grid", "Icon above a centred title and text, in columns."),
+        new("divided", "Divided Rows", "One item per row with a line between rows."),
+        new("split", "Side by Side", "Heading, introduction and buttons beside the items."),
     ];
     public string DefaultVariantId => "vertical";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
-    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentCapability Capabilities => Mc.WithButtons;
     public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
     public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:icon-list"];
     public string ViewFolder => "IconList";
@@ -528,14 +531,16 @@ public sealed class CountdownComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.CountdownSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("stacked", "Stacked", "Centered units in a row."),
-        new("inline", "Inline", "Compact inline units."),
-        new("cards", "Cards", "Each unit in a card."),
-        new("minimal", "Minimal", "Quiet numbers only."),
+        new("stacked", "Large Numbers", "Big numbers with their labels underneath, in a row."),
+        new("inline", "Inline", "Smaller numbers with the label beside each."),
+        new("cards", "Cards", "Each unit on its own card."),
+        new("minimal", "Minimal", "Numbers separated by colons, labels small."),
+        new("banner", "Banner", "One strip: heading and buttons on the left, the timer on the right. Good for sales and launches."),
+        new("split", "Side by Side", "Heading, description and buttons beside a large timer on cards."),
     ];
     public string DefaultVariantId => "stacked";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
-    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentCapability Capabilities => Mc.WithButtons;
     public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults with { Alignment = "center" };
     public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:countdown", "component:countdown-js"];
     public string ViewFolder => "Countdown";
@@ -548,7 +553,7 @@ public sealed class ScheduleComponent : IComponentDescriptor
     public string Id => StarterKitConstants.ScheduleComponentId;
     public string Name => "Schedule";
     public string Category => ComponentCategory.ContentAndText.Id;
-    public string Description => "Event agenda with times, titles and optional speakers.";
+    public string Description => "Event agenda by day: times, sessions, tracks, rooms, speakers and links.";
     public string Icon => "icon-calendar-alt";
     public IReadOnlyList<string> Keywords { get; } = ["schedule", "agenda", "event", "sessions", "conference"];
     public string ContentSchemaReference => "umbfy.content.schedule/1";
@@ -557,14 +562,15 @@ public sealed class ScheduleComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.ScheduleSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("list", "List", "Chronological session list."),
-        new("days", "By Day", "Sessions grouped with day tabs."),
-        new("cards", "Cards", "Session cards."),
-        new("compact", "Compact", "Dense timetable."),
+        new("list", "List", "Time beside each session, days as headings."),
+        new("days", "Day Tabs", "One day at a time, with a tab per day."),
+        new("cards", "Cards", "Each session on a card."),
+        new("compact", "Compact", "A dense timetable without descriptions."),
+        new("timeline", "Timeline", "Sessions on a vertical line, the time above each."),
     ];
     public string DefaultVariantId => "list";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
-    public ComponentCapability Capabilities => Mc.Standard;
+    public ComponentCapability Capabilities => Mc.WithButtons;
     public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
     public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:schedule", "component:tabs-js"];
     public string ViewFolder => "Schedule";

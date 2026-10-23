@@ -127,6 +127,18 @@ describe("site builder editors", () => {
     expect(["responsive", "contained", "split", "split-reverse"].map((id) => layoutFor(id, video)))
       .toEqual(["video-wide", "video-centred", "video-text", "video-first"]);
     expect(describeVariant("split-reverse", video).name).toBe("Video First");
+    // 0.93 Icon List, Countdown, Schedule.
+    const icons = componentFor(["vertical", "two-column", "inline", "checklist", "grid", "divided", "split"]);
+    expect(icons).toBe("umbfy.component.icon-list");
+    expect(["inline", "grid", "split"].map((id) => layoutFor(id, icons))).toEqual(["icons-chips", "icons-grid", "icons-split"]);
+    const timer = componentFor(["stacked", "inline", "cards", "minimal", "banner", "split"]);
+    expect(timer).toBe("umbfy.component.countdown");
+    expect(describeVariant("stacked", timer).name).toBe("Large Numbers");
+    expect(layoutFor("banner", timer)).toBe("timer-banner");
+    const agenda = componentFor(["list", "days", "cards", "compact", "timeline"]);
+    expect(agenda).toBe("umbfy.component.schedule");
+    expect(describeVariant("days", agenda).name).toBe("Day Tabs");
+    expect(layoutFor("timeline", agenda)).toBe("agenda-timeline");
   });
 
   it("ships a unique, safe icon catalogue", () => {

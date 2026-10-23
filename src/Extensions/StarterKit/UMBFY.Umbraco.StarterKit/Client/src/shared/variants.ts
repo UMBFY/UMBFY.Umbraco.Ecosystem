@@ -9,7 +9,10 @@ export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | 
   | "work-grid" | "work-featured" | "work-rows" | "work-compact" | "work-overlay" | "work-carousel"
   | "pages-cards" | "pages-compact" | "pages-list" | "pages-featured" | "pages-titles"
   | "gallery-grid" | "gallery-masonry" | "gallery-featured" | "gallery-carousel" | "gallery-mosaic"
-  | "video-wide" | "video-centred" | "video-text" | "video-first";
+  | "video-wide" | "video-centred" | "video-text" | "video-first"
+  | "icons-list" | "icons-columns" | "icons-chips" | "icons-check" | "icons-grid" | "icons-divided" | "icons-split"
+  | "timer-large" | "timer-inline" | "timer-cards" | "timer-minimal" | "timer-banner" | "timer-split"
+  | "agenda-list" | "agenda-tabs" | "agenda-cards" | "agenda-compact" | "agenda-timeline";
 
 export interface VariantDescription {
   id: string;
@@ -85,6 +88,30 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     contained: "video-centred",
     split: "video-text",
     "split-reverse": "video-first",
+  },
+  "umbfy.component.icon-list": {
+    vertical: "icons-list",
+    "two-column": "icons-columns",
+    inline: "icons-chips",
+    checklist: "icons-check",
+    grid: "icons-grid",
+    divided: "icons-divided",
+    split: "icons-split",
+  },
+  "umbfy.component.countdown": {
+    stacked: "timer-large",
+    inline: "timer-inline",
+    cards: "timer-cards",
+    minimal: "timer-minimal",
+    banner: "timer-banner",
+    split: "timer-split",
+  },
+  "umbfy.component.schedule": {
+    list: "agenda-list",
+    days: "agenda-tabs",
+    cards: "agenda-cards",
+    compact: "agenda-compact",
+    timeline: "agenda-timeline",
   },
   "umbfy.component.logo-cloud": {
     "static-grid": "logos-grid",

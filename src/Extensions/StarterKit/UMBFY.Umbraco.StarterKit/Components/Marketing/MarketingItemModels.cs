@@ -166,7 +166,10 @@ public sealed record ScheduleSession(
     string? Speaker = null,
     string? SpeakerPhotoUrl = null,
     int SortOrder = 0,
-    CardAppearance? Appearance = null);
+    CardAppearance? Appearance = null,
+    string? Location = null,
+    UmbfyLinkInput? Link = null,
+    string? Tag = null);
 
 /// <summary>Case study / portfolio item.</summary>
 public sealed record CaseStudyItem(

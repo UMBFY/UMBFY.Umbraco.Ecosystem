@@ -342,12 +342,23 @@ export const PHOTO_SHAPES: VisualChoiceSet = firstIsDefault("photo-shape", "Phot
   { value: "round", label: "Round", help: "Circle", visual: people(20, 20, 10) },
 ]);
 
+/** Two list rows: an icon in the given background (none, circle or rounded square) beside a title and a line. */
+const iconRows = (bg: "none" | "circle" | "square") => draw(svg`${[10, 28].map((y) => svg`${
+  bg === "circle" ? svg`<circle class="icon-bg" cx="11" cy=${y + 3} r="7" />` : bg === "square" ? svg`<rect class="icon-bg" x="4" y=${y - 4} width="14" height="14" rx="3.5" />` : svg``
+}<circle class="icon" cx="11" cy=${y + 3} r="3" />${title(23, y, 24)}${line(23, y + 6, 32)}`)}`);
+
+export const ICON_STYLES: VisualChoiceSet = firstIsDefault("icon-style", "Icon style", [
+  { value: "plain", label: "Plain", help: "The icon on its own", visual: iconRows("none") },
+  { value: "circle", label: "Circle", help: "In a tinted circle", visual: iconRows("circle") },
+  { value: "square", label: "Square", help: "In a tinted square", visual: iconRows("square") },
+]);
+
 /** Every set by its id (the data type's `visual` setting). */
 export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
   [
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
     COLUMN_RATIOS, MEDIA_WIDTHS, FOOTER_COLUMN_WIDTHS, FOOTER_PHONE_LAYOUTS, ITEM_ALIGNMENTS,
-    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES, PHOTO_SHAPES,
+    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES, PHOTO_SHAPES, ICON_STYLES,
   ].map((s) => [s.id, s]),
 );
 
