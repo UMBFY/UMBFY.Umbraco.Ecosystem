@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.99.0
+
+**Licensing: sell the Starter Kit in plans. A plan is the set of blocks, modules, looks and starter kits it includes; a
+customer's website gets a licence for its production domain and offers and shows only what its plan includes.**
+
+- **Plans (UMBFY issuing install):**
+  - Content › Starter Sites › Licence › Plans & licences: tick the features each plan includes.
+  - Warns when a ticked starter kit uses features the plan leaves out, and can add them.
+  - Issues a one-line licence key for a customer's production domain, with optional extra staging or UAT hosts and an
+    end date.
+  - Needs the private signing key in `UMBFY:StarterKit:Licensing:Issuer`.
+- **Licences (every website):**
+  - Licence tab: paste a key, see the plan and every feature (included or locked).
+  - Keys can also be deployed in `UMBFY:StarterKit:Licensing:Keys`.
+- **Hosts:**
+  - **Production:** the domain and `www.`.
+  - **Non-production:** staging, UAT, test and preview subdomains (`staging.`, `uat2.`, `preview-eu.` and so on), plus
+    extra hosts named in the licence.
+  - **Local development** (localhost, `*.local`, `*.test`): every feature, no licence needed.
+- **What a plan changes:**
+  - **Blocks outside the plan:** not offered in the backoffice, and **hidden** on pages that already have them. The
+    content is kept and returns with the plan.
+  - **Without Blog & articles:** article pages show the site's 404 page, are left out of listings and the sitemap, and
+    cannot be created.
+  - **Without the Phone bottom bar:** no dock.
+  - **Kits and looks outside the plan:** cannot be used to create a site.
+- **Without a licence:** only the Basics are shown on a production domain: sections, columns, images, spacers, text,
+  hero, contact form and search, the Neutral look and the Blank website.
+- **Expiry:** an expired licence works for a 14-day grace period.
+- **Checks and caching:** licences are checked offline (RS256, the shared UMBFY licence format), and cached pages are
+  cleared when licences change.
+- **No schema changes.** See `docs/packages/StarterKit/LICENSING.md`.
+
 ## 0.98.0
 
 **Starter kits refresh: every kit now uses the 0.91–0.97 blocks where its visitors expect them, so a new site starts

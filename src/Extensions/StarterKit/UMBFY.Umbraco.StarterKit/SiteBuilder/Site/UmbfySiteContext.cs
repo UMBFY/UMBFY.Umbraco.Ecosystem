@@ -431,6 +431,13 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
 
         // SK-08.4.3: structured options on top of the Header Style.
         HeaderDesign design = HeaderDesign.Parse(PublishedValues.JsonText(source.Source(SiteBuilderAliases.HeaderDesign), SiteBuilderAliases.HeaderDesign));
+        if (design.HasDock &&
+            _http.HttpContext?.RequestServices.GetService<Licensing.IUmbfyRequestEntitlements>() is { } entitlements &&
+            !entitlements.Current.Has(Licensing.UmbfyFeatureCatalog.BottomDockKey))
+        {
+            // 0.99: without the Phone bottom bar in the plan the header behaves as if the dock were off (its own menu button stays).
+            design = design with { Dock = "off" };
+        }
 
         // Transparent only makes sense over a Hero; anywhere else the header would cover the text. The
         // Overlay style (or a transparent background) asks for it; without a Hero it renders solid.

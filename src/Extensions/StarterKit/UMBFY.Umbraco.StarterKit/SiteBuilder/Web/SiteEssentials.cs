@@ -191,7 +191,9 @@ public static class SiteEssentialsEndpoints
         }
 
         List<(string Url, DateTime? Modified)> urls = [];
-        Collect(root, urls, http.Request, settings.Domains);
+        Licensing.UmbfyEntitlements entitlements = http.RequestServices.GetService<Licensing.IUmbfyLicensing>()?.ForHost(http.Request.Host.Host)
+                                                   ?? Licensing.UmbfyEntitlements.Development;
+        Collect(root, urls, http.Request, settings.Domains, entitlements);
         string xml = BuildSitemap(urls);
         http.Response.Headers.CacheControl = "public, max-age=3600";
         return Results.Text(xml, "application/xml", Encoding.UTF8);
@@ -274,9 +276,14 @@ public static class SiteEssentialsEndpoints
         return sb.ToString().Replace("encoding=\"utf-16\"", "encoding=\"utf-8\"", StringComparison.Ordinal);
     }
 
-    private static void Collect(IPublishedContent node, List<(string Url, DateTime? Modified)> urls, HttpRequest request, UmbfySiteDomains domains)
+    private static void Collect(
+        IPublishedContent node,
+        List<(string Url, DateTime? Modified)> urls,
+        HttpRequest request,
+        UmbfySiteDomains domains,
+        Licensing.UmbfyEntitlements entitlements)
     {
-        if (urls.Count >= MaxUrls)
+        if (urls.Count >= MaxUrls || !entitlements.ShowsPage(node.ContentType.Alias))
         {
             return;
         }
@@ -302,7 +309,7 @@ public static class SiteEssentialsEndpoints
 
         foreach (IPublishedContent child in children)
         {
-            Collect(child, urls, request, domains);
+            Collect(child, urls, request, domains, entitlements);
         }
     }
 

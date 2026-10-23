@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
@@ -38,6 +39,9 @@ public abstract class UmbfyPageControllerBase : RenderController
     /// <summary>Packaged view used when the site has not assigned its own template.</summary>
     protected virtual string PackagedView => UmbfyViews.Page;
 
+    /// <summary>The licensed module this page type needs (0.99); without it the page is not shown to visitors.</summary>
+    protected virtual string? RequiredFeature => null;
+
     /// <summary>
     /// Runs before the page renders: sends visitors to the site's primary domain (Site Settings ›
     /// Domains) and keeps test/staging hosts out of search engines.
@@ -65,9 +69,35 @@ public abstract class UmbfyPageControllerBase : RenderController
             {
                 Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
             }
+
+            if (RequiredFeature is { } feature &&
+                HttpContext.RequestServices.GetService<Licensing.IUmbfyRequestEntitlements>() is { } entitlements &&
+                !entitlements.Current.Has(feature))
+            {
+                context.Result = await NotFoundAsync(settings).ConfigureAwait(false);
+                return;
+            }
         }
 
         await base.OnActionExecutionAsync(context, next).ConfigureAwait(false);
+    }
+
+    /// <summary>The site's own 404 page (Site Settings › Not Found Page) with status 404, or a plain 404.</summary>
+    private async Task<IActionResult> NotFoundAsync(UmbfySiteSettings settings)
+    {
+        if (settings.NotFoundPage is not { } notFound)
+        {
+            return NotFound();
+        }
+
+        // The page renders as the 404 page, not as the hidden page: its site context is built for it up front.
+        HttpContext.Items[UmbfyHtmlHelperExtensions.SiteContextKey] = await HttpContext.RequestServices
+            .GetRequiredService<Site.IUmbfySiteContextFactory>()
+            .CreateAsync(notFound, UmbracoContext.InPreviewMode, HttpContext.RequestAborted)
+            .ConfigureAwait(false);
+        ViewResult view = View(UmbfyViews.Page, notFound);
+        view.StatusCode = StatusCodes.Status404NotFound;
+        return view;
     }
 
     public override IActionResult Index()
@@ -119,4 +149,6 @@ public sealed class UmbfyArticleController : UmbfyPageControllerBase
     }
 
     protected override string PackagedView => UmbfyViews.Article;
+
+    protected override string? RequiredFeature => Licensing.UmbfyFeatureCatalog.BlogKey;
 }

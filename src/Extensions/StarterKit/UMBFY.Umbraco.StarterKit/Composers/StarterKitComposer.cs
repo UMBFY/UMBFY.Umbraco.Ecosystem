@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
@@ -137,6 +138,14 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ContactFormTimingTokens>();
         builder.Services.AddSingleton<IUmbfyFormTexts, UmbfyFormTexts>();
         builder.Services.AddSingleton<Components.Marketing.IUmbfyEmbedPolicy, Components.Marketing.UmbfyEmbedPolicy>();
+
+        // 0.99 licensing: plans and domain licences decide which blocks, modules, looks and kits are on.
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<Licensing.IUmbfyLicensing, Licensing.UmbfyLicensing>();
+        builder.Services.AddSingleton<Licensing.IUmbfyLicenceIssuer, Licensing.UmbfyLicenceIssuer>();
+        builder.Services.AddScoped<Licensing.IUmbfyRequestEntitlements, Licensing.UmbfyRequestEntitlements>();
+        builder.Services.AddHostedService<Licensing.UmbfyLicenceCacheEviction>();
+        builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add<Licensing.UmbfyBackofficeLicenceFilter>());
         builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
         builder.Services.AddScoped<ContactFormSubmissionHandler>();
         builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();
