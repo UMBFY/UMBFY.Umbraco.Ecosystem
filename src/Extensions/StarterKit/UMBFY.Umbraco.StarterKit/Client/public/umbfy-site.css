@@ -2117,13 +2117,54 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-article__image { margin: 0 auto var(--umbfy-space-8, 2rem); }
 .umbfy-article__image img { display: block; width: 100%; max-height: 32rem; object-fit: cover; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); }
 .umbfy-article__body { padding-bottom: var(--umbfy-space-8, 2rem); font-size: var(--umbfy-type-body-large-size, 1.125rem); }
-.umbfy-prose > :first-child { margin-top: 0; }
-.umbfy-prose h2 { margin-top: 2em; font-size: var(--umbfy-type-h3-size, 1.5rem); }
-.umbfy-prose h3 { margin-top: 1.6em; font-size: var(--umbfy-type-h4-size, 1.25rem); }
-.umbfy-prose ul, .umbfy-prose ol { padding-inline-start: 1.25em; }
-.umbfy-prose li + li { margin-top: .35em; }
-.umbfy-prose blockquote { margin: 1.5em 0; padding: .25em 0 .25em 1.25em; border-inline-start: 4px solid var(--umbfy-color-primary, #2563eb); font-style: italic; color: var(--umbfy-color-text-secondary, #334155); }
-.umbfy-prose img { border-radius: var(--umbfy-image-radius, var(--umbfy-radius-medium, .5rem)); }
+/* Long-form text: article bodies, Text Section bodies and other rich text (0.94: one set of rules for all three;
+   Text Section and rich text had no heading spacing, quotes, tables or rules of their own). */
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) > :first-child { margin-top: 0; }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) > :last-child { margin-bottom: 0; }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) h2 { margin: 2em 0 .6em; font-size: var(--umbfy-type-h3-size, 1.5rem); }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) h3 { margin: 1.6em 0 .5em; font-size: var(--umbfy-type-h4-size, 1.25rem); }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) h4 { margin: 1.4em 0 .4em; font-size: 1.05rem; }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) :is(ul, ol) { padding-inline-start: 1.25em; margin: 0 0 var(--umbfy-paragraph-space, 1rem); }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) li + li { margin-top: .35em; }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) blockquote {
+  margin: 1.5em 0; padding: .25em 0 .25em 1.25em; border-inline-start: 4px solid var(--umbfy-color-primary, #2563eb);
+  font-style: italic; color: var(--umbfy-color-text-secondary, #334155);
+}
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) img { max-width: 100%; height: auto; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-medium, .5rem)); }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) hr { margin: 2em 0; border: 0; border-top: 1px solid var(--umbfy-color-border-default, #e2e8f0); }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) :not(pre) > code {
+  padding: .1em .35em; border-radius: var(--umbfy-radius-small, .25rem); font-size: .9em;
+  background: var(--umbfy-color-surface-secondary, #f1f5f9);
+}
+/* Tables scroll sideways on narrow screens instead of widening the page. */
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) table { display: block; max-width: 100%; overflow-x: auto; margin: 1.5em 0; border-collapse: collapse; font-size: .95em; }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) :is(th, td) { padding: .6em .9em; border-bottom: 1px solid var(--umbfy-color-border-default, #e2e8f0); text-align: start; vertical-align: top; }
+:is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) th { font-weight: 650; border-bottom-width: 2px; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) :is(blockquote, :not(pre) > code) { color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) :not(pre) > code { background: rgb(255 255 255 / .12); }
+
+/* Text Section (0.94): Standard, Centred, Reading Width, Heading Beside, Two Columns, Highlight Box. */
+.umbfy-text-section--narrow :is(.umbfy-section-header, .umbfy-text-section__body, .umbfy-text-section__actions) { max-width: 42rem; }
+.umbfy-text-section--narrow.umbfy-text-center :is(.umbfy-section-header, .umbfy-text-section__body, .umbfy-text-section__actions) { margin-inline: auto; }
+.umbfy-text-section__split { display: grid; gap: var(--umbfy-space-6, 1.5rem); }
+@media (min-width: 64rem) {
+  .umbfy-text-section__split { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; }
+  .umbfy-text-section__head { position: sticky; top: var(--umbfy-space-8, 2rem); }
+}
+.umbfy-text-section__head .umbfy-section-header { margin-bottom: 0; }
+@media (min-width: 64rem) {
+  .umbfy-text-section--columns .umbfy-text-section__body { columns: 2; column-gap: clamp(2rem, 4vw, 3.5rem); }
+  .umbfy-text-section--columns .umbfy-text-section__body :is(h2, h3, h4, blockquote, img, table, li) { break-inside: avoid; }
+  .umbfy-text-section--columns .umbfy-text-section__body :is(h2, h3, h4) { break-after: avoid; }
+}
+.umbfy-text-section__box {
+  padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+  border-inline-start: 5px solid var(--umbfy-color-primary, #2563eb);
+  background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 7%, var(--umbfy-color-surface-primary, #fff));
+}
+.umbfy-text-section__box > :is(.umbfy-section-header, .umbfy-text-section__body, .umbfy-text-section__actions) { max-width: 52rem; }
+.umbfy-text-center .umbfy-text-section__box > * { margin-inline: auto; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-text-section__box { background: rgb(255 255 255 / .08); }
 .umbfy-article__footer { padding-block: var(--umbfy-space-8, 2rem) var(--umbfy-space-16, 4rem); }
 
 /* ---------------------------------------------------------------- contact form */

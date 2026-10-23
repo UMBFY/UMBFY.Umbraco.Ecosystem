@@ -120,6 +120,25 @@ public sealed class SiteBuilderTests
     }
 
     [Fact]
+    public void Appearance_KeepsAComponentsOwnSplitStyle_TheLegacyAliasIsOnlyForHero()
+    {
+        // 0.94: "split" was always rewritten to the Hero's legacy "split-left", so Side by Side fell back to the
+        // default style on every component that has its own "split".
+        (BlockMappingServices services, _) = Services();
+        IComponentDescriptor[] withSplit =
+        [
+            TeamComponent.Instance, ProcessComponent.Instance, StatisticsComponent.Instance, LogoCloudComponent.Instance,
+            IconListComponent.Instance, CountdownComponent.Instance, VideoEmbedComponent.Instance, TestimonialsComponent.Instance,
+            TextSectionComponent.Instance,
+        ];
+        foreach (IComponentDescriptor component in withSplit)
+        {
+            Assert.Contains(component.SupportedVariants, v => v.Id == "split");
+            Assert.Equal("split", services.Appearance.ResolveVariant(component, "split"));
+        }
+    }
+
+    [Fact]
     public void Appearance_MapsTokensToSafeClassesAndStyles()
     {
         (BlockMappingServices services, FakeMediaResolver media) = Services();

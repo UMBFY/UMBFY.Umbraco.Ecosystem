@@ -1152,6 +1152,53 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
           linear-gradient(var(--e), var(--e)) 3px 0 / 2px 100% no-repeat,
           linear-gradient(var(--e), var(--e)) 14px 50% / 60% 3px no-repeat;
       }
+      /* 0.94 Text Section: a heading bar above lines of text, laid out like each style. */
+      .thumb[data-layout^="text-"] {
+        --e: var(--uui-color-border-emphasis);
+        --s: var(--uui-color-selected);
+        grid-template-columns: 1fr;
+        grid-template-rows: 6px 1fr;
+        gap: 5px;
+      }
+      .thumb[data-layout^="text-"] i:first-child {
+        width: 55%;
+        border-radius: 2px;
+        background: var(--s);
+      }
+      .thumb[data-layout^="text-"] i:nth-child(2) {
+        border-radius: 0;
+        background: repeating-linear-gradient(var(--e) 0 2px, transparent 2px 6px);
+      }
+      .thumb[data-layout^="text-"] i:nth-child(3) {
+        display: none;
+      }
+      .thumb[data-layout="text-centred"] i {
+        justify-self: center;
+      }
+      .thumb[data-layout="text-centred"] i:nth-child(2) {
+        width: 80%;
+      }
+      .thumb[data-layout="text-narrow"] i:nth-child(2) {
+        width: 60%;
+      }
+      .thumb[data-layout="text-beside"] {
+        grid-template-columns: 1fr 2fr;
+        grid-template-rows: 1fr;
+        column-gap: 8px;
+      }
+      .thumb[data-layout="text-beside"] i:first-child {
+        width: 100%;
+        height: 6px;
+      }
+      .thumb[data-layout="text-columns"] i:nth-child(2) {
+        background: repeating-linear-gradient(var(--e) 0 2px, transparent 2px 6px) 0 0 / 46% 100% no-repeat,
+          repeating-linear-gradient(var(--e) 0 2px, transparent 2px 6px) 100% 0 / 46% 100% no-repeat;
+      }
+      .thumb[data-layout="text-highlight"] {
+        padding: 8px 8px 8px 10px;
+        border-inline-start: 3px solid var(--s);
+        background-color: color-mix(in srgb, var(--uui-color-selected) 12%, var(--uui-color-surface-alt));
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

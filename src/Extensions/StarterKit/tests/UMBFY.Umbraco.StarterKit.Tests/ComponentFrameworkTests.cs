@@ -194,6 +194,43 @@ public sealed class ComponentFrameworkTests
         Assert.Contains("component:text-section", set.DependencyKeys);
     }
 
+    [Theory]
+    [InlineData("split", true)]
+    [InlineData("Heading Beside", true)]
+    [InlineData("default", false)]
+    [InlineData("narrow", false)]
+    [InlineData("columns", false)]
+    [InlineData("highlight", false)]
+    public void TextSectionMarkup_HeadingBeside_WrapsHeadingAndText_OtherStylesDoNot(string variantId, bool beside)
+    {
+        EffectiveTheme theme = NeutralEffective();
+        ComponentVariant variant = new(variantId, variantId, string.Empty);
+        TextSectionContentMapper mapper = new(new ButtonGroupResolver(new UmbfyLinkResolver(), new PropertyEditorValueValidator()));
+        TextSectionContent content = mapper.MapContent("About us", "<p>Body</p>", "Intro",
+            [new UmbfyButtonInput(new UmbfyLinkInput("More", Url: "/about/"), ButtonStyleValue.Primary())]);
+        TextSectionSettings settings = mapper.MapSettings(variant.Id, null);
+        ResolvedAppearance appearance = new AppearanceResolver(new DesignTokenValidator()).Resolve(theme.Tokens, component: TextSectionComponent.Instance.DefaultAppearance);
+        TextSectionRenderModel model = new(content, settings, variant, theme, appearance, theme.ThemeId, "umbfy-block umbfy-component--text-section", InlineStyle: string.Empty);
+
+        string html = new TextSectionMarkupRenderer().Render(model);
+        if (beside)
+        {
+            Assert.Contains("<div class=\"umbfy-text-section__split\"><div class=\"umbfy-text-section__head\">", html, StringComparison.Ordinal);
+            // Heading and intro in the head column; body and buttons in the main column.
+            Assert.True(html.IndexOf("About us", StringComparison.Ordinal) < html.IndexOf("umbfy-text-section__main", StringComparison.Ordinal));
+            Assert.True(html.IndexOf("umbfy-text-section__main", StringComparison.Ordinal) < html.IndexOf("<p>Body</p>", StringComparison.Ordinal));
+            Assert.True(html.IndexOf("<p>Body</p>", StringComparison.Ordinal) < html.IndexOf("href=\"/about/\"", StringComparison.Ordinal));
+            Assert.EndsWith("</div></div></div></section>", html, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.DoesNotContain("umbfy-text-section__split", html, StringComparison.Ordinal);
+        }
+
+        // Highlight Box: one panel inside the container (so the container keeps its gutters).
+        Assert.Equal(variantId == "highlight", html.Contains("<div class=\"umbfy-text-section__box\">", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TextSectionMarkup_RendersVariantHeadingAndSafeButtons()
     {

@@ -104,7 +104,12 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 return byName.Id;
             }
 
-            if (LegacyVariantAliases.TryGetValue(candidate, out string? mapped))
+            // A legacy alias only stands in for a value the component does not have itself. (0.94: "split" was
+            // always rewritten to "split-left", so every component with its own "split" style — Team, Process,
+            // Statistics, Logo Cloud, Icon List, Countdown, Video, CTA Banner, Testimonials, Text Section — fell
+            // back to its default when Side by Side was picked.)
+            bool own = component.SupportedVariants.Any(v => string.Equals(v.Id, candidate, StringComparison.OrdinalIgnoreCase));
+            if (!own && LegacyVariantAliases.TryGetValue(candidate, out string? mapped))
             {
                 candidate = mapped;
             }

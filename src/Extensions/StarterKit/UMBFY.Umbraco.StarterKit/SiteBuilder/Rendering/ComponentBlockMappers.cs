@@ -47,11 +47,13 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
             return null;
         }
 
-        ComponentVariant variant = component?.SupportedVariants.FirstOrDefault(v => v.Id == look.VariantId)
-            ?? new ComponentVariant(look.VariantId, look.VariantId, string.Empty);
+        // 0.94: a style named by its display name maps to its id; unknown ids fall back to Standard.
+        string variantId = TextSectionLayout.Normalize(look.VariantId);
+        ComponentVariant variant = component?.SupportedVariants.FirstOrDefault(v => v.Id == variantId)
+            ?? new ComponentVariant(variantId, variantId, string.Empty);
         ComponentAppearanceSettings defaults = component?.DefaultAppearance ?? ComponentAppearanceSettings.TextSectionDefaults;
         ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: defaults);
-        string extra = variant.Id == "centered" ? "umbfy-text-center" : string.Empty;
+        string extra = TextSectionLayout.Classes(variant.Id);
         int headingLevel = heading.Level > 0 ? heading.Level : 2;
 
         TextSectionRenderModel model = new(

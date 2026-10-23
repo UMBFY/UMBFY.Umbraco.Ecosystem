@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Rendering;
@@ -78,6 +79,21 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
             ? "<div class=\"umbfy-text-section__inner\">"
             : "<div class=\"umbfy-text-section__inner umbfy-container\">");
 
+        // 0.94 Heading Beside: heading and introduction in one column, the text and buttons in the other.
+        // Highlight Box: everything in a tinted panel inside the container (the container keeps its gutters).
+        string layout = TextSectionLayout.Normalize(model.Variant.Id);
+        bool beside = TextSectionLayout.HeadingBeside(layout);
+        bool box = layout == "highlight";
+        if (box)
+        {
+            sb.Append("<div class=\"umbfy-text-section__box\">");
+        }
+
+        if (beside)
+        {
+            sb.Append("<div class=\"umbfy-text-section__split\"><div class=\"umbfy-text-section__head\">");
+        }
+
         HeadingValue title = HeadingMarkup.FollowSection(
             model.Heading ?? model.Content.ResolvedTitle,
             HeadingMarkup.SectionAlign(model.CssClasses) ?? (model.InlineStyle is null ? align : null));
@@ -94,6 +110,11 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
                 LeadClass: "umbfy-text-section__intro",
                 LeadHtml: lead,
                 LeadIsEncoded: true)));
+
+        if (beside)
+        {
+            sb.Append("</div><div class=\"umbfy-text-section__main\">");
+        }
 
         sb.Append("<div class=\"umbfy-text-section__body\">")
             .Append(model.Content.BodyHtml)
@@ -112,6 +133,16 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
             {
                 AppendButtonsFallback(sb, model.Content.Buttons!);
             }
+        }
+
+        if (beside)
+        {
+            sb.Append("</div></div>");
+        }
+
+        if (box)
+        {
+            sb.Append("</div>");
         }
 
         sb.Append("</div></section>");
