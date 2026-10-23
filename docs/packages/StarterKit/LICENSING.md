@@ -80,10 +80,56 @@ before anyone opens the backoffice:
 "UMBFY": { "StarterKit": { "Licensing": { "Keys": [ "UMBFY1.…" ] } } }
 ```
 
-## UMBFY: plans and issuing licences
+## UMBFY: issuing licence keys in Admin (production)
 
-Issuing works only on an install where the **private** signing key is configured. Never commit the key; use user
-secrets, Key Vault or an environment variable:
+Production keys are issued in **UMBFY Admin › Licence keys** (finance role). The private key never leaves Azure Key
+Vault: the Ecosystem API asks Key Vault to sign each key and only ever sees the signature.
+
+- **Issue a key:**
+  - Fields: plan (any active plan of a product with a feature catalogue), customer, production domains, optional
+    staging or UAT hosts, end date.
+  - The key carries the plan's features as they are now. Domains are normalised (`https://WWW.Contoso.com/` becomes
+    `contoso.com`). Local development hosts are refused, because they never need a key.
+- **Record:** every key is stored (table `IssuedLicenceKeys`) with who issued it, and audited as `LicenceKeyIssued`.
+- **API:**
+  - `GET /api/admin/v1/licence-keys`: signing status, plans and issued keys.
+  - `POST /api/admin/v1/licence-keys`: issue a key.
+
+### Signing in Azure Key Vault
+
+1. **Create a vault:** Premium SKU for an HSM-backed key, with purge protection and soft delete on.
+2. **Create the key:** `az keyvault key create --vault-name <vault> --name umbfy-starterkit-2027-1 --kty RSA-HSM
+   --size 3072 --ops sign verify`. The key is created non-exportable.
+3. **Grant access:** give the Ecosystem API's managed identity the **Key Vault Crypto User** role on that key only.
+   Nobody needs Crypto Officer day to day.
+4. **Ship the public key:** `az keyvault key download --vault-name <vault> --name umbfy-starterkit-2027-1 --encoding
+   PEM --file umbfy-starterkit-2027-1.public.pem`. Add the file to `Licensing/Keys/` in the package and release.
+5. **Configure the API:**
+
+   ```json
+   "Ecosystem": { "LicenceSigning": {
+     "KeyId": "umbfy-starterkit-2027-1",
+     "KeyVaultKeyId": "https://<vault>.vault.azure.net/keys/umbfy-starterkit-2027-1",
+     "ManagedIdentityClientId": "<client id of a user-assigned identity, if not system-assigned>"
+   } }
+   ```
+
+   `KeyId` is the name packages know the public key by. `KeyVaultKeyId` may pin a key version. Signing uses
+   `DefaultAzureCredential`, so locally it uses your `az login`.
+6. **Keep a standby key:** create a second key (`…-2027-2`) and ship its public key from the start. If the first is
+   ever compromised, switch `KeyVaultKeyId` and `KeyId` to the standby and remove the old public key in the next
+   release, with no wait for customers to install a package that knows the new key.
+
+**Production refuses private keys in configuration:** with `PrivateKeyPem` or `PrivateKeyFile` set, the API fails at
+startup. Those settings are for development and tests only.
+
+Before the first public release, create a fresh Key Vault key and ship its public key. Any key that was ever on a
+laptop or CI runner should not sign customer licences.
+
+## Starter Kit issuer (development and offline)
+
+The Starter Kit's own issuer, in the backoffice, is for development and air-gapped installs. Issuing there works only
+where the **private** signing key is configured. Never commit the key; use user secrets or an environment variable:
 
 ```json
 "UMBFY": { "StarterKit": { "Licensing": { "Issuer": {
@@ -115,10 +161,11 @@ Plans and the issue log are kept in Umbraco's key-value store on the issuing ins
 - **Rotating to a new key:**
   1. Add the new public key file.
   2. Release the package.
-  3. Configure the new private key and `KeyId` on the issuing install.
+  3. Point `Ecosystem:LicenceSigning` at the new key (or configure the private key and `KeyId` on a Starter Kit
+     issuing install).
 
   Keys issued with the old key keep working for as long as its public key ships.
-- **Making a key pair:**
+- **Making a key pair (development only; production keys are made in Key Vault):**
 
   ```bash
   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out umbfy-starterkit-2027-1.private.pem
@@ -127,7 +174,8 @@ Plans and the issue log are kept in Umbraco's key-value store on the issuing ins
 
 ## Licence format
 
-The key is the shared UMBFY signed envelope (RS256, the same format Environment Manager uses), written as `UMBFY1.`
+The format lives in `UMBFY.Umbraco.Shared` (`UmbfyLicenseKeyWriter`), so Admin and the Starter Kit issuer write
+identical keys. The key is the shared UMBFY signed envelope (RS256, the same format Environment Manager uses), written as `UMBFY1.`
 plus base64url of the envelope JSON. The payload is the shared `SignedLicensePayload`:
 
 - `productId` = `UMBFY.Umbraco.StarterKit`

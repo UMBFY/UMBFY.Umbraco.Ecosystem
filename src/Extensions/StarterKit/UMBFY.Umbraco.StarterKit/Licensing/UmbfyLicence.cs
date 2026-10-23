@@ -40,7 +40,7 @@ public sealed record UmbfyLicenceReadResult(UmbfyLicence? Licence, string? Error
 /// </summary>
 public sealed class UmbfyLicenceReader
 {
-    public const string CompactPrefix = "UMBFY1.";
+    public const string CompactPrefix = UmbfyLicenseKeyWriter.CompactPrefix;
     public const int GraceDays = 14;
     private const string KeyResourcePrefix = "UMBFY.Umbraco.StarterKit.Licensing.Keys.";
     private const string KeyResourceSuffix = ".public.pem";
@@ -181,16 +181,14 @@ public sealed class UmbfyLicenceSigner
     /// <summary>Always in a licence's capabilities (the shared validator needs at least one).</summary>
     public const string CoreCapability = "umbfy.core";
 
-    private readonly RSA _privateKey;
-    private readonly string _keyId;
+    private readonly RsaUmbfyLicenseSigner _signer;
 
     public UmbfyLicenceSigner(RSA privateKey, string keyId)
     {
-        _privateKey = privateKey;
-        _keyId = keyId;
+        _signer = new RsaUmbfyLicenseSigner(privateKey, keyId);
     }
 
-    public string KeyId => _keyId;
+    public string KeyId => _signer.KeyId;
 
     public string Issue(UmbfyLicenceRequest request, DateTimeOffset utcNow)
     {
@@ -200,48 +198,27 @@ public sealed class UmbfyLicenceSigner
             throw new ArgumentException("A licence needs at least one production domain.", nameof(request));
         }
 
-        JsonArray capabilities = [CoreCapability];
-        foreach (string feature in UmbfyFeatureCatalog.Normalize(request.Features).Where(k => !UmbfyFeatureCatalog.CoreKeys.Contains(k)))
-        {
-            capabilities.Add(feature);
-        }
+        string[] capabilities = UmbfyFeatureCatalog.Normalize(request.Features)
+            .Where(k => !UmbfyFeatureCatalog.CoreKeys.Contains(k))
+            .Prepend(CoreCapability)
+            .ToArray();
 
-        JsonObject payload = new()
-        {
-            ["schemaVersion"] = 1,
-            ["licenseId"] = string.IsNullOrWhiteSpace(request.LicenceId) ? "sk-" + Guid.NewGuid().ToString("N")[..16] : request.LicenceId.Trim(),
-            ["productId"] = StarterKitConstants.PackageId,
-            ["edition"] = string.IsNullOrWhiteSpace(request.Plan) ? "Custom" : request.Plan.Trim(),
-            ["capabilities"] = capabilities,
-            ["issuedUtc"] = utcNow.ToUniversalTime(),
-            ["expiresUtc"] = request.ExpiresUtc.ToUniversalTime(),
-            ["alg"] = "RS256",
-            ["kid"] = _keyId,
-            ["customerName"] = string.IsNullOrWhiteSpace(request.Customer) ? null : request.Customer.Trim(),
-            ["domains"] = new JsonArray(domains.Select(d => (JsonNode)d).ToArray()),
-            ["nonProductionHosts"] = new JsonArray((request.NonProductionHosts ?? [])
-                .Select(UmbfyLicenceHosts.Normalize).Where(h => h.Length > 0).Distinct().Select(h => (JsonNode)h).ToArray()),
-        };
-
-        byte[] bytes = Encoding.UTF8.GetBytes(payload.ToJsonString());
-        byte[] signature = _privateKey.SignData(bytes, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        string envelope = new JsonObject
-        {
-            ["payload"] = Base64UrlEncode(bytes),
-            ["signature"] = Base64UrlEncode(signature),
-            ["kid"] = _keyId,
-            ["alg"] = "RS256",
-        }.ToJsonString();
-        return UmbfyLicenceReader.CompactPrefix + Base64UrlEncode(Encoding.UTF8.GetBytes(envelope));
+        // The key format lives in Shared (UmbfyLicenseKeyWriter), so the UMBFY portal issues the same keys.
+        return UmbfyLicenseKeyWriter.Write(
+            new UmbfyLicenseKeyRequest(
+                StarterKitConstants.PackageId,
+                string.IsNullOrWhiteSpace(request.LicenceId) ? "sk-" + Guid.NewGuid().ToString("N")[..16] : request.LicenceId.Trim(),
+                string.IsNullOrWhiteSpace(request.Plan) ? "Custom" : request.Plan.Trim(),
+                capabilities,
+                utcNow,
+                request.ExpiresUtc,
+                request.Customer,
+                domains,
+                (request.NonProductionHosts ?? []).Select(UmbfyLicenceHosts.Normalize).Where(h => h.Length > 0).Distinct().ToArray()),
+            _signer);
     }
 
-    internal static string Base64UrlEncode(byte[] data) =>
-        Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    internal static string Base64UrlEncode(byte[] data) => UmbfyLicenseKeyWriter.Base64UrlEncode(data);
 
-    internal static byte[] Base64UrlDecode(string input)
-    {
-        string s = input.Replace('-', '+').Replace('_', '/');
-        s += (s.Length % 4) switch { 2 => "==", 3 => "=", 1 => throw new FormatException("Invalid base64url length."), _ => string.Empty };
-        return Convert.FromBase64String(s);
-    }
+    internal static byte[] Base64UrlDecode(string input) => UmbfyLicenseKeyWriter.Base64UrlDecode(input);
 }

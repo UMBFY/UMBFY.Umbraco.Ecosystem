@@ -60,6 +60,13 @@ A plan can include only some of a package's features (Admin › Commerce › Pla
   `UmbfyEcosystemOptions.LicenseCacheMinutes`, default **15**, clamped 5–360). Packages can ask for an immediate
   refresh through the optional `IUmbfyLicenseRefresher`. Existing licences need no re-issue.
 
+## Offline licence keys
+
+Sites that cannot reach the Ecosystem API (air-gapped, or no portal subscription) use a signed, domain-bound key
+issued in **UMBFY Admin › Licence keys**. The package validates the key locally against public keys it ships, so it
+needs no network at all. Signing happens in Azure Key Vault (`Ecosystem:LicenceSigning`), and production refuses a
+private key in configuration. See `docs/packages/StarterKit/LICENSING.md`.
+
 ## Operator notes
 
 - Changing `LicenseOfflineWindowHours` is an Ecosystem Hub configuration change, not a per-package flag.

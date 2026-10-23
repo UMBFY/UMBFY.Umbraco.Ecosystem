@@ -68,6 +68,8 @@ public static class AdminEndpoints
         finance.MapPost("/prices/{id:guid}/retire", RetirePriceAsync);
         finance.MapPost("/prices/{id:guid}/sync", SyncPriceAsync);
         finance.MapPost("/payment-providers/{provider}/test", TestPaymentProviderAsync);
+        finance.MapGet("/licence-keys", GetLicenceKeysAsync);
+        finance.MapPost("/licence-keys", IssueLicenceKeyAsync);
         finance.MapPost("/subscriptions/reconcile", ReconcileSubscriptionsAsync);
         finance.MapPost("/licenses/{id:guid}/reconcile", ReconcileLicenseAsync);
         finance.MapGet("/finance/overview", GetFinanceOverviewAsync);
@@ -918,6 +920,39 @@ public static class AdminEndpoints
                 .UpdatePlanCapabilitiesAsync(operatorId, email, id, body, cancellationToken)
                 .ConfigureAwait(false);
             return Results.Ok(plan);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> GetLicenceKeysAsync(
+        IAdminLicenceKeyService licenceKeys,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await licenceKeys.GetAsync(cancellationToken).ConfigureAwait(false));
+
+    private static async Task<IResult> IssueLicenceKeyAsync(
+        HttpContext httpContext,
+        IssueAdminLicenceKeyRequest body,
+        IAdminLicenceKeyService licenceKeys,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminIssuedLicenceKeyDto issued = await licenceKeys
+                .IssueAsync(operatorId, email, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(issued);
         }
         catch (ArgumentException ex)
         {

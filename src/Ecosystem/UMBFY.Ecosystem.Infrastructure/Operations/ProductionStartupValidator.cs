@@ -155,6 +155,22 @@ public sealed class ProductionStartupValidator
             report.AddRequired("Commerce demo seed", "must be disabled in Production", fatal: true);
         }
 
+        // Licence signing: private keys belong in Azure Key Vault, never in configuration on a production server.
+        IConfigurationSection signing = _configuration.GetSection(EcosystemLicenceSigningOptions.SectionName);
+        bool hasPrivateKey = !string.IsNullOrWhiteSpace(signing["PrivateKeyPem"]) || !string.IsNullOrWhiteSpace(signing["PrivateKeyFile"]);
+        if (isProduction && hasPrivateKey)
+        {
+            report.AddRequired("Licence signing", "a private key in configuration is refused in Production; use KeyVaultKeyId", fatal: true);
+        }
+        else if (!string.IsNullOrWhiteSpace(signing["KeyVaultKeyId"]))
+        {
+            report.AddOptional("Licence signing", "Azure Key Vault");
+        }
+        else
+        {
+            report.AddOptional("Licence signing", hasPrivateKey ? "development key" : "not configured (Admin cannot issue offline licence keys)");
+        }
+
         report.AddOptional(
             "Migrations on startup",
             _hosting.ApplyMigrationsOnStartup
