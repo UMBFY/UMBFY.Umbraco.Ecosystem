@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.97.0
+
+**Safe Embed and Code Block: a supported, secure way to add third-party widgets and to show code. There is still no
+raw HTML or script block.**
+
+- **Safe Embed** (Media group): booking calendars, forms, dashboards and prototypes from approved providers.
+  - **What editors paste:** an `https` address or the provider's embed code. Only the iframe's `src` is kept; scripts
+    and every other attribute are dropped.
+  - **Approved hosts:** a built-in list (Calendly, Google, Microsoft Forms, Typeform, Tally, Vimeo, Spotify, Figma, Loom,
+    Power BI and more) plus `UMBFY:StarterKit:Embed:AllowedHosts`; `IncludeDefaultHosts: false` for strict mode.
+  - **Other hosts:** never shown to visitors; explained to editors in preview.
+  - **Frame:** sandboxed, with a limited `allow`, a referrer policy and a title.
+  - **Loading:** click to load by default (shared `umbfy-embed.js`, no third-party cookies before the visitor chooses).
+  - **Styles:** Centred, Page Width and Text Beside, with seven frame sizes (four shapes, three fixed heights).
+- **Code Block** (Content group): code shown as escaped text, never run.
+  - Language label (16 languages) and optional file name.
+  - Line numbers from CSS, so they are never copied.
+  - Optional line wrapping.
+  - **Copy:** copies the exact code (`umbfy-code.js`, with an `execCommand` fallback) and announces "Copied".
+  - **Styles:** Dark Panel, Light Panel and Text Beside Code.
+- **Translatable texts:** `Umbfy.Forms.EmbedShow`, `EmbedNotice`, `EmbedOpen`, `CodeCopy`, `CodeCopied`.
+- **Schema (additive):** four element types and three choice data types. See `docs/packages/StarterKit/EMBED-CODE.md`.
+
 ## 0.96.0
 
 **Map & Location: a new block with an OpenStreetMap or Google map and the place's details. It can run as a full-width

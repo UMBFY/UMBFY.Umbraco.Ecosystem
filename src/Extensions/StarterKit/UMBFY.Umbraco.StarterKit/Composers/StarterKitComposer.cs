@@ -136,6 +136,7 @@ public sealed class StarterKitComposer : IComposer
         // Site essentials: contact forms, sitemap/robots, per-site 404.
         builder.Services.AddSingleton<ContactFormTimingTokens>();
         builder.Services.AddSingleton<IUmbfyFormTexts, UmbfyFormTexts>();
+        builder.Services.AddSingleton<Components.Marketing.IUmbfyEmbedPolicy, Components.Marketing.UmbfyEmbedPolicy>();
         builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
         builder.Services.AddScoped<ContactFormSubmissionHandler>();
         builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();

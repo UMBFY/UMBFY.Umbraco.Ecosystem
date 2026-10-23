@@ -80,6 +80,10 @@ public static class ComponentSchemaAliases
     public const string CountdownSettings = "umbfyCountdownSettings";
     public const string MapContent = "umbfyMap";
     public const string MapSettings = "umbfyMapSettings";
+    public const string EmbedContent = "umbfyEmbed";
+    public const string EmbedSettings = "umbfyEmbedSettings";
+    public const string CodeContent = "umbfyCodeBlock";
+    public const string CodeSettings = "umbfyCodeBlockSettings";
     public const string ScheduleSession = "umbfyScheduleSession";
     public const string ScheduleContent = "umbfySchedule";
     public const string ScheduleSettings = "umbfyScheduleSettings";
@@ -161,6 +165,12 @@ public static class ComponentSchemaAliases
     // 0.96 Map & Location.
     public static readonly Guid MapContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000043");
     public static readonly Guid MapSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000044");
+
+    // 0.97 Safe Embed and Code Block.
+    public static readonly Guid EmbedContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000045");
+    public static readonly Guid EmbedSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000046");
+    public static readonly Guid CodeContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000047");
+    public static readonly Guid CodeSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000048");
     public static readonly Guid ScheduleSessionKey = Guid.Parse("a1000001-0007-4000-8000-00000000002e");
     public static readonly Guid ScheduleContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000002f");
     public static readonly Guid DemoSk07DocumentTypeKey = Guid.Parse("a1000001-0007-4000-8000-000000000030");

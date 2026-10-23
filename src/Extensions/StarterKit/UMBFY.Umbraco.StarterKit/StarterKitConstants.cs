@@ -43,6 +43,8 @@ public static class StarterKitConstants
     public const string ProcessComponentId = "umbfy.component.process";
     public const string CountdownComponentId = "umbfy.component.countdown";
     public const string MapComponentId = "umbfy.component.map";
+    public const string EmbedComponentId = "umbfy.component.embed";
+    public const string CodeComponentId = "umbfy.component.code";
     public const string ScheduleComponentId = "umbfy.component.schedule";
     public const string CaseStudyComponentId = "umbfy.component.case-study";
 }

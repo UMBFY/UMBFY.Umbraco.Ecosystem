@@ -63,6 +63,56 @@ public sealed class StarterKitOptions
 
     /// <summary>Newsletter and CRM connections (<c>UMBFY:StarterKit:Marketing</c>).</summary>
     public SiteBuilder.Marketing.StarterKitMarketingOptions Marketing { get; set; } = new();
+
+    /// <summary>Hosts the Safe Embed block may show (<c>UMBFY:StarterKit:Embed</c>, 0.97).</summary>
+    public StarterKitEmbedOptions Embed { get; set; } = new();
+}
+
+/// <summary>
+/// The approved hosts for the Safe Embed block (0.97). Only an <c>https</c> address on one of these hosts is ever put
+/// in a frame; anything else is not shown to visitors.
+/// </summary>
+public sealed class StarterKitEmbedOptions
+{
+    /// <summary>Well-known embed providers approved unless <see cref="IncludeDefaultHosts"/> is false.</summary>
+    public static IReadOnlyList<string> DefaultHosts { get; } =
+    [
+        "calendly.com",
+        "docs.google.com",
+        "www.google.com",
+        "maps.google.com",
+        "forms.office.com",
+        "forms.microsoft.com",
+        "*.typeform.com",
+        "tally.so",
+        "www.youtube-nocookie.com",
+        "player.vimeo.com",
+        "open.spotify.com",
+        "w.soundcloud.com",
+        "codepen.io",
+        "codesandbox.io",
+        "stackblitz.com",
+        "airtable.com",
+        "www.figma.com",
+        "embed.figma.com",
+        "miro.com",
+        "www.loom.com",
+        "app.powerbi.com",
+        "datawrapper.dwcdn.net",
+        "www.openstreetmap.org",
+    ];
+
+    /// <summary>
+    /// Extra approved hosts for the whole installation, e.g. "widgets.example.com" or "*.example.com" (sub-domains,
+    /// not example.com itself).
+    /// </summary>
+    public IList<string> AllowedHosts { get; set; } = [];
+
+    /// <summary>Also approve <see cref="DefaultHosts"/> (default true). Set false to approve only <see cref="AllowedHosts"/>.</summary>
+    public bool IncludeDefaultHosts { get; set; } = true;
+
+    /// <summary>The effective approved host patterns.</summary>
+    public IEnumerable<string> EffectiveHosts => IncludeDefaultHosts ? DefaultHosts.Concat(AllowedHosts) : AllowedHosts;
 }
 
 /// <summary>Domain behaviour shared by every website in the installation.</summary>

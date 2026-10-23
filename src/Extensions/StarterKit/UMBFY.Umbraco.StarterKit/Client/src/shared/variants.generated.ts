@@ -19,6 +19,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "comparison": { name: "Comparison Table", description: "Plans as columns and every feature as a row, ticked per plan. \u0022Storage: 10 GB\u0022 lines show the value." },
   "contained": { name: "Contained", description: "" },
   "corporate": { name: "Corporate", description: "Logo, link columns, contact details, social links and a legal bar." },
+  "dark": { name: "Dark Panel", description: "Light code on a dark panel, like most code editors." },
   "days": { name: "Day Tabs", description: "One day at a time, with a tab per day." },
   "default": { name: "Default", description: "" },
   "divided": { name: "Divided", description: "" },
@@ -44,6 +45,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "inline": { name: "Inline", description: "" },
   "inline-row": { name: "Row", description: "One row spread across the width; scrolls sideways on phones." },
   "landing": { name: "Landing", description: "Logo and buttons only, no menu (landing pages)." },
+  "light": { name: "Light Panel", description: "Dark code on a light, tinted panel." },
   "list": { name: "List", description: "" },
   "map-only": { name: "Map Only", description: "Just the heading and the map." },
   "marquee": { name: "Scrolling Row", description: "Logos glide past in a loop, with a Pause switch. Still under reduced motion." },
@@ -88,6 +90,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "two-plans": { name: "Spotlight", description: "Cards, with the highlighted plan raised on the brand colour." },
   "vertical": { name: "Vertical", description: "" },
   "video": { name: "Video Background", description: "Text over a looping muted video with an unmute control." },
+  "wide": { name: "Page Width", description: "The embedded content across the page width." },
 };
 
 export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: string; name: string; description: string }[]>> = {
@@ -116,6 +119,11 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "compact", name: "Compact", description: "Smaller tiles without the summary." },
     { id: "overlay", name: "Text on Image", description: "Category, title and result over the image on a dark fade." },
     { id: "carousel", name: "Carousel", description: "A row of projects that scrolls sideways (swipe, scroll or use the keyboard)." },
+  ],
+  "umbfy.component.code": [
+    { id: "dark", name: "Dark Panel", description: "Light code on a dark panel, like most code editors." },
+    { id: "light", name: "Light Panel", description: "Dark code on a light, tinted panel." },
+    { id: "split", name: "Text Beside Code", description: "Heading, description and buttons beside the code (above it on phones)." },
   ],
   "umbfy.component.columns": [
     { id: "one", name: "One column", description: "Single column." },
@@ -150,6 +158,11 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "split", name: "Split", description: "Copy and buttons beside the image (centred without one)." },
     { id: "full-background", name: "Full Background", description: "The image fills the band behind light text, under a dark overlay." },
     { id: "compact", name: "Compact", description: "A slim one-row strip with tighter spacing. No image." },
+  ],
+  "umbfy.component.embed": [
+    { id: "contained", name: "Centred", description: "Heading and the embedded content centred, in a readable width." },
+    { id: "wide", name: "Page Width", description: "The embedded content across the page width." },
+    { id: "split", name: "Text Beside", description: "Heading, description and buttons beside the embedded content (above it on phones)." },
   ],
   "umbfy.component.faq-accordion": [
     { id: "single-column", name: "List", description: "Items one under another, divided by lines, at a readable width." },

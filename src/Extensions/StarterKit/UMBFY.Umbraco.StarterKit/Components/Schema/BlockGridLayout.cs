@@ -61,6 +61,7 @@ public static class BlockGridLayout
 
         // Content
         new(ComponentSchemaAliases.TextSectionContentKey, ComponentSchemaAliases.TextSectionSettingsKey, WithHeading("Text"), SiteBuilderAliases.GroupContentKey),
+        new(ComponentSchemaAliases.CodeContentKey, ComponentSchemaAliases.CodeSettingsKey, WithHeading("Code Block"), SiteBuilderAliases.GroupContentKey),
         new(ComponentSchemaAliases.ContentMediaContentKey, ComponentSchemaAliases.ContentMediaSettingsKey, WithHeading("Text + Image"), SiteBuilderAliases.GroupContentKey),
         new(SiteBuilderAliases.ImageBlockKey, SiteBuilderAliases.ImageBlockSettingsKey, "Image {=caption}", SiteBuilderAliases.GroupContentKey),
         new(ComponentSchemaAliases.FaqContentKey, ComponentSchemaAliases.FaqSettingsKey, WithHeading("FAQ"), SiteBuilderAliases.GroupContentKey),
@@ -93,6 +94,7 @@ public static class BlockGridLayout
         new(ComponentSchemaAliases.ImageGalleryContentKey, ComponentSchemaAliases.ImageGallerySettingsKey, WithHeading("Gallery"), SiteBuilderAliases.GroupMediaKey),
         new(ComponentSchemaAliases.VideoEmbedContentKey, ComponentSchemaAliases.VideoEmbedSettingsKey, WithHeading("Video"), SiteBuilderAliases.GroupMediaKey),
         new(ComponentSchemaAliases.MapContentKey, ComponentSchemaAliases.MapSettingsKey, WithHeading("Map & Location"), SiteBuilderAliases.GroupMediaKey),
+        new(ComponentSchemaAliases.EmbedContentKey, ComponentSchemaAliases.EmbedSettingsKey, WithHeading("Safe Embed"), SiteBuilderAliases.GroupMediaKey),
     ];
 
     private static string WithHeading(string prefix) =>

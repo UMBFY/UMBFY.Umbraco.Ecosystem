@@ -60,6 +60,13 @@ public sealed class FormTexts
     public const string MapDirections = Prefix + "MapDirections";
     public const string MapOpeningHours = Prefix + "MapOpeningHours";
 
+    // Safe Embed and Code Block (0.97).
+    public const string EmbedShow = Prefix + "EmbedShow";
+    public const string EmbedNotice = Prefix + "EmbedNotice";
+    public const string EmbedOpen = Prefix + "EmbedOpen";
+    public const string CodeCopy = Prefix + "CodeCopy";
+    public const string CodeCopied = Prefix + "CodeCopied";
+
     /// <summary>Every key with its English default (also the value seeded into the Dictionary on install).</summary>
     public static readonly IReadOnlyDictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -103,6 +110,11 @@ public sealed class FormTexts
         [MapOpenIn] = "Open in {0}",
         [MapDirections] = "Get directions",
         [MapOpeningHours] = "Opening hours",
+        [EmbedShow] = "Show content",
+        [EmbedNotice] = "This content loads from {0} when you choose to show it.",
+        [EmbedOpen] = "Open in a new tab",
+        [CodeCopy] = "Copy",
+        [CodeCopied] = "Copied",
     };
 
     /// <summary>The English texts (tests, and sites without translations).</summary>

@@ -331,7 +331,7 @@ public static class UmbfyHtmlHelperExtensions
         return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
     }
 
-    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox, click-to-load maps and embeds). Place before &lt;/body&gt;.</summary>
+    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox, click-to-load maps and embeds, code copy buttons). Place before &lt;/body&gt;.</summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
@@ -342,7 +342,8 @@ public static class UmbfyHtmlHelperExtensions
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-carousel.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-stats.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-lightbox.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-embed.js\"></script>\n");
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-embed.js\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-code.js\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add

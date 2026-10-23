@@ -224,6 +224,46 @@ public sealed record MapTexts(
     string Directions = "Get directions",
     string OpeningHours = "Opening hours");
 
+/// <summary>
+/// Safe Embed (0.97): <see cref="Source"/> is the policy's verdict on what the editor pasted. A rejected source renders
+/// nothing for visitors and an explanation in preview (<see cref="Preview"/>).
+/// </summary>
+public sealed record EmbedContent(
+    string Heading,
+    EmbedSource Source,
+    string FrameTitle,
+    string? Eyebrow = null,
+    string? Description = null,
+    string Size = "16-9",
+    string Load = "click",
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    EmbedTexts? Texts = null,
+    bool Preview = false);
+
+/// <summary>Visitor-facing words of the Safe Embed placeholder (Translation › Umbfy.Forms).</summary>
+public sealed record EmbedTexts(
+    string Show = "Show content",
+    string Notice = "This content loads from {0} when you choose to show it.",
+    string OpenIn = "Open in a new tab");
+
+/// <summary>Code Block (0.97): code shown as text (escaped, never run) with a copy button.</summary>
+public sealed record CodeContent(
+    string Heading,
+    IReadOnlyList<string> Lines,
+    string Language = "plain",
+    string? Eyebrow = null,
+    string? Description = null,
+    string? FileName = null,
+    bool LineNumbers = false,
+    bool Wrap = false,
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    CodeTexts? Texts = null);
+
+/// <summary>Visitor-facing words of the Code Block (Translation › Umbfy.Forms).</summary>
+public sealed record CodeTexts(string Copy = "Copy", string Copied = "Copied");
+
 public sealed record CountdownContent(
     string Heading,
     DateTimeOffset TargetUtc,

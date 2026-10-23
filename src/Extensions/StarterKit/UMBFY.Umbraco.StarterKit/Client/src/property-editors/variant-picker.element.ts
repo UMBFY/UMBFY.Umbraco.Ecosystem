@@ -1270,6 +1270,56 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
       .thumb[data-layout="map-only"] i:first-child {
         display: none;
       }
+      /* 0.97 Safe Embed: a framed page with a play-like button; Code Block: code lines on a panel. */
+      .thumb[data-layout^="embed-"],
+      .thumb[data-layout^="code-"] {
+        --e: var(--uui-color-border-emphasis);
+        --s: var(--uui-color-selected);
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr;
+      }
+      .thumb[data-layout^="embed-"] i:first-child {
+        border-radius: 3px;
+        box-shadow: inset 0 0 0 1px var(--e);
+        background: radial-gradient(circle at 50% 50%, var(--s) 0 5px, transparent 5.5px), var(--uui-color-surface-alt);
+      }
+      .thumb[data-layout^="embed-"] i:not(:first-child),
+      .thumb[data-layout^="code-"] i:not(:first-child) {
+        display: none;
+      }
+      .thumb[data-layout="embed-centred"] i:first-child {
+        width: 70%;
+        justify-self: center;
+      }
+      .thumb[data-layout="embed-beside"],
+      .thumb[data-layout="code-beside"] {
+        grid-template-columns: 2fr 3fr;
+        gap: 6px;
+      }
+      .thumb[data-layout="embed-beside"] i:nth-child(2),
+      .thumb[data-layout="code-beside"] i:nth-child(2) {
+        display: block;
+        order: -1;
+        border-radius: 0;
+        background: linear-gradient(var(--s), var(--s)) 0 20% / 80% 4px no-repeat,
+          repeating-linear-gradient(transparent 0 5px, var(--e) 5px 7px) 0 60% / 90% 40% no-repeat;
+      }
+      .thumb[data-layout^="code-"] i:first-child {
+        border-radius: 3px;
+        background: linear-gradient(#94a3b8, #94a3b8) 8px 8px / 30% 3px no-repeat,
+          linear-gradient(#38bdf8, #38bdf8) 14px 15px / 45% 3px no-repeat,
+          linear-gradient(#94a3b8, #94a3b8) 14px 22px / 35% 3px no-repeat,
+          linear-gradient(#a3e635, #a3e635) 8px 29px / 25% 3px no-repeat,
+          #0f172a;
+      }
+      .thumb[data-layout="code-light"] i:first-child {
+        background: linear-gradient(#475569, #475569) 8px 8px / 30% 3px no-repeat,
+          linear-gradient(var(--s), var(--s)) 14px 15px / 45% 3px no-repeat,
+          linear-gradient(#475569, #475569) 14px 22px / 35% 3px no-repeat,
+          linear-gradient(#16a34a, #16a34a) 8px 29px / 25% 3px no-repeat,
+          color-mix(in srgb, var(--uui-color-selected) 8%, var(--uui-color-surface-alt));
+        box-shadow: inset 0 0 0 1px var(--e);
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

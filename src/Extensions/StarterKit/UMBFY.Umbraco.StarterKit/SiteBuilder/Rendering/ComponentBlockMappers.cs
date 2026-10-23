@@ -237,12 +237,18 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     private readonly BlockMappingServices _services;
     private readonly IMarketingMarkupRenderer _markup;
     private readonly SiteBuilder.Forms.IUmbfyFormTexts? _texts;
+    private readonly IUmbfyEmbedPolicy _embeds;
 
-    public MarketingBlockMapper(BlockMappingServices services, IMarketingMarkupRenderer markup, SiteBuilder.Forms.IUmbfyFormTexts? texts = null)
+    public MarketingBlockMapper(
+        BlockMappingServices services,
+        IMarketingMarkupRenderer markup,
+        SiteBuilder.Forms.IUmbfyFormTexts? texts = null,
+        IUmbfyEmbedPolicy? embeds = null)
     {
         _services = services;
         _markup = markup;
         _texts = texts;
+        _embeds = embeds ?? UmbfyEmbedPolicy.Defaults;
     }
 
     public IReadOnlyCollection<string> ContentTypeAliases { get; } =
@@ -265,6 +271,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         ComponentSchemaAliases.ProcessContent,
         ComponentSchemaAliases.CountdownContent,
         ComponentSchemaAliases.MapContent,
+        ComponentSchemaAliases.EmbedContent,
+        ComponentSchemaAliases.CodeContent,
         ComponentSchemaAliases.ScheduleContent,
         ComponentSchemaAliases.CaseStudyContent,
     ];
@@ -562,6 +570,48 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 // Something to show: a heading, a place on the map or details.
                 content => content.Heading.Length > 0 || content.Point is not null || content.HasDetails,
                 _markup.RenderMap),
+
+            ComponentSchemaAliases.EmbedContent => Build(context, StarterKitConstants.EmbedComponentId, "embed",
+                () =>
+                {
+                    EmbedSource source = _embeds.Evaluate(PublishedValues.Text(c, "embed"));
+                    SiteBuilder.Forms.FormTexts t = _texts?.For() ?? SiteBuilder.Forms.FormTexts.Default;
+                    return new EmbedContent(
+                        heading.Text,
+                        source,
+                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : "Embedded content from " + source.Host),
+                        eyebrow,
+                        PublishedValues.Text(c, "description"),
+                        EmbedLayout.Size(PublishedValues.Text(context.Settings, "embedSize")),
+                        EmbedLayout.Load(PublishedValues.Text(context.Settings, "embedLoad")),
+                        headingLevel,
+                        _services.ButtonGroup(c),
+                        new EmbedTexts(t[SiteBuilder.Forms.FormTexts.EmbedShow], t[SiteBuilder.Forms.FormTexts.EmbedNotice], t[SiteBuilder.Forms.FormTexts.EmbedOpen]),
+                        context.Render.IsPreview);
+                },
+                // A host that is not approved is never shown to visitors (editors see why in preview).
+                content => content.Source.Allowed || content.Preview,
+                _markup.RenderEmbed),
+
+            ComponentSchemaAliases.CodeContent => Build(context, StarterKitConstants.CodeComponentId, "code",
+                () =>
+                {
+                    SiteBuilder.Forms.FormTexts t = _texts?.For() ?? SiteBuilder.Forms.FormTexts.Default;
+                    return new CodeContent(
+                        heading.Text,
+                        CodeLayout.Lines(PublishedValues.Text(c, "code")),
+                        CodeLayout.Language(PublishedValues.Text(c, "language")),
+                        eyebrow,
+                        PublishedValues.Text(c, "description"),
+                        PublishedValues.Text(c, "fileName"),
+                        PublishedValues.Bool(c, "lineNumbers"),
+                        PublishedValues.Bool(context.Settings, "wrapLines"),
+                        headingLevel,
+                        _services.ButtonGroup(c),
+                        new CodeTexts(t[SiteBuilder.Forms.FormTexts.CodeCopy], t[SiteBuilder.Forms.FormTexts.CodeCopied]));
+                },
+                content => content.Lines.Count > 0,
+                _markup.RenderCode),
 
             ComponentSchemaAliases.ScheduleContent => Build(context, StarterKitConstants.ScheduleComponentId, "schedule",
                 () => new ScheduleContent(
