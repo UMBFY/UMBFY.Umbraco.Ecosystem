@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   HEADER_CHOICES,
   glassSettings,
+  hasDock,
   isEmptyDesign,
   isGlassAppearance,
   presetDefault,
@@ -74,6 +75,13 @@ describe("header design", () => {
       scrollBackground: ["none", "solid", "elevate", "change"],
       scrolledAppearance: ["solid", "translucent", "transparent", "brand", "dark", "glass", "dark-glass", "gradient"],
       mobileLayout: ["drawer", "fullscreen", "dropdown"],
+      dock: ["off", "phone", "tablet", "always"],
+      dockStyle: ["bar", "floating"],
+      dockBackground: ["solid", "glass", "brand", "dark"],
+      dockLabels: ["below", "icons", "text"],
+      dockMenu: ["dock", "both", "header"],
+      dockAction: ["none", "button", "phone"],
+      dockItems: ["3", "4", "5"],
     });
   });
 
@@ -82,5 +90,16 @@ describe("header design", () => {
     expect(presetDefault("standard", "radius")).toBe("Square");
     expect(presetDefault("overlay", "scrollBackground")).toBe("Solid on scroll");
     expect(presetDefault("centered", "menuAlign")).toBe("Centre");
+  });
+
+  it("keeps bottom dock choices (0.95) and drops unknown ones", () => {
+    const d = toHeaderDesign({ dock: "phone", dockStyle: "floating", dockItems: "9", dockAction: "phone", dockHideOnScroll: true, dockMenu: "x" });
+    expect(d).toEqual({ dock: "phone", dockStyle: "floating", dockAction: "phone", dockHideOnScroll: true });
+    expect(hasDock(d)).toBe(true);
+    expect(hasDock({ dock: "off" })).toBe(false);
+    expect(hasDock({})).toBe(false);
+    expect(HEADER_CHOICES.dock.map(([v]) => v)).toEqual(["off", "phone", "tablet", "always"]);
+    expect(HEADER_CHOICES.dockItems.map(([v]) => v)).toEqual(["3", "4", "5"]);
+    expect(presetDefault("standard", "dockMenu")).toBe("In the dock");
   });
 });

@@ -40,6 +40,12 @@ internal sealed record NavigationDataTypes(
 /// </summary>
 public sealed partial class StarterKitComponentSchemaInstaller
 {
+    // 0.95: the bottom dock is turned on in Header Design; these say which menu entries it shows.
+    private const string DockEntryHelp =
+        "Show this entry in the bottom dock (Header Design › Bottom Dock). When no entry is ticked, the dock shows the first menu entries.";
+
+    private const string DockLabelHelp = "Optional shorter label for the dock, e.g. \"Shop\" for \"Our Products\".";
+
     private async Task<NavigationDataTypes> EnsureNavigationDataTypesAsync(
         StarterKitDataTypeSet dts,
         IDataType buttonGroup,
@@ -66,8 +72,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.MenuItemLabel, "Label", dts.TextBox, "content", "Content", 0, "Text shown in the menu."),
                     Prop(SiteBuilderAliases.MenuItemLink, "Link", dts.SingleLink, "content", "Content", 1, "A page, a file or another website."),
                     Prop(SiteBuilderAliases.MenuItemDescription, "Description", dts.TextBox, "content", "Content", 2, "Optional short line under the label (mega menus)."),
-                    Prop(SiteBuilderAliases.MenuItemIcon, "Icon", iconPicker, "content", "Content", 3, "Optional icon (mega menus)."),
+                    Prop(SiteBuilderAliases.MenuItemIcon, "Icon", iconPicker, "content", "Content", 3, "Optional icon (mega menus and the bottom dock)."),
                     Prop(SiteBuilderAliases.MenuItemHeading, "Category Heading", dts.TrueFalse, "content", "Content", 4, "Show the label as a heading that starts a group (a column in mega menus), e.g. \"Products\". Headings have no link."),
+                    Prop(SiteBuilderAliases.MenuItemShowInDock, "Show in Bottom Dock", dts.TrueFalse, "dock", "Bottom Dock", 0, DockEntryHelp),
+                    Prop(SiteBuilderAliases.MenuItemDockLabel, "Short Label", dts.TextBox, "dock", "Bottom Dock", 1, DockLabelHelp),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType subItems = await _dataTypes.EnsureBlockListAsync(
@@ -89,6 +97,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.FeaturedText, "Featured Text", dts.Description, "mega", "Mega Menu", 3),
                     Prop(SiteBuilderAliases.FeaturedImage, "Featured Image", dts.SingleImage, "mega", "Mega Menu", 4, "Optional. Loaded only when the menu is opened."),
                     Prop(SiteBuilderAliases.FeaturedLink, "Featured Button", dts.SingleLink, "mega", "Mega Menu", 5, "Optional call to action, e.g. \"Shop now\"."),
+                    Prop(SiteBuilderAliases.MenuItemShowInDock, "Show in Bottom Dock", dts.TrueFalse, "dock", "Bottom Dock", 0, DockEntryHelp),
+                    Prop(SiteBuilderAliases.MenuItemDockLabel, "Short Label", dts.TextBox, "dock", "Bottom Dock", 1, DockLabelHelp),
+                    Prop(SiteBuilderAliases.MenuItemIcon, "Icon", iconPicker, "dock", "Bottom Dock", 2, "Shown in the bottom dock. Without one the dock picks an icon from the label (Home, Contact, Shop, …)."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         IDataType menuItems = await _dataTypes.EnsureBlockListAsync(

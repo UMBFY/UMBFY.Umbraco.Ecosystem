@@ -235,11 +235,14 @@ public static class UmbfyHtmlHelperExtensions
             string rows = ToHtml(await blocks.RenderGridAsync(html, layout, site.Render with { Header = state }).ConfigureAwait(false));
             if (!string.IsNullOrWhiteSpace(rows))
             {
-                return new HtmlString(Header.HeaderBuilderMarkup.RenderHeader(site.Header, rows, state));
+                return new HtmlString(Header.HeaderBuilderMarkup.RenderHeader(site.Header, rows, state)
+                    + Header.BottomDock.Render(site.Header, state.PrimaryNavigation ?? site.Header.Navigation, state.HasPrimaryMenu, site.Settings.Contact.Phone));
             }
         }
 
-        return new HtmlString(markup.RenderHeader(site.Header));
+        // The bottom dock (Header Design) follows the header: outside it, so a header hidden on scroll keeps it in place.
+        return new HtmlString(markup.RenderHeader(site.Header)
+            + Header.BottomDock.Render(site.Header, site.Header.Navigation, site.Header.ShowNavigation, site.Settings.Contact.Phone));
     }
 
     /// <summary>Breadcrumb trail for sub pages (respects the site's "Show breadcrumbs" setting).</summary>

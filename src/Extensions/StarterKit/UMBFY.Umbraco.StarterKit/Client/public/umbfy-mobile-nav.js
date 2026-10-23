@@ -11,6 +11,8 @@
  * - Header Design (SK-08.4.3): scroll state for any header that reacts to scrolling, hide-on-scroll
  *   (sticky headers hide while scrolling down and return when scrolling up), and the phone menu as a
  *   modal drawer / full screen, or a non-modal panel under the header ("dropdown").
+ * - Bottom dock (0.95): its Menu entry is a second toggle for the same phone menu; focus returns to whichever
+ *   toggle opened it. A dock set to hide on scroll slides away while scrolling down.
  *
  * Without JavaScript the CSS falls back to hover / focus-within dropdowns and an expanded drawer.
  */
@@ -115,10 +117,11 @@
   });
 
   /* ------------------------------------------------------------ mobile drawer */
-  const toggle = document.querySelector("[data-umbfy-nav-toggle]");
+  // The header's menu button, and the bottom dock's Menu entry when there is one.
+  const navToggles = Array.from(document.querySelectorAll("[data-umbfy-nav-toggle]"));
+  const toggle = navToggles[0];
   const panelRoot = document.querySelector("[data-umbfy-mobile-nav]");
   const closeBtn = document.querySelector("[data-umbfy-nav-close]");
-  const toggleLabel = toggle?.querySelector(".umbfy-visually-hidden");
   // "Dropdown" phone menus push below the header instead of covering the page: not a modal.
   const modal = panelRoot?.querySelector("[aria-modal='true']") != null;
   let lastFocus = null;
@@ -126,14 +129,20 @@
   const drawerOpen = () => !!panelRoot && !panelRoot.hidden;
 
   const setToggle = (open) => {
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    if (toggleLabel) toggleLabel.textContent = open ? "Close menu" : "Open menu";
+    navToggles.forEach((button) => {
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+      // Only the header button carries "Open menu"; the dock's entry keeps its visible "Menu" label.
+      const label = button.querySelector(":scope > .umbfy-visually-hidden:not(.umbfy-dock__label)");
+      if (label) label.textContent = open ? "Close menu" : "Open menu";
+    });
   };
 
   const openDrawer = () => {
     lastFocus = document.activeElement;
     panelRoot.hidden = false;
     setToggle(true);
+    // Opened from the dock while the header is scrolled away: bring the header (and its panel) back.
+    panelRoot.closest("header")?.classList.remove("umbfy-header--hidden");
     if (modal) {
       root.classList.add("umbfy-nav-open");
       const first = panelRoot.querySelector("a,button");
@@ -149,7 +158,7 @@
   };
 
   if (toggle && panelRoot) {
-    toggle.addEventListener("click", () => (drawerOpen() ? closeDrawer() : openDrawer()));
+    navToggles.forEach((button) => button.addEventListener("click", () => (drawerOpen() ? closeDrawer() : openDrawer())));
     closeBtn?.addEventListener("click", () => closeDrawer());
     panelRoot.addEventListener("click", (e) => {
       // The dimmed backdrop (outside the panel) and any followed link close the drawer.
@@ -160,13 +169,14 @@
     if (!modal) {
       document.addEventListener("click", (e) => {
         if (!drawerOpen() || !(e.target instanceof Node)) return;
-        if (!panelRoot.contains(e.target) && !toggle.contains(e.target)) closeDrawer(false);
+        if (!panelRoot.contains(e.target) && !navToggles.some((b) => b.contains(e.target))) closeDrawer(false);
       });
     }
 
-    // Growing to the desktop layout closes the phone menu (its toggle disappears).
+    // Growing to the desktop layout closes the phone menu once no toggle is left on screen.
+    const shown = (button) => button.offsetParent !== null;
     window.matchMedia?.("(min-width: 64rem)").addEventListener?.("change", (e) => {
-      if (e.matches && drawerOpen() && getComputedStyle(toggle).display === "none") closeDrawer(false);
+      if (e.matches && drawerOpen() && !navToggles.some(shown)) closeDrawer(false);
     });
 
     // Keep keyboard focus inside the open drawer (it is a modal dialog).
@@ -246,5 +256,28 @@
     }, { passive: true });
     // Keyboard users tabbing into a hidden header bring it back.
     header.addEventListener("focusin", () => header.classList.remove("umbfy-header--hidden"));
+  }
+
+  /* ------------------------------------------------------------ bottom dock */
+  const dock = document.querySelector("[data-umbfy-dock].umbfy-dock--hide-on-scroll");
+  if (dock) {
+    let lastY = window.scrollY;
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const y = window.scrollY;
+      const nearEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 8;
+      // Back when scrolling up, near the top or at the end of the page, while keyboard focus is in it or the menu is open.
+      if (y < lastY - 4 || y < 80 || nearEnd || drawerOpen() || dock.querySelector(":focus-visible")) dock.classList.remove("umbfy-dock--hidden");
+      else if (y > lastY + 4) dock.classList.add("umbfy-dock--hidden");
+      lastY = y;
+    };
+    window.addEventListener("scroll", () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(update);
+      }
+    }, { passive: true });
+    dock.addEventListener("focusin", () => dock.classList.remove("umbfy-dock--hidden"));
   }
 })();

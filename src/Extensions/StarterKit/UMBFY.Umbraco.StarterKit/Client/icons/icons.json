@@ -43,6 +43,11 @@
     "download": { "label": "Download", "tags": "file save get", "svg": "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='m7 10 5 5 5-5M12 15V3'/>" },
     "link": { "label": "Link", "tags": "url chain connect", "svg": "<path d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/><path d='M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'/>" },
     "play": { "label": "Play", "tags": "video media watch", "svg": "<circle cx='12' cy='12' r='10'/><path d='m10 8 6 4-6 4z'/>" },
-    "file": { "label": "Document", "tags": "file page pdf", "svg": "<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6'/>" }
+    "file": { "label": "Document", "tags": "file page pdf", "svg": "<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6'/>" },
+    "menu": { "label": "Menu", "tags": "burger hamburger navigation more", "svg": "<path d='M4 6h16M4 12h16M4 18h16'/>" },
+    "info": { "label": "Info", "tags": "about information help", "svg": "<circle cx='12' cy='12' r='10'/><path d='M12 16v-4M12 8h.01'/>" },
+    "grid": { "label": "Grid", "tags": "services apps categories", "svg": "<rect x='3' y='3' width='7' height='7' rx='1'/><rect x='14' y='3' width='7' height='7' rx='1'/><rect x='3' y='14' width='7' height='7' rx='1'/><rect x='14' y='14' width='7' height='7' rx='1'/>" },
+    "shopping-bag": { "label": "Shopping bag", "tags": "shop store cart buy", "svg": "<path d='M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z'/><path d='M3 6h18M16 10a4 4 0 0 1-8 0'/>" },
+    "newspaper": { "label": "Newspaper", "tags": "news blog articles press", "svg": "<path d='M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2'/><path d='M18 14h-8M15 18h-5M10 6h8v4h-8z'/>" }
   }
 }

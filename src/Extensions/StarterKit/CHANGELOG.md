@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.95.0
+
+**Bottom Dock: a bar of the header's own menu entries fixed to the bottom of the screen, configured in Header
+Design. It is not a second menu system.**
+
+- **Where:** Header Design › Bottom dock. It works with the Header Styles and with custom headers (Header Layout).
+- **Show on:** phones, phones and tablets, or all screens.
+- **Menu entry:** in the dock (it opens the header's phone menu, and the header's own button steps aside), in both
+  places, or in the header only.
+- **Highlighted entry:** the header's first button, or Call with the site's phone number.
+- **Look:** labels (icon and label, icons only or labels only), Bar or Floating shape, and Solid, Frosted Glass, Brand
+  or Dark colours.
+- **Scrolling:** optionally hides while scrolling down.
+- **Entries:** menu entries ticked **Show in Bottom Dock**, at any depth, with an optional Short Label and Icon.
+  Without ticks, the first top-level links show.
+- **Page:** keeps room for the dock and lifts the cookie banner above it. Current page: `aria-current` plus a bar,
+  not colour alone.
+- **Menu script:** any number of menu toggles; focus returns to the one that opened the menu.
+- **Icons:** Menu, Info, Grid, Shopping bag and Newspaper added.
+- **Schema (additive):**
+  - `showInDock` and `dockLabel` on Menu Item and Menu Link.
+  - A Menu Item's `icon` is installed again (retired in 0.78).
+  - New Header Design keys; headers without them render as before.
+- See `docs/packages/StarterKit/BOTTOM-DOCK.md`.
+
 ## 0.94.0
 
 **Text Section: four new styles and proper long-form typography. Plus a fix that brings back every component's Side by

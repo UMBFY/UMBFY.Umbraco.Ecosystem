@@ -368,9 +368,9 @@ public static class RetiredSchema
         // Cards in a grid always share the row height, so the switch changed nothing.
         new(ComponentSchemaAliases.CardGridSettingsKey, "equalHeight"),
 
-        // Only shown for links inside a dropdown or mega menu (Menu Sub Item keeps both); never in the top bar.
+        // Only shown for links inside a dropdown or mega menu (Menu Sub Item keeps it); never in the top bar.
+        // (0.95: a Menu Item's Icon is installed again, in its Bottom Dock tab: the dock shows it.)
         new(SiteBuilderAliases.MenuItemElementKey, SiteBuilderAliases.MenuItemDescription),
-        new(SiteBuilderAliases.MenuItemElementKey, SiteBuilderAliases.MenuItemIcon),
 
         // Never read: overlay strength lives on Style → Background (and Hero background/video variants).
         new(ComponentSchemaAliases.HeroSettingsKey, "overlay"),
