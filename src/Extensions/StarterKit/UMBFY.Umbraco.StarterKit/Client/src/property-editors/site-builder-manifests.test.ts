@@ -101,6 +101,21 @@ describe("site builder editors", () => {
     expect(["static-grid", "inline-row", "bordered", "muted", "marquee", "cards", "split"].map((id) => layoutFor(id, logos)))
       .toEqual(["logos-grid", "logos-row", "logos-bordered", "logos-faded", "logos-marquee", "logos-tiles", "logos-split"]);
     expect(describeVariant("marquee", logos).name).toBe("Scrolling Row");
+    // 0.91 Team, Process, Case Studies, Page Listing.
+    const team = componentFor(["grid", "cards", "featured", "compact", "circle", "list", "split"]);
+    expect(team).toBe("umbfy.component.team");
+    expect(["grid", "circle", "list", "split"].map((id) => layoutFor(id, team))).toEqual(["team-grid", "team-round", "team-list", "team-split"]);
+    const process = componentFor(["numbered", "horizontal", "vertical", "cards", "icons", "alternating", "split"]);
+    expect(process).toBe("umbfy.component.process");
+    expect(describeVariant("horizontal", process).name).toBe("Steps in a Row");
+    expect(layoutFor("alternating", process)).toBe("steps-zigzag");
+    const work = componentFor(["grid", "featured", "alternating", "compact", "overlay", "carousel"]);
+    expect(work).toBe("umbfy.component.case-study");
+    expect(layoutFor("overlay", work)).toBe("work-overlay");
+    const pages = componentFor(["standard", "compact", "list", "featured", "minimal"]);
+    expect(pages).toBe("umbfy.component.related-content");
+    expect(describeVariant("minimal", pages).name).toBe("Titles Only");
+    expect(layoutFor("list", pages)).toBe("pages-list");
   });
 
   it("ships a unique, safe icon catalogue", () => {

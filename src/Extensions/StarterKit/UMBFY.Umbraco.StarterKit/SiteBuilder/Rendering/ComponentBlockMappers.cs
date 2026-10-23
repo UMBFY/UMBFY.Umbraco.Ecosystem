@@ -433,10 +433,15 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     int max = Math.Clamp(PublishedValues.Int(c, "maxItems") ?? 6, 1, MaxItems);
                     return new RelatedContentSection(
                         heading.Text,
-                        RelatedItems(c, max),
+                        RelatedItems(c, max, PageListingLayout.Sort(PublishedValues.Text(c, "sortOrder")), context.Render.CurrentPage?.Key),
                         PublishedValues.Text(c, "description"),
                         max,
-                        HeadingLevel: headingLevel);
+                        HeadingLevel: headingLevel,
+                        Buttons: _services.ButtonGroup(c),
+                        HideImages: PublishedValues.Bool(c, "hideImages"),
+                        HideDates: PublishedValues.Bool(c, "hideDates"),
+                        HideExcerpts: PublishedValues.Bool(c, "hideExcerpts"),
+                        Columns: BlockMappingServices.DesktopColumns(context.Settings, 3));
                 },
                 content => content.Items.Count > 0,
                 _markup.RenderRelated),
@@ -476,7 +481,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel,
-                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns")),
+                    Buttons: _services.ButtonGroup(c),
+                    PhotoShape: PublishedValues.Text(context.Settings, "photoShape") ?? "square"),
                 content => content.Members.Count > 0,
                 _markup.RenderTeam),
 
@@ -486,7 +493,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     StepItems(c),
                     eyebrow,
                     PublishedValues.Text(c, "description"),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c)),
                 content => content.Steps.Count > 0,
                 _markup.RenderProcess),
 
@@ -526,7 +534,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     eyebrow,
                     PublishedValues.Text(c, "description"),
                     HeadingLevel: headingLevel,
-                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns"))),
+                    Columns: BlockMappingServices.Columns(PublishedValues.Int(c, "columns")),
+                    Buttons: _services.ButtonGroup(c)),
                 content => content.Items.Count > 0,
                 _markup.RenderCaseStudy),
 
@@ -877,10 +886,14 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 PublishedValues.Text(item, "role"),
                 PublishedValues.Text(item, "bio"),
                 photo?.Url,
-                alt ?? photo?.Alt,
+                // 0.91: no alt of its own → empty (the name is right beside the photo), not the media name.
+                alt,
                 BlockMappingServices.ItemLink(item),
                 order++,
-                Appearance: _services.CardAppearance(settings, columns)));
+                Appearance: _services.CardAppearance(settings, columns),
+                SocialLinks: PublishedValues.Links(item, "socialLinks").Where(l => !string.IsNullOrWhiteSpace(l.Url)).Take(6).ToArray(),
+                PhotoWidth: photo?.Width,
+                PhotoHeight: photo?.Height));
         }
 
         return members.Count > 0 ? members : BlockMappingServices.LegacyItems<TeamMember>(c, "itemsJson");
@@ -960,7 +973,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 alt ?? image?.Alt,
                 BlockMappingServices.ItemLink(item),
                 order++,
-                Appearance: _services.CardAppearance(settings, columns)));
+                Appearance: _services.CardAppearance(settings, columns),
+                Result: PublishedValues.Text(item, "result"),
+                ImageWidth: image?.Width,
+                ImageHeight: image?.Height));
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<CaseStudyItem>(c, "itemsJson");
@@ -994,48 +1010,67 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     /// Related Content lists the published children of the picked page (in tree sort order), or the
     /// picked page itself when it has no children — a no-code "latest articles" listing.
     /// </summary>
-    private IReadOnlyList<CardItem> RelatedItems(IPublishedElement c, int max)
+    /// <summary>
+    /// Page Listing (0.91): hand-picked pages in their picked order, else the visible pages below the chosen page
+    /// (the page itself when it has none). The current page is never listed, so a listing on an article shows the
+    /// others. Then the chosen order and the number of pages.
+    /// </summary>
+    private IReadOnlyList<CardItem> RelatedItems(IPublishedElement c, int max, string sort, Guid? currentPage)
     {
-        IReadOnlyList<IPublishedContent> picked = PublishedValues.ContentList(c, "content");
-        if (picked.Count == 0)
-        {
-            return BlockMappingServices.LegacyItems<CardItem>(c, "itemsJson");
-        }
-
         List<IPublishedContent> pages = [];
-        foreach (IPublishedContent source in picked)
+        IReadOnlyList<IPublishedContent> picked = PublishedValues.ContentList(c, "pages");
+        bool handPicked = picked.Count > 0;
+        if (handPicked)
         {
-            IPublishedContent[] children;
-            try
+            pages.AddRange(picked);
+        }
+        else
+        {
+            IReadOnlyList<IPublishedContent> sources = PublishedValues.ContentList(c, "content");
+            if (sources.Count == 0)
             {
-                children = source.Children()?.Where(p => p.IsVisible()).ToArray() ?? [];
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                children = [];
+                return BlockMappingServices.LegacyItems<CardItem>(c, "itemsJson");
             }
 
-            pages.AddRange(children.Length > 0 ? children : [source]);
+            foreach (IPublishedContent source in sources)
+            {
+                IPublishedContent[] children;
+                try
+                {
+                    children = source.Children()?.Where(p => p.IsVisible()).ToArray() ?? [];
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    children = [];
+                }
+
+                pages.AddRange(children.Length > 0 ? children : [source]);
+            }
         }
 
-        // Articles (anything with a publish date) list newest first; other pages keep tree order.
-        IPublishedContent[] distinct = pages.DistinctBy(p => p.Key).ToArray();
-        if (distinct.Length > 1 && distinct.All(p => PublishedValues.Date(p, SiteBuilderAliases.ArticleDate) is not null))
-        {
-            distinct = distinct.OrderByDescending(p => PublishedValues.Date(p, SiteBuilderAliases.ArticleDate)).ToArray();
-        }
+        IPublishedContent[] distinct = pages.DistinctBy(p => p.Key).Where(p => p.Key != currentPage).ToArray();
+        IReadOnlyList<IPublishedContent> ordered = PageListingLayout.Order(
+            distinct,
+            handPicked && sort == "auto" ? "tree" : sort,
+            p => PublishedValues.Date(p, SiteBuilderAliases.ArticleDate),
+            PageTitle);
 
         List<CardItem> cards = [];
         int order = 0;
-        foreach (IPublishedContent page in distinct.Take(max))
+        foreach (IPublishedContent page in ordered)
         {
+            if (cards.Count >= max)
+            {
+                break;
+            }
+
             string? url = SafePageUrl(page);
             if (url is null)
             {
                 continue;
             }
 
-            string title = PublishedValues.Text(page, SiteBuilderAliases.NavigationTitle) ?? PublishedContentCompat.DisplayName(page);
+            string title = PageTitle(page);
             UmbfyImage? image = _services.Media.Image(page, SiteBuilderAliases.ArticleImage)
                 ?? _services.Media.Image(page, SiteBuilderAliases.SocialImage);
             DateTime? published = PublishedValues.Date(page, SiteBuilderAliases.ArticleDate);
@@ -1047,11 +1082,15 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 ImageAlt: image?.Alt,
                 Link: new Components.Links.UmbfyLinkInput(title, Url: url),
                 ContentKey: page.Key,
-                SortOrder: order++));
+                SortOrder: order++,
+                Date: published));
         }
 
         return cards;
     }
+
+    private static string PageTitle(IPublishedContent page) =>
+        PublishedValues.Text(page, SiteBuilderAliases.NavigationTitle) ?? PublishedContentCompat.DisplayName(page);
 
     private static string? SafePageUrl(IPublishedContent page)
     {

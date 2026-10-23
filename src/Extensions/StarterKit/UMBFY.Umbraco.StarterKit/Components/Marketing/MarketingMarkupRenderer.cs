@@ -1006,12 +1006,120 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         return Close(sb);
     }
 
-    public string RenderRelated(MarketingRenderModel<RelatedContentSection> model) =>
-        RenderCardGrid(new MarketingRenderModel<CardGridContent>(
-            new CardGridContent(model.Content.Heading, model.Content.Items.Take(model.Content.MaxItems).ToArray(),
-                Description: model.Content.Description, HeadingLevel: model.Content.HeadingLevel),
-            model.VariantId, model.ThemeScopeAttribute, model.CssClasses + " umbfy-related", model.StylesheetUrl, model.Rtl,
-            model.InlineStyle, model.AnchorId, model.InstanceId, model.HeadingStyle, model.LeadStyle, model.Heading));
+    /// <summary>
+    /// Page Listing (0.91). Cards, Compact Cards and Featured First are cards in columns (Grid Layout applies); List
+    /// is one page per row with a small image; Titles Only is a plain list of titles and dates. Each page's title
+    /// is its link; on cards the whole card is clickable. Images, dates and excerpts can be hidden.
+    /// </summary>
+    public string RenderRelated(MarketingRenderModel<RelatedContentSection> model)
+    {
+        RelatedContentSection c = model.Content;
+        string variant = PageListingLayout.Normalize(model.VariantId);
+        bool images = !c.HideImages && PageListingLayout.ShowsImages(variant);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model with { CssClasses = model.CssClasses + " umbfy-related" }, "related-content", null);
+        sb.Append("<div class=\"umbfy-container\">");
+        AppendIntro(sb, model, c.HeadingLevel, c.Heading, null, c.Description, null);
+        IEnumerable<CardItem> pages = c.Items.Take(c.MaxItems);
+        if (PageListingLayout.UsesCards(variant))
+        {
+            sb.Append("<div class=\"umbfy-card-grid__items umbfy-page-listing__items umbfy-page-listing__items--").Append(variant)
+                .Append("\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+            foreach (CardItem page in pages)
+            {
+                sb.Append("<article class=\"umbfy-card umbfy-page-listing__card\"><div class=\"umbfy-card__inner\">");
+                if (images && !string.IsNullOrWhiteSpace(page.ImageUrl))
+                {
+                    AppendListingImage(sb, page, "umbfy-card__media", Rendering.ResponsiveImages.Card);
+                }
+
+                sb.Append("<div class=\"umbfy-card__body\">");
+                AppendListingDate(sb, page, c.HideDates, "umbfy-eyebrow");
+                sb.Append("<h3 class=\"umbfy-card__title\">");
+                AppendOptionalLink(sb, page.Title, page.Link);
+                sb.Append("</h3>");
+                AppendListingExcerpt(sb, page, c.HideExcerpts, "umbfy-page-listing__excerpt");
+                sb.Append("</div></div></article>");
+            }
+
+            sb.Append("</div>");
+        }
+        else if (variant == "list")
+        {
+            sb.Append("<ul class=\"umbfy-page-listing__list\">");
+            foreach (CardItem page in pages)
+            {
+                bool image = images && !string.IsNullOrWhiteSpace(page.ImageUrl);
+                sb.Append("<li class=\"umbfy-page-listing__row").Append(image ? " umbfy-page-listing__row--image" : string.Empty).Append("\">");
+                if (image)
+                {
+                    AppendListingImage(sb, page, "umbfy-page-listing__thumb", Rendering.ResponsiveImages.Thumbnail);
+                }
+
+                sb.Append("<div class=\"umbfy-page-listing__body\">");
+                AppendListingDate(sb, page, c.HideDates, "umbfy-page-listing__date");
+                sb.Append("<h3 class=\"umbfy-page-listing__title\">");
+                AppendOptionalLink(sb, page.Title, page.Link);
+                sb.Append("</h3>");
+                AppendListingExcerpt(sb, page, c.HideExcerpts, "umbfy-page-listing__excerpt");
+                sb.Append("</div></li>");
+            }
+
+            sb.Append("</ul>");
+        }
+        else
+        {
+            sb.Append("<ul class=\"umbfy-page-listing__titles\">");
+            foreach (CardItem page in pages)
+            {
+                sb.Append("<li class=\"umbfy-page-listing__entry\"><span class=\"umbfy-page-listing__title\">");
+                AppendOptionalLink(sb, page.Title, page.Link);
+                sb.Append("</span>");
+                AppendListingDate(sb, page, c.HideDates, "umbfy-page-listing__date");
+                sb.Append("</li>");
+            }
+
+            sb.Append("</ul>");
+        }
+
+        AppendButtons(sb, c.Buttons);
+        return Close(sb);
+    }
+
+    private static void AppendListingImage(StringBuilder sb, CardItem page, string cssClass, string sizes) =>
+        // The title beside the image names the page, so an image without its own alt text is decorative.
+        sb.Append("<img class=\"").Append(cssClass).Append("\" src=\"").Append(E(page.ImageUrl)).Append("\" alt=\"").Append(E(page.ImageAlt ?? string.Empty)).Append('"')
+            .Append(Rendering.ResponsiveImages.Attributes(page.ImageUrl, sizes))
+            .Append(" loading=\"lazy\" decoding=\"async\" />");
+
+    private static void AppendListingDate(StringBuilder sb, CardItem page, bool hidden, string cssClass)
+    {
+        if (hidden || string.IsNullOrWhiteSpace(page.Eyebrow))
+        {
+            return;
+        }
+
+        sb.Append("<p class=\"").Append(cssClass).Append("\">");
+        if (page.Date is { } date)
+        {
+            sb.Append("<time datetime=\"").Append(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append("\">")
+                .Append(E(page.Eyebrow)).Append("</time>");
+        }
+        else
+        {
+            sb.Append(E(page.Eyebrow));
+        }
+
+        sb.Append("</p>");
+    }
+
+    private static void AppendListingExcerpt(StringBuilder sb, CardItem page, bool hidden, string cssClass)
+    {
+        if (!hidden && !string.IsNullOrWhiteSpace(page.Description))
+        {
+            sb.Append("<p class=\"").Append(cssClass).Append("\">").Append(E(page.Description)).Append("</p>");
+        }
+    }
 
     public string RenderVideo(MarketingRenderModel<VideoEmbedContent> model)
     {
@@ -1128,11 +1236,40 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     private static string PanelId(TabItem tab, string prefix, int index) =>
         string.IsNullOrWhiteSpace(tab.PanelId) ? $"{prefix}-panel-{index}" : tab.PanelId!;
 
+    /// <summary>
+    /// Team (0.91): members with photo, name (their link), role, bio and social links. Side by Side puts the
+    /// heading, introduction and buttons beside the members. The list carries the style and photo shape.
+    /// </summary>
     public string RenderTeam(MarketingRenderModel<TeamContent> model)
     {
         TeamContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "team", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
-        sb.Append("<ul class=\"umbfy-team__list\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+        string variant = TeamLayout.Normalize(model.VariantId);
+        string shape = TeamLayout.PhotoShape(c.PhotoShape, variant);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "team", null);
+        sb.Append("<div class=\"umbfy-container\">");
+        if (TeamLayout.IntroBeside(variant))
+        {
+            sb.Append("<div class=\"umbfy-team__split\"><div class=\"umbfy-team__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendTeamMembers(sb, c, variant, shape);
+            sb.Append("</div>");
+        }
+        else
+        {
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            AppendTeamMembers(sb, c, variant, shape);
+            AppendButtons(sb, c.Buttons);
+        }
+
+        return Close(sb);
+    }
+
+    private void AppendTeamMembers(StringBuilder sb, TeamContent c, string variant, string shape)
+    {
+        sb.Append("<ul class=\"").Append(TeamLayout.ListClasses(variant, shape)).Append("\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
         foreach (TeamMember member in c.Members)
         {
             CardAppearance? look = member.Appearance;
@@ -1140,12 +1277,15 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             AppendItemAppearance(sb, look);
             if (!string.IsNullOrWhiteSpace(member.PhotoUrl))
             {
-                string alt = string.IsNullOrWhiteSpace(member.PhotoAlt) ? member.Name : member.PhotoAlt!;
+                // The name is right beside the photo, so a photo without its own alt text is decorative.
                 sb.Append("<div class=\"umbfy-team__photo\"><img src=\"").Append(E(member.PhotoUrl))
-                    .Append("\" alt=\"").Append(E(alt))
-                    .Append("\" loading=\"lazy\" decoding=\"async\" width=\"320\" height=\"320\" /></div>");
+                    .Append("\" alt=\"").Append(E(member.PhotoAlt ?? string.Empty)).Append('"')
+                    .Append(Rendering.ResponsiveImages.Attributes(member.PhotoUrl, variant is "list" or "compact" ? Rendering.ResponsiveImages.Thumbnail : Rendering.ResponsiveImages.Card))
+                    .Append(" loading=\"lazy\" decoding=\"async\" width=\"").Append(member.PhotoWidth ?? 320)
+                    .Append("\" height=\"").Append(member.PhotoHeight ?? 320).Append("\" /></div>");
             }
 
+            sb.Append("<div class=\"umbfy-team__body\">");
             UmbfyTextStyle name = look?.Title ?? new UmbfyTextStyle("h3");
             sb.Append(name.Open("umbfy-team__name"));
             AppendOptionalLink(sb, member.Name, member.Link);
@@ -1161,18 +1301,88 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append(bio.Open("umbfy-team__bio")).Append(E(member.Bio)).Append(bio.Close());
             }
 
-            sb.Append("</li>");
+            AppendMemberLinks(sb, member);
+            sb.Append("</div></li>");
         }
 
         sb.Append("</ul>");
-        return Close(sb);
     }
 
+    /// <summary>
+    /// A member's social links (0.91), named by platform (LinkedIn, X, GitHub…) or, for other links, by the link's
+    /// own title. The accessible name says whose link it is.
+    /// </summary>
+    private void AppendMemberLinks(StringBuilder sb, TeamMember member)
+    {
+        List<(UmbfyLink Link, string Id, string Label)> links = [];
+        foreach (UmbfyLinkInput input in member.SocialLinks ?? [])
+        {
+            UmbfyLink link = _links.Resolve(string.IsNullOrWhiteSpace(input.Label) ? input with { Label = input.Url } : input);
+            if (!link.CanRender)
+            {
+                continue;
+            }
+
+            (string id, string label) = TeamLayout.SocialPlatform(link.Href);
+            if (id is "website" or "email" or "phone" && !string.IsNullOrWhiteSpace(input.Label) &&
+                !string.Equals(input.Label.Trim(), link.Href, StringComparison.OrdinalIgnoreCase))
+            {
+                label = input.Label.Trim();
+            }
+
+            links.Add((link, id, label));
+        }
+
+        if (links.Count == 0)
+        {
+            return;
+        }
+
+        sb.Append("<ul class=\"umbfy-team__links\">");
+        foreach ((UmbfyLink link, string id, string label) in links)
+        {
+            sb.Append("<li><a class=\"umbfy-team__link umbfy-team__link--").Append(id).Append("\" href=\"").Append(E(link.Href)).Append('"');
+            AppendTargetRel(sb, link);
+            sb.Append(" aria-label=\"").Append(E(member.Name + ": " + label)).Append("\">").Append(E(label)).Append("</a></li>");
+        }
+
+        sb.Append("</ul>");
+    }
+
+    /// <summary>
+    /// Process (0.91): an ordered list of steps, each with a marker (its icon, else its label or number). The list
+    /// carries the style; Side by Side puts the heading, introduction and buttons beside the steps.
+    /// </summary>
     public string RenderProcess(MarketingRenderModel<ProcessContent> model)
     {
         ProcessContent c = model.Content;
-        StringBuilder sb = OpenSection(model, "process", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
-        sb.Append("<ol class=\"umbfy-process__list\">");
+        string variant = ProcessLayout.Normalize(model.VariantId);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "process", null);
+        sb.Append("<div class=\"umbfy-container\">");
+        if (ProcessLayout.IntroBeside(variant))
+        {
+            sb.Append("<div class=\"umbfy-process__split\"><div class=\"umbfy-process__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendSteps(sb, c, variant);
+            sb.Append("</div>");
+        }
+        else
+        {
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            AppendSteps(sb, c, variant);
+            AppendButtons(sb, c.Buttons);
+        }
+
+        return Close(sb);
+    }
+
+    private static void AppendSteps(StringBuilder sb, ProcessContent c, string variant)
+    {
+        sb.Append("<ol class=\"umbfy-process__list umbfy-process__list--").Append(variant).Append("\" style=\"--umbfy-steps:")
+            .Append(Math.Clamp(c.Steps.Count, 1, 6).ToString(CultureInfo.InvariantCulture)).Append("\">");
         int index = 0;
         foreach (StepItem step in c.Steps)
         {
@@ -1193,7 +1403,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append(E(label));
             }
 
-            sb.Append("</span>");
+            sb.Append("</span><div class=\"umbfy-process__body\">");
+            if (!string.IsNullOrWhiteSpace(step.StepLabel) && !string.IsNullOrWhiteSpace(step.IconKey))
+            {
+                // A custom label (e.g. "Week 1") with an icon in the marker is shown above the title.
+                sb.Append("<p class=\"umbfy-process__label\">").Append(E(step.StepLabel)).Append("</p>");
+            }
+
             UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("h3");
             sb.Append(title.Open("umbfy-process__title")).Append(E(step.Title)).Append(title.Close());
             if (!string.IsNullOrWhiteSpace(step.Description))
@@ -1202,11 +1418,10 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append(text.Open("umbfy-process__desc")).Append(E(step.Description)).Append(text.Close());
             }
 
-            sb.Append("</li>");
+            sb.Append("</div></li>");
         }
 
         sb.Append("</ol>");
-        return Close(sb);
     }
 
     public string RenderCountdown(MarketingRenderModel<CountdownContent> model)
@@ -1309,22 +1524,37 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         return Close(sb);
     }
 
+    /// <summary>
+    /// Case Studies (0.91): projects with image, category, title (their link), client, key result and summary.
+    /// With a link the whole card is clickable. Carousel scrolls sideways with previous / next buttons.
+    /// </summary>
     public string RenderCaseStudy(MarketingRenderModel<CaseStudyContent> model)
     {
         CaseStudyContent c = model.Content;
+        string variant = CaseStudyLayout.Normalize(model.VariantId);
         StringBuilder sb = OpenSection(model, "case-study", c.HeadingLevel, c.Heading, c.Eyebrow, c.Description);
-        sb.Append("<ul class=\"umbfy-case-study__list\" style=\"--umbfy-cols:").Append(c.Columns).Append("\">");
+        bool carousel = variant == "carousel" && c.Items.Count > 1;
+        if (carousel)
+        {
+            sb.Append("<div class=\"umbfy-carousel\" data-umbfy-carousel>");
+        }
+
+        sb.Append("<ul class=\"umbfy-case-study__list umbfy-case-study__list--").Append(variant).Append("\" style=\"--umbfy-cols:").Append(c.Columns).Append('"')
+            .Append(CarouselAttributes(model, "Case studies")).Append('>');
         foreach (CaseStudyItem item in c.Items)
         {
             CardAppearance? look = item.Appearance;
-            sb.Append("<li class=\"umbfy-case-study__item");
+            UmbfyLink? link = item.Link is null ? null : _links.Resolve(string.IsNullOrWhiteSpace(item.Link.Label) ? item.Link with { Label = item.Title } : item.Link);
+            link = link is { CanRender: true } ? link : null;
+            sb.Append("<li class=\"umbfy-case-study__item").Append(link is null ? string.Empty : " umbfy-case-study__item--linked");
             AppendItemAppearance(sb, look);
             if (!string.IsNullOrWhiteSpace(item.ImageUrl))
             {
-                string alt = string.IsNullOrWhiteSpace(item.ImageAlt) ? item.Title : item.ImageAlt!;
                 sb.Append("<div class=\"umbfy-case-study__media\"><img src=\"").Append(E(item.ImageUrl))
-                    .Append("\" alt=\"").Append(E(alt))
-                    .Append("\" loading=\"lazy\" decoding=\"async\" width=\"960\" height=\"640\" /></div>");
+                    .Append("\" alt=\"").Append(E(item.ImageAlt ?? string.Empty)).Append('"')
+                    .Append(Rendering.ResponsiveImages.Attributes(item.ImageUrl, variant is "alternating" or "featured" ? Rendering.ResponsiveImages.Half : Rendering.ResponsiveImages.Card))
+                    .Append(" loading=\"lazy\" decoding=\"async\" width=\"").Append(item.ImageWidth ?? 960)
+                    .Append("\" height=\"").Append(item.ImageHeight ?? 640).Append("\" /></div>");
             }
 
             sb.Append("<div class=\"umbfy-case-study__body\">");
@@ -1335,11 +1565,26 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
             UmbfyTextStyle title = look?.Title ?? new UmbfyTextStyle("h3");
             sb.Append(title.Open("umbfy-case-study__title"));
-            AppendOptionalLink(sb, item.Title, item.Link);
+            if (link is null)
+            {
+                sb.Append(E(item.Title));
+            }
+            else
+            {
+                sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
+                AppendTargetRel(sb, link);
+                sb.Append('>').Append(E(item.Title)).Append("</a>");
+            }
+
             sb.Append(title.Close());
             if (!string.IsNullOrWhiteSpace(item.Client))
             {
                 sb.Append("<p class=\"umbfy-case-study__client\">").Append(E(item.Client)).Append("</p>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.Result))
+            {
+                sb.Append("<p class=\"umbfy-case-study__result\">").Append(E(item.Result)).Append("</p>");
             }
 
             if (!string.IsNullOrWhiteSpace(item.Summary))
@@ -1352,6 +1597,15 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("</ul>");
+        if (carousel)
+        {
+            sb.Append("<div class=\"umbfy-carousel__controls\" hidden>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous case studies\"><span aria-hidden=\"true\">&#8249;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"Next case studies\"><span aria-hidden=\"true\">&#8250;</span></button>")
+                .Append("</div></div>");
+        }
+
+        AppendButtons(sb, c.Buttons);
         return Close(sb);
     }
 
@@ -1527,8 +1781,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             return;
         }
 
-        UmbfyLink? link = _links.Resolve(input);
-        if (link is null)
+        // A link that cannot be resolved (unsafe scheme, no address) renders as plain text, never as href="".
+        UmbfyLink link = _links.Resolve(string.IsNullOrWhiteSpace(input.Label) ? input with { Label = text } : input);
+        if (!link.CanRender)
         {
             sb.Append(E(text));
             return;

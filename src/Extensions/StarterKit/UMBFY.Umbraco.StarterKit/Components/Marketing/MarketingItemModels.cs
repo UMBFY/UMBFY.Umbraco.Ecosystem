@@ -26,7 +26,8 @@ public sealed record CardItem(
     Guid? ContentKey = null,
     int SortOrder = 0,
     string? IconKey = null,
-    CardAppearance? Appearance = null);
+    CardAppearance? Appearance = null,
+    DateTime? Date = null);
 
 /// <summary>
 /// SK-08.12: how one card looks, from its own settings (card type, colour scheme or image background, Design &amp;
@@ -140,7 +141,10 @@ public sealed record TeamMember(
     string? PhotoAlt = null,
     UmbfyLinkInput? Link = null,
     int SortOrder = 0,
-    CardAppearance? Appearance = null);
+    CardAppearance? Appearance = null,
+    IReadOnlyList<UmbfyLinkInput>? SocialLinks = null,
+    int? PhotoWidth = null,
+    int? PhotoHeight = null);
 
 /// <summary>Process / steps item.</summary>
 public sealed record StepItem(
@@ -172,7 +176,10 @@ public sealed record CaseStudyItem(
     string? ImageAlt = null,
     UmbfyLinkInput? Link = null,
     int SortOrder = 0,
-    CardAppearance? Appearance = null);
+    CardAppearance? Appearance = null,
+    string? Result = null,
+    int? ImageWidth = null,
+    int? ImageHeight = null);
 
 /// <summary>Bounded related-content data source.</summary>
 public enum CardDataSourceMode

@@ -120,7 +120,12 @@ public sealed record RelatedContentSection(
     IReadOnlyList<CardItem> Items,
     string? Description = null,
     int MaxItems = 6,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    bool HideImages = false,
+    bool HideDates = false,
+    bool HideExcerpts = false,
+    int Columns = 3);
 
 public sealed record VideoEmbedContent(
     string Heading,
@@ -144,14 +149,17 @@ public sealed record TeamContent(
     string? Eyebrow = null,
     string? Description = null,
     int HeadingLevel = 2,
-    int Columns = 3);
+    int Columns = 3,
+    UmbfyButtonGroup? Buttons = null,
+    string PhotoShape = "square");
 
 public sealed record ProcessContent(
     string Heading,
     IReadOnlyList<StepItem> Steps,
     string? Eyebrow = null,
     string? Description = null,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null);
 
 public sealed record CountdownContent(
     string Heading,
@@ -178,7 +186,8 @@ public sealed record CaseStudyContent(
     string? Eyebrow = null,
     string? Description = null,
     int HeadingLevel = 2,
-    int Columns = 3);
+    int Columns = 3,
+    UmbfyButtonGroup? Buttons = null);
 
 public sealed record MarketingAppearanceSettings(
     string VariantId,

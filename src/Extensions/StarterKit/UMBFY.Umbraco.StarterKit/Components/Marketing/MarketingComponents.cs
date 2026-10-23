@@ -363,19 +363,22 @@ public sealed class RelatedContentComponent : IComponentDescriptor
 {
     public static RelatedContentComponent Instance { get; } = new();
     public string Id => StarterKitConstants.RelatedContentComponentId;
-    public string Name => "Related Content";
+    public string Name => "Page Listing";
     public string Category => ComponentCategory.CardsAndListings.Id;
-    public string Description => "Bounded related published-content cards.";
-    public string Icon => "icon-link";
-    public IReadOnlyList<string> Keywords { get; } = ["related", "cards", "content"];
+    public string Description => "Lists pages automatically (the pages below a page) or hand-picked: news, blog posts, services.";
+    public string Icon => "icon-documents";
+    public IReadOnlyList<string> Keywords { get; } = ["page listing", "related", "news", "blog", "articles", "latest posts", "cards"];
     public string ContentSchemaReference => "umbfy.content.related/1";
     public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
     public string ContentElementAlias => ComponentSchemaAliases.RelatedContent;
     public string SettingsElementAlias => ComponentSchemaAliases.RelatedContentSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("standard", "Standard", "Standard related cards."),
-        new("compact", "Compact", "Compact cards."),
+        new("standard", "Cards", "A card per page: image, date, title and excerpt."),
+        new("compact", "Compact Cards", "Smaller cards with a short image, for longer lists."),
+        new("list", "List", "One page per row: a small image beside the date, title and excerpt."),
+        new("featured", "Featured First", "The first page large, the rest as cards beside and below it. Good for the latest news."),
+        new("minimal", "Titles Only", "A plain list of titles with dates, no images. Good for sidebars and archives."),
     ];
     public string DefaultVariantId => "standard";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -449,7 +452,7 @@ public sealed class TeamComponent : IComponentDescriptor
     public string Id => StarterKitConstants.TeamComponentId;
     public string Name => "Team";
     public string Category => ComponentCategory.CardsAndListings.Id;
-    public string Description => "People grid with photo, name, role and optional bio.";
+    public string Description => "People with photo, name, role, a short bio and their social links.";
     public string Icon => "icon-users";
     public IReadOnlyList<string> Keywords { get; } = ["team", "people", "staff", "about"];
     public string ContentSchemaReference => "umbfy.content.team/1";
@@ -458,11 +461,13 @@ public sealed class TeamComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.TeamSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("grid", "Grid", "Equal photo cards."),
-        new("cards", "Cards", "Elevated member cards."),
-        new("featured", "Featured First", "Lead member emphasized."),
-        new("compact", "Compact", "Dense avatar row."),
-        new("circle", "Circle Photos", "Round portraits."),
+        new("grid", "Grid", "A photo above each name and role, in even columns."),
+        new("cards", "Cards", "Each member on a card with padding and a border."),
+        new("featured", "Featured First", "The first member large with the photo beside the bio, the rest in a grid below."),
+        new("compact", "Compact", "Small photos, more per row, name and role only (no bio)."),
+        new("circle", "Round Photos", "Round portraits above centred names."),
+        new("list", "List", "One member per row: the photo beside the name, role, bio and links."),
+        new("split", "Side by Side", "Heading, introduction and buttons beside the members."),
     ];
     public string DefaultVariantId => "grid";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -479,7 +484,7 @@ public sealed class ProcessComponent : IComponentDescriptor
     public string Id => StarterKitConstants.ProcessComponentId;
     public string Name => "Process";
     public string Category => ComponentCategory.FeaturesAndBenefits.Id;
-    public string Description => "Numbered steps for how it works / process flows.";
+    public string Description => "Steps for how it works, onboarding or a project timeline.";
     public string Icon => "icon-ordered-list";
     public IReadOnlyList<string> Keywords { get; } = ["process", "steps", "how it works", "timeline"];
     public string ContentSchemaReference => "umbfy.content.process/1";
@@ -488,11 +493,13 @@ public sealed class ProcessComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.ProcessSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("numbered", "Numbered", "Large step numbers."),
-        new("horizontal", "Horizontal", "Steps in a row with connectors."),
-        new("vertical", "Vertical", "Stacked timeline."),
-        new("cards", "Cards", "Step cards."),
-        new("icons", "Icons", "Icon-led steps."),
+        new("numbered", "Numbered List", "Steps under each other, each with its number beside it."),
+        new("horizontal", "Steps in a Row", "Steps side by side, joined by a line; under each other on phones."),
+        new("vertical", "Timeline", "Steps on a vertical line with a marker for each."),
+        new("cards", "Cards", "Each step on a card, in columns."),
+        new("icons", "Icons", "Each step led by its icon on a tile (the number when a step has no icon)."),
+        new("alternating", "Zigzag Timeline", "Steps alternate left and right of a centre line; one line on phones."),
+        new("split", "Side by Side", "Heading, introduction and buttons beside the steps."),
     ];
     public string DefaultVariantId => "numbered";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -567,7 +574,7 @@ public sealed class CaseStudyComponent : IComponentDescriptor
     public string Id => StarterKitConstants.CaseStudyComponentId;
     public string Name => "Case Studies";
     public string Category => ComponentCategory.CardsAndListings.Id;
-    public string Description => "Portfolio / case study grid with image, client and summary.";
+    public string Description => "Portfolio projects with image, client, a key result and a summary.";
     public string Icon => "icon-picture";
     public IReadOnlyList<string> Keywords { get; } = ["case study", "portfolio", "projects", "work"];
     public string ContentSchemaReference => "umbfy.content.case-study/1";
@@ -576,11 +583,12 @@ public sealed class CaseStudyComponent : IComponentDescriptor
     public string SettingsElementAlias => ComponentSchemaAliases.CaseStudySettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("grid", "Grid", "Equal project cards."),
-        new("featured", "Featured First", "Lead project emphasized."),
-        new("alternating", "Alternating", "Image left/right alternating rows."),
-        new("compact", "Compact", "Dense project tiles."),
-        new("overlay", "Overlay", "Title over the image."),
+        new("grid", "Grid", "Project cards in even columns: image, category, title, result and summary."),
+        new("featured", "Featured First", "The first project large with its image beside the text, the rest in a grid."),
+        new("alternating", "Alternating Rows", "One project per row, the image switching sides."),
+        new("compact", "Compact", "Smaller tiles without the summary."),
+        new("overlay", "Text on Image", "Category, title and result over the image on a dark fade."),
+        new("carousel", "Carousel", "A row of projects that scrolls sideways (swipe, scroll or use the keyboard)."),
     ];
     public string DefaultVariantId => "grid";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

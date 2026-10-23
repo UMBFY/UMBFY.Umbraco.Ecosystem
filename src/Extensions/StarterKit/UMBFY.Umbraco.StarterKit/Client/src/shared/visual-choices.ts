@@ -327,12 +327,27 @@ export const LOGO_SIZES: VisualChoiceSet = firstIsDefault("logo-size", "Logo siz
   { value: "large", label: "Large", visual: logos(["line line--title", "line line--title", "line line--title"], 11) },
 ]);
 
+/** Two people side by side: a photo in the given shape (w × h, corner radius r) above a name and a role. */
+const people = (w: number, h: number, r: number) => {
+  const y = Math.max(2, 26 - h);
+  return draw(svg`${[0, 1].map((i) => {
+    const x = 15 + i * 30 - w / 2;
+    return svg`<rect class="img" x=${x} y=${y} width=${w} height=${h} rx=${r} />${line(15 + i * 30 - 9, 31, 18, "line line--title")}${line(15 + i * 30 - 7, 37, 14)}`;
+  })}`);
+};
+
+export const PHOTO_SHAPES: VisualChoiceSet = firstIsDefault("photo-shape", "Photo shape", [
+  { value: "square", label: "Square", help: "1:1", visual: people(20, 20, 3) },
+  { value: "portrait", label: "Portrait", help: "Taller, 4:5", visual: people(18, 23, 3) },
+  { value: "round", label: "Round", help: "Circle", visual: people(20, 20, 10) },
+]);
+
 /** Every set by its id (the data type's `visual` setting). */
 export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
   [
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
     COLUMN_RATIOS, MEDIA_WIDTHS, FOOTER_COLUMN_WIDTHS, FOOTER_PHONE_LAYOUTS, ITEM_ALIGNMENTS,
-    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES,
+    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES, PHOTO_SHAPES,
   ].map((s) => [s.id, s]),
 );
 
