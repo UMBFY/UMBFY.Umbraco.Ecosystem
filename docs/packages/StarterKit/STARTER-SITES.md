@@ -1,4 +1,4 @@
-# Starter Sites (0.11.0, updated 0.12.0)
+# Starter Sites (0.11.0, updated 0.98.0)
 
 Starter sites turn an empty Umbraco install into a **complete, ready-to-edit website in one click**.
 Each one creates every page, block, image, the header, footer, legal pages, a 404 page and a working
@@ -18,6 +18,19 @@ contact form — themed, published and fully editable. Everything is ordinary Um
 | **SaaS & Product** | Software, apps, start-ups | Home, Features, Pricing, Customers, Blog (+3), Contact sales, legal, 404 | Launch |
 | **Local Business** | Clinics, salons, trades | Home, Treatments (+3), Team, Prices, News (+3), Contact & booking, legal, 404 | Harbor |
 | **Consultant & Professional Services** | Advisors, accountants, law firms | Home, About, Services (+3), Case studies, Insights (+3), Contact, legal, 404 | Advisor |
+
+### What each kit shows (0.98.0)
+
+Every kit uses the blocks that fit its visitors, so a new site starts with a real example of each and editors can
+copy one instead of starting from nothing:
+
+| Kit | Blocks added in 0.98.0 |
+| --- | --- |
+| **Local Business** | Map & Location on Home (Text Beside Map) and as the Contact & booking banner; Team (cards) on Our team; Process ("Your first visit") on Treatments; a **bottom dock** on phones and tablets with a **Call** button in the middle and the menu in the dock (the site's phone number is set). |
+| **SaaS & Product** | Code Block (Text Beside Code, a JavaScript API sample with line numbers) on Features; Case Studies on Customers. Home already had Countdown, Process and Schedule. |
+| **Agency & Studio** | Map & Location (Map Beside Text) on Contact. Team, Process and Case Studies were already in. |
+| **Consultant** | Team (the partners) on About, Case Studies (alternating) on Case studies, Process ("How we work") on Services, Map & Location (stacked) on Contact. |
+| **Blank Website** | The Component library page shows every block, now including Team, Process, Case Studies, Countdown, Schedule, Map & Location, Safe Embed and Code Block. |
 
 Any kit works with any theme. Four brand themes ship alongside Neutral:
 
@@ -131,12 +144,13 @@ Kits are JSON files embedded in the package (`StarterSites/Kits/*.json`), with S
 | `{ "kind": "semantic", "colorTokenId": "color.primary" }` | UMBFY appearance editors | Value with `schemaVersion` + `mode` added |
 | `"$date:-14"` | Date pickers | Today minus 14 days (blogs always look current) |
 | `[ { "type": "…", … } ]` | Block Grid / Block List | Full block value (layout, contentData, settingsData, expose, areas) |
-| `{{siteName}}` in any text | Everywhere | The site name chosen at import |
+| `{{siteName}}` in any text | Everywhere, also plain-text headings (fixed in 0.98.0) | The site name chosen at import |
+| `"headerDesign": { "dock": "tablet", "dockAction": "phone" }` on Home | Header Design | Moved to the website's header node with the other header fields; see [BOTTOM-DOCK.md](./BOTTOM-DOCK.md) |
 
 Block `type` accepts the short names `hero, text, textImage, features, iconList, cards, listing,
 testimonials, stats, logos, cta, pricing, faq, tabs, gallery, video, team, process, countdown,
-schedule, caseStudy, section, twoColumns, threeColumns, image, spacer, contactForm, newsletter,
-searchResults` or any element type alias. Block List items may omit `type` when the list
+schedule, caseStudy, map, embed, code, section, twoColumns, threeColumns, image, spacer, contactForm,
+newsletter, searchResults` or any element type alias. Block List items may omit `type` when the list
 allows one element type. Two shorthands keep kits short: buttons (`label`, `page|url`, `style`, `size`,
 `icon`) and social links (`platform`, `url`).
 

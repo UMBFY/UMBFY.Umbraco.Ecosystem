@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.98.0
+
+**Starter kits refresh: every kit now uses the 0.91–0.97 blocks where its visitors expect them, so a new site starts
+with working examples of maps, team, process, case studies, code and the phone dock.**
+
+- **Local Business:**
+  - Map & Location on Home (Text Beside Map) and as the Contact & booking banner.
+  - Team (cards) on Our team and Process ("Your first visit") on Treatments.
+  - A bottom dock on phones and tablets: Treatments, Call (the site's phone number), Team, Prices and Menu.
+- **SaaS & Product:** a Code Block API sample on Features and Case Studies on Customers.
+- **Agency & Studio:** Map & Location on Contact.
+- **Consultant:** Team, Case Studies, Process and Map & Location replace the generic cards.
+- **Blank Website:** the Component library shows every block, including Map, Safe Embed and Code Block.
+- **Importer:**
+  - Kits can use `map`, `embed` and `code` as block types.
+  - `{{siteName}}` is now replaced in plain-text headings. Before, it showed literally, e.g. in the SaaS "See
+    {{siteName}} in action" banner.
+- **Bottom dock:** labels about care (Treatments, Therapy, Clinic, Health, …) get the heart icon instead of the plain
+  link icon.
+- **No schema changes.** Existing sites are unchanged; only new imports get the refreshed content.
+
 ## 0.97.0
 
 **Safe Embed and Code Block: a supported, secure way to add third-party widgets and to show code. There is still no

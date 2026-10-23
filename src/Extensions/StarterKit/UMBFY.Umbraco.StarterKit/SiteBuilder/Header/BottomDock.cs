@@ -73,6 +73,7 @@ public static class BottomDock
         ("newspaper", ["blog", "news", "article", "journal", "press", "insight", "stories"]),
         ("dollar", ["pric", "plan", "cost", "rate"]),
         ("users", ["team", "people", "staff", "careers", "jobs"]),
+        ("heart", ["treatment", "therap", "care", "clinic", "health", "wellness"]),
         ("grid", ["service", "solution", "feature", "menu", "work", "portfolio", "project", "case"]),
         ("map-pin", ["location", "find us", "visit", "where", "map", "direction"]),
         ("info", ["about", "info", "who we", "faq", "help"]),

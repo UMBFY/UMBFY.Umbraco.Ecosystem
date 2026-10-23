@@ -463,27 +463,32 @@
             }
           },
           {
-            "type": "cards",
+            "type": "team",
             "heading": "Partners",
+            "eyebrow": "Leadership",
+            "description": "Senior partners lead every engagement — no hand-off to junior teams.",
             "columns": 3,
             "items": [
               {
-                "title": "Charlotte Reid",
-                "description": "Former CEO in financial services; leads strategy engagements.",
-                "eyebrow": "Managing Partner",
-                "image": "$media:avatar-1"
+                "name": "Charlotte Reid",
+                "role": "Managing Partner",
+                "bio": "Former CEO in financial services; leads strategy engagements.",
+                "photo": "$media:avatar-1",
+                "photoAlt": "Charlotte Reid"
               },
               {
-                "title": "David Kim",
-                "description": "Twenty years as CFO and audit partner.",
-                "eyebrow": "Partner, Finance & Risk",
-                "image": "$media:avatar-2"
+                "name": "David Kim",
+                "role": "Partner, Finance & Risk",
+                "bio": "Twenty years as CFO and audit partner.",
+                "photo": "$media:avatar-2",
+                "photoAlt": "David Kim"
               },
               {
-                "title": "Sofia Rossi",
-                "description": "Led large-scale change in healthcare and logistics.",
-                "eyebrow": "Partner, Transformation",
-                "image": "$media:avatar-3"
+                "name": "Sofia Rossi",
+                "role": "Partner, Transformation",
+                "bio": "Led large-scale change in healthcare and logistics.",
+                "photo": "$media:avatar-3",
+                "photoAlt": "Sofia Rossi"
               }
             ],
             "settings": {
@@ -491,7 +496,7 @@
                 "kind": "semantic",
                 "colorTokenId": "color.surface.secondary"
               },
-              "variant": "image-top"
+              "variant": "cards"
             }
           },
           {
@@ -574,6 +579,37 @@
             "heading": "Explore in detail",
             "content": "$page:services",
             "maxItems": 6
+          },
+          {
+            "type": "process",
+            "heading": "How we work",
+            "eyebrow": "Engagement model",
+            "description": "Clear phases, fixed fees per phase and a decision point after each one.",
+            "items": [
+              {
+                "title": "Diagnose",
+                "description": "Two weeks of interviews, data and a candid baseline.",
+                "iconKey": "search"
+              },
+              {
+                "title": "Decide",
+                "description": "Options, trade-offs and a plan the board can sign.",
+                "iconKey": "target"
+              },
+              {
+                "title": "Deliver",
+                "description": "Partner-led implementation with your people.",
+                "iconKey": "zap"
+              },
+              {
+                "title": "Sustain",
+                "description": "Quarterly reviews so the change sticks.",
+                "iconKey": "shield"
+              }
+            ],
+            "settings": {
+              "variant": "cards"
+            }
           },
           {
             "type": "faq",
@@ -946,15 +982,18 @@
             }
           },
           {
-            "type": "cards",
+            "type": "caseStudy",
             "heading": "Selected engagements",
+            "eyebrow": "Case studies",
             "columns": 3,
             "items": [
               {
                 "title": "Refocusing a regional bank",
-                "description": "A new three-year strategy that lifted return on equity by four points.",
-                "eyebrow": "Strategy · Financial services",
+                "summary": "A new three-year strategy that lifted return on equity by four points.",
+                "category": "Strategy",
+                "client": "Financial services",
                 "image": "$media:cover-1",
+                "imageAlt": "Refocusing a regional bank",
                 "link": {
                   "label": "Discuss a similar challenge",
                   "page": "contact"
@@ -962,9 +1001,11 @@
               },
               {
                 "title": "Turning around a logistics group",
-                "description": "Margin recovery from 1% to 6% in eighteen months.",
-                "eyebrow": "Transformation · Logistics",
+                "summary": "Margin recovery from 1% to 6% in eighteen months.",
+                "category": "Transformation",
+                "client": "Logistics",
                 "image": "$media:cover-2",
+                "imageAlt": "Turning around a logistics group",
                 "link": {
                   "label": "Discuss a similar challenge",
                   "page": "contact"
@@ -972,9 +1013,11 @@
               },
               {
                 "title": "Due diligence in six weeks",
-                "description": "Independent assessment ahead of a €120m acquisition.",
-                "eyebrow": "Due diligence · Healthcare",
+                "summary": "Independent assessment ahead of a €120m acquisition.",
+                "category": "Due diligence",
+                "client": "Healthcare",
                 "image": "$media:cover-3",
+                "imageAlt": "Due diligence in six weeks",
                 "link": {
                   "label": "Discuss a similar challenge",
                   "page": "contact"
@@ -982,7 +1025,7 @@
               }
             ],
             "settings": {
-              "variant": "standard"
+              "variant": "alternating"
             }
           },
           {
@@ -1115,6 +1158,19 @@
               "anchorId": "contact-form"
             },
             "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
+          },
+          {
+            "type": "map",
+            "heading": "Our office",
+            "locationName": "{{siteName}}",
+            "address": "Herengracht 420\n1017 BZ Amsterdam",
+            "coordinates": "52.3667, 4.8897",
+            "openingHours": "Mon–Fri 08:30–18:00, by appointment",
+            "settings": {
+              "variant": "stacked",
+              "mapZoom": "street",
+              "mapHeight": "short"
+            }
           },
           {
             "type": "threeColumns",

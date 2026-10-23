@@ -12,7 +12,8 @@
     "Team",
     "Prices & insurance",
     "Opening hours & map",
-    "Appointment form"
+    "Appointment form",
+    "Phone dock with Call button"
   ],
   "media": [
     {
@@ -176,7 +177,16 @@
           "label": "Terms of use",
           "page": "terms"
         }
-      ]
+      ],
+      "publicEmail": "info@example.com",
+      "phone": "+31 10 123 4567",
+      "headerDesign": {
+        "dock": "tablet",
+        "dockAction": "phone",
+        "dockMenu": "dock",
+        "dockItems": "3",
+        "dockHideOnScroll": true
+      }
     },
     "blocks": [
       {
@@ -382,6 +392,30 @@
         "maxItems": 3
       },
       {
+        "type": "map",
+        "heading": "Find us",
+        "eyebrow": "Visit the practice",
+        "description": "Two minutes from Rotterdam Centraal, with free parking for patients behind the building.",
+        "locationName": "{{siteName}} Rotterdam",
+        "address": "Harbour Street 12\n3011 AB Rotterdam",
+        "coordinates": "51.9225, 4.47917",
+        "phone": "+31 10 123 4567",
+        "email": "info@example.com",
+        "openingHours": "Mon–Fri 08:00–20:00\nSat 09:00–13:00",
+        "buttons": [
+          {
+            "label": "Book an appointment",
+            "style": "primary",
+            "page": "contact"
+          }
+        ],
+        "settings": {
+          "variant": "split",
+          "mapZoom": "neighbourhood",
+          "mapHeight": "medium"
+        }
+      },
+      {
         "type": "cta",
         "heading": "Book your first appointment",
         "description": "Online in two minutes, or call us on +31 10 123 4567.",
@@ -463,6 +497,41 @@
             "heading": "Learn more",
             "content": "$page:treatments",
             "maxItems": 6
+          },
+          {
+            "type": "process",
+            "heading": "Your first visit",
+            "eyebrow": "What to expect",
+            "description": "From the first call to feeling better — no referral needed.",
+            "items": [
+              {
+                "title": "Book",
+                "description": "Online or by phone; we see you within 48 hours.",
+                "iconKey": "calendar"
+              },
+              {
+                "title": "Assessment",
+                "description": "A thorough intake and examination of your complaint.",
+                "iconKey": "search"
+              },
+              {
+                "title": "Treatment plan",
+                "description": "Clear goals, a home programme and an honest estimate of sessions.",
+                "iconKey": "check-circle"
+              },
+              {
+                "title": "Back to it",
+                "description": "Regular check-ins until you are moving freely again.",
+                "iconKey": "trending-up"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.surface.secondary"
+              },
+              "variant": "horizontal"
+            }
           },
           {
             "type": "cta",
@@ -804,37 +873,47 @@
             }
           },
           {
-            "type": "cards",
+            "type": "team",
             "heading": "Our physiotherapists",
+            "eyebrow": "The team",
+            "description": "Registered, experienced and specialised — you see the same therapist at every visit.",
             "columns": 4,
             "items": [
               {
-                "title": "Emma de Vries",
-                "description": "Specialist in running injuries and return-to-sport.",
-                "eyebrow": "Founder · Sports physiotherapist",
-                "image": "$media:avatar-1"
+                "name": "Emma de Vries",
+                "role": "Sports physiotherapist",
+                "bio": "Former athletics coach; runners and team sports.",
+                "photo": "$media:avatar-1",
+                "photoAlt": "Emma de Vries"
               },
               {
-                "title": "Tom Jansen",
-                "description": "Back and neck pain, headaches and jaw problems.",
-                "eyebrow": "Manual therapist",
-                "image": "$media:avatar-2"
+                "name": "Tom Jansen",
+                "role": "Manual therapist",
+                "bio": "Back, neck and jaw complaints, twelve years' experience.",
+                "photo": "$media:avatar-2",
+                "photoAlt": "Tom Jansen"
               },
               {
-                "title": "Lisa Bakker",
-                "description": "Post-surgery rehab and strength training.",
-                "eyebrow": "Rehabilitation",
-                "image": "$media:avatar-3"
+                "name": "Lisa Bakker",
+                "role": "Rehabilitation",
+                "bio": "Recovery after surgery and long-term conditions.",
+                "photo": "$media:avatar-3",
+                "photoAlt": "Lisa Bakker"
               },
               {
-                "title": "Daan Visser",
-                "description": "Desk assessments and team programmes.",
-                "eyebrow": "Workplace health",
-                "image": "$media:avatar-4"
+                "name": "Daan Visser",
+                "role": "Practice manager",
+                "bio": "Appointments, insurance questions and everything in between.",
+                "photo": "$media:avatar-4",
+                "photoAlt": "Daan Visser"
               }
             ],
             "settings": {
-              "variant": "image-top"
+              "variant": "cards",
+              "componentDesign": {
+                "animation": "stagger",
+                "hover": "lift"
+              }
             }
           },
           {
@@ -1056,6 +1135,25 @@
           "metaDescription": "Book an appointment or get in touch with {{siteName}}."
         },
         "blocks": [
+          {
+            "type": "map",
+            "heading": "Find the practice",
+            "description": "Two minutes from Rotterdam Centraal, with free parking for patients. Request an appointment below, or call us.",
+            "locationName": "{{siteName}} Rotterdam",
+            "address": "Harbour Street 12\n3011 AB Rotterdam",
+            "coordinates": "51.9225, 4.47917",
+            "phone": "+31 10 123 4567",
+            "email": "info@example.com",
+            "openingHours": "Mon–Fri 08:00–20:00\nSat 09:00–13:00",
+            "settings": {
+              "variant": "banner",
+              "mapZoom": "street",
+              "mapHeight": "medium",
+              "spacing": {
+                "preset": "compact"
+              }
+            }
+          },
           {
             "type": "contactForm",
             "heading": "Book an appointment",

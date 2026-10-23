@@ -109,6 +109,9 @@ public sealed class BlueprintValueConverter
         ["schedule"] = "umbfySchedule",
         ["caseStudy"] = "umbfyCaseStudy",
         ["caseStudies"] = "umbfyCaseStudy",
+        ["map"] = "umbfyMap",
+        ["embed"] = "umbfyEmbed",
+        ["code"] = "umbfyCodeBlock",
 
         // Footer Builder (SK-08.6)
         ["footerRow"] = "umbfyFooterRow",
@@ -210,7 +213,13 @@ public sealed class BlueprintValueConverter
             Integer or Decimal => value.DeepClone(),
             BlockList => value is JsonArray items ? BuildList(property, items) : null,
             BlockGrid => value is JsonArray blocks ? BuildGrid(property, blocks) : null,
-            PlainJson => value is JsonObject obj ? StyleValue(obj) : value.DeepClone(),
+            PlainJson => value switch
+            {
+                JsonObject obj => StyleValue(obj),
+                // A plain-text heading: {{siteName}} is replaced as in every other text.
+                JsonValue text when text.TryGetValue(out string? s) => JsonValue.Create(ReplaceTokens(s)),
+                _ => value.DeepClone(),
+            },
             // Text editors (TextBox / TextArea / Description): kits may pass a string array
             // (e.g. pricing plan features). Join as one line per item — never persist List.ToString().
             _ => TextOrJson(value),
