@@ -54,6 +54,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ComponentSchemaAliases.CountdownContentKey,
         ComponentSchemaAliases.ScheduleContentKey,
         ComponentSchemaAliases.CaseStudyContentKey,
+        ComponentSchemaAliases.MapContentKey,
     ];
 
     private static readonly Guid[] ActionsCompositionTargets =
@@ -89,6 +90,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ComponentSchemaAliases.CountdownSettingsKey,
         ComponentSchemaAliases.ScheduleSettingsKey,
         ComponentSchemaAliases.CaseStudySettingsKey,
+        ComponentSchemaAliases.MapSettingsKey,
         // Hero keeps its own variant DT (HeroVariant) but shares chrome fields.
         ComponentSchemaAliases.HeroSettingsKey,
     ];

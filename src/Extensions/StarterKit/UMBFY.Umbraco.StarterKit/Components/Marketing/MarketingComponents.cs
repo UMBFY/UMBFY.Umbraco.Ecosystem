@@ -547,6 +547,37 @@ public sealed class CountdownComponent : IComponentDescriptor
     public int CatalogSortOrder => 62;
 }
 
+public sealed class MapComponent : IComponentDescriptor
+{
+    public static MapComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.MapComponentId;
+    public string Name => "Map & Location";
+    public string Category => ComponentCategory.MediaAndGalleries.Id;
+    public string Description => "An OpenStreetMap or Google map with the address, phone, opening hours and directions. Loads only when the visitor asks.";
+    public string Icon => "icon-map-location";
+    public IReadOnlyList<string> Keywords { get; } = ["map", "location", "address", "directions", "google maps", "openstreetmap", "contact", "find us"];
+    public string ContentSchemaReference => "umbfy.content.map/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.MapContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.MapSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("split", "Map Beside Details", "Address, contact details, opening hours and buttons on one side, the map on the other."),
+        new("split-reverse", "Map First", "The map on the left, the details on the right. The details still come first on phones."),
+        new("banner", "Map Banner", "The map across the full width of the page, with the heading and details on a card over it (under it on phones)."),
+        new("overlay", "Map with Card", "The map in the page width with the details on a card over its corner."),
+        new("stacked", "Map Above Details", "The map, then the details in columns underneath."),
+        new("map-only", "Map Only", "Just the heading and the map."),
+    ];
+    public string DefaultVariantId => "split";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:map", "component:embed-js"];
+    public string ViewFolder => "Map";
+    public int CatalogSortOrder => 53;
+}
+
 public sealed class ScheduleComponent : IComponentDescriptor
 {
     public static ScheduleComponent Instance { get; } = new();
@@ -630,6 +661,7 @@ public static class MarketingComponentRegistration
         TeamComponent.Instance,
         ProcessComponent.Instance,
         CountdownComponent.Instance,
+        MapComponent.Instance,
         ScheduleComponent.Instance,
         CaseStudyComponent.Instance,
     ];

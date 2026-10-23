@@ -236,11 +236,13 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
 
     private readonly BlockMappingServices _services;
     private readonly IMarketingMarkupRenderer _markup;
+    private readonly SiteBuilder.Forms.IUmbfyFormTexts? _texts;
 
-    public MarketingBlockMapper(BlockMappingServices services, IMarketingMarkupRenderer markup)
+    public MarketingBlockMapper(BlockMappingServices services, IMarketingMarkupRenderer markup, SiteBuilder.Forms.IUmbfyFormTexts? texts = null)
     {
         _services = services;
         _markup = markup;
+        _texts = texts;
     }
 
     public IReadOnlyCollection<string> ContentTypeAliases { get; } =
@@ -262,6 +264,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         ComponentSchemaAliases.TeamContent,
         ComponentSchemaAliases.ProcessContent,
         ComponentSchemaAliases.CountdownContent,
+        ComponentSchemaAliases.MapContent,
         ComponentSchemaAliases.ScheduleContent,
         ComponentSchemaAliases.CaseStudyContent,
     ];
@@ -536,6 +539,30 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                            !(content.WhenEnded == "hide" && content.TargetUtc > DateTimeOffset.MinValue && content.TargetUtc <= DateTimeOffset.UtcNow),
                 _markup.RenderCountdown),
 
+            ComponentSchemaAliases.MapContent => Build(context, StarterKitConstants.MapComponentId, "map",
+                () => new MapContent(
+                    heading.Text,
+                    eyebrow,
+                    PublishedValues.Text(c, "description"),
+                    PublishedValues.Text(c, "locationName"),
+                    Lines(PublishedValues.Text(c, "address")),
+                    MapLayout.ParsePoint(PublishedValues.Text(c, "coordinates")),
+                    PublishedValues.Text(c, "phone"),
+                    PublishedValues.Text(c, "email"),
+                    Lines(PublishedValues.Text(c, "openingHours")),
+                    PublishedValues.Bool(c, "showDirections", defaultValue: true),
+                    MapLayout.Provider(PublishedValues.Text(context.Settings, "mapProvider")),
+                    MapLayout.Zoom(PublishedValues.Text(context.Settings, "mapZoom")),
+                    MapLayout.Height(PublishedValues.Text(context.Settings, "mapHeight")),
+                    MapLayout.Load(PublishedValues.Text(context.Settings, "mapLoad")),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c),
+                    Texts: MapTexts(),
+                    Language: context.Render.Culture ?? System.Globalization.CultureInfo.CurrentUICulture.Name),
+                // Something to show: a heading, a place on the map or details.
+                content => content.Heading.Length > 0 || content.Point is not null || content.HasDetails,
+                _markup.RenderMap),
+
             ComponentSchemaAliases.ScheduleContent => Build(context, StarterKitConstants.ScheduleComponentId, "schedule",
                 () => new ScheduleContent(
                     heading.Text,
@@ -562,6 +589,24 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             _ => null,
         };
     }
+
+    /// <summary>The map's visitor texts in the page's language (Translation › Umbfy.Forms), English by default.</summary>
+    private MapTexts MapTexts()
+    {
+        SiteBuilder.Forms.FormTexts t = _texts?.For() ?? SiteBuilder.Forms.FormTexts.Default;
+        return new MapTexts(
+            t[SiteBuilder.Forms.FormTexts.MapShow],
+            t[SiteBuilder.Forms.FormTexts.MapNotice],
+            t[SiteBuilder.Forms.FormTexts.MapOpenIn],
+            t[SiteBuilder.Forms.FormTexts.MapDirections],
+            t[SiteBuilder.Forms.FormTexts.MapOpeningHours]);
+    }
+
+    /// <summary>Non-empty, trimmed lines of a multi-line field (at most 12).</summary>
+    private static IReadOnlyList<string> Lines(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? []
+            : value.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(12).ToArray();
 
     private UmbfyBlockView? Build<TContent>(
         UmbfyBlockContext context,

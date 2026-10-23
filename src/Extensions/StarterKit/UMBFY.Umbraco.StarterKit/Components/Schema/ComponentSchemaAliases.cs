@@ -78,6 +78,8 @@ public static class ComponentSchemaAliases
     public const string ProcessSettings = "umbfyProcessSettings";
     public const string CountdownContent = "umbfyCountdown";
     public const string CountdownSettings = "umbfyCountdownSettings";
+    public const string MapContent = "umbfyMap";
+    public const string MapSettings = "umbfyMapSettings";
     public const string ScheduleSession = "umbfyScheduleSession";
     public const string ScheduleContent = "umbfySchedule";
     public const string ScheduleSettings = "umbfyScheduleSettings";
@@ -155,6 +157,10 @@ public static class ComponentSchemaAliases
     public static readonly Guid ProcessSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000002b");
     public static readonly Guid CountdownContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000002c");
     public static readonly Guid CountdownSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000002d");
+
+    // 0.96 Map & Location.
+    public static readonly Guid MapContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000043");
+    public static readonly Guid MapSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000044");
     public static readonly Guid ScheduleSessionKey = Guid.Parse("a1000001-0007-4000-8000-00000000002e");
     public static readonly Guid ScheduleContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000002f");
     public static readonly Guid DemoSk07DocumentTypeKey = Guid.Parse("a1000001-0007-4000-8000-000000000030");

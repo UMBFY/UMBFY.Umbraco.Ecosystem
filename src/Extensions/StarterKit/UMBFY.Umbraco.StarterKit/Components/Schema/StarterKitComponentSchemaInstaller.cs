@@ -1188,6 +1188,32 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 created,
                 skipped,
                 cancellationToken).ConfigureAwait(false);
+
+        // 0.96: the map's settings choices and buttons are added with the design fields (EnsureMapFieldsAsync).
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.MapContentKey,
+                ComponentSchemaAliases.MapContent,
+                "UMBFY Map & Location",
+                "An OpenStreetMap or Google map with address, contact details, opening hours and directions.",
+                "icon-map-location",
+                SchemaFolderCatalog.DocMediaKey,
+                ComponentSchemaAliases.MapSettingsKey,
+                ComponentSchemaAliases.MapSettings,
+                "UMBFY Map & Location Settings",
+                [
+                    FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("locationName", "Location Name", dts.TextBox, "location", "Location", 0, MapLocationNameHelp),
+                    Prop("address", "Address", dts.TextArea, "location", "Location", 1, MapAddressHelp),
+                    Prop("coordinates", "Coordinates", dts.TextBox, "location", "Location", 2, MapCoordinatesHelp),
+                    Prop("phone", "Phone", dts.TextBox, "location", "Location", 3, "Optional. Shown as a link that calls the number."),
+                    Prop("email", "Email", dts.TextBox, "location", "Location", 4, "Optional. Shown as a link that writes an email."),
+                    Prop("openingHours", "Opening Hours", dts.TextArea, "location", "Location", 5, MapHoursHelp),
+                ],
+                AppearanceProps(dts, ComponentSchemaAliases.MapSettingsKey, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
     }
 
     private async Task EnsureSectionPairAsync(

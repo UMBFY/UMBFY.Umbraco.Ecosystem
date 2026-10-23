@@ -39,6 +39,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (StarterKitConstants.TeamComponentId, ComponentSchemaAliases.TeamSettingsKey),
         (StarterKitConstants.ProcessComponentId, ComponentSchemaAliases.ProcessSettingsKey),
         (StarterKitConstants.CountdownComponentId, ComponentSchemaAliases.CountdownSettingsKey),
+        (StarterKitConstants.MapComponentId, ComponentSchemaAliases.MapSettingsKey),
         (StarterKitConstants.ScheduleComponentId, ComponentSchemaAliases.ScheduleSettingsKey),
         (StarterKitConstants.CaseStudyComponentId, ComponentSchemaAliases.CaseStudySettingsKey),
     ];
@@ -576,6 +577,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.TeamContentKey, "Team", "People with photo, name and role.", "icon-users"),
         (ComponentSchemaAliases.ProcessContentKey, "Process", "Numbered steps for how it works.", "icon-ordered-list"),
         (ComponentSchemaAliases.CountdownContentKey, "Countdown", "Live countdown to a launch or event.", "icon-timer"),
+        (ComponentSchemaAliases.MapContentKey, "Map & Location", "A map with the address, opening hours and directions. Loads only when the visitor asks.", "icon-map-location"),
         (ComponentSchemaAliases.ScheduleContentKey, "Schedule", "Event agenda with times and speakers.", "icon-calendar-alt"),
         (ComponentSchemaAliases.CaseStudyContentKey, "Case Studies", "Portfolio projects with image and summary.", "icon-picture"),
         (SiteBuilderAliases.SectionBlockKey, "Section", "A full-width band with its own background. Put any blocks inside it.", "icon-layout"),
@@ -617,6 +619,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.TeamSettingsKey, "Team Settings"),
         (ComponentSchemaAliases.ProcessSettingsKey, "Process Settings"),
         (ComponentSchemaAliases.CountdownSettingsKey, "Countdown Settings"),
+        (ComponentSchemaAliases.MapSettingsKey, "Map & Location Settings"),
         (ComponentSchemaAliases.ScheduleSettingsKey, "Schedule Settings"),
         (ComponentSchemaAliases.CaseStudySettingsKey, "Case Studies Settings"),
         (ComponentSchemaAliases.ButtonElementKey, "Button"),

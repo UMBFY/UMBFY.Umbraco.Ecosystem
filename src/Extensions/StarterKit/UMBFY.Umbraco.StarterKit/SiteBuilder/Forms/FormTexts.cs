@@ -53,6 +53,13 @@ public sealed class FormTexts
     public const string NewsletterError = Prefix + "NewsletterError";
     public const string NewsletterUnavailable = Prefix + "NewsletterUnavailable";
 
+    // Map & Location (0.96): visitor texts of the map block, translated with the other visitor texts.
+    public const string MapShow = Prefix + "MapShow";
+    public const string MapNotice = Prefix + "MapNotice";
+    public const string MapOpenIn = Prefix + "MapOpenIn";
+    public const string MapDirections = Prefix + "MapDirections";
+    public const string MapOpeningHours = Prefix + "MapOpeningHours";
+
     /// <summary>Every key with its English default (also the value seeded into the Dictionary on install).</summary>
     public static readonly IReadOnlyDictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -91,6 +98,11 @@ public sealed class FormTexts
         [NewsletterRejected] = "That email address can't be subscribed. Please check it or use another one.",
         [NewsletterError] = "Sorry, that didn't work. Please check the form and try again.",
         [NewsletterUnavailable] = "Sorry, signups are not working right now. Please try again later.",
+        [MapShow] = "Show map",
+        [MapNotice] = "The map loads from {0} when you choose to show it.",
+        [MapOpenIn] = "Open in {0}",
+        [MapDirections] = "Get directions",
+        [MapOpeningHours] = "Opening hours",
     };
 
     /// <summary>The English texts (tests, and sites without translations).</summary>

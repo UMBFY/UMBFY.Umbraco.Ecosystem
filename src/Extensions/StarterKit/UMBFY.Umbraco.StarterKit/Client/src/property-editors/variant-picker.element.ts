@@ -1199,6 +1199,77 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         border-inline-start: 3px solid var(--s);
         background-color: color-mix(in srgb, var(--uui-color-selected) 12%, var(--uui-color-surface-alt));
       }
+      /* 0.96 Map & Location: a map tile (grid lines and a pin) and the details card, placed like each style. */
+      .thumb[data-layout^="map-"] {
+        --e: var(--uui-color-border-emphasis);
+        --s: var(--uui-color-selected);
+        --m: radial-gradient(circle at 50% 45%, var(--s) 0 2.5px, transparent 3px),
+          repeating-linear-gradient(0deg, transparent 0 7px, color-mix(in srgb, var(--e) 45%, transparent) 7px 8px),
+          repeating-linear-gradient(90deg, transparent 0 9px, color-mix(in srgb, var(--e) 45%, transparent) 9px 10px),
+          color-mix(in srgb, #22c55e 16%, var(--uui-color-surface-alt));
+        grid-template-columns: 2fr 3fr;
+        grid-template-rows: 1fr;
+        gap: 5px;
+      }
+      .thumb[data-layout^="map-"] i:first-child {
+        border-radius: 2px;
+        background: linear-gradient(var(--s), var(--s)) 0 0 / 70% 4px no-repeat,
+          repeating-linear-gradient(transparent 0 7px, var(--e) 7px 9px, transparent 9px 11px) 0 8px / 90% 60% no-repeat,
+          var(--uui-color-surface);
+        box-shadow: inset 0 0 0 1px var(--e);
+      }
+      .thumb[data-layout^="map-"] i:nth-child(2) {
+        border-radius: 2px;
+        background: var(--m);
+      }
+      .thumb[data-layout^="map-"] i:nth-child(3) {
+        display: none;
+      }
+      .thumb[data-layout="map-first"] i:nth-child(2) {
+        order: -1;
+      }
+      .thumb[data-layout="map-first"] {
+        grid-template-columns: 3fr 2fr;
+      }
+      .thumb[data-layout="map-banner"],
+      .thumb[data-layout="map-card"] {
+        grid-template-columns: 1fr;
+        position: relative;
+      }
+      .thumb[data-layout="map-banner"] {
+        padding-inline: 0;
+      }
+      .thumb[data-layout="map-banner"] i:nth-child(2),
+      .thumb[data-layout="map-card"] i:nth-child(2) {
+        grid-area: 1 / 1;
+      }
+      .thumb[data-layout="map-banner"] i:first-child,
+      .thumb[data-layout="map-card"] i:first-child {
+        grid-area: 1 / 1;
+        z-index: 1;
+        width: 40%;
+        height: 60%;
+        align-self: center;
+        margin-inline-start: 10%;
+      }
+      .thumb[data-layout="map-card"] i:first-child {
+        align-self: end;
+        margin: 0 0 4px 4px;
+        height: 50%;
+      }
+      .thumb[data-layout="map-stacked"] {
+        grid-template-columns: 1fr;
+        grid-template-rows: 3fr 2fr;
+      }
+      .thumb[data-layout="map-stacked"] i:nth-child(2) {
+        order: -1;
+      }
+      .thumb[data-layout="map-only"] {
+        grid-template-columns: 1fr;
+      }
+      .thumb[data-layout="map-only"] i:first-child {
+        display: none;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;

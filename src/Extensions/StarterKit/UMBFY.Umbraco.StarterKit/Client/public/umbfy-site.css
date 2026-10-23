@@ -2258,6 +2258,90 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-hp { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
+/* ---------------------------------------------------------------- map & location (0.96) */
+/* A map tile (OpenStreetMap or Google, click to load by default) and the details card: address, phone, email, opening
+   hours, directions and buttons, placed by the style. */
+.umbfy-map--h-short { --umbfy-map-height: 18rem; }
+.umbfy-map--h-medium { --umbfy-map-height: 26rem; }
+.umbfy-map--h-tall { --umbfy-map-height: 36rem; }
+.umbfy-map__layout { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: start; }
+.umbfy-map__canvas {
+  position: relative; min-width: 0; height: var(--umbfy-map-height, 26rem); overflow: hidden;
+  border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem));
+  background:
+    repeating-linear-gradient(0deg, transparent 0 39px, color-mix(in srgb, var(--umbfy-color-text-primary, #0f172a) 7%, transparent) 39px 40px),
+    repeating-linear-gradient(90deg, transparent 0 39px, color-mix(in srgb, var(--umbfy-color-text-primary, #0f172a) 7%, transparent) 39px 40px),
+    color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 7%, var(--umbfy-color-surface-secondary, #f1f5f9));
+}
+@media (max-width: 47.99rem) { .umbfy-map__canvas { height: calc(var(--umbfy-map-height, 26rem) * .8); } }
+.umbfy-map__frame { display: block; width: 100%; height: 100%; border: 0; }
+.umbfy-map__placeholder {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--umbfy-space-3, .75rem);
+  padding: var(--umbfy-space-6, 1.5rem); text-align: center; color: var(--umbfy-color-text-primary, #0f172a);
+}
+.umbfy-map__pin { --umbfy-icon-size: 2.5rem; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-embed__notice { max-width: 28rem; margin: 0; font-size: .9rem; color: var(--umbfy-color-text-secondary, #475569); }
+.umbfy-embed__open { font-size: .875rem; }
+.umbfy-map__details { display: grid; gap: var(--umbfy-space-4, 1rem); }
+.umbfy-map__name { margin: 0; font-size: 1.125rem; }
+.umbfy-map__address { display: grid; gap: var(--umbfy-space-2, .5rem); font-style: normal; }
+.umbfy-map__line, .umbfy-map__label { display: flex; gap: .6rem; align-items: flex-start; margin: 0; }
+.umbfy-map__line > [data-icon], .umbfy-map__label > [data-icon] { --umbfy-icon-size: 1.15rem; margin-top: .2em; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-on-dark :is(.umbfy-map__line, .umbfy-map__label) > [data-icon] { color: inherit; }
+.umbfy-map__label { font-weight: 600; }
+.umbfy-map__hours ul { margin: .35rem 0 0; padding-inline-start: 1.75rem; list-style: none; display: grid; gap: .15rem; }
+.umbfy-map__actions { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-3, .75rem); align-items: center; }
+.umbfy-map__actions > .umbfy-btn-group { margin: 0; }
+.umbfy-map__directions { display: inline-flex; gap: .5rem; align-items: center; }
+.umbfy-map__directions [data-icon] { --umbfy-icon-size: 1rem; }
+/* Map Beside Details / Map First: details beside the map from tablets; the details always come first in the markup. */
+@media (min-width: 48rem) {
+  .umbfy-map__layout--split, .umbfy-map__layout--split-reverse { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; }
+  .umbfy-map__layout--split-reverse { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .umbfy-map__layout--split-reverse > .umbfy-map__canvas { order: -1; }
+}
+/* Map Above Details: the details in columns under the map. */
+@media (min-width: 48rem) {
+  .umbfy-map__layout--stacked .umbfy-map__details { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }
+  .umbfy-map__layout--stacked .umbfy-map__name { grid-column: 1 / -1; }
+}
+/* Map with Card and Map Banner: the details on a card over the map (under it on phones). */
+:is(.umbfy-map__layout--overlay, .umbfy-map__layout--banner) .umbfy-map__card {
+  padding: var(--umbfy-space-6, 1.5rem); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+  background: var(--umbfy-color-surface-primary, #fff); box-shadow: 0 18px 40px -16px rgb(15 23 42 / .35);
+}
+.umbfy-on-dark :is(.umbfy-map__layout--overlay, .umbfy-map__layout--banner) .umbfy-map__card { background: var(--umbfy-color-surface-inverse, #0f172a); }
+@media (min-width: 64rem) {
+  /* Map and card share one grid cell, so a long card makes the map taller instead of spilling over it. */
+  .umbfy-map__layout--overlay { grid-template: minmax(var(--umbfy-map-height, 26rem), auto) / 1fr; align-items: stretch; }
+  .umbfy-map__layout--overlay > * { grid-area: 1 / 1; }
+  .umbfy-map__layout--overlay > .umbfy-map__canvas { height: auto; }
+  .umbfy-map__layout--overlay > .umbfy-map__card {
+    position: relative; z-index: 1; align-self: end; justify-self: start; width: min(24rem, 40%); margin: var(--umbfy-space-6, 1.5rem);
+  }
+  /* The Show map prompt sits beside the card, not under it. */
+  .umbfy-map__layout--overlay > .umbfy-map__canvas .umbfy-map__placeholder { padding-inline-start: calc(min(24rem, 40%) + 3rem); }
+}
+/* The banner runs edge to edge: no section padding above or below it, square map corners. */
+.umbfy-component--map.umbfy-map--banner { padding-block: 0; }
+.umbfy-map__layout--banner { gap: 0; }
+.umbfy-map__layout--banner > .umbfy-map__canvas { border-radius: 0; }
+.umbfy-map__layout--banner .umbfy-map__over { padding-block: var(--umbfy-space-6, 1.5rem); }
+.umbfy-map__layout--banner .umbfy-map__card { display: grid; gap: var(--umbfy-space-4, 1rem); }
+.umbfy-map__layout--banner .umbfy-map__card > :is(header, .umbfy-section-header) { margin: 0; }
+@media (min-width: 64rem) {
+  /* Map and card share one grid cell: the map is at least its height and grows with a taller card. */
+  .umbfy-map__layout--banner { grid-template: minmax(var(--umbfy-map-height, 26rem), auto) / 1fr; align-items: stretch; }
+  .umbfy-map__layout--banner > * { grid-area: 1 / 1; }
+  .umbfy-map__layout--banner > .umbfy-map__canvas { height: auto; }
+  .umbfy-map__layout--banner .umbfy-map__over {
+    position: relative; z-index: 1; display: flex; align-items: center; padding-block: var(--umbfy-space-8, 2rem); pointer-events: none;
+  }
+  .umbfy-map__layout--banner .umbfy-map__card { width: min(26rem, 40%); pointer-events: auto; }
+  /* Room for the card so the pin and the Show map prompt are not hidden under it. */
+  .umbfy-map__layout--banner > .umbfy-map__canvas .umbfy-map__placeholder { padding-inline-start: min(30rem, 45%); }
+}
+
 /* ---------------------------------------------------------------- bottom dock (0.95) */
 /* Header Design › Bottom Dock: the header's own menu entries in a bar fixed to the bottom of the screen. It sits
    under the header's stacking level (50), so the phone menu it opens covers it. Shown on phones (< 48rem), phones

@@ -13,7 +13,8 @@ export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | 
   | "icons-list" | "icons-columns" | "icons-chips" | "icons-check" | "icons-grid" | "icons-divided" | "icons-split"
   | "timer-large" | "timer-inline" | "timer-cards" | "timer-minimal" | "timer-banner" | "timer-split"
   | "agenda-list" | "agenda-tabs" | "agenda-cards" | "agenda-compact" | "agenda-timeline"
-  | "text-standard" | "text-centred" | "text-narrow" | "text-beside" | "text-columns" | "text-highlight";
+  | "text-standard" | "text-centred" | "text-narrow" | "text-beside" | "text-columns" | "text-highlight"
+  | "map-split" | "map-first" | "map-banner" | "map-card" | "map-stacked" | "map-only";
 
 export interface VariantDescription {
   id: string;
@@ -114,6 +115,14 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     minimal: "timer-minimal",
     banner: "timer-banner",
     split: "timer-split",
+  },
+  "umbfy.component.map": {
+    split: "map-split",
+    "split-reverse": "map-first",
+    banner: "map-banner",
+    overlay: "map-card",
+    stacked: "map-stacked",
+    "map-only": "map-only",
   },
   "umbfy.component.schedule": {
     list: "agenda-list",
