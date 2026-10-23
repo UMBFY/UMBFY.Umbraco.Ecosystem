@@ -584,7 +584,10 @@
             "client": "Northwind",
             "image": "$media:case-1",
             "imageAlt": "Northwind project",
-            "link": { "label": "Read case study", "page": "case-1" }
+            "link": {
+              "label": "Read case study",
+              "page": "case-1"
+            }
           },
           {
             "title": "Self-service for 40,000 customers",
@@ -593,7 +596,10 @@
             "client": "Fabrikam",
             "image": "$media:case-2",
             "imageAlt": "Fabrikam project",
-            "link": { "label": "Read case study", "page": "case-2" }
+            "link": {
+              "label": "Read case study",
+              "page": "case-2"
+            }
           },
           {
             "title": "A brand refresh that stuck",
@@ -602,7 +608,10 @@
             "client": "Contoso",
             "image": "$media:case-3",
             "imageAlt": "Contoso project",
-            "link": { "label": "Read case study", "page": "case-3" }
+            "link": {
+              "label": "Read case study",
+              "page": "case-3"
+            }
           }
         ],
         "settings": {
@@ -1292,7 +1301,10 @@
                 "client": "Northwind",
                 "image": "$media:case-1",
                 "imageAlt": "Northwind project",
-                "link": { "label": "Read case study", "page": "case-1" }
+                "link": {
+                  "label": "Read case study",
+                  "page": "case-1"
+                }
               },
               {
                 "title": "Self-service for 40,000 customers",
@@ -1301,7 +1313,10 @@
                 "client": "Fabrikam",
                 "image": "$media:case-2",
                 "imageAlt": "Fabrikam project",
-                "link": { "label": "Read case study", "page": "case-2" }
+                "link": {
+                  "label": "Read case study",
+                  "page": "case-2"
+                }
               },
               {
                 "title": "A brand refresh that stuck",
@@ -1310,7 +1325,10 @@
                 "client": "Contoso",
                 "image": "$media:case-3",
                 "imageAlt": "Contoso project",
-                "link": { "label": "Read case study", "page": "case-3" }
+                "link": {
+                  "label": "Read case study",
+                  "page": "case-3"
+                }
               }
             ],
             "settings": {
@@ -1731,6 +1749,21 @@
               "anchorId": "contact-form"
             },
             "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
+          },
+          {
+            "type": "map",
+            "heading": "Visit the studio",
+            "description": "Coffee is on us. Drop by Monday to Friday, or book a call.",
+            "locationName": "{{siteName}} studio",
+            "address": "12 Shoreditch High Street\nLondon E1 6JE",
+            "coordinates": "51.5246, -0.0786",
+            "phone": "+44 20 7946 0000",
+            "email": "hello@example.com",
+            "openingHours": "Mon–Fri 09:00–18:00",
+            "settings": {
+              "variant": "split-reverse",
+              "mapZoom": "neighbourhood"
+            }
           },
           {
             "type": "threeColumns",

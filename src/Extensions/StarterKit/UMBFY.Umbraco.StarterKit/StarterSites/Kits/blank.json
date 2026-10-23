@@ -167,147 +167,449 @@
             "eyebrow": "Demo",
             "description": "One example of each core block. Open Settings on a block to try every Style variant. For the full variant matrix use /__umbfy/validation/component-library on a CleanHost.",
             "buttons": [
-              { "label": "Contact", "style": "primary", "page": "contact" },
-              { "label": "About", "style": "outline", "page": "about" }
+              {
+                "label": "Contact",
+                "style": "primary",
+                "page": "contact"
+              },
+              {
+                "label": "About",
+                "style": "outline",
+                "page": "about"
+              }
             ],
-            "settings": { "variant": "split-left" }
+            "settings": {
+              "variant": "split-left"
+            }
           },
           {
             "type": "text",
             "heading": "Text Section",
             "body": "<p>Default and Centered styles are available on Settings › Style.</p>",
-            "settings": { "variant": "default" }
+            "settings": {
+              "variant": "default"
+            }
           },
           {
             "type": "features",
             "heading": "Feature Grid",
             "description": "Icon Top is the default; try Icon Left, Bordered, Minimal and Featured First.",
             "items": [
-              { "title": "Automations", "description": "One-click workflows.", "icon": "bolt" },
-              { "title": "Dashboards", "description": "Live metrics.", "icon": "chart" },
-              { "title": "Security", "description": "SSO and audit logs.", "icon": "shield" }
+              {
+                "title": "Automations",
+                "description": "One-click workflows.",
+                "icon": "bolt"
+              },
+              {
+                "title": "Dashboards",
+                "description": "Live metrics.",
+                "icon": "chart"
+              },
+              {
+                "title": "Security",
+                "description": "SSO and audit logs.",
+                "icon": "shield"
+              }
             ],
-            "settings": { "variant": "icon-top" }
+            "settings": {
+              "variant": "icon-top"
+            }
           },
           {
             "type": "cards",
             "heading": "Card Grid",
             "description": "Styles: Standard, Image Top, Image Side, Horizontal, Featured, Minimal.",
             "items": [
-              { "title": "Card one", "description": "Sample card.", "eyebrow": "Guide" },
-              { "title": "Card two", "description": "Another card.", "badge": "Popular" },
-              { "title": "Card three", "description": "Third card." }
+              {
+                "title": "Card one",
+                "description": "Sample card.",
+                "eyebrow": "Guide"
+              },
+              {
+                "title": "Card two",
+                "description": "Another card.",
+                "badge": "Popular"
+              },
+              {
+                "title": "Card three",
+                "description": "Third card."
+              }
             ],
-            "settings": { "variant": "standard" }
+            "settings": {
+              "variant": "standard"
+            }
           },
           {
             "type": "textImage",
             "heading": "Content + Media",
             "body": "<p>Image Left, Image Right, Image Top, Overlapping and Contained.</p>",
-            "settings": { "variant": "image-right" }
+            "settings": {
+              "variant": "image-right"
+            }
           },
           {
             "type": "stats",
             "heading": "Statistics",
             "description": "Each figure can use Icon and its own Design settings (colours, type styles, width).",
             "items": [
-              { "value": 120, "label": "Sites", "suffix": "+", "icon": "globe" },
-              { "value": 98, "label": "Retention", "suffix": "%", "icon": "users" },
-              { "value": 4.9, "label": "Rating", "suffix": "/5", "icon": "star" }
+              {
+                "value": 120,
+                "label": "Sites",
+                "suffix": "+",
+                "icon": "globe"
+              },
+              {
+                "value": 98,
+                "label": "Retention",
+                "suffix": "%",
+                "icon": "users"
+              },
+              {
+                "value": 4.9,
+                "label": "Rating",
+                "suffix": "/5",
+                "icon": "star"
+              }
             ],
-            "settings": { "variant": "grid" }
+            "settings": {
+              "variant": "grid"
+            }
           },
           {
             "type": "logos",
             "heading": "Logo Cloud",
             "items": [
-              { "brandName": "Northwind" },
-              { "brandName": "Contoso" },
-              { "brandName": "Fabrikam" },
-              { "brandName": "Tailwind" }
+              {
+                "brandName": "Northwind"
+              },
+              {
+                "brandName": "Contoso"
+              },
+              {
+                "brandName": "Fabrikam"
+              },
+              {
+                "brandName": "Tailwind"
+              }
             ],
-            "settings": { "variant": "inline-row" }
+            "settings": {
+              "variant": "inline-row"
+            }
           },
           {
             "type": "testimonials",
             "heading": "Testimonials",
             "description": "Quotes support rating, avatar, company logo and per-item Design settings.",
             "items": [
-              { "quote": "Editors ship pages without developer help.", "authorName": "Sam Chen", "role": "Marketing Lead", "organization": "Contoso", "rating": 5 },
-              { "quote": "Themes stay consistent across kits.", "authorName": "Jordan Lee", "role": "Founder", "organization": "Fabrikam", "rating": 5 }
+              {
+                "quote": "Editors ship pages without developer help.",
+                "authorName": "Sam Chen",
+                "role": "Marketing Lead",
+                "organization": "Contoso",
+                "rating": 5
+              },
+              {
+                "quote": "Themes stay consistent across kits.",
+                "authorName": "Jordan Lee",
+                "role": "Founder",
+                "organization": "Fabrikam",
+                "rating": 5
+              }
             ],
-            "settings": { "variant": "grid" }
+            "settings": {
+              "variant": "grid"
+            }
           },
           {
             "type": "iconList",
             "heading": "Icon List",
             "items": [
-              { "title": "Fast setup", "description": "Starter Sites in one click.", "icon": "bolt" },
-              { "title": "Accessible", "description": "WCAG-minded defaults.", "icon": "check" },
-              { "title": "Themed", "description": "Five built-in brands.", "icon": "palette" }
+              {
+                "title": "Fast setup",
+                "description": "Starter Sites in one click.",
+                "icon": "bolt"
+              },
+              {
+                "title": "Accessible",
+                "description": "WCAG-minded defaults.",
+                "icon": "check"
+              },
+              {
+                "title": "Themed",
+                "description": "Five built-in brands.",
+                "icon": "palette"
+              }
             ],
-            "settings": { "variant": "checklist" }
+            "settings": {
+              "variant": "checklist"
+            }
           },
           {
             "type": "faq",
             "heading": "FAQ Accordion",
             "items": [
-              { "question": "Where do I change styles?", "answer": "<p>Open the block Settings tab and pick a Style. Items can also have their own Design settings.</p>", "initiallyOpen": true },
-              { "question": "Where is the full variant matrix?", "answer": "<p>CleanHost route <code>/__umbfy/validation/component-library</code>.</p>" }
+              {
+                "question": "Where do I change styles?",
+                "answer": "<p>Open the block Settings tab and pick a Style. Items can also have their own Design settings.</p>",
+                "initiallyOpen": true
+              },
+              {
+                "question": "Where is the full variant matrix?",
+                "answer": "<p>CleanHost route <code>/__umbfy/validation/component-library</code>.</p>"
+              }
             ],
-            "settings": { "variant": "single-column" }
+            "settings": {
+              "variant": "single-column"
+            }
           },
           {
             "type": "pricing",
             "heading": "Pricing Table",
             "description": "Each plan has features (one per line), buttons and optional Design settings.",
             "plans": [
-              { "name": "Starter", "price": 0, "billingPeriod": "forever", "displayPriceText": "Free", "features": ["3 projects", "Community support"] },
-              { "name": "Team", "price": 29, "billingPeriod": "per month", "highlighted": true, "badge": "Popular", "features": ["Unlimited projects", "SSO"] },
-              { "name": "Business", "price": 99, "billingPeriod": "per month", "features": ["Audit logs", "Priority support"] }
+              {
+                "name": "Starter",
+                "price": 0,
+                "billingPeriod": "forever",
+                "displayPriceText": "Free",
+                "features": [
+                  "3 projects",
+                  "Community support"
+                ]
+              },
+              {
+                "name": "Team",
+                "price": 29,
+                "billingPeriod": "per month",
+                "highlighted": true,
+                "badge": "Popular",
+                "features": [
+                  "Unlimited projects",
+                  "SSO"
+                ]
+              },
+              {
+                "name": "Business",
+                "price": 99,
+                "billingPeriod": "per month",
+                "features": [
+                  "Audit logs",
+                  "Priority support"
+                ]
+              }
             ],
-            "settings": { "variant": "three-plans" }
+            "settings": {
+              "variant": "three-plans"
+            }
           },
           {
             "type": "tabs",
             "heading": "Tabs",
             "items": [
-              { "label": "Overview", "content": "<p>Overview panel.</p>" },
-              { "label": "Details", "content": "<p>Details panel.</p>" },
-              { "label": "FAQ", "content": "<p>FAQ panel.</p>" }
+              {
+                "label": "Overview",
+                "content": "<p>Overview panel.</p>"
+              },
+              {
+                "label": "Details",
+                "content": "<p>Details panel.</p>"
+              },
+              {
+                "label": "FAQ",
+                "content": "<p>FAQ panel.</p>"
+              }
             ],
-            "settings": { "variant": "horizontal" }
+            "settings": {
+              "variant": "horizontal"
+            }
           },
           {
             "type": "gallery",
             "heading": "Image Gallery",
             "items": [
-              { "caption": "One" },
-              { "caption": "Two" },
-              { "caption": "Three" }
+              {
+                "caption": "One"
+              },
+              {
+                "caption": "Two"
+              },
+              {
+                "caption": "Three"
+              }
             ],
-            "settings": { "variant": "grid" }
+            "settings": {
+              "variant": "grid"
+            }
           },
           {
             "type": "video",
             "heading": "Video Embed",
             "sourceUrl": "https://www.youtube.com/embed/dQw4w9WgXcQ",
-            "settings": { "variant": "responsive" }
+            "settings": {
+              "variant": "responsive"
+            }
           },
           {
             "type": "listing",
             "heading": "Related Content",
             "maxItems": 3,
-            "settings": { "variant": "standard" }
+            "settings": {
+              "variant": "standard"
+            }
+          },
+          {
+            "type": "team",
+            "heading": "Team",
+            "columns": 3,
+            "items": [
+              {
+                "name": "Alex Morgan",
+                "role": "Founder",
+                "bio": "Short biography."
+              },
+              {
+                "name": "Sam Taylor",
+                "role": "Designer",
+                "bio": "Short biography."
+              },
+              {
+                "name": "Jordan Lee",
+                "role": "Developer",
+                "bio": "Short biography."
+              }
+            ],
+            "settings": {
+              "variant": "grid"
+            }
+          },
+          {
+            "type": "process",
+            "heading": "Process",
+            "items": [
+              {
+                "title": "Step one",
+                "description": "What happens first.",
+                "iconKey": "search"
+              },
+              {
+                "title": "Step two",
+                "description": "What happens next.",
+                "iconKey": "layout"
+              },
+              {
+                "title": "Step three",
+                "description": "The result.",
+                "iconKey": "check-circle"
+              }
+            ],
+            "settings": {
+              "variant": "numbered"
+            }
+          },
+          {
+            "type": "caseStudy",
+            "heading": "Case studies",
+            "columns": 3,
+            "items": [
+              {
+                "title": "Project one",
+                "summary": "One line about the result.",
+                "category": "Category",
+                "client": "Client"
+              },
+              {
+                "title": "Project two",
+                "summary": "One line about the result.",
+                "category": "Category",
+                "client": "Client"
+              },
+              {
+                "title": "Project three",
+                "summary": "One line about the result.",
+                "category": "Category",
+                "client": "Client"
+              }
+            ],
+            "settings": {
+              "variant": "grid"
+            }
+          },
+          {
+            "type": "countdown",
+            "heading": "Countdown",
+            "targetDate": "2030-01-01T00:00:00Z",
+            "expiredMessage": "It has started.",
+            "settings": {
+              "variant": "cards"
+            }
+          },
+          {
+            "type": "schedule",
+            "heading": "Schedule",
+            "items": [
+              {
+                "day": "Day one",
+                "time": "09:00",
+                "title": "Opening",
+                "description": "Welcome and introductions."
+              },
+              {
+                "day": "Day one",
+                "time": "11:00",
+                "title": "Workshop",
+                "description": "Hands-on session."
+              }
+            ],
+            "settings": {
+              "variant": "days"
+            }
+          },
+          {
+            "type": "map",
+            "heading": "Map & location",
+            "locationName": "Our office",
+            "address": "Street 1\n1000 AA City",
+            "coordinates": "52.3676, 4.9041",
+            "openingHours": "Mon–Fri 09:00–17:00",
+            "settings": {
+              "variant": "split"
+            }
+          },
+          {
+            "type": "embed",
+            "heading": "Safe embed",
+            "description": "A page from an approved provider in a sandboxed frame; it loads when the visitor chooses.",
+            "embed": "https://www.openstreetmap.org/export/embed.html?bbox=4.88%2C52.36%2C4.92%2C52.38&layer=mapnik",
+            "frameTitle": "Example map",
+            "settings": {
+              "variant": "contained",
+              "embedSize": "16-9"
+            }
+          },
+          {
+            "type": "code",
+            "heading": "Code block",
+            "code": "<script src=\"https://example.com/widget.js\"></script>\n<div id=\"widget\"></div>",
+            "language": "html",
+            "fileName": "index.html",
+            "settings": {
+              "variant": "dark"
+            }
           },
           {
             "type": "cta",
             "heading": "CTA Banner",
             "description": "Try Centered, Horizontal, Split, Full Background and Compact styles.",
             "buttons": [
-              { "label": "Contact us", "style": "primary", "page": "contact" }
+              {
+                "label": "Contact us",
+                "style": "primary",
+                "page": "contact"
+              }
             ],
-            "settings": { "variant": "centered" }
+            "settings": {
+              "variant": "centered"
+            }
           }
         ]
       },
