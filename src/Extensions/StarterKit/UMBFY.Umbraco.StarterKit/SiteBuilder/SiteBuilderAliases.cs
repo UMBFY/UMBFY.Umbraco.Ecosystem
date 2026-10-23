@@ -149,6 +149,10 @@ public static class SiteBuilderAliases
     public const string MenuItemIcon = "icon";
     public const string MenuItemMega = "megaMenu";
 
+    // 0.95: bottom dock entries (Menu Item and Menu Link).
+    public const string MenuItemShowInDock = "showInDock";
+    public const string MenuItemDockLabel = "dockLabel";
+
     // SK-08.4.4: menu design and mega menu options.
     public const string MenuDesign = "menuDesign";
     public const string MenuItemHeading = "isHeading";

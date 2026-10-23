@@ -121,7 +121,9 @@ public sealed record NavigationItem(
     string? Description = null,
     bool Mega = false,
     bool Heading = false,
-    MegaPanelInput? MegaPanel = null);
+    MegaPanelInput? MegaPanel = null,
+    bool Dock = false,
+    string? DockLabel = null);
 
 /// <summary>
 /// Mega menu options of a menu entry (SK-08.4.4): column count (<c>2</c>–<c>4</c>, null = automatic),

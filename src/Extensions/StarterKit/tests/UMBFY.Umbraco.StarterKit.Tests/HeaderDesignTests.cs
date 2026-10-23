@@ -131,7 +131,7 @@ public sealed class HeaderDesignTests
         // Every class the server can emit is a fixed, safe token.
         foreach ((string option, string[] values) in HeaderDesign.Choices)
         {
-            Assert.All(values, v => Assert.Matches("^[a-z-]+$", v));
+            Assert.All(values, v => Assert.Matches("^[a-z0-9-]+$", v));
         }
     }
 
@@ -190,7 +190,8 @@ public sealed class HeaderDesignTests
 
         // Defaults that equal the preset's look need no rule of their own.
         HashSet<string> noRule = ["umbfy-header--logo-start", "umbfy-header--cta-end", "umbfy-header--border-bottom", "umbfy-header--mobile-drawer"];
-        foreach ((string option, string[] values) in HeaderDesign.Choices)
+        // The Bottom Dock options (0.95) style the dock, not the header: Sk095BottomDockTests covers them.
+        foreach ((string option, string[] values) in HeaderDesign.Choices.Where(c => !c.Key.StartsWith("Dock", StringComparison.Ordinal)))
         {
             foreach (string value in values)
             {

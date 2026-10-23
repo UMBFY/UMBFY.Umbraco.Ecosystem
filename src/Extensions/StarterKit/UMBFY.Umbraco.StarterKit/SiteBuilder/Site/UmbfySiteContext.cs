@@ -608,7 +608,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             SortOrder: order,
             Description: PublishedValues.Text(element, SiteBuilderAliases.MenuItemDescription),
             Mega: PublishedValues.Bool(element, SiteBuilderAliases.MenuItemMega),
-            MegaPanel: children is { Count: > 0 } ? MegaPanel(element, media) : null);
+            MegaPanel: children is { Count: > 0 } ? MegaPanel(element, media) : null,
+            Dock: PublishedValues.Bool(element, SiteBuilderAliases.MenuItemShowInDock),
+            DockLabel: PublishedValues.Text(element, SiteBuilderAliases.MenuItemDockLabel));
     }
 
     /// <summary>Mega menu options of an entry; null when none are set (the panel renders as before).</summary>

@@ -16,7 +16,9 @@ public sealed record ResolvedNavigationItem(
     bool Mega = false,
     bool SplitStart = false,
     bool Heading = false,
-    ResolvedMegaPanel? MegaPanel = null)
+    ResolvedMegaPanel? MegaPanel = null,
+    bool Dock = false,
+    string? DockLabel = null)
 {
     /// <summary>A link, a label that only opens a dropdown, or a category heading inside one.</summary>
     public bool CanRender => !string.IsNullOrWhiteSpace(Label) && (Heading || Link.CanRender || Children.Any(c => c.CanRender));
@@ -170,7 +172,9 @@ public sealed class NavigationResolver : INavigationResolver
             ancestor,
             string.IsNullOrWhiteSpace(item.Description) ? null : item.Description.Trim(),
             item.Mega && children.Count > 0,
-            MegaPanel: item.Mega && children.Count > 0 && depth == 0 ? ResolveMegaPanel(item.MegaPanel) : null);
+            MegaPanel: item.Mega && children.Count > 0 && depth == 0 ? ResolveMegaPanel(item.MegaPanel) : null,
+            Dock: item.Dock,
+            DockLabel: string.IsNullOrWhiteSpace(item.DockLabel) ? null : item.DockLabel.Trim());
     }
 
     private ResolvedMegaPanel? ResolveMegaPanel(Site.MegaPanelInput? input)

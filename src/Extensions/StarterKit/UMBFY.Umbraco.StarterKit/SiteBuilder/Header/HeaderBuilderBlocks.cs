@@ -52,6 +52,9 @@ public sealed class HeaderBuildState
     /// <summary>The phone menu's content: the main navigation, then the other parts in block order.</summary>
     public IReadOnlyList<string> Drawer => _drawer;
 
+    /// <summary>The main navigation (the first Menu block's menu); the bottom dock takes its entries from it.</summary>
+    public ResolvedNavigation? PrimaryNavigation { get; set; }
+
     /// <summary>Claims the main navigation (the first menu); later menus are secondary.</summary>
     public bool ClaimPrimary()
     {
@@ -247,6 +250,11 @@ public sealed class HeaderBuilderBlockMapper : IUmbfyBlockMapper
                 string designClasses = menu.Design is { } design ? string.Concat(design.CssClasses().Select(css => " " + css)) : string.Empty;
                 string label = primary ? "Primary" : menu.Name ?? "Secondary";
                 string desktop = _foundation.RenderNavigation(menu.Navigation, primary ? "umbfy-primary-nav" : null, label, designClasses);
+                if (primary)
+                {
+                    state.PrimaryNavigation = menu.Navigation;
+                }
+
                 state.AddToDrawer(_foundation.RenderNavigation(menu.Navigation with { DisplayVariant = "mobile" }, primary ? "umbfy-mobile-nav-list" : null, label, string.Empty), first: primary);
                 HeaderMenuRenderModel model = new(frame, desktop, primary);
                 return View("HeaderMenu", model, () => HeaderBuilderMarkup.RenderMenu(model));

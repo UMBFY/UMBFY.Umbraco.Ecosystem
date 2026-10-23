@@ -2258,6 +2258,99 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-hp { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
+/* ---------------------------------------------------------------- bottom dock (0.95) */
+/* Header Design › Bottom Dock: the header's own menu entries in a bar fixed to the bottom of the screen. It sits
+   under the header's stacking level (50), so the phone menu it opens covers it. Shown on phones (< 48rem), phones
+   and tablets (< 64rem) or always; while shown, the page keeps room for it at the bottom. */
+.umbfy-dock {
+  --umbfy-dock-bg: var(--umbfy-color-surface-primary, #fff);
+  --umbfy-dock-fg: var(--umbfy-color-text-secondary, #475569);
+  --umbfy-dock-active: var(--umbfy-color-primary, #2563eb);
+  --umbfy-dock-action-bg: var(--umbfy-color-primary, #2563eb);
+  --umbfy-dock-action-fg: var(--umbfy-color-button-primary-fg, #fff);
+  display: none; position: fixed; z-index: 40; inset-inline: 0; bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--umbfy-dock-bg); color: var(--umbfy-dock-fg);
+  border-top: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+  box-shadow: 0 -4px 16px rgb(15 23 42 / .08);
+  transition: transform .25s ease, opacity .25s ease;
+}
+.umbfy-dock--always { display: block; }
+@media (max-width: 63.99rem) { .umbfy-dock--tablet { display: block; } }
+@media (max-width: 47.99rem) { .umbfy-dock--phone { display: block; } }
+.umbfy-dock--hidden { transform: translateY(calc(100% + 1.5rem)); opacity: 0; }
+.umbfy-dock__list { display: flex; max-width: 40rem; margin: 0 auto; padding: 0 .25rem; list-style: none; }
+.umbfy-dock__item { display: flex; flex: 1 1 0; min-width: 0; }
+/* Scoped under .umbfy-site so the site's link colour (.umbfy-site a:not(.umbfy-btn)) never wins over the dock's. */
+.umbfy-site .umbfy-dock .umbfy-dock__link {
+  position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+  min-height: 4rem; padding: .375rem .25rem; color: inherit; background: none; border: 0; border-radius: 0;
+  font: inherit; font-size: .7rem; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.umbfy-site .umbfy-dock .umbfy-dock__link:hover { color: var(--umbfy-dock-active); }
+.umbfy-dock__link:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; border-radius: .75rem; }
+.umbfy-dock__icon { --umbfy-icon-size: 1.375rem; }
+.umbfy-dock__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The current page or section: colour plus a bar, so it never depends on colour alone. */
+.umbfy-site .umbfy-dock .umbfy-dock__link--active { color: var(--umbfy-dock-active); }
+.umbfy-dock__link--active::before {
+  content: ""; position: absolute; top: 0; inset-inline: 30%; height: 3px; border-radius: 0 0 3px 3px; background: currentColor;
+}
+.umbfy-site .umbfy-dock--labels-icons .umbfy-dock__link { min-height: 3.5rem; }
+.umbfy-dock--labels-icons .umbfy-dock__icon { --umbfy-icon-size: 1.5rem; }
+.umbfy-site .umbfy-dock--labels-text .umbfy-dock__link { min-height: 3.5rem; font-size: .8125rem; }
+/* The highlighted entry (header button or Call): a filled pill in the middle. */
+.umbfy-dock__item--action { flex-grow: 1.2; }
+.umbfy-site .umbfy-dock .umbfy-dock__item--action .umbfy-dock__link {
+  margin: .4rem .2rem; min-height: auto; border-radius: 999px;
+  background: var(--umbfy-dock-action-bg); color: var(--umbfy-dock-action-fg);
+}
+.umbfy-site .umbfy-dock .umbfy-dock__item--action .umbfy-dock__link:hover { color: var(--umbfy-dock-action-fg); filter: brightness(1.08); }
+/* Floating: an inset, rounded panel instead of a bar along the edge. */
+.umbfy-dock--floating {
+  inset-inline: .75rem; bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); max-width: 32rem; margin-inline: auto; padding-bottom: 0;
+  border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); border-radius: 1.25rem; box-shadow: 0 12px 32px -8px rgb(15 23 42 / .3);
+}
+.umbfy-dock--floating .umbfy-dock__link--active::before { top: .25rem; border-radius: 3px; }
+/* Colours. */
+.umbfy-dock--bg-glass {
+  --umbfy-dock-bg: color-mix(in srgb, var(--umbfy-color-surface-primary, #fff) 82%, transparent);
+  -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .umbfy-dock--bg-glass { --umbfy-dock-bg: var(--umbfy-color-surface-primary, #fff); }
+}
+.umbfy-dock--bg-brand {
+  --umbfy-dock-bg: var(--umbfy-color-primary, #2563eb);
+  --umbfy-dock-fg: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 78%, transparent);
+  --umbfy-dock-active: var(--umbfy-color-button-primary-fg, #fff);
+  --umbfy-dock-action-bg: var(--umbfy-color-button-primary-fg, #fff);
+  --umbfy-dock-action-fg: var(--umbfy-color-primary, #2563eb);
+  border-color: transparent;
+}
+.umbfy-dock--bg-dark {
+  --umbfy-dock-bg: var(--umbfy-color-surface-inverse, #0f172a);
+  --umbfy-dock-fg: color-mix(in srgb, var(--umbfy-color-text-inverse, #fff) 72%, transparent);
+  --umbfy-dock-active: var(--umbfy-color-text-inverse, #fff);
+  border-color: transparent;
+}
+/* Room for the dock at the end of the page and above the cookie banner, only where it shows (a floating dock also
+   keeps its gap). */
+:root:has(.umbfy-dock--always) { --umbfy-dock-offset: var(--umbfy-dock-reserve); }
+@media (max-width: 63.99rem) { :root:has(.umbfy-dock--tablet) { --umbfy-dock-offset: var(--umbfy-dock-reserve); } }
+@media (max-width: 47.99rem) { :root:has(.umbfy-dock--phone) { --umbfy-dock-offset: var(--umbfy-dock-reserve); } }
+:root:has(.umbfy-dock) { --umbfy-dock-reserve: calc(4rem + env(safe-area-inset-bottom, 0px)); }
+:root:has(.umbfy-dock--floating) { --umbfy-dock-reserve: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+:root:has(.umbfy-dock) body.umbfy-site { padding-bottom: var(--umbfy-dock-offset, 0px); }
+:root:has(.umbfy-dock) .umbfy-consent { bottom: calc(var(--umbfy-space-4, 1rem) + var(--umbfy-dock-offset, 0px)); }
+/* Where the dock's Menu entry replaces it, the header's menu button steps aside (with scripts on: without them the
+   dock's entry cannot open the menu). */
+.umbfy-js .umbfy-header--dock-always.umbfy-header--dock-menu-dock .umbfy-header__menu-toggle { display: none; }
+@media (max-width: 63.99rem) { .umbfy-js .umbfy-header--dock-tablet.umbfy-header--dock-menu-dock .umbfy-header__menu-toggle { display: none; } }
+@media (max-width: 47.99rem) { .umbfy-js .umbfy-header--dock-phone.umbfy-header--dock-menu-dock .umbfy-header__menu-toggle { display: none; } }
+html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
+
 /* ---------------------------------------------------------------- cookie consent */
 .umbfy-consent {
   position: fixed; z-index: 1000; inset-inline: var(--umbfy-space-4, 1rem); bottom: var(--umbfy-space-4, 1rem);
@@ -2295,7 +2388,7 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-site *, .umbfy-site *::before, .umbfy-site *::after { transition: none !important; animation: none !important; }
 }
 @media print {
-  .umbfy-component--header, .umbfy-mobile-nav, .umbfy-skip-link, .umbfy-btn-group, .umbfy-footer__cta { display: none !important; }
+  .umbfy-component--header, .umbfy-mobile-nav, .umbfy-dock, .umbfy-skip-link, .umbfy-btn-group, .umbfy-footer__cta { display: none !important; }
   .umbfy-block { padding-block: 1rem; }
 }
 

@@ -97,6 +97,37 @@ public sealed record HeaderDesign
     /// <summary>Subtle transition between initial and scrolled appearances.</summary>
     public bool? GlassTransition { get; init; }
 
+    /// <summary>
+    /// Bottom dock (0.95): a bar of the header's own menu entries fixed to the bottom of the screen.
+    /// <c>off</c> (default), <c>phone</c> (below 48rem), <c>tablet</c> (below 64rem: wherever the menu button shows)
+    /// or <c>always</c>.
+    /// </summary>
+    public string? Dock { get; init; }
+
+    /// <summary>Dock shape: <c>bar</c> (attached to the bottom edge, default) or <c>floating</c> (an inset, rounded panel).</summary>
+    public string? DockStyle { get; init; }
+
+    /// <summary>Dock colours: <c>solid</c> (default), <c>glass</c>, <c>brand</c> or <c>dark</c>.</summary>
+    public string? DockBackground { get; init; }
+
+    /// <summary>Entry labels: <c>below</c> (icon over a label, default), <c>icons</c> (icon only; the label is kept for screen readers) or <c>text</c>.</summary>
+    public string? DockLabels { get; init; }
+
+    /// <summary>
+    /// Menu button while the dock shows: <c>dock</c> (a Menu entry in the dock opens the header's menu; the header's
+    /// own button is hidden, default), <c>both</c> or <c>header</c> (the dock has no Menu entry).
+    /// </summary>
+    public string? DockMenu { get; init; }
+
+    /// <summary>Highlighted entry in the middle of the dock: <c>none</c> (default), <c>button</c> (the header's first button) or <c>phone</c> (call the site's phone number).</summary>
+    public string? DockAction { get; init; }
+
+    /// <summary>Most menu entries shown (the Menu and highlighted entries come on top): <c>3</c>, <c>4</c> (default) or <c>5</c>.</summary>
+    public string? DockItems { get; init; }
+
+    /// <summary>Slide the dock away while scrolling down, back when scrolling up.</summary>
+    public bool? DockHideOnScroll { get; init; }
+
     internal static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         [nameof(Width)] = ["standard", "wide", "full"],
@@ -116,6 +147,13 @@ public sealed record HeaderDesign
         [nameof(ScrollBackground)] = ["none", "solid", "elevate", "change"],
         [nameof(ScrolledAppearance)] = ["solid", "translucent", "transparent", "brand", "dark", "glass", "dark-glass", "gradient"],
         [nameof(MobileLayout)] = ["drawer", "fullscreen", "dropdown"],
+        [nameof(Dock)] = ["off", "phone", "tablet", "always"],
+        [nameof(DockStyle)] = ["bar", "floating"],
+        [nameof(DockBackground)] = ["solid", "glass", "brand", "dark"],
+        [nameof(DockLabels)] = ["below", "icons", "text"],
+        [nameof(DockMenu)] = ["dock", "both", "header"],
+        [nameof(DockAction)] = ["none", "button", "phone"],
+        [nameof(DockItems)] = ["3", "4", "5"],
     };
 
     /// <summary>True when the chosen (or scrolled) appearance uses frosted / dark glass paint.</summary>
@@ -152,7 +190,19 @@ public sealed record HeaderDesign
         GlassSaturation = Clamp(GlassSaturation, 50, 200),
         GlassBorderOpacity = Clamp(GlassBorderOpacity, 0, 100),
         GlassTransition = GlassTransition,
+        Dock = One(Dock, nameof(Dock)),
+        DockStyle = One(DockStyle, nameof(DockStyle)),
+        DockBackground = One(DockBackground, nameof(DockBackground)),
+        DockLabels = One(DockLabels, nameof(DockLabels)),
+        DockMenu = One(DockMenu, nameof(DockMenu)),
+        DockAction = One(DockAction, nameof(DockAction)),
+        DockItems = One(DockItems, nameof(DockItems)),
+        DockHideOnScroll = DockHideOnScroll,
     };
+
+    /// <summary>True when the bottom dock shows on some screen size.</summary>
+    [JsonIgnore]
+    public bool HasDock => Dock is "phone" or "tablet" or "always";
 
     [JsonIgnore]
     public bool IsEmpty => this == new HeaderDesign();
@@ -223,6 +273,13 @@ public sealed record HeaderDesign
         if (GlassTransition == true)
         {
             classes.Add("umbfy-header--glass-transition");
+        }
+
+        // Lets the stylesheet hide the header's menu button where the dock's Menu entry replaces it.
+        if (HasDock)
+        {
+            classes.Add("umbfy-header--dock-" + Dock);
+            classes.Add("umbfy-header--dock-menu-" + (DockMenu ?? "dock"));
         }
 
         return classes;

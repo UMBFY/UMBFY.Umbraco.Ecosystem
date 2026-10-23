@@ -3,6 +3,7 @@ import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import {
   APPEARANCE_EDITOR_CHOICES,
   glassSettings,
+  hasDock,
   isGlassAppearance,
   presetDefault,
   toHeaderDesign,
@@ -69,6 +70,20 @@ export class UmbfySkHeaderDesignerElement extends UmbfyChoiceDesignerElement {
       ],
     },
     { title: "Phones", options: [{ option: "mobileLayout", label: "Menu on phones" }] },
+    {
+      title: "Bottom dock",
+      help: "A bar of this header's own menu entries fixed to the bottom of the screen. Tick \"Show in Bottom Dock\" on menu entries to choose them; otherwise the first ones are used.",
+      options: [
+        { option: "dock", label: "Show the dock on", help: "Phones: below 48rem. Phones & tablets: wherever the menu button shows." },
+        { option: "dockMenu", label: "Menu button", help: "In the dock: a Menu entry opens this header's menu and the header's own button is hidden where the dock shows." },
+        { option: "dockItems", label: "Most menu entries", help: "The Menu and highlighted entries come on top." },
+        { option: "dockAction", label: "Highlighted entry", help: "In the middle: the header's first button, or Call with the site's phone number." },
+        { option: "dockLabels", label: "Labels" },
+        { option: "dockStyle", label: "Shape" },
+        { option: "dockBackground", label: "Colours" },
+        { option: "dockHideOnScroll", label: "Hide while scrolling down", help: "It comes back when the visitor scrolls up or reaches the end of the page.", toggle: true },
+      ],
+    },
   ];
 
   @state() private _variant?: string;
@@ -107,6 +122,8 @@ export class UmbfySkHeaderDesignerElement extends UmbfyChoiceDesignerElement {
     }
     // Appearance cards replace the plain background tiles.
     if (option.option === "background") return false;
+    // The other dock options only matter once the dock is on.
+    if (option.option.startsWith("dock") && option.option !== "dock") return hasDock(this.#design());
     return true;
   }
 
@@ -295,7 +312,28 @@ export class UmbfySkHeaderDesignerElement extends UmbfyChoiceDesignerElement {
           <span class="hd-preview-hero-title">Hero</span>
           <span class="hd-preview-hero-copy">Header sits ${floating ? "as a floating panel" : "over the page"}.</span>
         </div>
+        ${this.#previewDock()}
       </div>
+    </div>`;
+  }
+
+  /** The bottom dock on the screen sizes it shows on. */
+  #previewDock() {
+    const design = this.#design();
+    const device = this._previewDevice;
+    const shows = design.dock === "always" || (design.dock === "tablet" && device !== "desktop") || (design.dock === "phone" && device === "mobile");
+    if (!shows) return nothing;
+    const labels = design.dockLabels ?? "below";
+    const entries = ["Home", "About", "Services", "Contact"].slice(0, Number(design.dockItems ?? 4));
+    const action = design.dockAction === "phone" ? "Call" : design.dockAction === "button" ? "Book" : null;
+    const items = [...entries];
+    if (action) items.splice(Math.floor(entries.length / 2), 0, action);
+    if (design.dockMenu !== "header") items.push("Menu");
+    return html`<div class=${`hd-preview-dock hd-preview-dock--${design.dockStyle ?? "bar"} hd-preview-dock--${design.dockBackground ?? "solid"}`} aria-hidden="true">
+      ${items.map((label, i) => html`<span class=${`hd-preview-dock-item${label === action ? " is-action" : ""}${i === 0 ? " is-active" : ""}`}>
+        ${labels !== "text" ? html`<span class="hd-preview-dock-icon"></span>` : nothing}
+        ${labels !== "icons" ? html`<span>${label}</span>` : nothing}
+      </span>`)}
     </div>`;
   }
 
@@ -336,6 +374,21 @@ export class UmbfySkHeaderDesignerElement extends UmbfyChoiceDesignerElement {
       .hd-preview[data-mode="light"] .hd-preview-hero { color: #0f172a; }
       .hd-preview-hero-title { font-weight: 800; font-size: 18px; letter-spacing: -.02em; }
       .hd-preview-hero-copy { font-size: 12px; opacity: .85; }
+      .hd-preview-dock {
+        position: absolute; inset-inline: 0; bottom: 0; z-index: 3; display: flex; padding: 4px 6px;
+        background: #fff; color: #475569; border-top: 1px solid #e2e8f0; font-size: 9px; font-weight: 600;
+      }
+      .hd-preview-dock--floating { inset-inline: 10px; bottom: 8px; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 6px 16px rgba(15,23,42,.18); }
+      .hd-preview-dock--glass { background: rgba(255,255,255,.78); backdrop-filter: blur(8px); }
+      .hd-preview-dock--brand { background: #2563eb; color: rgba(255,255,255,.8); border-color: transparent; }
+      .hd-preview-dock--dark { background: #0f172a; color: rgba(255,255,255,.72); border-color: transparent; }
+      .hd-preview-dock-item { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 4px 2px; border-radius: 999px; }
+      .hd-preview-dock-item.is-active { color: #2563eb; }
+      .hd-preview-dock--brand .hd-preview-dock-item.is-active, .hd-preview-dock--dark .hd-preview-dock-item.is-active { color: #fff; }
+      .hd-preview-dock-item.is-action { background: #2563eb; color: #fff; }
+      .hd-preview-dock--brand .hd-preview-dock-item.is-action { background: #fff; color: #2563eb; }
+      .hd-preview-dock-icon { width: 12px; height: 12px; border-radius: 3px; background: currentColor; opacity: .8; }
+      .hd-preview-stage:has(.hd-preview-dock) { padding-bottom: 44px; }
       .hd-swatch {
         display: block; width: 100%; height: 36px; border-radius: 8px; overflow: hidden;
         background: repeating-conic-gradient(#e4e4e7 0% 25%, #fff 0% 50%) 50% / 10px 10px;

@@ -40,12 +40,25 @@ export interface HeaderDesign {
   glassSaturation?: number | null;
   glassBorderOpacity?: number | null;
   glassTransition?: boolean | null;
+  /** Bottom dock (0.95): the header's own menu entries in a bar fixed to the bottom of the screen. */
+  dock?: "off" | "phone" | "tablet" | "always" | null;
+  dockStyle?: "bar" | "floating" | null;
+  dockBackground?: "solid" | "glass" | "brand" | "dark" | null;
+  dockLabels?: "below" | "icons" | "text" | null;
+  dockMenu?: "dock" | "both" | "header" | null;
+  dockAction?: "none" | "button" | "phone" | null;
+  dockItems?: "3" | "4" | "5" | null;
+  dockHideOnScroll?: boolean | null;
 }
 
 export type HeaderOption = Exclude<
   keyof HeaderDesign,
-  "hideOnScroll" | "glassOpacity" | "glassBlur" | "glassSaturation" | "glassBorderOpacity" | "glassTransition"
+  "hideOnScroll" | "glassOpacity" | "glassBlur" | "glassSaturation" | "glassBorderOpacity" | "glassTransition" | "dockHideOnScroll"
 >;
+
+/** True when the bottom dock shows on some screen size. */
+export const hasDock = (design: HeaderDesign): boolean =>
+  design.dock === "phone" || design.dock === "tablet" || design.dock === "always";
 
 /** Labels for appearance cards (translucent kept as Frosted Glass for saved designs). */
 export const APPEARANCE_LABELS: Record<HeaderAppearance, string> = {
@@ -112,6 +125,13 @@ export const HEADER_CHOICES: Record<HeaderOption, ReadonlyArray<readonly [string
     ["gradient", "Gradient"],
   ],
   mobileLayout: [["drawer", "Side drawer"], ["fullscreen", "Full screen"], ["dropdown", "Under the header"]],
+  dock: [["off", "Off"], ["phone", "Phones"], ["tablet", "Phones & tablets"], ["always", "All screens"]],
+  dockStyle: [["bar", "Bar along the edge"], ["floating", "Floating panel"]],
+  dockBackground: [["solid", "Solid"], ["glass", "Frosted Glass"], ["brand", "Brand colour"], ["dark", "Dark"]],
+  dockLabels: [["below", "Icon and label"], ["icons", "Icons only"], ["text", "Labels only"]],
+  dockMenu: [["dock", "In the dock"], ["both", "Dock and header"], ["header", "Header only"]],
+  dockAction: [["none", "None"], ["button", "Header button"], ["phone", "Call"]],
+  dockItems: [["3", "3"], ["4", "4"], ["5", "5"]],
 };
 
 const GLASS_DEFAULTS = { opacity: 78, blur: 12, saturation: 140, borderOpacity: 35 } as const;
@@ -129,7 +149,7 @@ function clamp(n: unknown, min: number, max: number): number | undefined {
 
 /** Parses a stored value; unknown options and values are dropped (they inherit the Header Style). */
 export function toHeaderDesign(raw: unknown): HeaderDesign {
-  const base = parseChoices(raw, HEADER_CHOICES, ["hideOnScroll", "glassTransition"]) as HeaderDesign;
+  const base = parseChoices(raw, HEADER_CHOICES, ["hideOnScroll", "glassTransition", "dockHideOnScroll"]) as HeaderDesign;
   let source: Record<string, unknown> = {};
   if (typeof raw === "string") {
     try {
@@ -200,6 +220,14 @@ export function presetDefault(variant: string | undefined, option: keyof HeaderD
     case "glassSaturation": return `${GLASS_DEFAULTS.saturation}%`;
     case "glassBorderOpacity": return `${GLASS_DEFAULTS.borderOpacity}%`;
     case "glassTransition": return "Off";
+    case "dock": return "Off";
+    case "dockStyle": return "Bar along the edge";
+    case "dockBackground": return "Solid";
+    case "dockLabels": return "Icon and label";
+    case "dockMenu": return "In the dock";
+    case "dockAction": return "None";
+    case "dockItems": return "4";
+    case "dockHideOnScroll": return "Off";
     default: return "Default";
   }
 }
