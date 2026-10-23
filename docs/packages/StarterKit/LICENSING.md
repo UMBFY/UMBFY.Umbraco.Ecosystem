@@ -143,6 +143,7 @@ the key breaks its signature.
 | --- | --- | --- |
 | GET | `` | Plan for this backoffice host, every feature (on/off), installed licences |
 | POST | `` | `{ key }`: add a licence |
+| POST | `subscription/refresh` | Read the UMBFY portal subscription now (404 without the UMBFY Hub) |
 | DELETE | `{id}` | Remove a licence added in the backoffice |
 | GET | `issuer` | Issuing install: catalogue, kit requirements, plans, issued licences |
 | POST | `issuer/plans` | `{ id?, name, description, features[] }` |
@@ -155,10 +156,13 @@ With the UMBFY Hub package installed and the installation activated in the UMBFY
 installation's **subscription**:
 
 1. **Choose the features:** in Admin › Commerce › Plans › **Features included**, tick the blocks, modules, looks and
-   kits the plan includes, or leave it on "Every feature of the product".
-2. **The site picks it up:** a customer subscribes and assigns the licence to their installation. The Hub reads it
-   about 15 seconds after the site starts and every 5 minutes after that, off the request path, and keeps it usable
-   offline for up to 72 hours.
+   kits the plan includes, or leave it on "Every feature of the product". When a ticked starter kit uses features the
+   plan leaves out, the page says which; **Add what the kits need** ticks them. Customers see each plan's features on
+   its card and in a **Compare plans** table in the portal.
+2. **The site picks it up:** a customer subscribes and assigns the licence to their installation. The Starter Kit
+   reads it about 15 seconds after the site starts and every 5 minutes after that, off the request path. The Hub asks
+   the portal at most every 15 minutes (`UMBFY:Ecosystem:LicenseCacheMinutes`) and keeps the last licence usable
+   offline for up to 72 hours. **Check subscription now** on the Licence tab asks the portal at once.
 3. **Which hosts it covers:**
    - Every host this installation serves that has **no licence key of its own** gets the plan's features.
    - A licence key for a host wins over the subscription for that host.
@@ -166,8 +170,10 @@ installation's **subscription**:
 4. **When it cannot be used** (suspended, revoked, expired after its grace period, unavailable): hosts without a key
    fall back to the Basics.
 
-The Licence tab shows the subscription (plan, state, valid until, and a link to manage it in the portal) above the
-licence keys. Both sources can be used together, for example the portal for SaaS customers and offline keys for
+The Licence tab says where the plan comes from ("from your UMBFY subscription" or "from a licence key") and shows
+the subscription (plan, state, valid until, a link to manage it in the portal, **Check subscription now**) above the
+licence keys. The UMBFY Hub adds its section to the Administrators group on first start, so **Connect UMBFY Account**
+(UMBFY › Overview) is there straight after install. Both sources can be used together, for example the portal for SaaS customers and offline keys for
 agency-hosted sites.
 
 ## What this protects, and what it does not

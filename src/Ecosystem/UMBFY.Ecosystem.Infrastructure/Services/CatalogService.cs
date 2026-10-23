@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using UMBFY.Ecosystem.Application.Abstractions;
+using UMBFY.Ecosystem.Application.Catalog;
 using UMBFY.Ecosystem.Application.Contracts;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
@@ -71,6 +72,13 @@ public sealed class CatalogService : ICatalogService
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        string? packageId = await _db.Products.AsNoTracking()
+            .Where(x => x.Id == productId)
+            .Select(x => x.PackageId)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<AdminCapabilityOptionDto> capabilityCatalog = PackageCapabilityCatalog.For(packageId);
+
         Dictionary<Guid, List<ProductPrice>> pricesByPlan = prices
             .GroupBy(x => x.PlanId)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -79,7 +87,8 @@ public sealed class CatalogService : ICatalogService
                 plan,
                 pricesByPlan.TryGetValue(plan.Id, out List<ProductPrice>? planPrices)
                     ? planPrices
-                    : [])).ToList();
+                    : [],
+                capabilityCatalog)).ToList();
     }
 
     public async Task<IReadOnlyList<PortalPriceDto>> ListPricesForPlanAsync(
@@ -154,7 +163,10 @@ public sealed class CatalogService : ICatalogService
         FromBillingInterval = fromPrice?.BillingInterval.ToString(),
     };
 
-    private static PortalPlanDto MapPlan(ProductPlan plan, IReadOnlyList<ProductPrice> prices) => new()
+    private static PortalPlanDto MapPlan(
+        ProductPlan plan,
+        IReadOnlyList<ProductPrice> prices,
+        IReadOnlyList<AdminCapabilityOptionDto> capabilityCatalog) => new()
     {
         Id = plan.Id,
         ProductId = plan.ProductId,
@@ -170,7 +182,32 @@ public sealed class CatalogService : ICatalogService
         RequiresManualProvisioning = plan.RequiresManualProvisioning,
         Features = DeserializeFeatures(plan.FeaturesJson),
         Prices = prices.Select(p => MapPrice(p, plan)).ToList(),
+        Capabilities = MapCapabilities(plan, capabilityCatalog),
     };
+
+    /// <summary>Every feature of the package and whether the plan includes it (a plan without a list includes all).</summary>
+    private static IReadOnlyList<PortalPlanCapabilityDto> MapCapabilities(
+        ProductPlan plan,
+        IReadOnlyList<AdminCapabilityOptionDto> capabilityCatalog)
+    {
+        if (capabilityCatalog.Count == 0)
+        {
+            return [];
+        }
+
+        IReadOnlyList<string>? chosen = AdminCatalogManagementService.DeserializeCapabilities(plan.CapabilitiesJson);
+        HashSet<string>? included = chosen is null ? null : new HashSet<string>(chosen, StringComparer.OrdinalIgnoreCase);
+        return capabilityCatalog
+            .Select(c => new PortalPlanCapabilityDto
+            {
+                Key = c.Key,
+                Name = c.Name,
+                Group = c.Group,
+                Core = c.Core,
+                Included = c.Core || included is null || included.Contains(c.Key),
+            })
+            .ToList();
+    }
 
     private static PortalPriceDto MapPrice(ProductPrice price, ProductPlan plan) => new()
     {

@@ -167,7 +167,21 @@ public sealed class HubControllerTests
             CancellationToken.None));
     }
 
-    private static HubController CreateController(IUser? user)
+    [Fact]
+    public async Task StartActivation_SendsTheSiteAddress_SoThePortalShowsTheDomain()
+    {
+        StubEcosystemClient client = new();
+        HubController controller = CreateController(user: CreateUser(), client);
+        controller.ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+        controller.HttpContext.Request.Host = new Microsoft.AspNetCore.Http.HostString("www.client-site.com");
+
+        await controller.StartActivation(null, CancellationToken.None);
+
+        Assert.Equal("www.client-site.com", client.LastActivationRequest?.Domain);
+        Assert.Equal("www.client-site.com", client.LastActivationRequest?.DisplayName);
+    }
+
+    private static HubController CreateController(IUser? user, StubEcosystemClient? client = null)
     {
         IUmbfyPackageRegistry registry = new UmbfyPackageRegistry(
         [
@@ -191,7 +205,7 @@ public sealed class HubControllerTests
             registry,
             catalog,
             new FakeBackOfficeSecurityAccessor(user),
-            new StubEcosystemClient(),
+            client ?? new StubEcosystemClient(),
             new StubPackageUpdateService(),
             Options.Create(new UmbfyEcosystemOptions
             {

@@ -17,7 +17,7 @@
 {
     <div class="error-banner">@Model.ErrorMessage</div>
 }
-else if (Model.Item is not null)
+@if (Model.Item is not null)
 {
     var plan = Model.Item;
     <div class="panel">
@@ -90,7 +90,7 @@ else if (Model.Item is not null)
                                         }
                                         else
                                         {
-                                            <input type="checkbox" name="SelectedCapabilities" value="@capability.Key" checked="@chosen.Contains(capability.Key)" /> @capability.Name
+                                            <input type="checkbox" name="SelectedCapabilities" value="@capability.Key" checked="@chosen.Contains(capability.Key)" data-name="@capability.Name" data-requires="@(capability.Requires.Count > 0 ? string.Join(' ', capability.Requires) : null)" /> @capability.Name
                                         }
                                     </label>
                                 }
@@ -105,8 +105,13 @@ else if (Model.Item is not null)
                         <textarea id="CapabilityText" name="CapabilityText" class="form-control" rows="6">@string.Join("\n", plan.Capabilities ?? [])</textarea>
                     </div>
                 }
+                <div class="capability-warning" data-kit-warning hidden role="status">
+                    <p data-kit-warning-text></p>
+                    <button type="button" class="btn btn-secondary" data-kit-complete>Add what the kits need</button>
+                </div>
                 <div class="toolbar"><button type="submit" class="btn btn-primary">Save features</button></div>
             </form>
+            <script src="~/js/plan-features.js" asp-append-version="true"></script>
         }
         else if (!restricted)
         {

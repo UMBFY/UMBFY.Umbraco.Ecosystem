@@ -41,9 +41,13 @@ export interface PortalSubscription {
   manageSubscriptionUrl?: string | null;
 }
 
+/** Where a host's plan comes from. */
+export type LicenceSource = "Key" | "Subscription" | "Development" | "None";
+
 export interface LicensingStatus {
   host: string;
   mode: LicenceMode;
+  source?: LicenceSource;
   plan?: string | null;
   customer?: string | null;
   expiresUtc?: string | null;
@@ -115,6 +119,15 @@ export async function activateLicence(getConfig: StarterKitAuthConfigProvider, k
   }
 }
 
+/** Reads the UMBFY portal subscription now (through the UMBFY Hub) and returns the updated status. */
+export async function refreshSubscription(getConfig: StarterKitAuthConfigProvider): Promise<LicensingStatus> {
+  try {
+    return await starterKitFetch<LicensingStatus>(getConfig, `${PATH}/subscription/refresh`, { method: "POST" });
+  } catch (error) {
+    throw new Error(serverErrorMessage(error) ?? "The subscription could not be checked. Try again in a minute.");
+  }
+}
+
 export const removeLicence = (getConfig: StarterKitAuthConfigProvider, id: string) =>
   starterKitFetch<void>(getConfig, `${PATH}/${encodeURIComponent(id)}`, { method: "DELETE" });
 
@@ -175,7 +188,7 @@ export function missingForKits(selected: string[], kits: KitRequirement[]): Arra
 }
 
 /** One line on what this backoffice host gets, and the colour of the notice. */
-export function describeMode(status: Pick<LicensingStatus, "mode" | "plan" | "host"> & Partial<Pick<LicensingStatus, "subscription">>): {
+export function describeMode(status: Pick<LicensingStatus, "mode" | "plan" | "host"> & Partial<Pick<LicensingStatus, "subscription" | "source">>): {
   tone: "positive" | "warning" | "danger" | "default";
   text: string;
 } {
@@ -186,9 +199,9 @@ export function describeMode(status: Pick<LicensingStatus, "mode" | "plan" | "ho
         text: `${status.host} is a local development address: every feature is on here, and no licence is needed. On the live domain, the website gets the features of its plan.`,
       };
     case "Production":
-      return { tone: "positive", text: `Licensed: ${status.plan ?? "plan"}.` };
+      return { tone: "positive", text: `Licensed: ${status.plan ?? "plan"}${sourceNote(status.source)}.` };
     case "NonProduction":
-      return { tone: "positive", text: `Licensed for staging and testing: ${status.plan ?? "plan"}.` };
+      return { tone: "positive", text: `Licensed for staging and testing: ${status.plan ?? "plan"}${sourceNote(status.source)}.` };
     case "Grace":
       return {
         tone: "warning",
@@ -206,6 +219,12 @@ export function describeMode(status: Pick<LicensingStatus, "mode" | "plan" | "ho
         text: "No licence: only the basics (sections, columns, text, images, hero, contact form) are shown on the website. Add the licence key you received below, or connect this site to your UMBFY subscription with the UMBFY Hub.",
       };
   }
+}
+
+function sourceNote(source: LicenceSource | undefined): string {
+  if (source === "Subscription") return ", from your UMBFY subscription";
+  if (source === "Key") return ", from a licence key";
+  return "";
 }
 
 /** A date input value (yyyy-mm-dd) one year from today. */

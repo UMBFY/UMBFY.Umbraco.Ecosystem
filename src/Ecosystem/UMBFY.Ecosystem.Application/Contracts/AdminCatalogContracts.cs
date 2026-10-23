@@ -234,6 +234,9 @@ public sealed class AdminCapabilityOptionDto
 
     /// <summary>Always included by the package; shown ticked and cannot be removed.</summary>
     public bool Core { get; init; }
+
+    /// <summary>Other features this one uses (a starter kit's blocks and looks), so a plan can include them too.</summary>
+    public IReadOnlyList<string> Requires { get; init; } = [];
 }
 
 public sealed class CreateAdminPriceRequest

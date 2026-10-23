@@ -424,6 +424,7 @@ public sealed class Hub12GoldenPathApiTests
     public async Task StarterKitPlan_OffersItsFeatureCatalogue_AndAcceptsOnlyThoseKeys()
     {
         Guid planId;
+        Guid productId;
         using (IServiceScope scope = _factory.Services.CreateScope())
         {
             EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
@@ -435,6 +436,7 @@ public sealed class Hub12GoldenPathApiTests
                 Code = "starter-kit-" + Guid.NewGuid().ToString("N")[..8],
                 Name = "Starter Kit",
                 PackageId = "UMBFY.Umbraco.StarterKit",
+                Status = ProductCatalogStatus.Active,
                 CreatedUtc = now,
                 UpdatedUtc = now,
             };
@@ -445,6 +447,8 @@ public sealed class Hub12GoldenPathApiTests
                 Code = "business",
                 Name = "Business",
                 EntitlementType = "Subscription",
+                Status = ProductPlanStatus.Active,
+                IsActive = true,
                 CreatedUtc = now,
                 UpdatedUtc = now,
             };
@@ -452,6 +456,7 @@ public sealed class Hub12GoldenPathApiTests
             db.ProductPlans.Add(plan);
             await db.SaveChangesAsync();
             planId = plan.Id;
+            productId = product.Id;
         }
 
         HttpClient client = _factory.CreateClient();
@@ -465,6 +470,7 @@ public sealed class Hub12GoldenPathApiTests
             JsonElement[] catalog = plan.RootElement.GetProperty("capabilityCatalog").EnumerateArray().ToArray();
             Assert.Contains(catalog, c => c.GetProperty("key").GetString() == "umbfy.component.team" && !c.GetProperty("core").GetBoolean());
             Assert.Contains(catalog, c => c.GetProperty("key").GetString() == "umbfy.core.layout" && c.GetProperty("core").GetBoolean());
+            Assert.Contains(catalog, c => c.GetProperty("key").GetString() == "umbfy.kit.local-business" && c.GetProperty("requires").GetArrayLength() > 0);
         }
 
         using (HttpResponseMessage set = await adminClient.PutAsJsonAsync(
@@ -474,6 +480,19 @@ public sealed class Hub12GoldenPathApiTests
             Assert.Equal(HttpStatusCode.OK, set.StatusCode);
             using JsonDocument plan = JsonDocument.Parse(await set.Content.ReadAsStringAsync());
             Assert.Equal(["umbfy.component.team"], plan.RootElement.GetProperty("capabilities").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        }
+
+        // Customers see which features the plan includes (the portal's plan cards and comparison table).
+        AuthDto customer = await RegisterVerifyLoginAsync(client, $"plans-{Guid.NewGuid():N}@example.com", "Plans User", "Plans Org", "Password12345!");
+        using HttpClient portal = Authed(customer.AccessToken);
+        using (HttpResponseMessage plans = await portal.GetAsync($"/api/portal/v1/products/{productId}/plans"))
+        {
+            Assert.Equal(HttpStatusCode.OK, plans.StatusCode);
+            using JsonDocument doc = JsonDocument.Parse(await plans.Content.ReadAsStringAsync());
+            JsonElement[] capabilities = Assert.Single(doc.RootElement.EnumerateArray()).GetProperty("capabilities").EnumerateArray().ToArray();
+            Assert.Contains(capabilities, c => c.GetProperty("key").GetString() == "umbfy.component.team" && c.GetProperty("included").GetBoolean());
+            Assert.Contains(capabilities, c => c.GetProperty("key").GetString() == "umbfy.component.map" && !c.GetProperty("included").GetBoolean());
+            Assert.Contains(capabilities, c => c.GetProperty("key").GetString() == "umbfy.core.layout" && c.GetProperty("included").GetBoolean());
         }
 
         using HttpResponseMessage bad = await adminClient.PutAsJsonAsync(

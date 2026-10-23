@@ -47,7 +47,8 @@ public sealed record UmbfyHubLicence(
             State == UmbfyLicenseState.Grace ? UmbfyLicenceMode.Grace : UmbfyLicenceMode.Production,
             Features ?? UmbfyFeatureCatalog.All.Select(f => f.Key).ToHashSet(StringComparer.OrdinalIgnoreCase),
             Plan,
-            ExpiresUtc: ValidUntil);
+            ExpiresUtc: ValidUntil,
+            FromSubscription: true);
 
     internal string Signature => $"{Plan}|{State}|{Usable}|{ValidUntil:O}|{(Features is null ? "*" : string.Join(',', Features.Order(StringComparer.Ordinal)))}";
 }

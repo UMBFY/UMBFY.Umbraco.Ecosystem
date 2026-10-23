@@ -26,7 +26,8 @@ public sealed record UmbfyEntitlements(
     string? Plan = null,
     string? Customer = null,
     string? LicenceId = null,
-    DateTimeOffset? ExpiresUtc = null)
+    DateTimeOffset? ExpiresUtc = null,
+    bool FromSubscription = false)
 {
     public static UmbfyEntitlements Free { get; } = new(UmbfyLicenceMode.Free, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 

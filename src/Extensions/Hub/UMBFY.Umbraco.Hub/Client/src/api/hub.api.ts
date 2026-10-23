@@ -99,6 +99,23 @@ type AuthConfig = {
   credentials?: RequestCredentials;
 };
 
+const UPDATE_STATUS_LABELS: Record<string, string> = {
+  Current: "Up to date",
+  UpdateAvailable: "Update available",
+  PreviewAvailable: "Preview available",
+  Unsupported: "No longer supported",
+  Incompatible: "Not compatible with this Umbraco version",
+  UnknownVersion: "Version not recognised",
+  PackageNotRegistered: "Not listed in the UMBFY portal yet",
+  Unavailable: "Update check unavailable",
+};
+
+/** The portal's update status (e.g. "PackageNotRegistered") as words an editor understands. */
+export function describeUpdateStatus(status: string | null | undefined): string {
+  if (!status) return "Unknown";
+  return UPDATE_STATUS_LABELS[status] ?? status.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
 export type HubAuthConfigProvider = () => Promise<AuthConfig>;
 
 async function hubFetch<T>(

@@ -63,7 +63,7 @@ Core -/-> Web
 ## NuGet packaging rules
 
 - Every public UMBFY package must restore from NuGet with all required dependencies resolvable on configured public sources.
-- `UMBFY.Umbraco.Shared` is a published package. Extension packages declare a compatible Shared range (`[1.0.0,2.0.0)`).
+- `UMBFY.Umbraco.Shared` is a published package. Extension packages declare a compatible Shared range (`[1.1.0,2.0.0)`).
 - `UMBFY.Umbraco.Hub` remains independently installable and depends on Shared. Extension Free capabilities must work without a running Hub.
 - Never reference unpublished packages in a public release. Publish Shared before Hub, and Shared before any extension that depends on it.
 - Do not pack Hub as a mandatory dependency of Environment Manager, Collaboration, Content Guard, or Media Order.

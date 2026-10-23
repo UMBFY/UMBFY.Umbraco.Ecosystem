@@ -43,6 +43,8 @@ describe("describeMode", () => {
   it("explains each mode", () => {
     expect(describeMode({ mode: "Development", host: "localhost", plan: null }).text).toContain("every feature is on");
     expect(describeMode({ mode: "Production", host: "example.com", plan: "Business" })).toEqual({ tone: "positive", text: "Licensed: Business." });
+    expect(describeMode({ mode: "Production", host: "example.com", plan: "Business", source: "Subscription" }).text).toBe("Licensed: Business, from your UMBFY subscription.");
+    expect(describeMode({ mode: "Production", host: "example.com", plan: "Business", source: "Key" }).text).toBe("Licensed: Business, from a licence key.");
     expect(describeMode({ mode: "Grace", host: "example.com", plan: "Business" }).tone).toBe("warning");
     expect(describeMode({ mode: "Free", host: "example.com", plan: null }).tone).toBe("danger");
     expect(describeMode({ mode: "Free", host: "example.com", plan: null }).text).toContain("connect this site to your UMBFY subscription");

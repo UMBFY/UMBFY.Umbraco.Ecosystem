@@ -14,7 +14,7 @@ namespace UMBFY.Umbraco.Hub.Ecosystem;
 /// is unreachable. Past that window the result is Unavailable (or Expired when ValidUntil passed).
 /// Never performs a synchronous remote call — safe for Umbraco boot.
 /// </remarks>
-public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
+public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext, IUmbfyLicenseRefresher
 {
     private readonly IUmbfyEcosystemClient _client;
     private readonly IOptions<UmbfyEcosystemOptions> _options;
@@ -53,7 +53,7 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
             return cached;
         }
 
-        await RefreshAsync(cancellationToken).ConfigureAwait(false);
+        await FetchAsync(cancellationToken).ConfigureAwait(false);
 
         if (TryGetFresh(key, DateTimeOffset.UtcNow, out UmbfyLicenseInfo? afterRefresh) && afterRefresh is not null)
         {
@@ -63,7 +63,10 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
         return ResolveOfflineOrMissing(key, DateTimeOffset.UtcNow);
     }
 
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    /// <summary>Reads the licences from the portal now (an administrator's "check now").</summary>
+    public Task RefreshAsync(CancellationToken cancellationToken = default) => FetchAsync(cancellationToken);
+
+    private async Task FetchAsync(CancellationToken cancellationToken)
     {
         IReadOnlyList<UmbfyInstallationLicenseDto> licenses;
         try
@@ -96,7 +99,7 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
         int minutes = _options.Value.LicenseCacheMinutes;
         if (minutes <= 0)
         {
-            minutes = 60;
+            minutes = 15;
         }
 
         minutes = Math.Clamp(minutes, 5, 360);

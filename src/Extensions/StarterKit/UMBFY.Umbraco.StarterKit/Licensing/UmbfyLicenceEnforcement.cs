@@ -218,9 +218,29 @@ public sealed class UmbfyHubLicenceRefresh : BackgroundService
         _logger = logger;
     }
 
+    /// <summary>
+    /// Reads the subscription through the UMBFY Hub; with <paramref name="fromPortal"/>, asks the portal now instead of
+    /// using the Hub's cache. False when the Hub is not installed.
+    /// </summary>
+    public static async Task<bool> ReadAsync(IServiceProvider services, IUmbfyLicensing licensing, bool fromPortal, CancellationToken cancellationToken)
+    {
+        if (services.GetService<UMBFY.Umbraco.Shared.Licensing.IUmbfyLicenseContext>() is not { } hub)
+        {
+            return false;
+        }
+
+        if (fromPortal && hub is UMBFY.Umbraco.Shared.Licensing.IUmbfyLicenseRefresher refresher)
+        {
+            await refresher.RefreshAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        licensing.SetHubLicence(await hub.GetAsync(StarterKitConstants.PackageId, cancellationToken).ConfigureAwait(false));
+        return true;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (_services.GetService<UMBFY.Umbraco.Shared.Licensing.IUmbfyLicenseContext>() is not { } hub)
+        if (_services.GetService<UMBFY.Umbraco.Shared.Licensing.IUmbfyLicenseContext>() is null)
         {
             return; // The UMBFY Hub is not installed: licence keys only.
         }
@@ -232,7 +252,7 @@ public sealed class UmbfyHubLicenceRefresh : BackgroundService
             {
                 try
                 {
-                    _licensing.SetHubLicence(await hub.GetAsync(StarterKitConstants.PackageId, stoppingToken).ConfigureAwait(false));
+                    await ReadAsync(_services, _licensing, fromPortal: false, stoppingToken).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

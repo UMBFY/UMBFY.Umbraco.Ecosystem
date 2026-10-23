@@ -267,6 +267,7 @@ public sealed class Sk099LicensingTests
         UmbfyEntitlements live = licensing.ForHost("client-site.com");
         Assert.Equal(UmbfyLicenceMode.Production, live.Mode);
         Assert.Equal("Portal Business", live.Plan);
+        Assert.True(live.FromSubscription);
         Assert.True(live.AllowsElement("umbfyTeam"));
         Assert.False(live.AllowsElement("umbfyMap"));
         Assert.True(licensing.ForBackoffice("cms.client-site.com").Has(StarterKitConstants.TeamComponentId));
@@ -396,9 +397,27 @@ public sealed class Sk099LicensingTests
     [Fact]
     public void PortalCapabilityCatalog_MatchesThePackage()
     {
+        EmbeddedStarterSiteCatalog kits = new();
+        Dictionary<string, string[]> kitRequirements = kits.All.ToDictionary(
+            k => UmbfyFeatureCatalog.KitKey(k.Id),
+            k => UmbfyKitRequirements.For(k)
+                .Where(r => r != UmbfyFeatureCatalog.KitKey(k.Id) && UmbfyFeatureCatalog.Find(r) is { Core: false })
+                .ToArray());
         string expected = System.Text.Json.JsonSerializer.Serialize(
-            UmbfyFeatureCatalog.All.Select(f => new { key = f.Key, name = f.Name, group = f.Group, core = f.Core }),
-            new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
+            UmbfyFeatureCatalog.All.Select(f => new
+            {
+                key = f.Key,
+                name = f.Name,
+                group = f.Group,
+                core = f.Core,
+                requires = !f.Core && kitRequirements.TryGetValue(f.Key, out string[]? requires) && requires.Length > 0 ? requires : null,
+            }),
+            new System.Text.Json.JsonSerializerOptions
+            {
+                WriteIndented = true,
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+            }) + "\n";
         string path = Path.Combine(RepoRoot(), "src", "Ecosystem", "UMBFY.Ecosystem.Application", "Catalog", StarterKitConstants.PackageId + ".capabilities.json");
         if (Environment.GetEnvironmentVariable("UMBFY_UPDATE_GENERATED") == "1")
         {

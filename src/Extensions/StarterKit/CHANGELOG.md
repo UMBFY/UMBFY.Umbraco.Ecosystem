@@ -30,7 +30,8 @@ customer's website gets a licence for its production domain and offers and shows
   hero, contact form and search, the Neutral look and the Blank website.
 - **UMBFY portal subscriptions:** with the UMBFY Hub installed, the installation's subscription licenses every host
   that has no key of its own, with the features its plan includes (Admin › Commerce › Plans › Features included). It
-  is refreshed in the background and shown on the Licence tab.
+  is refreshed in the background and shown on the Licence tab, which says whether the plan comes from a licence key or
+  the subscription. **Check subscription now** reads it from the portal at once, for example after changing plan.
 - **Expiry:** an expired licence works for a 14-day grace period.
 - **Checks and caching:** licences are checked offline (RS256, the shared UMBFY licence format), and cached pages are
   cleared when licences change.

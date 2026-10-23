@@ -15,6 +15,7 @@ using UMBFY.Umbraco.Shared.PackageRegistry;
 using UMBFY.Umbraco.Shared.Ratings;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 
 namespace UMBFY.Umbraco.Hub.Composers;
 
@@ -65,5 +66,6 @@ public sealed class HubComposer : IComposer
         builder.Services.AddHostedService<UmbfyEcosystemHeartbeatHostedService>();
 
         builder.Services.AddUmbfyPackageDiagnosticsProvider<UmbfyHubDiagnosticsProvider>();
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, HubSectionAccessHandler>();
     }
 }

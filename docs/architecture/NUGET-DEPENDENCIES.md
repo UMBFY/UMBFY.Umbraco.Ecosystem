@@ -7,15 +7,15 @@ UMBFY.Umbraco.Shared (1.0.0)
   └─ Microsoft.Extensions.DependencyInjection.Abstractions
 
 UMBFY.Umbraco.Hub (1.0.0-rc.1)
-  ├─ UMBFY.Umbraco.Shared [1.0.0,2.0.0)
+  ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
   └─ Umbraco.Cms.* [17.0.0,19.0.0)
 
 UMBFY.Umbraco.EnvironmentManager (1.0.0-rc.1)
-  ├─ UMBFY.Umbraco.Shared [1.0.0,2.0.0)
+  ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
   └─ Umbraco.Cms.* [17.0.0,19.0.0)
 
 UMBFY.Umbraco.Collaboration / ContentGuard / MediaOrder
-  ├─ UMBFY.Umbraco.Shared [1.0.0,2.0.0)
+  ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
   └─ Umbraco.Cms.* [17.0.0,19.0.0) (+ package-specific deps)
 ```
 

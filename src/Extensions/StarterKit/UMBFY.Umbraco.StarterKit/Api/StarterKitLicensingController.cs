@@ -51,6 +51,12 @@ public sealed class StarterKitLicensingController : ManagementApiControllerBase
         {
             Host = UmbfyLicenceHosts.Normalize(host),
             Mode = entitlements.Mode.ToString(),
+            Source = entitlements.Mode switch
+            {
+                UmbfyLicenceMode.Development => "Development",
+                UmbfyLicenceMode.Free => "None",
+                _ => entitlements.FromSubscription ? "Subscription" : "Key",
+            },
             Plan = entitlements.Plan,
             Customer = entitlements.Customer,
             ExpiresUtc = entitlements.ExpiresUtc,
@@ -88,6 +94,19 @@ public sealed class StarterKitLicensingController : ManagementApiControllerBase
                 : null,
         });
     }
+
+    /// <summary>
+    /// Reads the UMBFY portal subscription now (through the UMBFY Hub) instead of waiting for the next background
+    /// refresh, then answers like <see cref="Status"/>. 404 when the Hub is not installed.
+    /// </summary>
+    [HttpPost("subscription/refresh")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(LicensingStatusResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RefreshSubscription(CancellationToken cancellationToken) =>
+        await UmbfyHubLicenceRefresh.ReadAsync(HttpContext.RequestServices, _licensing, fromPortal: true, cancellationToken).ConfigureAwait(false)
+            ? Status()
+            : NotFound();
 
     /// <summary>Adds a licence key.</summary>
     [HttpPost("")]
@@ -200,6 +219,9 @@ public sealed class LicensingStatusResponse
 
     /// <summary>Free, Production, NonProduction, Grace or Development.</summary>
     public string Mode { get; init; } = string.Empty;
+
+    /// <summary>Where this host's plan comes from: Key, Subscription, Development or None.</summary>
+    public string Source { get; init; } = string.Empty;
 
     public string? Plan { get; init; }
 

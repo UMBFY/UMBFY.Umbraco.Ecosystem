@@ -327,3 +327,6 @@ p { margin: 0 0 0.85rem; color: var(--muted); }
 .capability { display: flex; gap: 0.4rem; align-items: baseline; }
 .capability-note { display: block; color: #64748b; font-size: 0.8rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.capability-warning { border: 1px solid #f5d38a; background: #fff6e0; color: #6b4a00; border-radius: 8px; padding: 0.75rem 1rem; display: grid; gap: 0.5rem; justify-items: start; }
+.capability-warning p { margin: 0; }
+.capability-warning[hidden] { display: none; }

@@ -52,8 +52,13 @@ A plan can include only some of a package's features (Admin › Commerce › Pla
   by the package. The Starter Kit's test suite fails if it drifts, and rewrites it with `UMBFY_UPDATE_GENERATED=1`.
   - **With a catalogue:** only its keys are accepted, and always-included features are not stored.
   - **Without one:** keys are typed one per line.
-- **When changes apply:** installations pick changes up on their next licence refresh. Existing licences need no
-  re-issue.
+- **Starter kits:** a kit's catalogue entry lists the features it uses (`requires`); the plan editor warns when a
+  ticked kit needs features the plan leaves out.
+- **Customers:** `GET /api/portal/v1/products/{id}/plans` returns each plan's `capabilities` (every catalogue feature
+  with `included`), which the portal shows on the plan cards and in its comparison table.
+- **When changes apply:** installations pick changes up on their next licence refresh (the Hub caches licences for
+  `UmbfyEcosystemOptions.LicenseCacheMinutes`, default **15**, clamped 5–360). Packages can ask for an immediate
+  refresh through the optional `IUmbfyLicenseRefresher`. Existing licences need no re-issue.
 
 ## Operator notes
 

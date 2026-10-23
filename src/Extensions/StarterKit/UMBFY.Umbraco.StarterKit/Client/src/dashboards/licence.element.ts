@@ -6,6 +6,7 @@ import {
   describeMode,
   fetchLicensingStatus,
   groupFeatures,
+  refreshSubscription,
   removeLicence,
   type InstalledLicence,
   type LicensingStatus,
@@ -27,6 +28,8 @@ export class UmbfyLicenceElement extends UmbLitElement {
   @state() private _key = "";
   @state() private _busy = false;
   @state() private _message?: { ok: boolean; text: string };
+  @state() private _checking = false;
+  @state() private _checkMessage?: { ok: boolean; text: string };
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -54,6 +57,19 @@ export class UmbfyLicenceElement extends UmbLitElement {
       this._message = { ok: false, text: (error as Error).message };
     }
     this._busy = false;
+  }
+
+  async #checkSubscription(): Promise<void> {
+    if (!this.getConfig) return;
+    this._checking = true;
+    try {
+      this._status = await refreshSubscription(this.getConfig);
+      const sub = this._status.subscription;
+      this._checkMessage = { ok: true, text: sub?.usable ? `Checked just now: ${sub.plan ?? "subscription"} is active.` : "Checked just now." };
+    } catch (error) {
+      this._checkMessage = { ok: false, text: (error as Error).message };
+    }
+    this._checking = false;
   }
 
   async #remove(licence: InstalledLicence): Promise<void> {
@@ -146,6 +162,14 @@ export class UmbfyLicenceElement extends UmbLitElement {
           ? html`<dt>Manage</dt><dd><a href=${sub.manageSubscriptionUrl} target="_blank" rel="noopener">Plans and billing in the UMBFY portal</a></dd>`
           : nothing}
       </dl>
+      <div class="actions">
+        <uui-button look="secondary" label="Check subscription now" ?disabled=${this._checking}
+          .state=${this._checking ? "waiting" : undefined} @click=${this.#checkSubscription}>Check subscription now</uui-button>
+        <span class="muted">Changes in the portal reach this site within about 15 minutes; check now after changing plan.</span>
+      </div>
+      ${this._checkMessage
+        ? html`<div class="notice notice--${this._checkMessage.ok ? "positive" : "danger"}" role=${this._checkMessage.ok ? "status" : "alert"}>${this._checkMessage.text}</div>`
+        : nothing}
     </uui-box>`;
   }
 
@@ -190,6 +214,7 @@ export class UmbfyLicenceElement extends UmbLitElement {
     th, td { text-align: left; padding: var(--uui-size-space-2) var(--uui-size-space-3); border-bottom: 1px solid var(--uui-color-border); vertical-align: top; }
     tr.invalid td { color: var(--uui-color-danger); }
     uui-textarea { width: 100%; font-family: monospace; }
+    .actions { display: flex; flex-wrap: wrap; gap: var(--uui-size-space-3) var(--uui-size-space-5); align-items: center; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   `;
 }

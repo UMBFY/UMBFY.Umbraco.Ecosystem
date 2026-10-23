@@ -72,6 +72,33 @@ public sealed class CachedUmbfyLicenseContextTests
     }
 
     [Fact]
+    public async Task RefreshAsync_ReadsThePortalNow_InsteadOfWaitingForTheCache()
+    {
+        UmbfyInstallationLicenseDto Licence(string status) => new()
+        {
+            LicenseId = Guid.NewGuid(),
+            PackageId = "UMBFY.Umbraco.StarterKit",
+            ProductName = "Starter Kit",
+            PlanName = "Business",
+            Status = status,
+            HumanStatus = status,
+            ValidToUtc = DateTimeOffset.UtcNow.AddDays(30),
+        };
+        var client = new FakeClient { Licenses = [Licence("Active")] };
+        var sut = new CachedUmbfyLicenseContext(
+            client,
+            Options.Create(new UmbfyEcosystemOptions()),
+            NullLogger<CachedUmbfyLicenseContext>.Instance);
+        Assert.True((await sut.GetAsync("UMBFY.Umbraco.StarterKit")).IsUsable);
+
+        client.Licenses = [Licence("Suspended")];
+        Assert.True((await sut.GetAsync("UMBFY.Umbraco.StarterKit")).IsUsable); // still cached
+
+        await ((IUmbfyLicenseRefresher)sut).RefreshAsync();
+        Assert.Equal(UmbfyLicenseState.Suspended, (await sut.GetAsync("UMBFY.Umbraco.StarterKit")).State);
+    }
+
+    [Fact]
     public async Task GetAsync_MissingPackage_IsUnlicensed()
     {
         var client = new FakeClient { Licenses = [] };

@@ -42,7 +42,7 @@ Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
 
 - NuGet id: `UMBFY.Umbraco.StarterKit`
 - Planned later (not scaffolded yet): `.Corporate`, `.Pro`, `.Enterprise`
-- Depends on `UMBFY.Umbraco.Shared` (`[1.0.0,2.0.0)`) and registers via `AddUmbfyPackage<T>()`
+- Depends on `UMBFY.Umbraco.Shared` (`[1.1.0,2.0.0)`) and registers via `AddUmbfyPackage<T>()`
 - Must not depend on `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core`, Hub, or other extensions
 - Must not embed UMBFY company website content
 

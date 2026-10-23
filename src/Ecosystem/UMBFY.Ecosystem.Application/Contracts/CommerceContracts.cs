@@ -56,6 +56,26 @@ public sealed class PortalPlanDto
     public IReadOnlyList<string> Features { get; init; } = [];
 
     public IReadOnlyList<PortalPriceDto> Prices { get; init; } = [];
+
+    /// <summary>
+    /// For packages that license features per plan: every feature of the package and whether this plan includes it,
+    /// in catalogue order. Empty for packages without a feature catalogue.
+    /// </summary>
+    public IReadOnlyList<PortalPlanCapabilityDto> Capabilities { get; init; } = [];
+}
+
+public sealed class PortalPlanCapabilityDto
+{
+    public required string Key { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Group { get; init; }
+
+    /// <summary>Always included by the package.</summary>
+    public bool Core { get; init; }
+
+    public bool Included { get; init; }
 }
 
 public sealed class PortalPriceDto

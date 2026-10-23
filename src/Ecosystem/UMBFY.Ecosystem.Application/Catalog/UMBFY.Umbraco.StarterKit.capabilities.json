@@ -213,24 +213,99 @@
     "key": "umbfy.kit.agency",
     "name": "Agency & Studio kit",
     "group": "Starter kits",
-    "core": false
+    "core": false,
+    "requires": [
+      "umbfy.component.feature-grid",
+      "umbfy.component.content-media",
+      "umbfy.component.cta-banner",
+      "umbfy.component.faq-accordion",
+      "umbfy.component.testimonials",
+      "umbfy.component.statistics",
+      "umbfy.component.logo-cloud",
+      "umbfy.component.icon-list",
+      "umbfy.component.related-content",
+      "umbfy.component.team",
+      "umbfy.component.process",
+      "umbfy.component.case-study",
+      "umbfy.component.map",
+      "umbfy.component.newsletter",
+      "umbfy.module.blog",
+      "umbfy.theme.studio"
+    ]
   },
   {
     "key": "umbfy.kit.saas",
     "name": "SaaS & Product kit",
     "group": "Starter kits",
-    "core": false
+    "core": false,
+    "requires": [
+      "umbfy.component.feature-grid",
+      "umbfy.component.content-media",
+      "umbfy.component.cta-banner",
+      "umbfy.component.faq-accordion",
+      "umbfy.component.tabs",
+      "umbfy.component.testimonials",
+      "umbfy.component.statistics",
+      "umbfy.component.logo-cloud",
+      "umbfy.component.pricing-table",
+      "umbfy.component.icon-list",
+      "umbfy.component.related-content",
+      "umbfy.component.process",
+      "umbfy.component.case-study",
+      "umbfy.component.countdown",
+      "umbfy.component.schedule",
+      "umbfy.component.code",
+      "umbfy.component.newsletter",
+      "umbfy.module.blog",
+      "umbfy.theme.launch"
+    ]
   },
   {
     "key": "umbfy.kit.local-business",
     "name": "Local Business kit",
     "group": "Starter kits",
-    "core": false
+    "core": false,
+    "requires": [
+      "umbfy.component.feature-grid",
+      "umbfy.component.content-media",
+      "umbfy.component.cta-banner",
+      "umbfy.component.faq-accordion",
+      "umbfy.component.testimonials",
+      "umbfy.component.statistics",
+      "umbfy.component.pricing-table",
+      "umbfy.component.icon-list",
+      "umbfy.component.related-content",
+      "umbfy.component.team",
+      "umbfy.component.process",
+      "umbfy.component.map",
+      "umbfy.component.newsletter",
+      "umbfy.module.blog",
+      "umbfy.module.bottom-dock",
+      "umbfy.theme.harbor"
+    ]
   },
   {
     "key": "umbfy.kit.consultant",
     "name": "Consultant kit",
     "group": "Starter kits",
-    "core": false
+    "core": false,
+    "requires": [
+      "umbfy.component.feature-grid",
+      "umbfy.component.content-media",
+      "umbfy.component.cta-banner",
+      "umbfy.component.faq-accordion",
+      "umbfy.component.testimonials",
+      "umbfy.component.statistics",
+      "umbfy.component.logo-cloud",
+      "umbfy.component.icon-list",
+      "umbfy.component.related-content",
+      "umbfy.component.team",
+      "umbfy.component.process",
+      "umbfy.component.case-study",
+      "umbfy.component.map",
+      "umbfy.component.newsletter",
+      "umbfy.module.blog",
+      "umbfy.theme.advisor"
+    ]
   }
 ]
