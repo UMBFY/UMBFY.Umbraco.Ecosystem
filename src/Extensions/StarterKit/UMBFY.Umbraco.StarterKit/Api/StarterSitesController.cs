@@ -33,6 +33,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     private readonly ISiteProvisioningService _provisioning;
     private readonly IStarterKitSchemaUpgrader _upgrader;
     private readonly StarterKitProvisioningGate _gate;
+    private readonly Licensing.IUmbfyLicensing _licensing;
 
     public StarterSitesController(
         IStarterSiteCatalog catalog,
@@ -42,8 +43,10 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         IBackOfficeSecurityAccessor security,
         ISiteProvisioningService provisioning,
         IStarterKitSchemaUpgrader upgrader,
-        StarterKitProvisioningGate gate)
+        StarterKitProvisioningGate gate,
+        Licensing.IUmbfyLicensing licensing)
     {
+        _licensing = licensing;
         _upgrader = upgrader;
         _gate = gate;
         _provisioning = provisioning;
@@ -60,6 +63,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     public IActionResult List()
     {
         IReadOnlyList<ThemeDefinition> themes = _themes.All;
+        Licensing.UmbfyEntitlements entitlements = _licensing.ForBackoffice(Request.Host.Host);
         return Ok(new StarterSiteCatalogResponse
         {
             Kits = _catalog.All.Select(k => new StarterSiteSummary
@@ -74,6 +78,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
                 PageCount = k.AllPages().Count(),
                 Pages = k.AllPages().Select(p => p.Type == BlueprintPage.HomeType ? "Home" : p.Name).Take(40).ToArray(),
                 Features = k.Features.ToArray(),
+                Locked = !entitlements.Has(Licensing.UmbfyFeatureCatalog.KitKey(k.Id)),
             }).ToArray(),
             Themes = themes.Select(t =>
             {
@@ -89,6 +94,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
                     SurfaceAlt = colors.ResolvedSurfaces.Secondary,
                     Inverse = colors.ResolvedSurfaces.Inverse,
                     Text = colors.ResolvedText.Primary,
+                    Locked = !ThemeAllowed(entitlements, t.Metadata.Id),
                 };
             }).ToArray(),
             CanCreate = IsAdmin(),
@@ -123,6 +129,18 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [ProducesResponseType(typeof(StarterSiteImportResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] StarterSiteImportRequestModel model, CancellationToken cancellationToken)
     {
+        // 0.99: only kits and looks the plan includes can be used to create a site.
+        Licensing.UmbfyEntitlements entitlements = _licensing.ForBackoffice(Request.Host.Host);
+        string? locked = !entitlements.Has(Licensing.UmbfyFeatureCatalog.KitKey(model.KitId))
+            ? "This starter site is not included in your plan."
+            : !ThemeAllowed(entitlements, model.ThemeId ?? _catalog.Find(model.KitId)?.DefaultTheme)
+                ? "This look is not included in your plan. Choose another look."
+                : null;
+        if (locked is not null)
+        {
+            return BadRequest(new StarterSiteImportResponse { Success = false, Error = locked });
+        }
+
         int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1; // -1 = the Umbraco super user
         StarterSiteImportResult result = await _importer
             .ImportAsync(new StarterSiteImportRequest(model.KitId, model.ThemeId, model.SiteName, model.Hostname), userId, cancellationToken)
@@ -257,6 +275,10 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     public async Task<IActionResult> DeleteSubmission(Guid key, CancellationToken cancellationToken) =>
         await _submissions.DeleteAsync(key, cancellationToken).ConfigureAwait(false) ? Ok() : NotFound();
 
+    /// <summary>Looks outside the catalogue (custom themes) are never licensed.</summary>
+    private static bool ThemeAllowed(Licensing.UmbfyEntitlements entitlements, string? themeId) =>
+        themeId is null || Licensing.UmbfyFeatureCatalog.Find(themeId) is null || entitlements.Has(themeId);
+
     private bool IsAdmin() =>
         _security.BackOfficeSecurity?.CurrentUser?.IsAdmin() ?? false;
 }
@@ -291,6 +313,9 @@ public sealed class StarterSiteSummary
     public string[] Pages { get; init; } = [];
 
     public string[] Features { get; init; } = [];
+
+    /// <summary>0.99: not included in the plan (shown, but cannot be created).</summary>
+    public bool Locked { get; init; }
 }
 
 public sealed class StarterSiteTheme
@@ -312,6 +337,9 @@ public sealed class StarterSiteTheme
     public string Inverse { get; init; } = string.Empty;
 
     public string Text { get; init; } = string.Empty;
+
+    /// <summary>0.99: not included in the plan.</summary>
+    public bool Locked { get; init; }
 }
 
 public sealed class StarterSiteImportRequestModel

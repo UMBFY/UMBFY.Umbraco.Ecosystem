@@ -66,6 +66,35 @@ public sealed class StarterKitOptions
 
     /// <summary>Hosts the Safe Embed block may show (<c>UMBFY:StarterKit:Embed</c>, 0.97).</summary>
     public StarterKitEmbedOptions Embed { get; set; } = new();
+
+    /// <summary>Licences and, on the UMBFY issuing install only, the signing key (<c>UMBFY:StarterKit:Licensing</c>).</summary>
+    public StarterKitLicensingOptions Licensing { get; set; } = new();
+}
+
+/// <summary>0.99: Starter Kit licensing (<c>UMBFY:StarterKit:Licensing</c>).</summary>
+public sealed class StarterKitLicensingOptions
+{
+    /// <summary>
+    /// Licence keys deployed with the site (in addition to the ones pasted in the backoffice), e.g. from Key Vault or
+    /// an environment variable, so a new server is licensed before anyone opens the backoffice.
+    /// </summary>
+    public IList<string> Keys { get; set; } = [];
+
+    /// <summary>Issuing licences: only on the install that sells them, where the private signing key is configured.</summary>
+    public StarterKitLicenceIssuerOptions Issuer { get; set; } = new();
+}
+
+/// <summary>The private key that signs licences. Never commit it: use user secrets, Key Vault or an environment variable.</summary>
+public sealed class StarterKitLicenceIssuerOptions
+{
+    /// <summary>The PEM text of the RSA private key.</summary>
+    public string? PrivateKeyPem { get; set; }
+
+    /// <summary>Or a path to a PEM file holding the private key.</summary>
+    public string? PrivateKeyFile { get; set; }
+
+    /// <summary>The id of the key; its public half must ship in the package (<c>Licensing/Keys/{KeyId}.public.pem</c>).</summary>
+    public string KeyId { get; set; } = "umbfy-starterkit-2026-1";
 }
 
 /// <summary>

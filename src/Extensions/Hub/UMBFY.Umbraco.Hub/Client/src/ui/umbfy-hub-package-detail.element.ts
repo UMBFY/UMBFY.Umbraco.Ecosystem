@@ -2,6 +2,7 @@ import { css, html, nothing, customElement, property, state } from "@umbraco-cms
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
+  describeUpdateStatus,
   fetchHubConfiguration,
   fetchHubRating,
   saveHubConfiguration,
@@ -538,7 +539,7 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
                   ? html`<br /><span class="muted">Last checked: ${pkg.updateLastCheckedUtc}</span>`
                   : nothing}`
               : html`
-                  <strong>${pkg.securityUpdateAvailable ? "Security update available" : (pkg.updateStatus ?? "Unknown")}</strong>
+                  <strong>${pkg.securityUpdateAvailable ? "Security update available" : describeUpdateStatus(pkg.updateStatus)}</strong>
                   ${pkg.latestCompatibleVersion
                     ? html`<br />Installed ${pkg.version} · Latest compatible ${pkg.latestCompatibleVersion}`
                     : html`<br />Installed ${pkg.version}`}

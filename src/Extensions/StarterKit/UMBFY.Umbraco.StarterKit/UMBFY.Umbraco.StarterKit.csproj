@@ -5,7 +5,7 @@
     <RootNamespace>UMBFY.Umbraco.StarterKit</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.StarterKit</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.98.0</Version>
+    <Version>0.99.0</Version>
     <PackageId>UMBFY.Umbraco.StarterKit</PackageId>
     <Title>UMBFY Starter Kit for Umbraco</Title>
     <Description>Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, component registry, and package installation boundaries. Compatible with Umbraco 17 and 18.</Description>
@@ -43,6 +43,12 @@
     <None Remove="StarterSites\Kits\**;StarterSites\Media\**" />
     <EmbeddedResource Include="StarterSites\Kits\*.json" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Kits.%(Filename)%(Extension)" />
     <EmbeddedResource Include="StarterSites\Media\*.svg" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Media.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- 0.99 licensing: the public keys that verify UMBFY licences. Private keys are never in the package. -->
+  <ItemGroup>
+    <None Remove="Licensing\Keys\**" />
+    <EmbeddedResource Include="Licensing\Keys\*.public.pem" LogicalName="UMBFY.Umbraco.StarterKit.Licensing.Keys.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

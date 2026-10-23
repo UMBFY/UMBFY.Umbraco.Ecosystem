@@ -7,7 +7,7 @@
 3. **Neutral theme only** — no hardcoded UMBFY company brand palette in the generic design system.
 4. **Contracts before features** — PageBuilder, PropertyEditors, Corporate package, inheritance/preview/rollback are documented interfaces without fake implementations.
 5. **Existing packaging scripts** — `Pack-Extension.ps1` / `Validate-Package.ps1` treat `StarterKit` like other extensions (Client build required).
-6. **Shared dependency** — follows the ecosystem rule that every installable extension depends on `UMBFY.Umbraco.Shared` (`[1.0.0,2.0.0)`) and registers via `AddUmbfyPackage<T>()`.
+6. **Shared dependency** — follows the ecosystem rule that every installable extension depends on `UMBFY.Umbraco.Shared` (`[1.1.0,2.0.0)`) and registers via `AddUmbfyPackage<T>()`.
 
 ## Existing infrastructure reused
 

@@ -36,6 +36,30 @@ Rules:
 - Expiration / unlicensed must never corrupt content.
 - Unavailable Ecosystem must not prevent package registration or Umbraco startup.
 
+## Plan capabilities (feature-limited plans)
+
+A plan can include only some of a package's features (Admin › Commerce › Plans › **Features included**):
+
+- **Every feature of the product** (default, and every plan created before this setting): the licence carries no
+  capability list, and the package licenses everything.
+- **Only the ticked features:** the licence carries their keys:
+  - `InstallationLicenseDto.Capabilities` in the portal API;
+  - `UmbfyInstallationLicenseDto.Capabilities` in Shared;
+  - `UmbfyLicenseInfo.Capabilities` for the package.
+- **Who enforces it:** the package itself, on the server. The Hub only passes the list on and keeps it in its offline
+  cache.
+- **Plan editor tick list:** comes from `UMBFY.Ecosystem.Application/Catalog/{PackageId}.capabilities.json`, generated
+  by the package. The Starter Kit's test suite fails if it drifts, and rewrites it with `UMBFY_UPDATE_GENERATED=1`.
+  - **With a catalogue:** only its keys are accepted, and always-included features are not stored.
+  - **Without one:** keys are typed one per line.
+- **Starter kits:** a kit's catalogue entry lists the features it uses (`requires`); the plan editor warns when a
+  ticked kit needs features the plan leaves out.
+- **Customers:** `GET /api/portal/v1/products/{id}/plans` returns each plan's `capabilities` (every catalogue feature
+  with `included`), which the portal shows on the plan cards and in its comparison table.
+- **When changes apply:** installations pick changes up on their next licence refresh (the Hub caches licences for
+  `UmbfyEcosystemOptions.LicenseCacheMinutes`, default **15**, clamped 5–360). Packages can ask for an immediate
+  refresh through the optional `IUmbfyLicenseRefresher`. Existing licences need no re-issue.
+
 ## Operator notes
 
 - Changing `LicenseOfflineWindowHours` is an Ecosystem Hub configuration change, not a per-package flag.

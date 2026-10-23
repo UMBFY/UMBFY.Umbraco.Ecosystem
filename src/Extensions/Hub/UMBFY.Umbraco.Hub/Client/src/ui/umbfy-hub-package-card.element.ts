@@ -1,6 +1,6 @@
 import { css, html, nothing, customElement, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import type { HubPackageDto } from "../api/hub.api.js";
+import { describeUpdateStatus, type HubPackageDto } from "../api/hub.api.js";
 
 @customElement("umbfy-hub-package-card")
 export class UmbfyHubPackageCardElement extends UmbLitElement {
@@ -47,7 +47,7 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
                   <div>
                     <dt>Updates</dt>
                     <dd>
-                      ${pkg.securityUpdateAvailable ? "Security update · " : ""}${pkg.updateStatus}
+                      ${pkg.securityUpdateAvailable ? "Security update · " : ""}${describeUpdateStatus(pkg.updateStatus)}
                       ${pkg.latestCompatibleVersion && pkg.latestCompatibleVersion !== pkg.version
                         ? ` · ${pkg.version} → ${pkg.latestCompatibleVersion}`
                         : ""}

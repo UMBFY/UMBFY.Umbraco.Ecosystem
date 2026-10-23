@@ -16,8 +16,9 @@ import {
 } from "../api/starter-sites.api.js";
 import "./clone-site.element.js";
 import "./schema-status.element.js";
+import "./licence.element.js";
 
-type Tab = "create" | "clone" | "submissions" | "installation";
+type Tab = "create" | "clone" | "submissions" | "licence" | "installation";
 
 const DELIVERY_LABELS: Record<string, { label: string; color: "positive" | "warning" | "danger" | "default" }> = {
   sent: { label: "Emailed", color: "positive" },
@@ -59,7 +60,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
       if (!auth) throw new Error("No auth context");
       this.#getConfig = async () => auth.getOpenApiConfiguration();
       this._catalog = await fetchStarterSites(this.#getConfig);
-      const first = this._catalog.kits.find((k) => k.id !== "blank") ?? this._catalog.kits[0];
+      const first = this._catalog.kits.find((k) => k.id !== "blank" && !k.locked) ?? this._catalog.kits[0];
       if (first) this.#selectKit(first);
     } catch {
       this._loadError = true;
@@ -73,7 +74,8 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
   #selectKit(kit: StarterSiteSummary): void {
     const previousDefault = this.#kit?.defaultSiteName;
     this._kitId = kit.id;
-    this._themeId = kit.defaultThemeId;
+    const recommended = this._catalog?.themes.find((t) => t.id === kit.defaultThemeId);
+    this._themeId = recommended?.locked ? (this._catalog?.themes.find((t) => !t.locked)?.id ?? kit.defaultThemeId) : kit.defaultThemeId;
     if (!this._siteName || this._siteName === previousDefault) this._siteName = kit.defaultSiteName;
     this._result = undefined;
     void this.#loadPreviews();
@@ -170,6 +172,9 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
           <uui-tab label="Clone a website" ?active=${this._tab === "clone"} @click=${() => this.#switchTab("clone")}>Clone a website</uui-tab>
           <uui-tab label="Form submissions" ?active=${this._tab === "submissions"} @click=${() => this.#switchTab("submissions")}>Form submissions</uui-tab>
           ${this._catalog?.canCreate
+            ? html`<uui-tab label="Licence" ?active=${this._tab === "licence"} @click=${() => this.#switchTab("licence")}>Licence</uui-tab>`
+            : nothing}
+          ${this._catalog?.canCreate
             ? html`<uui-tab label="Installation" ?active=${this._tab === "installation"} @click=${() => this.#switchTab("installation")}>Installation</uui-tab>`
             : nothing}
         </uui-tab-group>
@@ -178,6 +183,8 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
         ? this.#renderCreate()
         : this._tab === "clone"
           ? html`<umbfy-sk-clone-site .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-clone-site>`
+          : this._tab === "licence"
+            ? html`<umbfy-sk-licence .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-licence>`
           : this._tab === "installation"
             ? html`<umbfy-sk-schema-status .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-schema-status>`
             : this.#renderSubmissions()}
@@ -211,6 +218,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
                   <strong>${k.name}</strong>
                   <span class="muted">${k.tagline}</span>
                   <span class="meta">${k.pageCount} pages · ${k.category}</span>
+                  ${k.locked ? html`<uui-tag color="warning" look="secondary">Not in your plan</uui-tag>` : nothing}
                 </div>
               </button>
             `,
@@ -237,6 +245,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
                 class="theme ${t.id === this._themeId ? "selected" : ""}"
                 role="radio"
                 aria-checked=${t.id === this._themeId}
+                ?disabled=${t.locked}
                 title=${t.description}
                 @click=${() => this.#selectTheme(t.id)}>
                 <span class="swatch" style="background:${t.surface}">
@@ -244,7 +253,9 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
                   <span style="background:${t.accent}"></span>
                   <span style="background:${t.inverse}"></span>
                 </span>
-                <span>${t.name}${kit && t.id === kit.defaultThemeId ? html` <em class="muted">(recommended)</em>` : nothing}</span>
+                <span>${t.name}${kit && t.id === kit.defaultThemeId ? html` <em class="muted">(recommended)</em>` : nothing}${t.locked
+                  ? html` <em class="muted">(not in your plan)</em>`
+                  : nothing}</span>
               </button>
             `,
           )}
@@ -284,6 +295,12 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
       <uui-box headline="4. Create">
         ${this._catalog.canCreate
           ? html`
+              ${kit?.locked || theme?.locked
+                ? html`<div class="notice notice--error" role="status">
+                    ${kit?.locked ? "This starter site" : "This look"} is not included in your plan. Choose another, or upgrade the plan
+                    (Starter Sites › Licence).
+                  </div>`
+                : nothing}
               <p>
                 This creates <strong>${kit?.pageCount ?? 0} pages</strong> and their images as a new website called
                 <strong>${this._siteName || "…"}</strong> using the <strong>${theme?.name ?? ""}</strong> theme. Nothing existing is changed.
@@ -293,7 +310,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
                 color="positive"
                 label="Create website"
                 .state=${this._busy ? "waiting" : this._result?.success ? "success" : this._result ? "failed" : undefined}
-                ?disabled=${this._busy || !this._siteName.trim() || !kit}
+                ?disabled=${this._busy || !this._siteName.trim() || !kit || kit.locked || !!theme?.locked}
                 @click=${this.#create}>Create website</uui-button>
             `
           : html`<p class="muted">Only administrators can create websites. Ask an administrator to create one for you.</p>`}

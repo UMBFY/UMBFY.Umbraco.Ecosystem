@@ -23,7 +23,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class UmbfyHtmlHelperExtensions
 {
-    private const string SiteContextKey = "__umbfy_site_context";
+    internal const string SiteContextKey = "__umbfy_site_context";
     private const string ComponentsStylesheet = StarterKitConstants.StaticAssetsPath + "umbfy-site.css";
     private const string IconsStylesheet = StarterKitConstants.StaticAssetsPath + "umbfy-icons.css";
 

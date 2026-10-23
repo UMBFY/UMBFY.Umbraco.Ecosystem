@@ -43,15 +43,18 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
     private readonly IUmbfyBlockMapperRegistry _mappers;
     private readonly ICompositeViewEngine _viewEngine;
     private readonly ILogger<UmbfyBlockRenderer> _logger;
+    private readonly Licensing.IUmbfyRequestEntitlements? _entitlements;
 
     public UmbfyBlockRenderer(
         IUmbfyBlockMapperRegistry mappers,
         ICompositeViewEngine viewEngine,
-        ILogger<UmbfyBlockRenderer> logger)
+        ILogger<UmbfyBlockRenderer> logger,
+        Licensing.IUmbfyRequestEntitlements? entitlements = null)
     {
         _mappers = mappers;
         _viewEngine = viewEngine;
         _logger = logger;
+        _entitlements = entitlements;
     }
 
     public async Task<IHtmlContent> RenderGridAsync(IHtmlHelper html, IEnumerable<BlockGridItem>? items, UmbfyRenderContext context) =>
@@ -144,6 +147,12 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         }
 
         string alias = content.ContentType.Alias;
+        if (_entitlements is { } entitlements && !entitlements.Current.AllowsElement(alias))
+        {
+            // 0.99: blocks of features outside the website's plan are hidden (the content is kept).
+            return PreviewNote(context, $"The “{FriendlyName(alias)}” block is not included in this website's plan, so visitors do not see it.");
+        }
+
         IUmbfyBlockMapper? mapper = _mappers.Find(alias);
         if (mapper is null)
         {

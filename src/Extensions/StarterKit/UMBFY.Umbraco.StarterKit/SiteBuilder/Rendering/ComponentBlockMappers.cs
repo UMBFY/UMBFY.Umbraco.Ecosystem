@@ -243,13 +243,17 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         BlockMappingServices services,
         IMarketingMarkupRenderer markup,
         SiteBuilder.Forms.IUmbfyFormTexts? texts = null,
-        IUmbfyEmbedPolicy? embeds = null)
+        IUmbfyEmbedPolicy? embeds = null,
+        Licensing.IUmbfyRequestEntitlements? entitlements = null)
     {
         _services = services;
         _markup = markup;
         _texts = texts;
         _embeds = embeds ?? UmbfyEmbedPolicy.Defaults;
+        _entitlements = entitlements;
     }
+
+    private readonly Licensing.IUmbfyRequestEntitlements? _entitlements;
 
     public IReadOnlyCollection<string> ContentTypeAliases { get; } =
     [
@@ -1166,7 +1170,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
             }
         }
 
-        IPublishedContent[] distinct = pages.DistinctBy(p => p.Key).Where(p => p.Key != currentPage).ToArray();
+        // 0.99: pages of a module outside the plan (articles without Blog & articles) are not listed.
+        IPublishedContent[] distinct = pages.DistinctBy(p => p.Key)
+            .Where(p => p.Key != currentPage && _entitlements?.Current.ShowsPage(p.ContentType.Alias) != false)
+            .ToArray();
         IReadOnlyList<IPublishedContent> ordered = PageListingLayout.Order(
             distinct,
             handPicked && sort == "auto" ? "tree" : sort,

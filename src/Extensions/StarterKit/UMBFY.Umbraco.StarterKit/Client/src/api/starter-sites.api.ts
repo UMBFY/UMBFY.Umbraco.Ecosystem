@@ -16,6 +16,8 @@ export interface StarterSiteSummary {
   pageCount: number;
   pages: string[];
   features: string[];
+  /** 0.99: not included in the plan. */
+  locked?: boolean;
 }
 
 export interface StarterSiteTheme {
@@ -28,6 +30,8 @@ export interface StarterSiteTheme {
   surfaceAlt: string;
   inverse: string;
   text: string;
+  /** 0.99: not included in the plan. */
+  locked?: boolean;
 }
 
 export interface StarterSiteCatalog {

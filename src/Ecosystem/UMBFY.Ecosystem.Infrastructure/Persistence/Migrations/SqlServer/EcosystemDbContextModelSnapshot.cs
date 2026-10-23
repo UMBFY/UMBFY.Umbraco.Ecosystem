@@ -1926,6 +1926,10 @@ partial class EcosystemDbContextModelSnapshot : ModelSnapshot
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("CapabilitiesJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(64)
