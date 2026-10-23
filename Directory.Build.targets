@@ -2,6 +2,8 @@
   <PropertyGroup>
     <!-- Compatible ranges for published UMBFY package dependencies. -->
     <UmbfySharedPackageVersionRange Condition="'$(UmbfySharedPackageVersionRange)' == ''">[1.1.0,2.0.0)</UmbfySharedPackageVersionRange>
+    <!-- Every extension installs the UMBFY Hub. Scripts/common.ps1 applies both ranges to packed nuspecs. -->
+    <UmbfyHubPackageVersionRange Condition="'$(UmbfyHubPackageVersionRange)' == ''">[1.0.0,2.0.0)</UmbfyHubPackageVersionRange>
     <UmbracoPackageVersionRange Condition="'$(UmbracoPackageVersionRange)' == ''">[17.0.0,19.0.0)</UmbracoPackageVersionRange>
   </PropertyGroup>
 

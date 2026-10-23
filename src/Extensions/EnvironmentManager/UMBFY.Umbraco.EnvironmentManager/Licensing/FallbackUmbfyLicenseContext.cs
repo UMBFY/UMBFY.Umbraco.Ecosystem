@@ -3,10 +3,10 @@ using UMBFY.Umbraco.Shared.Licensing;
 namespace UMBFY.Umbraco.EnvironmentManager.Licensing;
 
 /// <summary>
-/// Used when Hub's <see cref="IUmbfyLicenseContext"/> is not registered (tests / isolated package).
-/// Never fabricates Active paid licenses.
+/// Used when Hub's <see cref="IUmbfyLicenseContext"/> is not registered (tests / isolated package). The Hub replaces it
+/// (<see cref="IUmbfyFallbackLicenseContext"/>). Never fabricates Active paid licenses.
 /// </summary>
-public sealed class FallbackUmbfyLicenseContext : IUmbfyLicenseContext
+public sealed class FallbackUmbfyLicenseContext : IUmbfyFallbackLicenseContext
 {
     public Task<UmbfyLicenseInfo> GetAsync(string packageId, CancellationToken cancellationToken = default) =>
         Task.FromResult(UmbfyLicenseInfo.Unavailable(

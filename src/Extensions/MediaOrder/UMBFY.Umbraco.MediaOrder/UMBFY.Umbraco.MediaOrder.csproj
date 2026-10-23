@@ -5,7 +5,7 @@
     <RootNamespace>UMBFY.Umbraco.MediaOrder</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.MediaOrder</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <PackageId>UMBFY.Umbraco.MediaOrder</PackageId>
     <Title>Media Order for Umbraco</Title>
     <Description>Adds newest-first ordering and Name, Upload Date, and File Size sorting to the Umbraco Media Library.</Description>
@@ -31,8 +31,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Shared is a required published NuGet dependency. Hub is optional and must not be a package dependency. -->
+    <!--
+      Shared and Hub are published NuGet dependencies, so installing this package also installs the UMBFY Hub
+      (backoffice section, portal connection, licences, updates). Code talks to Hub only through Shared contracts
+      (IUmbfyLicenseContext, AddUmbfyPackage); the architecture tests fail if package code uses a Hub type.
+    -->
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.MediaOrder.Tests" />
   </ItemGroup>
 

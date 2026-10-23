@@ -10,6 +10,31 @@ function Test-IsSharedPackage {
     return $Name -eq 'Shared'
 }
 
+# Public dependency ranges every UMBFY extension package declares (keep in step with Directory.Build.targets).
+$UmbfySharedDependencyRange = '[1.1.0,2.0.0)'
+$UmbfyHubDependencyRange = '[1.0.0,2.0.0)'
+
+function Test-IsHubPackage {
+    param([Parameter(Mandatory)][string]$Name)
+    return $Name -eq 'Hub'
+}
+
+function Add-UmbfyDependenciesToFeed {
+    # Clean-install checks restore from a local feed: every extension needs Shared and Hub, so pack them when the
+    # artifacts are missing and copy the primary nupkgs into the feed.
+    param([Parameter(Mandatory)][string]$FeedDir)
+    $repo = Get-RepoRoot
+    foreach ($name in @('Shared', 'Hub')) {
+        $dir = Join-Path $repo "artifacts/packages/$name"
+        if (-not (Test-Path $dir) -or -not (Get-ChildItem $dir -Filter "UMBFY.Umbraco.$name*.nupkg" -ErrorAction SilentlyContinue)) {
+            Invoke-Native -FilePath 'pwsh' -ArgumentList @((Join-Path $repo 'scripts/Pack-Extension.ps1'), '-Name', $name) -WorkingDirectory $repo
+        }
+        Get-ChildItem $dir -Filter "UMBFY.Umbraco.$name*.nupkg" |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+            ForEach-Object { Copy-Item $_.FullName $FeedDir }
+    }
+}
+
 function Get-ExtensionRoot {
     param([Parameter(Mandatory)][string]$Name)
     if (Test-IsSharedPackage $Name) {

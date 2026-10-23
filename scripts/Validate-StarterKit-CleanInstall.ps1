@@ -35,17 +35,8 @@ Copy-Item $NupkgPath $feedDir
 $snupkg = [System.IO.Path]::ChangeExtension($NupkgPath, '.snupkg')
 if (Test-Path $snupkg) { Copy-Item $snupkg $feedDir }
 
-# Shared is a required published dependency. Pack into the local feed when missing.
-$sharedDir = Join-Path $repo 'artifacts/packages/Shared'
-if (-not (Test-Path $sharedDir) -or -not (Get-ChildItem $sharedDir -Filter 'UMBFY.Umbraco.Shared*.nupkg' -ErrorAction SilentlyContinue)) {
-    Invoke-Native -FilePath 'pwsh' -ArgumentList @(
-        (Join-Path $repo 'scripts/Pack-Extension.ps1'),
-        '-Name', 'Shared'
-    ) -WorkingDirectory $repo
-}
-Get-ChildItem $sharedDir -Filter 'UMBFY.Umbraco.Shared*.nupkg' |
-    Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-    ForEach-Object { Copy-Item $_.FullName $feedDir }
+# Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
+Add-UmbfyDependenciesToFeed -FeedDir $feedDir
 
 $nugetConfig = @"
 <?xml version="1.0" encoding="utf-8"?>
