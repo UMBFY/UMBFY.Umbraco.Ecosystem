@@ -15,7 +15,7 @@ public sealed class ComponentRegistryTests
         Assert.Equal("Text Section", component.Name);
         Assert.Equal(ComponentCategory.ContentAndText.Id, component.Category);
         Assert.Equal(RenderingStrategy.RazorPartial, component.RenderingStrategy);
-        Assert.Equal(2, component.SupportedVariants.Count);
+        Assert.Equal(6, component.SupportedVariants.Count); // 0.94: + Reading Width, Heading Beside, Two Columns, Highlight Box
         Assert.Contains(component.SupportedVariants, variant => variant.Id == "default");
         Assert.Contains(component.SupportedVariants, variant => variant.Id == "centered");
         Assert.True(component.Capabilities.HasFlag(ComponentCapability.SupportsVariants));

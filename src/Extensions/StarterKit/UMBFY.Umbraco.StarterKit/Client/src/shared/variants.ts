@@ -12,7 +12,8 @@ export type VariantLayout = "stack" | "center" | "split-left" | "split-right" | 
   | "video-wide" | "video-centred" | "video-text" | "video-first"
   | "icons-list" | "icons-columns" | "icons-chips" | "icons-check" | "icons-grid" | "icons-divided" | "icons-split"
   | "timer-large" | "timer-inline" | "timer-cards" | "timer-minimal" | "timer-banner" | "timer-split"
-  | "agenda-list" | "agenda-tabs" | "agenda-cards" | "agenda-compact" | "agenda-timeline";
+  | "agenda-list" | "agenda-tabs" | "agenda-cards" | "agenda-compact" | "agenda-timeline"
+  | "text-standard" | "text-centred" | "text-narrow" | "text-beside" | "text-columns" | "text-highlight";
 
 export interface VariantDescription {
   id: string;
@@ -24,6 +25,14 @@ export interface VariantDescription {
 /** Thumbnails that differ from the id-based guess for one component. */
 const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, VariantLayout>>>> = {
   "umbfy.component.cta-banner": { horizontal: "strip" },
+  "umbfy.component.text-section": {
+    default: "text-standard",
+    centered: "text-centred",
+    narrow: "text-narrow",
+    split: "text-beside",
+    columns: "text-columns",
+    highlight: "text-highlight",
+  },
   "umbfy.component.feature-grid": { bordered: "outlined", minimal: "list", "featured-first": "featured" },
   "umbfy.component.testimonials": {
     grid: "grid",

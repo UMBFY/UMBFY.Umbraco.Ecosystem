@@ -32,8 +32,12 @@ public sealed class TextSectionComponent : IComponentDescriptor
 
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new ComponentVariant("default", "Default", "Standard left-aligned text section layout."),
-        new ComponentVariant("centered", "Centered", "Centered text alignment."),
+        new ComponentVariant("default", "Standard", "Heading, introduction and text across the container."),
+        new ComponentVariant("centered", "Centred", "Everything centred: short statements and introductions."),
+        new ComponentVariant("narrow", "Reading Width", "Text kept to a comfortable line length (about 70 characters), for longer reads."),
+        new ComponentVariant("split", "Heading Beside", "Heading and introduction on the left, the text and buttons on the right (stacked on phones)."),
+        new ComponentVariant("columns", "Two Columns", "The text flows over two columns on desktops (one on phones)."),
+        new ComponentVariant("highlight", "Highlight Box", "Text in a tinted panel with an accent edge, for notices and key messages."),
     ];
 
     public string DefaultVariantId => "default";

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.94.0
+
+**Text Section: four new styles and proper long-form typography. Plus a fix that brings back every component's Side by
+Side style.**
+
+- **Text Section:**
+  - New **Reading Width**, **Heading Beside**, **Two Columns** and **Highlight Box** styles.
+  - Clearer names: Standard, Centred.
+- **Typography:** articles, Text Sections and other rich text share one set of long-form rules: headings, lists,
+  quotes, rules, inline code, and tables that scroll on phones.
+- **Fixed:**
+  - **Side by Side** (`split`) fell back to the default style on Team, Process, Statistics, Logo Cloud, Icon List,
+    Countdown, Video, CTA Banner and Testimonials. A Hero legacy alias rewrote it; the component's own style now
+    always wins.
+- **Header and footer:** a final check of all 16 starter sites found nothing to fix (phone and desktop: overflow,
+  skip link, links, ids, burger drawer keyboard behaviour).
+- **Schema:** unchanged. See `docs/packages/StarterKit/TEXT-SECTION.md`.
+
 ## 0.93.0
 
 **Icon List, Countdown and Schedule: new styles, buttons, icon style, timer units and end behaviour, day headings
