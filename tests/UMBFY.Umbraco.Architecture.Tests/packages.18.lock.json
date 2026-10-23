@@ -2310,6 +2310,7 @@
         "dependencies": {
           "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.8, )",
           "StackExchange.Redis": "[2.8.41, )",
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -2319,6 +2320,7 @@
       "umbfy.umbraco.contentguard": {
         "type": "Project",
         "dependencies": {
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
@@ -2336,6 +2338,7 @@
       "umbfy.umbraco.environmentmanager": {
         "type": "Project",
         "dependencies": {
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
@@ -2355,6 +2358,7 @@
       "umbfy.umbraco.mediaorder": {
         "type": "Project",
         "dependencies": {
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -2370,6 +2374,7 @@
       "umbfy.umbraco.starterkit": {
         "type": "Project",
         "dependencies": {
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -2380,12 +2385,12 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.ICU.ICU4C.Runtime": "[72.1.0.3, )",
-          "UMBFY.Umbraco.Collaboration": "[1.0.0, )",
-          "UMBFY.Umbraco.ContentGuard": "[1.0.0, )",
+          "UMBFY.Umbraco.Collaboration": "[1.1.0, )",
+          "UMBFY.Umbraco.ContentGuard": "[1.1.0, )",
           "UMBFY.Umbraco.Core": "[1.0.0, )",
           "UMBFY.Umbraco.EnvironmentManager": "[1.0.0-rc.1, )",
-          "UMBFY.Umbraco.Hub": "[1.0.0-rc.1, )",
-          "UMBFY.Umbraco.MediaOrder": "[0.1.0, )",
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
+          "UMBFY.Umbraco.MediaOrder": "[0.2.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "UMBFY.Umbraco.StarterKit": "[0.99.0, )",
           "Umbraco.Cms": "[18.1.1, )",

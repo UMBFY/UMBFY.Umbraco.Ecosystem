@@ -7,14 +7,21 @@ param(
     [string[]]$Sources = @('https://api.nuget.org/v3/index.json'),
 
     [Parameter()]
-    [string[]]$RequiredPackageIds = @('UMBFY.Umbraco.Shared'),
+    [string[]]$RequiredPackageIds = @('UMBFY.Umbraco.Shared', 'UMBFY.Umbraco.Hub'),
 
     [Parameter()]
-    [string[]]$ForbiddenPackageIds = @('UMBFY.Umbraco.Hub')
+    [string[]]$ForbiddenPackageIds = @()
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+# Every extension depends on Shared and Hub; Hub depends on Shared only; Shared depends on neither.
+$expectedRanges = @{
+    'UMBFY.Umbraco.Shared' = $UmbfySharedDependencyRange
+    'UMBFY.Umbraco.Hub'    = $UmbfyHubDependencyRange
+}
 
 if (-not (Test-Path -LiteralPath $NupkgPath)) {
     throw "Package not found: $NupkgPath"
@@ -39,24 +46,26 @@ try {
         if ($packageId -eq $forbidden) { continue }
         $hit = $dependencies | Where-Object { $_.id -eq $forbidden } | Select-Object -First 1
         if ($hit) {
-            $failures.Add("Forbidden mandatory dependency '$forbidden' version '$($hit.version)' — Hub must remain optional.")
+            $failures.Add("Forbidden dependency '$forbidden' version '$($hit.version)'.")
         }
     }
 
     foreach ($required in $RequiredPackageIds) {
         if ($packageId -eq $required) { continue }
         $hit = $dependencies | Where-Object { $_.id -eq $required } | Select-Object -First 1
+        # Shared needs nothing; Hub needs Shared only.
+        if ($packageId -eq 'UMBFY.Umbraco.Shared') { continue }
+        if ($packageId -eq 'UMBFY.Umbraco.Hub' -and $required -eq 'UMBFY.Umbraco.Hub') { continue }
         if (-not $hit) {
-            if ($packageId -eq 'UMBFY.Umbraco.Shared') { continue }
-            # Shared itself has no Shared dependency; Hub and extensions must declare Shared.
-            if ($packageId -like 'UMBFY.Umbraco.*' -and $packageId -ne 'UMBFY.Umbraco.Shared') {
+            if ($packageId -like 'UMBFY.Umbraco.*') {
                 $failures.Add("Required dependency '$required' missing from $packageId")
             }
             continue
         }
 
-        if ($hit.version -notmatch '^\[1\.0\.0,\s*2\.0\.0\)$') {
-            $failures.Add("$required version is '$($hit.version)', expected [1.0.0,2.0.0)")
+        $expected = $expectedRanges[$required]
+        if ($expected -and $hit.version -ne $expected) {
+            $failures.Add("$required version is '$($hit.version)', expected $expected")
         }
 
         $resolved = $false

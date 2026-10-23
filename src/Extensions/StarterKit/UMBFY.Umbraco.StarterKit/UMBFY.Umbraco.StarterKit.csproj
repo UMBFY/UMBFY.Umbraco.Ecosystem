@@ -52,7 +52,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Shared and Hub are published NuGet dependencies, so installing this package also installs the UMBFY Hub
+      (backoffice section, portal connection, licences, updates). Code talks to Hub only through Shared contracts
+      (IUmbfyLicenseContext, AddUmbfyPackage); the architecture tests fail if package code uses a Hub type.
+    -->
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
   </ItemGroup>
 
   <ItemGroup>

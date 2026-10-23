@@ -5,6 +5,9 @@
 **Licensing: sell the Starter Kit in plans. A plan is the set of blocks, modules, looks and starter kits it includes; a
 customer's website gets a licence for its production domain and offers and shows only what its plan includes.**
 
+- **Installs the UMBFY Hub** (`UMBFY.Umbraco.Hub` `[1.0.0,2.0.0)`): the UMBFY section, "Connect UMBFY Account" and
+  portal subscriptions come with the Starter Kit.
+
 - **Plans (UMBFY issuing install):**
   - Content › Starter Sites › Licence › Plans & licences: tick the features each plan includes.
   - Warns when a ticked starter kit uses features the plan leaves out, and can add them.

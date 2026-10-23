@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
+
+Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) now depends on Hub,
+so installing any of them installs Hub.
 
 ### Added
 
@@ -11,6 +14,8 @@
 - "Connect UMBFY Account" sends the site's address, so the portal's confirmation page shows the domain.
 - Registration and heartbeats report the hosting environment (`Development`, `Staging`, `Production`, …).
 - Package update status reads as words ("Up to date", "Not listed in the UMBFY portal yet") instead of status codes.
+- The Hub's licence context replaces a package's stand-in (`IUmbfyFallbackLicenseContext`, e.g. Environment Manager's)
+  whichever composer runs first, so portal licences always reach the packages.
 - `IUmbfyLicenseRefresher`: packages can ask for the installation's licences now (the Starter Kit's "Check
   subscription now").
 
