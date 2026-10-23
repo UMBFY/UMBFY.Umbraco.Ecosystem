@@ -138,7 +138,7 @@ export class UmbfyLicenceElement extends UmbLitElement {
         ${sub.usable
           ? html`<strong>${sub.plan ?? "Subscription"}</strong> (${sub.state}) through the UMBFY Hub:
               ${sub.allFeatures ? "every feature" : `${sub.featureCount} features`} on this installation's addresses that have no licence key of their own.`
-          : html`The subscription cannot be used: ${sub.reason ?? sub.state}.`}
+          : html`The subscription cannot be used: ${(sub.reason ?? sub.state).trim().replace(/\.+$/, "")}.`}
       </div>
       <dl>
         ${sub.validUntil ? html`<dt>Valid until</dt><dd>${new Date(sub.validUntil).toLocaleDateString()}</dd>` : nothing}

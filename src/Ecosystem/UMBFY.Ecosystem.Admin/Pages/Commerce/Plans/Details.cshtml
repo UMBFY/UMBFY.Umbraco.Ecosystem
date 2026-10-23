@@ -86,7 +86,7 @@ else if (Model.Item is not null)
                                     <label class="capability">
                                         @if (capability.Core)
                                         {
-                                            <input type="checkbox" checked disabled /> @capability.Name <span class="muted">(always included)</span>
+                                            <input type="checkbox" checked disabled /> <span>@capability.Name <span class="capability-note">always included</span></span>
                                         }
                                         else
                                         {

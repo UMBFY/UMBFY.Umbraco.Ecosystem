@@ -45,6 +45,9 @@ describe("describeMode", () => {
     expect(describeMode({ mode: "Production", host: "example.com", plan: "Business" })).toEqual({ tone: "positive", text: "Licensed: Business." });
     expect(describeMode({ mode: "Grace", host: "example.com", plan: "Business" }).tone).toBe("warning");
     expect(describeMode({ mode: "Free", host: "example.com", plan: null }).tone).toBe("danger");
+    expect(describeMode({ mode: "Free", host: "example.com", plan: null }).text).toContain("connect this site to your UMBFY subscription");
+    const blocked = { state: "Suspended", usable: false, allFeatures: false, featureCount: 0, reason: "License is suspended." };
+    expect(describeMode({ mode: "Free", host: "example.com", plan: null, subscription: blocked }).text).toContain("subscription cannot be used");
   });
 });
 

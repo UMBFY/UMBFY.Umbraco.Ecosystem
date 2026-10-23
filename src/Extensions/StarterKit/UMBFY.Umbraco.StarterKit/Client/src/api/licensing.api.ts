@@ -175,7 +175,7 @@ export function missingForKits(selected: string[], kits: KitRequirement[]): Arra
 }
 
 /** One line on what this backoffice host gets, and the colour of the notice. */
-export function describeMode(status: Pick<LicensingStatus, "mode" | "plan" | "host">): {
+export function describeMode(status: Pick<LicensingStatus, "mode" | "plan" | "host"> & Partial<Pick<LicensingStatus, "subscription">>): {
   tone: "positive" | "warning" | "danger" | "default";
   text: string;
 } {
@@ -195,6 +195,12 @@ export function describeMode(status: Pick<LicensingStatus, "mode" | "plan" | "ho
         text: `The licence (${status.plan ?? "plan"}) has expired and works only during its 14-day grace period. Renew it to keep its features.`,
       };
     default:
+      if (status.subscription && !status.subscription.usable) {
+        return {
+          tone: "danger",
+          text: "No licence: only the basics (sections, columns, text, images, hero, contact form) are shown on the website, because the UMBFY subscription cannot be used (see below). Add a licence key below, or check the subscription in the UMBFY portal.",
+        };
+      }
       return {
         tone: "danger",
         text: "No licence: only the basics (sections, columns, text, images, hero, contact form) are shown on the website. Add the licence key you received below, or connect this site to your UMBFY subscription with the UMBFY Hub.",
