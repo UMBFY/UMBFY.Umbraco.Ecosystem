@@ -1,44 +1,51 @@
 # UMBFY NuGet dependency architecture
 
-## Final dependency graph (RC)
+## Dependency graph
 
 ```text
-UMBFY.Umbraco.Shared (1.0.0)
+UMBFY.Umbraco.Shared (1.1.0)
   └─ Microsoft.Extensions.DependencyInjection.Abstractions
 
-UMBFY.Umbraco.Hub (1.0.0-rc.1)
+UMBFY.Umbraco.Hub (1.0.0)
   ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
   └─ Umbraco.Cms.* [17.0.0,19.0.0)
 
-UMBFY.Umbraco.EnvironmentManager (1.0.0-rc.1)
+UMBFY.Umbraco.Collaboration / ContentGuard / EnvironmentManager / MediaOrder / StarterKit
   ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
-  └─ Umbraco.Cms.* [17.0.0,19.0.0)
-
-UMBFY.Umbraco.Collaboration / ContentGuard / MediaOrder
-  ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
+  ├─ UMBFY.Umbraco.Hub [1.0.0,2.0.0)
   └─ Umbraco.Cms.* [17.0.0,19.0.0) (+ package-specific deps)
 ```
 
-Hub is **optional** for Environment Manager Free capabilities. Install Hub beside an extension when the shared UMBFY backoffice shell is desired.
+Installing any UMBFY package installs the **UMBFY Hub**: the UMBFY backoffice section, the portal connection
+("Connect UMBFY Account"), licences and update checks. The Hub only contacts the UMBFY portal once it is configured
+(`UMBFY:Ecosystem`) and connected, so Free capabilities need no portal connection.
 
-## Root cause of NU1101
+## How the dependency is declared
 
-Packing Environment Manager previously projected `ProjectReference`s to:
-
-- `UMBFY.Umbraco.Shared` (not published; Shared was not packable by default)
-- `UMBFY.Umbraco.Hub` (packable but not published)
-
-Independent consumer restores then failed with `NU1101` for both IDs.
+- Each extension `.csproj` has `ProjectReferences` to Shared and Hub; `dotnet pack` turns them into NuGet dependencies.
+  Do not add `ReferenceOutputAssembly="false"`: that drops Hub from the nuspec.
+- `scripts/Pack-Extension.ps1` rewrites the packed minimum versions to the public ranges in `scripts/common.ps1`
+  (`$UmbfySharedDependencyRange`, `$UmbfyHubDependencyRange`, mirrored in `Directory.Build.targets`).
+- Package code uses Shared contracts only (`IUmbfyLicenseContext`, `IUmbfyLicenseRefresher`, `AddUmbfyPackage<T>`).
+  `tests/UMBFY.Umbraco.Architecture.Tests` fails when a package references a Hub type, or when a package `.csproj`
+  stops declaring the Hub dependency.
+- A package's stand-in licence context implements `IUmbfyFallbackLicenseContext`; the Hub replaces it whichever
+  composer runs first.
 
 ## Publish order
 
-1. `Shared/v1.0.0`
-2. `Hub/v1.0.0-rc.1` (optional shell)
-3. `EnvironmentManager/v1.0.0-rc.1` (or later immutable prerelease if `rc.1` already exists)
+1. `Shared/v1.1.0`
+2. `Hub/v1.0.0`
+3. Extensions (`Collaboration/v1.1.0`, `ContentGuard/v1.1.0`, `MediaOrder/v0.2.0`, `EnvironmentManager/…`, `StarterKit/…`)
 
-Release workflow refuses to publish an extension when `UMBFY.Umbraco.Shared` is missing from nuget.org (or when Hub appears as a mandatory dependency).
+`scripts/Validate-ReleaseDependencies.ps1` refuses an extension release unless Shared and Hub are declared with the
+public ranges and are already on nuget.org. `scripts/Validate-Package.ps1` checks the same ranges in the nuspec.
 
-## Intentionally optional
+## Uninstalling
 
-- `UMBFY.Umbraco.Hub` — optional integration / shell
-- Redis and other host infrastructure used by sibling packages remain package-specific
+NuGet keeps transitive dependencies: removing every UMBFY package leaves `UMBFY.Umbraco.Hub` installed. Remove it
+last.
+
+## Package-specific
+
+- Redis and other host infrastructure used by sibling packages remain package-specific.

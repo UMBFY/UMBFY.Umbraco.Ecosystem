@@ -1859,7 +1859,8 @@
         "dependencies": {
           "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.8, )",
           "StackExchange.Redis": "[2.8.41, )",
-          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
+          "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
@@ -1868,7 +1869,8 @@
       "umbfy.umbraco.contentguard": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
+          "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -1878,14 +1880,15 @@
       "umbfy.umbraco.core": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Core": "[17.6.2, )"
         }
       },
       "umbfy.umbraco.environmentmanager": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
+          "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
@@ -1895,7 +1898,7 @@
       "umbfy.umbraco.hub": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
@@ -1904,7 +1907,8 @@
       "umbfy.umbraco.mediaorder": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
+          "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
@@ -1916,7 +1920,8 @@
       "umbfy.umbraco.starterkit": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Shared": "[1.0.0, )",
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
+          "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"

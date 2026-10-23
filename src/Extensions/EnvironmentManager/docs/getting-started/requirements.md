@@ -19,7 +19,7 @@
 
 | Component | Role |
 | --- | --- |
-| UMBFY Hub | Optional license context for paid editions; **not required for Free** |
+| UMBFY Hub | Installed with Environment Manager (NuGet dependency); licence context for paid editions. Free needs no portal connection |
 | Load balancer | Supported architecturally; membership is never assumed complete from heartbeats alone |
 | Redis | **Not required** — coordination uses the shared Umbraco database |
 

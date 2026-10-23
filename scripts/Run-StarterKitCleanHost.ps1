@@ -90,16 +90,8 @@ if ($needsMaterialize -or -not $SkipRestoreBuild) {
         if (Test-Path $snupkg) { Copy-Item $snupkg $feedDir }
         $packageVersion = [regex]::Match((Split-Path $NupkgPath -Leaf), 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
 
-        $sharedDir = Join-Path $repo 'artifacts/packages/Shared'
-        if (-not (Test-Path $sharedDir) -or -not (Get-ChildItem $sharedDir -Filter 'UMBFY.Umbraco.Shared*.nupkg' -ErrorAction SilentlyContinue)) {
-            Invoke-Native -FilePath 'pwsh' -ArgumentList @(
-                (Join-Path $repo 'scripts/Pack-Extension.ps1'),
-                '-Name', 'Shared'
-            ) -WorkingDirectory $repo
-        }
-        Get-ChildItem $sharedDir -Filter 'UMBFY.Umbraco.Shared*.nupkg' |
-            Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-            ForEach-Object { Copy-Item $_.FullName $feedDir }
+        # Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
+        Add-UmbfyDependenciesToFeed -FeedDir $feedDir
     }
 
     $nugetConfig = @"

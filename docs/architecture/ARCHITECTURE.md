@@ -46,11 +46,11 @@ Web -> Extensions (including Hub)
 Core -> Shared
 Extension -> Shared   (required NuGet dependency: contracts, licensing SDK, registry helpers)
 Hub -> Shared         (required NuGet dependency)
-Host/consumer -> Hub  (optional: install Hub separately for the shared backoffice shell)
+Extension -> Hub      (NuGet dependency only: installing any package installs the UMBFY Hub)
 
 Extension -/-> Web
 Extension -/-> Core
-Extension -/-> Hub    (no hard ProjectReference / NuGet dependency on Hub)
+Extension -/-> Hub types (package code uses Shared contracts only; no Hub assembly reference)
 Extension -/-> sibling Extension packages
 Shared -/-> Web
 Shared -/-> Extension
@@ -64,13 +64,13 @@ Core -/-> Web
 
 - Every public UMBFY package must restore from NuGet with all required dependencies resolvable on configured public sources.
 - `UMBFY.Umbraco.Shared` is a published package. Extension packages declare a compatible Shared range (`[1.1.0,2.0.0)`).
-- `UMBFY.Umbraco.Hub` remains independently installable and depends on Shared. Extension Free capabilities must work without a running Hub.
+- `UMBFY.Umbraco.Hub` depends on Shared only. Every extension declares Hub (`[1.0.0,2.0.0)`), so the UMBFY section, portal connection, licences and update checks come with any package. Free capabilities must still work when the site is not connected to the UMBFY portal.
 - Never reference unpublished packages in a public release. Publish Shared before Hub, and Shared before any extension that depends on it.
-- Do not pack Hub as a mandatory dependency of Environment Manager, Collaboration, Content Guard, or Media Order.
+- Package code must not use Hub types: the Hub project reference exists so it packs as a NuGet dependency. A package's stand-in licence context implements `IUmbfyFallbackLicenseContext`, which the Hub replaces.
 
 ## Hub / package versioning
 
-Hub `1.x` is compatible with UMBFY packages `1.x` that implement the Shared registry and configuration contracts. Packages depend on Shared for registry participation; Hub is an optional shell that discovers those registrations. Breaking Hub shell or Shared contract changes require a major bump; additive configuration fields and new package capabilities stay within `1.x`.
+Hub `1.x` is compatible with UMBFY packages `1.x` that implement the Shared registry and configuration contracts. Packages depend on Shared for registry participation and install Hub, the shell that discovers those registrations. Breaking Hub shell or Shared contract changes require a major bump; additive configuration fields and new package capabilities stay within `1.x`.
 
 ## Identity example: Media Order
 
