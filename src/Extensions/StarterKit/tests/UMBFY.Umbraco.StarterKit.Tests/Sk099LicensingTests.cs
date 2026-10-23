@@ -240,6 +240,77 @@ public sealed class Sk099LicensingTests
         Assert.Equal(UmbfyLicenceMode.Free, licensing.ForHost("example.com").Mode);
     }
 
+    // ------------------------------------------------------------------ UMBFY portal subscription (Hub)
+
+    private static UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseInfo HubInfo(
+        UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseState state,
+        IReadOnlyList<string>? capabilities,
+        string plan = "Portal Business") => new()
+    {
+        PackageId = StarterKitConstants.PackageId,
+        State = state,
+        IsUsable = UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseMapper.IsUsableState(state),
+        PlanName = plan,
+        Capabilities = capabilities,
+        ValidUntil = Now.AddMonths(1),
+        ManageSubscriptionUrl = "https://portal.example/subscriptions",
+    };
+
+    [Fact]
+    public void HubSubscription_LicensesHostsWithoutAKey_WithThePlansFeatures()
+    {
+        (UmbfyLicensing licensing, _, _) = Licensing();
+        int changes = 0;
+        licensing.Changed += (_, _) => changes++;
+        licensing.SetHubLicence(HubInfo(UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseState.Active, [StarterKitConstants.TeamComponentId]));
+
+        UmbfyEntitlements live = licensing.ForHost("client-site.com");
+        Assert.Equal(UmbfyLicenceMode.Production, live.Mode);
+        Assert.Equal("Portal Business", live.Plan);
+        Assert.True(live.AllowsElement("umbfyTeam"));
+        Assert.False(live.AllowsElement("umbfyMap"));
+        Assert.True(licensing.ForBackoffice("cms.client-site.com").Has(StarterKitConstants.TeamComponentId));
+        Assert.Equal(1, changes);
+
+        // The same licence again changes nothing.
+        licensing.SetHubLicence(HubInfo(UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseState.Active, [StarterKitConstants.TeamComponentId]));
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void HubSubscription_WithoutAFeatureList_LicensesTheWholePackage()
+    {
+        (UmbfyLicensing licensing, _, _) = Licensing();
+        licensing.SetHubLicence(HubInfo(UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseState.Trial, null));
+        Assert.Empty(licensing.ForHost("client-site.com").Locked());
+    }
+
+    [Fact]
+    public void HubSubscription_ThatCannotBeUsed_GivesTheBasicsOnly()
+    {
+        (UmbfyLicensing licensing, _, _) = Licensing();
+        licensing.SetHubLicence(HubInfo(UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseState.Suspended, null));
+        Assert.Equal(UmbfyLicenceMode.Free, licensing.ForHost("client-site.com").Mode);
+        Assert.False(licensing.Hub!.Usable);
+
+        licensing.SetHubLicence(HubInfo(UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseState.Grace, [StarterKitConstants.TeamComponentId]));
+        Assert.Equal(UmbfyLicenceMode.Grace, licensing.ForHost("client-site.com").Mode);
+    }
+
+    [Fact]
+    public void LicenceKey_ForAHost_WinsOverTheHubSubscription()
+    {
+        (UmbfyLicensing licensing, _, _) = Licensing(Issue([StarterKitConstants.MapComponentId], plan: "Key plan"));
+        licensing.SetHubLicence(HubInfo(UMBFY.Umbraco.Shared.Licensing.UmbfyLicenseState.Active, [StarterKitConstants.TeamComponentId]));
+
+        UmbfyEntitlements keyed = licensing.ForHost("example.com");
+        Assert.Equal("Key plan", keyed.Plan);
+        Assert.True(keyed.AllowsElement("umbfyMap"));
+        Assert.False(keyed.AllowsElement("umbfyTeam"));
+        Assert.Equal("Portal Business", licensing.ForHost("other-site.com").Plan);
+        Assert.Equal(UmbfyLicenceMode.Development, licensing.ForHost("site.test").Mode);
+    }
+
     // ------------------------------------------------------------------ catalogue, plans, kits
 
     [Fact]
@@ -316,6 +387,39 @@ public sealed class Sk099LicensingTests
         (UmbfyLicenceSigner? signer, string? problem) = UmbfyLicenceIssuer.CreateSigner(new StarterKitLicenceIssuerOptions(), ["umbfy-starterkit-2026-1"]);
         Assert.Null(signer);
         Assert.Contains("private signing key", problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The UMBFY portal's copy of the feature catalogue (plan editor). Regenerate after changing features:
+    /// UMBFY_UPDATE_GENERATED=1 dotnet test --filter PortalCapabilityCatalog
+    /// </summary>
+    [Fact]
+    public void PortalCapabilityCatalog_MatchesThePackage()
+    {
+        string expected = System.Text.Json.JsonSerializer.Serialize(
+            UmbfyFeatureCatalog.All.Select(f => new { key = f.Key, name = f.Name, group = f.Group, core = f.Core }),
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
+        string path = Path.Combine(RepoRoot(), "src", "Ecosystem", "UMBFY.Ecosystem.Application", "Catalog", StarterKitConstants.PackageId + ".capabilities.json");
+        if (Environment.GetEnvironmentVariable("UMBFY_UPDATE_GENERATED") == "1")
+        {
+            File.WriteAllText(path, expected);
+        }
+
+        Assert.True(File.Exists(path), "Missing " + path);
+        Assert.Equal(expected, File.ReadAllText(path).Replace("\r\n", "\n"));
+    }
+
+    private static string RepoRoot()
+    {
+        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, "src", "Ecosystem")))
+            {
+                return dir.FullName;
+            }
+        }
+
+        throw new DirectoryNotFoundException("Could not locate the repository root from " + AppContext.BaseDirectory);
     }
 
     [Fact]

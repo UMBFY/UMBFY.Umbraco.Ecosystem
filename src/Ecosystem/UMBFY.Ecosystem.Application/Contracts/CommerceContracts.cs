@@ -242,4 +242,7 @@ public sealed class InstallationLicenseDto
     public DateTimeOffset? ValidToUtc { get; init; }
 
     public string? ManageSubscriptionUrl { get; init; }
+
+    /// <summary>Feature keys the plan includes; null when the plan does not restrict features.</summary>
+    public IReadOnlyList<string>? Capabilities { get; init; }
 }

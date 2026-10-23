@@ -35,6 +35,7 @@ public static class UmbfyLicenseMapper
             LastValidatedUtc = lastValidatedUtc ?? utcNow,
             PlanName = license.PlanName,
             ManageSubscriptionUrl = license.ManageSubscriptionUrl,
+            Capabilities = license.Capabilities?.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToArray(),
         };
     }
 

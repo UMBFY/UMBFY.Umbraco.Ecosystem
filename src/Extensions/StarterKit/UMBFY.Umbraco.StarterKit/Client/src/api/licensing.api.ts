@@ -29,6 +29,18 @@ export interface InstalledLicence {
 
 export type LicenceMode = "Free" | "Production" | "NonProduction" | "Grace" | "Development";
 
+/** The installation's UMBFY portal subscription, read through the UMBFY Hub. */
+export interface PortalSubscription {
+  plan?: string | null;
+  state: string;
+  usable: boolean;
+  allFeatures: boolean;
+  featureCount: number;
+  validUntil?: string | null;
+  reason?: string | null;
+  manageSubscriptionUrl?: string | null;
+}
+
 export interface LicensingStatus {
   host: string;
   mode: LicenceMode;
@@ -38,6 +50,7 @@ export interface LicensingStatus {
   features: LicenceFeature[];
   licences: InstalledLicence[];
   isIssuer: boolean;
+  subscription?: PortalSubscription | null;
 }
 
 export interface LicencePlan {
@@ -184,7 +197,7 @@ export function describeMode(status: Pick<LicensingStatus, "mode" | "plan" | "ho
     default:
       return {
         tone: "danger",
-        text: "No licence: only the basics (sections, columns, text, images, hero, contact form) are shown on the website. Add the licence key you received below.",
+        text: "No licence: only the basics (sections, columns, text, images, hero, contact form) are shown on the website. Add the licence key you received below, or connect this site to your UMBFY subscription with the UMBFY Hub.",
       };
   }
 }

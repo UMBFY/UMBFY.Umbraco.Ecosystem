@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Installation licences carry the plan's capabilities (the package features it includes). They reach
+  `UmbfyLicenseInfo.Capabilities` and are kept in the offline cache. This needs `UMBFY.Umbraco.Shared` 1.1.0; with
+  1.0.0 the capabilities are simply absent and packages treat the plan as unrestricted.
+
 ## 1.0.0-rc.1
 
 ### Changed

@@ -49,6 +49,14 @@ public interface IAdminCatalogManagementService
         UpdateAdminPlanRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Sets which package features the plan includes (or that it licenses the whole package).</summary>
+    Task<AdminPlanDetailDto> UpdatePlanCapabilitiesAsync(
+        Guid operatorId,
+        string operatorEmail,
+        Guid planId,
+        UpdateAdminPlanCapabilitiesRequest request,
+        CancellationToken cancellationToken = default);
+
     Task ActivatePlanAsync(
         Guid operatorId,
         string operatorEmail,

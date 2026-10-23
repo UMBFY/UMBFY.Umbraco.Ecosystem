@@ -73,6 +73,19 @@ public sealed class StarterKitLicensingController : ManagementApiControllerBase
                 ActivatedUtc = e.ActivatedUtc,
             }).ToArray(),
             IsIssuer = _issuer.IsConfigured,
+            Subscription = _licensing.Hub is { } hub
+                ? new SubscriptionModel
+                {
+                    Plan = hub.Plan,
+                    State = hub.State.ToString(),
+                    Usable = hub.Usable,
+                    AllFeatures = hub.Features is null,
+                    FeatureCount = hub.Features?.Count(f => UmbfyFeatureCatalog.Find(f) is { Core: false }) ?? 0,
+                    ValidUntil = hub.ValidUntil,
+                    Reason = hub.Reason,
+                    ManageSubscriptionUrl = hub.ManageSubscriptionUrl,
+                }
+                : null,
         });
     }
 
@@ -199,6 +212,29 @@ public sealed class LicensingStatusResponse
     public LicenceModel[] Licences { get; init; } = [];
 
     public bool IsIssuer { get; init; }
+
+    /// <summary>The installation's UMBFY portal subscription (UMBFY Hub), or null without the Hub.</summary>
+    public SubscriptionModel? Subscription { get; init; }
+}
+
+public sealed class SubscriptionModel
+{
+    public string? Plan { get; init; }
+
+    public string State { get; init; } = string.Empty;
+
+    public bool Usable { get; init; }
+
+    /// <summary>The plan does not restrict features.</summary>
+    public bool AllFeatures { get; init; }
+
+    public int FeatureCount { get; init; }
+
+    public DateTimeOffset? ValidUntil { get; init; }
+
+    public string? Reason { get; init; }
+
+    public string? ManageSubscriptionUrl { get; init; }
 }
 
 public sealed class FeatureModel

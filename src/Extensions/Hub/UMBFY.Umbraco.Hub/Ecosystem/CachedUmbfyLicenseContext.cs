@@ -180,6 +180,7 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
                         LastValidatedUtc = cached.LastValidatedUtc ?? lastOk,
                         PlanName = cached.PlanName,
                         ManageSubscriptionUrl = cached.ManageSubscriptionUrl,
+                        Capabilities = cached.Capabilities,
                     };
                 }
 
@@ -195,6 +196,7 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
                         LastValidatedUtc = cached.LastValidatedUtc ?? lastOk,
                         PlanName = cached.PlanName,
                         ManageSubscriptionUrl = cached.ManageSubscriptionUrl,
+                        Capabilities = cached.Capabilities,
                     };
                 }
 
@@ -217,6 +219,7 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
                     LastValidatedUtc = stale.LastValidatedUtc ?? staleOk,
                     PlanName = stale.PlanName,
                     ManageSubscriptionUrl = stale.ManageSubscriptionUrl,
+                    Capabilities = stale.Capabilities,
                 };
             }
 

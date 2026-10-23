@@ -117,6 +117,8 @@ public interface IAdminApiClient
 
     Task<AdminPlanDetailDto?> UpdatePlanAsync(Guid id, UpdateAdminPlanRequest request, CancellationToken cancellationToken = default);
 
+    Task<AdminPlanDetailDto?> UpdatePlanCapabilitiesAsync(Guid id, UpdateAdminPlanCapabilitiesRequest request, CancellationToken cancellationToken = default);
+
     Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task RetirePlanAsync(Guid id, CancellationToken cancellationToken = default);
@@ -479,6 +481,12 @@ public sealed class AdminApiClient : IAdminApiClient
         UpdateAdminPlanRequest request,
         CancellationToken cancellationToken = default) =>
         PutAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}", request, cancellationToken);
+
+    public Task<AdminPlanDetailDto?> UpdatePlanCapabilitiesAsync(
+        Guid id,
+        UpdateAdminPlanCapabilitiesRequest request,
+        CancellationToken cancellationToken = default) =>
+        PutAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}/capabilities", request, cancellationToken);
 
     public async Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"api/admin/v1/plans/{id:D}/activate", new { }, cancellationToken)

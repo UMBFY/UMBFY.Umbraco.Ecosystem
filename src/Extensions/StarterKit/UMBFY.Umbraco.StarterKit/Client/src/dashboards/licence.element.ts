@@ -9,6 +9,7 @@ import {
   removeLicence,
   type InstalledLicence,
   type LicensingStatus,
+  type PortalSubscription,
 } from "../api/licensing.api.js";
 import "./licence-issuer.element.js";
 
@@ -102,6 +103,8 @@ export class UmbfyLicenceElement extends UmbLitElement {
         </p>
       </uui-box>
 
+      ${s.subscription ? this.#renderSubscription(s.subscription) : nothing}
+
       <uui-box headline="Licence keys">
         ${s.licences.length
           ? html`<table>
@@ -127,6 +130,23 @@ export class UmbfyLicenceElement extends UmbLitElement {
 
       ${s.isIssuer ? html`<umbfy-sk-licence-issuer .getConfig=${this.getConfig}></umbfy-sk-licence-issuer>` : nothing}
     `;
+  }
+
+  #renderSubscription(sub: PortalSubscription) {
+    return html`<uui-box headline="UMBFY subscription">
+      <div class="notice notice--${sub.usable ? "positive" : "warning"}" role="status">
+        ${sub.usable
+          ? html`<strong>${sub.plan ?? "Subscription"}</strong> (${sub.state}) through the UMBFY Hub:
+              ${sub.allFeatures ? "every feature" : `${sub.featureCount} features`} on this installation's addresses that have no licence key of their own.`
+          : html`The subscription cannot be used: ${sub.reason ?? sub.state}.`}
+      </div>
+      <dl>
+        ${sub.validUntil ? html`<dt>Valid until</dt><dd>${new Date(sub.validUntil).toLocaleDateString()}</dd>` : nothing}
+        ${sub.manageSubscriptionUrl
+          ? html`<dt>Manage</dt><dd><a href=${sub.manageSubscriptionUrl} target="_blank" rel="noopener">Plans and billing in the UMBFY portal</a></dd>`
+          : nothing}
+      </dl>
+    </uui-box>`;
   }
 
   #renderLicence(l: InstalledLicence) {

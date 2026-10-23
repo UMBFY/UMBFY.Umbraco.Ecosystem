@@ -122,6 +122,12 @@ public sealed class UmbfyInstallationLicenseDto
     public DateTimeOffset? ValidToUtc { get; init; }
 
     public string? ManageSubscriptionUrl { get; init; }
+
+    /// <summary>
+    /// Feature keys the licensed plan includes (e.g. Starter Kit blocks and modules). Null when the plan does not
+    /// restrict features, so the whole package is licensed.
+    /// </summary>
+    public IReadOnlyList<string>? Capabilities { get; init; }
 }
 
 public sealed class UmbfyInstallationRegistrationRequest

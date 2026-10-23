@@ -145,6 +145,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<Licensing.IUmbfyLicenceIssuer, Licensing.UmbfyLicenceIssuer>();
         builder.Services.AddScoped<Licensing.IUmbfyRequestEntitlements, Licensing.UmbfyRequestEntitlements>();
         builder.Services.AddHostedService<Licensing.UmbfyLicenceCacheEviction>();
+        builder.Services.AddHostedService<Licensing.UmbfyHubLicenceRefresh>();
         builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add<Licensing.UmbfyBackofficeLicenceFilter>());
         builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
         builder.Services.AddScoped<ContactFormSubmissionHandler>();

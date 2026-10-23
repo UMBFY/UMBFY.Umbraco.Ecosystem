@@ -196,3 +196,55 @@ public sealed class UmbfyLicenceCacheEviction : IHostedService
         });
     }
 }
+
+/// <summary>
+/// Keeps the installation's UMBFY portal subscription current when the UMBFY Hub is installed: asks the Hub for the
+/// Starter Kit licence shortly after start and every 5 minutes, off the request path (the Hub caches it and keeps it
+/// usable offline for a while).
+/// </summary>
+public sealed class UmbfyHubLicenceRefresh : BackgroundService
+{
+    private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+
+    private readonly IUmbfyLicensing _licensing;
+    private readonly IServiceProvider _services;
+    private readonly ILogger<UmbfyHubLicenceRefresh> _logger;
+
+    public UmbfyHubLicenceRefresh(IUmbfyLicensing licensing, IServiceProvider services, ILogger<UmbfyHubLicenceRefresh> logger)
+    {
+        _licensing = licensing;
+        _services = services;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (_services.GetService<UMBFY.Umbraco.Shared.Licensing.IUmbfyLicenseContext>() is not { } hub)
+        {
+            return; // The UMBFY Hub is not installed: licence keys only.
+        }
+
+        try
+        {
+            await Task.Delay(FirstDelay, stoppingToken).ConfigureAwait(false);
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    _licensing.SetHubLicence(await hub.GetAsync(StarterKitConstants.PackageId, stoppingToken).ConfigureAwait(false));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "The UMBFY Hub licence could not be read; the last one stays in use.");
+                }
+
+                await Task.Delay(Interval, stoppingToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Shutting down.
+        }
+    }
+}

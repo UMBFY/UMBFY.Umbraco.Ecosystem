@@ -1,0 +1,236 @@
+[
+  {
+    "key": "umbfy.core.layout",
+    "name": "Sections, columns, images and spacers",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "umbfy.component.text-section",
+    "name": "Text",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "umbfy.component.hero",
+    "name": "Hero",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "umbfy.core.forms",
+    "name": "Contact form and search results",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "umbfy.theme.neutral",
+    "name": "Neutral look",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "umbfy.kit.blank",
+    "name": "Blank website",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "umbfy.component.feature-grid",
+    "name": "Feature Grid",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.card-grid",
+    "name": "Card Grid",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.content-media",
+    "name": "Content + Media",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.cta-banner",
+    "name": "Call to Action",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.faq-accordion",
+    "name": "Accordion (FAQ)",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.tabs",
+    "name": "Tabs",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.testimonials",
+    "name": "Testimonials",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.statistics",
+    "name": "Statistics",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.logo-cloud",
+    "name": "Logo Cloud",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.pricing-table",
+    "name": "Pricing",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.icon-list",
+    "name": "Icon List",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.image-gallery",
+    "name": "Image Gallery",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.video-embed",
+    "name": "Video",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.related-content",
+    "name": "Page Listing",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.team",
+    "name": "Team",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.process",
+    "name": "Process",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.case-study",
+    "name": "Case Studies",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.countdown",
+    "name": "Countdown",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.schedule",
+    "name": "Schedule",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.map",
+    "name": "Map & Location",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.embed",
+    "name": "Safe Embed",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.code",
+    "name": "Code Block",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.component.newsletter",
+    "name": "Newsletter Signup",
+    "group": "Blocks",
+    "core": false
+  },
+  {
+    "key": "umbfy.module.blog",
+    "name": "Blog & articles",
+    "group": "Modules",
+    "core": false
+  },
+  {
+    "key": "umbfy.module.bottom-dock",
+    "name": "Phone bottom bar",
+    "group": "Modules",
+    "core": false
+  },
+  {
+    "key": "umbfy.theme.studio",
+    "name": "Studio look",
+    "group": "Looks",
+    "core": false
+  },
+  {
+    "key": "umbfy.theme.launch",
+    "name": "Launch look",
+    "group": "Looks",
+    "core": false
+  },
+  {
+    "key": "umbfy.theme.harbor",
+    "name": "Harbor look",
+    "group": "Looks",
+    "core": false
+  },
+  {
+    "key": "umbfy.theme.advisor",
+    "name": "Advisor look",
+    "group": "Looks",
+    "core": false
+  },
+  {
+    "key": "umbfy.kit.agency",
+    "name": "Agency & Studio kit",
+    "group": "Starter kits",
+    "core": false
+  },
+  {
+    "key": "umbfy.kit.saas",
+    "name": "SaaS & Product kit",
+    "group": "Starter kits",
+    "core": false
+  },
+  {
+    "key": "umbfy.kit.local-business",
+    "name": "Local Business kit",
+    "group": "Starter kits",
+    "core": false
+  },
+  {
+    "key": "umbfy.kit.consultant",
+    "name": "Consultant kit",
+    "group": "Starter kits",
+    "core": false
+  }
+]

@@ -68,4 +68,23 @@ public sealed class UmbfyLicenseMapperTests
         Assert.Equal(dto.ManageSubscriptionUrl, info.ManageSubscriptionUrl);
         Assert.Contains("ends soon", info.Reason, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void FromInstallationLicense_CarriesThePlansCapabilities()
+    {
+        UmbfyInstallationLicenseDto Dto(IReadOnlyList<string>? capabilities) => new()
+        {
+            PackageId = "UMBFY.Umbraco.StarterKit",
+            ProductName = "Starter Kit",
+            PlanName = "Business",
+            Status = "Active",
+            HumanStatus = "Active",
+            ValidToUtc = Now.AddDays(30),
+            Capabilities = capabilities,
+        };
+
+        Assert.Equal(["umbfy.component.team", "umbfy.module.blog"],
+            UmbfyLicenseMapper.FromInstallationLicense(Dto([" umbfy.component.team ", "", "umbfy.module.blog"]), Now).Capabilities);
+        Assert.Null(UmbfyLicenseMapper.FromInstallationLicense(Dto(null), Now).Capabilities);
+    }
 }

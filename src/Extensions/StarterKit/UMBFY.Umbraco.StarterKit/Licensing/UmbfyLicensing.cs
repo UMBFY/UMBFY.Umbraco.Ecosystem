@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.Shared.Licensing;
 using UMBFY.Umbraco.StarterKit.Core;
 using Umbraco.Cms.Core.Services;
 
@@ -16,6 +17,40 @@ public sealed record UmbfyLicenceEntry(
     bool InGrace,
     string? ActivatedBy,
     DateTimeOffset? ActivatedUtc);
+
+/// <summary>
+/// The installation's licence from the UMBFY portal, through the UMBFY Hub package (subscription-based, bound to this
+/// installation). <see cref="Features"/> is null when the plan does not restrict features: the whole package.
+/// </summary>
+public sealed record UmbfyHubLicence(
+    string? Plan,
+    UmbfyLicenseState State,
+    bool Usable,
+    IReadOnlySet<string>? Features,
+    DateTimeOffset? ValidUntil,
+    string? Reason,
+    string? ManageSubscriptionUrl)
+{
+    public static UmbfyHubLicence From(UmbfyLicenseInfo info) => new(
+        info.PlanName ?? info.Edition,
+        info.State,
+        info.IsUsable,
+        info.Capabilities?.ToHashSet(StringComparer.OrdinalIgnoreCase),
+        info.ValidUntil,
+        info.Reason,
+        info.ManageSubscriptionUrl);
+
+    /// <summary>What the subscription gives every host this install serves (when usable).</summary>
+    public UmbfyEntitlements? Entitlements() => !Usable
+        ? null
+        : new UmbfyEntitlements(
+            State == UmbfyLicenseState.Grace ? UmbfyLicenceMode.Grace : UmbfyLicenceMode.Production,
+            Features ?? UmbfyFeatureCatalog.All.Select(f => f.Key).ToHashSet(StringComparer.OrdinalIgnoreCase),
+            Plan,
+            ExpiresUtc: ValidUntil);
+
+    internal string Signature => $"{Plan}|{State}|{Usable}|{ValidUntil:O}|{(Features is null ? "*" : string.Join(',', Features.Order(StringComparer.Ordinal)))}";
+}
 
 /// <summary>Result of pasting a licence key in the backoffice.</summary>
 public sealed record UmbfyLicenceActivation(bool Success, string Message, UmbfyLicence? Licence);
@@ -40,6 +75,12 @@ public interface IUmbfyLicensing
 
     bool Remove(string licenceId);
 
+    /// <summary>The installation's UMBFY portal subscription (UMBFY Hub), or null when the Hub is not installed.</summary>
+    UmbfyHubLicence? Hub { get; }
+
+    /// <summary>Records the latest licence from the UMBFY Hub (called by the background refresh).</summary>
+    void SetHubLicence(UmbfyLicenseInfo? info);
+
     /// <summary>Raised after licences change on this server.</summary>
     event EventHandler? Changed;
 }
@@ -58,6 +99,7 @@ public sealed class UmbfyLicensing : IUmbfyLicensing
     private readonly Lock _gate = new();
     private State? _state;
     private long _version;
+    private UmbfyHubLicence? _hub;
 
     public UmbfyLicensing(
         IKeyValueService store,
@@ -127,8 +169,26 @@ public sealed class UmbfyLicensing : IUmbfyLicensing
             return forHost;
         }
 
-        List<UmbfyLicenceEntry> valid = Current().Entries.Where(e => e.Licence is not null).ToList();
-        return valid.Count == 0 ? UmbfyEntitlements.Free : Merge(valid, valid.All(e => e.InGrace) ? UmbfyLicenceMode.Grace : UmbfyLicenceMode.Production);
+        State state = Current();
+        List<UmbfyLicenceEntry> valid = state.Entries.Where(e => e.Licence is not null).ToList();
+        return valid.Count == 0
+            ? state.Hub?.Entitlements() ?? UmbfyEntitlements.Free
+            : Merge(valid, valid.All(e => e.InGrace) ? UmbfyLicenceMode.Grace : UmbfyLicenceMode.Production);
+    }
+
+    public UmbfyHubLicence? Hub => _hub;
+
+    public void SetHubLicence(UmbfyLicenseInfo? info)
+    {
+        UmbfyHubLicence? next = info is null || info.State == UmbfyLicenseState.Unknown ? null : UmbfyHubLicence.From(info);
+        if (next?.Signature == _hub?.Signature)
+        {
+            return;
+        }
+
+        _hub = next;
+        _logger.LogInformation("UMBFY Hub licence for the Starter Kit: {Plan} ({State})", next?.Plan ?? "none", next?.State.ToString() ?? "none");
+        Invalidate();
     }
 
     public IReadOnlyList<UmbfyLicenceEntry> Licences() => Current().Entries;
@@ -199,7 +259,8 @@ public sealed class UmbfyLicensing : IUmbfyLicensing
         List<UmbfyLicenceEntry> covering = production.Count > 0 ? production : nonProduction;
         if (covering.Count == 0)
         {
-            return UmbfyEntitlements.Free;
+            // No key for this host: the installation's portal subscription (UMBFY Hub), if any.
+            return state.Hub?.Entitlements() ?? UmbfyEntitlements.Free;
         }
 
         UmbfyLicenceMode mode = covering.All(e => e.InGrace)
@@ -279,8 +340,9 @@ public sealed class UmbfyLicensing : IUmbfyLicensing
             entries.Add(Entry(stored.Key, "Backoffice", stored.By, stored.At, now));
         }
 
-        string signature = string.Join('|', entries.Select(e => (e.Licence?.LicenceId ?? e.Error) + ":" + e.InGrace));
-        return new State(entries, now, signature, 0);
+        UmbfyHubLicence? hub = _hub;
+        string signature = string.Join('|', entries.Select(e => (e.Licence?.LicenceId ?? e.Error) + ":" + e.InGrace)) + "|hub:" + hub?.Signature;
+        return new State(entries, now, signature, 0, hub);
     }
 
     private UmbfyLicenceEntry Entry(string key, string source, string? by, DateTimeOffset? at, DateTimeOffset now)
@@ -307,7 +369,7 @@ public sealed class UmbfyLicensing : IUmbfyLicensing
 
     private sealed record StoredKey(string Key, string? By, DateTimeOffset? At);
 
-    private sealed record State(List<UmbfyLicenceEntry> Entries, DateTimeOffset LoadedUtc, string Signature, long Version)
+    private sealed record State(List<UmbfyLicenceEntry> Entries, DateTimeOffset LoadedUtc, string Signature, long Version, UmbfyHubLicence? Hub)
     {
         public Dictionary<string, UmbfyEntitlements> ByHost { get; } = new(StringComparer.Ordinal);
     }

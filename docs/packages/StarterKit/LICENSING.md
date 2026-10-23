@@ -1,5 +1,9 @@
 # Licensing: plans and domain licences (0.99)
 
+> Two ways to license a site, using the same feature keys:
+> - **Licence keys** you issue yourself (Plans & licences, below).
+> - **UMBFY portal subscriptions**, which reach the site through the UMBFY Hub (see "Licences from the UMBFY portal").
+
 You sell the Starter Kit in **plans** (packages). A plan is a set of features: blocks, modules, looks (themes) and
 starter kits. A customer's website gets a **licence** for its production domain, and the website then offers and
 shows only what its plan includes.
@@ -144,6 +148,27 @@ the key breaks its signature.
 | POST | `issuer/plans` | `{ id?, name, description, features[] }` |
 | DELETE | `issuer/plans/{id}` | |
 | POST | `issuer/licences` | `{ planId, customer, domains[], nonProductionHosts[], expiresUtc }` |
+
+## Licences from the UMBFY portal (UMBFY Hub)
+
+With the UMBFY Hub package installed and the installation activated in the UMBFY portal, the Starter Kit also uses the
+installation's **subscription**:
+
+1. **Choose the features:** in Admin › Commerce › Plans › **Features included**, tick the blocks, modules, looks and
+   kits the plan includes, or leave it on "Every feature of the product".
+2. **The site picks it up:** a customer subscribes and assigns the licence to their installation. The Hub reads it
+   about 15 seconds after the site starts and every 5 minutes after that, off the request path, and keeps it usable
+   offline for up to 72 hours.
+3. **Which hosts it covers:**
+   - Every host this installation serves that has **no licence key of its own** gets the plan's features.
+   - A licence key for a host wins over the subscription for that host.
+   - Local development hosts still get everything.
+4. **When it cannot be used** (suspended, revoked, expired after its grace period, unavailable): hosts without a key
+   fall back to the Basics.
+
+The Licence tab shows the subscription (plan, state, valid until, and a link to manage it in the portal) above the
+licence keys. Both sources can be used together, for example the portal for SaaS customers and offline keys for
+agency-hosted sites.
 
 ## What this protects, and what it does not
 
