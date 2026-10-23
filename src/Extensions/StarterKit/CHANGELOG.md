@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.93.0
+
+**Icon List, Countdown and Schedule: new styles, buttons, icon style, timer units and end behaviour, day headings
+everywhere, and richer sessions.**
+
+- **Icon List:**
+  - New **Icon Grid**, **Divided Rows** and **Side by Side** styles; clearer names (List, Two Columns, Chips).
+  - **Icon Style** setting (Plain, Circle, Square) as a visual picker.
+  - **Grid Layout** (columns per device) and **Buttons**.
+- **Countdown:**
+  - New **Banner** and **Side by Side** styles; Stacked is now named Large Numbers.
+  - **Units:** all, no seconds, days and hours, or days only.
+  - **When It Ends:** show the message, hide the block, or show zeros.
+  - **Buttons**, centred under a centred timer.
+  - The end date is announced to screen readers, and the units list is a `timer`.
+- **Schedule:**
+  - Day headings in every style when there are several days (only By Day showed days before).
+  - New **Timeline** style; By Day is now named Day Tabs.
+  - Sessions get a **Tag**, a **Location** and a **Link**; section **Buttons**.
+  - Correct heading levels for days and sessions.
+- **Fixed:**
+  - When a countdown ended with a message, the zeros stayed visible under it.
+  - Tabs' Intro Text Style is back (Tabs has had a Description since 0.86).
+- **Schema:** additive only.
+  - 3 data types and 9 optional fields.
+  - The stylesheet targets list modifiers instead of the section's variant class.
+  - See `docs/packages/StarterKit/ICONLIST-COUNTDOWN-SCHEDULE.md`.
+
 ## 0.92.0
 
 **Image Gallery and Video: a real lightbox, Mosaic, image shape and columns, video files from Media, and text with buttons

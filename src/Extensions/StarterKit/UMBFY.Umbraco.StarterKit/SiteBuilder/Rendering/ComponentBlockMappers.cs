@@ -425,7 +425,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     heading.Text,
                     FeatureItems(c),
                     PublishedValues.Text(c, "description"),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c),
+                    IconStyle: PublishedValues.Text(context.Settings, "iconStyle") ?? "plain",
+                    Columns: BlockMappingServices.DesktopColumns(context.Settings, 3)),
                 content => content.Items.Count > 0,
                 _markup.RenderIconList),
 
@@ -521,9 +524,14 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                         PublishedValues.Text(c, "hoursLabel") ?? "Hours",
                         PublishedValues.Text(c, "minutesLabel") ?? "Minutes",
                         PublishedValues.Text(c, "secondsLabel") ?? "Seconds",
-                        HeadingLevel: headingLevel);
+                        HeadingLevel: headingLevel,
+                        Buttons: _services.ButtonGroup(c),
+                        Units: CountdownLayout.Units(PublishedValues.Text(c, "units")),
+                        WhenEnded: CountdownLayout.WhenEnded(PublishedValues.Text(c, "whenEnded")));
                 },
-                content => content.Heading.Length > 0 || content.TargetUtc > DateTimeOffset.MinValue,
+                // "Hide the block" once the target has passed (the script hides it at the moment it ends).
+                content => (content.Heading.Length > 0 || content.TargetUtc > DateTimeOffset.MinValue) &&
+                           !(content.WhenEnded == "hide" && content.TargetUtc > DateTimeOffset.MinValue && content.TargetUtc <= DateTimeOffset.UtcNow),
                 _markup.RenderCountdown),
 
             ComponentSchemaAliases.ScheduleContent => Build(context, StarterKitConstants.ScheduleComponentId, "schedule",
@@ -532,7 +540,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     ScheduleSessions(c),
                     eyebrow,
                     PublishedValues.Text(c, "description"),
-                    HeadingLevel: headingLevel),
+                    HeadingLevel: headingLevel,
+                    Buttons: _services.ButtonGroup(c)),
                 content => content.Sessions.Count > 0,
                 _markup.RenderSchedule),
 
@@ -953,7 +962,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 PublishedValues.Text(item, "speaker"),
                 _services.Media.Image(item, "speakerPhoto")?.Url,
                 order++,
-                Appearance: _services.CardAppearance(settings, 1)));
+                Appearance: _services.CardAppearance(settings, 1),
+                Location: PublishedValues.Text(item, "location"),
+                Link: PublishedValues.Link(item, "link"),
+                Tag: PublishedValues.Text(item, "tag")));
         }
 
         return sessions.Count > 0 ? sessions : BlockMappingServices.LegacyItems<ScheduleSession>(c, "itemsJson");

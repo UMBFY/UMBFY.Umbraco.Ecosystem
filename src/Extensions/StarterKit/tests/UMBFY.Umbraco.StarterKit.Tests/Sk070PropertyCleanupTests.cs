@@ -70,9 +70,10 @@ public sealed class Sk070PropertyCleanupTests
         ]);
         string html = Marketing.RenderIconList(new MarketingRenderModel<IconListContent>(content, "vertical", "t", "umbfy-block"));
 
-        Assert.Contains("<li><div><strong>Plain</strong>", html, StringComparison.Ordinal);
+        // 0.93: every item has the item / body classes (the Icon List styles target them).
+        Assert.Contains("<li class=\"umbfy-icon-list__item\"><div class=\"umbfy-icon-list__body\"><strong class=\"umbfy-icon-list__title\">Plain</strong>", html, StringComparison.Ordinal);
         Assert.Contains("<li class=\"umbfy-icon-list__item umbfy-scheme umbfy-scheme--brand\" style=\"--x:1\">", html, StringComparison.Ordinal);
-        Assert.Contains("<h4>Styled</h4>", html, StringComparison.Ordinal);
+        Assert.Contains("<h4 class=\"umbfy-icon-list__title\">Styled</h4>", html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"umbfy-type-body-small\">Text</p>", html, StringComparison.Ordinal);
     }
 
@@ -87,7 +88,8 @@ public sealed class Sk070PropertyCleanupTests
     [Fact]
     public void Schema_NoIntroTextStyleWhereThereIsNoIntro_AndItIsRetiredOnUpgrade()
     {
-        Assert.Contains(new RetiredProperty(ComponentSchemaAliases.TabsSettingsKey, SiteBuilderAliases.TextStyle), RetiredSchema.Properties);
+        // 0.93: Tabs has a Description (since 0.86), so its Intro Text Style is installed again too.
+        Assert.DoesNotContain(new RetiredProperty(ComponentSchemaAliases.TabsSettingsKey, SiteBuilderAliases.TextStyle), RetiredSchema.Properties);
         // 0.92: Video has a Description again, so its Intro Text Style is installed, not retired.
         Assert.DoesNotContain(new RetiredProperty(ComponentSchemaAliases.VideoEmbedSettingsKey, SiteBuilderAliases.TextStyle), RetiredSchema.Properties);
     }

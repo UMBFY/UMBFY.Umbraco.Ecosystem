@@ -115,7 +115,10 @@ public sealed record IconListContent(
     string Heading,
     IReadOnlyList<FeatureItem> Items,
     string? Description = null,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    string IconStyle = "plain",
+    int Columns = 3);
 
 public sealed record RelatedContentSection(
     string Heading,
@@ -192,14 +195,18 @@ public sealed record CountdownContent(
     string HoursLabel = "Hours",
     string MinutesLabel = "Minutes",
     string SecondsLabel = "Seconds",
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    string Units = "all",
+    string WhenEnded = "message");
 
 public sealed record ScheduleContent(
     string Heading,
     IReadOnlyList<ScheduleSession> Sessions,
     string? Eyebrow = null,
     string? Description = null,
-    int HeadingLevel = 2);
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null);
 
 public sealed record CaseStudyContent(
     string Heading,

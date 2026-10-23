@@ -355,6 +355,11 @@ public static class SiteBuilderAliases
     // 0.92 Video Embed: the Media Source editor limited to a video file, YouTube or Vimeo (the block has its own poster).
     public static readonly Guid VideoSourceDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003a");
 
+    // 0.93 Icon List / Countdown: icon style (Visual Choice), timer units and what happens when it ends.
+    public static readonly Guid IconStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003b");
+    public static readonly Guid CountdownUnitsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003c");
+    public static readonly Guid CountdownEndDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003d");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");

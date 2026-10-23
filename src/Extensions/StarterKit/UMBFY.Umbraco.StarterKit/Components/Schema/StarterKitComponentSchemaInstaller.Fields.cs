@@ -29,8 +29,26 @@ public sealed partial class StarterKitComponentSchemaInstaller
     internal static readonly IReadOnlyList<(Guid ElementKey, IReadOnlyDictionary<string, (string Name, string Description)> Labels)> ContentLabels =
     [
         (ComponentSchemaAliases.CountdownContentKey, Labels(
+            ("description", "Description", "Short paragraph under the heading (beside the timer in Banner and Side by Side)."),
             ("targetDate", "Target date", "Date, time and time zone the timer counts down to. Without one no timer shows."),
-            ("expiredMessage", "Expired message", "Shown instead of the timer once it reaches zero (the timer shows zeros without one)."))),
+            ("units", "Units", CountdownUnitsHelp),
+            ("whenEnded", "When It Ends", CountdownEndHelp),
+            ("expiredMessage", "Expired message", "Shown instead of the timer once it reaches zero (the timer shows zeros without one)."),
+            ("buttons", "Buttons", CountdownButtonsHelp))),
+        (ComponentSchemaAliases.IconListContentKey, Labels(
+            ("description", "Description", "Short paragraph under the heading (beside the items in Side by Side)."),
+            ("items", "Items", "Icon, title (optionally linked), badge and a short line each."),
+            ("buttons", "Buttons", IconListButtonsHelp))),
+        (ComponentSchemaAliases.ScheduleContentKey, Labels(
+            ("description", "Description", "Short paragraph under the heading."),
+            ("items", "Sessions", "In order. Sessions with the same Day are grouped under it (or on its tab in Day Tabs)."),
+            ("buttons", "Buttons", ScheduleButtonsHelp))),
+        (ComponentSchemaAliases.ScheduleSessionKey, Labels(
+            ("day", "Day", "Groups sessions, e.g. \"Day one\" or \"Friday 14 March\". Leave empty for a one-day event."),
+            ("time", "Time", "As visitors should read it, e.g. \"9:30 – 10:30\"."),
+            ("title", "Title", "Session name. Links to Link when set."),
+            ("speaker", "Speaker", "Optional speaker name(s)."),
+            ("speakerPhoto", "Speaker Photo", "Optional small round photo beside the speaker name."))),
         (ComponentSchemaAliases.CardGridContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
             ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
@@ -476,6 +494,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.CaseStudyItemKey, ["title", "category", "client", "summary", "result", "image", "imageAlt", "link"]),
         (ComponentSchemaAliases.RelatedContentKey, ["heading", "description", "maxItems", "hideImages", "hideDates", "hideExcerpts", "buttons"]),
         (ComponentSchemaAliases.ImageGalleryContentKey, ["heading", "description", "enableLightbox", "buttons"]),
+        (ComponentSchemaAliases.IconListContentKey, ["heading", "description", "buttons"]),
+        (ComponentSchemaAliases.CountdownContentKey, ["heading", "description", "targetDate", "units", "whenEnded", "expiredMessage", "daysLabel", "hoursLabel", "minutesLabel", "secondsLabel", "buttons"]),
+        (ComponentSchemaAliases.ScheduleContentKey, ["heading", "description", "buttons"]),
+        (ComponentSchemaAliases.ScheduleSessionKey, ["day", "time", "title", "tag", "location", "description", "speaker", "speakerPhoto", "link"]),
         (ComponentSchemaAliases.VideoEmbedContentKey, ["heading", "description", "sourceUrl", "poster", "aspectRatio", "caption", "buttons"]),
         (ComponentSchemaAliases.StatisticItemKey, ["value", "prefix", "suffix", "label", "description", "displayText", "iconKey"]),
         (ComponentSchemaAliases.TabItemKey, ["label", "iconKey", "content", "media", "mediaAlt", "buttons"]),

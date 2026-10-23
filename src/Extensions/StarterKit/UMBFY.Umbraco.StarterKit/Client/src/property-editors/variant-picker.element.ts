@@ -1028,6 +1028,130 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
         background-position: calc(100% - 6px) 40%, calc(100% - 6px) 58%, 0 0;
         padding-inline: 6px 40%;
       }
+      /* 0.93 Icon List: each mark an icon beside a line. Countdown: the units as numbers. Schedule: time + session. */
+      .thumb:is([data-layout^="icons-"], [data-layout^="timer-"], [data-layout^="agenda-"]) {
+        --e: var(--uui-color-border-emphasis);
+        --s: var(--uui-color-selected);
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(3, 1fr);
+        gap: 4px;
+      }
+      .thumb:is([data-layout^="icons-"], [data-layout^="timer-"], [data-layout^="agenda-"]) i {
+        border-radius: 2px;
+        background-color: transparent;
+      }
+      .thumb[data-layout^="icons-"] i {
+        background: radial-gradient(circle at 5px 50%, var(--s) 0 3px, transparent 3.5px),
+          linear-gradient(var(--e), var(--e)) 14px 50% / 60% 3px no-repeat;
+      }
+      .thumb:is([data-layout="icons-columns"], [data-layout="icons-grid"]) {
+        grid-template-columns: repeat(2, 1fr);
+        grid-template-rows: repeat(2, 1fr);
+      }
+      .thumb[data-layout="icons-grid"] {
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: 1fr;
+      }
+      .thumb[data-layout="icons-grid"] i {
+        background: radial-gradient(circle at 50% 30%, var(--s) 0 4px, transparent 4.5px),
+          linear-gradient(var(--e), var(--e)) 50% 70% / 70% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 50% 88% / 50% 2px no-repeat;
+      }
+      .thumb[data-layout="icons-chips"] {
+        grid-template-columns: repeat(3, auto);
+        grid-template-rows: 1fr;
+        align-content: center;
+      }
+      .thumb[data-layout="icons-chips"] i {
+        height: 12px;
+        width: 26px;
+        border-radius: 6px;
+        background: radial-gradient(circle at 6px 50%, var(--s) 0 2.5px, transparent 3px), color-mix(in srgb, var(--e) 45%, transparent);
+      }
+      .thumb[data-layout="icons-check"] i {
+        background: radial-gradient(circle at 5px 50%, #15803d 0 4px, transparent 4.5px),
+          linear-gradient(var(--e), var(--e)) 14px 50% / 60% 3px no-repeat;
+      }
+      .thumb[data-layout="icons-divided"] i {
+        border-bottom: 1px solid var(--e);
+        border-radius: 0;
+      }
+      .thumb[data-layout="icons-split"] {
+        padding-inline-start: 42%;
+        background: linear-gradient(var(--uui-color-selected), var(--uui-color-selected)) 6px 40% / calc(42% - 14px) 5px no-repeat,
+          linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) 6px 58% / calc(30% - 14px) 3px no-repeat,
+          var(--uui-color-surface-alt);
+      }
+      .thumb[data-layout^="timer-"] {
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: 1fr;
+        align-content: center;
+      }
+      .thumb[data-layout^="timer-"]::after {
+        content: "";
+      }
+      .thumb[data-layout^="timer-"] i,
+      .thumb[data-layout^="timer-"]::after {
+        height: 22px;
+        background: linear-gradient(var(--s), var(--s)) 50% 30% / 60% 8px no-repeat,
+          linear-gradient(var(--e), var(--e)) 50% 90% / 70% 2px no-repeat;
+      }
+      .thumb:is([data-layout="timer-cards"], [data-layout="timer-split"], [data-layout="timer-banner"]) i,
+      .thumb:is([data-layout="timer-cards"], [data-layout="timer-split"], [data-layout="timer-banner"])::after {
+        border: 1px solid var(--e);
+        border-radius: 3px;
+      }
+      .thumb[data-layout="timer-inline"] i,
+      .thumb[data-layout="timer-inline"]::after {
+        height: 10px;
+        background: linear-gradient(var(--s), var(--s)) 0 50% / 45% 6px no-repeat,
+          linear-gradient(var(--e), var(--e)) 100% 60% / 40% 2px no-repeat;
+      }
+      .thumb[data-layout="timer-minimal"] i,
+      .thumb[data-layout="timer-minimal"]::after {
+        background: linear-gradient(var(--s), var(--s)) 50% 50% / 60% 8px no-repeat;
+      }
+      .thumb:is([data-layout="timer-banner"], [data-layout="timer-split"]) {
+        grid-template-columns: repeat(3, 1fr);
+        padding-inline-start: 46%;
+        background: linear-gradient(var(--uui-color-selected), var(--uui-color-selected)) 6px 40% / calc(46% - 14px) 5px no-repeat,
+          linear-gradient(var(--uui-color-border-emphasis), var(--uui-color-border-emphasis)) 6px 58% / calc(32% - 14px) 3px no-repeat,
+          var(--uui-color-surface-alt);
+      }
+      .thumb[data-layout="timer-banner"] {
+        background-color: color-mix(in srgb, var(--uui-color-selected) 14%, var(--uui-color-surface-alt));
+      }
+      .thumb[data-layout="timer-split"]::after {
+        display: none;
+      }
+      .thumb[data-layout^="agenda-"] i {
+        border-bottom: 1px solid var(--e);
+        border-radius: 0;
+        background: linear-gradient(var(--s), var(--s)) 0 40% / 18% 3px no-repeat,
+          linear-gradient(var(--e), var(--e)) 30% 40% / 50% 3px no-repeat;
+      }
+      .thumb[data-layout="agenda-tabs"] {
+        grid-template-rows: 6px repeat(2, 1fr);
+      }
+      .thumb[data-layout="agenda-tabs"] i:first-child {
+        border: 0;
+        background: linear-gradient(var(--s), var(--s)) 0 0 / 22% 100% no-repeat,
+          linear-gradient(var(--e), var(--e)) 30% 0 / 22% 100% no-repeat;
+      }
+      .thumb:is([data-layout="agenda-cards"]) i {
+        border: 1px solid var(--e);
+        border-radius: 3px;
+        background-position: 4px 50%, 30% 50%;
+      }
+      .thumb[data-layout="agenda-compact"] {
+        gap: 1px;
+      }
+      .thumb[data-layout="agenda-timeline"] i {
+        border: 0;
+        background: radial-gradient(circle at 4px 50%, var(--s) 0 3px, transparent 3.5px),
+          linear-gradient(var(--e), var(--e)) 3px 0 / 2px 100% no-repeat,
+          linear-gradient(var(--e), var(--e)) 14px 50% / 60% 3px no-repeat;
+      }
       /* A large statement above the columns (Agency footer). */
       .thumb[data-layout="statement"] {
         grid-template-columns: 1fr 1fr;
