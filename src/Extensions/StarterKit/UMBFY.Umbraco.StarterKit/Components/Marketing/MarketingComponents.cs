@@ -547,6 +547,93 @@ public sealed class CountdownComponent : IComponentDescriptor
     public int CatalogSortOrder => 62;
 }
 
+public sealed class MapComponent : IComponentDescriptor
+{
+    public static MapComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.MapComponentId;
+    public string Name => "Map & Location";
+    public string Category => ComponentCategory.MediaAndGalleries.Id;
+    public string Description => "An OpenStreetMap or Google map with the address, phone, opening hours and directions. Loads only when the visitor asks.";
+    public string Icon => "icon-map-location";
+    public IReadOnlyList<string> Keywords { get; } = ["map", "location", "address", "directions", "google maps", "openstreetmap", "contact", "find us"];
+    public string ContentSchemaReference => "umbfy.content.map/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.MapContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.MapSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("split", "Map Beside Details", "Address, contact details, opening hours and buttons on one side, the map on the other."),
+        new("split-reverse", "Map First", "The map on the left, the details on the right. The details still come first on phones."),
+        new("banner", "Map Banner", "The map across the full width of the page, with the heading and details on a card over it (under it on phones)."),
+        new("overlay", "Map with Card", "The map in the page width with the details on a card over its corner."),
+        new("stacked", "Map Above Details", "The map, then the details in columns underneath."),
+        new("map-only", "Map Only", "Just the heading and the map."),
+    ];
+    public string DefaultVariantId => "split";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:map", "component:embed-js"];
+    public string ViewFolder => "Map";
+    public int CatalogSortOrder => 53;
+}
+
+public sealed class EmbedComponent : IComponentDescriptor
+{
+    public static EmbedComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.EmbedComponentId;
+    public string Name => "Safe Embed";
+    public string Category => ComponentCategory.MediaAndGalleries.Id;
+    public string Description => "A booking widget, form, dashboard or other page from an approved provider, in a sandboxed frame that loads when the visitor asks.";
+    public string Icon => "icon-code";
+    public IReadOnlyList<string> Keywords { get; } = ["embed", "iframe", "widget", "calendly", "typeform", "form", "booking", "dashboard"];
+    public string ContentSchemaReference => "umbfy.content.embed/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.EmbedContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.EmbedSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("contained", "Centred", "Heading and the embedded content centred, in a readable width."),
+        new("wide", "Page Width", "The embedded content across the page width."),
+        new("split", "Text Beside", "Heading, description and buttons beside the embedded content (above it on phones)."),
+    ];
+    public string DefaultVariantId => "contained";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:embed", "component:embed-js"];
+    public string ViewFolder => "Embed";
+    public int CatalogSortOrder => 54;
+}
+
+public sealed class CodeBlockComponent : IComponentDescriptor
+{
+    public static CodeBlockComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.CodeComponentId;
+    public string Name => "Code Block";
+    public string Category => ComponentCategory.ContentAndText.Id;
+    public string Description => "Code shown as text with its language, optional line numbers and a copy button. It is never run.";
+    public string Icon => "icon-brackets";
+    public IReadOnlyList<string> Keywords { get; } = ["code", "snippet", "developer", "docs", "example", "copy"];
+    public string ContentSchemaReference => "umbfy.content.code/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.CodeContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.CodeSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("dark", "Dark Panel", "Light code on a dark panel, like most code editors."),
+        new("light", "Light Panel", "Dark code on a light, tinted panel."),
+        new("split", "Text Beside Code", "Heading, description and buttons beside the code (above it on phones)."),
+    ];
+    public string DefaultVariantId => "dark";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:code", "component:code-js"];
+    public string ViewFolder => "CodeBlock";
+    public int CatalogSortOrder => 46;
+}
+
 public sealed class ScheduleComponent : IComponentDescriptor
 {
     public static ScheduleComponent Instance { get; } = new();
@@ -630,6 +717,9 @@ public static class MarketingComponentRegistration
         TeamComponent.Instance,
         ProcessComponent.Instance,
         CountdownComponent.Instance,
+        MapComponent.Instance,
+        EmbedComponent.Instance,
+        CodeBlockComponent.Instance,
         ScheduleComponent.Instance,
         CaseStudyComponent.Instance,
     ];

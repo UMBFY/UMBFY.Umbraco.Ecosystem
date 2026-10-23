@@ -185,6 +185,85 @@ public sealed record ProcessContent(
     int HeadingLevel = 2,
     UmbfyButtonGroup? Buttons = null);
 
+/// <summary>
+/// Map &amp; Location (0.96). <see cref="Point"/> and <see cref="Address"/> are validated; the provider URLs are built by
+/// <see cref="MapLayout"/>. <see cref="Texts"/> are the visitor-facing words (translatable).
+/// </summary>
+public sealed record MapContent(
+    string Heading,
+    string? Eyebrow = null,
+    string? Description = null,
+    string? LocationName = null,
+    IReadOnlyList<string>? Address = null,
+    MapPoint? Point = null,
+    string? Phone = null,
+    string? Email = null,
+    IReadOnlyList<string>? OpeningHours = null,
+    bool Directions = true,
+    string Provider = "openstreetmap",
+    string Zoom = "neighbourhood",
+    string Height = "medium",
+    string Load = "click",
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    MapTexts? Texts = null,
+    string? Language = null)
+{
+    public IReadOnlyList<string> AddressLines => Address ?? [];
+
+    public IReadOnlyList<string> HoursLines => OpeningHours ?? [];
+
+    public bool HasDetails => LocationName is not null || AddressLines.Count > 0 || Phone is not null || Email is not null || HoursLines.Count > 0;
+}
+
+/// <summary>Visitor-facing words of the map; the defaults are English (Translation › Umbfy.Forms in the backoffice).</summary>
+public sealed record MapTexts(
+    string ShowMap = "Show map",
+    string Notice = "The map loads from {0} when you choose to show it.",
+    string OpenIn = "Open in {0}",
+    string Directions = "Get directions",
+    string OpeningHours = "Opening hours");
+
+/// <summary>
+/// Safe Embed (0.97): <see cref="Source"/> is the policy's verdict on what the editor pasted. A rejected source renders
+/// nothing for visitors and an explanation in preview (<see cref="Preview"/>).
+/// </summary>
+public sealed record EmbedContent(
+    string Heading,
+    EmbedSource Source,
+    string FrameTitle,
+    string? Eyebrow = null,
+    string? Description = null,
+    string Size = "16-9",
+    string Load = "click",
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    EmbedTexts? Texts = null,
+    bool Preview = false);
+
+/// <summary>Visitor-facing words of the Safe Embed placeholder (Translation › Umbfy.Forms).</summary>
+public sealed record EmbedTexts(
+    string Show = "Show content",
+    string Notice = "This content loads from {0} when you choose to show it.",
+    string OpenIn = "Open in a new tab");
+
+/// <summary>Code Block (0.97): code shown as text (escaped, never run) with a copy button.</summary>
+public sealed record CodeContent(
+    string Heading,
+    IReadOnlyList<string> Lines,
+    string Language = "plain",
+    string? Eyebrow = null,
+    string? Description = null,
+    string? FileName = null,
+    bool LineNumbers = false,
+    bool Wrap = false,
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    CodeTexts? Texts = null);
+
+/// <summary>Visitor-facing words of the Code Block (Translation › Umbfy.Forms).</summary>
+public sealed record CodeTexts(string Copy = "Copy", string Copied = "Copied");
+
 public sealed record CountdownContent(
     string Heading,
     DateTimeOffset TargetUtc,

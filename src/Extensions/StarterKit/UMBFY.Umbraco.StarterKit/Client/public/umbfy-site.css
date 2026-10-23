@@ -2258,6 +2258,160 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-hp { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
+/* ---------------------------------------------------------------- map & location (0.96) */
+/* A map tile (OpenStreetMap or Google, click to load by default) and the details card: address, phone, email, opening
+   hours, directions and buttons, placed by the style. */
+.umbfy-map--h-short { --umbfy-map-height: 18rem; }
+.umbfy-map--h-medium { --umbfy-map-height: 26rem; }
+.umbfy-map--h-tall { --umbfy-map-height: 36rem; }
+.umbfy-map__layout { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: start; }
+.umbfy-map__canvas {
+  position: relative; min-width: 0; height: var(--umbfy-map-height, 26rem); overflow: hidden;
+  border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem));
+  background:
+    repeating-linear-gradient(0deg, transparent 0 39px, color-mix(in srgb, var(--umbfy-color-text-primary, #0f172a) 7%, transparent) 39px 40px),
+    repeating-linear-gradient(90deg, transparent 0 39px, color-mix(in srgb, var(--umbfy-color-text-primary, #0f172a) 7%, transparent) 39px 40px),
+    color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 7%, var(--umbfy-color-surface-secondary, #f1f5f9));
+}
+@media (max-width: 47.99rem) { .umbfy-map__canvas { height: calc(var(--umbfy-map-height, 26rem) * .8); } }
+.umbfy-map__frame { display: block; width: 100%; height: 100%; border: 0; }
+.umbfy-map__placeholder {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--umbfy-space-3, .75rem);
+  padding: var(--umbfy-space-6, 1.5rem); text-align: center; color: var(--umbfy-color-text-primary, #0f172a);
+}
+.umbfy-map__pin { --umbfy-icon-size: 2.5rem; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-embed__notice { max-width: 28rem; margin: 0; font-size: .9rem; color: var(--umbfy-color-text-secondary, #475569); }
+.umbfy-embed__open { font-size: .875rem; }
+.umbfy-map__details { display: grid; gap: var(--umbfy-space-4, 1rem); }
+.umbfy-map__name { margin: 0; font-size: 1.125rem; }
+.umbfy-map__address { display: grid; gap: var(--umbfy-space-2, .5rem); font-style: normal; }
+.umbfy-map__line, .umbfy-map__label { display: flex; gap: .6rem; align-items: flex-start; margin: 0; }
+.umbfy-map__line > [data-icon], .umbfy-map__label > [data-icon] { --umbfy-icon-size: 1.15rem; margin-top: .2em; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-on-dark :is(.umbfy-map__line, .umbfy-map__label) > [data-icon] { color: inherit; }
+.umbfy-map__label { font-weight: 600; }
+.umbfy-map__hours ul { margin: .35rem 0 0; padding-inline-start: 1.75rem; list-style: none; display: grid; gap: .15rem; }
+.umbfy-map__actions { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-3, .75rem); align-items: center; }
+.umbfy-map__actions > .umbfy-btn-group { margin: 0; }
+.umbfy-map__directions { display: inline-flex; gap: .5rem; align-items: center; }
+.umbfy-map__directions [data-icon] { --umbfy-icon-size: 1rem; }
+/* Map Beside Details / Map First: details beside the map from tablets; the details always come first in the markup. */
+@media (min-width: 48rem) {
+  .umbfy-map__layout--split, .umbfy-map__layout--split-reverse { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; }
+  .umbfy-map__layout--split-reverse { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .umbfy-map__layout--split-reverse > .umbfy-map__canvas { order: -1; }
+}
+/* Map Above Details: the details in columns under the map. */
+@media (min-width: 48rem) {
+  .umbfy-map__layout--stacked .umbfy-map__details { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }
+  .umbfy-map__layout--stacked .umbfy-map__name { grid-column: 1 / -1; }
+}
+/* Map with Card and Map Banner: the details on a card over the map (under it on phones). */
+:is(.umbfy-map__layout--overlay, .umbfy-map__layout--banner) .umbfy-map__card {
+  padding: var(--umbfy-space-6, 1.5rem); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+  background: var(--umbfy-color-surface-primary, #fff); box-shadow: 0 18px 40px -16px rgb(15 23 42 / .35);
+}
+.umbfy-on-dark :is(.umbfy-map__layout--overlay, .umbfy-map__layout--banner) .umbfy-map__card { background: var(--umbfy-color-surface-inverse, #0f172a); }
+@media (min-width: 64rem) {
+  /* Map and card share one grid cell, so a long card makes the map taller instead of spilling over it. */
+  .umbfy-map__layout--overlay { grid-template: minmax(var(--umbfy-map-height, 26rem), auto) / 1fr; align-items: stretch; }
+  .umbfy-map__layout--overlay > * { grid-area: 1 / 1; }
+  .umbfy-map__layout--overlay > .umbfy-map__canvas { height: auto; }
+  .umbfy-map__layout--overlay > .umbfy-map__card {
+    position: relative; z-index: 1; align-self: end; justify-self: start; width: min(24rem, 40%); margin: var(--umbfy-space-6, 1.5rem);
+  }
+  /* The Show map prompt sits beside the card, not under it. */
+  .umbfy-map__layout--overlay > .umbfy-map__canvas .umbfy-map__placeholder { padding-inline-start: calc(min(24rem, 40%) + 3rem); }
+}
+/* The banner runs edge to edge: no section padding above or below it, square map corners. */
+.umbfy-component--map.umbfy-map--banner { padding-block: 0; }
+.umbfy-map__layout--banner { gap: 0; }
+.umbfy-map__layout--banner > .umbfy-map__canvas { border-radius: 0; }
+.umbfy-map__layout--banner .umbfy-map__over { padding-block: var(--umbfy-space-6, 1.5rem); }
+.umbfy-map__layout--banner .umbfy-map__card { display: grid; gap: var(--umbfy-space-4, 1rem); }
+.umbfy-map__layout--banner .umbfy-map__card > :is(header, .umbfy-section-header) { margin: 0; }
+@media (min-width: 64rem) {
+  /* Map and card share one grid cell: the map is at least its height and grows with a taller card. */
+  .umbfy-map__layout--banner { grid-template: minmax(var(--umbfy-map-height, 26rem), auto) / 1fr; align-items: stretch; }
+  .umbfy-map__layout--banner > * { grid-area: 1 / 1; }
+  .umbfy-map__layout--banner > .umbfy-map__canvas { height: auto; }
+  .umbfy-map__layout--banner .umbfy-map__over {
+    position: relative; z-index: 1; display: flex; align-items: center; padding-block: var(--umbfy-space-8, 2rem); pointer-events: none;
+  }
+  .umbfy-map__layout--banner .umbfy-map__card { width: min(26rem, 40%); pointer-events: auto; }
+  /* Room for the card so the pin and the Show map prompt are not hidden under it. */
+  .umbfy-map__layout--banner > .umbfy-map__canvas .umbfy-map__placeholder { padding-inline-start: min(30rem, 45%); }
+}
+
+/* ---------------------------------------------------------------- safe embed & code block (0.97) */
+/* Safe Embed: an approved provider's page in a sandboxed frame, click to load by default (shared umbfy-embed.js). */
+.umbfy-embed-frame {
+  position: relative; width: 100%; overflow: hidden; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem));
+  background: var(--umbfy-color-surface-secondary, #f1f5f9); border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+}
+.umbfy-embed-frame--short { height: 25rem; }
+.umbfy-embed-frame--medium { height: 37.5rem; }
+.umbfy-embed-frame--tall { height: 50rem; }
+.umbfy-embed-frame__frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.umbfy-embed-frame > .umbfy-embed {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--umbfy-space-3, .75rem);
+  padding: var(--umbfy-space-6, 1.5rem); text-align: center; color: var(--umbfy-color-text-primary, #0f172a);
+}
+.umbfy-embed__icon { --umbfy-icon-size: 2.25rem; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-embed-block--contained .umbfy-embed-frame { max-width: 56rem; margin-inline: auto; }
+.umbfy-embed-block--contained > .umbfy-container > .umbfy-btn-group { justify-content: center; }
+.umbfy-component--embed .umbfy-embed-frame + .umbfy-btn-group { margin-top: var(--umbfy-space-6, 1.5rem); }
+.umbfy-embed-block__split { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: center; }
+@media (min-width: 64rem) { .umbfy-embed-block__split { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+/* Only in preview: why an embed is not shown to visitors. */
+.umbfy-embed__blocked {
+  margin: var(--umbfy-space-4, 1rem) 0; padding: var(--umbfy-space-4, 1rem); border: 2px dashed #b45309; border-radius: .5rem;
+  background: #fffbeb; color: #78350f; font-size: .9rem;
+}
+
+/* Code Block: escaped code, never run, with a copy button and optional line numbers. */
+.umbfy-code {
+  --umbfy-code-bg: #0f172a; --umbfy-code-fg: #e2e8f0; --umbfy-code-bar: #1e293b; --umbfy-code-muted: #94a3b8;
+  margin: 0; overflow: hidden; border-radius: var(--umbfy-radius-large, .75rem); background: var(--umbfy-code-bg); color: var(--umbfy-code-fg);
+  border: 1px solid color-mix(in srgb, var(--umbfy-code-fg) 12%, transparent);
+}
+.umbfy-code--light {
+  --umbfy-code-bg: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 4%, var(--umbfy-color-surface-secondary, #f8fafc));
+  --umbfy-code-fg: #0f172a; --umbfy-code-bar: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, var(--umbfy-color-surface-secondary, #f1f5f9));
+  --umbfy-code-muted: #475569;
+}
+.umbfy-code__bar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--umbfy-space-3, .75rem);
+  padding: .5rem .5rem .5rem 1rem; background: var(--umbfy-code-bar); font-size: .8125rem;
+}
+.umbfy-code__label { display: inline-flex; gap: .6rem; align-items: baseline; min-width: 0; color: var(--umbfy-code-muted); }
+.umbfy-code__file { color: var(--umbfy-code-fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.umbfy-code__copy {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .7rem; border: 1px solid color-mix(in srgb, var(--umbfy-code-fg) 25%, transparent);
+  border-radius: .4rem; background: transparent; color: var(--umbfy-code-fg); font: inherit; font-weight: 600; cursor: pointer;
+}
+.umbfy-code__copy:hover { background: color-mix(in srgb, var(--umbfy-code-fg) 10%, transparent); }
+.umbfy-code__copy:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.umbfy-code__copy [data-icon] { --umbfy-icon-size: .95rem; }
+.umbfy-code__copy--done { border-color: #22c55e; }
+html:not(.umbfy-js) .umbfy-code__copy { display: none; }
+.umbfy-code__pre {
+  margin: 0; padding: 1rem 1.25rem; overflow-x: auto; tab-size: 2;
+  font-family: var(--umbfy-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: .875rem; line-height: 1.65; color: var(--umbfy-code-fg); background: none;
+}
+.umbfy-code__pre:focus-visible { outline: 2px solid var(--umbfy-color-primary, #2563eb); outline-offset: -2px; }
+.umbfy-code__pre code { font: inherit; color: inherit; background: none; padding: 0; white-space: pre; }
+.umbfy-code--wrap .umbfy-code__pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.umbfy-code__line { display: inline; }
+.umbfy-code--numbers .umbfy-code__pre code { counter-reset: umbfy-line; }
+.umbfy-code--numbers .umbfy-code__line::before {
+  counter-increment: umbfy-line; content: counter(umbfy-line); display: inline-block; width: 2.5em; margin-inline-end: 1em;
+  text-align: end; color: var(--umbfy-code-muted); user-select: none; -webkit-user-select: none;
+}
+.umbfy-component--code .umbfy-code + .umbfy-btn-group { margin-top: var(--umbfy-space-6, 1.5rem); }
+.umbfy-code-block__split { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: start; }
+@media (min-width: 64rem) { .umbfy-code-block__split { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+
 /* ---------------------------------------------------------------- bottom dock (0.95) */
 /* Header Design › Bottom Dock: the header's own menu entries in a bar fixed to the bottom of the screen. It sits
    under the header's stacking level (50), so the phone menu it opens covers it. Shown on phones (< 48rem), phones

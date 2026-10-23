@@ -5,7 +5,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "alternating": { name: "Alternating", description: "" },
   "app-mock": { name: "App Mockup", description: "Text beside a phone-framed product shot." },
   "background": { name: "Background", description: "" },
-  "banner": { name: "Banner", description: "One strip: heading and buttons on the left, the timer on the right. Good for sales and launches." },
+  "banner": { name: "Banner", description: "" },
   "bordered": { name: "Bordered", description: "" },
   "boxed": { name: "Boxed", description: "Folder tabs joined to a framed content panel." },
   "campaign": { name: "Campaign", description: "Conversion-focused: a strong call to action and compact legal information." },
@@ -19,6 +19,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "comparison": { name: "Comparison Table", description: "Plans as columns and every feature as a row, ticked per plan. \u0022Storage: 10 GB\u0022 lines show the value." },
   "contained": { name: "Contained", description: "" },
   "corporate": { name: "Corporate", description: "Logo, link columns, contact details, social links and a legal bar." },
+  "dark": { name: "Dark Panel", description: "Light code on a dark panel, like most code editors." },
   "days": { name: "Day Tabs", description: "One day at a time, with a tab per day." },
   "default": { name: "Default", description: "" },
   "divided": { name: "Divided", description: "" },
@@ -44,7 +45,9 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "inline": { name: "Inline", description: "" },
   "inline-row": { name: "Row", description: "One row spread across the width; scrolls sideways on phones." },
   "landing": { name: "Landing", description: "Logo and buttons only, no menu (landing pages)." },
+  "light": { name: "Light Panel", description: "Dark code on a light, tinted panel." },
   "list": { name: "List", description: "" },
+  "map-only": { name: "Map Only", description: "Just the heading and the map." },
   "marquee": { name: "Scrolling Row", description: "Logos glide past in a loop, with a Pause switch. Still under reduced motion." },
   "masonry": { name: "Masonry", description: "" },
   "mega": { name: "Mega menu", description: "Wide panel with columns, descriptions, icons and a featured highlight (Menu item \u203A Show as Mega Menu)." },
@@ -71,7 +74,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "split": { name: "Split", description: "" },
   "split-form": { name: "Split with Form", description: "Text beside a contact form or newsletter signup (Content \u203A Form)." },
   "split-left": { name: "Split \u2014 Text Left", description: "Text left, media right." },
-  "split-reverse": { name: "Video First", description: "The video on the left, heading, description and buttons on the right." },
+  "split-reverse": { name: "Split reverse", description: "" },
   "split-right": { name: "Split \u2014 Text Right", description: "Media left, text right." },
   "split-screen-left": { name: "Split Screen \u2014 Image Left", description: "The image fills the left half of the section, up to the screen edge." },
   "split-screen-right": { name: "Split Screen \u2014 Image Right", description: "The image fills the right half of the section, up to the screen edge." },
@@ -87,6 +90,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "two-plans": { name: "Spotlight", description: "Cards, with the highlighted plan raised on the brand colour." },
   "vertical": { name: "Vertical", description: "" },
   "video": { name: "Video Background", description: "Text over a looping muted video with an unmute control." },
+  "wide": { name: "Page Width", description: "The embedded content across the page width." },
 };
 
 export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: string; name: string; description: string }[]>> = {
@@ -115,6 +119,11 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "compact", name: "Compact", description: "Smaller tiles without the summary." },
     { id: "overlay", name: "Text on Image", description: "Category, title and result over the image on a dark fade." },
     { id: "carousel", name: "Carousel", description: "A row of projects that scrolls sideways (swipe, scroll or use the keyboard)." },
+  ],
+  "umbfy.component.code": [
+    { id: "dark", name: "Dark Panel", description: "Light code on a dark panel, like most code editors." },
+    { id: "light", name: "Light Panel", description: "Dark code on a light, tinted panel." },
+    { id: "split", name: "Text Beside Code", description: "Heading, description and buttons beside the code (above it on phones)." },
   ],
   "umbfy.component.columns": [
     { id: "one", name: "One column", description: "Single column." },
@@ -149,6 +158,11 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "split", name: "Split", description: "Copy and buttons beside the image (centred without one)." },
     { id: "full-background", name: "Full Background", description: "The image fills the band behind light text, under a dark overlay." },
     { id: "compact", name: "Compact", description: "A slim one-row strip with tighter spacing. No image." },
+  ],
+  "umbfy.component.embed": [
+    { id: "contained", name: "Centred", description: "Heading and the embedded content centred, in a readable width." },
+    { id: "wide", name: "Page Width", description: "The embedded content across the page width." },
+    { id: "split", name: "Text Beside", description: "Heading, description and buttons beside the embedded content (above it on phones)." },
   ],
   "umbfy.component.faq-accordion": [
     { id: "single-column", name: "List", description: "Items one under another, divided by lines, at a readable width." },
@@ -221,6 +235,14 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "marquee", name: "Scrolling Row", description: "Logos glide past in a loop, with a Pause switch. Still under reduced motion." },
     { id: "cards", name: "Tiles", description: "Each logo on its own tile." },
     { id: "split", name: "Side by Side", description: "Heading, introduction and buttons beside the logos." },
+  ],
+  "umbfy.component.map": [
+    { id: "split", name: "Map Beside Details", description: "Address, contact details, opening hours and buttons on one side, the map on the other." },
+    { id: "split-reverse", name: "Map First", description: "The map on the left, the details on the right. The details still come first on phones." },
+    { id: "banner", name: "Map Banner", description: "The map across the full width of the page, with the heading and details on a card over it (under it on phones)." },
+    { id: "overlay", name: "Map with Card", description: "The map in the page width with the details on a card over its corner." },
+    { id: "stacked", name: "Map Above Details", description: "The map, then the details in columns underneath." },
+    { id: "map-only", name: "Map Only", description: "Just the heading and the map." },
   ],
   "umbfy.component.navigation": [
     { id: "horizontal", name: "Horizontal", description: "Inline horizontal navigation." },

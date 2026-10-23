@@ -26,6 +26,15 @@ public interface IMarketingMarkupRenderer
     string RenderTeam(MarketingRenderModel<TeamContent> model);
     string RenderProcess(MarketingRenderModel<ProcessContent> model);
     string RenderCountdown(MarketingRenderModel<CountdownContent> model);
+
+    /// <summary>Map &amp; Location (0.96); the default keeps custom implementations of this interface compiling.</summary>
+    string RenderMap(MarketingRenderModel<MapContent> model) => string.Empty;
+
+    /// <summary>Safe Embed (0.97).</summary>
+    string RenderEmbed(MarketingRenderModel<EmbedContent> model) => string.Empty;
+
+    /// <summary>Code Block (0.97).</summary>
+    string RenderCode(MarketingRenderModel<CodeContent> model) => string.Empty;
     string RenderSchedule(MarketingRenderModel<ScheduleContent> model);
     string RenderCaseStudy(MarketingRenderModel<CaseStudyContent> model);
     string RenderTabsScriptTag();
@@ -1564,6 +1573,331 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         return Close(sb);
+    }
+
+    public string RenderMap(MarketingRenderModel<MapContent> model)
+    {
+        MapContent c = model.Content;
+        string variant = MapLayout.Normalize(model.VariantId);
+        string provider = MapLayout.Provider(c.Provider);
+        string zoom = MapLayout.Zoom(c.Zoom);
+        string? address = MapLayout.AddressQuery(c.AddressLines);
+        bool details = MapLayout.ShowsDetails(variant) && (c.HasDetails || c.Buttons is { Buttons.Count: > 0 });
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "map", "umbfy-map--" + variant + " umbfy-map--h-" + MapLayout.Height(c.Height));
+        if (variant == "banner")
+        {
+            // The map runs across the whole page; the heading and details sit on a card in the page width.
+            sb.Append("<div class=\"umbfy-map__layout umbfy-map__layout--banner\">");
+            AppendMapCanvas(sb, c, provider, zoom, address, c.Heading);
+            sb.Append("<div class=\"umbfy-container umbfy-map__over\"><div class=\"umbfy-map__card\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            if (details)
+            {
+                AppendMapDetails(sb, c, provider, address);
+            }
+
+            // No page-width container around the banner, so it closes its own section.
+            return sb.Append("</div></div></div></section>").ToString();
+        }
+
+        sb.Append("<div class=\"umbfy-container\">");
+        if (variant is "split" or "split-reverse")
+        {
+            sb.Append("<div class=\"umbfy-map__layout umbfy-map__layout--").Append(variant).Append("\"><div class=\"umbfy-map__card\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            if (details)
+            {
+                AppendMapDetails(sb, c, provider, address);
+            }
+
+            sb.Append("</div>");
+            AppendMapCanvas(sb, c, provider, zoom, address, c.Heading);
+            sb.Append("</div>");
+            return Close(sb);
+        }
+
+        AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+        sb.Append("<div class=\"umbfy-map__layout umbfy-map__layout--").Append(variant).Append("\">");
+        AppendMapCanvas(sb, c, provider, zoom, address, c.Heading);
+        if (details)
+        {
+            sb.Append("<div class=\"umbfy-map__card\">");
+            AppendMapDetails(sb, c, provider, address);
+            sb.Append("</div>");
+        }
+        else if (variant == "map-only")
+        {
+            AppendButtons(sb, c.Buttons);
+        }
+
+        sb.Append("</div>");
+        return Close(sb);
+    }
+
+    /// <summary>
+    /// The map: an allow-listed, sandboxed iframe. With "Click to load" (default) nothing loads from the provider until
+    /// the visitor presses Show map (<c>umbfy-embed.js</c>); before that, and without scripts, a link opens the place in
+    /// the provider's own site. No coordinates for OpenStreetMap (and no address for Google) means no map frame.
+    /// </summary>
+    private static void AppendMapCanvas(StringBuilder sb, MapContent c, string provider, string zoom, string? address, string? heading)
+    {
+        string? src = MapLayout.EmbedUrl(provider, c.Point, address, zoom, c.Language);
+        if (src is null)
+        {
+            return;
+        }
+
+        string? open = MapLayout.OpenUrl(provider, c.Point, address, zoom);
+        MapTexts texts = c.Texts ?? new MapTexts();
+        string name = MapLayout.ProviderName(provider);
+        string place = c.LocationName ?? (string.IsNullOrWhiteSpace(heading) ? address : heading) ?? name;
+        string iframe = "<iframe class=\"umbfy-map__frame\" src=\"" + E(src) + "\" title=\"" + E("Map: " + place) + "\" loading=\"lazy\""
+            + " referrerpolicy=\"strict-origin-when-cross-origin\" sandbox=\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox\""
+            + " allowfullscreen></iframe>";
+        sb.Append("<div class=\"umbfy-map__canvas\" data-umbfy-map-provider=\"").Append(provider).Append("\">");
+        if (MapLayout.Load(c.Load) == "auto")
+        {
+            sb.Append(iframe).Append("</div>");
+            return;
+        }
+
+        sb.Append("<div class=\"umbfy-map__placeholder umbfy-embed\" data-umbfy-embed>")
+            .Append("<span class=\"umbfy-map__pin\" data-icon=\"map-pin\" aria-hidden=\"true\"></span>")
+            .Append("<p class=\"umbfy-embed__notice\">").Append(E(Format(texts.Notice, name))).Append("</p>")
+            .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>").Append(E(texts.ShowMap)).Append("</button>");
+        if (open is not null)
+        {
+            sb.Append("<a class=\"umbfy-embed__open\" href=\"").Append(E(open)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
+                .Append(E(Format(texts.OpenIn, name))).Append("</a>");
+        }
+
+        sb.Append("<template data-umbfy-embed-template>").Append(iframe).Append("</template></div></div>");
+    }
+
+    /// <summary>A translated text with the provider name in it; a translation without (or with a broken) {0} is used as is.</summary>
+    private static string Format(string text, string name)
+    {
+        try
+        {
+            return string.Format(CultureInfo.CurrentCulture, text, name);
+        }
+        catch (FormatException)
+        {
+            return text;
+        }
+    }
+
+    private void AppendMapDetails(StringBuilder sb, MapContent c, string provider, string? address)
+    {
+        MapTexts texts = c.Texts ?? new MapTexts();
+        int level = Math.Min(c.HeadingLevel + 1, 6);
+        sb.Append("<div class=\"umbfy-map__details\">");
+        if (c.LocationName is not null)
+        {
+            sb.Append("<h").Append(level).Append(" class=\"umbfy-map__name\">").Append(E(c.LocationName)).Append("</h").Append(level).Append('>');
+        }
+
+        bool email = c.Email is { } mail && mail.Contains('@', StringComparison.Ordinal) && !mail.Any(char.IsWhiteSpace);
+        string? tel = c.Phone is { } phone ? TelephoneHref(phone) : null;
+        if (c.AddressLines.Count > 0 || tel is not null || email)
+        {
+            sb.Append("<address class=\"umbfy-map__address\">");
+            if (c.AddressLines.Count > 0)
+            {
+                sb.Append("<p class=\"umbfy-map__line\"><span data-icon=\"map-pin\" aria-hidden=\"true\"></span><span>")
+                    .Append(string.Join("<br>", c.AddressLines.Select(E))).Append("</span></p>");
+            }
+
+            if (tel is not null)
+            {
+                sb.Append("<p class=\"umbfy-map__line\"><span data-icon=\"phone\" aria-hidden=\"true\"></span><a href=\"").Append(E(tel)).Append("\">")
+                    .Append(E(c.Phone)).Append("</a></p>");
+            }
+
+            if (email)
+            {
+                sb.Append("<p class=\"umbfy-map__line\"><span data-icon=\"mail\" aria-hidden=\"true\"></span><a href=\"mailto:").Append(E(c.Email)).Append("\">")
+                    .Append(E(c.Email)).Append("</a></p>");
+            }
+
+            sb.Append("</address>");
+        }
+
+        if (c.HoursLines.Count > 0)
+        {
+            sb.Append("<div class=\"umbfy-map__hours\"><p class=\"umbfy-map__label\"><span data-icon=\"clock\" aria-hidden=\"true\"></span>")
+                .Append(E(texts.OpeningHours)).Append("</p><ul>");
+            foreach (string line in c.HoursLines)
+            {
+                sb.Append("<li>").Append(E(line)).Append("</li>");
+            }
+
+            sb.Append("</ul></div>");
+        }
+
+        string? directions = c.Directions ? MapLayout.DirectionsUrl(provider, c.Point, address) : null;
+        if (directions is not null || c.Buttons is { Buttons.Count: > 0 })
+        {
+            sb.Append("<div class=\"umbfy-map__actions\">");
+            if (directions is not null)
+            {
+                sb.Append("<a class=\"umbfy-btn umbfy-btn--outline umbfy-map__directions\" href=\"").Append(E(directions))
+                    .Append("\" target=\"_blank\" rel=\"noopener noreferrer\">").Append(E(texts.Directions))
+                    .Append("<span data-icon=\"arrow-right\" aria-hidden=\"true\"></span></a>");
+            }
+
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+        }
+
+        sb.Append("</div>");
+    }
+
+    private static string? TelephoneHref(string phone)
+    {
+        string digits = new(phone.Where(ch => char.IsDigit(ch) || ch == '+').ToArray());
+        return digits.Count(char.IsDigit) >= 3 ? "tel:" + digits : null;
+    }
+
+    public string RenderEmbed(MarketingRenderModel<EmbedContent> model)
+    {
+        EmbedContent c = model.Content;
+        if (!c.Source.Allowed)
+        {
+            // Never shown to visitors; editors see why in preview.
+            return c.Preview
+                ? "<div class=\"umbfy-container\"><p class=\"umbfy-embed__blocked\" role=\"note\">" + E("Safe Embed not shown: " + c.Source.Rejection) + "</p></div>"
+                : string.Empty;
+        }
+
+        string variant = EmbedLayout.Normalize(model.VariantId);
+        string size = EmbedLayout.Size(c.Size);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "embed", "umbfy-embed-block--" + variant);
+        sb.Append("<div class=\"umbfy-container\">");
+        if (variant == "split")
+        {
+            sb.Append("<div class=\"umbfy-embed-block__split\"><div class=\"umbfy-embed-block__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendEmbedFrame(sb, c, size);
+            sb.Append("</div>");
+            return Close(sb);
+        }
+
+        AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, variant == "contained" ? "center" : null);
+        AppendEmbedFrame(sb, c, size);
+        AppendButtons(sb, c.Buttons, variant == "contained" ? HeadingMarkup.SectionAlign(model.CssClasses) ?? "center" : null);
+        return Close(sb);
+    }
+
+    /// <summary>
+    /// The approved address in a sandboxed frame. Click to load (default) keeps the frame in an inert template until the
+    /// visitor presses the button (<c>umbfy-embed.js</c>); a link opens the content in a new tab without scripts.
+    /// </summary>
+    private static void AppendEmbedFrame(StringBuilder sb, EmbedContent c, string size)
+    {
+        EmbedTexts texts = c.Texts ?? new EmbedTexts();
+        string? ratio = EmbedLayout.Ratio(size);
+        string iframe = "<iframe class=\"umbfy-embed-frame__frame\" src=\"" + E(c.Source.Url) + "\" title=\"" + E(c.FrameTitle) + "\" loading=\"lazy\""
+            + " referrerpolicy=\"strict-origin-when-cross-origin\""
+            + " sandbox=\"allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation\""
+            + " allow=\"fullscreen; encrypted-media; picture-in-picture\" allowfullscreen></iframe>";
+        sb.Append("<div class=\"umbfy-embed-frame umbfy-embed-frame--").Append(size).Append('"');
+        if (ratio is not null)
+        {
+            sb.Append(" style=\"aspect-ratio: ").Append(ratio).Append('"');
+        }
+
+        sb.Append(" data-umbfy-embed-host=\"").Append(E(c.Source.Host)).Append("\">");
+        if (EmbedLayout.Load(c.Load) == "auto")
+        {
+            sb.Append(iframe).Append("</div>");
+            return;
+        }
+
+        sb.Append("<div class=\"umbfy-embed\" data-umbfy-embed>")
+            .Append("<span class=\"umbfy-embed__icon\" data-icon=\"layout\" aria-hidden=\"true\"></span>")
+            .Append("<p class=\"umbfy-embed__notice\">").Append(E(Format(texts.Notice, c.Source.Host ?? string.Empty))).Append("</p>")
+            .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>").Append(E(texts.Show)).Append("</button>")
+            .Append("<a class=\"umbfy-embed__open\" href=\"").Append(E(c.Source.Url)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
+            .Append(E(texts.OpenIn)).Append("</a>")
+            .Append("<template data-umbfy-embed-template>").Append(iframe).Append("</template></div></div>");
+    }
+
+    public string RenderCode(MarketingRenderModel<CodeContent> model)
+    {
+        CodeContent c = model.Content;
+        string variant = CodeLayout.Normalize(model.VariantId);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "code", "umbfy-code-block--" + variant);
+        sb.Append("<div class=\"umbfy-container\">");
+        if (variant == "split")
+        {
+            sb.Append("<div class=\"umbfy-code-block__split\"><div class=\"umbfy-code-block__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendCode(sb, c, "dark");
+            sb.Append("</div>");
+            return Close(sb);
+        }
+
+        AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+        AppendCode(sb, c, variant);
+        AppendButtons(sb, c.Buttons);
+        return Close(sb);
+    }
+
+    /// <summary>
+    /// The code as text: every line HTML-encoded in its own span (line numbers come from CSS), never parsed or run. The
+    /// copy button (<c>umbfy-code.js</c>) copies the code's text exactly as written.
+    /// </summary>
+    private static void AppendCode(StringBuilder sb, CodeContent c, string theme)
+    {
+        if (c.Lines.Count == 0)
+        {
+            return;
+        }
+
+        string language = CodeLayout.Language(c.Language);
+        string name = CodeLayout.LanguageName(language);
+        CodeTexts texts = c.Texts ?? new CodeTexts();
+        string label = string.IsNullOrWhiteSpace(c.FileName) ? name : c.FileName.Trim() + " (" + name + ")";
+        sb.Append("<figure class=\"umbfy-code umbfy-code--").Append(theme);
+        if (c.LineNumbers)
+        {
+            sb.Append(" umbfy-code--numbers");
+        }
+
+        if (c.Wrap)
+        {
+            sb.Append(" umbfy-code--wrap");
+        }
+
+        sb.Append("\"><figcaption class=\"umbfy-code__bar\"><span class=\"umbfy-code__label\">");
+        if (!string.IsNullOrWhiteSpace(c.FileName))
+        {
+            sb.Append("<span class=\"umbfy-code__file\">").Append(E(c.FileName.Trim())).Append("</span>");
+        }
+
+        sb.Append("<span class=\"umbfy-code__language\">").Append(E(name)).Append("</span></span>")
+            .Append("<button type=\"button\" class=\"umbfy-code__copy\" data-umbfy-copy data-umbfy-copied=\"").Append(E(texts.Copied)).Append("\">")
+            .Append("<span data-icon=\"file\" aria-hidden=\"true\"></span><span class=\"umbfy-code__copy-label\">").Append(E(texts.Copy)).Append("</span></button>")
+            .Append("<span class=\"umbfy-visually-hidden\" role=\"status\" data-umbfy-copy-status></span></figcaption>")
+            .Append("<pre class=\"umbfy-code__pre\" tabindex=\"0\" aria-label=\"").Append(E(label)).Append("\"><code class=\"language-").Append(language).Append("\">");
+        for (int i = 0; i < c.Lines.Count; i++)
+        {
+            sb.Append("<span class=\"umbfy-code__line\">").Append(E(c.Lines[i])).Append("</span>");
+            if (i < c.Lines.Count - 1)
+            {
+                sb.Append('\n');
+            }
+        }
+
+        sb.Append("</code></pre></figure>");
     }
 
     private static void AppendCountdownTimer(StringBuilder sb, CountdownContent c, string variant)

@@ -13,6 +13,8 @@
     "App_Plugins/UMBFY.StarterKit/umbfy-carousel.js",
     "App_Plugins/UMBFY.StarterKit/umbfy-stats.js",
     "App_Plugins/UMBFY.StarterKit/umbfy-lightbox.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-embed.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-code.js",
     "App_Plugins/UMBFY.StarterKit/umbfy-site.css",
     "App_Plugins/UMBFY.StarterKit/umbfy-icons.css"
   ],

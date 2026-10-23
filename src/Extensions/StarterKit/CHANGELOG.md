@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.97.0
+
+**Safe Embed and Code Block: a supported, secure way to add third-party widgets and to show code. There is still no
+raw HTML or script block.**
+
+- **Safe Embed** (Media group): booking calendars, forms, dashboards and prototypes from approved providers.
+  - **What editors paste:** an `https` address or the provider's embed code. Only the iframe's `src` is kept; scripts
+    and every other attribute are dropped.
+  - **Approved hosts:** a built-in list (Calendly, Google, Microsoft Forms, Typeform, Tally, Vimeo, Spotify, Figma, Loom,
+    Power BI and more) plus `UMBFY:StarterKit:Embed:AllowedHosts`; `IncludeDefaultHosts: false` for strict mode.
+  - **Other hosts:** never shown to visitors; explained to editors in preview.
+  - **Frame:** sandboxed, with a limited `allow`, a referrer policy and a title.
+  - **Loading:** click to load by default (shared `umbfy-embed.js`, no third-party cookies before the visitor chooses).
+  - **Styles:** Centred, Page Width and Text Beside, with seven frame sizes (four shapes, three fixed heights).
+- **Code Block** (Content group): code shown as escaped text, never run.
+  - Language label (16 languages) and optional file name.
+  - Line numbers from CSS, so they are never copied.
+  - Optional line wrapping.
+  - **Copy:** copies the exact code (`umbfy-code.js`, with an `execCommand` fallback) and announces "Copied".
+  - **Styles:** Dark Panel, Light Panel and Text Beside Code.
+- **Translatable texts:** `Umbfy.Forms.EmbedShow`, `EmbedNotice`, `EmbedOpen`, `CodeCopy`, `CodeCopied`.
+- **Schema (additive):** four element types and three choice data types. See `docs/packages/StarterKit/EMBED-CODE.md`.
+
+## 0.96.0
+
+**Map & Location: a new block with an OpenStreetMap or Google map and the place's details. It can run as a full-width
+banner, and it loads nothing from the map provider until the visitor asks.**
+
+- **Six styles:** Map Beside Details (default), Map First, Map Banner (edge to edge, with the details on a card over the
+  map), Map with Card, Map Above Details and Map Only.
+- **Location fields:** name, address, coordinates (`lat, long`, validated), phone (`tel:` link), email (`mailto:` link),
+  opening hours, and a Get directions button that opens the provider's route planner.
+- **Settings:** provider (OpenStreetMap or Google Maps), zoom (Street to Region), map height (Short, Medium, Tall) and
+  loading (Click to load, the default, or Load automatically).
+- **Privacy:**
+  - **Click to load:** the map iframe stays in an inert template until **Show map**, so no cookies or tracking before
+    the visitor chooses. Before that, and without JavaScript, an **Open in …** link opens the place on the provider's
+    site.
+  - **New script:** `umbfy-embed.js` (shared with Safe Embed in 0.97).
+- **Security:** the iframe address is built on the server from validated coordinates and the encoded address, for the
+  two providers only. The iframe is sandboxed and has a title.
+- **Translatable texts:** visitor texts are under Translation › Umbfy.Forms (`MapShow`, `MapNotice`, `MapOpenIn`,
+  `MapDirections`, `MapOpeningHours`).
+- **Schema (additive):**
+  - Element types `umbfyMap` and `umbfyMapSettings`, in the Media block group.
+  - Four choice data types: provider, zoom, height and loading.
+- See `docs/packages/StarterKit/MAP-LOCATION.md`.
+
 ## 0.95.0
 
 **Bottom Dock: a bar of the header's own menu entries fixed to the bottom of the screen, configured in Header

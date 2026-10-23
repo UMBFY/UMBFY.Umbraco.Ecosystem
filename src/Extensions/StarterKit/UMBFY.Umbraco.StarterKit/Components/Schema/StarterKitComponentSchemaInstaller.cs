@@ -1188,6 +1188,76 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 created,
                 skipped,
                 cancellationToken).ConfigureAwait(false);
+
+        // 0.96: the map's settings choices and buttons are added with the design fields (EnsureMapFieldsAsync).
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.MapContentKey,
+                ComponentSchemaAliases.MapContent,
+                "UMBFY Map & Location",
+                "An OpenStreetMap or Google map with address, contact details, opening hours and directions.",
+                "icon-map-location",
+                SchemaFolderCatalog.DocMediaKey,
+                ComponentSchemaAliases.MapSettingsKey,
+                ComponentSchemaAliases.MapSettings,
+                "UMBFY Map & Location Settings",
+                [
+                    FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("locationName", "Location Name", dts.TextBox, "location", "Location", 0, MapLocationNameHelp),
+                    Prop("address", "Address", dts.TextArea, "location", "Location", 1, MapAddressHelp),
+                    Prop("coordinates", "Coordinates", dts.TextBox, "location", "Location", 2, MapCoordinatesHelp),
+                    Prop("phone", "Phone", dts.TextBox, "location", "Location", 3, "Optional. Shown as a link that calls the number."),
+                    Prop("email", "Email", dts.TextBox, "location", "Location", 4, "Optional. Shown as a link that writes an email."),
+                    Prop("openingHours", "Opening Hours", dts.TextArea, "location", "Location", 5, MapHoursHelp),
+                ],
+                AppearanceProps(dts, ComponentSchemaAliases.MapSettingsKey, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        // 0.97: the embed and code choices and buttons are added with the design fields (EnsureEmbedFieldsAsync).
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.EmbedContentKey,
+                ComponentSchemaAliases.EmbedContent,
+                "UMBFY Safe Embed",
+                "A widget, form or page from an approved provider, in a sandboxed frame.",
+                "icon-code",
+                SchemaFolderCatalog.DocMediaKey,
+                ComponentSchemaAliases.EmbedSettingsKey,
+                ComponentSchemaAliases.EmbedSettings,
+                "UMBFY Safe Embed Settings",
+                [
+                    FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("embed", "Embed Address or Code", dts.TextArea, "content", "Content", 3, EmbedAddressHelp),
+                    Prop("frameTitle", "Frame Title", dts.TextBox, "content", "Content", 4, EmbedTitleHelp),
+                ],
+                AppearanceProps(dts, ComponentSchemaAliases.EmbedSettingsKey, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.CodeContentKey,
+                ComponentSchemaAliases.CodeContent,
+                "UMBFY Code Block",
+                "Code shown as text with a copy button; never run.",
+                "icon-brackets",
+                SchemaFolderCatalog.DocContentTextKey,
+                ComponentSchemaAliases.CodeSettingsKey,
+                ComponentSchemaAliases.CodeSettings,
+                "UMBFY Code Block Settings",
+                [
+                    FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("code", "Code", dts.TextArea, "content", "Content", 3, CodeHelp),
+                    Prop("fileName", "File Name", dts.TextBox, "content", "Content", 5, "Optional, e.g. \"Program.cs\". Shown above the code."),
+                    Prop("lineNumbers", "Line Numbers", dts.TrueFalse, "content", "Content", 6, "Number every line."),
+                ],
+                AppearanceProps(dts, ComponentSchemaAliases.CodeSettingsKey, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
     }
 
     private async Task EnsureSectionPairAsync(

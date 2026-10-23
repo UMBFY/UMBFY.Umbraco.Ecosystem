@@ -364,6 +364,17 @@ public static class SiteBuilderAliases
     public static readonly Guid CountdownUnitsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003c");
     public static readonly Guid CountdownEndDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003d");
 
+    // 0.96 Map & Location: provider, zoom, height and loading (Visual Choice).
+    public static readonly Guid MapProviderDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003e");
+    public static readonly Guid MapZoomDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000003f");
+    public static readonly Guid MapHeightDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000040");
+    public static readonly Guid MapLoadDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000041");
+
+    // 0.97 Safe Embed (frame size, loading) and Code Block (language).
+    public static readonly Guid EmbedSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000042");
+    public static readonly Guid EmbedLoadDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000043");
+    public static readonly Guid CodeLanguageDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000044");
+
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");

@@ -227,6 +227,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureListingFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureMediaFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureListFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureMapFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureEmbedFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
 
         if (_contentTypes.Get(ComponentSchemaAliases.LogoCloudContentKey) is { } logoCloudContent)
         {
