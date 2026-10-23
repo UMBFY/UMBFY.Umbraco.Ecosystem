@@ -11,6 +11,10 @@ customer's website gets a licence for its production domain and offers and shows
   - Issues a one-line licence key for a customer's production domain, with optional extra staging or UAT hosts and an
     end date.
   - Needs the private signing key in `UMBFY:StarterKit:Licensing:Issuer`.
+- **Production issuing in UMBFY Admin:** Admin › Licence keys issues the same keys, signed in Azure Key Vault (the
+  private key never leaves the vault) and recorded with an audit entry. The backoffice issuer stays for development
+  and offline installs. The key format, host rules and signer moved to `UMBFY.Umbraco.Shared`
+  (`UmbfyLicenseKeyWriter`, `UmbfyLicenseHosts`), and keys are unchanged.
 - **Licences (every website):**
   - Licence tab: paste a key, see the plan and every feature (included or locked).
   - Keys can also be deployed in `UMBFY:StarterKit:Licensing:Keys`.

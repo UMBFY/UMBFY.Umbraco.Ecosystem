@@ -1,5 +1,6 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
+
+using UMBFY.Umbraco.Shared.Licensing.Entitlements;
 
 namespace UMBFY.Umbraco.StarterKit.Licensing;
 
@@ -28,73 +29,14 @@ public static partial class UmbfyLicenceHosts
     public static IReadOnlyList<string> NonProductionLabels { get; } =
         ["staging", "stage", "stg", "uat", "test", "testing", "qa", "dev", "development", "preview", "acc", "acceptance", "sandbox"];
 
-    private static readonly IdnMapping Idn = new();
-
     /// <summary>Lower-case ASCII host without port or trailing dot; empty for nothing usable.</summary>
-    public static string Normalize(string? host)
-    {
-        if (string.IsNullOrWhiteSpace(host))
-        {
-            return string.Empty;
-        }
-
-        string value = host.Trim().ToLowerInvariant();
-        int scheme = value.IndexOf("://", StringComparison.Ordinal);
-        if (scheme >= 0)
-        {
-            value = value[(scheme + 3)..];
-        }
-
-        int slash = value.IndexOf('/', StringComparison.Ordinal);
-        if (slash >= 0)
-        {
-            value = value[..slash];
-        }
-
-        if (value.StartsWith('['))
-        {
-            int end = value.IndexOf(']', StringComparison.Ordinal);
-            return end > 0 ? value[1..end] : value.Trim('[', ']');
-        }
-
-        int colon = value.LastIndexOf(':');
-        if (colon > 0 && value.IndexOf(':', StringComparison.Ordinal) == colon)
-        {
-            value = value[..colon];
-        }
-
-        value = value.TrimEnd('.');
-        try
-        {
-            return value.Length == 0 ? string.Empty : Idn.GetAscii(value);
-        }
-        catch (ArgumentException)
-        {
-            return string.Empty;
-        }
-    }
+    public static string Normalize(string? host) => UmbfyLicenseHosts.Normalize(host);
 
     /// <summary>A licensed domain as written by the issuer: the bare domain without <c>www.</c> or <c>*.</c>.</summary>
-    public static string NormalizeDomain(string? domain)
-    {
-        string value = Normalize(domain);
-        if (value.StartsWith("*.", StringComparison.Ordinal))
-        {
-            value = value[2..];
-        }
-
-        return value.StartsWith("www.", StringComparison.Ordinal) ? value[4..] : value;
-    }
+    public static string NormalizeDomain(string? domain) => UmbfyLicenseHosts.NormalizeDomain(domain);
 
     /// <summary>Local development hosts: every feature, no licence needed.</summary>
-    public static bool IsDevelopment(string? host)
-    {
-        string h = Normalize(host);
-        return h is "localhost" or "127.0.0.1" or "::1" ||
-               h.EndsWith(".localhost", StringComparison.Ordinal) ||
-               h.EndsWith(".local", StringComparison.Ordinal) ||
-               h.EndsWith(".test", StringComparison.Ordinal);
-    }
+    public static bool IsDevelopment(string? host) => UmbfyLicenseHosts.IsDevelopment(host);
 
     /// <summary>How a licence for <paramref name="domains"/> (plus <paramref name="nonProductionHosts"/>) covers <paramref name="host"/>.</summary>
     public static UmbfyHostKind Classify(string? host, IEnumerable<string> domains, IEnumerable<string>? nonProductionHosts = null)

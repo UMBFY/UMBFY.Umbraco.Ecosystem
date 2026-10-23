@@ -149,6 +149,9 @@ public sealed class ProductionOpsTests
         }
     }
 
+    internal static ProductionStartupValidator CreateValidatorFor(IConfiguration configuration, bool isProduction) =>
+        CreateValidator(configuration, isProduction);
+
     private static ProductionStartupValidator CreateValidator(IConfiguration configuration, bool isProduction)
     {
         IHostEnvironment env = new HostEnvironmentStub(

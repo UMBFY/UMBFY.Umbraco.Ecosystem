@@ -119,6 +119,10 @@ public interface IAdminApiClient
 
     Task<AdminPlanDetailDto?> UpdatePlanCapabilitiesAsync(Guid id, UpdateAdminPlanCapabilitiesRequest request, CancellationToken cancellationToken = default);
 
+    Task<AdminLicenceKeysDto?> GetLicenceKeysAsync(CancellationToken cancellationToken = default);
+
+    Task<AdminIssuedLicenceKeyDto?> IssueLicenceKeyAsync(IssueAdminLicenceKeyRequest request, CancellationToken cancellationToken = default);
+
     Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task RetirePlanAsync(Guid id, CancellationToken cancellationToken = default);
@@ -487,6 +491,14 @@ public sealed class AdminApiClient : IAdminApiClient
         UpdateAdminPlanCapabilitiesRequest request,
         CancellationToken cancellationToken = default) =>
         PutAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}/capabilities", request, cancellationToken);
+
+    public Task<AdminLicenceKeysDto?> GetLicenceKeysAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminLicenceKeysDto>("api/admin/v1/licence-keys", cancellationToken);
+
+    public Task<AdminIssuedLicenceKeyDto?> IssueLicenceKeyAsync(
+        IssueAdminLicenceKeyRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminIssuedLicenceKeyDto>("api/admin/v1/licence-keys", request, cancellationToken);
 
     public async Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"api/admin/v1/plans/{id:D}/activate", new { }, cancellationToken)

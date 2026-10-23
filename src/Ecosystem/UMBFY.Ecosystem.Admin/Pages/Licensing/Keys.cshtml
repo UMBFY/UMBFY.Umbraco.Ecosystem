@@ -1,0 +1,104 @@
+@page "/licensing/keys"
+@model UMBFY.Ecosystem.Admin.Pages.Licensing.KeysModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Licence keys";
+    var data = Model.PageData;
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+
+@if (Model.JustIssued is not null)
+{
+    <div class="panel">
+        <h2>Key issued: <span class="mono">@Model.JustIssued.LicenceId</span></h2>
+        <p class="muted">Send this key to the customer. They paste it into the Starter Kit licence dashboard or set <span class="mono">Umbfy:StarterKit:Licence:Key</span>.</p>
+        <textarea class="form-control mono" rows="5" readonly aria-label="Licence key">@Model.JustIssued.LicenceKey</textarea>
+    </div>
+}
+
+@if (data is not null)
+{
+    <div class="panel">
+        <h2>Signing</h2>
+        @if (data.CanIssue)
+        {
+            <p><span class="badge badge-ok">Ready</span> Key id <span class="mono">@data.KeyId</span>, private key in @data.SignerDescription.</p>
+        }
+        else
+        {
+            <p><span class="badge badge-warn">Not configured</span> @data.Problem</p>
+            <p class="muted">Configure <span class="mono">Ecosystem:LicenceSigning</span> (Key Vault key id and key id). See docs/products/starter-kit/LICENSING.md.</p>
+        }
+    </div>
+
+    @if (data.CanIssue && AdminSession.CanMutateFinance)
+    {
+        <div class="panel">
+            <h2>Issue a licence key</h2>
+            @if (data.Plans.Count == 0)
+            {
+                <p class="muted">No active plan of a product with a feature catalogue. Add features to a plan first.</p>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="Issue" class="form-stack">
+                    @Html.AntiForgeryToken()
+                    <div class="form-field">
+                        <label for="PlanId">Plan</label>
+                        <select id="PlanId" name="PlanId" class="form-control" required>
+                            @foreach (var plan in data.Plans)
+                            {
+                                <option value="@plan.PlanId" selected="@(plan.PlanId == Model.PlanId)">@plan.ProductName — @plan.PlanName (@plan.FeatureSummary)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-field"><label for="CustomerName">Customer</label><input id="CustomerName" name="CustomerName" class="form-control" value="@Model.CustomerName" maxlength="200" /></div>
+                    <div class="form-field">
+                        <label for="Domains">Production domains (one per line)</label>
+                        <textarea id="Domains" name="Domains" class="form-control" rows="3" required>@Model.Domains</textarea>
+                    </div>
+                    <div class="form-field">
+                        <label for="NonProductionHosts">Staging hosts (optional, one per line)</label>
+                        <textarea id="NonProductionHosts" name="NonProductionHosts" class="form-control" rows="2">@Model.NonProductionHosts</textarea>
+                    </div>
+                    <div class="form-field"><label for="ExpiresOn">Expires (UTC)</label><input id="ExpiresOn" name="ExpiresOn" type="date" class="form-control" value="@Model.ExpiresOn.ToString("yyyy-MM-dd")" required /></div>
+                    <button type="submit" class="btn btn-primary">Issue key</button>
+                </form>
+            }
+        </div>
+    }
+
+    <div class="panel">
+        <h2>Issued keys</h2>
+        @if (data.Issued.Count == 0)
+        {
+            <p class="muted">No keys issued yet.</p>
+        }
+        else
+        {
+            <table class="data-table">
+                <thead><tr><th>Licence</th><th>Plan</th><th>Customer</th><th>Domains</th><th>Features</th><th>Key id</th><th>Issued</th><th>Expires</th><th>By</th></tr></thead>
+                <tbody>
+                @foreach (var row in data.Issued)
+                {
+                    <tr>
+                        <td class="mono">@row.LicenceId</td>
+                        <td>@row.ProductName — @row.PlanName</td>
+                        <td>@(row.CustomerName ?? "—")</td>
+                        <td>@string.Join(", ", row.Domains)@if (row.NonProductionHosts.Count > 0) {<span class="muted"> (+ @string.Join(", ", row.NonProductionHosts))</span>}</td>
+                        <td>@row.FeatureCount</td>
+                        <td class="mono">@row.KeyId</td>
+                        <td class="mono">@row.IssuedUtc.ToString("yyyy-MM-dd")</td>
+                        <td class="mono">@row.ExpiresUtc.ToString("yyyy-MM-dd")</td>
+                        <td>@(row.IssuedByEmail ?? "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </div>
+}
