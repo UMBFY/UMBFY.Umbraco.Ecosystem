@@ -106,6 +106,15 @@ public interface IInstagramConnectionStore
     Task SaveSnapshotAsync(InstagramFeedSnapshot snapshot, CancellationToken cancellationToken = default);
     Task<InstagramFeedSnapshot?> GetSnapshotAsync(Guid connectionId, CancellationToken cancellationToken = default);
     Task DeleteSnapshotAsync(Guid connectionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Render path: connections from memory (loaded once, refreshed on every write). No I/O after the first call.</summary>
+    IReadOnlyList<InstagramConnection> ListCached(Guid websiteId);
+
+    /// <summary>Render path: one connection from memory.</summary>
+    InstagramConnection? FindCached(Guid connectionId);
+
+    /// <summary>Render path: the last saved snapshot, read synchronously. Snapshots are replaced atomically, so no lock is needed.</summary>
+    InstagramFeedSnapshot? ReadSnapshot(Guid connectionId);
 }
 
 public sealed class InstagramConnectionStore : IInstagramConnectionStore
@@ -113,6 +122,7 @@ public sealed class InstagramConnectionStore : IInstagramConnectionStore
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private readonly string _root;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private volatile IReadOnlyList<InstagramConnection>? _cached;
 
     public InstagramConnectionStore(IHostEnvironment environment)
     {
@@ -184,8 +194,11 @@ public sealed class InstagramConnectionStore : IInstagramConnectionStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(snapshot, JsonOptions), cancellationToken)
+            // Write then rename, so a page reading the snapshot never sees a half-written file.
+            string tmp = path + ".tmp";
+            await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(snapshot, JsonOptions), cancellationToken)
                 .ConfigureAwait(false);
+            File.Move(tmp, path, overwrite: true);
         }
         finally
         {
@@ -233,6 +246,54 @@ public sealed class InstagramConnectionStore : IInstagramConnectionStore
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
+    public IReadOnlyList<InstagramConnection> ListCached(Guid websiteId) =>
+        LoadCached().Where(c => c.WebsiteId == websiteId).ToArray();
+
+    public InstagramConnection? FindCached(Guid connectionId) =>
+        LoadCached().FirstOrDefault(c => c.ConnectionId == connectionId);
+
+    public InstagramFeedSnapshot? ReadSnapshot(Guid connectionId)
+    {
+        string path = SnapshotPath(connectionId);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<InstagramFeedSnapshot>(File.ReadAllText(path), JsonOptions);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private IReadOnlyList<InstagramConnection> LoadCached()
+    {
+        IReadOnlyList<InstagramConnection>? cached = _cached;
+        if (cached is not null)
+        {
+            return cached;
+        }
+
+        string path = ConnectionsPath();
+        try
+        {
+            cached = File.Exists(path)
+                ? JsonSerializer.Deserialize<List<InstagramConnection>>(File.ReadAllText(path), JsonOptions) ?? []
+                : [];
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            return [];
+        }
+
+        _cached = cached;
+        return cached;
+    }
+
     private async Task<IReadOnlyList<InstagramConnection>> ReadAllAsync(CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -268,6 +329,7 @@ public sealed class InstagramConnectionStore : IInstagramConnectionStore
         await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(connections, JsonOptions), cancellationToken)
             .ConfigureAwait(false);
         File.Move(tmp, path, overwrite: true);
+        _cached = connections.ToArray();
     }
 
     private string ConnectionsPath() => Path.Combine(_root, "connections.json");

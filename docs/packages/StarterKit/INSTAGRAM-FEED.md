@@ -91,22 +91,27 @@ Redirect URI must match Meta exactly. The App Secret must never appear in JavaSc
 
 1. Open **Website Settings → [site] → Instagram**.
 2. Choose **Use access token**, paste a long-lived token, **Validate and connect**.
-3. Copy the **Connection id** into the Instagram Feed block’s Connection Id field (or leave empty and use curated URLs only).
+3. When the website has one account, Instagram Feed blocks use it automatically: leave the block's Connection Id
+   empty. With several accounts, copy the **Connection id** into the block.
 
 ## OAuth integration setup
 
 1. Configure AppId, AppSecret, RedirectUri as above.
 2. On Site Settings › Instagram, click **Connect Instagram**.
-3. Complete Meta consent; the callback exchanges the code server-side and stores the long-lived token encrypted.
+3. Complete Meta consent; the callback exchanges the code server-side, stores the long-lived token encrypted, and
+   returns to Site Settings › Instagram with the result.
 4. Use **Refresh feed**, **Disconnect**, or connect again to replace the token.
 
-Invalid or expired OAuth `state` is rejected (CSRF protection). Permission-denied and revoked/expired tokens surface as connection status with editor-facing messages; the last successful snapshot may still render within retention.
+The OAuth `state` is signed and encrypted with Data Protection, lasts 15 minutes and is single-use. An invalid,
+tampered or expired state is rejected (CSRF protection). It needs no server memory, so the callback also works after a
+restart or on another server that shares the Data Protection key ring. Permission-denied and revoked/expired tokens surface as connection status with editor-facing messages; the last successful snapshot may still render within retention.
 
 ## Adding the feed to a page
 
 1. Insert **Instagram Feed** from the Media Block Grid group.
 2. Set heading / supporting text with the shared heading editor.
-3. Paste the **Connection id** from Site Settings › Instagram, or leave blank and paste curated post URLs (one per line).
+3. Leave **Connection Id** empty to use the website's only Instagram account, paste a Connection id when it has
+   several, or paste curated post URLs (one per line).
 4. Choose layout: Grid, Carousel, or Masonry.
 5. Optional: Follow button, captions, Instagram icon, Reels, section background / Component Design.
 
@@ -123,6 +128,8 @@ Appearance (columns, gap, radius, hover, section width) uses Theme Designer toke
 ## Synchronization and cache
 
 - Background sync about every **60 minutes** (configurable) on SchedulingPublisher / Single only.
+- Pages never call Instagram: they render the cached or saved snapshot. A feed with no snapshot yet renders the empty
+  state and queues a background fetch.
 - Snapshots persist under `umbraco/Data/UMBFY.StarterKit/instagram/snapshots/`.
 - Memory cache + stale serve during temporary API failures (default **72** hours retention).
 - Disconnect / revocation deletes tokens and snapshots.
@@ -130,7 +137,10 @@ Appearance (columns, gap, radius, hover, section width) uses Theme Designer toke
 
 ## Token renewal
 
-Long-lived tokens refresh when within ~7 days of expiry and at least 24 hours old (Meta rules). Manual tokens without App Secret exchange keep working until Meta rejects them; status becomes Expired/Revoked and editors reconnect.
+Long-lived tokens refresh when within ~7 days of expiry and at least 24 hours old (Meta rules). A pasted token whose
+expiry is unknown is refreshed once it is a day old, which also records its expiry; failed attempts retry at most once
+a day. When Meta reports the token invalid (Graph error code 190), the connection shows **Expired** (or **Revoked**) and
+editors reconnect.
 
 ## Troubleshooting
 
@@ -146,10 +156,24 @@ Long-lived tokens refresh when within ~7 days of expiry and at least 24 hours ol
 
 - Encrypted token files (DataProtection); no second database.
 - Website-scoped APIs; cross-site disconnect/list rejected.
-- Backoffice Content section authorization on management APIs.
+- Backoffice Content section authorization on management APIs, plus content permissions on the website itself: browse
+  to see its connections, update to connect, refresh or disconnect. Editors whose start node is another site get 403.
 - HTTPS-only redirects and media URL host checks; captions HTML-encoded.
 - HTTP timeouts; secret redaction in API error logs.
 - Minimum permission: `instagram_business_basic` only.
+
+## Hosting limits
+
+Connections, encrypted tokens and snapshots are files under `umbraco/Data/UMBFY.StarterKit/instagram/`. That fits a
+single server (including the Docker image, where `umbraco/Data` is a volume). In a load-balanced farm the front-end
+servers do not see the files the scheduling server writes, so either share that folder between servers or keep
+Instagram on single-server sites until this storage moves into the database. Tokens are encrypted with Data
+Protection: losing or changing the key ring means reconnecting.
+
+## Curated post URLs
+
+Curated URLs render as linked tiles without images: showing a public post's image needs Meta's oEmbed API and an app
+token, which this release does not use.
 
 ## Licensing
 

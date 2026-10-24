@@ -61,7 +61,10 @@ public sealed class Sk100InstagramFeedTests : IDisposable
     [Theory]
     [InlineData("https://scontent.cdninstagram.com/v/t51.jpg", true)]
     [InlineData("https://instagram.fbcdn.net/v/t51.jpg", true)]
+    [InlineData("https://scontent-lhr8-1.cdninstagram.com/v/t51.jpg", true)]
     [InlineData("https://evil.example/t.jpg", false)]
+    [InlineData("https://instagram.evil.example/t.jpg", false)]
+    [InlineData("https://notcdninstagram.com/t.jpg", false)]
     [InlineData("javascript:alert(1)", false)]
     public void MediaUrlGuard_RequiresHttpsCdnHosts(string url, bool allowed) =>
         Assert.Equal(allowed, InstagramUrlGuard.IsAllowedMediaUrl(url));
@@ -98,16 +101,32 @@ public sealed class Sk100InstagramFeedTests : IDisposable
     }
 
     [Fact]
-    public void OAuthState_RejectsInvalidExpiredAndDoubleConsume()
+    public void OAuthState_RejectsInvalidTamperedAndDoubleConsume()
     {
-        InstagramOAuthStateStore store = new();
+        InstagramOAuthStateStore store = new(Protection());
         Guid website = Guid.NewGuid();
-        string state = store.Create(website);
-        Assert.True(store.TryConsume(state, out Guid resolved));
-        Assert.Equal(website, resolved);
-        Assert.False(store.TryConsume(state, out _));
-        Assert.False(store.TryConsume("not-a-state", out _));
-        Assert.False(store.TryConsume("", out _));
+        Guid settings = Guid.NewGuid();
+        string state = store.Create(new InstagramOAuthState(website, settings));
+        Assert.Equal(new InstagramOAuthState(website, settings), store.TryRead(state));
+        Assert.Equal(new InstagramOAuthState(website, settings), store.TryConsume(state));
+        Assert.Null(store.TryConsume(state));
+        Assert.Null(store.TryConsume("not-a-state"));
+        Assert.Null(store.TryConsume(state[..^2] + "AA"));
+        Assert.Null(store.TryConsume(""));
+        Assert.Null(store.TryConsume(null));
+    }
+
+    [Fact]
+    public void OAuthState_WorksOnAnotherServerSharingTheKeyRing_AndNotWithAnotherKeyRing()
+    {
+        IDataProtectionProvider shared = Protection();
+        string state = new InstagramOAuthStateStore(shared).Create(new InstagramOAuthState(Guid.NewGuid(), null));
+
+        // A second node (or the same one after a restart) with the same Data Protection keys accepts it.
+        Assert.NotNull(new InstagramOAuthStateStore(shared).TryConsume(state));
+
+        // A different key ring cannot read or forge it.
+        Assert.Null(new InstagramOAuthStateStore(DataProtectionProvider.Create("UMBFY.Tests.Other")).TryConsume(state));
     }
 
     [Fact]
@@ -177,7 +196,7 @@ public sealed class Sk100InstagramFeedTests : IDisposable
         InstagramCacheService cache = new(new MemoryCache(new MemoryCacheOptions()), Monitor(new StarterKitOptions()));
         InstagramTokenRefresh refresh = new(api, tokens, store, NullLogger<InstagramTokenRefresh>.Instance);
         InstagramFeedService feed = new(store, tokens, api, cache, refresh, Monitor(new StarterKitOptions()), NullLogger<InstagramFeedService>.Instance);
-        InstagramOAuthStateStore oauth = new();
+        InstagramOAuthStateStore oauth = new(Protection());
         InstagramConnectionService connections = new(store, tokens, api, feed, cache, oauth, Monitor(new StarterKitOptions()));
 
         api.Account = new InstagramAccountInfo("99", "harbor", "Harbor", null);
@@ -199,7 +218,7 @@ public sealed class Sk100InstagramFeedTests : IDisposable
         InstagramCacheService cache = new(new MemoryCache(new MemoryCacheOptions()), Monitor(new StarterKitOptions()));
         InstagramTokenRefresh refresh = new(api, tokens, store, NullLogger<InstagramTokenRefresh>.Instance);
         InstagramFeedService feed = new(store, tokens, api, cache, refresh, Monitor(new StarterKitOptions()), NullLogger<InstagramFeedService>.Instance);
-        InstagramOAuthStateStore oauth = new();
+        InstagramOAuthStateStore oauth = new(Protection());
         StarterKitOptions options = new()
         {
             Instagram = { AppId = "app", AppSecret = "secret", RedirectUri = "https://example.com/umbraco/umbfy/instagram/callback" },
@@ -208,7 +227,8 @@ public sealed class Sk100InstagramFeedTests : IDisposable
 
         await Assert.ThrowsAsync<InstagramApiException>(() => connections.CompleteOAuthAsync("bad", "code"));
 
-        string url = connections.CreateOAuthAuthorizeUrl(Guid.NewGuid(), out string state);
+        Guid settingsId = Guid.NewGuid();
+        string url = connections.CreateOAuthAuthorizeUrl(Guid.NewGuid(), settingsId, out string state);
         Assert.Contains("instagram_business_basic", url, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", url, StringComparison.Ordinal);
         Assert.DoesNotContain(options.Instagram.AppSecret, url, StringComparison.Ordinal);
@@ -217,11 +237,156 @@ public sealed class Sk100InstagramFeedTests : IDisposable
         api.ExchangeCodeToken = "short";
         api.LongLivedToken = "long";
         api.Media = [];
-        InstagramConnectionSummary summary = await connections.CompleteOAuthAsync(state, "auth-code");
-        Assert.Equal("oauth_user", summary.Username);
-        Assert.Equal("oauth", summary.Mode);
-        Assert.DoesNotContain("long", JsonSerializer.Serialize(summary), StringComparison.Ordinal);
+        InstagramOAuthCompletion completion = await connections.CompleteOAuthAsync(state, "auth-code");
+        Assert.Equal("oauth_user", completion.Connection.Username);
+        Assert.Equal("oauth", completion.Connection.Mode);
+        Assert.Equal(settingsId, completion.SiteSettingsId);
+        Assert.DoesNotContain("long", JsonSerializer.Serialize(completion), StringComparison.Ordinal);
+        await Assert.ThrowsAsync<InstagramApiException>(() => connections.CompleteOAuthAsync(state, "auth-code"));
     }
+
+    [Fact]
+    public async Task ExpiredToken_GraphCode190_MarksTheConnectionExpired()
+    {
+        (InstagramConnectionStore store, InstagramFeedService feed, MockApi api, Guid connectionId, _) = await FeedWithConnectionAsync(expiresAt: null);
+
+        // Graph reports an expired or revoked token as HTTP 400 with error code 190.
+        api.ThrowException = new InstagramApiException(400, "OAuthException: Error validating access token", InstagramApiException.InvalidTokenCode);
+        await feed.RefreshAsync(connectionId);
+
+        InstagramConnection? connection = await store.GetAsync(connectionId);
+        Assert.Equal(InstagramConnectionStatus.Expired, connection!.Status);
+    }
+
+    [Fact]
+    public async Task OtherApiFailures_KeepTheConnection_AndServeTheLastFeed()
+    {
+        (InstagramConnectionStore store, InstagramFeedService feed, MockApi api, Guid connectionId, Guid website) = await FeedWithConnectionAsync(expiresAt: null);
+        Assert.NotNull(await feed.RefreshAsync(connectionId));
+
+        api.ThrowException = new InstagramApiException(400, "Application request limit reached", 4);
+        Assert.NotNull(await feed.RefreshAsync(connectionId));
+        Assert.Equal(InstagramConnectionStatus.Connected, (await store.GetAsync(connectionId))!.Status);
+        Assert.NotNull(feed.GetCachedFeed(connectionId, website, 9));
+    }
+
+    [Fact]
+    public async Task ManualToken_WithUnknownExpiry_IsRefreshed_AtMostOnceADay()
+    {
+        (InstagramConnectionStore store, InstagramFeedService feed, MockApi api, Guid connectionId, _) = await FeedWithConnectionAsync(expiresAt: null);
+
+        await feed.RefreshAsync(connectionId);
+        await feed.RefreshAsync(connectionId);
+
+        Assert.Equal(1, api.RefreshCalls);
+        InstagramConnection? connection = await store.GetAsync(connectionId);
+        Assert.NotNull(connection!.TokenExpiresAt);
+        Assert.NotNull(connection.LastTokenRefreshAttemptAt);
+    }
+
+    [Fact]
+    public async Task RenderPath_ReadsTheSavedSnapshotOnly_AndNeverCallsInstagram()
+    {
+        (_, InstagramFeedService feed, MockApi api, Guid connectionId, Guid website) = await FeedWithConnectionAsync(expiresAt: DateTimeOffset.UtcNow.AddDays(50));
+        Assert.NotNull(await feed.RefreshAsync(connectionId));
+        int callsBefore = api.MediaCalls;
+
+        InstagramFeedSnapshot? rendered = feed.GetCachedFeed(connectionId, website, 9);
+        Assert.NotNull(rendered);
+        Assert.Single(rendered!.Items);
+        Assert.Equal(callsBefore, api.MediaCalls);
+
+        // Another website's page never gets this connection's posts.
+        Assert.Null(feed.GetCachedFeed(connectionId, Guid.NewGuid(), 9));
+    }
+
+    [Fact]
+    public async Task RenderPath_WithNoSnapshotYet_ReturnsAtOnce()
+    {
+        (_, InstagramFeedService feed, MockApi api, Guid connectionId, Guid website) = await FeedWithConnectionAsync(expiresAt: DateTimeOffset.UtcNow.AddDays(50));
+        api.Delay = TimeSpan.FromSeconds(5);
+
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(feed.GetCachedFeed(connectionId, website, 9));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), "Rendering waited on Instagram.");
+    }
+
+    [Fact]
+    public void ApiClient_ReadsTheGraphErrorCode()
+    {
+        (string message, int? code) = InstagramApiClient.SummarizeError(
+            """{"error":{"message":"Error validating access token","type":"OAuthException","code":190}}""");
+        Assert.Equal(InstagramApiException.InvalidTokenCode, code);
+        Assert.Contains("OAuthException", message, StringComparison.Ordinal);
+        Assert.True(new InstagramApiException(400, message, code).IsTokenInvalid);
+        Assert.False(new InstagramApiException(400, "rate limited", 4).IsTokenInvalid);
+    }
+
+    [Fact]
+    public void OAuthCallback_ReturnsToTheInstagramTab_OnTheBackofficeOnly()
+    {
+        Guid settings = Guid.NewGuid();
+        string ok = InstagramOAuthEndpointExtensions.BackofficeResultUrl(settings, success: true, "Connected @harbor");
+        Assert.StartsWith("/umbraco/section/content/workspace/document/edit/" + settings.ToString("D") + "/invariant/view/instagram?", ok, StringComparison.Ordinal);
+        Assert.Contains("umbfyIg=ok", ok, StringComparison.Ordinal);
+
+        string err = InstagramOAuthEndpointExtensions.BackofficeResultUrl(null, success: false, "https://evil.example/&x=<script>");
+        Assert.StartsWith("/umbraco/section/content?umbfyIg=err&umbfyIgMsg=", err, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>", err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ConnectionStore_CachedReads_SeeEveryWrite()
+    {
+        InstagramConnectionStore store = new(_env);
+        Guid website = Guid.NewGuid();
+        Assert.Empty(store.ListCached(website));
+        InstagramConnection connection = new() { ConnectionId = Guid.NewGuid(), WebsiteId = website, Username = "a" };
+        await store.SaveAsync(connection);
+        Assert.Single(store.ListCached(website));
+        Assert.NotNull(store.FindCached(connection.ConnectionId));
+        await store.DeleteAsync(connection.ConnectionId);
+        Assert.Empty(store.ListCached(website));
+
+        // A fresh instance (another request scope, or after a restart) loads what was saved.
+        await store.SaveAsync(connection);
+        Assert.Single(new InstagramConnectionStore(_env).ListCached(website));
+    }
+
+    private async Task<(InstagramConnectionStore Store, InstagramFeedService Feed, MockApi Api, Guid ConnectionId, Guid WebsiteId)> FeedWithConnectionAsync(
+        DateTimeOffset? expiresAt)
+    {
+        Guid website = Guid.NewGuid();
+        Guid connectionId = Guid.NewGuid();
+        InstagramConnectionStore store = new(_env);
+        InstagramTokenService tokens = new(Protection(), _env, NullLogger<InstagramTokenService>.Instance);
+        await tokens.SaveAsync(connectionId, "token");
+        await store.SaveAsync(new InstagramConnection
+        {
+            ConnectionId = connectionId,
+            WebsiteId = website,
+            InstagramAccountId = "ig",
+            Username = "demo",
+            Status = InstagramConnectionStatus.Connected,
+            Mode = "manual",
+            TokenExpiresAt = expiresAt,
+            CreatedAt = DateTimeOffset.UtcNow.AddDays(-2),
+            UpdatedAt = DateTimeOffset.UtcNow.AddDays(-2),
+        });
+
+        MockApi api = new()
+        {
+            Media = [new InstagramMediaItem { Id = "1", Permalink = "https://www.instagram.com/p/a/", MediaUrl = "https://scontent.cdninstagram.com/a.jpg" }],
+        };
+        InstagramCacheService cache = new(new MemoryCache(new MemoryCacheOptions()), Monitor(new StarterKitOptions()));
+        InstagramTokenRefresh refresh = new(api, tokens, store, NullLogger<InstagramTokenRefresh>.Instance);
+        InstagramFeedService feed = new(store, tokens, api, cache, refresh, Monitor(new StarterKitOptions()), NullLogger<InstagramFeedService>.Instance);
+        return (store, feed, api, connectionId, website);
+    }
+
+    private static readonly IDataProtectionProvider SharedProtection = DataProtectionProvider.Create("UMBFY.Tests.Instagram");
+
+    private static IDataProtectionProvider Protection() => SharedProtection;
 
     [Fact]
     public void Markup_RendersGridCarouselMasonry_AndEscapesCaptions()
@@ -304,20 +469,39 @@ public sealed class Sk100InstagramFeedTests : IDisposable
         public Task<InstagramTokenExchangeResult> ExchangeForLongLivedAsync(string shortLivedToken, CancellationToken cancellationToken = default) =>
             Task.FromResult(new InstagramTokenExchangeResult(LongLivedToken, DateTimeOffset.UtcNow.AddDays(60), null, null));
 
-        public Task<InstagramTokenExchangeResult> RefreshLongLivedAsync(string longLivedToken, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new InstagramTokenExchangeResult(longLivedToken + "-r", DateTimeOffset.UtcNow.AddDays(60), null, null));
+        public int RefreshCalls { get; private set; }
+        public int MediaCalls { get; private set; }
+        public Exception? ThrowException { get; set; }
+        public TimeSpan Delay { get; set; }
+
+        public Task<InstagramTokenExchangeResult> RefreshLongLivedAsync(string longLivedToken, CancellationToken cancellationToken = default)
+        {
+            RefreshCalls++;
+            return Task.FromResult(new InstagramTokenExchangeResult(longLivedToken + "-r", DateTimeOffset.UtcNow.AddDays(60), null, null));
+        }
 
         public Task<InstagramAccountInfo> GetAccountAsync(string accessToken, CancellationToken cancellationToken = default) =>
             Task.FromResult(Account);
 
-        public Task<IReadOnlyList<InstagramMediaItem>> GetRecentMediaAsync(string accessToken, int limit, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<InstagramMediaItem>> GetRecentMediaAsync(string accessToken, int limit, CancellationToken cancellationToken = default)
         {
+            MediaCalls++;
+            if (Delay > TimeSpan.Zero)
+            {
+                await Task.Delay(Delay, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (ThrowException is not null)
+            {
+                throw ThrowException;
+            }
+
             if (ThrowStatus is int status)
             {
                 throw new InstagramApiException(status, "rate limited");
             }
 
-            return Task.FromResult(Media);
+            return Media;
         }
     }
 

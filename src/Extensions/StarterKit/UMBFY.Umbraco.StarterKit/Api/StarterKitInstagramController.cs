@@ -9,9 +9,13 @@ using UMBFY.Umbraco.StarterKit.Instagram;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.Authorization;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.StarterKit.Api;
 
@@ -26,6 +30,8 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
     private readonly IInstagramConnectionService _connections;
     private readonly IWebsiteSettingsProvisioner _websites;
     private readonly IContentService _content;
+    private readonly IIdKeyMap _idKeys;
+    private readonly IAuthorizationService _authorization;
     private readonly IOptionsMonitor<StarterKitOptions> _options;
     private readonly ILogger<StarterKitInstagramController> _logger;
 
@@ -33,14 +39,32 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
         IInstagramConnectionService connections,
         IWebsiteSettingsProvisioner websites,
         IContentService content,
+        IIdKeyMap idKeys,
+        IAuthorizationService authorization,
         IOptionsMonitor<StarterKitOptions> options,
         ILogger<StarterKitInstagramController> logger)
     {
         _connections = connections;
         _websites = websites;
         _content = content;
+        _idKeys = idKeys;
+        _authorization = authorization;
         _options = options;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Connections belong to a website (its Home node). Reading needs browse access to it, changing needs update
+    /// access, so editors whose start node is another site cannot see or change this site's Instagram.
+    /// </summary>
+    private async Task<bool> CanAsync(Guid websiteId, bool change)
+    {
+        AuthorizationResult result = await _authorization.AuthorizeResourceAsync(
+                User,
+                ContentPermissionResource.WithKeys(change ? ActionUpdate.ActionLetter : ActionBrowse.ActionLetter, websiteId),
+                AuthorizationPolicies.ContentPermissionByResource)
+            .ConfigureAwait(false);
+        return result.Succeeded;
     }
 
     [HttpGet("status")]
@@ -63,14 +87,21 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
     [HttpGet("resolve")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(InstagramWebsiteResolve), StatusCodes.Status200OK)]
-    public IActionResult Resolve([FromQuery] Guid siteSettingsId)
+    public async Task<IActionResult> Resolve([FromQuery] Guid siteSettingsId)
     {
         if (siteSettingsId == Guid.Empty)
         {
             return BadRequest(new { message = "siteSettingsId is required." });
         }
 
-        IContent? settings = _content.GetById(siteSettingsId);
+        if (!await CanAsync(siteSettingsId, change: false).ConfigureAwait(false))
+        {
+            return Forbid();
+        }
+
+        // IContentService.GetById(Guid) moved to a base interface in Umbraco 18: map the key to the id (same on 17 and 18).
+        Attempt<int> id = _idKeys.GetIdForKey(siteSettingsId, UmbracoObjectTypes.Document);
+        IContent? settings = id.Success ? _content.GetById(id.Result) : null;
         if (settings is null || settings.Trashed)
         {
             return NotFound(new { message = "Site Settings were not found." });
@@ -95,6 +126,11 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
             return BadRequest(new { message = "websiteId is required." });
         }
 
+        if (!await CanAsync(websiteId, change: false).ConfigureAwait(false))
+        {
+            return Forbid();
+        }
+
         return Ok(await _connections.ListAsync(websiteId, cancellationToken).ConfigureAwait(false));
     }
 
@@ -106,6 +142,11 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
         if (request.WebsiteId == Guid.Empty || string.IsNullOrWhiteSpace(request.AccessToken))
         {
             return BadRequest(new { message = "websiteId and accessToken are required." });
+        }
+
+        if (!await CanAsync(request.WebsiteId, change: true).ConfigureAwait(false))
+        {
+            return Forbid();
         }
 
         try
@@ -125,7 +166,7 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
     [HttpPost("oauth/start")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(InstagramOAuthStartResponse), StatusCodes.Status200OK)]
-    public IActionResult StartOAuth([FromBody] InstagramOAuthStartRequest request)
+    public async Task<IActionResult> StartOAuth([FromBody] InstagramOAuthStartRequest request)
     {
         if (!_connections.IsOAuthConfigured)
         {
@@ -137,12 +178,17 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
             return BadRequest(new { message = "websiteId is required." });
         }
 
+        if (!await CanAsync(request.WebsiteId, change: true).ConfigureAwait(false))
+        {
+            return Forbid();
+        }
+
         try
         {
-            string url = _connections.CreateOAuthAuthorizeUrl(request.WebsiteId, out string state);
+            string url = _connections.CreateOAuthAuthorizeUrl(request.WebsiteId, request.SiteSettingsId, out string state);
             return Ok(new InstagramOAuthStartResponse(url, state));
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
             return BadRequest(new { message = ex.Message });
         }
@@ -153,6 +199,11 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
     [ProducesResponseType(typeof(InstagramConnectionSummary), StatusCodes.Status200OK)]
     public async Task<IActionResult> Refresh(Guid connectionId, [FromQuery] Guid websiteId, CancellationToken cancellationToken)
     {
+        if (!await CanAsync(websiteId, change: true).ConfigureAwait(false))
+        {
+            return Forbid();
+        }
+
         InstagramConnectionSummary? summary = await _connections
             .RefreshFeedAsync(connectionId, websiteId, cancellationToken)
             .ConfigureAwait(false);
@@ -164,6 +215,11 @@ public sealed class StarterKitInstagramController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Disconnect(Guid connectionId, [FromQuery] Guid websiteId, CancellationToken cancellationToken)
     {
+        if (!await CanAsync(websiteId, change: true).ConfigureAwait(false))
+        {
+            return Forbid();
+        }
+
         try
         {
             await _connections.DisconnectAsync(connectionId, websiteId, cancellationToken).ConfigureAwait(false);
@@ -186,5 +242,5 @@ public sealed record InstagramIntegrationStatus(
 public sealed record InstagramWebsiteResolve(Guid? WebsiteId, string? WebsiteName, Guid? SiteSettingsId);
 
 public sealed record InstagramManualTokenRequest(Guid WebsiteId, string AccessToken);
-public sealed record InstagramOAuthStartRequest(Guid WebsiteId);
+public sealed record InstagramOAuthStartRequest(Guid WebsiteId, Guid? SiteSettingsId = null);
 public sealed record InstagramOAuthStartResponse(string AuthorizeUrl, string State);

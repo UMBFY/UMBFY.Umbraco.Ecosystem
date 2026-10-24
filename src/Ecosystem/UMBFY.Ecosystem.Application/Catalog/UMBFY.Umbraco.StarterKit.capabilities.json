@@ -168,6 +168,12 @@
     "core": false
   },
   {
+    "key": "umbfy.component.instagram-feed",
+    "name": "Instagram Feed",
+    "group": "Blocks",
+    "core": false
+  },
+  {
     "key": "umbfy.component.newsletter",
     "name": "Newsletter Signup",
     "group": "Blocks",

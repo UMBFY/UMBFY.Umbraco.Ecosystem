@@ -39,6 +39,7 @@ export class UmbfySkInstagramIntegrationElement extends UmbLitElement {
 
   constructor() {
     super();
+    this.#readOAuthResult();
     this.consumeContext(UMB_ENTITY_WORKSPACE_CONTEXT, (workspace) => {
       this.#siteSettingsId = workspace?.getUnique() ?? undefined;
       void this.#load();
@@ -48,6 +49,18 @@ export class UmbfySkInstagramIntegrationElement extends UmbLitElement {
       this.#getConfig = async () => auth.getOpenApiConfiguration();
       void this.#load();
     });
+  }
+
+  /** The OAuth callback returns here with ?umbfyIg=ok|err&umbfyIgMsg=…; show it once, then drop it from the URL. */
+  #readOAuthResult(): void {
+    const url = new URL(globalThis.location.href);
+    const result = url.searchParams.get("umbfyIg");
+    if (result !== "ok" && result !== "err") return;
+    const text = url.searchParams.get("umbfyIgMsg") ?? (result === "ok" ? "Instagram account connected." : "Instagram connection failed.");
+    this._message = { ok: result === "ok", text };
+    url.searchParams.delete("umbfyIg");
+    url.searchParams.delete("umbfyIgMsg");
+    globalThis.history.replaceState(globalThis.history.state, "", url.toString());
   }
 
   async #load(): Promise<void> {
@@ -91,7 +104,7 @@ export class UmbfySkInstagramIntegrationElement extends UmbLitElement {
     this._busy = true;
     this._message = undefined;
     try {
-      const start = await startInstagramOAuth(this.#getConfig, this._websiteId);
+      const start = await startInstagramOAuth(this.#getConfig, this._websiteId, this.#siteSettingsId);
       globalThis.location.assign(start.authorizeUrl);
     } catch (error) {
       this._message = { ok: false, text: serverErrorMessage(error) ?? "OAuth could not be started." };
@@ -270,7 +283,12 @@ export class UmbfySkInstagramIntegrationElement extends UmbLitElement {
             <dt>Token expires</dt>
             <dd>${this.#format(c.tokenExpiresAt)}</dd>
             <dt>Connection id</dt>
-            <dd><code title="Paste into the Instagram Feed block">${c.connectionId}</code></dd>
+            <dd>
+              <code title="Paste into the Instagram Feed block">${c.connectionId}</code>
+              ${this._connections.length === 1
+                ? html`<span class="muted">Optional: Instagram Feed blocks use this account when their Connection Id is empty.</span>`
+                : html`<span class="muted">Paste into the Instagram Feed block's Connection Id.</span>`}
+            </dd>
           </dl>
         </div>
       </div>

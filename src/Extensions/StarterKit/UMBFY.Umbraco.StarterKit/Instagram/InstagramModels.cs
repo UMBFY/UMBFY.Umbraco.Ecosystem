@@ -29,6 +29,12 @@ public sealed class InstagramConnection
     public string? ProfilePictureUrl { get; set; }
     public string TokenSecretReference { get; set; } = string.Empty;
     public DateTimeOffset? TokenExpiresAt { get; set; }
+
+    /// <summary>When the stored token was obtained or last refreshed (Meta refuses refreshes under 24 hours old).</summary>
+    public DateTimeOffset? TokenIssuedAt { get; set; }
+
+    /// <summary>Last refresh attempt; tokens with an unknown expiry are retried at most once a day.</summary>
+    public DateTimeOffset? LastTokenRefreshAttemptAt { get; set; }
     public DateTimeOffset? LastSuccessfulSync { get; set; }
     public InstagramConnectionStatus Status { get; set; } = InstagramConnectionStatus.Disconnected;
     public string? LastError { get; set; }
@@ -84,3 +90,8 @@ public sealed record InstagramAccountInfo(
     string Username,
     string? Name,
     string? ProfilePictureUrl);
+
+/// <summary>What the signed OAuth <c>state</c> carries through the Instagram round trip.</summary>
+public sealed record InstagramOAuthState(Guid WebsiteId, Guid? SiteSettingsId);
+
+public sealed record InstagramOAuthCompletion(InstagramConnectionSummary Connection, Guid? SiteSettingsId);

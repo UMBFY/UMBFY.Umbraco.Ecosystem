@@ -993,12 +993,19 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         Guid? websiteId = context.Render.CurrentPage is { } page
             ? UmbfySiteSettingsService.HomeOf(page).Key
             : null;
+
+        // No id on the block and no curated URLs: use the website's account when it has exactly one.
+        if (connectionId is null && manual.Count == 0 && websiteId is Guid site && _instagramConnections is not null)
+        {
+            IReadOnlyList<Instagram.InstagramConnection> own = _instagramConnections.ListCached(site);
+            connectionId = own.Count == 1 ? own[0].ConnectionId : null;
+        }
+
         if (connectionId is Guid id && _instagram is not null && websiteId is Guid siteKey)
         {
-            Instagram.InstagramFeedSnapshot? snapshot = _instagram
-                .GetFeedAsync(id, siteKey, maxPosts)
-                .GetAwaiter()
-                .GetResult();
+            // Saved snapshot only: rendering never waits on Instagram (the background sync keeps it fresh).
+            // GetCachedFeed also refuses a connection that belongs to another website.
+            Instagram.InstagramFeedSnapshot? snapshot = _instagram.GetCachedFeed(id, siteKey, maxPosts);
             if (snapshot is not null)
             {
                 username ??= snapshot.Username;
@@ -1011,14 +1018,12 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     m.Timestamp)).ToList();
             }
         }
-        else if (connectionId is Guid orphan && _instagramConnections is not null && websiteId is Guid checkKey)
+
+        if (connectionId is Guid other && websiteId is Guid checkKey &&
+            _instagramConnections?.FindCached(other) is { } found && found.WebsiteId != checkKey)
         {
-            // Cross-site guard: connection belongs to another website — do not load.
-            Instagram.InstagramConnection? connection = _instagramConnections.GetAsync(orphan).GetAwaiter().GetResult();
-            if (connection is not null && connection.WebsiteId != checkKey)
-            {
-                connectionId = null;
-            }
+            // Cross-site guard: the connection belongs to another website.
+            connectionId = null;
         }
 
         return new InstagramFeedContent(

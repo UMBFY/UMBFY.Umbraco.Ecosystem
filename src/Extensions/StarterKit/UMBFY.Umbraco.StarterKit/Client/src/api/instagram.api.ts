@@ -62,10 +62,14 @@ export const connectInstagramManual = (
     body: JSON.stringify({ websiteId, accessToken }),
   });
 
-export const startInstagramOAuth = (getConfig: StarterKitAuthConfigProvider, websiteId: string) =>
+export const startInstagramOAuth = (
+  getConfig: StarterKitAuthConfigProvider,
+  websiteId: string,
+  siteSettingsId?: string,
+) =>
   starterKitFetch<InstagramOAuthStartResponse>(getConfig, `${PATH}/oauth/start`, {
     method: "POST",
-    body: JSON.stringify({ websiteId }),
+    body: JSON.stringify({ websiteId, siteSettingsId: siteSettingsId ?? null }),
   });
 
 export const refreshInstagramFeed = (

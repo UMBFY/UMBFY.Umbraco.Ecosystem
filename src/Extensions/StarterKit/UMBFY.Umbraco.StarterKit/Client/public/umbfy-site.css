@@ -3867,14 +3867,6 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-page-listing__row, .umbfy-page-listing__titles, .umbfy-page-listing__entry) { border-color: color-mix(in srgb, currentColor 25%, transparent); }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-page-listing__date, .umbfy-page-listing__row .umbfy-page-listing__excerpt) { color: inherit; opacity: .8; }
 
-/* ---------- page layout (SK-08.4.7) ----------
-   A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the
-   site's width, and a section or block that chooses its own width (--umbfy-block-width) keeps it. */
-.umbfy-main.umbfy-layout--narrow { --umbfy-section-width: var(--umbfy-container-default, 64rem); }
-.umbfy-main.umbfy-layout--wide { --umbfy-section-width: var(--umbfy-container-extra-wide, 90rem); }
-.umbfy-main.umbfy-layout--full,
-.umbfy-main.umbfy-layout--landing { --umbfy-section-width: 100%; }
-
 /* ---------- Instagram Feed (0.100) ----------
    Grid / carousel / masonry reuse gallery and carousel chrome. Tiles link out to Instagram;
    captions are plain text. No Meta SDK on the page. */
@@ -3987,3 +3979,11 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 [class*="umbfy-cd--hover-"] .umbfy-instagram__list > .umbfy-instagram__item {
   transition: transform .2s ease, box-shadow .2s ease;
 }
+
+/* ---------- page layout (SK-08.4.7) ----------
+   A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the
+   site's width, and a section or block that chooses its own width (--umbfy-block-width) keeps it. */
+.umbfy-main.umbfy-layout--narrow { --umbfy-section-width: var(--umbfy-container-default, 64rem); }
+.umbfy-main.umbfy-layout--wide { --umbfy-section-width: var(--umbfy-container-extra-wide, 90rem); }
+.umbfy-main.umbfy-layout--full,
+.umbfy-main.umbfy-layout--landing { --umbfy-section-width: 100%; }

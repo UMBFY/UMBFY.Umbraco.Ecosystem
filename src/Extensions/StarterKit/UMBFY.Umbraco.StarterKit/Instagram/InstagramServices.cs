@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -46,6 +47,12 @@ public interface IInstagramFeedService
 {
     Task<InstagramFeedSnapshot?> GetFeedAsync(Guid connectionId, Guid websiteId, int take, CancellationToken cancellationToken = default);
     Task<InstagramFeedSnapshot?> RefreshAsync(Guid connectionId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Page render path: the cached or saved snapshot only, never a call to Instagram. When nothing is saved yet it
+    /// queues a background refresh and returns null, so a slow or failing Instagram never holds up a page.
+    /// </summary>
+    InstagramFeedSnapshot? GetCachedFeed(Guid connectionId, Guid websiteId, int take);
 }
 
 public sealed class InstagramFeedService : IInstagramFeedService
@@ -58,6 +65,7 @@ public sealed class InstagramFeedService : IInstagramFeedService
     private readonly IOptionsMonitor<StarterKitOptions> _options;
     private readonly ILogger<InstagramFeedService> _logger;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _syncLocks = new();
+    private readonly ConcurrentDictionary<Guid, byte> _queuedRefreshes = new();
 
     public InstagramFeedService(
         IInstagramConnectionStore store,
@@ -105,6 +113,62 @@ public sealed class InstagramFeedService : IInstagramFeedService
         return Trim(await RefreshAsync(connectionId, cancellationToken).ConfigureAwait(false), take);
     }
 
+    public InstagramFeedSnapshot? GetCachedFeed(Guid connectionId, Guid websiteId, int take)
+    {
+        InstagramConnection? connection = _store.FindCached(connectionId);
+        if (connection is null || connection.WebsiteId != websiteId)
+        {
+            return null;
+        }
+
+        InstagramFeedSnapshot? snapshot = _cache.Get(connectionId) ?? _store.ReadSnapshot(connectionId);
+        if (snapshot is null)
+        {
+            QueueRefresh(connectionId);
+            return null;
+        }
+
+        if (snapshot.WebsiteId != websiteId)
+        {
+            return null;
+        }
+
+        TimeSpan retention = TimeSpan.FromHours(Math.Clamp(_options.CurrentValue.Instagram.CacheRetentionHours, 1, 168));
+        if (DateTimeOffset.UtcNow - snapshot.SyncedAt > retention)
+        {
+            // Too old to show (Instagram media URLs expire); the background sync replaces it.
+            QueueRefresh(connectionId);
+            return null;
+        }
+
+        _cache.Set(snapshot);
+        return Trim(snapshot, take);
+    }
+
+    private void QueueRefresh(Guid connectionId)
+    {
+        if (!_queuedRefreshes.TryAdd(connectionId, 0))
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await RefreshAsync(connectionId).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Background Instagram refresh failed for {ConnectionId}", connectionId);
+            }
+            finally
+            {
+                _queuedRefreshes.TryRemove(connectionId, out _);
+            }
+        });
+    }
+
     public async Task<InstagramFeedSnapshot?> RefreshAsync(Guid connectionId, CancellationToken cancellationToken = default)
     {
         SemaphoreSlim gate = _syncLocks.GetOrAdd(connectionId, _ => new SemaphoreSlim(1, 1));
@@ -127,10 +191,9 @@ public sealed class InstagramFeedService : IInstagramFeedService
                 return await StaleOrNullAsync(connectionId, cancellationToken).ConfigureAwait(false);
             }
 
-            token = await _refresh.EnsureFreshAsync(connection, token, cancellationToken).ConfigureAwait(false) ?? token;
-
             try
             {
+                token = await _refresh.EnsureFreshAsync(connection, token, cancellationToken).ConfigureAwait(false) ?? token;
                 int limit = Math.Clamp(_options.CurrentValue.Instagram.MaxMediaPerConnection, 1, 50);
                 IReadOnlyList<InstagramMediaItem> media = await _api.GetRecentMediaAsync(token, limit, cancellationToken)
                     .ConfigureAwait(false);
@@ -158,7 +221,7 @@ public sealed class InstagramFeedService : IInstagramFeedService
                 await _store.SaveAsync(connection, cancellationToken).ConfigureAwait(false);
                 return snapshot;
             }
-            catch (InstagramApiException ex) when (ex.StatusCode is 190 or 401 or 403)
+            catch (InstagramApiException ex) when (ex.IsTokenInvalid)
             {
                 connection.Status = ex.Message.Contains("revok", StringComparison.OrdinalIgnoreCase)
                     ? InstagramConnectionStatus.Revoked
@@ -257,39 +320,50 @@ public sealed class InstagramTokenRefresh : IInstagramTokenRefresh
         string token,
         CancellationToken cancellationToken = default)
     {
-        if (connection.TokenExpiresAt is null)
-        {
-            return token;
-        }
-
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        // Refresh when within 7 days of expiry and the token is at least 24h old (Meta rule).
-        if (connection.TokenExpiresAt > now.AddDays(7))
+
+        // Known expiry more than 7 days away: nothing to do.
+        if (connection.TokenExpiresAt is { } expires && expires > now.AddDays(7))
         {
             return token;
         }
 
-        if (connection.CreatedAt > now.AddHours(-24) && connection.UpdatedAt > now.AddHours(-24))
+        // Meta refuses to refresh a token less than 24 hours old.
+        if ((connection.TokenIssuedAt ?? connection.CreatedAt) > now.AddHours(-24))
         {
-            // Still too young to refresh; Meta rejects refreshes under 24h.
             return token;
         }
 
+        // Unknown expiry (a pasted token) or a failed attempt: try at most once a day, not on every sync.
+        if (connection.LastTokenRefreshAttemptAt is { } last && last > now.AddDays(-1))
+        {
+            return token;
+        }
+
+        connection.LastTokenRefreshAttemptAt = now;
         try
         {
             InstagramTokenExchangeResult refreshed = await _api.RefreshLongLivedAsync(token, cancellationToken)
                 .ConfigureAwait(false);
             await _tokens.SaveAsync(connection.ConnectionId, refreshed.AccessToken, cancellationToken).ConfigureAwait(false);
             connection.TokenExpiresAt = refreshed.ExpiresAt;
+            connection.TokenIssuedAt = now;
             connection.UpdatedAt = now;
             connection.Status = InstagramConnectionStatus.Connected;
             connection.LastError = null;
             await _store.SaveAsync(connection, cancellationToken).ConfigureAwait(false);
             return refreshed.AccessToken;
         }
-        catch (Exception ex)
+        catch (InstagramApiException ex) when (ex.IsTokenInvalid)
         {
+            await _store.SaveAsync(connection, cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+        catch (Exception ex) when (ex is InstagramApiException or HttpRequestException or TaskCanceledException)
+        {
+            // A token that cannot be refreshed (for example a short-lived one) keeps working until it expires.
             _logger.LogWarning(ex, "Instagram token refresh failed for {ConnectionId}", connection.ConnectionId);
+            await _store.SaveAsync(connection, cancellationToken).ConfigureAwait(false);
             return token;
         }
     }
@@ -300,8 +374,11 @@ public interface IInstagramConnectionService
     Task<IReadOnlyList<InstagramConnectionSummary>> ListAsync(Guid websiteId, CancellationToken cancellationToken = default);
     Task<InstagramConnectionSummary?> GetAsync(Guid connectionId, Guid websiteId, CancellationToken cancellationToken = default);
     Task<InstagramConnectionSummary> ConnectWithManualTokenAsync(Guid websiteId, string accessToken, CancellationToken cancellationToken = default);
-    string CreateOAuthAuthorizeUrl(Guid websiteId, out string state);
-    Task<InstagramConnectionSummary> CompleteOAuthAsync(string state, string code, CancellationToken cancellationToken = default);
+    string CreateOAuthAuthorizeUrl(Guid websiteId, Guid? siteSettingsId, out string state);
+    Task<InstagramOAuthCompletion> CompleteOAuthAsync(string state, string code, CancellationToken cancellationToken = default);
+
+    /// <summary>Reads a state without using it up, so a denied or failed callback can still return to the right page.</summary>
+    InstagramOAuthState? PeekOAuthState(string? state);
     Task DisconnectAsync(Guid connectionId, Guid websiteId, CancellationToken cancellationToken = default);
     Task<InstagramConnectionSummary?> RefreshFeedAsync(Guid connectionId, Guid websiteId, CancellationToken cancellationToken = default);
     bool IsOAuthConfigured { get; }
@@ -397,6 +474,7 @@ public sealed class InstagramConnectionService : IInstagramConnectionService
             ProfilePictureUrl = account.ProfilePictureUrl,
             TokenSecretReference = "dp:" + Guid.NewGuid().ToString("N"),
             TokenExpiresAt = longLived?.ExpiresAt,
+            TokenIssuedAt = now,
             Status = InstagramConnectionStatus.Connected,
             Mode = "manual",
             CreatedAt = now,
@@ -410,7 +488,9 @@ public sealed class InstagramConnectionService : IInstagramConnectionService
         return await ToSummaryAsync(connection, cancellationToken).ConfigureAwait(false);
     }
 
-    public string CreateOAuthAuthorizeUrl(Guid websiteId, out string state)
+    public InstagramOAuthState? PeekOAuthState(string? state) => _oauthState.TryRead(state);
+
+    public string CreateOAuthAuthorizeUrl(Guid websiteId, Guid? siteSettingsId, out string state)
     {
         StarterKitInstagramOptions ig = _options.CurrentValue.Instagram;
         if (!ig.OAuthConfigured)
@@ -418,7 +498,7 @@ public sealed class InstagramConnectionService : IInstagramConnectionService
             throw new InvalidOperationException("Instagram OAuth is not configured.");
         }
 
-        state = _oauthState.Create(websiteId);
+        state = _oauthState.Create(new InstagramOAuthState(websiteId, siteSettingsId));
         return "https://www.instagram.com/oauth/authorize" +
                "?client_id=" + Uri.EscapeDataString(ig.AppId) +
                "&redirect_uri=" + Uri.EscapeDataString(ig.RedirectUri) +
@@ -427,15 +507,14 @@ public sealed class InstagramConnectionService : IInstagramConnectionService
                "&state=" + Uri.EscapeDataString(state);
     }
 
-    public async Task<InstagramConnectionSummary> CompleteOAuthAsync(
+    public async Task<InstagramOAuthCompletion> CompleteOAuthAsync(
         string state,
         string code,
         CancellationToken cancellationToken = default)
     {
-        if (!_oauthState.TryConsume(state, out Guid websiteId))
-        {
-            throw new InstagramApiException(400, "Invalid or expired OAuth state.");
-        }
+        InstagramOAuthState oauth = _oauthState.TryConsume(state)
+            ?? throw new InstagramApiException(400, "Invalid or expired OAuth state.");
+        Guid websiteId = oauth.WebsiteId;
 
         InstagramTokenExchangeResult shortLived = await _api.ExchangeAuthorizationCodeAsync(code, cancellationToken)
             .ConfigureAwait(false);
@@ -455,6 +534,7 @@ public sealed class InstagramConnectionService : IInstagramConnectionService
             ProfilePictureUrl = account.ProfilePictureUrl,
             TokenSecretReference = "dp:" + Guid.NewGuid().ToString("N"),
             TokenExpiresAt = longLived.ExpiresAt,
+            TokenIssuedAt = now,
             Status = InstagramConnectionStatus.Connected,
             Mode = "oauth",
             CreatedAt = now,
@@ -465,7 +545,7 @@ public sealed class InstagramConnectionService : IInstagramConnectionService
         await _store.SaveAsync(connection, cancellationToken).ConfigureAwait(false);
         await _feed.RefreshAsync(connection.ConnectionId, cancellationToken).ConfigureAwait(false);
         connection = await _store.GetAsync(connection.ConnectionId, cancellationToken).ConfigureAwait(false) ?? connection;
-        return await ToSummaryAsync(connection, cancellationToken).ConfigureAwait(false);
+        return new InstagramOAuthCompletion(await ToSummaryAsync(connection, cancellationToken).ConfigureAwait(false), oauth.SiteSettingsId);
     }
 
     public async Task DisconnectAsync(Guid connectionId, Guid websiteId, CancellationToken cancellationToken = default)
@@ -517,39 +597,82 @@ public sealed class InstagramConnectionService : IInstagramConnectionService
 
 public interface IInstagramOAuthStateStore
 {
-    string Create(Guid websiteId);
-    bool TryConsume(string state, out Guid websiteId);
+    string Create(InstagramOAuthState state);
+
+    /// <summary>Validates and uses up a state (single use per server). Null when invalid, expired or already used.</summary>
+    InstagramOAuthState? TryConsume(string? state);
+
+    /// <summary>Validates a state without using it up.</summary>
+    InstagramOAuthState? TryRead(string? state);
 }
 
+/// <summary>
+/// The OAuth <c>state</c> is a signed, encrypted, 15-minute token (Data Protection), so the callback works on any
+/// server that shares the key ring and survives a restart. A random nonce makes each state unique; used nonces are
+/// remembered per server so a state cannot be replayed there. Meta also accepts each authorization code only once.
+/// </summary>
 public sealed class InstagramOAuthStateStore : IInstagramOAuthStateStore
 {
-    private readonly ConcurrentDictionary<string, (Guid WebsiteId, DateTimeOffset Expires)> _states = new();
+    internal const string Purpose = "UMBFY.Umbraco.StarterKit.Instagram.OAuthState.v1";
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
-    public string Create(Guid websiteId)
+    private readonly ITimeLimitedDataProtector _protector;
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _used = new(StringComparer.Ordinal);
+
+    public InstagramOAuthStateStore(IDataProtectionProvider dataProtection) =>
+        _protector = dataProtection.CreateProtector(Purpose).ToTimeLimitedDataProtector();
+
+    public string Create(InstagramOAuthState state)
     {
-        string state = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
-        _states[state] = (websiteId, DateTimeOffset.UtcNow.AddMinutes(15));
-        return state;
+        string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        string payload = string.Join('|', nonce, state.WebsiteId.ToString("N"), state.SiteSettingsId?.ToString("N") ?? string.Empty);
+        return _protector.Protect(payload, Lifetime);
     }
 
-    public bool TryConsume(string state, out Guid websiteId)
+    public InstagramOAuthState? TryConsume(string? state)
     {
-        websiteId = Guid.Empty;
-        if (string.IsNullOrWhiteSpace(state) || !_states.TryRemove(state, out (Guid WebsiteId, DateTimeOffset Expires) entry))
+        if (Read(state) is not { } read)
         {
-            return false;
+            return null;
         }
 
-        if (entry.Expires < DateTimeOffset.UtcNow)
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        foreach (KeyValuePair<string, DateTimeOffset> entry in _used)
         {
-            return false;
+            if (entry.Value < now)
+            {
+                _used.TryRemove(entry.Key, out _);
+            }
         }
 
-        websiteId = entry.WebsiteId;
-        return true;
+        return _used.TryAdd(read.Nonce, now + Lifetime) ? read.State : null;
+    }
+
+    public InstagramOAuthState? TryRead(string? state) => Read(state)?.State;
+
+    private (string Nonce, InstagramOAuthState State)? Read(string? state)
+    {
+        if (string.IsNullOrWhiteSpace(state))
+        {
+            return null;
+        }
+
+        try
+        {
+            string[] parts = _protector.Unprotect(state).Split('|');
+            if (parts.Length != 3 || !Guid.TryParse(parts[1], out Guid websiteId))
+            {
+                return null;
+            }
+
+            Guid? siteSettingsId = Guid.TryParse(parts[2], out Guid settings) ? settings : null;
+            return (parts[0], new InstagramOAuthState(websiteId, siteSettingsId));
+        }
+        catch (CryptographicException)
+        {
+            // Tampered, expired, or protected with a key this server does not have.
+            return null;
+        }
     }
 }
 

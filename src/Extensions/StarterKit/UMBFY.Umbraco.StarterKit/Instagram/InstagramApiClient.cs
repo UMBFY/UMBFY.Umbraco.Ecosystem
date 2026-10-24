@@ -173,7 +173,8 @@ public sealed class InstagramApiClient : IInstagramApiClient
         {
             string safe = Redact(body);
             _logger.LogWarning("Instagram API {Status}: {Body}", (int)response.StatusCode, safe);
-            throw new InstagramApiException((int)response.StatusCode, SummarizeError(body));
+            (string message, int? code) = SummarizeError(body);
+            throw new InstagramApiException((int)response.StatusCode, message, code);
         }
 
         return JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
@@ -184,7 +185,7 @@ public sealed class InstagramApiClient : IInstagramApiClient
             ? value.GetString() ?? throw new InstagramApiException(502, "Instagram response missing " + name)
             : throw new InstagramApiException(502, "Instagram response missing " + name);
 
-    private static string SummarizeError(string body)
+    internal static (string Message, int? GraphCode) SummarizeError(string body)
     {
         try
         {
@@ -193,15 +194,16 @@ public sealed class InstagramApiClient : IInstagramApiClient
             {
                 string message = error.TryGetProperty("message", out JsonElement msg) ? msg.GetString() ?? "error" : "error";
                 string type = error.TryGetProperty("type", out JsonElement t) ? t.GetString() ?? "" : "";
-                return string.IsNullOrEmpty(type) ? message : type + ": " + message;
+                int? code = error.TryGetProperty("code", out JsonElement c) && c.TryGetInt32(out int parsed) ? parsed : null;
+                return (string.IsNullOrEmpty(type) ? message : type + ": " + message, code);
             }
         }
-        catch
+        catch (JsonException)
         {
-            // ignore parse
+            // Not JSON: fall through to the generic message.
         }
 
-        return "Instagram API request failed.";
+        return ("Instagram API request failed.", null);
     }
 
     private static string Redact(string value)
@@ -222,8 +224,23 @@ public sealed class InstagramApiClient : IInstagramApiClient
 
 public sealed class InstagramApiException : Exception
 {
-    public InstagramApiException(int statusCode, string message) : base(message) => StatusCode = statusCode;
+    /// <summary>Graph error code for an invalid, expired or revoked access token.</summary>
+    public const int InvalidTokenCode = 190;
+
+    public InstagramApiException(int statusCode, string message, int? graphCode = null) : base(message)
+    {
+        StatusCode = statusCode;
+        GraphCode = graphCode;
+    }
+
+    /// <summary>HTTP status of the Graph response.</summary>
     public int StatusCode { get; }
+
+    /// <summary>Graph <c>error.code</c>; Graph reports token failures as HTTP 400 with code 190.</summary>
+    public int? GraphCode { get; }
+
+    /// <summary>The token no longer works and the editor must reconnect; retrying will not help.</summary>
+    public bool IsTokenInvalid => GraphCode == InvalidTokenCode || StatusCode is 401 or 403;
 }
 
 public interface IInstagramMediaMapper
@@ -342,12 +359,13 @@ public static class InstagramUrlGuard
             return false;
         }
 
-        // CDN hosts vary; require https and reject obvious javascript/data schemes (already https-only).
-        return uri.Host.Contains("instagram", StringComparison.OrdinalIgnoreCase) ||
-               uri.Host.Contains("cdninstagram", StringComparison.OrdinalIgnoreCase) ||
-               uri.Host.Contains("fbcdn", StringComparison.OrdinalIgnoreCase) ||
-               uri.Host.EndsWith(".facebook.com", StringComparison.OrdinalIgnoreCase);
+        // Meta serves media from these CDNs; match whole host labels so instagram.evil.example is refused.
+        return MediaHostSuffixes.Any(suffix =>
+            uri.Host.Equals(suffix, StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.EndsWith("." + suffix, StringComparison.OrdinalIgnoreCase));
     }
+
+    private static readonly string[] MediaHostSuffixes = ["cdninstagram.com", "fbcdn.net", "instagram.com"];
 
     public static bool IsCuratedPostUrl(string? url)
     {
