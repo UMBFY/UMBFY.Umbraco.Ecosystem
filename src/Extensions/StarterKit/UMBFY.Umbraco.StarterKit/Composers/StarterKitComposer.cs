@@ -22,6 +22,7 @@ using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
+using UMBFY.Umbraco.StarterKit.Instagram;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
@@ -172,6 +173,23 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddScoped<SiteBuilder.Marketing.NewsletterSubmissionHandler>();
         builder.Services.AddHostedService<SiteBuilder.Marketing.NewsletterRetryService>();
 
+        // Instagram Feed (0.100): encrypted tokens, Graph API client, cache, OAuth state, background sync.
+        builder.Services.AddSingleton<IInstagramMediaMapper, InstagramMediaMapper>();
+        builder.Services.AddSingleton<IInstagramTokenService, InstagramTokenService>();
+        builder.Services.AddSingleton<InstagramConnectionStore>();
+        builder.Services.AddSingleton<IInstagramConnectionStore>(sp => sp.GetRequiredService<InstagramConnectionStore>());
+        builder.Services.AddSingleton<IInstagramCacheService, InstagramCacheService>();
+        builder.Services.AddSingleton<IInstagramOAuthStateStore, InstagramOAuthStateStore>();
+        builder.Services.AddSingleton<IInstagramTokenRefresh, InstagramTokenRefresh>();
+        builder.Services.AddHttpClient<IInstagramApiClient, InstagramApiClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("UMBFY.Umbraco.StarterKit/Instagram");
+        });
+        builder.Services.AddSingleton<IInstagramFeedService, InstagramFeedService>();
+        builder.Services.AddSingleton<IInstagramConnectionService, InstagramConnectionService>();
+        builder.Services.AddHostedService<InstagramFeedSyncHostedService>();
+
         // Website configuration: Site Settings → Home (pre-0.13) → Global Defaults.
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<IUmbfySiteSettingsService, UmbfySiteSettingsService>();
@@ -221,6 +239,7 @@ public sealed class StarterKitComposer : IComposer
                     endpoints.MapUmbfyThemeAssets();
                     endpoints.MapUmbfyContactForm();
                     SiteBuilder.Marketing.NewsletterEndpointExtensions.MapUmbfyNewsletter(endpoints);
+                    endpoints.MapUmbfyInstagramOAuth();
                     endpoints.MapUmbfySiteEssentials();
                 }),
             });

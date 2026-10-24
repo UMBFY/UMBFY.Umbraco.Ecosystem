@@ -19,6 +19,10 @@ public interface IMarketingMarkupRenderer
     string RenderLogoCloud(MarketingRenderModel<LogoCloudContent> model);
     string RenderPricing(MarketingRenderModel<PricingTableContent> model);
     string RenderGallery(MarketingRenderModel<ImageGalleryContent> model);
+
+    /// <summary>Instagram Feed (0.100).</summary>
+    string RenderInstagramFeed(MarketingRenderModel<InstagramFeedContent> model) => string.Empty;
+
     string RenderIconList(MarketingRenderModel<IconListContent> model);
     string RenderRelated(MarketingRenderModel<RelatedContentSection> model);
     string RenderVideo(MarketingRenderModel<VideoEmbedContent> model);
@@ -995,6 +999,156 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         AppendButtons(sb, c.Buttons);
         return Close(sb);
     }
+
+    /// <summary>
+    /// Instagram Feed (0.100). Grid, carousel and masonry reuse gallery/carousel chrome. Tiles link to Instagram;
+    /// captions are text-encoded. Empty feeds render a quiet placeholder (no Meta SDK).
+    /// </summary>
+    public string RenderInstagramFeed(MarketingRenderModel<InstagramFeedContent> model)
+    {
+        InstagramFeedContent c = model.Content;
+        string variant = InstagramFeedLayout.Normalize(model.VariantId);
+        IReadOnlyList<InstagramFeedTile> tiles = ResolveInstagramTiles(c);
+        string? ratio = GalleryLayout.Ratio(variant == "masonry" ? "masonry" : "grid", c.ImageShape);
+        bool carousel = variant == "carousel" && tiles.Count > 1;
+
+        StringBuilder sb = OpenSection(model, "instagram-feed", c.HeadingLevel, c.Heading, null, c.Description);
+        if (tiles.Count == 0)
+        {
+            sb.Append("<p class=\"umbfy-instagram__empty\">No Instagram posts to show yet.</p>");
+            AppendInstagramFollow(sb, c);
+            AppendButtons(sb, c.Buttons);
+            return Close(sb);
+        }
+
+        if (carousel)
+        {
+            sb.Append("<div class=\"umbfy-carousel\" data-umbfy-carousel>");
+        }
+
+        sb.Append("<ul class=\"umbfy-instagram__list umbfy-instagram__list--").Append(variant).Append('"');
+        if (ratio is not null)
+        {
+            sb.Append(" style=\"--umbfy-instagram-ratio:").Append(ratio).Append('"');
+        }
+
+        sb.Append(CarouselAttributes(model, "Instagram posts")).Append('>');
+        foreach (InstagramFeedTile tile in tiles)
+        {
+            if (!Instagram.InstagramUrlGuard.IsAllowedPermalink(tile.Permalink))
+            {
+                continue;
+            }
+
+            string label = string.IsNullOrWhiteSpace(tile.Caption)
+                ? "View on Instagram"
+                : "View on Instagram: " + TruncateCaption(tile.Caption!, 80);
+            sb.Append("<li class=\"umbfy-instagram__item");
+            if (tile.IsReel)
+            {
+                sb.Append(" umbfy-instagram__item--reel");
+            }
+
+            sb.Append("\"><a class=\"umbfy-instagram__link\" href=\"").Append(E(tile.Permalink))
+                .Append("\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"")
+                .Append(E(label)).Append("\">");
+            if (!string.IsNullOrWhiteSpace(tile.ImageUrl) && Instagram.InstagramUrlGuard.IsAllowedMediaUrl(tile.ImageUrl))
+            {
+                sb.Append("<img class=\"umbfy-instagram__media\" src=\"").Append(E(tile.ImageUrl))
+                    .Append("\" alt=\"\" loading=\"lazy\" decoding=\"async\" width=\"640\" height=\"640\" />");
+            }
+            else
+            {
+                sb.Append("<span class=\"umbfy-instagram__media umbfy-instagram__media--placeholder\" aria-hidden=\"true\"></span>");
+            }
+
+            if (c.ShowInstagramIcon)
+            {
+                sb.Append("<span class=\"umbfy-instagram__badge\" aria-hidden=\"true\">IG</span>");
+            }
+
+            if (tile.IsReel && c.ShowReels)
+            {
+                sb.Append("<span class=\"umbfy-instagram__reel\" aria-hidden=\"true\">Reel</span>");
+            }
+
+            if (c.ShowCaptions && !string.IsNullOrWhiteSpace(tile.Caption))
+            {
+                sb.Append("<span class=\"umbfy-instagram__caption\">").Append(E(TruncateCaption(tile.Caption!, 140))).Append("</span>");
+            }
+
+            sb.Append("</a></li>");
+        }
+
+        sb.Append("</ul>");
+        if (carousel)
+        {
+            sb.Append("<div class=\"umbfy-carousel__controls\" hidden>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous Instagram posts\"><span aria-hidden=\"true\">&#8249;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"Next Instagram posts\"><span aria-hidden=\"true\">&#8250;</span></button>")
+                .Append("</div></div>");
+        }
+
+        AppendInstagramFollow(sb, c);
+        AppendButtons(sb, c.Buttons);
+        return Close(sb);
+    }
+
+    private static IReadOnlyList<InstagramFeedTile> ResolveInstagramTiles(InstagramFeedContent c)
+    {
+        int take = Math.Clamp(c.MaxPosts, 1, 24);
+        if (c.Items is { Count: > 0 })
+        {
+            return c.ShowReels ? c.Items.Take(take).ToArray() : c.Items.Where(i => !i.IsReel).Take(take).ToArray();
+        }
+
+        if (c.ManualPostUrls is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        List<InstagramFeedTile> curated = [];
+        int n = 0;
+        foreach (string? url in c.ManualPostUrls)
+        {
+            if (n >= take || !Instagram.InstagramUrlGuard.IsCuratedPostUrl(url))
+            {
+                continue;
+            }
+
+            curated.Add(new InstagramFeedTile(
+                Id: "manual-" + n,
+                Permalink: url!,
+                ImageUrl: null,
+                Caption: null,
+                IsReel: url!.Contains("/reel/", StringComparison.OrdinalIgnoreCase)));
+            n++;
+        }
+
+        return curated;
+    }
+
+    private void AppendInstagramFollow(StringBuilder sb, InstagramFeedContent c)
+    {
+        if (!c.ShowFollowButton || string.IsNullOrWhiteSpace(c.InstagramUsername))
+        {
+            return;
+        }
+
+        string user = c.InstagramUsername.Trim().TrimStart('@');
+        if (user.Length == 0)
+        {
+            return;
+        }
+
+        string href = "https://www.instagram.com/" + Uri.EscapeDataString(user) + "/";
+        sb.Append("<p class=\"umbfy-instagram__follow\"><a class=\"umbfy-btn umbfy-btn--outline\" href=\"")
+            .Append(E(href)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">Follow @")
+            .Append(E(user)).Append(" on Instagram</a></p>");
+    }
+
+    private static string TruncateCaption(string value, int max) =>
+        value.Length <= max ? value : value[..(max - 1)].TrimEnd() + "…";
 
     /// <summary>
     /// Icon List (0.93). List, Two Columns, Chips, Checklist, Icon Grid (icon above the text), Divided Rows and Side by

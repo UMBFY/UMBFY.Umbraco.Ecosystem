@@ -90,9 +90,12 @@ public static class ComponentSchemaAliases
     public const string CaseStudyItem = "umbfyCaseStudyItem";
     public const string CaseStudyContent = "umbfyCaseStudy";
     public const string CaseStudySettings = "umbfyCaseStudySettings";
+    public const string InstagramFeedContent = "umbfyInstagramFeed";
+    public const string InstagramFeedSettings = "umbfyInstagramFeedSettings";
+    public const string InstagramManualPost = "umbfyInstagramManualPost";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v17";
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v18";
 
     // Element compositions (shared Block Grid fields — aliases stay stable for content JSON)
     public const string BlockHeadingComposition = "umbfyBlockHeading";
@@ -178,6 +181,9 @@ public static class ComponentSchemaAliases
     public static readonly Guid CaseStudyItemKey = Guid.Parse("a1000001-0007-4000-8000-000000000032");
     public static readonly Guid CaseStudyContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000033");
     public static readonly Guid CaseStudySettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000034");
+    public static readonly Guid InstagramFeedContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000049");
+    public static readonly Guid InstagramFeedSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000004a");
+    public static readonly Guid InstagramManualPostKey = Guid.Parse("a1000001-0007-4000-8000-00000000004b");
 
     public static readonly Guid BlockHeadingCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000040");
     public static readonly Guid BlockActionsCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000041");

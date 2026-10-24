@@ -7,6 +7,7 @@ using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -238,19 +239,25 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     private readonly IMarketingMarkupRenderer _markup;
     private readonly SiteBuilder.Forms.IUmbfyFormTexts? _texts;
     private readonly IUmbfyEmbedPolicy _embeds;
+    private readonly Instagram.IInstagramFeedService? _instagram;
+    private readonly Instagram.IInstagramConnectionStore? _instagramConnections;
 
     public MarketingBlockMapper(
         BlockMappingServices services,
         IMarketingMarkupRenderer markup,
         SiteBuilder.Forms.IUmbfyFormTexts? texts = null,
         IUmbfyEmbedPolicy? embeds = null,
-        Licensing.IUmbfyRequestEntitlements? entitlements = null)
+        Licensing.IUmbfyRequestEntitlements? entitlements = null,
+        Instagram.IInstagramFeedService? instagram = null,
+        Instagram.IInstagramConnectionStore? instagramConnections = null)
     {
         _services = services;
         _markup = markup;
         _texts = texts;
         _embeds = embeds ?? UmbfyEmbedPolicy.Defaults;
         _entitlements = entitlements;
+        _instagram = instagram;
+        _instagramConnections = instagramConnections;
     }
 
     private readonly Licensing.IUmbfyRequestEntitlements? _entitlements;
@@ -267,6 +274,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         ComponentSchemaAliases.LogoCloudContent,
         ComponentSchemaAliases.PricingContent,
         ComponentSchemaAliases.ImageGalleryContent,
+        ComponentSchemaAliases.InstagramFeedContent,
         ComponentSchemaAliases.IconListContent,
         ComponentSchemaAliases.RelatedContent,
         ComponentSchemaAliases.VideoEmbedContent,
@@ -436,6 +444,11 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     ImageShape: PublishedValues.Text(context.Settings, "imageShape") ?? "auto"),
                 content => content.Items.Count > 0,
                 _markup.RenderGallery),
+
+            ComponentSchemaAliases.InstagramFeedContent => Build(context, StarterKitConstants.InstagramFeedComponentId, "instagram-feed",
+                () => MapInstagramFeed(c, context, heading.Text, headingLevel),
+                content => true,
+                _markup.RenderInstagramFeed),
 
             ComponentSchemaAliases.IconListContent => Build(context, StarterKitConstants.IconListComponentId, "icon-list",
                 () => new IconListContent(
@@ -956,6 +969,78 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         }
 
         return items.Count > 0 ? items : BlockMappingServices.LegacyItems<GalleryItem>(c, "itemsJson");
+    }
+
+    private InstagramFeedContent MapInstagramFeed(IPublishedElement c, UmbfyBlockContext context, string heading, int headingLevel)
+    {
+        int maxPosts = Math.Clamp(PublishedValues.Int(c, "maxPosts") ?? 9, 1, 24);
+        Guid? connectionId = Guid.TryParse(PublishedValues.Text(c, "connectionId"), out Guid parsed) ? parsed : null;
+        string? username = PublishedValues.Text(c, "instagramUsername");
+        List<string> manual = [];
+        string? manualRaw = PublishedValues.Text(c, "manualPostUrls");
+        if (!string.IsNullOrWhiteSpace(manualRaw))
+        {
+            foreach (string line in manualRaw.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (Instagram.InstagramUrlGuard.IsCuratedPostUrl(line))
+                {
+                    manual.Add(line);
+                }
+            }
+        }
+
+        List<InstagramFeedTile>? tiles = null;
+        Guid? websiteId = context.Render.CurrentPage is { } page
+            ? UmbfySiteSettingsService.HomeOf(page).Key
+            : null;
+
+        // No id on the block and no curated URLs: use the website's account when it has exactly one.
+        if (connectionId is null && manual.Count == 0 && websiteId is Guid site && _instagramConnections is not null)
+        {
+            IReadOnlyList<Instagram.InstagramConnection> own = _instagramConnections.ListCached(site);
+            connectionId = own.Count == 1 ? own[0].ConnectionId : null;
+        }
+
+        if (connectionId is Guid id && _instagram is not null && websiteId is Guid siteKey)
+        {
+            // Saved snapshot only: rendering never waits on Instagram (the background sync keeps it fresh).
+            // GetCachedFeed also refuses a connection that belongs to another website.
+            Instagram.InstagramFeedSnapshot? snapshot = _instagram.GetCachedFeed(id, siteKey, maxPosts);
+            if (snapshot is not null)
+            {
+                username ??= snapshot.Username;
+                tiles = snapshot.Items.Select(m => new InstagramFeedTile(
+                    m.Id,
+                    m.Permalink,
+                    m.ThumbnailUrl ?? m.MediaUrl,
+                    m.Caption,
+                    m.MediaType is Instagram.InstagramMediaType.Reel or Instagram.InstagramMediaType.Video,
+                    m.Timestamp)).ToList();
+            }
+        }
+
+        if (connectionId is Guid other && websiteId is Guid checkKey &&
+            _instagramConnections?.FindCached(other) is { } found && found.WebsiteId != checkKey)
+        {
+            // Cross-site guard: the connection belongs to another website.
+            connectionId = null;
+        }
+
+        return new InstagramFeedContent(
+            heading,
+            connectionId,
+            username,
+            tiles,
+            manual.Count > 0 ? manual : null,
+            PublishedValues.Text(c, "description"),
+            maxPosts,
+            PublishedValues.Bool(c, "showCaptions", defaultValue: true),
+            PublishedValues.Bool(c, "showInstagramIcon", defaultValue: true),
+            PublishedValues.Bool(c, "showReels", defaultValue: true),
+            PublishedValues.Bool(c, "showFollowButton", defaultValue: true),
+            PublishedValues.Text(context.Settings, "imageShape") ?? "1-1",
+            HeadingLevel: headingLevel,
+            Buttons: _services.ButtonGroup(c));
     }
 
     private IReadOnlyList<TabItem> TabItems(IPublishedElement c)
