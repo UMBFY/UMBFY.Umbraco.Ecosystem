@@ -76,8 +76,9 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<ISnapshotStore, NPocoSnapshotStore>();
         builder.Services.AddSingleton<EnvironmentCapabilityCatalog>();
         builder.Services.AddSingleton<IEnvironmentCapabilityCatalog>(sp => sp.GetRequiredService<EnvironmentCapabilityCatalog>());
-        // Generic remote mutation remains denied. Controlled promotion uses ISchemaMutationAdapter / execution service.
+        // Generic remote mutation remains denied. Approved remote plans use the narrow mutation/step contract.
         builder.Services.AddSingleton<IRemoteMutationGateway, DenyRemoteMutationGateway>();
+        builder.Services.AddSingleton<IRemoteMutationStepClient, HttpRemoteMutationStepClient>();
         builder.Services.AddSingleton<ISchemaMutationAdapter, LocalUmbracoSchemaMutationAdapter>();
         builder.Services.AddSingleton<RemoteEndpointValidator>();
         builder.Services.AddSingleton<ISensitiveConfigurationFilter, SensitiveConfigurationFilter>();

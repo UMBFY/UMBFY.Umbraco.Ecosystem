@@ -1,19 +1,25 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.Shared;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Services;
 
 /// <summary>
 /// ENV-09 controlled promotion execution. Loads persisted approved plans only —
-/// never accepts client-supplied mutation steps. Mutates via <see cref="ISchemaMutationAdapter"/>.
+/// never accepts client-supplied mutation steps. A local target is mutated in-process.
+/// A remote target receives each supported step through the authenticated mutation/step contract.
+/// Composition rows are projections of the owning content type and are not sent as standalone mutations.
 /// </summary>
 public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotionExecutionService
 {
@@ -24,6 +30,9 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
     private readonly EnvironmentRegistryService _registry;
     private readonly LocalEnvironmentHealthService _localHealth;
     private readonly ISchemaMutationAdapter _mutations;
+    private readonly IRemoteMutationStepClient _remoteSteps;
+    private readonly IEnvironmentCredentialStore _credentials;
+    private readonly IOptions<EnvironmentManagerOptions> _options;
     private readonly ExecutionRevalidator _revalidator;
     private readonly DeploymentFactory _factory;
     private readonly ExecutionPolicy _policy;
@@ -38,6 +47,9 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         EnvironmentRegistryService registry,
         LocalEnvironmentHealthService localHealth,
         ISchemaMutationAdapter mutations,
+        IRemoteMutationStepClient remoteSteps,
+        IEnvironmentCredentialStore credentials,
+        IOptions<EnvironmentManagerOptions> options,
         ILogger<EnvironmentPromotionExecutionService> logger,
         ExecutionRevalidator? revalidator = null,
         DeploymentFactory? factory = null,
@@ -51,6 +63,9 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         _registry = Ensure.NotNull(registry, nameof(registry));
         _localHealth = Ensure.NotNull(localHealth, nameof(localHealth));
         _mutations = Ensure.NotNull(mutations, nameof(mutations));
+        _remoteSteps = Ensure.NotNull(remoteSteps, nameof(remoteSteps));
+        _credentials = Ensure.NotNull(credentials, nameof(credentials));
+        _options = Ensure.NotNull(options, nameof(options));
         _logger = Ensure.NotNull(logger, nameof(logger));
         _policy = policy ?? ExecutionPolicy.Default;
         _revalidator = revalidator ?? new ExecutionRevalidator(_policy);
@@ -99,7 +114,9 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         EnvironmentHealthReport health = _localHealth.GetHealth();
         bool targetHealthy = health.Overall is HealthState.Healthy or HealthState.Degraded;
         bool capabilitiesOk = plan.Steps.All(s =>
-            s.Operation == PlanOperation.NoOp || _mutations.Supports(s.Kind, s.Operation));
+            s.Operation == PlanOperation.NoOp
+            || IsOwnerAppliedComposition(s)
+            || _mutations.Supports(s.Kind, s.Operation));
 
         DeploymentLock? existingLock = await _deployments.GetLockAsync(plan.TargetEnvironmentId, cancellationToken)
             .ConfigureAwait(false);
@@ -452,6 +469,11 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                     DeploymentStep? prior = stepStates.FirstOrDefault(s => s.PlanStepId == depPlanStep.Id);
                     if (prior is { Status: DeploymentStepStatus.Succeeded })
                     {
+                        if (IsOwnerAppliedComposition(depPlanStep))
+                        {
+                            continue;
+                        }
+
                         MutationInspectResult depInspect = await _mutations
                             .InspectAsync(depPlanStep.Kind, prior.Identity, depPlanStep.LogicalIdentity, cancellationToken)
                             .ConfigureAwait(false);
@@ -481,32 +503,55 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                 string? logicalAlias = ResolveLogicalAlias(planStep);
 
                 var sw = Stopwatch.StartNew();
-                StepResult result = planStep.Operation switch
-                {
-                    PlanOperation.Create => await _mutations.CreateAsync(
+                string updateFingerprint = expectedFp ?? targetSnapshot?.Items.FirstOrDefault(i =>
+                    string.Equals(i.StableKey, planStep.DifferenceStableKey, StringComparison.Ordinal))?.Fingerprint
+                    ?? string.Empty;
+                StepResult result = IsOwnerAppliedComposition(planStep)
+                    ? new StepResult(
+                        true,
+                        planStep.Operation,
                         planStep.Kind,
                         depStep.Identity,
-                        logicalAlias,
-                        sourceCanonical ?? string.Empty,
-                        cancellationToken).ConfigureAwait(false),
-                    PlanOperation.Update => await _mutations.UpdateAsync(
-                        planStep.Kind,
+                        null,
+                        null,
+                        null,
+                        "Composition relationship is applied by the owning content type.")
+                    : target is not null && !IsLocalTarget(target)
+                    ? await ApplyRemoteStepAsync(
+                        target,
+                        running.Id,
+                        plan,
+                        planStep,
                         depStep.Identity,
+                        depStep.PlanStepFingerprint,
                         logicalAlias,
-                        expectedFp ?? targetSnapshot?.Items.FirstOrDefault(i =>
-                            string.Equals(i.StableKey, planStep.DifferenceStableKey, StringComparison.Ordinal))?.Fingerprint
-                        ?? string.Empty,
-                        sourceCanonical ?? string.Empty,
-                        cancellationToken).ConfigureAwait(false),
-                    PlanOperation.Delete => await _mutations.DeleteAsync(
-                        planStep.Kind,
-                        depStep.Identity,
-                        logicalAlias,
-                        expectedFp ?? string.Empty,
-                        cancellationToken).ConfigureAwait(false),
-                    _ => new StepResult(false, planStep.Operation, planStep.Kind, depStep.Identity, null, null, null,
-                        "Unsupported operation", DeploymentFailureCode.CapabilityUnsupported),
-                };
+                        sourceCanonical,
+                        planStep.Operation == PlanOperation.Update ? updateFingerprint : expectedFp,
+                        cancellationToken).ConfigureAwait(false)
+                    : planStep.Operation switch
+                    {
+                        PlanOperation.Create => await _mutations.CreateAsync(
+                            planStep.Kind,
+                            depStep.Identity,
+                            logicalAlias,
+                            sourceCanonical ?? string.Empty,
+                            cancellationToken).ConfigureAwait(false),
+                        PlanOperation.Update => await _mutations.UpdateAsync(
+                            planStep.Kind,
+                            depStep.Identity,
+                            logicalAlias,
+                            updateFingerprint,
+                            sourceCanonical ?? string.Empty,
+                            cancellationToken).ConfigureAwait(false),
+                        PlanOperation.Delete => await _mutations.DeleteAsync(
+                            planStep.Kind,
+                            depStep.Identity,
+                            logicalAlias,
+                            expectedFp ?? string.Empty,
+                            cancellationToken).ConfigureAwait(false),
+                        _ => new StepResult(false, planStep.Operation, planStep.Kind, depStep.Identity, null, null, null,
+                            "Unsupported operation", DeploymentFailureCode.CapabilityUnsupported),
+                    };
                 sw.Stop();
 
                 _logger.LogInformation(
@@ -758,6 +803,91 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                 steps[i] = steps[i].WithStatus(status, completedUtc: DateTimeOffset.UtcNow);
             }
         }
+    }
+
+    private static bool IsOwnerAppliedComposition(PromotionStep step) =>
+        step.Kind == SnapshotItemKind.Composition
+        && step.Operation is PlanOperation.Create or PlanOperation.Update;
+
+    private bool IsLocalTarget(ManagedEnvironment environment)
+    {
+        string localIdentity = _options.Value.LocalIdentity?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(environment.Connection.VerifiedRemoteIdentity)
+            && string.Equals(environment.Connection.VerifiedRemoteIdentity, localIdentity, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (environment.Type == EnvironmentType.Local && environment.Endpoint is null)
+        {
+            return true;
+        }
+
+        if (environment.Endpoint is not null
+            && RemoteEndpointValidator.IsLoopbackHost(environment.Endpoint.Host)
+            && string.Equals(environment.Connection.ExpectedRemoteIdentity, localIdentity, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return environment.Endpoint is null;
+    }
+
+    private async Task<StepResult> ApplyRemoteStepAsync(
+        ManagedEnvironment target,
+        Guid deploymentId,
+        PromotionPlan plan,
+        PromotionStep planStep,
+        string identity,
+        string stepFingerprint,
+        string? logicalAlias,
+        string? sourceCanonical,
+        string? expectedFingerprint,
+        CancellationToken cancellationToken)
+    {
+        if (target.Endpoint is null)
+        {
+            return new StepResult(
+                false, planStep.Operation, planStep.Kind, identity, null, expectedFingerprint, null,
+                "Remote endpoint is not configured.", DeploymentFailureCode.PlanInvalid);
+        }
+
+        if (planStep.Operation is PlanOperation.Create or PlanOperation.Update
+            && string.IsNullOrWhiteSpace(sourceCanonical))
+        {
+            return new StepResult(
+                false, planStep.Operation, planStep.Kind, identity, null, expectedFingerprint, null,
+                "Source canonical payload is missing.", DeploymentFailureCode.PlanInvalid);
+        }
+
+        string? apiKey = null;
+        if (target.Connection.AuthenticationType == AuthenticationType.ApiKey)
+        {
+            if (string.IsNullOrWhiteSpace(target.Connection.CredentialReference))
+            {
+                return new StepResult(
+                    false, planStep.Operation, planStep.Kind, identity, null, expectedFingerprint, null,
+                    "API key is not configured for the target.", DeploymentFailureCode.PlanInvalid);
+            }
+
+            apiKey = await _credentials
+                .GetApiKeyAsync(target.Id, target.Connection.CredentialReference, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return await _remoteSteps.ExecuteAsync(
+            new RemoteConnectionRequest(target.Endpoint, target.Connection.AuthenticationType, apiKey),
+            new RemoteMutationStepRequest(
+                deploymentId,
+                stepFingerprint,
+                plan.TargetRemoteIdentity ?? target.Connection.VerifiedRemoteIdentity ?? target.Connection.ExpectedRemoteIdentity ?? string.Empty,
+                planStep.Operation,
+                planStep.Kind,
+                identity,
+                logicalAlias,
+                expectedFingerprint,
+                sourceCanonical),
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static string? ResolveSourceCanonical(EnvironmentSnapshot? sourceSnapshot, PromotionStep step)
