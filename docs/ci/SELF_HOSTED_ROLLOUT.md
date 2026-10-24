@@ -4,7 +4,9 @@
 
 This is the first implementation slice, not a claim of complete ecosystem coverage.
 It adds organisation runner installation, prerequisite checks and an opt-in Windows
-foundation workflow. Existing Linux workflows are preserved. Their Redis/SQL service
+foundation workflow. A temporary push trigger on `feature/self-hosted-ci-testing`
+(for changes to this workflow or scripts/ci) runs the foundation before merge.
+Remove that pilot trigger before promotion beyond this branch. Existing Linux workflows are preserved. Their Redis/SQL service
 containers cannot simply be moved to this Windows profile.
 
 Initial repository: `UMBFY/UMBFY.Umbraco.Ecosystem`.
@@ -70,14 +72,16 @@ and organisation setup session; they have not been performed by this PR.
 Only trusted maintainers should dispatch this workflow and only on reviewed code.
 Manual dispatch does not make arbitrary branch code safe. Protect repository access,
 review third-party actions, and keep production/customer credentials off this machine.
-No pull-request trigger or automatic schedule is enabled.
+No pull-request trigger or automatic schedule is enabled. The temporary feature-branch
+push trigger executes reviewed pilot changes; pushes run the build/domain checks.
 
 ## First validation
 
 1. Verify the runner is Idle in GitHub.
 2. Run prerequisite checks under the actual service identity.
 3. Run the foundation script locally with a unique evidence directory.
-4. Review the PR through normal develop/main promotion. `main` is the default branch:
+4. Use the temporary feature-branch push trigger to validate GitHub execution before
+   merging. Review the PR through normal develop/main promotion. `main` is the default branch:
    a new workflow_dispatch file must exist there before normal manual UI dispatch is
    available. Do not merge unvalidated work just to expose the dispatch button.
 5. Run health-only, then opt into build/domain tests. Download and inspect artifacts.
