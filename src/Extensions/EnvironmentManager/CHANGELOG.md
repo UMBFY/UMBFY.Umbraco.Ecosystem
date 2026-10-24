@@ -2,6 +2,13 @@
 
 ## 1.0.0-rc.1
 
+### Security
+
+- The repository test licence key (`env14-test-2026`, whose private key is in source control) is no longer trusted
+  everywhere. It is trusted in Development, or in a non-production environment that sets
+  `UMBFY:EnvironmentManager:TrustTestLicenseKey=true`, and never in Production. A licence signed with it is now refused
+  in Production with "Unknown license signing key id".
+
 ### Added
 
 - ENV-14 commercial packaging for UMBFY Environment Manager
