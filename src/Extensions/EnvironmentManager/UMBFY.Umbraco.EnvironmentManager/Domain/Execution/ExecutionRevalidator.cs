@@ -1,6 +1,7 @@
 using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 using UMBFY.Umbraco.Shared;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
@@ -127,6 +128,14 @@ public sealed class ExecutionRevalidator
         foreach (PromotionStep step in plan.Steps)
         {
             if (step.Operation == PlanOperation.NoOp)
+            {
+                continue;
+            }
+
+            // Composition rows are projections. The owning content type save applies them,
+            // so they are not an independently supported mutation.
+            if (step.Kind == SnapshotItemKind.Composition
+                && step.Operation is PlanOperation.Create or PlanOperation.Update)
             {
                 continue;
             }

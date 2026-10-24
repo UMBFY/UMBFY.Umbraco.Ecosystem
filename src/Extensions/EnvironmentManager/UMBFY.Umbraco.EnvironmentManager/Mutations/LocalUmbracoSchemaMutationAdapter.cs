@@ -113,9 +113,8 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
                     return Fail(PlanOperation.Create, kind, identity, DeploymentFailureCode.CapabilityUnsupported,
                         "Domain create requires site context; not auto-created in V1 without explicit domain root binding.");
                 case SnapshotItemKind.Composition:
-                    // Composition relationships are applied via DocumentType/ElementType updates.
-                    return Fail(PlanOperation.Create, kind, identity, DeploymentFailureCode.CapabilityUnsupported,
-                        "Composition relationship create is applied through owner DocumentType/ElementType update.");
+                    return Ok(PlanOperation.Create, kind, identity, null, null, null,
+                        "Composition relationship is applied by the owning content type.");
                 default:
                     return Fail(PlanOperation.Create, kind, identity, DeploymentFailureCode.CapabilityUnsupported,
                         $"Unsupported create kind {kind}");
@@ -528,9 +527,18 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             Key = key,
             Alias = alias,
             Name = name,
+            Description = root.TryGetProperty("description", out JsonElement descriptionEl) && descriptionEl.ValueKind == JsonValueKind.String
+                ? descriptionEl.GetString()
+                : null,
             IsElement = isElement,
+            AllowedAsRoot = root.TryGetProperty("allowedAsRoot", out JsonElement rootEl) && rootEl.ValueKind == JsonValueKind.True,
             Icon = root.TryGetProperty("icon", out JsonElement iconEl) ? iconEl.GetString() ?? "icon-document" : "icon-document",
         };
+        if (root.TryGetProperty("variations", out JsonElement variationsEl)
+            && Enum.TryParse(variationsEl.GetString(), ignoreCase: true, out ContentVariation variations))
+        {
+            contentType.Variations = variations;
+        }
 
         if (root.TryGetProperty("propertyGroups", out JsonElement groups) && groups.ValueKind == JsonValueKind.Array)
         {
@@ -562,9 +570,30 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
                     var propertyType = new PropertyType(_shortStringHelper, dataType, propAlias)
                     {
                         Name = prop.TryGetProperty("name", out JsonElement pn) ? pn.GetString() ?? propAlias : propAlias,
+                        Description = prop.TryGetProperty("description", out JsonElement pd) && pd.ValueKind == JsonValueKind.String
+                            ? pd.GetString()
+                            : null,
                         Mandatory = prop.TryGetProperty("mandatory", out JsonElement man) && man.GetBoolean(),
+                        MandatoryMessage = prop.TryGetProperty("mandatoryMessage", out JsonElement mm) && mm.ValueKind == JsonValueKind.String
+                            ? mm.GetString()
+                            : null,
+                        SortOrder = prop.TryGetProperty("sortOrder", out JsonElement sortEl) && sortEl.TryGetInt32(out int sort) ? sort : 0,
                     };
+                    if (prop.TryGetProperty("key", out JsonElement propKeyEl) && propKeyEl.TryGetGuid(out Guid propKey))
+                    {
+                        propertyType.Key = propKey;
+                    }
+
                     contentType.AddPropertyType(propertyType, groupAlias, groupName);
+                }
+
+                PropertyGroup? createdGroup = contentType.PropertyGroups.FirstOrDefault(g =>
+                    string.Equals(g.Alias, groupAlias, StringComparison.Ordinal));
+                if (createdGroup is not null
+                    && group.TryGetProperty("key", out JsonElement groupKeyEl)
+                    && groupKeyEl.TryGetGuid(out Guid groupKey))
+                {
+                    createdGroup.Key = groupKey;
                 }
             }
         }
@@ -587,6 +616,44 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             if (compositionTypes.Count > 0)
             {
                 contentType.ContentTypeComposition = compositionTypes;
+            }
+        }
+
+        if (root.TryGetProperty("allowedTemplates", out JsonElement templates) && templates.ValueKind == JsonValueKind.Array)
+        {
+            var allowed = new List<ITemplate>();
+            foreach (JsonElement templateElement in templates.EnumerateArray())
+            {
+                ITemplate? template = null;
+                if (templateElement.TryGetProperty("key", out JsonElement templateKeyEl)
+                    && templateKeyEl.TryGetGuid(out Guid templateKey))
+                {
+                    template = await _templates.GetAsync(templateKey).ConfigureAwait(false);
+                }
+
+                if (template is null
+                    && templateElement.TryGetProperty("alias", out JsonElement templateAliasEl)
+                    && templateAliasEl.GetString() is string templateAlias)
+                {
+                    template = await _templates.GetAsync(templateAlias).ConfigureAwait(false);
+                }
+
+                if (template is not null)
+                {
+                    allowed.Add(template);
+                }
+            }
+
+            contentType.AllowedTemplates = allowed;
+        }
+
+        if (root.TryGetProperty("defaultTemplateAlias", out JsonElement defaultTemplateEl)
+            && defaultTemplateEl.GetString() is string defaultTemplateAlias)
+        {
+            ITemplate? defaultTemplate = await _templates.GetAsync(defaultTemplateAlias).ConfigureAwait(false);
+            if (defaultTemplate is not null)
+            {
+                contentType.SetDefaultTemplate(defaultTemplate);
             }
         }
 
@@ -644,9 +711,21 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
                     property.Mandatory = man.GetBoolean();
                 }
 
+                if (prop.TryGetProperty("mandatoryMessage", out JsonElement mm))
+                {
+                    property.MandatoryMessage = mm.ValueKind == JsonValueKind.String ? mm.GetString() : null;
+                }
+
                 if (prop.TryGetProperty("name", out JsonElement pn) && pn.GetString() is string propName)
                 {
                     property.Name = propName;
+                }
+
+                if (prop.TryGetProperty("key", out JsonElement propKeyEl)
+                    && propKeyEl.TryGetGuid(out Guid propKey)
+                    && property.Key != propKey)
+                {
+                    property.Key = propKey;
                 }
             }
         }
@@ -655,6 +734,19 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         {
             foreach (JsonElement group in groups.EnumerateArray())
             {
+                if (group.TryGetProperty("alias", out JsonElement groupAliasEl)
+                    && groupAliasEl.GetString() is string groupAlias
+                    && group.TryGetProperty("key", out JsonElement groupKeyEl)
+                    && groupKeyEl.TryGetGuid(out Guid groupKey))
+                {
+                    PropertyGroup? existingGroup = contentType.PropertyGroups.FirstOrDefault(g =>
+                        string.Equals(g.Alias, groupAlias, StringComparison.Ordinal));
+                    if (existingGroup is not null && existingGroup.Key != groupKey)
+                    {
+                        existingGroup.Key = groupKey;
+                    }
+                }
+
                 if (group.TryGetProperty("properties", out JsonElement props) && props.ValueKind == JsonValueKind.Array)
                 {
                     ApplyProps(props);
@@ -778,6 +870,8 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             : root.GetProperty("name").GetString() ?? throw new InvalidOperationException("name");
 
         var item = new DictionaryItem(itemKey) { Key = key };
+        item.Translations = await ReadDictionaryTranslationsAsync(root).ConfigureAwait(false);
+
         Attempt<IDictionaryItem, DictionaryItemOperationStatus> create =
             await _dictionary.CreateAsync(item, Constants.Security.SuperUserKey).ConfigureAwait(false);
         if (!create.Success)
@@ -798,6 +892,11 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             throw new InvalidOperationException("Dictionary item not found.");
         }
 
+        using (var doc = JsonDocument.Parse(canonicalData))
+        {
+            item.Translations = await ReadDictionaryTranslationsAsync(doc.RootElement).ConfigureAwait(false);
+        }
+
         Attempt<IDictionaryItem, DictionaryItemOperationStatus> update =
             await _dictionary.UpdateAsync(item, Constants.Security.SuperUserKey).ConfigureAwait(false);
         if (!update.Success)
@@ -806,7 +905,37 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        _ = canonicalData;
+    }
+
+    private async Task<IReadOnlyList<IDictionaryTranslation>> ReadDictionaryTranslationsAsync(JsonElement root)
+    {
+        if (!root.TryGetProperty("translations", out JsonElement translations) || translations.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var result = new List<IDictionaryTranslation>();
+        foreach (JsonElement translation in translations.EnumerateArray())
+        {
+            string? isoCode = translation.TryGetProperty("isoCode", out JsonElement isoEl) ? isoEl.GetString() : null;
+            string value = translation.TryGetProperty("value", out JsonElement valueEl) && valueEl.ValueKind == JsonValueKind.String
+                ? valueEl.GetString() ?? string.Empty
+                : string.Empty;
+            if (string.IsNullOrWhiteSpace(isoCode))
+            {
+                continue;
+            }
+
+            ILanguage? language = await _languages.GetAsync(isoCode).ConfigureAwait(false);
+            if (language is null)
+            {
+                continue;
+            }
+
+            result.Add(new DictionaryTranslation(language, value));
+        }
+
+        return result;
     }
 
     private async Task DeleteDictionaryAsync(string identity, string? logicalAlias, CancellationToken cancellationToken)
@@ -832,10 +961,34 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
     private async Task CreateLanguageAsync(string canonicalData, CancellationToken cancellationToken)
     {
         using var doc = JsonDocument.Parse(canonicalData);
-        string iso = doc.RootElement.TryGetProperty("isoCode", out JsonElement isoEl)
+        JsonElement root = doc.RootElement;
+        string iso = root.TryGetProperty("isoCode", out JsonElement isoEl)
             ? isoEl.GetString() ?? throw new InvalidOperationException("isoCode")
             : throw new InvalidOperationException("isoCode");
-        var language = new Language(iso, iso);
+        string cultureName = root.TryGetProperty("cultureName", out JsonElement cultureEl) && cultureEl.ValueKind == JsonValueKind.String
+            ? cultureEl.GetString() ?? iso
+            : iso;
+        var language = new Language(iso, cultureName);
+        if (root.TryGetProperty("key", out JsonElement keyEl) && keyEl.TryGetGuid(out Guid key))
+        {
+            language.Key = key;
+        }
+
+        if (root.TryGetProperty("isDefault", out JsonElement defaultEl) && defaultEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            language.IsDefault = defaultEl.GetBoolean();
+        }
+
+        if (root.TryGetProperty("isMandatory", out JsonElement mandatoryEl) && mandatoryEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            language.IsMandatory = mandatoryEl.GetBoolean();
+        }
+
+        if (root.TryGetProperty("fallbackIsoCode", out JsonElement fallbackEl) && fallbackEl.ValueKind == JsonValueKind.String)
+        {
+            language.FallbackIsoCode = fallbackEl.GetString();
+        }
+
         Attempt<ILanguage, LanguageOperationStatus> create =
             await _languages.CreateAsync(language, Constants.Security.SuperUserKey).ConfigureAwait(false);
         if (!create.Success)

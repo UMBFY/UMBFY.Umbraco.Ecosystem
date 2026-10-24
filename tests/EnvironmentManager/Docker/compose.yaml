@@ -1,0 +1,85 @@
+name: umbfy-environment-manager
+
+services:
+  staging:
+    image: umbfy-platform-web:17.6.2
+    container_name: umbfy-env-staging
+    ports:
+      - "127.0.0.1:8085:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      Umbraco__CMS__Global__UseHttps: "false"
+      Umbraco__CMS__Global__Id: ${STAGING_GLOBAL_ID}
+      Umbraco__CMS__Global__InstallMissingDatabase: "true"
+      Umbraco__CMS__Unattended__InstallUnattended: "true"
+      Umbraco__CMS__Unattended__UpgradeUnattended: "true"
+      Umbraco__CMS__Unattended__PackageMigrationsUnattended: "true"
+      Umbraco__CMS__Unattended__UnattendedUserName: ${ADMIN_USERNAME}
+      Umbraco__CMS__Unattended__UnattendedUserEmail: ${ADMIN_EMAIL}
+      Umbraco__CMS__Unattended__UnattendedUserPassword: ${ADMIN_PASSWORD}
+      Umbraco__CMS__WebRouting__UmbracoApplicationUrl: http://localhost:8085/
+      ConnectionStrings__umbracoDbDSN: "Data Source=/data/db/Umbraco.sqlite.db;Cache=Shared;Foreign Keys=True;Pooling=True"
+      ConnectionStrings__umbracoDbDSN_ProviderName: Microsoft.Data.Sqlite
+      UMBFY__EnvironmentManager__Enabled: "true"
+      UMBFY__EnvironmentManager__LocalIdentity: ${STAGING_IDENTITY}
+      UMBFY__EnvironmentManager__LocalEnvironmentType: Staging
+      UMBFY__EnvironmentManager__RemoteApiKey: ${STAGING_REMOTE_API_KEY}
+      UMBFY__EnvironmentManager__AllowHttpForLocalhost: "true"
+      UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads: "false"
+      UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints: "false"
+      UMBFY__EnvironmentManager__LiveValidation__Enabled: "false"
+      UMBFY__DockerE2E__Enabled: "false"
+      UMBFY__DataProtection__KeysPath: /data/keys
+    volumes:
+      - umbfy-staging-db:/data/db
+      - umbfy-staging-media:/data/media
+      - umbfy-staging-keys:/data/keys
+      - umbfy-staging-umbraco:/data/umbraco
+
+  bootstrap:
+    profiles: ["bootstrap"]
+    image: umbfy-platform-web:17.6.2-noclean
+    container_name: umbfy-env-bootstrap
+    ports:
+      - "127.0.0.1:8086:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      Umbraco__CMS__Global__UseHttps: "false"
+      Umbraco__CMS__Global__Id: ${BOOTSTRAP_GLOBAL_ID}
+      Umbraco__CMS__Global__InstallMissingDatabase: "true"
+      Umbraco__CMS__Unattended__InstallUnattended: "true"
+      Umbraco__CMS__Unattended__UpgradeUnattended: "true"
+      Umbraco__CMS__Unattended__PackageMigrationsUnattended: "true"
+      Umbraco__CMS__Unattended__UnattendedUserName: ${ADMIN_USERNAME}
+      Umbraco__CMS__Unattended__UnattendedUserEmail: ${ADMIN_EMAIL}
+      Umbraco__CMS__Unattended__UnattendedUserPassword: ${ADMIN_PASSWORD}
+      Umbraco__CMS__WebRouting__UmbracoApplicationUrl: http://localhost:8086/
+      ConnectionStrings__umbracoDbDSN: "Data Source=/data/db/Umbraco.sqlite.db;Cache=Shared;Foreign Keys=True;Pooling=True"
+      ConnectionStrings__umbracoDbDSN_ProviderName: Microsoft.Data.Sqlite
+      UMBFY__EnvironmentManager__Enabled: "true"
+      UMBFY__EnvironmentManager__LocalIdentity: ${BOOTSTRAP_IDENTITY}
+      UMBFY__EnvironmentManager__LocalEnvironmentType: Testing
+      UMBFY__EnvironmentManager__RemoteApiKey: ${BOOTSTRAP_REMOTE_API_KEY:-}
+      UMBFY__EnvironmentManager__AllowHttpForLocalhost: "true"
+      UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads: "false"
+      UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints: "false"
+      UMBFY__EnvironmentManager__LiveValidation__Enabled: "false"
+      UMBFY__DockerE2E__Enabled: "false"
+      UMBFY__DataProtection__KeysPath: /data/keys
+    volumes:
+      - umbfy-bootstrap-db:/data/db
+      - umbfy-bootstrap-media:/data/media
+      - umbfy-bootstrap-keys:/data/keys
+      - umbfy-bootstrap-umbraco:/data/umbraco
+
+volumes:
+  umbfy-staging-db:
+  umbfy-staging-media:
+  umbfy-staging-keys:
+  umbfy-staging-umbraco:
+  umbfy-bootstrap-db:
+  umbfy-bootstrap-media:
+  umbfy-bootstrap-keys:
+  umbfy-bootstrap-umbraco:
