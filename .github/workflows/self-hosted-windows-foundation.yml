@@ -1,6 +1,12 @@
 name: Self-hosted Windows foundation
 
 on:
+  # Temporary validation trigger; remove before promoting this workflow beyond the pilot.
+  push:
+    branches: [feature/self-hosted-ci-testing]
+    paths:
+      - .github/workflows/self-hosted-windows-foundation.yml
+      - scripts/ci/**
   workflow_dispatch:
     inputs:
       run_build:
@@ -36,10 +42,10 @@ jobs:
       - name: Runner health
         run: ./scripts/ci/Test-RunnerPrerequisites.ps1
       - name: Client build and domain tests
-        if: inputs.run_build
+        if: github.event_name == 'push' || inputs.run_build
         run: ./scripts/ci/Invoke-WindowsFoundation.ps1 -EvidenceDirectory $env:UMBFY_EVIDENCE
       - name: Record health-only scope
-        if: always() && !inputs.run_build
+        if: always() && github.event_name != 'push' && !inputs.run_build
         run: |
           'Health check only. Build, backend tests, installation and UI tests were NOT RUN.' | Set-Content (Join-Path $env:UMBFY_EVIDENCE 'scope.txt')
       - name: Upload foundation evidence
