@@ -111,6 +111,34 @@ public sealed record ImageGalleryContent(
     UmbfyButtonGroup? Buttons = null,
     string ImageShape = "auto");
 
+/// <summary>
+/// Instagram Feed (0.100). Authorized connection media, or curated public post URLs when no connection is set.
+/// Curated mode is never presented as an automatic public feed.
+/// </summary>
+public sealed record InstagramFeedContent(
+    string Heading,
+    Guid? ConnectionId = null,
+    string? InstagramUsername = null,
+    IReadOnlyList<InstagramFeedTile>? Items = null,
+    IReadOnlyList<string>? ManualPostUrls = null,
+    string? Description = null,
+    int MaxPosts = 9,
+    bool ShowCaptions = true,
+    bool ShowInstagramIcon = true,
+    bool ShowReels = true,
+    bool ShowFollowButton = true,
+    string ImageShape = "1-1",
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null);
+
+public sealed record InstagramFeedTile(
+    string Id,
+    string Permalink,
+    string? ImageUrl,
+    string? Caption = null,
+    bool IsReel = false,
+    DateTimeOffset? Timestamp = null);
+
 public sealed record IconListContent(
     string Heading,
     IReadOnlyList<FeatureItem> Items,

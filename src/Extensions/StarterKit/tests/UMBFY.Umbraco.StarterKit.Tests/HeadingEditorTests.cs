@@ -196,7 +196,7 @@ public sealed class HeadingEditorTests
     [Fact]
     public void Schema_AdoptsHeadingEditorAndContentButtons_OnConstantTab()
     {
-        Assert.Equal("starter-kit-component-schema-v17", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v18", ComponentSchemaAliases.SchemaInstallerVersion);
 
         Type installer = typeof(StarterKitComponentSchemaInstaller);
         FieldInfo headings = installer.GetField("HeadingEditorElements", BindingFlags.NonPublic | BindingFlags.Static)!;

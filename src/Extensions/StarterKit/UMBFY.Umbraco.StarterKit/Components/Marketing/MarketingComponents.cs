@@ -695,6 +695,34 @@ public sealed class CaseStudyComponent : IComponentDescriptor
     public int CatalogSortOrder => 49;
 }
 
+public sealed class InstagramFeedComponent : IComponentDescriptor
+{
+    public static InstagramFeedComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.InstagramFeedComponentId;
+    public string Name => "Instagram Feed";
+    public string Category => ComponentCategory.MediaAndGalleries.Id;
+    public string Description => "Authorized Instagram posts and Reels in a grid, carousel or masonry layout.";
+    public string Icon => "icon-picture";
+    public IReadOnlyList<string> Keywords { get; } = ["instagram", "social", "feed", "reels"];
+    public string ContentSchemaReference => "umbfy.content.instagram-feed/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.InstagramFeedContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.InstagramFeedSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("grid", "Grid", "Posts in even responsive columns."),
+        new("carousel", "Carousel", "A horizontal row with previous / next controls."),
+        new("masonry", "Masonry", "Mixed-height tiles in columns."),
+    ];
+    public string DefaultVariantId => "grid";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:instagram-feed"];
+    public string ViewFolder => "InstagramFeed";
+    public int CatalogSortOrder => 56;
+}
+
 /// <summary>Registers all SK-07 marketing components onto the shared registry.</summary>
 public static class MarketingComponentRegistration
 {
@@ -710,6 +738,7 @@ public static class MarketingComponentRegistration
         LogoCloudComponent.Instance,
         PricingTableComponent.Instance,
         ImageGalleryComponent.Instance,
+        InstagramFeedComponent.Instance,
         IconListComponent.Instance,
         RelatedContentComponent.Instance,
         VideoEmbedComponent.Instance,

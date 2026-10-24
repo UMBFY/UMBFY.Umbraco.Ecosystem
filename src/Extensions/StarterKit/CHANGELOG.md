@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.100.0
+
+**Instagram Feed: authorized Business/Creator posts and Reels as a Block Grid component, with encrypted tokens,
+server-side sync, and Site Settings › Instagram connection management.**
+
+- **Modes:**
+  - **Manual token** — paste a long-lived Instagram User token; validate via Graph; store with DataProtection; refresh when eligible.
+  - **Connect Instagram** — Instagram Login (authorization code → short-lived → long-lived). Scope: `instagram_business_basic` only. Not the discontinued Basic Display API.
+  - **Curated public posts** — paste individual `instagram.com` / `instagr.am` post or Reel URLs (plus optional username for Follow). Not an automatic public feed; no scraping.
+- **Site Settings › Instagram** workspace: connection status, Connect / manual token, refresh feed, disconnect, sync schedule. Never shows raw tokens or the App Secret.
+- **Block** `umbfyInstagramFeed`: layouts grid, carousel and masonry; captions, Reel badges, Follow button; Theme Designer / Component Design chrome.
+- **Sync:** background job (~60 minutes) on SchedulingPublisher / Single; memory + file snapshot cache; stale serve during outages; farm-safe role gating.
+- **Licensing:** feature key `umbfy.component.instagram-feed` (existing plan entitlements). Development hosts stay unlocked.
+- **Config:** `UMBFY:StarterKit:Instagram` (AppId, AppSecret, RedirectUri, sync/cache caps). OAuth callback: `/umbraco/umbfy/instagram/callback`.
+- **External:** live Meta OAuth and App Review remain **BLOCKED** until a Meta app is configured. Automated tests use mocked Graph responses.
+- See `docs/packages/StarterKit/INSTAGRAM-FEED.md`.
+
 ## 0.99.0
 
 **Licensing: sell the Starter Kit in plans. A plan is the set of blocks, modules, looks and starter kits it includes; a

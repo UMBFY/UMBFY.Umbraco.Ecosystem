@@ -1,6 +1,7 @@
 export const DASHBOARD_STARTER_SITES = "Umbfy.StarterKit.Dashboard.StarterSites";
 export const DASHBOARD_COMPONENT_PLAYGROUND = "Umbfy.StarterKit.Dashboard.ComponentPlayground";
 export const WORKSPACE_DESIGNS_GALLERY = "Umbfy.StarterKit.WorkspaceView.DesignsGallery";
+export const WORKSPACE_INSTAGRAM = "Umbfy.StarterKit.WorkspaceView.Instagram";
 
 export const dashboardManifests: Array<UmbExtensionManifest> = [
   {
@@ -52,6 +53,24 @@ export const dashboardManifests: Array<UmbExtensionManifest> = [
       {
         alias: "Umb.Condition.WorkspaceContentTypeAlias",
         match: "umbfyDesignsFolder",
+      },
+    ],
+  },
+  {
+    type: "workspaceView",
+    alias: WORKSPACE_INSTAGRAM,
+    name: "UMBFY Instagram",
+    element: () => import("./instagram-integration.element.js"),
+    weight: 80,
+    meta: {
+      label: "Instagram",
+      pathname: "instagram",
+      icon: "icon-picture",
+    },
+    conditions: [
+      {
+        alias: "Umb.Condition.WorkspaceContentTypeAlias",
+        match: "umbfySiteConfig",
       },
     ],
   },

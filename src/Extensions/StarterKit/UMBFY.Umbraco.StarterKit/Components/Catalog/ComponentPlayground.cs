@@ -69,6 +69,11 @@ public sealed record ComponentPlaygroundGroup(
             return Media.Id;
         }
 
+        if (componentId is StarterKitConstants.InstagramFeedComponentId)
+        {
+            return Integrations.Id;
+        }
+
         return registryCategory switch
         {
             "layout" => Layout.Id,

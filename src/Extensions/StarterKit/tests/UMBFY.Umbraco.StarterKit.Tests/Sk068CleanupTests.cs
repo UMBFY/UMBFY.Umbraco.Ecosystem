@@ -12,7 +12,7 @@ public sealed class Sk068CleanupTests
     [
         "umbfyCardGrid", "umbfyCaseStudy", "umbfyContactForm", "umbfyContentMedia", "umbfyCountdown",
         "umbfyCtaBanner", "umbfyFaq", "umbfyFeatureGrid", "umbfyHero", "umbfyIconList", "umbfyImage",
-        "umbfyImageGallery", "umbfyLogoCloud", "umbfyNewsletterSignup", "umbfyPricing", "umbfyProcess",
+        "umbfyImageGallery", "umbfyInstagramFeed", "umbfyLogoCloud", "umbfyNewsletterSignup", "umbfyPricing", "umbfyProcess",
         "umbfyRelatedContent", "umbfySchedule", "umbfySearchResults", "umbfySection", "umbfySpacer",
         "umbfyStatistics", "umbfyTabs", "umbfyTeam", "umbfyTestimonials", "umbfyTextSection",
         "umbfyThreeColumns", "umbfyTwoColumns", "umbfyVideoEmbed",

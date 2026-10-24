@@ -47,4 +47,5 @@ public static class StarterKitConstants
     public const string CodeComponentId = "umbfy.component.code";
     public const string ScheduleComponentId = "umbfy.component.schedule";
     public const string CaseStudyComponentId = "umbfy.component.case-study";
+    public const string InstagramFeedComponentId = "umbfy.component.instagram-feed";
 }

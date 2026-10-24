@@ -264,6 +264,17 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
                 _marketing.RenderPricing(new(new PricingTableContent($"Pricing · {variant.Name}", Plans(cta)), variant.Id, theme, css)),
             var id when id == StarterKitConstants.ImageGalleryComponentId =>
                 _marketing.RenderGallery(new(new ImageGalleryContent($"Gallery · {variant.Name}", Gallery(), EnableLightbox: true), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.InstagramFeedComponentId =>
+                _marketing.RenderInstagramFeed(new(new InstagramFeedContent(
+                    $"Instagram · {variant.Name}",
+                    InstagramUsername: "umbfy",
+                    Items: InstagramTiles(),
+                    Description: "Authorized feed sample (demo tiles).",
+                    MaxPosts: 6,
+                    ShowCaptions: true,
+                    ShowInstagramIcon: true,
+                    ShowReels: true,
+                    ShowFollowButton: true), variant.Id, theme, css)),
             var id when id == StarterKitConstants.IconListComponentId =>
                 _marketing.RenderIconList(new(new IconListContent($"Icon List · {variant.Name}", Features()), variant.Id, theme, css)),
             var id when id == StarterKitConstants.RelatedContentComponentId =>
@@ -372,6 +383,16 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
         new(DemoSvg, "Four", SortOrder: 3),
     ];
 
+    private static IReadOnlyList<InstagramFeedTile> InstagramTiles() =>
+    [
+        new("ig-1", "https://www.instagram.com/p/demo1/", DemoSvg, "Launch day behind the scenes.", IsReel: false),
+        new("ig-2", "https://www.instagram.com/reel/demo2/", DemoSvg, "A short product walkthrough.", IsReel: true),
+        new("ig-3", "https://www.instagram.com/p/demo3/", DemoSvg, "Studio lighting setup.", IsReel: false),
+        new("ig-4", "https://www.instagram.com/p/demo4/", DemoSvg, "Team offsite.", IsReel: false),
+        new("ig-5", "https://www.instagram.com/reel/demo5/", null, "Reel without a thumbnail yet.", IsReel: true),
+        new("ig-6", "https://www.instagram.com/p/demo6/", DemoSvg, "Customer story highlight with a deliberately long caption that should truncate in the layout.", IsReel: false),
+    ];
+
     private static IReadOnlyList<TabItem> Tabs() =>
     [
         new("Overview", "<p>Overview panel.</p>", SortOrder: 0),
@@ -422,6 +443,7 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
         LogoCloudComponent.Instance,
         PricingTableComponent.Instance,
         ImageGalleryComponent.Instance,
+        InstagramFeedComponent.Instance,
         IconListComponent.Instance,
         RelatedContentComponent.Instance,
         VideoEmbedComponent.Instance,

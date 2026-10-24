@@ -988,6 +988,36 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 cancellationToken).ConfigureAwait(false);
 
         await EnsureSectionPairAsync(
+                ComponentSchemaAliases.InstagramFeedContentKey,
+                ComponentSchemaAliases.InstagramFeedContent,
+                "UMBFY Instagram Feed",
+                "Authorized Instagram posts and Reels, or curated public post URLs.",
+                "icon-picture",
+                SchemaFolderCatalog.DocMediaKey,
+                ComponentSchemaAliases.InstagramFeedSettingsKey,
+                ComponentSchemaAliases.InstagramFeedSettings,
+                "UMBFY Instagram Feed Settings",
+                [
+                    FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("connectionId", "Connection Id", dts.TextBox, "content", "Content", 2,
+                        "Website Settings › Instagram connection id. Leave empty to use curated post URLs only."),
+                    Prop("instagramUsername", "Instagram Username", dts.TextBox, "content", "Content", 3,
+                        "Used for the Follow button (without @)."),
+                    Prop("maxPosts", "Number of posts", dts.Integer, "content", "Content", 4),
+                    Prop("showCaptions", "Show captions", dts.TrueFalse, "content", "Content", 5),
+                    Prop("showInstagramIcon", "Show Instagram icon", dts.TrueFalse, "content", "Content", 6),
+                    Prop("showReels", "Show Reels", dts.TrueFalse, "content", "Content", 7),
+                    Prop("showFollowButton", "Show Follow button", dts.TrueFalse, "content", "Content", 8),
+                    Prop("manualPostUrls", "Curated post URLs", dts.TextArea, "content", "Content", 9,
+                        "One https://www.instagram.com/p/… or /reel/… URL per line. Not an automatic public feed."),
+                ],
+                AppearanceProps(dts, ComponentSchemaAliases.InstagramFeedSettingsKey, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
+        await EnsureSectionPairAsync(
                 ComponentSchemaAliases.IconListContentKey,
                 ComponentSchemaAliases.IconListContent,
                 "UMBFY Icon List",

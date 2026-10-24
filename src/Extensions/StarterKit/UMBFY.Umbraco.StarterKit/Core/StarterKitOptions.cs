@@ -69,6 +69,9 @@ public sealed class StarterKitOptions
 
     /// <summary>Licences and, on the UMBFY issuing install only, the signing key (<c>UMBFY:StarterKit:Licensing</c>).</summary>
     public StarterKitLicensingOptions Licensing { get; set; } = new();
+
+    /// <summary>Instagram Feed integration (<c>UMBFY:StarterKit:Instagram</c>, 0.100).</summary>
+    public Instagram.StarterKitInstagramOptions Instagram { get; set; } = new();
 }
 
 /// <summary>0.99: Starter Kit licensing (<c>UMBFY:StarterKit:Licensing</c>).</summary>

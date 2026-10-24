@@ -227,6 +227,11 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "carousel", name: "Carousel", description: "One row that scrolls sideways (swipe, trackpad or keyboard), with previous / next buttons." },
     { id: "mosaic", name: "Mosaic", description: "One large tile and four small ones, repeating and switching sides; captions on the images." },
   ],
+  "umbfy.component.instagram-feed": [
+    { id: "grid", name: "Grid", description: "Posts in even responsive columns." },
+    { id: "carousel", name: "Carousel", description: "A horizontal row with previous / next controls." },
+    { id: "masonry", name: "Masonry", description: "Mixed-height tiles in columns." },
+  ],
   "umbfy.component.logo-cloud": [
     { id: "static-grid", name: "Grid", description: "Logos in even columns, centred. Set the columns per device in Grid Layout." },
     { id: "inline-row", name: "Row", description: "One row spread across the width; scrolls sideways on phones." },

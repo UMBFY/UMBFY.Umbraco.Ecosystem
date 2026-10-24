@@ -95,6 +95,11 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     carousel: "gallery-carousel",
     mosaic: "gallery-mosaic",
   },
+  "umbfy.component.instagram-feed": {
+    grid: "gallery-grid",
+    carousel: "gallery-carousel",
+    masonry: "gallery-masonry",
+  },
   "umbfy.component.video-embed": {
     responsive: "video-wide",
     contained: "video-centred",
