@@ -1,0 +1,24 @@
+name: Reusable self-hosted health
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Runner health
+        run: ./scripts/ci/Test-RunnerPrerequisites.ps1
+      - name: Runner status
+        run: ./scripts/ci/Get-RunnerStatus.ps1
+        continue-on-error: true

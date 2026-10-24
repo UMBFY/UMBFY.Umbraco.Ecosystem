@@ -1,17 +1,27 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([switch]$RequireGitHubCli)
+param(
+    [switch]$RequireGitHubCli,
+    [switch]$SkipNetwork
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'Ci.Common.ps1')
 if (-not $IsWindows -or [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
     throw 'This runner profile requires Windows x64 and PowerShell 7.2+.'
 }
-$repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$required = @('git', 'dotnet', 'node', 'npm.cmd')
+$repo = Get-CiRepoRoot
+$required = @('git', 'dotnet', 'node', 'npm.cmd', 'pwsh')
 if ($RequireGitHubCli) { $required += 'gh' }
 foreach ($tool in $required) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Missing prerequisite: $tool" }
 }
+Write-Host "Computer: $env:COMPUTERNAME"
+Write-Host "Runner name: $($env:RUNNER_NAME)"
+Write-Host "Runner OS: $($env:RUNNER_OS)"
+Write-Host "Runner arch: $($env:RUNNER_ARCH)"
+$os = Get-CimInstance Win32_OperatingSystem
+Write-Host ("Memory GiB total={0:N1} free={1:N1}" -f ($os.TotalVisibleMemorySize / 1MB), ($os.FreePhysicalMemory / 1MB))
 Push-Location $repo
 try {
     foreach ($command in @(@('git', '--version'), @('dotnet', '--version'), @('node', '--version'), @('npm.cmd', '--version'))) {
@@ -22,8 +32,17 @@ try {
     # dotnet --version above resolves global.json, including its roll-forward policy.
     $nodeVersion = & node -p 'process.versions.node'
     if ([int]($nodeVersion.Split('.')[0]) -lt 22) { throw 'Node.js 22+ is required.' }
-    $drive = Get-PSDrive -Name ([IO.Path]::GetPathRoot($repo).TrimEnd('\').TrimEnd(':'))
-    if ($drive.Free -lt 20GB) { throw 'Keep at least 20 GiB free before executing builds.' }
-    Write-Host 'Prerequisite checks passed. Network access, browser installation and service identity still need verification.'
+    foreach ($path in @($repo, $script:CiRunnerDirectory)) {
+        $root = [IO.Path]::GetPathRoot($path)
+        if ([string]::IsNullOrWhiteSpace($root)) { continue }
+        $drive = Get-PSDrive -Name ($root.TrimEnd('\').TrimEnd(':'))
+        Write-Host ("Drive {0} free GiB: {1:N1}" -f $drive.Name, ($drive.Free / 1GB))
+        if ($drive.Free -lt 20GB) { throw "Keep at least 20 GiB free on $($drive.Name) before executing builds." }
+    }
+    if (-not $SkipNetwork) {
+        Test-PackageFeed -Name 'nuget.org' -Uri 'https://api.nuget.org/v3/index.json'
+        Test-PackageFeed -Name 'npmjs' -Uri 'https://registry.npmjs.org/playwright'
+    }
+    Write-Host 'Prerequisite checks passed.'
 }
 finally { Pop-Location }

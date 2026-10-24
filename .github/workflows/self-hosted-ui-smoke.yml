@@ -1,0 +1,27 @@
+name: Self-hosted UI smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      umbraco_channel:
+        description: Umbraco channel
+        required: true
+        type: choice
+        options:
+          - "18"
+          - "17"
+        default: "18"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umbfy-ci-ui-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  ui-smoke:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    uses: ./.github/workflows/reusable-self-hosted-ui-smoke.yml
+    with:
+      umbraco_channel: ${{ inputs.umbraco_channel }}

@@ -1,0 +1,16 @@
+name: Self-hosted runner health
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umbfy-ci-health-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  health:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    uses: ./.github/workflows/reusable-self-hosted-health.yml
