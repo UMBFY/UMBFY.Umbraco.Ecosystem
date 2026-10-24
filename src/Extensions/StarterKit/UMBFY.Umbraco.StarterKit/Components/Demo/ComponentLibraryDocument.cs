@@ -20,6 +20,9 @@ public interface IComponentLibraryDocument
 {
     Task<string> RenderHtmlAsync(string? themeId = null, CancellationToken cancellationToken = default);
 
+    /// <summary>One component with every supported variant — used for per-component QA pages.</summary>
+    Task<string?> RenderComponentPageHtmlAsync(string componentId, string? themeId = null, CancellationToken cancellationToken = default);
+
     /// <summary>SK-NEXT-01: one component (optional variant) as a self-contained HTML document for playground iframes.</summary>
     Task<string?> RenderComponentHtmlAsync(string componentId, string? variantId = null, string? themeId = null, CancellationToken cancellationToken = default);
 
@@ -60,6 +63,119 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
 
     public IReadOnlyList<(string ComponentId, string VariantId)> ExpectedVariants() =>
         Catalog().SelectMany(c => c.SupportedVariants.Select(v => (c.Id, v.Id))).ToArray();
+
+    public async Task<string?> RenderComponentPageHtmlAsync(
+        string componentId,
+        string? themeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(componentId))
+        {
+            return null;
+        }
+
+        IComponentDescriptor? component = Catalog()
+            .FirstOrDefault(c => string.Equals(c.Id, componentId.Trim(), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ComponentKey(c), componentId.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (component is null)
+        {
+            return null;
+        }
+
+        string theme = string.IsNullOrWhiteSpace(themeId) ? StarterKitConstants.DefaultThemeId : themeId.Trim();
+        EffectiveTheme effective = _inheritance.ResolveEffective(theme);
+        CssCompilationResult compiled = _css.Compile(effective);
+        UmbfyButtonGroup cta = SampleButtons();
+        string key = ComponentKey(component);
+
+        StringBuilder body = new();
+        body.Append("<nav class=\"lib-nav\" aria-label=\"Component pages\"><ol>");
+        body.Append("<li><a href=\"/__umbfy/validation/component-library\">All components</a></li>");
+        foreach (IComponentDescriptor entry in Catalog())
+        {
+            string entryKey = ComponentKey(entry);
+            string href = "/__umbfy/validation/component-library/" + Uri.EscapeDataString(entry.Id);
+            body.Append("<li><a href=\"").Append(WebUtility.HtmlEncode(href)).Append("\"");
+            if (string.Equals(entry.Id, component.Id, StringComparison.Ordinal))
+            {
+                body.Append(" aria-current=\"page\"");
+            }
+
+            body.Append('>').Append(WebUtility.HtmlEncode(entry.Name)).Append(" <span>(")
+                .Append(entry.SupportedVariants.Count).Append(")</span></a></li>");
+        }
+
+        body.Append("</ol></nav>");
+        body.Append("<section class=\"lib-group\" id=\"lib-").Append(WebUtility.HtmlEncode(key)).Append("\">");
+        body.Append("<header class=\"lib-group__head\"><h2>").Append(WebUtility.HtmlEncode(component.Name))
+            .Append("</h2><p class=\"lib-meta\">").Append(WebUtility.HtmlEncode(component.Id))
+            .Append(" · ").Append(component.SupportedVariants.Count).Append(" variants</p></header>");
+
+        foreach (ComponentVariant variant in component.SupportedVariants)
+        {
+            ComponentVariant resolved = _variants.Resolve(component, variant.Id);
+            body.Append("<article class=\"lib-variant\" id=\"lib-")
+                .Append(WebUtility.HtmlEncode(key)).Append('-')
+                .Append(WebUtility.HtmlEncode(resolved.Id)).Append("\">");
+            body.Append("<h3 class=\"lib-variant__title\"><code>")
+                .Append(WebUtility.HtmlEncode(resolved.Id)).Append("</code> — ")
+                .Append(WebUtility.HtmlEncode(resolved.Name)).Append("</h3>");
+            if (!string.IsNullOrWhiteSpace(resolved.Description))
+            {
+                body.Append("<p class=\"lib-variant__desc\">")
+                    .Append(WebUtility.HtmlEncode(resolved.Description)).Append("</p>");
+            }
+
+            body.Append(await RenderVariantAsync(component, resolved, theme, cta, cancellationToken)
+                .ConfigureAwait(false));
+            body.Append("</article>");
+        }
+
+        body.Append("</section>");
+        body.Append(_marketing.RenderTabsScriptTag());
+        body.Append(_marketing.RenderCountdownScriptTag());
+        body.Append(_foundation.RenderMobileNavScriptTag());
+
+        StringBuilder html = new();
+        html.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/>")
+            .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>")
+            .Append("<title>").Append(WebUtility.HtmlEncode(component.Name))
+            .Append(" — UMBFY Component Library</title>");
+        html.Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-site.css\"/>")
+            .Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-icons.css\"/>")
+            .Append("<style>\n").Append(compiled.Css).Append('\n')
+            .Append("""
+:root { color-scheme: light; }
+body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); background: #f8fafc; color: #0f172a; }
+.lib-banner { padding: 1.5rem clamp(1rem, 3vw, 2.5rem); background: #0f172a; color: #f8fafc; }
+.lib-banner h1 { margin: 0 0 .35rem; font-size: clamp(1.5rem, 2vw, 2rem); }
+.lib-banner p { margin: 0; opacity: .85; max-width: 52rem; }
+.lib-nav { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid #e2e8f0; padding: .75rem 1rem; overflow-x: auto; }
+.lib-nav ol { display: flex; gap: .75rem; list-style: none; margin: 0; padding: 0; white-space: nowrap; }
+.lib-nav a { color: #1e293b; text-decoration: none; font-size: .875rem; }
+.lib-nav a[aria-current="page"] { font-weight: 600; color: #0f172a; text-decoration: underline; }
+.lib-nav span { color: #64748b; }
+.lib-group { padding: 2rem clamp(1rem, 3vw, 2.5rem); }
+.lib-group__head { margin-bottom: 1.25rem; }
+.lib-group__head h2 { margin: 0 0 .25rem; }
+.lib-meta { margin: 0; color: #64748b; font-size: .875rem; }
+.lib-variant { margin: 1.5rem 0 2.5rem; padding: 1rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+.lib-variant__title { margin: 0 0 .35rem; font-size: 1rem; }
+.lib-variant__desc { margin: 0 0 1rem; color: #475569; font-size: .9rem; }
+.lib-variant code { background: #f1f5f9; padding: .1rem .35rem; border-radius: 4px; }
+</style></head><body>
+""");
+        html.Append("<header class=\"lib-banner\"><h1>")
+            .Append(WebUtility.HtmlEncode(component.Name))
+            .Append("</h1><p>All ")
+            .Append(component.SupportedVariants.Count)
+            .Append(" variants with sample content. Theme: ")
+            .Append(WebUtility.HtmlEncode(theme))
+            .Append(".</p></header>");
+        html.Append(body);
+        html.Append("</body></html>");
+        return html.ToString();
+    }
 
     public async Task<string?> RenderComponentHtmlAsync(
         string componentId,
@@ -133,9 +249,12 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
         foreach (IComponentDescriptor component in Catalog())
         {
             string key = ComponentKey(component);
+            string pageHref = "/__umbfy/validation/component-library/" + Uri.EscapeDataString(component.Id);
             body.Append("<li><a href=\"#lib-").Append(WebUtility.HtmlEncode(key)).Append("\">")
                 .Append(WebUtility.HtmlEncode(component.Name)).Append(" <span>(")
-                .Append(component.SupportedVariants.Count).Append(")</span></a></li>");
+                .Append(component.SupportedVariants.Count).Append(")</span></a>")
+                .Append(" · <a href=\"").Append(WebUtility.HtmlEncode(pageHref))
+                .Append("\">page</a></li>");
         }
 
         body.Append("</ol></nav>");

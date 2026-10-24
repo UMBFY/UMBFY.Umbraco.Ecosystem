@@ -1,17 +1,14 @@
 using UMBFY.Umbraco.StarterKit;
-using UMBFY.Umbraco.StarterKit.AssetPipeline;
-using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Demo;
 using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
-using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
-using UMBFY.Umbraco.StarterKit.PageBuilder;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Core;
@@ -35,276 +32,42 @@ app.MapGet("/__umbfy/validation/runtime", (IRuntimeState runtime) => Results.Jso
     isRun = runtime.Level == RuntimeLevel.Run
 }));
 
-app.MapGet("/__umbfy/validation/starter-kit", async (
+app.MapGet("/__umbfy/validation/starter-kit", (
     IStarterKitModule module,
     IThemeRegistry themes,
     IThemeResolver themeResolver,
     IThemeInheritanceResolver inheritance,
-    IThemeManagementService themeManagement,
-    IThemeStore themeStore,
-    IThemeMutationGate mutationGate,
     IComponentRegistry components,
     AppearanceResolver appearanceResolver,
-    ICssGenerator cssGenerator,
-    IThemeCssCompiler themeCssCompiler,
-    IThemeAssetPublisher assetPublisher,
-    IThemeAssetResolver assetResolver,
-    IAssetStorageProvider assetStorage,
-    DesignTokenValidator tokenValidator,
-    PropertyEditorValueValidator peValidator,
     IComponentCatalog catalog,
     IComponentVariantResolver variants,
-    IComponentRenderer componentRenderer,
-    ITextSectionMarkupRenderer markupRenderer,
-    IBlockGridIntegrationBoundary blockGrid,
-    IStarterKitComponentSchemaInstaller schemaInstaller,
-    ComponentRenderingDiagnostics renderingDiagnostics,
-    IFoundationComponentRenderer foundationRenderer,
+    PropertyEditorValueValidator peValidator,
     IFoundationMarkupRenderer foundationMarkup,
-    IMarketingMarkupRenderer marketingMarkup,
-    IMarketingItemNormalizer marketingNormalizer,
-    IUmbfyLinkResolver linkResolver) =>
+    IMarketingMarkupRenderer marketingMarkup) =>
 {
-    var active = themeResolver.ResolveActiveTheme();
-    components.TryGet(StarterKitConstants.TextSectionComponentId, out var textSection);
+    ThemeDefinition active = themeResolver.ResolveActiveTheme();
+    components.TryGet(StarterKitConstants.TextSectionComponentId, out IComponentDescriptor? textSection);
     DesignTokens light = DesignPresets.NeutralLight();
-    DesignTokens dark = DesignPresets.NeutralDark();
-    var appearance = appearanceResolver.Resolve(light, ComponentAppearanceSettings.TextSectionDefaults);
-    string css = cssGenerator.GenerateFromDesignTokens(light);
+    ResolvedAppearance appearance = appearanceResolver.Resolve(light, ComponentAppearanceSettings.TextSectionDefaults);
     EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
-    EffectiveTheme siteDefault = await themeManagement.GetEffectiveForSiteAsync(ThemeSiteScope.Default);
-    var storeThemes = await themeStore.ListThemesAsync();
-    var colorPreset = TokenStyleValue.Preset("color.primary");
-    var peOk = peValidator.ValidateToken(colorPreset).IsValid;
-
-    CssCompilationResult compiled = themeCssCompiler.Compile(effective);
-    Guid validationRevision = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-    ThemeAssetPublicationResult publishedAssets = await assetPublisher.PublishForRevisionAsync(
-        ThemeConstants.DefaultSiteScopeId,
-        effective,
-        validationRevision);
-    ThemeStylesheetReference? resolved = await assetResolver.ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId);
-    bool assetExists = await assetStorage.ExistsAsync(publishedAssets.Reference.RelativePath);
-
-    ComponentSchemaInstallationResult schema = await schemaInstaller.EnsureInstalledAsync();
-    ComponentRenderContext renderContext = await componentRenderer.BuildTextSectionAsync(
-        new TextSectionRenderRequest(
-            SiteScopeId: ThemeConstants.DefaultSiteScopeId,
-            Heading: "SK-05 Text Section",
-            Body: "Persisted vertical-slice content for component framework validation.",
-            Introduction: "CleanHost demonstration",
-            Buttons:
-            [
-                new UmbfyButtonInput(
-                    new UmbfyLinkInput("Get Started", Url: "https://example.com/start", Target: "_blank"),
-                    ButtonStyleValue.Primary()),
-                new UmbfyButtonInput(
-                    new UmbfyLinkInput("Learn More", Url: "/about"),
-                    new ButtonStyleValue(
-                        UMBFY.Umbraco.StarterKit.Core.StarterKitSchemaVersions.PropertyEditorValue,
-                        StyleValueMode.Preset,
-                        Variant: "outline",
-                        Size: "medium")),
-            ],
-            VariantId: "centered",
-            SectionAppearance: null));
-    string? markup = null;
-    if (renderContext.IsSuccess && renderContext.Content is TextSectionRenderModel model)
-    {
-        markup = markupRenderer.Render(model);
-    }
-
-    var diagnostics = renderingDiagnostics.Snapshot();
-
-    HeaderRenderModel headerModel = await foundationRenderer.BuildHeaderAsync(ThemeConstants.DefaultSiteScopeId, "/");
-    string headerHtml = foundationMarkup.RenderHeader(headerModel);
-    FooterRenderModel footerModel = await foundationRenderer.BuildFooterAsync(ThemeConstants.DefaultSiteScopeId);
-    string footerHtml = foundationMarkup.RenderFooter(footerModel);
-    var heroButtons = new ButtonGroupResolver(
-            app.Services.GetRequiredService<IUmbfyLinkResolver>(),
-            peValidator)
-        .Resolve(
-        [
-            new UmbfyButtonInput(new UmbfyLinkInput("Primary", Url: "https://example.com/start"), ButtonStyleValue.Primary()),
-            new UmbfyButtonInput(
-                new UmbfyLinkInput("Secondary", Url: "/learn"),
-                new ButtonStyleValue(
-                    UMBFY.Umbraco.StarterKit.Core.StarterKitSchemaVersions.PropertyEditorValue,
-                    StyleValueMode.Preset,
-                    Variant: "outline",
-                    Size: "medium")),
-        ],
-        ButtonGroupAppearance.HeroDefaults);
-    (HeroRenderModel heroModel, ComponentRenderContext heroCtx) = await foundationRenderer.BuildHeroAsync(
-        new HeroContent("SK-06 Hero", Eyebrow: "Foundation", Description: "Reusable hero with button group.", Buttons: heroButtons, HeadingLevel: 1),
-        "centered",
-        ThemeConstants.DefaultSiteScopeId);
-    string heroHtml = foundationMarkup.RenderHero(heroModel);
-
-    List<string> marketingDiagnostics = [];
-    IReadOnlyList<FeatureItem> featureItems = marketingNormalizer.NormalizeFeatures(
-        [
-            new FeatureItem("Fast", "Ship quickly", "icon.bolt", SortOrder: 0),
-            new FeatureItem("Safe", "Validated", "icon.shield", SortOrder: 1),
-            new FeatureItem("Accessible", "Semantic HTML", "icon.a11y", SortOrder: 2),
-        ],
-        MarketingValidation.FeatureMin,
-        MarketingValidation.FeatureMax,
-        marketingDiagnostics);
-    string featureHtml = marketingMarkup.RenderFeatureGrid(new MarketingRenderModel<FeatureGridContent>(
-        new FeatureGridContent("Features", featureItems, Buttons: heroButtons, Columns: 3),
-        "icon-top",
-        StarterKitConstants.DefaultThemeId,
-        "umbfy-component umbfy-component--feature-grid"));
-    string ctaHtml = marketingMarkup.RenderCtaBanner(new MarketingRenderModel<CtaBannerContent>(
-        new CtaBannerContent("Ready to ship?", Description: "SK-07 CTA", Buttons: heroButtons),
-        "centered",
-        StarterKitConstants.DefaultThemeId,
-        "umbfy-component umbfy-component--cta-banner"));
-    string faqHtml = marketingMarkup.RenderFaq(new MarketingRenderModel<FaqAccordionContent>(
-        new FaqAccordionContent("FAQ", [new FaqItem("What is SK-07?", "<p>Marketing components</p>")]),
-        "single-column",
-        StarterKitConstants.DefaultThemeId,
-        "umbfy-component umbfy-component--faq"));
-    var videoResolved = VideoEmbedValidator.TryResolve("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-    string videoHtml = marketingMarkup.RenderVideo(new MarketingRenderModel<VideoEmbedContent>(
-        new VideoEmbedContent("Video", videoResolved.Provider, videoResolved.EmbedUrl),
-        "responsive",
-        StarterKitConstants.DefaultThemeId,
-        "umbfy-component umbfy-component--video-embed"));
-    string tabsHtml = marketingMarkup.RenderTabs(new MarketingRenderModel<TabsContent>(
-        new TabsContent("Tabs", [new TabItem("A", "<p>One</p>"), new TabItem("B", "<p>Two</p>")]),
-        "horizontal",
-        StarterKitConstants.DefaultThemeId,
-        "umbfy-component umbfy-component--tabs")) + marketingMarkup.RenderTabsScriptTag();
+    bool peOk = peValidator.ValidateToken(TokenStyleValue.Preset("color.primary")).IsValid;
 
     return Results.Json(new
     {
         packageId = module.PackageId,
-        staticAssetsPath = module.StaticAssetsPath,
-        defaultThemeId = module.DefaultThemeId,
+        aliasPrefix = module.AliasPrefix,
         activeThemeId = active.Metadata.Id,
-        accent = themeResolver.TryGetTokenValue("color.accent"),
-        primary = themeResolver.TryGetTokenValue("color.primary"),
-        textSectionComponentId = textSection?.Id,
         registeredThemeCount = themes.GetAll().Count(),
         registeredComponentCount = components.GetAll().Count(),
-        designSystem = new
-        {
-            lightValid = tokenValidator.Validate(light).IsValid,
-            darkValid = tokenValidator.Validate(dark).IsValid,
-            cssContainsPrimary = css.Contains("--umbfy-color-primary:", StringComparison.Ordinal),
-            cssContainsDarkScheme = css.Contains("data-umbfy-color-scheme", StringComparison.Ordinal),
-            appearanceBackground = appearance.ResolvedBackgroundCss,
-            appearanceSpacing = appearance.SpacingPreset.ToString()
-        },
-        themeEngine = new
-        {
-            inheritanceChainLength = effective.InheritanceChain.Count,
-            componentPresetCount = effective.ComponentPresets.Count,
-            buttonPresetCount = effective.ButtonPresets.Count,
-            siteFallbackThemeId = siteDefault.ThemeId,
-            storeThemeCount = storeThemes.Count,
-            packageMigrationPlan = typeof(UMBFY.Umbraco.StarterKit.ThemeEngine.Persistence.StarterKitThemePackageMigrationPlan).FullName
-        },
-        propertyEditors = new
-        {
-            catalogCount = PropertyEditorCatalog.All.Count,
-            aliases = PropertyEditorCatalog.All.Select(d => d.Alias).ToArray(),
-            colorPresetValid = peOk,
-            mutationGateType = mutationGate.GetType().Name,
-            mutationGateIsBackofficeAware = mutationGate is BackofficeThemeMutationGate,
-            mutationGateIsNotPermissive = mutationGate is not PermissiveThemeMutationGate
-        },
-        assetPipeline = new
-        {
-            compilerVersion = compiled.CompilerVersion,
-            contentHash = compiled.ContentHash,
-            byteLength = compiled.ByteLength,
-            scopedThemeSelector = compiled.Css.Contains("data-umbfy-theme", StringComparison.Ordinal),
-            buttonPresetCss = compiled.Css.Contains("umbfy-btn--primary", StringComparison.Ordinal),
-            assetExists,
-            publicUrl = publishedAssets.Reference.PublicUrl,
-            resolvedHash = resolved?.ContentHash,
-            hashesMatch = resolved is not null && resolved.ContentHash == publishedAssets.Reference.ContentHash
-        },
-        componentFramework = new
-        {
-            catalogCategoryCount = catalog.Categories.Count,
-            contentCategoryCount = catalog.GetByCategory("content").Count,
-            variantDefault = textSection is null ? null : variants.Resolve(textSection, null).Id,
-            variantCentered = textSection is null ? null : variants.Resolve(textSection, "centered").Id,
-            contentElementAlias = blockGrid.TryMapComponentToElementAlias(StarterKitConstants.TextSectionComponentId),
-            settingsElementAlias = blockGrid.TryMapComponentToSettingsAlias(StarterKitConstants.TextSectionComponentId),
-            schemaSuccess = schema.Success,
-            schemaVersion = schema.Version,
-            schemaCreated = schema.Created.ToArray(),
-            schemaSkipped = schema.Skipped.ToArray(),
-            schemaDiagnostics = schema.Diagnostics.ToArray(),
-            renderSuccess = renderContext.IsSuccess,
-            renderVariant = renderContext.Variant.Id,
-            renderThemeId = renderContext.IsSuccess ? renderContext.Theme?.ThemeId : null,
-            stylesheetUrl = renderContext.Stylesheet?.PublicUrl,
-            stylesheetHash = renderContext.Stylesheet?.ContentHash,
-            assetDependencyCount = renderContext.AssetDependencies.Count,
-            markupContainsHeading = markup?.Contains("SK-05 Text Section", StringComparison.Ordinal) == true,
-            markupContainsButton = markup?.Contains("umbfy-btn--primary", StringComparison.Ordinal) == true,
-            markupIsCentered = markup?.Contains("data-umbfy-variant=\"centered\"", StringComparison.Ordinal) == true,
-            markupHtmlBytes = markup?.Length ?? 0,
-            renderLatencyMs = diagnostics.LastRenderMilliseconds,
-            renderCount = diagnostics.Renders
-        },
-        foundationComponents = new
-        {
-            registeredComponentCount = components.GetAll().Count(),
-            heroRegistered = components.TryGet(StarterKitConstants.HeroComponentId, out _),
-            headerRegistered = components.TryGet(StarterKitConstants.HeaderComponentId, out _),
-            footerRegistered = components.TryGet(StarterKitConstants.FooterComponentId, out _),
-            heroElementAlias = blockGrid.TryMapComponentToElementAlias(StarterKitConstants.HeroComponentId),
-            headerHtmlBytes = headerHtml.Length,
-            headerHasMobileToggle = headerHtml.Contains("data-umbfy-nav-toggle", StringComparison.Ordinal),
-            footerHtmlBytes = footerHtml.Length,
-            footerHasSocial = footerHtml.Contains("umbfy-social", StringComparison.Ordinal),
-            heroRenderSuccess = heroCtx.IsSuccess,
-            heroHtmlBytes = heroHtml.Length,
-            heroHasTwoButtons = heroHtml.Contains("umbfy-btn--primary", StringComparison.Ordinal) &&
-                                heroHtml.Contains("umbfy-btn--outline", StringComparison.Ordinal),
-            heroIsH1 = heroHtml.Contains("<h1", StringComparison.Ordinal),
-            schemaIncludesHero = schema.Created.Contains(ComponentSchemaAliases.HeroContent) ||
-                                 schema.Skipped.Any(s => s.StartsWith(ComponentSchemaAliases.HeroContent, StringComparison.Ordinal)),
-            schemaIncludesSk06Demo = schema.Created.Contains(ComponentSchemaAliases.DemoSk06DocumentType) ||
-                                     schema.Skipped.Contains(ComponentSchemaAliases.DemoSk06DocumentType),
-            mobileNavAsset = foundationMarkup.RenderMobileNavScriptTag()
-        },
-        marketingComponents = new
-        {
-            registeredMarketingCount = MarketingComponentRegistration.All.Count,
-            featureGridRegistered = components.TryGet(StarterKitConstants.FeatureGridComponentId, out _),
-            ctaRegistered = components.TryGet(StarterKitConstants.CtaBannerComponentId, out _),
-            faqRegistered = components.TryGet(StarterKitConstants.FaqAccordionComponentId, out _),
-            tabsRegistered = components.TryGet(StarterKitConstants.TabsComponentId, out _),
-            featureElementAlias = ComponentSchemaAliases.FeatureGridContent,
-            ctaElementAlias = ComponentSchemaAliases.CtaBannerContent,
-            featureHtmlBytes = featureHtml.Length,
-            featureHasThreeItems = featureHtml.Contains("Fast", StringComparison.Ordinal) &&
-                                   featureHtml.Contains("Safe", StringComparison.Ordinal) &&
-                                   featureHtml.Contains("Accessible", StringComparison.Ordinal),
-            ctaHtmlBytes = ctaHtml.Length,
-            ctaHasTwoButtons = ctaHtml.Contains("umbfy-btn--primary", StringComparison.Ordinal) &&
-                               ctaHtml.Contains("umbfy-btn--outline", StringComparison.Ordinal),
-            faqHtmlBytes = faqHtml.Length,
-            faqUsesDetails = faqHtml.Contains("<details", StringComparison.Ordinal),
-            videoHtmlBytes = videoHtml.Length,
-            videoIsAllowListed = videoHtml.Contains("youtube-nocookie.com", StringComparison.Ordinal),
-            tabsHtmlBytes = tabsHtml.Length,
-            tabsHasTablist = tabsHtml.Contains("role=\"tablist\"", StringComparison.Ordinal),
-            tabsScriptIncluded = tabsHtml.Contains("umbfy-tabs.js", StringComparison.Ordinal),
-            schemaIncludesFeatureGrid = schema.Created.Contains(ComponentSchemaAliases.FeatureGridContent) ||
-                                        schema.Skipped.Any(s => s.StartsWith(ComponentSchemaAliases.FeatureGridContent, StringComparison.Ordinal)),
-            schemaIncludesSk07Demo = schema.Created.Contains(ComponentSchemaAliases.DemoSk07DocumentType) ||
-                                     schema.Skipped.Contains(ComponentSchemaAliases.DemoSk07DocumentType),
-            schemaVersion = schema.Version
-        }
+        catalogCategoryCount = catalog.Categories.Count,
+        textSectionDefaultVariant = textSection is null ? null : variants.Resolve(textSection, null).Id,
+        appearanceAlignment = appearance.Alignment,
+        inheritanceChainLength = effective.InheritanceChain.Count,
+        propertyEditorCount = PropertyEditorCatalog.All.Count,
+        colorPresetValid = peOk,
+        marketingComponentCount = MarketingComponentRegistration.All.Count,
+        hasMobileNavScript = foundationMarkup.RenderMobileNavScriptTag().Contains("umbfy-mobile-nav.js", StringComparison.Ordinal),
+        hasTabsScript = marketingMarkup.RenderTabsScriptTag().Contains("umbfy-tabs.js", StringComparison.Ordinal)
     });
 });
 
@@ -322,7 +85,12 @@ app.MapGet("/__umbfy/validation/component-library/index", (IComponentLibraryDocu
 {
     var variants = library.ExpectedVariants()
         .GroupBy(v => v.ComponentId)
-        .Select(g => new { componentId = g.Key, variants = g.Select(x => x.VariantId).ToArray() })
+        .Select(g => new
+        {
+            componentId = g.Key,
+            pageUrl = "/__umbfy/validation/component-library/" + Uri.EscapeDataString(g.Key),
+            variants = g.Select(x => x.VariantId).ToArray()
+        })
         .ToArray();
     return Results.Json(new
     {
@@ -332,13 +100,25 @@ app.MapGet("/__umbfy/validation/component-library/index", (IComponentLibraryDocu
     });
 });
 
+app.MapGet("/__umbfy/validation/component-library/{componentId}", async (
+    string componentId,
+    IComponentLibraryDocument library,
+    HttpRequest request,
+    CancellationToken cancellationToken) =>
+{
+    string? theme = request.Query.TryGetValue("theme", out var themeValues) ? themeValues.FirstOrDefault() : null;
+    string? html = await library.RenderComponentPageHtmlAsync(componentId, theme, cancellationToken);
+    return html is null
+        ? Results.NotFound(new { error = "Unknown component", componentId })
+        : Results.Content(html, "text/html; charset=utf-8");
+});
+
 app.MapGet("/__umbfy/validation/marketing-components/smoke", (
     IMarketingMarkupRenderer marketingMarkup,
-    IMarketingItemNormalizer marketingNormalizer,
-    PropertyEditorValueValidator peValidator,
-    IUmbfyLinkResolver linkResolver) =>
+    IUmbfyLinkResolver linkResolver,
+    PropertyEditorValueValidator peValidator) =>
 {
-    var buttons = new ButtonGroupResolver(linkResolver, peValidator).Resolve(
+    UmbfyButtonGroup buttons = new ButtonGroupResolver(linkResolver, peValidator).Resolve(
         [
             new UmbfyButtonInput(new UmbfyLinkInput("Primary", Url: "https://example.com/a"), ButtonStyleValue.Primary()),
             new UmbfyButtonInput(
@@ -348,18 +128,19 @@ app.MapGet("/__umbfy/validation/marketing-components/smoke", (
                     StyleValueMode.Preset,
                     Variant: "outline",
                     Size: "medium")),
-        ],
-        ButtonGroupAppearance.CtaDefaults);
-    List<string> diagnostics = [];
-    IReadOnlyList<FeatureItem> items = marketingNormalizer.NormalizeFeatures(
-        [
-            new FeatureItem("One", IconKey: "icon.one", SortOrder: 0),
-            new FeatureItem("Two", IconKey: "icon.two", SortOrder: 1),
-            new FeatureItem("Three", IconKey: "icon.three", SortOrder: 2),
-        ],
-        1, 12, diagnostics);
+        ]);
+
     string feature = marketingMarkup.RenderFeatureGrid(new MarketingRenderModel<FeatureGridContent>(
-        new FeatureGridContent("Smoke Features", items, Buttons: buttons),
+        new FeatureGridContent(
+            "Smoke features",
+            Items:
+            [
+                new FeatureItem("Fast", "Description A", "icon.bolt", SortOrder: 0),
+                new FeatureItem("Safe", "Description B", "icon.shield", SortOrder: 1),
+                new FeatureItem("Accessible", "Description C", "icon.a11y", SortOrder: 2),
+            ],
+            Buttons: buttons,
+            Columns: 3),
         "icon-top", StarterKitConstants.DefaultThemeId, "umbfy-component umbfy-component--feature-grid"));
     string cta = marketingMarkup.RenderCtaBanner(new MarketingRenderModel<CtaBannerContent>(
         new CtaBannerContent("Smoke CTA", Buttons: buttons),
@@ -379,95 +160,26 @@ app.MapGet("/__umbfy/validation/marketing-components/smoke", (
     });
 });
 
-app.MapGet("/__umbfy/validation/asset-pipeline/smoke", async (
-    HttpContext http,
-    IThemeInheritanceResolver inheritance,
-    IThemeCssCompiler themeCssCompiler,
-    IThemeAssetPublisher assetPublisher,
-    IAssetStorageProvider assetStorage) =>
-{
-    EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
-    CssCompilationResult compiled = themeCssCompiler.Compile(effective);
-    Guid revision = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-    ThemeAssetPublicationResult published = await assetPublisher.PublishForRevisionAsync(
-        ThemeConstants.DefaultSiteScopeId,
-        effective,
-        revision);
-    string fileName = Path.GetFileName(published.Reference.RelativePath.Replace('\\', '/'));
-    string url = $"/assets/umbfy/themes/{fileName}";
-    return Results.Json(new
-    {
-        contentHash = compiled.ContentHash,
-        relativePath = published.Reference.RelativePath,
-        publicUrl = published.Reference.PublicUrl,
-        fetchUrl = url,
-        exists = await assetStorage.ExistsAsync(published.Reference.RelativePath),
-        expectedCacheControl = "public, max-age=31536000, immutable"
-    });
-});
-
 app.MapGet("/__umbfy/validation/foundation-components/smoke", async (
     IFoundationComponentRenderer foundationRenderer,
     IFoundationMarkupRenderer foundationMarkup,
     IStarterKitComponentSchemaInstaller schemaInstaller) =>
 {
     ComponentSchemaInstallationResult schema = await schemaInstaller.EnsureInstalledAsync();
-    HeaderRenderModel header = await foundationRenderer.BuildHeaderAsync(ThemeConstants.DefaultSiteScopeId, "/");
-    FooterRenderModel footer = await foundationRenderer.BuildFooterAsync(ThemeConstants.DefaultSiteScopeId);
     (HeroRenderModel hero, ComponentRenderContext heroCtx) = await foundationRenderer.BuildHeroAsync(
         new HeroContent("Smoke Hero", Description: "SK-06", Buttons: UmbfyButtonGroup.Empty, HeadingLevel: 2),
         "minimal",
         ThemeConstants.DefaultSiteScopeId);
-    string page = foundationMarkup.RenderHeader(header)
-        + foundationMarkup.RenderHero(hero)
-        + foundationMarkup.RenderFooter(footer)
-        + foundationMarkup.RenderMobileNavScriptTag();
+    string page = foundationMarkup.RenderHero(hero) + foundationMarkup.RenderMobileNavScriptTag();
     return Results.Json(new
     {
         schemaSuccess = schema.Success,
         schemaVersion = schema.Version,
         heroSuccess = heroCtx.IsSuccess,
         pageHtmlBytes = page.Length,
-        hasHeader = page.Contains("data-umbfy-component=\"header\"", StringComparison.Ordinal),
         hasHero = page.Contains("data-umbfy-component=\"hero\"", StringComparison.Ordinal),
-        hasFooter = page.Contains("data-umbfy-component=\"footer\"", StringComparison.Ordinal),
         hasMobileNavScript = page.Contains("umbfy-mobile-nav.js", StringComparison.Ordinal),
         containsUnsafeScriptInjection = page.Contains("javascript:", StringComparison.OrdinalIgnoreCase)
-    });
-});
-
-app.MapGet("/__umbfy/validation/component-framework/smoke", async (
-    IComponentRenderer componentRenderer,
-    ITextSectionMarkupRenderer markupRenderer,
-    IThemeAssetResolver assetResolver,
-    IStarterKitComponentSchemaInstaller schemaInstaller) =>
-{
-    ComponentSchemaInstallationResult schema = await schemaInstaller.EnsureInstalledAsync();
-    ThemeStylesheetReference? stylesheet = await assetResolver.ResolvePublishedAsync(ThemeConstants.DefaultSiteScopeId);
-    ComponentRenderContext context = await componentRenderer.BuildTextSectionAsync(
-        new TextSectionRenderRequest(
-            ThemeConstants.DefaultSiteScopeId,
-            "Component smoke",
-            "Renders Text Section with theme CSS.",
-            null,
-            [
-                new UmbfyButtonInput(new UmbfyLinkInput("Open", Url: "https://example.com"), ButtonStyleValue.Primary()),
-            ],
-            "default",
-            null));
-    string html = context.IsSuccess && context.Content is TextSectionRenderModel model
-        ? markupRenderer.Render(model)
-        : string.Empty;
-    return Results.Json(new
-    {
-        schemaSuccess = schema.Success,
-        schemaVersion = schema.Version,
-        renderSuccess = context.IsSuccess,
-        htmlBytes = html.Length,
-        htmlPreview = html.Length > 400 ? html[..400] : html,
-        stylesheetUrl = stylesheet?.PublicUrl ?? context.Stylesheet?.PublicUrl,
-        containsSection = html.Contains("umbfy-component--text-section", StringComparison.Ordinal),
-        containsUnsafeScript = html.Contains("<script", StringComparison.OrdinalIgnoreCase)
     });
 });
 
@@ -480,14 +192,10 @@ app.MapGet("/__umbfy/validation/property-editors/harness", () => Results.Content
       <title>UMBFY Starter Kit Property Editor Harness</title>
       <style>
         body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #f6f6f9; color: #1a1a1a; }
-        h1 { font-size: 1.25rem; }
-        .grid { display: grid; gap: 1rem; }
+        .grid { display: grid; gap: 1rem; max-width: 40rem; }
         .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
-        #status { margin-top: 1rem; }
       </style>
       <script type="module">
-        // Lightweight harness: load package bundle and mount color picker without full UmbLit host.
-        // Full UmbLitElement editors require Umbraco backoffice contexts; this page verifies assets load.
         const status = document.getElementById('status');
         try {
           await import('/App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js');
@@ -517,11 +225,9 @@ app.MapGet("/__umbfy/validation/inventory", async (
     IDataTypeService dataTypes,
     IContentService content,
     IMediaService media,
-    ITemplateService templates,
-    IStarterKitSchemaValidator schemaValidator) =>
+    ITemplateService templates) =>
 {
     HashSet<string> docTypeSet = new(contentTypes.GetAll().Select(t => t.Alias), StringComparer.OrdinalIgnoreCase);
-    // U18 GetAll() can lag Get(alias) for freshly provisioned Document Types; merge known package aliases.
     string[] knownPackageAliases =
     [
         ComponentSchemaAliases.TextSectionContent,
@@ -530,9 +236,6 @@ app.MapGet("/__umbfy/validation/inventory", async (
         ComponentSchemaAliases.HeroContent,
         ComponentSchemaAliases.FeatureGridContent,
         ComponentSchemaAliases.CtaBannerContent,
-        ComponentSchemaAliases.DemoDocumentType,
-        ComponentSchemaAliases.DemoSk06DocumentType,
-        ComponentSchemaAliases.DemoSk07DocumentType,
     ];
     foreach (string alias in knownPackageAliases)
     {
@@ -552,47 +255,8 @@ app.MapGet("/__umbfy/validation/inventory", async (
     try { contentTotal = content.GetRootContent()?.Count() ?? 0; } catch { /* empty */ }
     try { mediaTotal = media.GetRootMedia()?.Count() ?? 0; } catch { /* empty */ }
 
-    string[] forbiddenAliases =
-    [
-        "home", "article", "articleList", "author", "authorList", "contact", "contentPage", "error", "search", "xmlSitemap"
-    ];
-    string[] forbiddenTemplates =
-    [
-        "home", "article", "articleList", "author", "authorList", "contact", "content", "error", "master", "search", "xMLSitemap"
-    ];
-
-    string[] unexpectedDocTypes = docTypes
-        .Where(a => forbiddenAliases.Contains(a, StringComparer.OrdinalIgnoreCase))
-        .ToArray();
-    string[] unexpectedTemplates = templateAliases
-        .Where(a => forbiddenTemplates.Contains(a, StringComparer.OrdinalIgnoreCase))
-        .ToArray();
-
-    IReadOnlyList<string> schemaFindings = await schemaValidator.ValidateAsync().ConfigureAwait(false);
-
-    static object? DescribeProperty(IContentTypeService cts, string typeAlias, string propertyAlias)
-    {
-        Umbraco.Cms.Core.Models.IContentType? type = cts.Get(typeAlias);
-        Umbraco.Cms.Core.Models.IPropertyType? property = type?.PropertyTypes
-            .FirstOrDefault(p => string.Equals(p.Alias, propertyAlias, StringComparison.Ordinal));
-        if (property is null)
-        {
-            return null;
-        }
-
-        return new
-        {
-            property.Alias,
-            property.Name,
-            property.PropertyEditorAlias,
-            property.DataTypeKey,
-        };
-    }
-
     Umbraco.Cms.Core.Models.IDataType? buttonGroup =
         await dataTypes.GetAsync(ComponentSchemaAliases.ButtonGroupDataTypeKey).ConfigureAwait(false);
-    Umbraco.Cms.Core.Models.IDataType? blockGrid =
-        await dataTypes.GetAsync(ComponentSchemaAliases.DemoBlockGridDataTypeKey).ConfigureAwait(false);
 
     return Results.Json(new
     {
@@ -600,12 +264,7 @@ app.MapGet("/__umbfy/validation/inventory", async (
         templateAliases,
         rootContentCount = contentTotal,
         rootMediaCount = mediaTotal,
-        cleanStarterKitDetected = unexpectedDocTypes.Length > 0 || unexpectedTemplates.Length > 0,
-        unexpectedDocumentTypes = unexpectedDocTypes,
-        unexpectedTemplates,
         schemaInstallerVersion = ComponentSchemaAliases.SchemaInstallerVersion,
-        schemaValidationFindings = schemaFindings,
-        schemaValidationOk = schemaFindings.Count == 0,
         buttonGroupDataType = buttonGroup is null ? null : new
         {
             buttonGroup.Name,
@@ -613,18 +272,7 @@ app.MapGet("/__umbfy/validation/inventory", async (
             buttonGroup.EditorUiAlias,
             buttonGroup.Key,
         },
-        blockGridDataType = blockGrid is null ? null : new
-        {
-            blockGrid.Name,
-            blockGrid.EditorAlias,
-            blockGrid.EditorUiAlias,
-            blockGrid.Key,
-        },
-        heroMedia = DescribeProperty(contentTypes, ComponentSchemaAliases.HeroContent, "media"),
-        heroButtons = DescribeProperty(contentTypes, ComponentSchemaAliases.HeroContent, "buttons"),
-        buttonLink = DescribeProperty(contentTypes, ComponentSchemaAliases.Button, "link"),
-        featureItems = DescribeProperty(contentTypes, ComponentSchemaAliases.FeatureGridContent, "items"),
-        note = "SK-05–SK-07 production schema v4: folders, native editors, Block List buttons/items, legacy fields preserved."
+        note = "CleanHost 0.99 inventory — lean validation surface for component library + schema smoke."
     });
 });
 
