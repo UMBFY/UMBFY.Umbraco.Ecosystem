@@ -2,7 +2,7 @@
 
 Verdict: **CONDITIONAL**
 
-The Local → Docker SQLite schema transfer passed on a fresh staging database. Bootstrap, SQL Server, and the Windows host were not run. Browser screenshots are attached in the Browser UI section when that pass finishes.
+The Local → Docker SQLite schema transfer passed on a fresh staging database, and the backoffice UI was exercised at desktop and mobile width in light and dark. Bootstrap, SQL Server, and the Windows host were not run. The transfer itself ran on the committed image, not on the later from-scratch Dockerfile image.
 
 Times below are Asia/Calcutta (UTC+5:30).
 
@@ -87,4 +87,22 @@ Umbraco channel 17, Release, client build skipped for the Environment Manager as
 
 ## Browser UI
 
-Desktop and mobile, light and dark, against the host backoffice section `environment-manager`. Screenshot notes are added when that pass finishes.
+Checked on 24 Oct 2026, about 08:06–08:23 IST, against the host backoffice at `http://127.0.0.1:44373` and the Docker login page at `http://127.0.0.1:8085/umbraco/login`.
+
+The Environment Manager section was not in the administrator navigation until the Administrators user group was given that section in the backoffice. After that grant:
+
+- Overview showed Environment Manager v1.0.0, two environments, both Healthy, zero active operations, and eight items needing attention. Local was snapshot 183. Docker Staging was Umbraco 17.6.2, snapshot 185, checked from this host. Setup remains incomplete because the guided wizard was not run, and neither environment has a drift baseline.
+- Environments listed Docker Staging (`Staging`, Healthy, 17.6.2, snapshot 185) and Local (Healthy, snapshot 183).
+- Sync & Deploy and Activity were opened. Activity shows the 07:41 IST run: a succeeded Local → Docker Staging deployment and a failed deployment. Those rows match the one-step update and the stale rejection. The eight-step create is in the same history.
+- Dark theme kept the overview readable: navy section bar, dark cards, Healthy badges, and the setup warning still visible.
+- At 390×844 the environments list became stacked cards with the environment name, Healthy state, Umbraco version, and Details action still on screen. The dark overview stacked the three metric cards and both environment cards without covering the names.
+- The Docker backoffice login page rendered the email field, password field, and Login button.
+
+Screenshots from that pass:
+
+- `/opt/cursor/artifacts/screenshots/em-desktop-light-overview.png`
+- `/opt/cursor/artifacts/screenshots/em-desktop-light-environments.png`
+- `/opt/cursor/artifacts/screenshots/em-desktop-dark-overview.png`
+- `/opt/cursor/artifacts/screenshots/em-mobile-light-environments.png`
+- `/opt/cursor/artifacts/screenshots/em-mobile-dark-overview.png`
+- `/opt/cursor/artifacts/screenshots/docker-login.png`
