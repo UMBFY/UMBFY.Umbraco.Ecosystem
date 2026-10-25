@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>UMBFY.Tools.SignTestLicense</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+  </ItemGroup>
+</Project>

@@ -80,6 +80,43 @@ public sealed class ValidationHostConfigurationTests
     }
 
     [Fact]
+    public void ChannelFile_DoesNotOverrideEnvironmentOrCommandLine()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "umbfy-channel-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "appsettings.Umbraco17.json"), """
+                {
+                  "Umbraco": { "CMS": { "WebRouting": { "UmbracoApplicationUrl": "https://localhost:44372/" } } }
+                }
+                """);
+            ConfigurationManager configuration = new();
+            configuration.SetBasePath(root);
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Umbraco:CMS:WebRouting:UmbracoApplicationUrl"] = "http://127.0.0.1:8085/",
+            });
+            UMBFY.Umbraco.Web.ValidationHostConfiguration.ApplyChannelFiles(
+                configuration,
+                "17",
+                ["Umbraco:CMS:WebRouting:UmbracoApplicationUrl=http://127.0.0.1:44373/"]);
+            Assert.Equal("http://127.0.0.1:44373/", configuration["Umbraco:CMS:WebRouting:UmbracoApplicationUrl"]);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WebProject_KeepsCleanUnlessTheTestBuildOptsOut()
+    {
+        string project = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "UMBFY.Umbraco.Web.csproj"));
+        Assert.Contains("PackageReference Include=\"Clean\" Condition=\"'$(IncludeCleanStarterKit)' != 'false'\"", project, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ChannelSettings_ConfigureInstallBehavior()
     {
         AssertUpgradeUnattended("appsettings.Umbraco17.json", expected: false);
