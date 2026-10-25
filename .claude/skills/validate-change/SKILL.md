@@ -5,6 +5,17 @@ description: How to prove a change works before committing or pushing in UMBFY.U
 
 # Validate a change
 
+**Start with `scripts/verify.sh`.** It maps the changed files to packages/areas and runs sections 1–3 below
+automatically (clients, .NET tests on Umbraco 18 and 17, architecture tests, hygiene, noise clean-up), writing
+`artifacts/verify/summary.md`. Paste its summary into the PR's Validation section. The sections below explain what it
+does and how to run pieces by hand; section 4 (real host) is still manual.
+
+```bash
+scripts/verify.sh --plan           # what will run
+scripts/verify.sh                  # against the closest base (feature/starter-kit or develop)
+scripts/verify.sh --base origin/develop --all --sdk-override
+```
+
 CI runners can be unavailable (the org's GitHub Actions has been billing-blocked: jobs end in ~2 s with
 `runner_id: 0`). **Local validation is the evidence**; record what you ran in the PR's Validation section.
 

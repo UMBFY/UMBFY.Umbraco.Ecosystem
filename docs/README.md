@@ -10,6 +10,7 @@ Documentation for **UMBFY Ecosystem** (also referred to as **UMBFY Enterprise**)
 | [Architecture](architecture/ARCHITECTURE.md) | Layering, dependency rules, Umbraco version strategy |
 | [Architecture decisions (ADRs)](architecture/adr/README.md) | Why the repo, packages and platform are built the way they are |
 | [CLAUDE.md](../CLAUDE.md) and [`.claude/skills`](../.claude/skills) | Working rules and task checklists for contributors and AI assistants |
+| [Engineering standards](development/ORG-STANDARDS.md) | How context, review (`REVIEW.md`), verification (`scripts/verify.sh`) and guards fit together; reusing them in new repos |
 | [Development](development/DEVELOPMENT.md) | Local build, test, and validation workflow |
 | [Branching](development/BRANCHING.md) | `main` / `develop` and release branches |
 | [New extension](development/NEW-EXTENSION.md) | Scaffold and ship a new package |

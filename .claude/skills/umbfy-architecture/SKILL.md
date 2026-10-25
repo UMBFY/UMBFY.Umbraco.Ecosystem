@@ -31,7 +31,8 @@ is the short version.
 - **Selling/billing/licence issuing/installations?** `src/Ecosystem` (use the `ecosystem-platform` skill).
 - **A paid feature in a package?** Use the `umbfy-licensing` skill.
 - **A Starter Kit block or schema change?** Use `starterkit-component` / `starterkit-schema`.
-- **New package?** `scripts/New-Extension.ps1 -Name <Name>`, then follow [NEW-EXTENSION.md](../../../docs/development/NEW-EXTENSION.md); add a Hub NuGet dependency `[1.0.0,2.0.0)` and Shared `[1.1.0,2.0.0)`, register an `IUmbfyPackage`.
+- **New package?** Use the `new-package` skill (scaffold plus the Hub/Shared integration, tests and AI context the scaffold doesn't add).
+- **Working inside a package?** Load its `pkg-<name>` skill.
 
 ## Non-negotiables
 

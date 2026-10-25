@@ -51,6 +51,10 @@ goal is fast, repeatable delivery of production-ready Umbraco sites for an agenc
 ## Commands (Linux/macOS; `scripts/*.ps1` are the Windows equivalents)
 
 ```bash
+scripts/verify.sh                 # THE check before commit/PR: what changed → tests on Umbraco 18 + 17, architecture, hygiene
+scripts/verify.sh --plan          # show what it would run;  --all  every area;  --quick  hygiene + Umbraco 18 only
+                                  # --sdk-override  when global.json's SDK isn't installed (restored afterwards)
+
 npm ci && npm run build:<package>            # e.g. build:starter-kit, build:hub
 npm run lint && npm run check && npm test
 
@@ -63,14 +67,18 @@ dotnet run --project src/Platform/UMBFY.Umbraco.Web                             
 UMBFY_UPDATE_GENERATED=1 dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests --filter "VariantCatalog|PortalCapabilityCatalog"
 ```
 
-Before committing, revert noise: `global.json` (if overridden for a local SDK), regenerated
-`tests/UMBFY.Umbraco.Architecture.Tests/*schema*.json`, build-generated `Views/Components/*`, unrelated lock files.
+`verify.sh` restores build noise it creates (regenerated schema JSON, unrelated lock files). A PreToolUse hook
+(`scripts/guard-commit.sh`) blocks commits containing secrets, private keys, `deploy/docker` secrets, regenerated
+schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIEW.md).
 
 ## Skills (load the one that matches the task)
 
 | Skill | Use for |
 | --- | --- |
-| `umbfy-architecture` | Where code belongs, cross-project changes, new packages |
+| `umbfy-architecture` | Where code belongs, cross-project changes |
+| `pkg-hub`, `pkg-shared`, `pkg-starterkit`, `pkg-environment-manager`, `pkg-content-guard`, `pkg-collaboration`, `pkg-media-order` | Working inside that package: structure, invariants, tests |
+| `new-package` | Starting a new package/product to the same standard |
+| `umbfy-review` | Reviewing any change or PR against `REVIEW.md` |
 | `starterkit-component` | Adding a Block Grid component or aligning one with the others (full checklist) |
 | `starterkit-schema` | Any Starter Kit document/element/data type or composition change; upgrade safety |
 | `umbfy-licensing` | Paid features, plans, licence keys, signing, host rules, Hub licence sync |
@@ -82,7 +90,8 @@ Before committing, revert noise: `global.json` (if overridden for a local SDK), 
 ## Docs to read first
 
 - [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) and [ADR index](docs/architecture/adr/README.md)
-- [docs/ecosystem/OVERVIEW.md](docs/ecosystem/OVERVIEW.md), [docs/development/DEVELOPMENT.md](docs/development/DEVELOPMENT.md)
+- [docs/ecosystem/OVERVIEW.md](docs/ecosystem/OVERVIEW.md), [docs/development/DEVELOPMENT.md](docs/development/DEVELOPMENT.md),
+  [docs/development/ORG-STANDARDS.md](docs/development/ORG-STANDARDS.md) (how this whole system works and how to reuse it)
 - Starter Kit: [README](docs/packages/StarterKit/README.md), [SITE-BUILDER](docs/packages/StarterKit/SITE-BUILDER.md),
   [LICENSING](docs/packages/StarterKit/LICENSING.md), [STARTER-SITES](docs/packages/StarterKit/STARTER-SITES.md),
   [THEME-DESIGNER](docs/packages/StarterKit/THEME-DESIGNER.md); one doc per component family.

@@ -29,11 +29,15 @@ description: Repository conventions for commits, branches, pull requests, review
   regenerated schema JSON in `tests/UMBFY.Umbraco.Architecture.Tests`, build-generated `Views/Components/*`, or
   unrelated lock-file drift.
 
+- A PreToolUse hook runs `scripts/guard-commit.sh` on every `git commit`; if it blocks, fix the staged files, never
+  bypass it. People can opt in to the same check with `git config core.hooksPath .githooks`.
+
 ## Pull requests
 
 - Open as **draft**, reviewer `harikrishna43`.
 - Body follows `.github/pull_request_template.md`: **Summary / Package impact / Validation / Dependency boundaries**.
-  Validation lists what actually ran (tests per channel with counts, host checks) and what did not.
+  Validation lists what actually ran (paste the `scripts/verify.sh` summary; add host checks) and what did not.
+- Self-review with `umbfy-review` before marking ready.
 - Refer to PRs as `UMBFY/UMBFY.Umbraco.Ecosystem#N`.
 - **Never** merge, enable auto-merge, tag, publish to NuGet, or deploy. Those are the owner's actions.
 
