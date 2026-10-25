@@ -275,6 +275,25 @@ public sealed record EmbedTexts(
     string Notice = "This content loads from {0} when you choose to show it.",
     string OpenIn = "Open in a new tab");
 
+/// <summary>
+/// HTML Embed (0.101): an editor's HTML and scripts (weather, review, booking widgets) in a sandboxed frame with an
+/// opaque origin. <see cref="Blocked"/> holds why nothing is shown (preview only).
+/// </summary>
+public sealed record HtmlEmbedContent(
+    string Heading,
+    string? Html,
+    string FrameTitle,
+    IReadOnlyList<string> Hosts,
+    string? Eyebrow = null,
+    string? Description = null,
+    string Size = "auto",
+    string Load = "click",
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    EmbedTexts? Texts = null,
+    bool Preview = false,
+    string? Blocked = null);
+
 /// <summary>Code Block (0.97): code shown as text (escaped, never run) with a copy button.</summary>
 public sealed record CodeContent(
     string Heading,

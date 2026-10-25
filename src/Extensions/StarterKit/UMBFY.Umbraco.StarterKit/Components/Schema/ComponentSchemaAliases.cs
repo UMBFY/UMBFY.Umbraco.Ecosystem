@@ -92,6 +92,8 @@ public static class ComponentSchemaAliases
     public const string CaseStudySettings = "umbfyCaseStudySettings";
     public const string InstagramFeedContent = "umbfyInstagramFeed";
     public const string InstagramFeedSettings = "umbfyInstagramFeedSettings";
+    public const string HtmlEmbedContent = "umbfyHtmlEmbed";
+    public const string HtmlEmbedSettings = "umbfyHtmlEmbedSettings";
     public const string InstagramManualPost = "umbfyInstagramManualPost";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
@@ -184,6 +186,8 @@ public static class ComponentSchemaAliases
     public static readonly Guid InstagramFeedContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000049");
     public static readonly Guid InstagramFeedSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000004a");
     public static readonly Guid InstagramManualPostKey = Guid.Parse("a1000001-0007-4000-8000-00000000004b");
+    public static readonly Guid HtmlEmbedContentKey = Guid.Parse("a1000001-0007-4000-8000-00000000004c");
+    public static readonly Guid HtmlEmbedSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000004d");
 
     public static readonly Guid BlockHeadingCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000040");
     public static readonly Guid BlockActionsCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000041");

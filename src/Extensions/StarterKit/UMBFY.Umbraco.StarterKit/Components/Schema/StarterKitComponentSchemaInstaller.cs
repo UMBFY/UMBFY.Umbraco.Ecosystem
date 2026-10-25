@@ -1268,6 +1268,28 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 skipped,
                 cancellationToken).ConfigureAwait(false);
 
+        // 0.101: the HTML Embed size and loading choices and buttons are added with the design fields (EnsureEmbedFieldsAsync).
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.HtmlEmbedContentKey,
+                ComponentSchemaAliases.HtmlEmbedContent,
+                "UMBFY HTML Embed",
+                "A provider's widget code, scripts included, in an isolated frame.",
+                "icon-code",
+                SchemaFolderCatalog.DocMediaKey,
+                ComponentSchemaAliases.HtmlEmbedSettingsKey,
+                ComponentSchemaAliases.HtmlEmbedSettings,
+                "UMBFY HTML Embed Settings",
+                [
+                    FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("html", "HTML and Scripts", dts.TextArea, "content", "Content", 3, HtmlEmbedHelp),
+                    Prop("frameTitle", "Frame Title", dts.TextBox, "content", "Content", 4, EmbedTitleHelp),
+                ],
+                AppearanceProps(dts, ComponentSchemaAliases.HtmlEmbedSettingsKey, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
         await EnsureSectionPairAsync(
                 ComponentSchemaAliases.CodeContentKey,
                 ComponentSchemaAliases.CodeContent,

@@ -162,6 +162,12 @@
     "core": false
   },
   {
+    "key": "umbfy.component.html-embed",
+    "name": "HTML Embed",
+    "group": "Blocks",
+    "core": false
+  },
+  {
     "key": "umbfy.component.code",
     "name": "Code Block",
     "group": "Blocks",

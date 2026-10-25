@@ -67,6 +67,9 @@ public sealed class StarterKitOptions
     /// <summary>Hosts the Safe Embed block may show (<c>UMBFY:StarterKit:Embed</c>, 0.97).</summary>
     public StarterKitEmbedOptions Embed { get; set; } = new();
 
+    /// <summary>The HTML Embed block: third-party HTML and scripts in an isolated frame (<c>UMBFY:StarterKit:HtmlEmbed</c>, 0.101).</summary>
+    public StarterKitHtmlEmbedOptions HtmlEmbed { get; set; } = new();
+
     /// <summary>Licences and, on the UMBFY issuing install only, the signing key (<c>UMBFY:StarterKit:Licensing</c>).</summary>
     public StarterKitLicensingOptions Licensing { get; set; } = new();
 
@@ -145,6 +148,25 @@ public sealed class StarterKitEmbedOptions
 
     /// <summary>The effective approved host patterns.</summary>
     public IEnumerable<string> EffectiveHosts => IncludeDefaultHosts ? DefaultHosts.Concat(AllowedHosts) : AllowedHosts;
+}
+
+/// <summary>
+/// The HTML Embed block (0.101): pasted HTML and scripts (weather, review, booking widgets) run in a sandboxed frame with
+/// an opaque origin, so they can never read the site's cookies, pages or backoffice (ADR-0017).
+/// </summary>
+public sealed class StarterKitHtmlEmbedOptions
+{
+    /// <summary>Off hides every HTML Embed block on the site (preview explains why). Default on.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// User group aliases allowed to add or change the HTML of an HTML Embed block (default: administrators). Other
+    /// editors can still move, hide or delete the block and edit its heading, but a save that changes its HTML is refused.
+    /// </summary>
+    public IList<string> EditorGroups { get; set; } = ["admin"];
+
+    /// <summary>Longest HTML accepted (characters). Longer code is not shown.</summary>
+    public int MaxLength { get; set; } = 50_000;
 }
 
 /// <summary>Domain behaviour shared by every website in the installation.</summary>

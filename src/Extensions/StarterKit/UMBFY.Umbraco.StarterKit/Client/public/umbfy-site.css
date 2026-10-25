@@ -2360,6 +2360,13 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-embed-block--contained .umbfy-embed-frame { max-width: 56rem; margin-inline: auto; }
 .umbfy-embed-block--contained > .umbfy-container > .umbfy-btn-group { justify-content: center; }
 .umbfy-component--embed .umbfy-embed-frame + .umbfy-btn-group { margin-top: var(--umbfy-space-6, 1.5rem); }
+/* HTML Embed (0.101): same frame; Fit content starts at the placeholder's height and then takes the height the widget
+   reports (umbfy-embed.js). The widget's own background shows through. */
+.umbfy-embed-frame--auto { height: 14rem; transition: height .2s ease; }
+.umbfy-embed-frame--auto:has(> iframe) { background: transparent; border-color: transparent; }
+.umbfy-component--html-embed .umbfy-embed-frame__frame { background: transparent; }
+.umbfy-component--html-embed .umbfy-embed-frame + .umbfy-btn-group { margin-top: var(--umbfy-space-6, 1.5rem); }
+@media (prefers-reduced-motion: reduce) { .umbfy-embed-frame--auto { transition: none; } }
 .umbfy-embed-block__split { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: center; }
 @media (min-width: 64rem) { .umbfy-embed-block__split { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
 /* Only in preview: why an embed is not shown to visitors. */

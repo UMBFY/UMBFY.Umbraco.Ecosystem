@@ -20,6 +20,7 @@ Style preferences that are not listed here are suggestions, never blockers.
 - **R-SEC-5** Secrets and tokens are never logged, rendered, or returned by APIs; integration secrets are protected (config or Data Protection).
 - **R-SEC-6** Licence verification can't be bypassed: no trusting test keys in Production, no accepting unsigned/tampered payloads, feature keys unchanged.
 - **R-SEC-7** Environment Manager mutation stays deny-by-default behind every gate.
+- **R-SEC-8** Editor- or third-party-supplied HTML/script never renders in the site's origin: only via HTML Embed's opaque-origin `srcdoc` sandbox (no `allow-same-origin`), behind its editor-group guard (ADR-0017).
 
 ## Architecture (Blocker)
 

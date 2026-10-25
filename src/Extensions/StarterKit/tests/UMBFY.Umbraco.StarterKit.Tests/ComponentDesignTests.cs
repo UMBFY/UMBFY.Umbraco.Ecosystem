@@ -95,7 +95,8 @@ public sealed partial class ComponentDesignTests
         Assert.DoesNotContain(SiteBuilderAliases.ImageBlockSettingsKey, keys);
         Assert.Equal(keys.Count, keys.Distinct().Count());
         Assert.Contains(ComponentSchemaAliases.InstagramFeedSettingsKey, keys);
-        Assert.Equal(31, keys.Count); // 0.96: + Map & Location; 0.97: + Safe Embed, Code Block; 0.100: + Instagram Feed
+        Assert.Contains(ComponentSchemaAliases.HtmlEmbedSettingsKey, keys);
+        Assert.Equal(32, keys.Count); // 0.96: + Map & Location; 0.97: + Safe Embed, Code Block; 0.100: + Instagram Feed; 0.101: + HTML Embed
         Assert.Equal("Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner", PropertyEditorCatalog.ComponentDesigner);
     }
 

@@ -76,6 +76,7 @@ public static class UmbfyFeatureCatalog
         Block(StarterKitConstants.ScheduleComponentId, "Schedule", ComponentSchemaAliases.ScheduleContent),
         Block(StarterKitConstants.MapComponentId, "Map & Location", ComponentSchemaAliases.MapContent),
         Block(StarterKitConstants.EmbedComponentId, "Safe Embed", ComponentSchemaAliases.EmbedContent),
+        Block(StarterKitConstants.HtmlEmbedComponentId, "HTML Embed", ComponentSchemaAliases.HtmlEmbedContent),
         Block(StarterKitConstants.CodeComponentId, "Code Block", ComponentSchemaAliases.CodeContent),
         Block(StarterKitConstants.InstagramFeedComponentId, "Instagram Feed", ComponentSchemaAliases.InstagramFeedContent),
         Block(NewsletterKey, "Newsletter Signup", SiteBuilderAliases.NewsletterBlock),

@@ -1,6 +1,6 @@
 # ADR-0015: The page render path never waits on third parties; privacy by default
 
-- **Status:** Accepted
+- **Status:** Accepted (refined by [ADR-0017](0017-html-embed-opaque-origin.md) for script widgets)
 - **Date:** 2026-10-25 (recorded; reinforced in 0.96 Map, 0.97 Embed, 0.100 Instagram)
 - **Scope:** Starter Kit (and any package that renders front-end output)
 

@@ -1,12 +1,26 @@
-# Safe Embed and Code Block (0.97)
+# Safe Embed, HTML Embed and Code Block (0.97, HTML Embed 0.101)
 
 | Block | Content alias | Settings alias | Layout rule | Block group |
 | --- | --- | --- | --- | --- |
 | Safe Embed | `umbfyEmbed` | `umbfyEmbedSettings` | `EmbedLayout` + `IUmbfyEmbedPolicy` | Media |
+| HTML Embed (0.101) | `umbfyHtmlEmbed` | `umbfyHtmlEmbedSettings` | `HtmlEmbedLayout` + `HtmlEmbedEditGuard` | Media |
 | Code Block | `umbfyCodeBlock` | `umbfyCodeBlockSettings` | `CodeLayout` | Content |
 
-There is no "raw HTML" or "script" block, and there won't be. Third-party widgets go through Safe Embed and code
-samples through Code Block. Neither can run an editor's script on the site.
+Which one to use:
+
+| You have | Use |
+| --- | --- |
+| A provider's **iframe** (Google Maps "Embed a map", Calendly, Typeform, YouTube, Power BI…) | **Safe Embed**: paste the iframe code or its address |
+| A provider's **script snippet** (weather widget, review badge, booking or chat widget) | **HTML Embed** (administrators): runs in an isolated frame |
+| Code to **show** visitors (docs, instructions) | **Code Block**: never run |
+
+No block ever runs an editor's script in the site's own pages ([ADR-0017](../../architecture/adr/0017-html-embed-opaque-origin.md)).
+
+### Google Maps
+
+In Google Maps, **Share › Embed a map › Copy HTML**, then paste the whole `<iframe …>` into Safe Embed's **Embed
+Address or Code**. Only its `https://www.google.com/maps/embed?…` address is kept. For a styled map with address,
+opening hours and directions, use the **Map & Location** block instead.
 
 ## Safe Embed
 
@@ -85,6 +99,54 @@ approved embed host. A developer can add it to UMBFY:StarterKit:Embed:AllowedHos
 | Size | Widescreen 16:9 (default), Classic 4:3, Square, Cinema 21:9, or a fixed height: short (25rem), medium (37.5rem), tall (50rem) for forms and calendars that scroll inside |
 | Loading | Click to load (default), Load automatically |
 
+## HTML Embed (0.101)
+
+Runs a provider's widget code, scripts included, for widgets that have no plain iframe: weather, review badges,
+booking and chat widgets, social posts.
+
+| Field | Notes |
+| --- | --- |
+| HTML and Scripts | The provider's snippet exactly as given, up to 50,000 characters (`MaxLength`). |
+| Frame Title | Names the frame for screen readers (default: the heading). |
+| Size (Design) | **Fit content** (default): the frame takes the widget's height. Or a Safe Embed shape / fixed height. |
+| Loading (Design) | Click to load (default) or Load automatically. |
+
+Styles: Centred, Page Width, Text Beside (as Safe Embed).
+
+**Isolation.** The code runs in `<iframe srcdoc>` with
+`sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"` and **without** `allow-same-origin`,
+so it has an opaque origin of its own:
+
+- it cannot read the site's cookies, `localStorage`, pages or the backoffice, and cannot navigate the page or download
+  files;
+- links open in a new tab;
+- a widget that needs the site's own origin (rare) will not work. Use its iframe address in Safe Embed if it has one.
+
+The editor's code is never part of the page markup: it is HTML-encoded inside the `srcdoc` attribute. For Fit content
+the frame reports its height with `postMessage`; `umbfy-embed.js` only accepts it from the page's own HTML Embed frames
+and clamps it (60–4,000 px).
+
+**Click to load** names the hosts the code loads from, e.g. "This content loads from forecast7.com, weatherwidget.io
+when you choose to show it", so nothing is requested from a third party before the visitor chooses.
+
+**Who may add it** (`UMBFY:StarterKit:HtmlEmbed`):
+
+```json
+"UMBFY": { "StarterKit": { "HtmlEmbed": {
+  "Enabled": true,
+  "EditorGroups": [ "admin" ],
+  "MaxLength": 50000
+} } }
+```
+
+- A save that **adds or changes** HTML Embed code is refused unless the user is in `EditorGroups` (group aliases).
+  Other editors can still move, hide or delete the block and edit its heading and description.
+- Saves with no backoffice user (starter-site import, code) are trusted.
+- `Enabled: false` hides every HTML Embed on the site; preview explains why.
+- It is a licensed block (`umbfy.component.html-embed`), so a plan can leave it out.
+- **Content Security Policy:** a `srcdoc` frame inherits the page's CSP; sites that send one must allow the widget's
+  hosts in `script-src` / `frame-src`.
+
 ## Code Block
 
 Shows code as text, for developer docs, integration instructions and snippets for clients to copy. The code is
@@ -127,8 +189,9 @@ Shows code as text, for developer docs, integration instructions and snippets fo
 
 - **Element types:** `umbfyEmbed` (`…0007-…045`), `umbfyEmbedSettings` (`…046`), `umbfyCodeBlock` (`…047`) and
   `umbfyCodeBlockSettings` (`…048`).
-- **Data types:** `UMBFY - Embed Size` (`…5555-…042`), `UMBFY - Embed Loading` (`…043`) and `UMBFY - Code Language`
-  (`…044`).
+- **Data types:** `UMBFY - Embed Size` (`…5555-…042`), `UMBFY - Embed Loading` (`…043`), `UMBFY - Code Language`
+  (`…044`) and `UMBFY - HTML Embed Size` (`…045`, 0.101).
+- **0.101:** `umbfyHtmlEmbed` (`…0007-…04c`) and `umbfyHtmlEmbedSettings` (`…04d`).
 - **Scripts:** `umbfy-code.js` is added to `@Html.UmbfyScripts()`.
 
 ## Verified

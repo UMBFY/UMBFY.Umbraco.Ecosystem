@@ -597,6 +597,17 @@
             }
           },
           {
+            "type": "html",
+            "heading": "HTML embed",
+            "description": "A provider's widget code, scripts included, in an isolated frame. Only administrators can change it.",
+            "html": "<div id=\"umbfy-demo-clock\" style=\"font:600 2.25rem/1.2 system-ui,sans-serif;text-align:center;padding:1.5rem\"></div>\n<script>\n  setInterval(function () {\n    document.getElementById(\"umbfy-demo-clock\").textContent = new Date().toLocaleTimeString();\n  }, 1000);\n</script>",
+            "frameTitle": "Live clock widget",
+            "settings": {
+              "variant": "contained",
+              "embedLoad": "auto"
+            }
+          },
+          {
             "type": "code",
             "heading": "Code block",
             "code": "<script src=\"https://example.com/widget.js\"></script>\n<div id=\"widget\"></div>",
