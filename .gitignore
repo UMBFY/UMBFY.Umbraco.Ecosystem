@@ -554,3 +554,7 @@ dump.rdb
 
 # Local ecosystem SQLite
 **/umbfy-ecosystem.db
+
+# Production Docker secrets and settings
+deploy/docker/secrets/
+deploy/docker/.env

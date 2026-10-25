@@ -110,6 +110,36 @@ public sealed class ValidationHostConfigurationTests
     }
 
     [Fact]
+    public void SecretFiles_BecomeConfiguration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "umbfy-secrets-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "ConnectionStrings__umbracoDbDSN"), "Server=sql;Database=umbfy");
+            ConfigurationManager configuration = new();
+            configuration.SetBasePath(root);
+            configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["UMBFY_SECRETS_DIR"] = root });
+            UMBFY.Umbraco.Web.ValidationHostConfiguration.ApplyChannelFiles(configuration, "17", []);
+            Assert.Equal("Server=sql;Database=umbfy", configuration.GetConnectionString("umbracoDbDSN"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ProductionBuild_CanLeaveTheDockerE2eControlSurfaceOut()
+    {
+        string project = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "UMBFY.Umbraco.Web.csproj"));
+        Assert.Contains("<Compile Remove=\"DockerE2e/**\" />", project, StringComparison.Ordinal);
+        string dockerfile = File.ReadAllText(Path.Combine(FindRepoRoot(), "deploy", "docker", "Dockerfile"));
+        Assert.Contains("-p:IncludeDockerE2e=false", dockerfile, StringComparison.Ordinal);
+        Assert.Contains("ASPNETCORE_ENVIRONMENT=Production", dockerfile, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WebProject_KeepsCleanUnlessTheTestBuildOptsOut()
     {
         string project = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "UMBFY.Umbraco.Web.csproj"));
