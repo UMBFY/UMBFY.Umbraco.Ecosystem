@@ -442,6 +442,16 @@
             }
           },
           {
+            "type": "instagram",
+            "heading": "Instagram Feed",
+            "description": "Connect an account in Website Settings › Instagram to show your latest posts and Reels.",
+            "instagramUsername": "instagram",
+            "maxPosts": 6,
+            "settings": {
+              "variant": "grid"
+            }
+          },
+          {
             "type": "video",
             "heading": "Video Embed",
             "sourceUrl": "https://www.youtube.com/embed/dQw4w9WgXcQ",

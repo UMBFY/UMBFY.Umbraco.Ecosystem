@@ -447,7 +447,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
 
             ComponentSchemaAliases.InstagramFeedContent => Build(context, StarterKitConstants.InstagramFeedComponentId, "instagram-feed",
                 () => MapInstagramFeed(c, context, heading.Text, headingLevel),
-                content => true,
+                // Like every other block: nothing to show (no synced posts, no curated URLs, no Follow link) hides it.
+                content => content.Items?.Any(i => content.ShowReels || !i.IsReel) == true || content.ManualPostUrls is { Count: > 0 } ||
+                    (content.ShowFollowButton && !string.IsNullOrWhiteSpace(content.InstagramUsername?.Trim().TrimStart('@'))),
                 _markup.RenderInstagramFeed),
 
             ComponentSchemaAliases.IconListContent => Build(context, StarterKitConstants.IconListComponentId, "icon-list",

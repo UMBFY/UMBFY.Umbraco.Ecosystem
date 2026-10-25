@@ -1015,8 +1015,12 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         StringBuilder sb = OpenSection(model, "instagram-feed", c.HeadingLevel, c.Heading, null, c.Description);
         if (tiles.Count == 0)
         {
-            sb.Append("<p class=\"umbfy-instagram__empty\">No Instagram posts to show yet.</p>");
-            AppendInstagramFollow(sb, c);
+            // A Follow link alone is a valid call to action; the notice is only for previews with nothing at all.
+            if (!AppendInstagramFollow(sb, c))
+            {
+                sb.Append("<p class=\"umbfy-instagram__empty\">No Instagram posts to show yet.</p>");
+            }
+
             AppendButtons(sb, c.Buttons);
             return Close(sb);
         }
@@ -1128,23 +1132,24 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         return curated;
     }
 
-    private void AppendInstagramFollow(StringBuilder sb, InstagramFeedContent c)
+    private bool AppendInstagramFollow(StringBuilder sb, InstagramFeedContent c)
     {
         if (!c.ShowFollowButton || string.IsNullOrWhiteSpace(c.InstagramUsername))
         {
-            return;
+            return false;
         }
 
         string user = c.InstagramUsername.Trim().TrimStart('@');
         if (user.Length == 0)
         {
-            return;
+            return false;
         }
 
         string href = "https://www.instagram.com/" + Uri.EscapeDataString(user) + "/";
         sb.Append("<p class=\"umbfy-instagram__follow\"><a class=\"umbfy-btn umbfy-btn--outline\" href=\"")
             .Append(E(href)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">Follow @")
             .Append(E(user)).Append(" on Instagram</a></p>");
+        return true;
     }
 
     private static string TruncateCaption(string value, int max) =>

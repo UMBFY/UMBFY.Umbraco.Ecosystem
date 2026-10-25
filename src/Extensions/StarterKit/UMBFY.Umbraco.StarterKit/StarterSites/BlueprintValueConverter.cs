@@ -94,6 +94,8 @@ public sealed class BlueprintValueConverter
         ["faq"] = "umbfyFaq",
         ["tabs"] = "umbfyTabs",
         ["gallery"] = "umbfyImageGallery",
+        ["instagram"] = "umbfyInstagramFeed",
+        ["instagramFeed"] = "umbfyInstagramFeed",
         ["video"] = "umbfyVideoEmbed",
         ["section"] = "umbfySection",
         ["twoColumns"] = "umbfyTwoColumns",

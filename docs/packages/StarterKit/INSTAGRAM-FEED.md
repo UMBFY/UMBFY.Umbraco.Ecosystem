@@ -113,7 +113,13 @@ restart or on another server that shares the Data Protection key ring. Permissio
 3. Leave **Connection Id** empty to use the website's only Instagram account, paste a Connection id when it has
    several, or paste curated post URLs (one per line).
 4. Choose layout: Grid, Carousel, or Masonry.
-5. Optional: Follow button, captions, Instagram icon, Reels, section background / Component Design.
+5. Optional: Follow button, captions, Instagram icon, Reels (all on by default), Buttons under the feed, Image
+   Shape (square by default), Grid Layout per device, section background / Component Design.
+
+The block is set up like every other Starter Kit block: the shared **Heading** editor (title, tag, eyebrow) and
+Buttons on the Content tab; the shared Block Chrome (Background, Spacing, Visibility), Heading/Text Style, Grid Layout
+and Design & Motion on Settings. Upgrades attach these automatically; the four Show switches move to the
+"on by default" toggle, keeping saved choices.
 
 ## Layout configuration
 
@@ -128,8 +134,10 @@ Appearance (columns, gap, radius, hover, section width) uses Theme Designer toke
 ## Synchronization and cache
 
 - Background sync about every **60 minutes** (configurable) on SchedulingPublisher / Single only.
-- Pages never call Instagram: they render the cached or saved snapshot. A feed with no snapshot yet renders the empty
-  state and queues a background fetch.
+- Pages never call Instagram: they render the cached or saved snapshot. Until the first sync, a feed with a Follow
+  username shows the heading and the Follow button; with nothing to show at all (no posts, no curated URLs, no Follow
+  link) the block is hidden on the site, like every other empty block. The "No Instagram posts" notice is only
+  seen in the component playground.
 - Snapshots persist under `umbraco/Data/UMBFY.StarterKit/instagram/snapshots/`.
 - Memory cache + stale serve during temporary API failures (default **72** hours retention).
 - Disconnect / revocation deletes tokens and snapshots.
@@ -183,6 +191,8 @@ Development hosts keep every feature unlocked (existing 0.99 rules).
 ## Block
 
 Alias `umbfyInstagramFeed` — layouts **grid**, **carousel**, **masonry**. Uses Theme Designer / Component Design for section chrome.
+Starter-kit JSON type: `instagram` (or `instagramFeed`); the Blank kit's component library shows it with a Follow
+username until an account is connected.
 
 ## External blockers
 

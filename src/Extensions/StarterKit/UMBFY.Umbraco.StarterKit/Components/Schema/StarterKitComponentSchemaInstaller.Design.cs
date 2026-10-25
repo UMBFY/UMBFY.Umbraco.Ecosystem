@@ -228,6 +228,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureMediaFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureListFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureMapFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureInstagramFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureEmbedFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
 
         if (_contentTypes.Get(ComponentSchemaAliases.LogoCloudContentKey) is { } logoCloudContent)
@@ -383,6 +384,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ComponentSchemaAliases.TeamSettingsKey, ComponentSchemaAliases.ProcessSettingsKey,
             ComponentSchemaAliases.CaseStudySettingsKey, ComponentSchemaAliases.RelatedContentSettingsKey,
             ComponentSchemaAliases.ImageGallerySettingsKey, ComponentSchemaAliases.IconListSettingsKey,
+            ComponentSchemaAliases.InstagramFeedSettingsKey,
         ];
 
     internal const string LogoCloudButtonsHelp = "Under the logos (beside them in Side by Side), e.g. \"See our customers\".";
