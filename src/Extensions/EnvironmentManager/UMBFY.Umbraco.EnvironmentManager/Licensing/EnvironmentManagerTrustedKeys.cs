@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.Extensions.Hosting;
 using UMBFY.Umbraco.Shared.Licensing.Entitlements;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Licensing;
@@ -8,10 +9,20 @@ public static class EnvironmentManagerTrustedKeys
 {
     public const string TestKeyId = "env14-test-2026";
 
-    public static IReadOnlyList<TrustedPublicKey> Load()
+    /// <summary>
+    /// The test key's private half is in source control, so it is trusted only in Development, or in a
+    /// non-production environment that opts in with <c>TrustTestLicenseKey</c>. Never in Production.
+    /// </summary>
+    public static bool ShouldTrustTestKey(IHostEnvironment environment, bool trustTestLicenseKey)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        return !environment.IsProduction() && (environment.IsDevelopment() || trustTestLicenseKey);
+    }
+
+    public static IReadOnlyList<TrustedPublicKey> Load(bool includeTestKey)
     {
         var keys = new List<TrustedPublicKey>();
-        string? testPem = TryReadEmbedded() ?? TryReadAdjacent("env14-public-test.pem");
+        string? testPem = includeTestKey ? TryReadEmbedded() ?? TryReadAdjacent("env14-public-test.pem") : null;
         if (!string.IsNullOrWhiteSpace(testPem))
         {
             keys.Add(new TrustedPublicKey(TestKeyId, testPem));

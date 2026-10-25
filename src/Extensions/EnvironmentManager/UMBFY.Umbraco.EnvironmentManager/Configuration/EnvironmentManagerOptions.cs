@@ -49,6 +49,12 @@ public sealed class EnvironmentManagerOptions
     [Range(1, 60)]
     public int ConnectionTimeoutSeconds { get; set; } = 15;
 
+    /// <summary>
+    /// When true, licences signed with the repository test key (<c>env14-test-2026</c>) are accepted outside Development.
+    /// Its private key is in source control, so it is never trusted in Production, whatever this says.
+    /// </summary>
+    public bool TrustTestLicenseKey { get; set; }
+
     /// <summary>When true, remote protocol GET endpoints accept requests without an API key (development only).</summary>
     public bool AllowUnauthenticatedRemoteReads { get; set; }
 

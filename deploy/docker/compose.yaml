@@ -1,0 +1,134 @@
+# Single-node production stack: Caddy (TLS) -> Umbraco web -> SQL Server.
+# Configure deploy/docker/.env (from .env.example) and run scripts/new-secrets.sh once.
+# For a managed database (Azure SQL / RDS), drop the sql and sql-init services and put that
+# connection string in secrets/web_connection_string.
+name: umbfy-web
+
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    entrypoint:
+      - /bin/bash
+      - -c
+      - export MSSQL_SA_PASSWORD="$$(cat /run/secrets/sql_sa_password)" && exec /opt/mssql/bin/launch_sqlservr.sh /opt/mssql/bin/sqlservr
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: ${MSSQL_PID:-Developer}
+    secrets: [sql_sa_password]
+    volumes:
+      - sql-data:/var/opt/mssql
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$(cat /run/secrets/sql_sa_password)\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  # Creates the database and a least-privilege login for the app (db_owner of that database only).
+  # Idempotent; re-running it rotates the app password to the current secret.
+  sql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: "no"
+    depends_on:
+      sql:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "/init/init-db.sh"]
+    environment:
+      DB_NAME: ${DB_NAME:-umbfy}
+      APP_LOGIN: ${DB_APP_LOGIN:-umbfy_app}
+    secrets: [sql_sa_password, sql_app_password]
+    volumes:
+      - ./sql/init-db.sh:/init/init-db.sh:ro
+    networks: [backend]
+
+  web:
+    image: umbfy-web:${UMBFY_WEB_TAG:-17.6.2}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+    environment:
+      Umbraco__CMS__Global__Id: ${UMBRACO_GLOBAL_ID:?set UMBRACO_GLOBAL_ID in .env}
+      Umbraco__CMS__Global__UseHttps: "true"
+      Umbraco__CMS__Global__InstallMissingDatabase: "false"
+      Umbraco__CMS__WebRouting__UmbracoApplicationUrl: ${SITE_URL:?set SITE_URL in .env}
+      Umbraco__CMS__Unattended__InstallUnattended: "true"
+      Umbraco__CMS__Unattended__UpgradeUnattended: "true"
+      Umbraco__CMS__Unattended__PackageMigrationsUnattended: "true"
+      Umbraco__CMS__Unattended__UnattendedUserName: ${ADMIN_NAME:-Administrator}
+      Umbraco__CMS__Unattended__UnattendedUserEmail: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ConnectionStrings__umbracoDbDSN_ProviderName: Microsoft.Data.SqlClient
+      UMBFY__EnvironmentManager__LocalIdentity: ${UMBFY_ENVIRONMENT_IDENTITY:-ENV-PRODUCTION}
+      UMBFY__EnvironmentManager__LocalEnvironmentType: ${UMBFY_ENVIRONMENT_TYPE:-Production}
+      UMBFY__EnvironmentManager__AllowHttpForLocalhost: "false"
+      UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads: "false"
+    # Mounted at /run/secrets/<target>; the host reads them as configuration ("__" = ":").
+    secrets:
+      - source: web_connection_string
+        target: ConnectionStrings__umbracoDbDSN
+      - source: admin_password
+        target: Umbraco__CMS__Unattended__UnattendedUserPassword
+      - source: imaging_hmac_key
+        target: Umbraco__CMS__Imaging__HMACSecretKey
+      - source: em_remote_api_key
+        target: UMBFY__EnvironmentManager__RemoteApiKey
+    volumes:
+      - media:/app/wwwroot/media
+      - umbraco-data:/app/umbraco/Data
+      - dataprotection-keys:/data/keys
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [backend, frontend]
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:443"
+    environment:
+      SITE_HOST: ${SITE_HOST:?set SITE_HOST in .env}
+      TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [frontend]
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  sql-data:
+  media:
+  umbraco-data:
+  dataprotection-keys:
+  caddy-data:
+  caddy-config:
+
+secrets:
+  sql_sa_password:
+    file: ./secrets/sql_sa_password
+  sql_app_password:
+    file: ./secrets/sql_app_password
+  web_connection_string:
+    file: ./secrets/web_connection_string
+  admin_password:
+    file: ./secrets/admin_password
+  imaging_hmac_key:
+    file: ./secrets/imaging_hmac_key
+  em_remote_api_key:
+    file: ./secrets/em_remote_api_key

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
@@ -138,8 +139,11 @@ public sealed class EnvironmentManagerComposer : IComposer
         // ENV-14 commercial licensing (shared SDK + signed offline licenses). Hub context preferred.
         builder.Services.TryAddSingleton<IUmbfyLicenseContext, FallbackUmbfyLicenseContext>();
         builder.Services.AddSingleton<IEnvironmentManagerLicenseStore, FileEnvironmentManagerLicenseStore>();
-        builder.Services.AddSingleton<ISignedLicenseValidator>(_ =>
-            new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load()));
+        builder.Services.AddSingleton<ISignedLicenseValidator>(sp =>
+            new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load(
+                EnvironmentManagerTrustedKeys.ShouldTrustTestKey(
+                    sp.GetRequiredService<IHostEnvironment>(),
+                    sp.GetRequiredService<IOptions<EnvironmentManagerOptions>>().Value.TrustTestLicenseKey))));
         builder.Services.AddSingleton<IUmbfyEntitlementService, EnvironmentManagerEntitlementService>();
         builder.Services.AddSingleton<IEnvironmentManagerLicenseService, EnvironmentManagerLicenseService>();
 
