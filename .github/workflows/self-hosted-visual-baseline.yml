@@ -1,0 +1,56 @@
+name: Self-hosted visual baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      proposal_note:
+        description: Why a human should review these candidates
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umbfy-ci-visual-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  baseline:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      UMBFY_BASELINE_NOTE: ${{ inputs.proposal_note }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Record blocked baseline state
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "umbfy-visual-$($env:GITHUB_RUN_ID)"
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          @(
+            '# Visual baseline',
+            '',
+            'Status: BLOCKED',
+            '',
+            'No approved baselines are stored. This workflow does not capture replacement images and does not update expected screenshots.',
+            'Functional smoke tests keep screenshot evidence separate from visual comparison.',
+            '',
+            "Review note: $env:UMBFY_BASELINE_NOTE",
+            '',
+            'A human must add reviewed baselines in a later change. CI must not accept new screenshots merely to make a comparison pass.'
+          ) | Set-Content (Join-Path $dir 'baseline-status.md')
+          "UMBFY_VISUAL=$dir" >> $env:GITHUB_ENV
+      - name: Upload baseline status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baseline-status-${{ github.run_id }}
+          path: ${{ env.UMBFY_VISUAL }}
+          retention-days: 14
+          if-no-files-found: warn

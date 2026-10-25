@@ -1,0 +1,14 @@
+{
+  "name": "@umbfy/ci-ui",
+  "private": true,
+  "type": "module",
+  "description": "Real Playwright smoke tests for disposable UMBFY Umbraco hosts.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@types/node": "24.10.0",
+    "typescript": "5.9.2"
+  }
+}

@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.Web;
+using Umbraco.Cms.Core.Services;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +13,7 @@ if (!string.IsNullOrWhiteSpace(requested) && requested != channel)
 }
 
 ValidationHostConfiguration.ApplyChannelFiles(builder.Configuration, channel, args);
+CiDisposableConfiguration.Apply(builder);
 ChannelConnectionStrings.EnsureDefaults(builder.Configuration, channel);
 
 string? connectionString = builder.Configuration.GetConnectionString("umbracoDbDSN");
@@ -23,6 +25,11 @@ if (ChannelConnectionStrings.IsSqlite(connectionString, providerName))
 
 Console.WriteLine(
     $"[UMBFY] Umbraco {channel} → {ChannelConnectionStrings.DescribeConnection(connectionString, providerName, channel)}");
+if (CiDisposableConfiguration.IsEnabled)
+{
+    Console.WriteLine("[UMBFY] CI boot starting.");
+    Console.Out.Flush();
+}
 
 builder.CreateUmbracoBuilder()
     .AddBackOffice()
@@ -35,6 +42,17 @@ ValidationHostConfiguration.UseConfiguredDataProtection(builder);
 WebApplication app = builder.Build();
 
 await app.BootUmbracoAsync();
+if (CiDisposableConfiguration.IsEnabled)
+{
+    IRuntimeState runtime = app.Services.GetRequiredService<IRuntimeState>();
+    Console.WriteLine($"[UMBFY] CI runtime {runtime.Level}.");
+    if (runtime.BootFailedException is not null)
+    {
+        Console.WriteLine("[UMBFY] CI boot exception: " + runtime.BootFailedException);
+    }
+
+    Console.Out.Flush();
+}
 
 app.UseUmbraco()
     .WithMiddleware(u =>

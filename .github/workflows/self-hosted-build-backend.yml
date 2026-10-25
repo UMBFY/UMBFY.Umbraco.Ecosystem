@@ -1,0 +1,24 @@
+name: Self-hosted build and backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      full_solution:
+        description: Run the broader solution filter. Redis and SQL Server suites stay excluded.
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umbfy-ci-backend-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    uses: ./.github/workflows/reusable-self-hosted-backend.yml
+    with:
+      full_solution: ${{ inputs.full_solution }}

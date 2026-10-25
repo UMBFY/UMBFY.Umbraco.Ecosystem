@@ -1,0 +1,40 @@
+name: Reusable self-hosted UI smoke
+
+on:
+  workflow_call:
+    inputs:
+      umbraco_channel:
+        description: Umbraco channel to publish
+        required: false
+        type: string
+        default: "18"
+
+permissions:
+  contents: read
+
+jobs:
+  ui-smoke:
+    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare evidence directory
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP "umbfy-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)-ui"
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          "UMBFY_EVIDENCE=$evidence" >> $env:GITHUB_ENV
+      - name: Frontend and backoffice smoke
+        run: ./scripts/ci/Invoke-UiSmoke.ps1 -Channel '${{ inputs.umbraco_channel }}' -EvidenceDirectory $env:UMBFY_EVIDENCE
+      - name: Upload UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-smoke-umbraco-${{ inputs.umbraco_channel }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.UMBFY_EVIDENCE }}
+          retention-days: 14
+          if-no-files-found: warn
