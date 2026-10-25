@@ -987,6 +987,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 skipped,
                 cancellationToken).ConfigureAwait(false);
 
+        // The feed's buttons, Image Shape and on-by-default switches are added with the design fields (EnsureInstagramFieldsAsync).
         await EnsureSectionPairAsync(
                 ComponentSchemaAliases.InstagramFeedContentKey,
                 ComponentSchemaAliases.InstagramFeedContent,
@@ -1003,7 +1004,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                         "Website Settings › Instagram connection id. Leave empty to use curated post URLs only."),
                     Prop("instagramUsername", "Instagram Username", dts.TextBox, "content", "Content", 3,
                         "Used for the Follow button (without @)."),
-                    Prop("maxPosts", "Number of posts", dts.Integer, "content", "Content", 4),
+                    Prop("maxPosts", "Number of posts", dts.Integer, "content", "Content", 4, "1 to 24. Empty shows 9."),
                     Prop("showCaptions", "Show captions", dts.TrueFalse, "content", "Content", 5),
                     Prop("showInstagramIcon", "Show Instagram icon", dts.TrueFalse, "content", "Content", 6),
                     Prop("showReels", "Show Reels", dts.TrueFalse, "content", "Content", 7),

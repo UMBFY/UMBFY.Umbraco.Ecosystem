@@ -425,6 +425,37 @@ public sealed class Sk100InstagramFeedTests : IDisposable
             StarterKitConstants.DefaultThemeId,
             "umbfy-block"));
         Assert.Contains("No Instagram posts to show yet", empty, StringComparison.Ordinal);
+
+        // No posts yet but a Follow link: a call to action, not a "no posts" notice on the live site.
+        string followOnly = Renderer.RenderInstagramFeed(new(
+            new InstagramFeedContent("Follow us", InstagramUsername: "@harbor"),
+            "grid",
+            StarterKitConstants.DefaultThemeId,
+            "umbfy-block"));
+        Assert.Contains("Follow @harbor on Instagram", followOnly, StringComparison.Ordinal);
+        Assert.DoesNotContain("No Instagram posts to show yet", followOnly, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Schema_SetsUpInstagramFeed_LikeTheOtherBlocks()
+    {
+        Type installer = typeof(StarterKitComponentSchemaInstaller);
+        T Field<T>(string name) => (T)installer.GetField(name, BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+
+        // Shared heading (title, tag, eyebrow) and chrome (background, spacing, visibility), like Gallery and Map.
+        Assert.Contains(ComponentSchemaAliases.InstagramFeedContentKey, Field<Guid[]>("HeadingCompositionTargets"));
+        Assert.Contains(ComponentSchemaAliases.InstagramFeedContentKey, Field<Guid[]>("HeadingEditorElements"));
+        Assert.Contains(ComponentSchemaAliases.InstagramFeedSettingsKey, Field<Guid[]>("ChromeCompositionTargets"));
+        Assert.Contains(ComponentSchemaAliases.InstagramFeedSettingsKey, Field<Guid[]>("GridSettingsKeys"));
+
+        (Guid Element, string[] ContentOrder) tab = Assert.Single(
+            Field<(Guid Element, string[] ContentOrder)[]>("ContentTabLayouts"),
+            t => t.Element == ComponentSchemaAliases.InstagramFeedContentKey);
+        Assert.Equal("heading", tab.ContentOrder[0]);
+        Assert.Equal("buttons", tab.ContentOrder[^1]);
+
+        Assert.Equal(["showCaptions", "showInstagramIcon", "showReels", "showFollowButton"], StarterKitComponentSchemaInstaller.InstagramToggleAliases);
+        Assert.Equal(ComponentSchemaAliases.InstagramFeedContent, UMBFY.Umbraco.StarterKit.StarterSites.BlueprintValueConverter.BlockTypes["instagram"]);
     }
 
     [Fact]
