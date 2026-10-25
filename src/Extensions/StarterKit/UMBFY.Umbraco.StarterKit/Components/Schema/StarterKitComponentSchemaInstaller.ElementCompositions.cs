@@ -57,6 +57,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ComponentSchemaAliases.CaseStudyContentKey,
         ComponentSchemaAliases.MapContentKey,
         ComponentSchemaAliases.EmbedContentKey,
+        ComponentSchemaAliases.HtmlEmbedContentKey,
         ComponentSchemaAliases.CodeContentKey,
     ];
 
@@ -96,6 +97,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ComponentSchemaAliases.CaseStudySettingsKey,
         ComponentSchemaAliases.MapSettingsKey,
         ComponentSchemaAliases.EmbedSettingsKey,
+        ComponentSchemaAliases.HtmlEmbedSettingsKey,
         ComponentSchemaAliases.CodeSettingsKey,
         // Hero keeps its own variant DT (HeroVariant) but shares chrome fields.
         ComponentSchemaAliases.HeroSettingsKey,

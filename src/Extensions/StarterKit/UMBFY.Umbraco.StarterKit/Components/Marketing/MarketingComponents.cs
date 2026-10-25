@@ -606,6 +606,34 @@ public sealed class EmbedComponent : IComponentDescriptor
     public int CatalogSortOrder => 54;
 }
 
+public sealed class HtmlEmbedComponent : IComponentDescriptor
+{
+    public static HtmlEmbedComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.HtmlEmbedComponentId;
+    public string Name => "HTML Embed";
+    public string Category => ComponentCategory.MediaAndGalleries.Id;
+    public string Description => "A provider's widget code (weather, reviews, booking, maps), scripts included, run in an isolated frame that loads when the visitor asks.";
+    public string Icon => "icon-code";
+    public IReadOnlyList<string> Keywords { get; } = ["embed", "html", "script", "widget", "iframe", "weather", "reviews", "code"];
+    public string ContentSchemaReference => "umbfy.content.html-embed/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.HtmlEmbedContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.HtmlEmbedSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("contained", "Centred", "Heading and the widget centred, in a readable width."),
+        new("wide", "Page Width", "The widget across the page width."),
+        new("split", "Text Beside", "Heading, description and buttons beside the widget (above it on phones)."),
+    ];
+    public string DefaultVariantId => "contained";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:embed", "component:embed-js"];
+    public string ViewFolder => "HtmlEmbed";
+    public int CatalogSortOrder => 55;
+}
+
 public sealed class CodeBlockComponent : IComponentDescriptor
 {
     public static CodeBlockComponent Instance { get; } = new();
@@ -748,6 +776,7 @@ public static class MarketingComponentRegistration
         CountdownComponent.Instance,
         MapComponent.Instance,
         EmbedComponent.Instance,
+        HtmlEmbedComponent.Instance,
         CodeBlockComponent.Instance,
         ScheduleComponent.Instance,
         CaseStudyComponent.Instance,

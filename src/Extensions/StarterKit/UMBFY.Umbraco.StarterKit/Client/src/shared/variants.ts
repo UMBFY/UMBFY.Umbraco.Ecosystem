@@ -132,6 +132,7 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     "map-only": "map-only",
   },
   "umbfy.component.embed": { contained: "embed-centred", wide: "embed-wide", split: "embed-beside" },
+  "umbfy.component.html-embed": { contained: "embed-centred", wide: "embed-wide", split: "embed-beside" },
   "umbfy.component.code": { dark: "code-dark", light: "code-light", split: "code-beside" },
   "umbfy.component.schedule": {
     list: "agenda-list",

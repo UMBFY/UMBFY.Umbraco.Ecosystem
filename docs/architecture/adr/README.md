@@ -24,6 +24,7 @@ where it came from and what enforces it.
 | [0014](0014-starterkit-starter-sites-blueprints.md) | Starter sites as embedded JSON blueprints | Starter Kit |
 | [0015](0015-render-path-no-external-calls.md) | Render path never waits on third parties; privacy by default | Front end |
 | [0016](0016-production-hosting-docker.md) | Hardened Linux Docker stack for production sites | Hosting |
+| [0017](0017-html-embed-opaque-origin.md) | Third-party widget code only in an opaque-origin sandboxed frame (HTML Embed) | Starter Kit |
 
 ## Writing a new ADR
 

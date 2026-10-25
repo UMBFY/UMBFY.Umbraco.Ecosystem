@@ -93,7 +93,7 @@ public sealed class Sk098KitRefreshTests
     public void BlankComponentLibrary_ShowsEveryNewBlock_WithAnApprovedEmbed()
     {
         string[] types = Types("blank", "component-library").ToArray();
-        foreach (string type in new[] { "team", "process", "caseStudy", "countdown", "schedule", "map", "embed", "code", "instagram" })
+        foreach (string type in new[] { "team", "process", "caseStudy", "countdown", "schedule", "map", "embed", "code", "instagram", "html" })
         {
             Assert.Contains(type, types);
         }

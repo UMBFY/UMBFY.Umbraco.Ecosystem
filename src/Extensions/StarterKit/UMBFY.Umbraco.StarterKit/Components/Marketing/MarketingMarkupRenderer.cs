@@ -36,6 +36,7 @@ public interface IMarketingMarkupRenderer
 
     /// <summary>Safe Embed (0.97).</summary>
     string RenderEmbed(MarketingRenderModel<EmbedContent> model) => string.Empty;
+    string RenderHtmlEmbed(MarketingRenderModel<HtmlEmbedContent> model) => string.Empty;
 
     /// <summary>Code Block (0.97).</summary>
     string RenderCode(MarketingRenderModel<CodeContent> model) => string.Empty;
@@ -1983,6 +1984,72 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>").Append(E(texts.Show)).Append("</button>")
             .Append("<a class=\"umbfy-embed__open\" href=\"").Append(E(c.Source.Url)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
             .Append(E(texts.OpenIn)).Append("</a>")
+            .Append("<template data-umbfy-embed-template>").Append(iframe).Append("</template></div></div>");
+    }
+
+    /// <summary>
+    /// HTML Embed (0.101): the editor's HTML and scripts in a <c>srcdoc</c> frame sandboxed without
+    /// <c>allow-same-origin</c>. The code runs in an opaque origin of its own: it cannot read the site's cookies, storage,
+    /// pages or backoffice, navigate the page, or open downloads (ADR-0017). Same styles, sizes and click-to-load as Safe Embed.
+    /// </summary>
+    public string RenderHtmlEmbed(MarketingRenderModel<HtmlEmbedContent> model)
+    {
+        HtmlEmbedContent c = model.Content;
+        if (c.Blocked is not null || string.IsNullOrWhiteSpace(c.Html))
+        {
+            return c.Preview
+                ? "<div class=\"umbfy-container\"><p class=\"umbfy-embed__blocked\" role=\"note\">" + E("HTML Embed not shown: " + (c.Blocked ?? "No HTML.")) + "</p></div>"
+                : string.Empty;
+        }
+
+        string variant = EmbedLayout.Normalize(model.VariantId);
+        string size = HtmlEmbedLayout.Size(c.Size);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "html-embed", "umbfy-embed-block--" + variant);
+        sb.Append("<div class=\"umbfy-container\">");
+        if (variant == "split")
+        {
+            sb.Append("<div class=\"umbfy-embed-block__split\"><div class=\"umbfy-embed-block__intro\">");
+            AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+            AppendButtons(sb, c.Buttons);
+            sb.Append("</div>");
+            AppendHtmlEmbedFrame(sb, c, size);
+            sb.Append("</div>");
+            return Close(sb);
+        }
+
+        AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, variant == "contained" ? "center" : null);
+        AppendHtmlEmbedFrame(sb, c, size);
+        AppendButtons(sb, c.Buttons, variant == "contained" ? HeadingMarkup.SectionAlign(model.CssClasses) ?? "center" : null);
+        return Close(sb);
+    }
+
+    private static void AppendHtmlEmbedFrame(StringBuilder sb, HtmlEmbedContent c, string size)
+    {
+        EmbedTexts texts = c.Texts ?? new EmbedTexts();
+        string? ratio = EmbedLayout.Ratio(size);
+        string iframe = "<iframe class=\"umbfy-embed-frame__frame\" data-umbfy-html-embed title=\"" + E(c.FrameTitle) + "\""
+            + " srcdoc=\"" + E(HtmlEmbedLayout.Document(c.Html!)) + "\""
+            + " sandbox=\"" + HtmlEmbedLayout.Sandbox + "\""
+            + " referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"fullscreen\"></iframe>";
+        sb.Append("<div class=\"umbfy-embed-frame umbfy-embed-frame--").Append(size).Append('"');
+        if (ratio is not null)
+        {
+            sb.Append(" style=\"aspect-ratio: ").Append(ratio).Append('"');
+        }
+
+        sb.Append('>');
+        if (EmbedLayout.Load(c.Load) == "auto")
+        {
+            sb.Append(iframe).Append("</div>");
+            return;
+        }
+
+        string from = c.Hosts.Count == 0 ? "an embedded widget" : string.Join(", ", c.Hosts.Take(3));
+        sb.Append("<div class=\"umbfy-embed\" data-umbfy-embed>")
+            .Append("<span class=\"umbfy-embed__icon\" data-icon=\"layout\" aria-hidden=\"true\"></span>")
+            .Append("<p class=\"umbfy-embed__notice\">").Append(E(Format(texts.Notice, from))).Append("</p>")
+            .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>").Append(E(texts.Show)).Append("</button>")
             .Append("<template data-umbfy-embed-template>").Append(iframe).Append("</template></div></div>");
     }
 

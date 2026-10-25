@@ -8,6 +8,8 @@ using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.StarterKit.Core;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -249,8 +251,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         IUmbfyEmbedPolicy? embeds = null,
         Licensing.IUmbfyRequestEntitlements? entitlements = null,
         Instagram.IInstagramFeedService? instagram = null,
-        Instagram.IInstagramConnectionStore? instagramConnections = null)
+        Instagram.IInstagramConnectionStore? instagramConnections = null,
+        IOptions<StarterKitOptions>? options = null)
     {
+        _htmlEmbed = options?.Value.HtmlEmbed ?? new StarterKitHtmlEmbedOptions();
         _services = services;
         _markup = markup;
         _texts = texts;
@@ -261,6 +265,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     }
 
     private readonly Licensing.IUmbfyRequestEntitlements? _entitlements;
+
+    private readonly StarterKitHtmlEmbedOptions _htmlEmbed;
 
     public IReadOnlyCollection<string> ContentTypeAliases { get; } =
     [
@@ -284,6 +290,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         ComponentSchemaAliases.CountdownContent,
         ComponentSchemaAliases.MapContent,
         ComponentSchemaAliases.EmbedContent,
+        ComponentSchemaAliases.HtmlEmbedContent,
         ComponentSchemaAliases.CodeContent,
         ComponentSchemaAliases.ScheduleContent,
         ComponentSchemaAliases.CaseStudyContent,
@@ -611,6 +618,35 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 // A host that is not approved is never shown to visitors (editors see why in preview).
                 content => content.Source.Allowed || content.Preview,
                 _markup.RenderEmbed),
+
+            ComponentSchemaAliases.HtmlEmbedContent => Build(context, StarterKitConstants.HtmlEmbedComponentId, "html-embed",
+                () =>
+                {
+                    string? html = PublishedValues.Text(c, "html")?.Trim();
+                    SiteBuilder.Forms.FormTexts t = _texts?.For() ?? SiteBuilder.Forms.FormTexts.Default;
+                    string? blocked = !_htmlEmbed.Enabled
+                        ? "HTML Embed is turned off for this installation (UMBFY:StarterKit:HtmlEmbed:Enabled)."
+                        : html is { Length: > 0 } && html.Length > _htmlEmbed.MaxLength
+                            ? "The code is longer than " + _htmlEmbed.MaxLength + " characters."
+                            : null;
+                    return new HtmlEmbedContent(
+                        heading.Text,
+                        blocked is null ? html : null,
+                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : "Embedded widget"),
+                        HtmlEmbedLayout.Hosts(html),
+                        eyebrow,
+                        PublishedValues.Text(c, "description"),
+                        HtmlEmbedLayout.Size(PublishedValues.Text(context.Settings, "embedSize")),
+                        EmbedLayout.Load(PublishedValues.Text(context.Settings, "embedLoad")),
+                        headingLevel,
+                        _services.ButtonGroup(c),
+                        new EmbedTexts(t[SiteBuilder.Forms.FormTexts.EmbedShow], t[SiteBuilder.Forms.FormTexts.EmbedNotice], t[SiteBuilder.Forms.FormTexts.EmbedOpen]),
+                        context.Render.IsPreview,
+                        blocked);
+                },
+                // No code, too long, or turned off: never shown to visitors (editors see why in preview).
+                content => content.Html is { Length: > 0 } || content.Preview,
+                _markup.RenderHtmlEmbed),
 
             ComponentSchemaAliases.CodeContent => Build(context, StarterKitConstants.CodeComponentId, "code",
                 () =>

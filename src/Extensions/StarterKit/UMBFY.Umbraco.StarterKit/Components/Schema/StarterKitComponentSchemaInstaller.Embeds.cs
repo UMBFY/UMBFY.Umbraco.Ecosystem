@@ -26,6 +26,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "Click to load (default): nothing is requested from the provider until the visitor presses the button, so no " +
         "third-party cookies before they choose. Load automatically shows it straight away.";
 
+    internal const string HtmlEmbedHelp =
+        "Paste the provider's widget code exactly as given (weather, reviews, booking, chat, maps), scripts included. It runs " +
+        "in an isolated frame that cannot read this site, its visitors' logins or the backoffice. Only administrators can " +
+        "add or change it. For a plain iframe from an approved provider, Safe Embed is the simpler choice.";
+
+    internal const string HtmlEmbedSizeItems = "auto|Fit content," + EmbedSizeItems;
+
     internal const string CodeHelp = "Shown exactly as typed (indentation kept) and never run. Up to 20,000 characters.";
 
     private async Task EnsureEmbedFieldsAsync(
@@ -53,6 +60,30 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     embedSettings,
                     [
                         Prop("embedSize", "Size", size, "appearance", "Design", 6, "The frame's shape, or a fixed height for forms and calendars that scroll inside."),
+                        Prop("embedLoad", "Loading", load, "appearance", "Design", 7, EmbedLoadHelp),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.HtmlEmbedContentKey) is { } htmlEmbed)
+        {
+            await EnsureMissingPropertiesAsync(htmlEmbed, [Prop("buttons", "Buttons", buttonGroup, "content", "Content", 2, "Under the widget, e.g. \"See all reviews\".")], cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (_contentTypes.Get(ComponentSchemaAliases.HtmlEmbedSettingsKey) is { } htmlEmbedSettings)
+        {
+            IDataType size = await ChoiceAsync(
+                    SiteBuilderAliases.HtmlEmbedSizeDataTypeKey, "UMBFY - HTML Embed Size", SchemaFolderCatalog.DtThemeAppearanceKey, HtmlEmbedSizeItems, false, created, skipped, cancellationToken)
+                .ConfigureAwait(false);
+            IDataType load = await ChoiceAsync(
+                    SiteBuilderAliases.EmbedLoadDataTypeKey, "UMBFY - Embed Loading", SchemaFolderCatalog.DtThemeAppearanceKey, EmbedLoadItems, false, created, skipped, cancellationToken)
+                .ConfigureAwait(false);
+            await EnsureMissingPropertiesAsync(
+                    htmlEmbedSettings,
+                    [
+                        Prop("embedSize", "Size", size, "appearance", "Design", 6, "Fit content (default) grows the frame to the widget's height; or pick a shape or fixed height."),
                         Prop("embedLoad", "Loading", load, "appearance", "Design", 7, EmbedLoadHelp),
                     ],
                     cancellationToken)

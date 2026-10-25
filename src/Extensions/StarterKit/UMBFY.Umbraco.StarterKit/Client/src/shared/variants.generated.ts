@@ -90,7 +90,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "two-plans": { name: "Spotlight", description: "Cards, with the highlighted plan raised on the brand colour." },
   "vertical": { name: "Vertical", description: "" },
   "video": { name: "Video Background", description: "Text over a looping muted video with an unmute control." },
-  "wide": { name: "Page Width", description: "The embedded content across the page width." },
+  "wide": { name: "Wide", description: "" },
 };
 
 export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: string; name: string; description: string }[]>> = {
@@ -210,6 +210,11 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "app-mock", name: "App Mockup", description: "Text beside a phone-framed product shot." },
     { id: "showcase", name: "Product Showcase", description: "Centered text and actions above a wide screenshot or video." },
     { id: "split-form", name: "Split with Form", description: "Text beside a contact form or newsletter signup (Content \u203A Form)." },
+  ],
+  "umbfy.component.html-embed": [
+    { id: "contained", name: "Centred", description: "Heading and the widget centred, in a readable width." },
+    { id: "wide", name: "Page Width", description: "The widget across the page width." },
+    { id: "split", name: "Text Beside", description: "Heading, description and buttons beside the widget (above it on phones)." },
   ],
   "umbfy.component.icon-list": [
     { id: "vertical", name: "List", description: "One item per row, icon beside the text." },

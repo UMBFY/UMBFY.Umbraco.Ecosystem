@@ -31,6 +31,8 @@ The largest package (version in `UMBFY.Umbraco.StarterKit.csproj`, history in it
 - Front-end CSS: component blocks go **before** the "page layout (SK-08.4.7)" section in `umbfy-site.css`.
 - Umbraco 18 API differences (e.g. no `IContentService.GetById(Guid)`; use `IIdKeyMap`).
 - Rendering must never block on third parties; empty blocks render nothing live.
+- Third-party script widgets go only through HTML Embed (opaque-origin `srcdoc` sandbox + editor-group save guard,
+  ADR-0017); plain iframes through Safe Embed's allow-list. Never add `allow-same-origin` to the HTML Embed sandbox.
 
 ## Tests
 

@@ -96,6 +96,7 @@ public static class BlockGridLayout
         new(ComponentSchemaAliases.VideoEmbedContentKey, ComponentSchemaAliases.VideoEmbedSettingsKey, WithHeading("Video"), SiteBuilderAliases.GroupMediaKey),
         new(ComponentSchemaAliases.MapContentKey, ComponentSchemaAliases.MapSettingsKey, WithHeading("Map & Location"), SiteBuilderAliases.GroupMediaKey),
         new(ComponentSchemaAliases.EmbedContentKey, ComponentSchemaAliases.EmbedSettingsKey, WithHeading("Safe Embed"), SiteBuilderAliases.GroupMediaKey),
+        new(ComponentSchemaAliases.HtmlEmbedContentKey, ComponentSchemaAliases.HtmlEmbedSettingsKey, WithHeading("HTML Embed"), SiteBuilderAliases.GroupMediaKey),
     ];
 
     private static string WithHeading(string prefix) =>

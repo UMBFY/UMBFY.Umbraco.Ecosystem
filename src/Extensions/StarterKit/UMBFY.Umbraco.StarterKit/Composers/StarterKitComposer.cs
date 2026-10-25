@@ -204,6 +204,7 @@ public sealed class StarterKitComposer : IComposer
         builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentUnpublishingNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentSavingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
+        builder.AddNotificationHandler<ContentSavingNotification, Components.Marketing.HtmlEmbedEditGuard>();
         builder.AddNotificationHandler<ContentPublishingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
         builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
         builder.Services.AddUnique<IContentLastChanceFinder, UmbfyNotFoundContentFinder>();

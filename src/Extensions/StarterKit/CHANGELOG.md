@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.101.0
+
+**HTML Embed: paste a provider's widget code (weather, reviews, booking, chat), scripts included, and it runs in an
+isolated frame that cannot touch the site.** Google Maps embed code keeps going through Safe Embed.
+
+- **New block `umbfyHtmlEmbed`** (Media group, licensed feature `umbfy.component.html-embed`): heading, description,
+  buttons, **HTML and Scripts**, Frame Title; styles Centred / Page Width / Text Beside; Size **Fit content** (default:
+  the frame takes the widget's height) or Safe Embed's shapes and fixed heights; Loading click-to-load (default) or
+  automatic. Shared heading, chrome, Grid/Design & Motion settings like every block.
+- **Isolation (ADR-0017):** the code runs in a `srcdoc` frame sandboxed with `allow-scripts allow-forms allow-popups
+  allow-popups-to-escape-sandbox` and **without** `allow-same-origin`: an opaque origin of its own, so it cannot read
+  the site's cookies, storage, pages or backoffice, navigate the page or download files. The editor's code reaches the
+  page only HTML-encoded inside the attribute.
+- **Who may add it:** a save that adds or changes HTML Embed code is refused unless the user is in
+  `UMBFY:StarterKit:HtmlEmbed:EditorGroups` (default `admin`). Other editors can still move, hide or delete the block
+  and edit its heading. Imports and code without a backoffice user are trusted.
+- **Kill switch:** `UMBFY:StarterKit:HtmlEmbed:Enabled: false` hides every HTML Embed on the site (preview says why);
+  `MaxLength` (default 50,000 characters).
+- **Click to load** names the hosts the code loads from ("This content loads from weatherwidget.io …"), so no
+  third-party request or cookie happens before the visitor chooses.
+- Importer types `html` / `htmlEmbed`; the Blank kit's component library shows a self-contained live clock widget.
+- Safe Embed: tests confirm Google Maps "Embed a map" code works as pasted (`www.google.com/maps/embed`).
+
 ## 0.100.0
 
 **Instagram Feed: authorized Business/Creator posts and Reels as a Block Grid component, with encrypted tokens,

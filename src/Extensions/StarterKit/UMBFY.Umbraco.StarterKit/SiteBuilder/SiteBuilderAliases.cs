@@ -374,6 +374,7 @@ public static class SiteBuilderAliases
     public static readonly Guid EmbedSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000042");
     public static readonly Guid EmbedLoadDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000043");
     public static readonly Guid CodeLanguageDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000044");
+    public static readonly Guid HtmlEmbedSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000045");
 
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
