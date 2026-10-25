@@ -57,6 +57,27 @@ public sealed class ComponentLibraryDocumentTests
         Assert.DoesNotContain(".umbfy-component--hero {", html, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task RenderComponentPageHtml_IncludesEveryVariantForThatComponent()
+    {
+        ComponentLibraryDocument library = CreateLibrary();
+        string? html = await library.RenderComponentPageHtmlAsync(StarterKitConstants.HeroComponentId);
+        Assert.NotNull(html);
+        Assert.Contains("Hero", html, StringComparison.Ordinal);
+        Assert.Contains("All ", html, StringComparison.Ordinal);
+        Assert.Contains("variants with sample content", html, StringComparison.Ordinal);
+
+        foreach ((string componentId, string variantId) in library.ExpectedVariants()
+                     .Where(v => v.ComponentId == StarterKitConstants.HeroComponentId))
+        {
+            Assert.Contains($"id=\"lib-hero-{variantId}\"", html, StringComparison.Ordinal);
+            Assert.Contains($"data-umbfy-variant=\"{variantId}\"", html, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("id=\"lib-feature-grid-", html, StringComparison.Ordinal);
+        Assert.Contains("/__umbfy/validation/component-library/umbfy.component.feature-grid", html, StringComparison.Ordinal);
+    }
+
     private static ComponentLibraryDocument CreateLibrary()
     {
         DesignTokenValidator tokenValidator = new();
