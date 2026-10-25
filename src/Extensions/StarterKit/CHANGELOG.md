@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.102.0
+
+**Sitemaps and structured data: an XML sitemap and a Site Map block for visitors, each with its own per-page
+switch, and one linked schema.org graph on every page.** See `docs/packages/StarterKit/SEO.md`.
+
+- **One set of rules for both sitemaps** (`IUmbfySitemap`): published pages with the SEO fields or a template, not
+  "Hide From Search Engines", not the Page Not Found page, not member-only (Public Access, with their branch), not a
+  page type the licence leaves out. A hidden page's sub-pages are still listed.
+- **SEO tab:** **Hide From XML Sitemap** and **Hide From Site Map Page**, each affecting only its own sitemap.
+- **`/sitemap.xml`** now leaves out the 404 page, member-only pages and non-page nodes, honours the new switch, and is
+  cached per site (dropped on every server when content, domains, document types or public access change).
+- **New block `umbfySiteMap`** (Features group, a Basic in every plan): the site's pages as nested links in a
+  labelled `nav`; Start Page (default the whole site), Levels (1–4 or all), Show Page Descriptions, Buttons; styles
+  Nested List / Sections in Columns / Inline Links. Importer types `siteMap` / `sitemap`; the Blank kit has a
+  **Site map** page.
+- **Structured data graph** in the head of every page: Organization/LocalBusiness, WebSite (with a `SearchAction`
+  when **Site Settings › Website › Search Results Page** is set), the WebPage, its BreadcrumbList and, on articles,
+  the Article, linked by `@id`. Replaces the home page's Organization script and the separate Breadcrumb and Article
+  scripts (a pre-0.102 copy of `Article.cshtml` that calls `article.StructuredData` should drop that line).
+- **SEO tab:** **Page Type for Search Engines** (About, Contact, Collection, Item, Profile, Search results,
+  Checkout; FAQPage stays with the FAQ block) and **Extra Structured Data** (validated JSON-LD for an Event, Product,
+  Course…, refused on save when invalid, re-serialised and `<`-escaped on render).
+- **Site Settings › Website › Structured Data** (on by default) turns the graph off for sites that use another SEO
+  package.
+
 ## 0.101.0
 
 **HTML Embed: paste a provider's widget code (weather, reviews, booking, chat), scripts included, and it runs in an

@@ -58,6 +58,20 @@ public static class PublishedContentCompat
     /// <summary>Integer id (on <c>IPublishedContent</c> in 17, <c>IPublishedElement</c> in 18).</summary>
     public static int Id(IPublishedContent content) => Read<int>(content, "Id");
 
+    /// <summary>The template assigned to the document, or null (read by name: the member's interface differs between versions).</summary>
+    public static int? TemplateId(IPublishedContent content) =>
+        Properties.GetOrAdd(
+                (content.GetType(), "TemplateId"),
+                static key => key.Item1.GetProperty(key.Item2, BindingFlags.Public | BindingFlags.Instance))
+            ?.GetValue(content) as int?;
+
+    /// <summary>Creation date, or null when unknown (read by name: it moved to a base interface in 18).</summary>
+    public static DateTime? CreateDate(IPublishedContent content) =>
+        Properties.GetOrAdd(
+                (content.GetType(), "CreateDate"),
+                static key => key.Item1.GetProperty(key.Item2, BindingFlags.Public | BindingFlags.Instance))
+            ?.GetValue(content) is DateTime value && value.Year > 1 ? value : null;
+
     /// <summary><c>IContent.Published</c> (moved to a base interface in 18).</summary>
     public static bool IsPublished(global::Umbraco.Cms.Core.Models.IContent content) => Read<bool>(content, "Published");
 

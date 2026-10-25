@@ -634,6 +634,34 @@ public sealed class HtmlEmbedComponent : IComponentDescriptor
     public int CatalogSortOrder => 55;
 }
 
+public sealed class SiteMapComponent : IComponentDescriptor
+{
+    public static SiteMapComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.SiteMapComponentId;
+    public string Name => "Site Map";
+    public string Category => ComponentCategory.CardsAndListings.Id;
+    public string Description => "Every page of the website (or of one section) as a list of links for visitors: an HTML sitemap.";
+    public string Icon => "icon-sitemap";
+    public IReadOnlyList<string> Keywords { get; } = ["sitemap", "site map", "pages", "index", "navigation", "seo", "all pages"];
+    public string ContentSchemaReference => "umbfy.content.site-map/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.SiteMapContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.SiteMapSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("tree", "Nested List", "Pages as an indented list, sub-pages under their section."),
+        new("sections", "Sections in Columns", "Each top-level page heads a column with its sub-pages below it."),
+        new("inline", "Inline Links", "Each level as a row of links. Good for a short site or a footer-style index."),
+    ];
+    public string DefaultVariantId => "tree";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities => Mc.WithButtons;
+    public ComponentAppearanceSettings DefaultAppearance => Mc.Defaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:site-map"];
+    public string ViewFolder => "SiteMap";
+    public int CatalogSortOrder => 48;
+}
+
 public sealed class CodeBlockComponent : IComponentDescriptor
 {
     public static CodeBlockComponent Instance { get; } = new();
@@ -777,6 +805,7 @@ public static class MarketingComponentRegistration
         MapComponent.Instance,
         EmbedComponent.Instance,
         HtmlEmbedComponent.Instance,
+        SiteMapComponent.Instance,
         CodeBlockComponent.Instance,
         ScheduleComponent.Instance,
         CaseStudyComponent.Instance,

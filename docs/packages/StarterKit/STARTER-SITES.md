@@ -175,10 +175,10 @@ or a SaaS catalogue). The importer only depends on the interface.
 
 | Feature | How it works |
 | --- | --- |
-| **Article** document type (`umbfyArticle`) | Publish date, author, summary, header image, rich text body and optional blocks. Rendered by `~/Views/Umbfy/Article.cshtml` with reading time, Open Graph `article` tags and schema.org `Article` JSON-LD. Page Listing shows articles newest first with their date. |
+| **Article** document type (`umbfyArticle`) | Publish date, author, summary, header image, rich text body and optional blocks. Rendered by `~/Views/Umbfy/Article.cshtml` with reading time, Open Graph `article` tags and schema.org `Article` JSON-LD (0.102: in the page's graph in the head). Page Listing shows articles newest first with their date. |
 | **Contact Form** block (`umbfyContactForm`) | Stacked / split / card styles; optional phone, company, subject and consent fields. Submissions are validated server-side, **stored** (Starter Sites › Form submissions, CSV export) and **emailed** to the form's address, else the Home page *Notification Email*, else `UMBFY:StarterKit:Forms:DefaultRecipient`. |
 | **Per-site 404** | Website Settings › *Page Not Found*. Returned with HTTP 404. Falls back to Umbraco's own configured 404. |
-| **`/sitemap.xml`** | Per site (resolved from the request host), all published pages except *Hide From Search Engines*, with `lastmod`. |
+| **`/sitemap.xml`** | Per site (resolved from the request host), published pages except *Hide From Search Engines* / *Hide From XML Sitemap*, the 404 page and member-only pages, with `lastmod`; cached per site (0.102, [SEO.md](./SEO.md)). |
 | **`/robots.txt`** | Per UMBFY site, points at the sitemap and disallows `/umbraco/`. A physical `wwwroot/robots.txt` still wins. |
 | **Responsive images** | Raster media gets `srcset`/`sizes` via Umbraco's ImageSharp (`?width=`); SVG and external images are left alone. |
 | **Favicon** | Site Settings › Company › Favicon (ICO, PNG or SVG). When empty, a generated icon uses the site initials and theme colour. |

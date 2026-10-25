@@ -33,6 +33,9 @@ The largest package (version in `UMBFY.Umbraco.StarterKit.csproj`, history in it
 - Rendering must never block on third parties; empty blocks render nothing live.
 - Third-party script widgets go only through HTML Embed (opaque-origin `srcdoc` sandbox + editor-group save guard,
   ADR-0017); plain iframes through Safe Embed's allow-list. Never add `allow-same-origin` to the HTML Embed sandbox.
+- Which pages a sitemap lists is decided only by `IUmbfySitemap` (`SiteBuilder/Seo/`), for `/sitemap.xml` and the
+  Site Map block alike; JSON-LD goes into the head `@graph` (`UmbfyStructuredDataGraph`), not into blocks or views,
+  except the FAQ block's opt-in FAQPage (`SEO.md`).
 
 ## Tests
 

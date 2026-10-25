@@ -84,7 +84,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             SiteBuilderAliases.SiteName, SiteBuilderAliases.Logo, SiteBuilderAliases.LogoAlt, SiteBuilderAliases.LogoInverse, SiteBuilderAliases.Favicon, SiteBuilderAliases.PublicEmail,
             SiteBuilderAliases.Phone, SiteBuilderAliases.Address, SiteBuilderAliases.OpeningHours, SiteBuilderAliases.SocialLinks,
         ]),
-        ("site", "Website", [SiteBuilderAliases.ShowBreadcrumbs, SiteBuilderAliases.BreadcrumbPlacement, SiteBuilderAliases.BreadcrumbStyle, SiteBuilderAliases.CommonNotice, SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail]),
+        ("site", "Website", [SiteBuilderAliases.ShowBreadcrumbs, SiteBuilderAliases.BreadcrumbPlacement, SiteBuilderAliases.BreadcrumbStyle, SiteBuilderAliases.CommonNotice, SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail, SiteBuilderAliases.SearchResultsPage, SiteBuilderAliases.StructuredDataEnabled]),
         ("design", "Design", [SiteBuilderAliases.SiteTheme, SiteBuilderAliases.Theme]),
         ("header", "Header & Menu", []),
         ("footer", "Footer", []),

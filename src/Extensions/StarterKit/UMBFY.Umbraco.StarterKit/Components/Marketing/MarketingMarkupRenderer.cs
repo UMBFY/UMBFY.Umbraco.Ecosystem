@@ -38,6 +38,8 @@ public interface IMarketingMarkupRenderer
     string RenderEmbed(MarketingRenderModel<EmbedContent> model) => string.Empty;
     string RenderHtmlEmbed(MarketingRenderModel<HtmlEmbedContent> model) => string.Empty;
 
+    string RenderSiteMap(MarketingRenderModel<SiteMapContent> model) => string.Empty;
+
     /// <summary>Code Block (0.97).</summary>
     string RenderCode(MarketingRenderModel<CodeContent> model) => string.Empty;
     string RenderSchedule(MarketingRenderModel<ScheduleContent> model);
@@ -2051,6 +2053,58 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             .Append("<p class=\"umbfy-embed__notice\">").Append(E(Format(texts.Notice, from))).Append("</p>")
             .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>").Append(E(texts.Show)).Append("</button>")
             .Append("<template data-umbfy-embed-template>").Append(iframe).Append("</template></div></div>");
+    }
+
+    /// <summary>
+    /// Site Map (0.102): nested lists of links inside a labelled <c>nav</c>, so screen readers can jump to it and
+    /// read the depth of each page. Plain links only: it works without JavaScript and is cheap to crawl.
+    /// </summary>
+    public string RenderSiteMap(MarketingRenderModel<SiteMapContent> model)
+    {
+        SiteMapContent c = model.Content;
+        string variant = SiteMapLayout.Normalize(model.VariantId);
+        StringBuilder sb = new();
+        OpenSectionTag(sb, model, "site-map", "umbfy-site-map--" + variant);
+        sb.Append("<div class=\"umbfy-container\">");
+        AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
+        if (c.Pages.Count == 0)
+        {
+            sb.Append("<p class=\"umbfy-site-map__empty\" role=\"note\">")
+              .Append(E("Site Map: no pages to list yet. Published pages appear here unless their SEO tab hides them from the site map page."))
+              .Append("</p>");
+        }
+        else
+        {
+            sb.Append("<nav class=\"umbfy-site-map__nav\" aria-label=\"").Append(E(c.Heading.Length > 0 ? c.Heading : "Site map")).Append("\">");
+            AppendSiteMapList(sb, c.Pages, 1, c.ShowDescriptions);
+            sb.Append("</nav>");
+        }
+
+        AppendButtons(sb, c.Buttons);
+        return Close(sb);
+    }
+
+    private static void AppendSiteMapList(StringBuilder sb, IReadOnlyList<SiteMapLink> pages, int level, bool descriptions)
+    {
+        sb.Append("<ul class=\"umbfy-site-map__list umbfy-site-map__list--level-").Append(level).Append("\">");
+        foreach (SiteMapLink page in pages)
+        {
+            sb.Append("<li class=\"umbfy-site-map__item\"><a class=\"umbfy-site-map__link\" href=\"").Append(E(page.Url)).Append("\">")
+              .Append(E(page.Title)).Append("</a>");
+            if (descriptions && !string.IsNullOrWhiteSpace(page.Description))
+            {
+                sb.Append("<p class=\"umbfy-site-map__description\">").Append(E(page.Description)).Append("</p>");
+            }
+
+            if (page.Children.Count > 0)
+            {
+                AppendSiteMapList(sb, page.Children, level + 1, descriptions);
+            }
+
+            sb.Append("</li>");
+        }
+
+        sb.Append("</ul>");
     }
 
     public string RenderCode(MarketingRenderModel<CodeContent> model)

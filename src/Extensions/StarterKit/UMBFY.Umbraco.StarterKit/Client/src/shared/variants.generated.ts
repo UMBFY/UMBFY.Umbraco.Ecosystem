@@ -65,6 +65,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "pills": { name: "Pills", description: "Rounded tabs; the active one filled with the primary colour." },
   "product": { name: "Product", description: "Link columns for products, documentation and support, with an optional newsletter signup." },
   "responsive": { name: "Full Width", description: "The player across the container, under the heading." },
+  "sections": { name: "Sections in Columns", description: "Each top-level page heads a column with its sub-pages below it." },
   "segmented": { name: "Segmented", description: "A centred switch of equal options in a track, like a toggle. Best for two to four tabs." },
   "seventy-thirty": { name: "70/30", description: "Wide then narrow." },
   "showcase": { name: "Product Showcase", description: "Centered text and actions above a wide screenshot or video." },
@@ -85,6 +86,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "three-equal": { name: "Three equal", description: "Three columns." },
   "three-plans": { name: "Cards", description: "Plans in equal cards side by side, one column per plan (up to four in a row)." },
   "timeline": { name: "Timeline", description: "Sessions on a vertical line, the time above each." },
+  "tree": { name: "Nested List", description: "Pages as an indented list, sub-pages under their section." },
   "two-column": { name: "Two column", description: "" },
   "two-equal": { name: "Two equal", description: "50/50 columns." },
   "two-plans": { name: "Spotlight", description: "Cards, with the highlighted plan raised on the brand colour." },
@@ -294,6 +296,11 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
   ],
   "umbfy.component.section-container": [
     { id: "default", name: "Default", description: "Standard section container." },
+  ],
+  "umbfy.component.site-map": [
+    { id: "tree", name: "Nested List", description: "Pages as an indented list, sub-pages under their section." },
+    { id: "sections", name: "Sections in Columns", description: "Each top-level page heads a column with its sub-pages below it." },
+    { id: "inline", name: "Inline Links", description: "Each level as a row of links. Good for a short site or a footer-style index." },
   ],
   "umbfy.component.social-links": [
     { id: "default", name: "Default", description: "Inline social icons." },

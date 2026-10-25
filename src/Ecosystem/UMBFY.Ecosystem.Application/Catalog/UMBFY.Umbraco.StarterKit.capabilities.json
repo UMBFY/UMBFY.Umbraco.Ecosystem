@@ -24,6 +24,12 @@
     "core": true
   },
   {
+    "key": "umbfy.component.site-map",
+    "name": "Site Map",
+    "group": "Basics",
+    "core": true
+  },
+  {
     "key": "umbfy.theme.neutral",
     "name": "Neutral look",
     "group": "Basics",

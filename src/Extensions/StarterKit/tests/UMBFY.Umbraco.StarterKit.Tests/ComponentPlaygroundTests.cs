@@ -30,7 +30,7 @@ public sealed class ComponentPlaygroundTests
         ComponentPlayground playground = Create();
         IReadOnlyList<ComponentPlaygroundEntry> registered = playground.GetEntries().Where(e => e.Registered).ToArray();
 
-        Assert.Equal(35, registered.Count); // 0.100: + Instagram Feed; 0.101: + HTML Embed
+        Assert.Equal(36, registered.Count); // 0.100: + Instagram Feed; 0.101: + HTML Embed; 0.102: + Site Map
         Assert.All(registered, e => Assert.Equal(ComponentValidationStatus.Validated, e.ValidationStatus));
         Assert.Contains(registered, e => e.Id == StarterKitConstants.HeroComponentId && e.PlaygroundGroup == "content");
         Assert.Contains(registered, e => e.Id == StarterKitConstants.PricingTableComponentId && e.PlaygroundGroup == "commerce");

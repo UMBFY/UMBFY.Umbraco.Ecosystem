@@ -43,6 +43,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (StarterKitConstants.MapComponentId, ComponentSchemaAliases.MapSettingsKey),
         (StarterKitConstants.EmbedComponentId, ComponentSchemaAliases.EmbedSettingsKey),
         (StarterKitConstants.HtmlEmbedComponentId, ComponentSchemaAliases.HtmlEmbedSettingsKey),
+        (StarterKitConstants.SiteMapComponentId, ComponentSchemaAliases.SiteMapSettingsKey),
         (StarterKitConstants.CodeComponentId, ComponentSchemaAliases.CodeSettingsKey),
         (StarterKitConstants.ScheduleComponentId, ComponentSchemaAliases.ScheduleSettingsKey),
         (StarterKitConstants.CaseStudyComponentId, ComponentSchemaAliases.CaseStudySettingsKey),
@@ -406,6 +407,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await ReconcileBlockGridAsync(blockGrid, created, cancellationToken).ConfigureAwait(false);
 
         // 5. Document types ------------------------------------------------------------------
+        IDataType structuredDataType = await ChoiceAsync(
+                SiteBuilderAliases.StructuredDataTypeDataTypeKey, "UMBFY - Page Type for Search Engines", SchemaFolderCatalog.DtContentKey,
+                StructuredDataTypeItems, false, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
         IContentType seo = await EnsureElementAsync(
                 SiteBuilderAliases.SeoCompositionKey, SiteBuilderAliases.SeoComposition, "SEO",
                 "Search and social sharing fields (composition).", "icon-search", SchemaFolderCatalog.DocCompositionsKey,
@@ -413,7 +418,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.MetaTitle, "Page Title", dts.TextBox, "seo", "SEO", 0, "Shown in search results and browser tabs. Leave empty to use the page name."),
                     Prop(SiteBuilderAliases.MetaDescription, "Description", dts.Description, "seo", "SEO", 1, "One or two sentences (around 155 characters) shown under the title in search results."),
                     Prop(SiteBuilderAliases.SocialImage, "Sharing Image", dts.SingleImage, "seo", "SEO", 2, "Image used when the page is shared on social media. Also used as the card image in listings."),
-                    Prop(SiteBuilderAliases.NoIndex, "Hide From Search Engines", dts.TrueFalse, "seo", "SEO", 3, "Ask search engines not to index this page."),
+                    Prop(SiteBuilderAliases.NoIndex, "Hide From Search Engines", dts.TrueFalse, "seo", "SEO", 3, "Ask search engines not to index this page. It is also left out of both sitemaps."),
+                    // 0.102: sitemaps and structured data.
+                    Prop(SiteBuilderAliases.HideFromXmlSitemap, "Hide From XML Sitemap", dts.TrueFalse, "seo", "SEO", 4, HideFromXmlSitemapHelp),
+                    Prop(SiteBuilderAliases.HideFromHtmlSitemap, "Hide From Site Map Page", dts.TrueFalse, "seo", "SEO", 5, HideFromHtmlSitemapHelp),
+                    Prop(SiteBuilderAliases.StructuredDataType, "Page Type for Search Engines", structuredDataType, "seo", "SEO", 6, StructuredDataTypeHelp),
+                    Prop(SiteBuilderAliases.StructuredDataExtra, "Extra Structured Data", dts.TextArea, "seo", "SEO", 7, StructuredDataExtraHelp),
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
@@ -511,6 +521,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.CommonNotice, "Common Page Notice", dts.Description, "site", "Website", 3, "Optional short notice shown on every page (above the footer). Leave empty for none."),
                     Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 4, "Page shown when a visitor opens a link that does not exist (404)."),
                     Prop(SiteBuilderAliases.ContactEmail, "Form Notification Email", dts.TextBox, "site", "Website", 5, ContactEmailDescription),
+                    Prop(SiteBuilderAliases.SearchResultsPage, "Search Results Page", dts.RelatedContent, "site", "Website", 6, SearchResultsPageHelp),
+                    Prop(SiteBuilderAliases.StructuredDataEnabled, "Structured Data", toggleOn, "site", "Website", 7, StructuredDataEnabledHelp),
                     SiteThemeDefinition(themePicker),
                     Prop(SiteBuilderAliases.Theme, BuiltInThemeName, dts.ThemeSelector, "design", "Design", 1, BuiltInThemeDescription),
                     // SK-08.10: headers and footers are designed on Header and Footer nodes (Navigation) only.
@@ -585,6 +597,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.MapContentKey, "Map & Location", "A map with the address, opening hours and directions. Loads only when the visitor asks.", "icon-map-location"),
         (ComponentSchemaAliases.EmbedContentKey, "Safe Embed", "A booking widget, form or dashboard from an approved provider, in a sandboxed frame.", "icon-code"),
         (ComponentSchemaAliases.HtmlEmbedContentKey, "HTML Embed", "A provider's widget code (weather, reviews, booking), scripts included, in an isolated frame. Administrators only.", "icon-code"),
+        (ComponentSchemaAliases.SiteMapContentKey, "Site Map", "Every page of the website as a list of links for visitors. Pages can be hidden in their SEO tab.", "icon-sitemap"),
         (ComponentSchemaAliases.CodeContentKey, "Code Block", "Code shown as text with a copy button. It is never run.", "icon-brackets"),
         (ComponentSchemaAliases.ScheduleContentKey, "Schedule", "Event agenda with times and speakers.", "icon-calendar-alt"),
         (ComponentSchemaAliases.CaseStudyContentKey, "Case Studies", "Portfolio projects with image and summary.", "icon-picture"),
@@ -631,6 +644,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.MapSettingsKey, "Map & Location Settings"),
         (ComponentSchemaAliases.EmbedSettingsKey, "Safe Embed Settings"),
         (ComponentSchemaAliases.HtmlEmbedSettingsKey, "HTML Embed Settings"),
+        (ComponentSchemaAliases.SiteMapSettingsKey, "Site Map Settings"),
         (ComponentSchemaAliases.CodeSettingsKey, "Code Block Settings"),
         (ComponentSchemaAliases.ScheduleSettingsKey, "Schedule Settings"),
         (ComponentSchemaAliases.CaseStudySettingsKey, "Case Studies Settings"),

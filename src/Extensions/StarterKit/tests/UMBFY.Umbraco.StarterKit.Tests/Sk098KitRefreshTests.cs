@@ -29,6 +29,8 @@ public sealed class Sk098KitRefreshTests
     [InlineData("code", "umbfyCodeBlock")]
     [InlineData("instagram", "umbfyInstagramFeed")]
     [InlineData("instagramFeed", "umbfyInstagramFeed")]
+    [InlineData("siteMap", "umbfySiteMap")]
+    [InlineData("sitemap", "umbfySiteMap")]
     public void ShortBlockNames_ResolveToTheElementTypes(string name, string alias) =>
         Assert.Equal(alias, BlueprintValueConverter.BlockTypes[name]);
 
@@ -93,7 +95,7 @@ public sealed class Sk098KitRefreshTests
     public void BlankComponentLibrary_ShowsEveryNewBlock_WithAnApprovedEmbed()
     {
         string[] types = Types("blank", "component-library").ToArray();
-        foreach (string type in new[] { "team", "process", "caseStudy", "countdown", "schedule", "map", "embed", "code", "instagram", "html" })
+        foreach (string type in new[] { "team", "process", "caseStudy", "countdown", "schedule", "map", "embed", "code", "instagram", "html", "siteMap" })
         {
             Assert.Contains(type, types);
         }

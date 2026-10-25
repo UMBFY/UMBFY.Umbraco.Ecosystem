@@ -151,6 +151,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
         builder.Services.AddScoped<ContactFormSubmissionHandler>();
         builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();
+        builder.Services.AddSingleton<SiteBuilder.Seo.IUmbfySitemap, SiteBuilder.Seo.UmbfySitemap>();
 
         // Marketing (SK-09): newsletter/CRM connections from configuration, signups with consent records.
         builder.Services.AddHttpClient(SiteBuilder.Marketing.NewsletterProviderBase.HttpClientName, (sp, client) =>
@@ -205,6 +206,11 @@ public sealed class StarterKitComposer : IComposer
         builder.AddNotificationHandler<ContentUnpublishingNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentSavingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
         builder.AddNotificationHandler<ContentSavingNotification, Components.Marketing.HtmlEmbedEditGuard>();
+        builder.AddNotificationHandler<ContentSavingNotification, SiteBuilder.Seo.StructuredDataSaveValidator>();
+        builder.AddNotificationHandler<ContentCacheRefresherNotification, SiteBuilder.Seo.UmbfySitemapCacheHandler>();
+        builder.AddNotificationHandler<DomainCacheRefresherNotification, SiteBuilder.Seo.UmbfySitemapCacheHandler>();
+        builder.AddNotificationHandler<ContentTypeCacheRefresherNotification, SiteBuilder.Seo.UmbfySitemapCacheHandler>();
+        builder.AddNotificationHandler<PublicAccessCacheRefresherNotification, SiteBuilder.Seo.UmbfySitemapCacheHandler>();
         builder.AddNotificationHandler<ContentPublishingNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
         builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, SiteBuilder.Themes.ThemeNotificationHandler>();
         builder.Services.AddUnique<IContentLastChanceFinder, UmbfyNotFoundContentFinder>();

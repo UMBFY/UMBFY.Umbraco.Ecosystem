@@ -16,9 +16,20 @@ public static class UmbfyStructuredData
     /// </summary>
     public static string Organization(string name, string url, string? logoUrl, UmbfyContactDetails contact, IEnumerable<string> profiles)
     {
+        JsonObject json = new() { ["@context"] = "https://schema.org" };
+        foreach ((string key, JsonNode? value) in OrganizationNode(name, url, logoUrl, contact, profiles))
+        {
+            json[key] = value?.DeepClone();
+        }
+
+        return Serialize(json);
+    }
+
+    /// <summary>The <c>Organization</c>/<c>LocalBusiness</c> node without <c>@context</c> (for an <c>@graph</c>).</summary>
+    internal static JsonObject OrganizationNode(string name, string url, string? logoUrl, UmbfyContactDetails contact, IEnumerable<string> profiles)
+    {
         JsonObject json = new()
         {
-            ["@context"] = "https://schema.org",
             ["@type"] = contact.Address.Count > 0 || contact.OpeningHours.Count > 0 ? "LocalBusiness" : "Organization",
             ["name"] = name,
             ["url"] = url,
@@ -60,7 +71,13 @@ public static class UmbfyStructuredData
             json["sameAs"] = sameAs;
         }
 
-        // Readable output (no \u002B for "+"), with "<" escaped so a value can never close the script element.
-        return json.ToJsonString(Options).Replace("<", "\\u003c", StringComparison.Ordinal);
+        return json;
     }
+
+    /// <summary>
+    /// Readable JSON (no \u002B for "+") with "&lt;" escaped, so a value can never close the script element or open
+    /// an HTML comment.
+    /// </summary>
+    internal static string Serialize(JsonNode json) =>
+        json.ToJsonString(Options).Replace("<", "\\u003c", StringComparison.Ordinal);
 }

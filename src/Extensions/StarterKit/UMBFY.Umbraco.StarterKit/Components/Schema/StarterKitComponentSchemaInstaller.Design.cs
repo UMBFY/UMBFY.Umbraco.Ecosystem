@@ -230,6 +230,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureMapFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureInstagramFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureEmbedFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureSiteMapFieldsAsync(dts, buttonGroup, created, skipped, cancellationToken).ConfigureAwait(false);
 
         if (_contentTypes.Get(ComponentSchemaAliases.LogoCloudContentKey) is { } logoCloudContent)
         {

@@ -773,7 +773,8 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             return BreadcrumbTrail.Empty;
         }
 
-        return trail.Count < 2 ? BreadcrumbTrail.Empty : _breadcrumbs.Build(trail, includeStructuredData: true);
+        // 0.102: the BreadcrumbList is part of the page's structured data graph (head), not repeated beside the trail.
+        return trail.Count < 2 ? BreadcrumbTrail.Empty : _breadcrumbs.Build(trail);
     }
 
     private UmbfyPageSeo BuildSeo(IPublishedContent page, IPublishedContent root, string siteName, string language, UmbfySiteSettings settings, HttpRequest? request)

@@ -252,9 +252,13 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         Licensing.IUmbfyRequestEntitlements? entitlements = null,
         Instagram.IInstagramFeedService? instagram = null,
         Instagram.IInstagramConnectionStore? instagramConnections = null,
-        IOptions<StarterKitOptions>? options = null)
+        IOptions<StarterKitOptions>? options = null,
+        Seo.IUmbfySitemap? sitemap = null,
+        Microsoft.AspNetCore.Http.IHttpContextAccessor? http = null)
     {
         _htmlEmbed = options?.Value.HtmlEmbed ?? new StarterKitHtmlEmbedOptions();
+        _sitemap = sitemap;
+        _http = http;
         _services = services;
         _markup = markup;
         _texts = texts;
@@ -267,6 +271,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     private readonly Licensing.IUmbfyRequestEntitlements? _entitlements;
 
     private readonly StarterKitHtmlEmbedOptions _htmlEmbed;
+
+    private readonly Seo.IUmbfySitemap? _sitemap;
+
+    private readonly Microsoft.AspNetCore.Http.IHttpContextAccessor? _http;
 
     public IReadOnlyCollection<string> ContentTypeAliases { get; } =
     [
@@ -291,6 +299,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         ComponentSchemaAliases.MapContent,
         ComponentSchemaAliases.EmbedContent,
         ComponentSchemaAliases.HtmlEmbedContent,
+        ComponentSchemaAliases.SiteMapContent,
         ComponentSchemaAliases.CodeContent,
         ComponentSchemaAliases.ScheduleContent,
         ComponentSchemaAliases.CaseStudyContent,
@@ -648,6 +657,20 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 content => content.Html is { Length: > 0 } || content.Preview,
                 _markup.RenderHtmlEmbed),
 
+            ComponentSchemaAliases.SiteMapContent => Build(context, StarterKitConstants.SiteMapComponentId, "site-map",
+                () => new SiteMapContent(
+                    heading.Text,
+                    SiteMapPages(c, context),
+                    eyebrow,
+                    PublishedValues.Text(c, "description"),
+                    PublishedValues.Bool(c, "showDescriptions"),
+                    headingLevel,
+                    _services.ButtonGroup(c),
+                    context.Render.IsPreview),
+                // Nothing to list: hidden live, a note in preview.
+                content => content.Pages.Count > 0 || content.Preview,
+                _markup.RenderSiteMap),
+
             ComponentSchemaAliases.CodeContent => Build(context, StarterKitConstants.CodeComponentId, "code",
                 () =>
                 {
@@ -712,6 +735,34 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         string.IsNullOrWhiteSpace(value)
             ? []
             : value.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(12).ToArray();
+
+    /// <summary>
+    /// The Site Map block's pages: below the chosen start page (default the website's Home), as deep as the block
+    /// asks, with the rules of <c>/sitemap.xml</c> and each page's "Hide From Site Map Page" switch.
+    /// </summary>
+    private IReadOnlyList<SiteMapLink> SiteMapPages(IPublishedElement block, UmbfyBlockContext context)
+    {
+        if (_sitemap is null || context.Render.CurrentPage is not { } current)
+        {
+            return [];
+        }
+
+        IPublishedContent start = PublishedValues.Content(block, "startPage") ?? UmbfySiteSettingsService.HomeOf(current);
+        Site.UmbfySiteContext? site = _http?.HttpContext?.Items[UmbfyHtmlHelperExtensions.SiteContextKey] as Site.UmbfySiteContext;
+        IReadOnlyList<Seo.UmbfySitemapPage> pages = _sitemap.Pages(
+            start,
+            new Seo.UmbfySitemapScope(
+                Seo.UmbfySitemapKind.Html,
+                _entitlements?.Current ?? Licensing.UmbfyEntitlements.Development,
+                site?.Settings.NotFoundPage?.Key,
+                MaxDepth: SiteMapLayout.Depth(PublishedValues.Text(block, "depth")),
+                IncludeRoot: false,
+                Cacheable: !context.Render.IsPreview));
+        return pages.Select(Link).ToArray();
+
+        static SiteMapLink Link(Seo.UmbfySitemapPage page) =>
+            new(page.Title, page.Url, page.Description, page.Children.Select(Link).ToArray());
+    }
 
     private UmbfyBlockView? Build<TContent>(
         UmbfyBlockContext context,
