@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace UMBFY.Umbraco.Web;
@@ -14,6 +15,14 @@ internal static class ValidationHostConfiguration
         configuration.AddJsonFile($"appsettings.Umbraco{channel}.json", optional: true, reloadOnChange: true);
         configuration.AddJsonFile($"appsettings.Umbraco{channel}.local.json", optional: true, reloadOnChange: true);
         configuration.AddEnvironmentVariables();
+
+        // Docker / Kubernetes secrets: one file per setting, "__" in the file name for ":".
+        string secretsDirectory = configuration["UMBFY_SECRETS_DIR"] ?? "/run/secrets";
+        if (Directory.Exists(secretsDirectory))
+        {
+            configuration.AddKeyPerFile(secretsDirectory, optional: true, reloadOnChange: false);
+        }
+
         if (args.Length > 0)
         {
             configuration.AddCommandLine(args);
@@ -29,8 +38,18 @@ internal static class ValidationHostConfiguration
         }
 
         Directory.CreateDirectory(keysPath);
-        builder.Services.AddDataProtection()
+        IDataProtectionBuilder dataProtection = builder.Services.AddDataProtection()
             .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
             .SetApplicationName("UMBFY.Umbraco.Web");
+
+        // Encrypts the key ring at rest. Linux has no DPAPI, so without a certificate the keys are plain XML.
+        string? certificatePath = builder.Configuration["UMBFY:DataProtection:CertificatePath"];
+        if (!string.IsNullOrWhiteSpace(certificatePath))
+        {
+            dataProtection.ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(
+                certificatePath,
+                builder.Configuration["UMBFY:DataProtection:CertificatePassword"],
+                X509KeyStorageFlags.EphemeralKeySet));
+        }
     }
 }

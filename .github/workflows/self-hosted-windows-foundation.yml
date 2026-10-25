@@ -1,0 +1,58 @@
+name: Self-hosted Windows foundation
+
+on:
+  # Temporary validation trigger; remove before promoting this workflow beyond the pilot.
+  push:
+    branches: [feature/self-hosted-ci-testing]
+    paths:
+      - .github/workflows/self-hosted-windows-foundation.yml
+      - scripts/ci/**
+  workflow_dispatch:
+    inputs:
+      run_build:
+        description: Run client checks and existing domain tests after the runner health check
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umbfy-windows-foundation
+  cancel-in-progress: false
+
+jobs:
+  foundation:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create run-specific evidence directory
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP "umbfy-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          "UMBFY_EVIDENCE=$evidence" >> $env:GITHUB_ENV
+      - name: Runner health
+        run: ./scripts/ci/Test-RunnerPrerequisites.ps1
+      - name: Client build and domain tests
+        if: github.event_name == 'push' || inputs.run_build
+        run: ./scripts/ci/Invoke-WindowsFoundation.ps1 -EvidenceDirectory $env:UMBFY_EVIDENCE
+      - name: Record health-only scope
+        if: always() && github.event_name != 'push' && !inputs.run_build
+        run: |
+          'Health check only. Build, backend tests, installation and UI tests were NOT RUN.' | Set-Content (Join-Path $env:UMBFY_EVIDENCE 'scope.txt')
+      - name: Upload foundation evidence
+        if: always() && env.UMBFY_EVIDENCE != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-foundation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.UMBFY_EVIDENCE }}
+          retention-days: 7
+          if-no-files-found: warn

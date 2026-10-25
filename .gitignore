@@ -538,3 +538,7 @@ dump.rdb
 
 # StarterKit QA lab output
 .qa-work/
+
+# Production Docker secrets and settings
+deploy/docker/secrets/
+deploy/docker/.env

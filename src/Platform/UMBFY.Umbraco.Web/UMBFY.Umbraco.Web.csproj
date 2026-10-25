@@ -18,6 +18,11 @@
     <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).noclean.lock.json</NuGetLockFilePath>
   </PropertyGroup>
 
+  <!-- Production images build with -p:IncludeDockerE2e=false so the disposable E2E control surface is not compiled in. -->
+  <ItemGroup Condition="'$(IncludeDockerE2e)' == 'false'">
+    <Compile Remove="DockerE2e/**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />

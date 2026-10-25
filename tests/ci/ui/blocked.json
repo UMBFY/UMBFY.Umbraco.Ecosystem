@@ -1,0 +1,44 @@
+{
+  "scenarios": [
+    {
+      "id": "starter-kit",
+      "status": "BLOCKED",
+      "reason": "Starter Kit site-builder scenarios live on feature/starter-kit and are not merged into this branch. Run those scenarios from that branch after this workflow exists there. Do not merge the package branch only to make CI pass."
+    },
+    {
+      "id": "environment-manager-transfer",
+      "status": "BLOCKED",
+      "reason": "Disposable host startup accepts a Role so two applications can use separate databases, ports and media roots. A real transfer assertion is not executed because this slice does not call an Environment Manager transfer that then verifies destination state."
+    },
+    {
+      "id": "hub",
+      "status": "BLOCKED",
+      "reason": "Hub is installed in the validation host, but no Hub dashboard scenario is executed in the first smoke path."
+    },
+    {
+      "id": "licensing",
+      "status": "BLOCKED",
+      "reason": "Licensing checks need protected test configuration and are not part of the executed smoke path."
+    },
+    {
+      "id": "customer-portal",
+      "status": "BLOCKED",
+      "reason": "The customer portal is a separate host that depends on the Ecosystem API and organisation authentication. It is not started by the Umbraco disposable host."
+    },
+    {
+      "id": "clean-nuget-install",
+      "status": "BLOCKED",
+      "reason": "The executed host is the validation host with project references. It does not prove that the current build's NuGet packages install into a clean Umbraco site. Use scripts/ci/Invoke-CleanPackageInstall.ps1 when that proof is required."
+    },
+    {
+      "id": "umbraco-17",
+      "status": "NOT RUN",
+      "reason": "The host and workflow accept channel 17. Coverage is reported only after a channel 17 run actually finishes."
+    },
+    {
+      "id": "visual-baseline",
+      "status": "BLOCKED",
+      "reason": "No approved visual baselines are stored. Functional tests do not use screenshot comparison. The optional baseline workflow refuses to accept new images automatically."
+    }
+  ]
+}
