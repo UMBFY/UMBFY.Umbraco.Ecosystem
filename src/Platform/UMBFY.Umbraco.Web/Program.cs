@@ -12,8 +12,7 @@ if (!string.IsNullOrWhiteSpace(requested) && requested != channel)
         $"[UMBFY] UMBFY_UMBRACO_CHANNEL={requested} ignored; this build is Umbraco {channel}. Use: .\\scripts\\Run-ValidationHost.ps1 -Channel {requested}");
 }
 
-builder.Configuration.AddJsonFile($"appsettings.Umbraco{channel}.json", optional: true, reloadOnChange: true);
-builder.Configuration.AddJsonFile($"appsettings.Umbraco{channel}.local.json", optional: true, reloadOnChange: true);
+ValidationHostConfiguration.ApplyChannelFiles(builder.Configuration, channel, args);
 CiDisposableConfiguration.Apply(builder);
 ChannelConnectionStrings.EnsureDefaults(builder.Configuration, channel);
 
@@ -37,6 +36,8 @@ builder.CreateUmbracoBuilder()
     .AddWebsite()
     .AddComposers()
     .Build();
+
+ValidationHostConfiguration.UseConfiguredDataProtection(builder);
 
 WebApplication app = builder.Build();
 

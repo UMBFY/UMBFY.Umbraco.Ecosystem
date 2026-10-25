@@ -14,8 +14,12 @@
     <UmbracoAppLocalIcuVersion Condition="'$(UmbracoAppLocalIcuVersion)' == ''">72.1.0.3</UmbracoAppLocalIcuVersion>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(IncludeCleanStarterKit)' == 'false'">
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).noclean.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="Clean" />
+    <PackageReference Include="Clean" Condition="'$(IncludeCleanStarterKit)' != 'false'" />
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />
     <!--

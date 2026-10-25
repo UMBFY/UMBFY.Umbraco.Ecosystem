@@ -1,0 +1,84 @@
+# Optional two-node SQL Server topology. Not started by the SQLite harness.
+# The sa login is not a least-privilege application account. Do not treat a
+# successful run of this file as production cluster proof.
+name: umbfy-environment-manager
+
+services:
+  sql:
+    profiles: ["sqlserver"]
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: umbfy-env-sql
+    ports:
+      - "127.0.0.1:14333:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?set SQL_SA_PASSWORD in .env}
+
+  sqlnode1:
+    profiles: ["sqlserver"]
+    image: umbfy-platform-web:17.6.2
+    container_name: umbfy-env-sqlnode1
+    depends_on:
+      - sql
+    ports:
+      - "127.0.0.1:8091:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      Umbraco__CMS__Global__UseHttps: "false"
+      Umbraco__CMS__Global__Id: ${STAGING_GLOBAL_ID}
+      Umbraco__CMS__Unattended__InstallUnattended: "true"
+      Umbraco__CMS__Unattended__UpgradeUnattended: "true"
+      Umbraco__CMS__Unattended__UnattendedUserName: ${ADMIN_USERNAME}
+      Umbraco__CMS__Unattended__UnattendedUserEmail: ${ADMIN_EMAIL}
+      Umbraco__CMS__Unattended__UnattendedUserPassword: ${ADMIN_PASSWORD}
+      Umbraco__CMS__WebRouting__UmbracoApplicationUrl: http://localhost:8091/
+      ConnectionStrings__umbracoDbDSN: "Server=sql,1433;Database=UmbracoDockerE2E;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
+      ConnectionStrings__umbracoDbDSN_ProviderName: Microsoft.Data.SqlClient
+      UMBFY__EnvironmentManager__Enabled: "true"
+      UMBFY__EnvironmentManager__LocalIdentity: ${STAGING_IDENTITY}
+      UMBFY__EnvironmentManager__LocalEnvironmentType: Staging
+      UMBFY__EnvironmentManager__NodeInstanceIdentity: sqlnode1
+      UMBFY__EnvironmentManager__RemoteApiKey: ${STAGING_REMOTE_API_KEY}
+      UMBFY__EnvironmentManager__AllowHttpForLocalhost: "true"
+      UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints: "true"
+      UMBFY__EnvironmentManager__LiveValidation__Enabled: "false"
+      UMBFY__DockerE2E__Enabled: "false"
+      UMBFY__DataProtection__KeysPath: /data/keys
+    volumes:
+      - umbfy-sqlnode-keys:/data/keys
+
+  sqlnode2:
+    profiles: ["sqlserver"]
+    image: umbfy-platform-web:17.6.2
+    container_name: umbfy-env-sqlnode2
+    depends_on:
+      - sql
+    ports:
+      - "127.0.0.1:8092:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      Umbraco__CMS__Global__UseHttps: "false"
+      Umbraco__CMS__Global__Id: ${STAGING_GLOBAL_ID}
+      Umbraco__CMS__Unattended__InstallUnattended: "false"
+      Umbraco__CMS__Unattended__UpgradeUnattended: "true"
+      Umbraco__CMS__WebRouting__UmbracoApplicationUrl: http://localhost:8092/
+      ConnectionStrings__umbracoDbDSN: "Server=sql,1433;Database=UmbracoDockerE2E;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
+      ConnectionStrings__umbracoDbDSN_ProviderName: Microsoft.Data.SqlClient
+      UMBFY__EnvironmentManager__Enabled: "true"
+      UMBFY__EnvironmentManager__LocalIdentity: ${STAGING_IDENTITY}
+      UMBFY__EnvironmentManager__LocalEnvironmentType: Staging
+      UMBFY__EnvironmentManager__NodeInstanceIdentity: sqlnode2
+      UMBFY__EnvironmentManager__RemoteApiKey: ${STAGING_REMOTE_API_KEY}
+      UMBFY__EnvironmentManager__AllowHttpForLocalhost: "true"
+      UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints: "true"
+      UMBFY__EnvironmentManager__LiveValidation__Enabled: "false"
+      UMBFY__DockerE2E__Enabled: "false"
+      UMBFY__DataProtection__KeysPath: /data/keys
+    volumes:
+      - umbfy-sqlnode-keys:/data/keys
+
+volumes:
+  umbfy-sqlnode-keys:

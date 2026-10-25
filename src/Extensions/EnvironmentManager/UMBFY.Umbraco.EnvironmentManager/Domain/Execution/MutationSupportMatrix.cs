@@ -9,7 +9,8 @@ public static class MutationSupportMatrix
     public static bool IsSupported(SnapshotItemKind kind, PlanOperation operation) =>
         (kind, operation) switch
         {
-            // Composition relationships are applied via owning DocumentType/ElementType updates — not standalone CUD.
+            // Composition rows are projections of the owning content type. Create/update is recorded
+            // on the plan and applied when that owner is saved; there is no standalone composition store.
             // Domain CUD requires site/root binding context not available as a safe standalone V1 mutation.
             (SnapshotItemKind.DocumentType, PlanOperation.Create) => true,
             (SnapshotItemKind.DocumentType, PlanOperation.Update) => true,

@@ -227,8 +227,8 @@ public sealed class TemplateSnapshotCollector : ISnapshotCollector
                 name = template.Name,
                 masterTemplateAlias = template.MasterTemplateAlias,
                 isMasterTemplate = template.IsMasterTemplate,
-                // Content is semantic template markup — included for determinism of template state.
-                content = template.Content,
+                // Umbraco may add a BOM or drop a trailing newline when it saves a template.
+                content = NormalizeTemplateContent(template.Content),
             };
 
             items.Add(SnapshotItemFactory.Create(
@@ -240,6 +240,16 @@ public sealed class TemplateSnapshotCollector : ISnapshotCollector
         }
 
         return items;
+    }
+
+    private static string? NormalizeTemplateContent(string? content)
+    {
+        if (string.IsNullOrEmpty(content))
+        {
+            return content;
+        }
+
+        return content.TrimStart('\uFEFF').TrimEnd('\r', '\n');
     }
 }
 
@@ -318,9 +328,11 @@ public sealed class LanguageSnapshotCollector : ISnapshotCollector
         foreach (ILanguage language in all)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // ILanguage.Key is not stored in umbracoLanguage, so each load mints a new GUID.
+            Guid key = StableLanguageKey(language.IsoCode);
             var payload = new
             {
-                key = language.Key,
+                key,
                 isoCode = language.IsoCode,
                 cultureName = language.CultureName,
                 isDefault = language.IsDefault,
@@ -330,13 +342,23 @@ public sealed class LanguageSnapshotCollector : ISnapshotCollector
 
             items.Add(SnapshotItemFactory.Create(
                 SnapshotItemKind.Language,
-                language.Key,
+                key,
                 language.IsoCode,
                 payload,
                 logicalAlias: language.IsoCode));
         }
 
         return items;
+    }
+
+    private static Guid StableLanguageKey(string isoCode)
+    {
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes("language:" + isoCode.Trim().ToLowerInvariant()));
+        Span<byte> bytes = hash.AsSpan(0, 16);
+        bytes[6] = (byte)((bytes[6] & 0x0F) | 0x50);
+        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
+        return new Guid(bytes);
     }
 }
 

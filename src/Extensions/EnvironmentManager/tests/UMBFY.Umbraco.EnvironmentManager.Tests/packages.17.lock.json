@@ -471,11 +471,6 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.10"
         }
       },
-      "Microsoft.Extensions.DependencyInjection.Abstractions": {
-        "type": "Transitive",
-        "resolved": "10.0.10",
-        "contentHash": "z/2xXlFw2aLGjHyEm6E0tQ+In6VfzQzTrtArbQ2c0TQE16ZbyDCMGPvaUT9I0s8rgy9sRWlU2P9waW37qV04qA=="
-      },
       "Microsoft.Extensions.DependencyInjection.AutoActivation": {
         "type": "Transitive",
         "resolved": "10.8.0",
@@ -1459,7 +1454,6 @@
       "umbfy.umbraco.environmentmanager": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Hub": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.0.0, )",
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
@@ -1467,17 +1461,17 @@
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
         }
       },
-      "umbfy.umbraco.hub": {
+      "umbfy.umbraco.shared": {
         "type": "Project",
         "dependencies": {
-          "UMBFY.Umbraco.Shared": "[1.0.0, )",
-          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
-          "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
-          "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.10, )"
         }
       },
-      "umbfy.umbraco.shared": {
-        "type": "Project"
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.10, )",
+        "resolved": "10.0.10",
+        "contentHash": "z/2xXlFw2aLGjHyEm6E0tQ+In6VfzQzTrtArbQ2c0TQE16ZbyDCMGPvaUT9I0s8rgy9sRWlU2P9waW37qV04qA=="
       },
       "Umbraco.Cms.Api.Management": {
         "type": "CentralTransitive",
