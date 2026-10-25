@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
-using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -156,11 +155,13 @@ public sealed class UmbfyNotFoundContentFinder : IContentLastChanceFinder
     }
 }
 
-/// <summary>Per-site <c>/sitemap.xml</c> and <c>/robots.txt</c>.</summary>
+/// <summary>
+/// Per-site <c>/sitemap.xml</c> and <c>/robots.txt</c>. The sitemap lists what <see cref="Seo.IUmbfySitemap"/> lists:
+/// published pages that are not hidden from search engines or from the XML sitemap, not member-only, and not the
+/// "Page Not Found" page.
+/// </summary>
 public static class SiteEssentialsEndpoints
 {
-    private const int MaxUrls = 50_000;
-
     public static IEndpointRouteBuilder MapUmbfySiteEssentials(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/sitemap.xml", (Delegate)SitemapAsync);
@@ -190,10 +191,17 @@ public static class SiteEssentialsEndpoints
             return redirect;
         }
 
-        List<(string Url, DateTime? Modified)> urls = [];
         Licensing.UmbfyEntitlements entitlements = http.RequestServices.GetService<Licensing.IUmbfyLicensing>()?.ForHost(http.Request.Host.Host)
                                                    ?? Licensing.UmbfyEntitlements.Development;
-        Collect(root, urls, http.Request, settings.Domains, entitlements);
+        IReadOnlyList<Seo.UmbfySitemapPage> pages = http.RequestServices.GetRequiredService<Seo.IUmbfySitemap>().Pages(
+            root,
+            new Seo.UmbfySitemapScope(
+                Seo.UmbfySitemapKind.Xml,
+                entitlements,
+                settings.NotFoundPage?.Key,
+                settings.Domains,
+                http.Request.Scheme + "://" + http.Request.Host.Value));
+        IEnumerable<(string Url, DateTime? Modified)> urls = pages.SelectMany(p => p.Flatten()).Select(p => (p.Url, p.Modified));
         string xml = BuildSitemap(urls);
         http.Response.Headers.CacheControl = "public, max-age=3600";
         return Results.Text(xml, "application/xml", Encoding.UTF8);
@@ -274,61 +282,6 @@ public static class SiteEssentialsEndpoints
 
         // XmlWriter over a StringBuilder always declares utf-16; the response is utf-8.
         return sb.ToString().Replace("encoding=\"utf-16\"", "encoding=\"utf-8\"", StringComparison.Ordinal);
-    }
-
-    private static void Collect(
-        IPublishedContent node,
-        List<(string Url, DateTime? Modified)> urls,
-        HttpRequest request,
-        UmbfySiteDomains domains,
-        Licensing.UmbfyEntitlements entitlements)
-    {
-        if (urls.Count >= MaxUrls || !entitlements.ShowsPage(node.ContentType.Alias))
-        {
-            return;
-        }
-
-        if (!PublishedValues.Bool(node, SiteBuilderAliases.NoIndex))
-        {
-            string? url = AbsoluteUrl(node, request, domains);
-            if (url is not null)
-            {
-                urls.Add((url, PublishedContentCompat.UpdateDate(node)));
-            }
-        }
-
-        IEnumerable<IPublishedContent> children;
-        try
-        {
-            children = node.Children() ?? [];
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            children = [];
-        }
-
-        foreach (IPublishedContent child in children)
-        {
-            Collect(child, urls, request, domains, entitlements);
-        }
-    }
-
-    private static string? AbsoluteUrl(IPublishedContent content, HttpRequest request, UmbfySiteDomains domains)
-    {
-        try
-        {
-            string url = content.Url(mode: UrlMode.Absolute);
-            if (string.IsNullOrWhiteSpace(url) || url == "#")
-            {
-                return null;
-            }
-
-            return domains.Absolute(url, request.Scheme + "://" + request.Host.Value);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return null;
-        }
     }
 
     private static bool Enabled(HttpContext http) =>

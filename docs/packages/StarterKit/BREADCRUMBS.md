@@ -19,7 +19,9 @@ Published content ancestors from site root, with optional excluded ancestors. Lo
 
 ## Structured data
 
-Optional safe BreadcrumbList JSON-LD via `IBreadcrumbBuilder` (`includeStructuredData: true`). No arbitrary editor-authored JSON-LD.
+Optional safe BreadcrumbList JSON-LD via `IBreadcrumbBuilder` (`includeStructuredData: true`). Site Builder pages
+(0.102) put the BreadcrumbList in the page's structured data graph in the head instead, so the trail itself writes
+none; see [SEO.md](./SEO.md).
 
 ## Accessibility
 

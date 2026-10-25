@@ -73,6 +73,14 @@ public static class SiteBuilderAliases
     public const string MetaDescription = "metaDescription";
     public const string SocialImage = "socialImage";
     public const string NoIndex = "noIndex";
+
+    // 0.102: sitemaps and structured data (SEO tab of every page; Site Settings › Website).
+    public const string HideFromXmlSitemap = "hideFromXmlSitemap";
+    public const string HideFromHtmlSitemap = "hideFromHtmlSitemap";
+    public const string StructuredDataType = "structuredDataType";
+    public const string StructuredDataExtra = "structuredData";
+    public const string StructuredDataEnabled = "enableStructuredData";
+    public const string SearchResultsPage = "searchResultsPage";
     public const string HideFromNavigation = "umbracoNaviHide";
     public const string NavigationTitle = "navigationTitle";
 
@@ -375,6 +383,8 @@ public static class SiteBuilderAliases
     public static readonly Guid EmbedLoadDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000043");
     public static readonly Guid CodeLanguageDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000044");
     public static readonly Guid HtmlEmbedSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000045");
+    public static readonly Guid StructuredDataTypeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000046");
+    public static readonly Guid SiteMapDepthDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000047");
 
     public static readonly Guid ComponentDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001e");
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
@@ -407,6 +417,7 @@ public static class SiteBuilderAliases
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
         SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, CommonNotice, NotFoundPage, ContactEmail,
+        SearchResultsPage, StructuredDataEnabled,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         WebsiteHeader, HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayoutPreview, Header.HeaderBuilderAliases.HeaderLayout,

@@ -46,6 +46,7 @@ public static class StarterKitConstants
     public const string EmbedComponentId = "umbfy.component.embed";
     public const string CodeComponentId = "umbfy.component.code";
     public const string HtmlEmbedComponentId = "umbfy.component.html-embed";
+    public const string SiteMapComponentId = "umbfy.component.site-map";
     public const string ScheduleComponentId = "umbfy.component.schedule";
     public const string CaseStudyComponentId = "umbfy.component.case-study";
     public const string InstagramFeedComponentId = "umbfy.component.instagram-feed";

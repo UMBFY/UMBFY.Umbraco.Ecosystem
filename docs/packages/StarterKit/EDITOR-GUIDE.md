@@ -319,7 +319,13 @@ publish a theme where body text or dark-section text fails contrast checks.
 
 - **Global Configuration › your site › Website › Page Not Found** picks the page visitors see for broken links.
 - A sitemap (`/sitemap.xml`) and `robots.txt` are created automatically. Pages with **Hide From Search
-  Engines** are left out.
+  Engines** are left out. To leave a page out of only the sitemap, tick **Hide From XML Sitemap** on its SEO tab.
+- **Site map for visitors:** add a **Site Map** block to a page (the Blank kit has a "Site map" page). It lists the
+  website's pages; tick **Hide From Site Map Page** on a page's SEO tab to leave it out.
+- **Structured data** (what search engines read about your company and pages) is added automatically. On the SEO tab,
+  **Page Type for Search Engines** says what kind of page it is (About, Contact, …), and **Extra Structured Data**
+  takes JSON-LD for an event, product or course; it is checked when you save. Set **Website › Search Results Page** so
+  search engines can offer a search box for your site.
 - The **Sharing Image** (SEO tab) is used on social media and in page listings; articles use their header
   image when no sharing image is set.
 

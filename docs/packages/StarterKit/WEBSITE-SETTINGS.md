@@ -137,10 +137,10 @@ The defaults are `localhost`, `127.0.0.1`, `*.azurewebsites.net` and `*.umbraco.
 **Site Settings › Contact** feeds:
 
 - a **Contact** column in the footer (address, `tel:` and `mailto:` links, opening hours);
-- schema.org JSON-LD on the home page: `Organization`, or `LocalBusiness` when an address or opening hours
-  are set, with `name`, `url` (primary domain), `logo`, `email`, `telephone`, `address` and `sameAs`
-  (social links). Opening hours are free text for editors, so they are shown on the page but not emitted
-  as structured data.
+- schema.org JSON-LD on every page (0.102: part of the page's linked graph, see [SEO.md](./SEO.md)):
+  `Organization`, or `LocalBusiness` when an address or opening hours are set, with `name`, `url` (primary
+  domain), `logo`, `email`, `telephone`, `address` and `sameAs` (social links). Opening hours are free text for
+  editors, so they are shown on the page but not emitted as structured data.
 
 ## 5. Output cache per site
 

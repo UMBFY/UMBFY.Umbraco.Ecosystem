@@ -294,6 +294,23 @@ public sealed record HtmlEmbedContent(
     bool Preview = false,
     string? Blocked = null);
 
+/// <summary>A page in the Site Map block and the listed pages below it.</summary>
+public sealed record SiteMapLink(string Title, string Url, string? Description, IReadOnlyList<SiteMapLink> Children);
+
+/// <summary>
+/// Site Map (0.102): the website's pages as a nested list for visitors (an HTML sitemap). Which pages are listed is
+/// decided by the same rules as <c>/sitemap.xml</c>, with each page's own "Hide From Site Map Page" switch.
+/// </summary>
+public sealed record SiteMapContent(
+    string Heading,
+    IReadOnlyList<SiteMapLink> Pages,
+    string? Eyebrow = null,
+    string? Description = null,
+    bool ShowDescriptions = false,
+    int HeadingLevel = 2,
+    UmbfyButtonGroup? Buttons = null,
+    bool Preview = false);
+
 /// <summary>Code Block (0.97): code shown as text (escaped, never run) with a copy button.</summary>
 public sealed record CodeContent(
     string Heading,

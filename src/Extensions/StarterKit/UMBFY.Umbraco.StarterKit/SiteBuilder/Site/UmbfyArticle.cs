@@ -21,7 +21,10 @@ public sealed record UmbfyArticle(
     string? ParentTitle,
     string? ParentUrl)
 {
-    /// <summary>schema.org Article JSON-LD (safe to embed in a script element).</summary>
+    /// <summary>
+    /// schema.org Article JSON-LD (safe to embed in a script element). Kept for copies of <c>Article.cshtml</c> made
+    /// before 0.102; the packaged view no longer calls it because the page's graph in the head includes the Article.
+    /// </summary>
     public string StructuredData(string? canonicalUrl, string siteName, string? absoluteImageUrl)
     {
         Dictionary<string, object?> data = new()

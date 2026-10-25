@@ -608,6 +608,15 @@
             }
           },
           {
+            "type": "siteMap",
+            "heading": "Site map",
+            "description": "Every page of this website, from the published pages. Hide a page in its SEO tab.",
+            "depth": "2",
+            "settings": {
+              "variant": "sections"
+            }
+          },
+          {
             "type": "code",
             "heading": "Code block",
             "code": "<script src=\"https://example.com/widget.js\"></script>\n<div id=\"widget\"></div>",
@@ -658,6 +667,24 @@
               "anchorId": "contact-form"
             },
             "newsletterOptIn": "Also send me the newsletter (unsubscribe any time)."
+          }
+        ]
+      },
+      {
+        "ref": "site-map",
+        "name": "Site map",
+        "values": {
+          "metaDescription": "Every page of {{siteName}} in one list."
+        },
+        "blocks": [
+          {
+            "type": "siteMap",
+            "heading": "All pages",
+            "description": "Every page of {{siteName}}. Pages can be hidden from this list in their SEO tab.",
+            "showDescriptions": true,
+            "settings": {
+              "variant": "tree"
+            }
           }
         ]
       },

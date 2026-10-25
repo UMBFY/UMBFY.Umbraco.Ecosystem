@@ -1290,6 +1290,27 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 skipped,
                 cancellationToken).ConfigureAwait(false);
 
+        // 0.102: the Site Map depth, descriptions and buttons are added with the design fields (EnsureSiteMapFieldsAsync).
+        await EnsureSectionPairAsync(
+                ComponentSchemaAliases.SiteMapContentKey,
+                ComponentSchemaAliases.SiteMapContent,
+                "UMBFY Site Map",
+                "The website's pages as a list of links for visitors (an HTML sitemap).",
+                "icon-sitemap",
+                SchemaFolderCatalog.DocContentTextKey,
+                ComponentSchemaAliases.SiteMapSettingsKey,
+                ComponentSchemaAliases.SiteMapSettings,
+                "UMBFY Site Map Settings",
+                [
+                    FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                    Prop("startPage", "Start Page", dts.RelatedContent, "content", "Content", 3, SiteMapStartHelp),
+                ],
+                AppearanceProps(dts, ComponentSchemaAliases.SiteMapSettingsKey, minimal: true),
+                dts,
+                created,
+                skipped,
+                cancellationToken).ConfigureAwait(false);
+
         await EnsureSectionPairAsync(
                 ComponentSchemaAliases.CodeContentKey,
                 ComponentSchemaAliases.CodeContent,

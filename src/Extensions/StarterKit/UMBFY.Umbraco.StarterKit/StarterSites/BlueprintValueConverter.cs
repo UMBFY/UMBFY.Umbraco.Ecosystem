@@ -115,6 +115,8 @@ public sealed class BlueprintValueConverter
         ["embed"] = "umbfyEmbed",
         ["html"] = "umbfyHtmlEmbed",
         ["htmlEmbed"] = "umbfyHtmlEmbed",
+        ["siteMap"] = "umbfySiteMap",
+        ["sitemap"] = "umbfySiteMap",
         ["code"] = "umbfyCodeBlock",
 
         // Footer Builder (SK-08.6)

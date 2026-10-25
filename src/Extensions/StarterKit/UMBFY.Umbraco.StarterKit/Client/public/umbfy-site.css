@@ -3987,6 +3987,52 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
   transition: transform .2s ease, box-shadow .2s ease;
 }
 
+/* ---------- Site Map (0.102) ----------
+   Nested lists of links (an HTML sitemap). tree: indented levels; sections: each top-level page heads a column;
+   inline: each level as a wrapping row of links. */
+.umbfy-site-map__nav { margin-top: var(--umbfy-space-6, 1.5rem); }
+.umbfy-site-map__list { list-style: none; margin: 0; padding: 0; }
+.umbfy-site-map__list .umbfy-site-map__list {
+  margin-top: var(--umbfy-space-2, .5rem);
+  padding-left: var(--umbfy-space-5, 1.25rem);
+  border-left: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.umbfy-site-map__item { margin: 0 0 var(--umbfy-space-2, .5rem); }
+.umbfy-site-map__link { font-weight: 600; overflow-wrap: anywhere; }
+.umbfy-site-map__list--level-2 .umbfy-site-map__link,
+.umbfy-site-map__list--level-3 .umbfy-site-map__link { font-weight: 400; }
+.umbfy-site-map__description {
+  margin: .15rem 0 0;
+  font-size: .9rem;
+  color: var(--umbfy-color-text-muted, #64748b);
+  max-width: 60ch;
+}
+.umbfy-site-map__empty { margin: var(--umbfy-space-4, 1rem) 0 0; color: var(--umbfy-color-text-muted, #64748b); }
+.umbfy-site-map--sections .umbfy-site-map__list--level-1 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--umbfy-space-6, 1.5rem) var(--umbfy-space-8, 2rem);
+}
+.umbfy-site-map--sections .umbfy-site-map__list--level-1 > .umbfy-site-map__item { margin: 0; }
+.umbfy-site-map--sections .umbfy-site-map__list--level-1 > .umbfy-site-map__item > .umbfy-site-map__link { font-size: 1.05rem; }
+.umbfy-site-map--sections .umbfy-site-map__list .umbfy-site-map__list { border-left: 0; padding-left: 0; }
+.umbfy-site-map--sections .umbfy-site-map__list--level-3 { padding-left: var(--umbfy-space-4, 1rem) !important; }
+.umbfy-site-map--inline .umbfy-site-map__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--umbfy-space-2, .5rem) var(--umbfy-space-5, 1.25rem);
+}
+.umbfy-site-map--inline .umbfy-site-map__list .umbfy-site-map__list {
+  flex-basis: 100%;
+  border-left: 0;
+  padding-left: 0;
+  font-size: .9rem;
+}
+.umbfy-site-map--inline .umbfy-site-map__item { margin: 0; }
+.umbfy-site-map--inline .umbfy-site-map__item:has(> .umbfy-site-map__list) { flex-basis: 100%; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__description,
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__empty { color: inherit; opacity: .8; }
+
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the
    site's width, and a section or block that chooses its own width (--umbfy-block-width) keeps it. */

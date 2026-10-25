@@ -9,11 +9,11 @@ using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
-using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Web;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 
@@ -171,15 +171,8 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<style data-umbfy-theme-css>").Append(site.ThemeStylesheet.InlineCss.Replace("</", "<\\/", StringComparison.Ordinal)).Append("</style>\n");
         }
 
-        if (site.IsSiteRoot && !string.IsNullOrWhiteSpace(seo.CanonicalUrl))
+        if (StructuredData(html, site) is { } jsonLd)
         {
-            string? logo = site.Header.Brand.LogoUrl is { } logoUrl ? await html.UmbfyAbsoluteUrlAsync(logoUrl).ConfigureAwait(false) : null;
-            string jsonLd = UmbfyStructuredData.Organization(
-                seo.SiteName,
-                seo.CanonicalUrl,
-                logo,
-                site.Settings.Contact,
-                site.Footer.SocialLinks.Where(l => l.CanRender).Select(l => l.Link.Href!));
             sb.Append("<script type=\"application/ld+json\">").Append(jsonLd).Append("</script>\n");
         }
 
@@ -203,6 +196,83 @@ public static class UmbfyHtmlHelperExtensions
         }
 
         return new HtmlString(sb.ToString());
+    }
+
+    /// <summary>
+    /// The page's schema.org graph (0.102), or null when Site Settings › Website › Structured Data is off or the page
+    /// has no canonical URL. Built from the page, its site settings and the breadcrumb trail only.
+    /// </summary>
+    private static string? StructuredData(IHtmlHelper html, UmbfySiteContext site)
+    {
+        UmbfyPageSeo seo = site.Seo;
+        if (seo.CanonicalUrl is not { Length: > 0 } canonical ||
+            !site.Settings.Values.Bool(SiteBuilderAliases.StructuredDataEnabled, defaultValue: true))
+        {
+            return null;
+        }
+
+        HttpRequest request = html.ViewContext.HttpContext.Request;
+        string requestOrigin = request.Scheme + "://" + request.Host;
+        string Absolute(string url) => site.Settings.Domains.Absolute(url, requestOrigin);
+
+        IPublishedContent page = site.Page;
+        string? image = seo.ImageUrl is { } imageUrl ? Absolute(imageUrl) : null;
+        string? logo = site.Header.Brand.LogoUrl is { } logoUrl ? Absolute(logoUrl) : null;
+        string? search = site.Settings.Values.Content(SiteBuilderAliases.SearchResultsPage) is { } results &&
+                         SafeUrl(results) is { } searchUrl
+            ? Absolute(searchUrl)
+            : null;
+        IReadOnlyList<(string Name, string Url)> crumbs = site.Breadcrumbs.Items
+            .Select(i => (i.Label, i.IsCurrent || string.IsNullOrWhiteSpace(i.Href) ? canonical : Absolute(i.Href!)))
+            .ToArray();
+
+        Seo.UmbfyStructuredArticle? article = null;
+        if (string.Equals(page.ContentType.Alias, SiteBuilderAliases.ArticleDocumentType, StringComparison.Ordinal))
+        {
+            UmbfyArticle model = html.UmbfyArticle(page);
+            article = new Seo.UmbfyStructuredArticle(
+                model.Title,
+                model.Summary,
+                model.Author,
+                model.PublishedDate,
+                PublishedContentCompat.UpdateDate(page),
+                model.Image is { } articleImage ? Absolute(articleImage.Url) : image);
+        }
+
+        string origin = (site.Settings.Domains.PrimaryOrigin ?? requestOrigin).TrimEnd('/');
+        return Seo.UmbfyStructuredDataGraph.Build(new Seo.UmbfyStructuredSite(
+            origin,
+            seo.SiteName,
+            logo,
+            site.Settings.Contact,
+            site.Footer.SocialLinks.Where(l => l.CanRender).Select(l => l.Link.Href!).ToArray(),
+            new Seo.UmbfyStructuredPage(
+                canonical,
+                seo.Title,
+                seo.Description,
+                image,
+                Seo.UmbfyStructuredDataGraph.PageType(PublishedValues.Text(page, SiteBuilderAliases.StructuredDataType)),
+                seo.Language,
+                seo.PublishedDate ?? PublishedContentCompat.CreateDate(page),
+                PublishedContentCompat.UpdateDate(page),
+                site.IsSiteRoot),
+            crumbs,
+            search,
+            article,
+            Seo.UmbfyExtraStructuredData.Parse(PublishedValues.Text(page, SiteBuilderAliases.StructuredDataExtra)).Nodes));
+    }
+
+    private static string? SafeUrl(IPublishedContent content)
+    {
+        try
+        {
+            string url = content.Url();
+            return string.IsNullOrWhiteSpace(url) || url == "#" ? null : url;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Article model (date, author, summary, image, sanitised text) for <c>umbfyArticle</c> pages.</summary>

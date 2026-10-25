@@ -133,6 +133,7 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
   },
   "umbfy.component.embed": { contained: "embed-centred", wide: "embed-wide", split: "embed-beside" },
   "umbfy.component.html-embed": { contained: "embed-centred", wide: "embed-wide", split: "embed-beside" },
+  "umbfy.component.site-map": { tree: "pages-titles", sections: "icons-columns", inline: "icons-chips" },
   "umbfy.component.code": { dark: "code-dark", light: "code-light", split: "code-beside" },
   "umbfy.component.schedule": {
     list: "agenda-list",

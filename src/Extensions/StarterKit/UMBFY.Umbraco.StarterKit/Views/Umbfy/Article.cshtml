@@ -5,7 +5,6 @@
     var site = await Html.UmbfySiteAsync();
     var article = Html.UmbfyArticle(Model);
     var blocks = await Html.UmbfyBlocksAsync(Model);
-    var absoluteImage = article.Image is null ? null : await Html.UmbfyAbsoluteUrlAsync(article.Image.Url);
 }
 <article class="umbfy-article">
     <header class="umbfy-article__header">
@@ -58,4 +57,4 @@
         </footer>
     }
 </article>
-<script type="application/ld+json">@Html.Raw(article.StructuredData(site.Seo.CanonicalUrl, site.Seo.SiteName, absoluteImage))</script>
+@* 0.102: the Article structured data is part of the page's graph in the head (Html.UmbfyHeadAsync). *@
