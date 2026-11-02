@@ -252,6 +252,7 @@ public sealed class CollaborationHub : Microsoft.AspNetCore.SignalR.Hub
         return new PresenceSnapshotDto
         {
             Users = users.Select(PresenceUserDto.From).ToArray(),
+            SelfUserKey = context.UserKey,
             ServerUtc = _timeProvider.GetUtcNow(),
         };
     }

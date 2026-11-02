@@ -16,6 +16,9 @@ Critical presence & publishing reliability patch.
 - Multi-tab dirty sessions of the same user still receive cross-tab `ConflictRisk`.
 - Team Pulse: only `Disconnected` shows Unavailable; Connecting/Connected-without-snapshot show Connecting…; Unavailable copy states editing/publishing continue.
 - Longer own-persist grace + solo-on-resource quiet settle; header suppresses own-write conflict actions during that window.
+- Presence snapshot includes server-verified `selfUserKey` (self-filter before first heartbeat).
+- Hub teardown/retry preserves resource intent and authenticated identity for reclaim.
+- Actor resolver uses authenticated HTTP principal when `CurrentUser` is null (reduces originless System false prompts).
 
 ## Not changed
 

@@ -156,6 +156,8 @@ interface PresenceChangeDto {
 
 interface PresenceSnapshotDto {
   users: PresenceUserDto[];
+  selfUserKey?: string;
+  SelfUserKey?: string;
   serverUtc: string;
 }
 
@@ -774,6 +776,8 @@ export class CollaborationRealtimeClient {
   /**
    * Tears down hub state without clearing `#startPromise`.
    * Used by `#connect` so concurrent start() callers still share one attempt.
+   * Preserves resource/activity intent and authenticated user key so retry/reconnect
+   * can reclaim presence and keep self-filtered awareness.
    */
   async #teardownConnection(): Promise<void> {
     this.#stopHeartbeat();
@@ -784,14 +788,11 @@ export class CollaborationRealtimeClient {
     this.#locations.clear();
     this.#resourcePresenceIndex = createEmptyResourcePresenceIndex();
     this.#teamPulseFocusKey = undefined;
-    this.#currentResourceKey = undefined;
     this.#currentResourceLabel = undefined;
-    this.#currentResourceActivity = "Viewing";
     this.#currentResourceCollaborators = [];
     this.#currentConflict = undefined;
     this.#conflictUiDismissed = false;
     this.#presenceHydrated = false;
-    this.#authenticatedUserKey = undefined;
     this.#notifyPresence();
     this.#notifyLocations();
     this.#notifyResourcePresence();
@@ -819,6 +820,11 @@ export class CollaborationRealtimeClient {
     this.#teamPulseOpenListeners.clear();
     this.#reloadHandlers.clear();
     await this.stop();
+    this.#currentResourceKey = undefined;
+    this.#currentResourceLabel = undefined;
+    this.#currentResourceActivity = "Viewing";
+    this.#authenticatedUserKey = undefined;
+    this.#ownPersistGraceUntil = 0;
   }
 
   /** Test helper to restore a fresh client instance state. */
@@ -895,6 +901,15 @@ export class CollaborationRealtimeClient {
       return;
     }
     await this.#restoreResourceAfterReconnect(connection);
+  }
+
+  /** Test helper: run post-connect hydration (snapshot + restore) against the mock hub. */
+  async onConnectedForTests(): Promise<void> {
+    const connection = this.#connection;
+    if (!connection) {
+      return;
+    }
+    await this.#onConnected(connection);
   }
 
   /** Test helper: expose claim generation counters for race / reconnect proofs. */
@@ -1007,13 +1022,12 @@ export class CollaborationRealtimeClient {
         this.#locations.clear();
         this.#resourcePresenceIndex = createEmptyResourcePresenceIndex();
         this.#teamPulseFocusKey = undefined;
-        this.#currentResourceKey = undefined;
-        this.#currentResourceActivity = "Viewing";
+        // Keep resource/activity intent + authenticated user key for controller retry reclaim.
+        this.#currentResourceLabel = undefined;
         this.#currentResourceCollaborators = [];
         this.#currentConflict = undefined;
         this.#conflictUiDismissed = false;
         this.#presenceHydrated = false;
-        this.#authenticatedUserKey = undefined;
         this.#notifyPresence();
         this.#notifyLocations();
         this.#notifyResourcePresence();
@@ -1046,6 +1060,10 @@ export class CollaborationRealtimeClient {
     this.#setState("Connected");
     try {
       const snapshot = await connection.invoke<PresenceSnapshotDto>("GetPresenceSnapshot");
+      const selfKey = snapshot?.selfUserKey || snapshot?.SelfUserKey;
+      if (selfKey) {
+        this.#authenticatedUserKey = selfKey;
+      }
       this.#applySnapshot(snapshot?.users ?? []);
       this.#presenceHydrated = true;
     } catch {
@@ -1359,6 +1377,18 @@ export class CollaborationRealtimeClient {
     const mapped = mapChangeNotification(dto);
     if (!mapped) {
       return;
+    }
+
+    // Verified server actor matches this session — open own-persist grace so delayed
+    // ConflictRisk / RemoteChangeAvailable from our write settle without a reload prompt.
+    const self = this.#authenticatedUserKey;
+    if (
+      mapped.actorKind === "User" &&
+      self &&
+      mapped.actorKey &&
+      mapped.actorKey.toLowerCase() === self.toLowerCase()
+    ) {
+      this.markOwnPersistGrace();
     }
 
     for (const listener of this.#changeListeners) {

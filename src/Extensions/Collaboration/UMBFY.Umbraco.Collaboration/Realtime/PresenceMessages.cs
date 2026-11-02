@@ -101,6 +101,12 @@ public sealed class PresenceSnapshotDto
 {
     public PresenceUserDto[] Users { get; set; } = [];
 
+    /// <summary>
+    /// Server-verified backoffice user key for the calling connection.
+    /// Clients use this to filter self from collaborator warnings before the first heartbeat.
+    /// </summary>
+    public string? SelfUserKey { get; set; }
+
     public DateTimeOffset ServerUtc { get; set; }
 }
 
