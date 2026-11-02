@@ -52,6 +52,17 @@ describe("Team Pulse model", () => {
     expect(rows[1]!.primaryLine).toContain("Editing");
   });
 
+  it("labels the authenticated session as You and sorts it first", () => {
+    const rows = buildTeamRows(
+      users,
+      new Map([["s", "About Us · Editing"]]),
+      "s",
+    );
+    expect(rows[0]!.displayName).toBe("You");
+    expect(rows[0]!.userKey).toBe("s");
+    expect(rows[1]!.displayName).toBe("John");
+  });
+
   it("prioritizes unsaved collaborators on current resource", () => {
     const collaborators: ResourceCollaborator[] = [
       {
@@ -121,7 +132,7 @@ describe("Team Pulse model", () => {
     });
     expect(model.isInitializing).toBe(false);
     expect(model.presenceStatusLabel).toBe("Unavailable");
-    expect(model.emptyTeamMessage).toContain("temporarily unavailable");
+    expect(model.emptyTeamMessage).toContain("keep editing and publishing");
     expect(model.attention).toBe("unavailable");
   });
 
@@ -137,6 +148,20 @@ describe("Team Pulse model", () => {
     expect(model.isInitializing).toBe(true);
     expect(model.presenceStatusLabel).toBe("Connecting…");
     expect(model.emptyTeamMessage).toBeUndefined();
+  });
+
+  it("treats Connected without hydration as Connecting, not Unavailable", () => {
+    const model = buildTeamPulseViewModel({
+      users: [],
+      locations: new Map(),
+      collaborators: [],
+      transportState: "Connected",
+      presenceReady: false,
+      currentResourceKey: undefined,
+    });
+    expect(model.isInitializing).toBe(true);
+    expect(model.presenceStatusLabel).toBe("Connecting…");
+    expect(model.attention).not.toBe("unavailable");
   });
 
   it("filters Team Pulse to a single resource when focusResourceKey is set", () => {

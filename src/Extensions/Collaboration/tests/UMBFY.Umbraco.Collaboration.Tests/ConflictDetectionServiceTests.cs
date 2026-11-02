@@ -299,6 +299,45 @@ public sealed class ConflictDetectionServiceTests
     }
 
     [Fact]
+    public async Task Solo_Dirty_Actor_Own_Publish_Accepts_Baseline_Without_Review_Prompt()
+    {
+        // Single-tab editors often still report UnsavedChanges when ContentPublished fires.
+        // That must not surface ConflictRisk / "Review latest" for their own write.
+        (PresenceService presence, ResourcePresenceService resources, EditingAwarenessService editing, ConflictDetectionService conflicts, MutableRevisionResolver revisions, InMemoryPresenceStore store) =
+            CreateSut();
+        revisions.Current = ResourceRevision.Create("125");
+        await presence.RegisterSessionAsync(Conn("solo", "u-sarah", "Sarah"));
+        await resources.SetSessionResourceAsync("solo", ContentClaim());
+        await conflicts.CaptureBaselineAsync("solo");
+        await editing.SetActivityAsync("solo", ResourceActivity.UnsavedChanges);
+
+        RecordingChangePublisher changePublisher = new();
+        RecordingConflictPublisher conflictPublisher = new();
+        ChangeNotificationService changes = new(
+            store,
+            changePublisher,
+            new ChangeNotificationCoalescer(new Microsoft.AspNetCore.Http.HttpContextAccessor(), NullLogger<ChangeNotificationCoalescer>.Instance),
+            conflicts,
+            conflictPublisher,
+            new Microsoft.AspNetCore.Http.HttpContextAccessor(),
+            NullLogger<ChangeNotificationService>.Instance,
+            new ManualTimeProvider(Start));
+
+        revisions.Current = ResourceRevision.Create("126");
+        await changes.PublishAsync(
+            ContentResource(),
+            CollaborationChangeType.Published,
+            "About Us",
+            CollaborationChangeActor.FromUser(new CollaborationUser("u-sarah", "Sarah")),
+            revision: ResourceRevision.Create("126"));
+
+        Assert.Empty(changePublisher.Notifications);
+        Assert.Contains(conflictPublisher.Changes, c => c.ConnectionId == "solo" && c.State.State == ConflictState.None);
+        Assert.Equal("126", (await conflicts.GetConflictStateAsync("solo"))!.BaselineRevision);
+        Assert.Equal(ConflictState.None, (await conflicts.GetConflictStateAsync("solo"))!.State);
+    }
+
+    [Fact]
     public async Task Own_Publish_Does_Not_Prompt_Clean_Actor_Tab_To_Review()
     {
         (PresenceService presence, ResourcePresenceService resources, _, ConflictDetectionService conflicts, MutableRevisionResolver revisions, InMemoryPresenceStore store) =

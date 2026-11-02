@@ -150,5 +150,26 @@ describe("CollaborationConflictGuard", () => {
         ownPersistGrace: true,
       }),
     ).toBe(false);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "ConflictRisk",
+        workspaceDirty: false,
+        soloEditor: true,
+      }),
+    ).toBe(true);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "RemoteChangeAvailable",
+        workspaceDirty: false,
+        soloEditor: true,
+      }),
+    ).toBe(true);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "ConflictRisk",
+        workspaceDirty: true,
+        soloEditor: true,
+      }),
+    ).toBe(false);
   });
 });

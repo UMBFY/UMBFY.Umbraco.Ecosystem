@@ -123,6 +123,16 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   }
 
   get #viewModel(): TeamPulseViewModel {
+    const suppressOwnWritePrompt =
+      collaborationRealtimeClient.isInOwnPersistGrace() ||
+      collaborationRealtimeClient.isSoloEditorOnCurrentResource();
+    const conflictForUi =
+      suppressOwnWritePrompt &&
+      (this._conflict?.state === "ConflictRisk" ||
+        this._conflict?.state === "RemoteChangeAvailable")
+        ? undefined
+        : this._conflict;
+
     return buildTeamPulseViewModel({
       users: this._users,
       locations: this._locations,
@@ -131,8 +141,8 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
       presenceReady: this._presenceReady,
       currentResourceKey: this._resourceKey,
       currentResourceLabel: this._resourceLabel,
-      conflict: this._conflict,
-      conflictMessage: CollaborationConflictGuard.buildMessage(this._conflict),
+      conflict: conflictForUi,
+      conflictMessage: CollaborationConflictGuard.buildMessage(conflictForUi),
       currentResourceWarning: this._editingWarning,
       selfUserKey: collaborationRealtimeClient.authenticatedUserKey,
       focusResourceKey: this._focusResourceKey,

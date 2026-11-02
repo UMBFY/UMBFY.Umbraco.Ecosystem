@@ -176,6 +176,24 @@ public sealed class ChangeNotificationService : IChangeNotificationService
             return conflictChanges;
         }
 
+        // Own-write race: the originating tab often still reports UnsavedChanges when
+        // ContentSaved/Published fires. Solo actor sessions on the resource are always the
+        // originator — accept the new revision instead of prompting "Review latest".
+        // Multi-tab dirty sessions keep ConflictRisk (cross-tab protection).
+        int actorSessionsOnResource = 0;
+        foreach (SessionConflictChange change in conflictChanges)
+        {
+            PresenceSession? candidate = await _store
+                .FindByConnectionIdAsync(change.ConnectionId, cancellationToken)
+                .ConfigureAwait(false);
+            if (candidate is not null && IsActorSession(candidate, actor))
+            {
+                actorSessionsOnResource++;
+            }
+        }
+
+        bool soloActorOnResource = actorSessionsOnResource <= 1;
+
         List<SessionConflictChange> publishable = new(conflictChanges.Count);
         foreach (SessionConflictChange change in conflictChanges)
         {
@@ -183,12 +201,14 @@ public sealed class ChangeNotificationService : IChangeNotificationService
                 .FindByConnectionIdAsync(change.ConnectionId, cancellationToken)
                 .ConfigureAwait(false);
 
-            if (session is not null
-                && IsActorSession(session, actor)
-                && !session.HasUnsavedChanges)
+            bool isActor = session is not null && IsActorSession(session, actor);
+            bool acceptOwnWrite = isActor
+                && (soloActorOnResource || !session!.HasUnsavedChanges);
+
+            if (acceptOwnWrite)
             {
                 ConflictMutationResult refreshed = await _conflicts
-                    .RefreshBaselineAsync(session.ConnectionId, cancellationToken)
+                    .RefreshBaselineAsync(session!.ConnectionId, cancellationToken)
                     .ConfigureAwait(false);
                 if (refreshed.Change is not null)
                 {

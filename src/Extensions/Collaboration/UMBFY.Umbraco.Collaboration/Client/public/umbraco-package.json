@@ -1,7 +1,7 @@
 {
   "id": "UMBFY.Umbraco.Collaboration",
   "name": "UMBFY Collaboration for Umbraco",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "allowTelemetry": true,
   "extensions": [
     {
