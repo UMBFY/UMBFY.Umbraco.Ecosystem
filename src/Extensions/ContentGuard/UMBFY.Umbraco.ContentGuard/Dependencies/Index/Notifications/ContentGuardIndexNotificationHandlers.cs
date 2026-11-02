@@ -48,11 +48,22 @@ public sealed class ContentGuardContentSavedIndexHandler
             if (content.Key == Guid.Empty)
                 return;
 
+            // Never let index maintenance exceptions interrupt save/publish.
+            // One immediate retry covers transient store failures; durable recovery is rebuild/Content Health.
             var result = await _index.IndexSourceAsync(content, cancellationToken).ConfigureAwait(false);
             if (!result.Succeeded)
             {
                 _logger.LogWarning(
-                    "Content Guard index update failed for content {ContentKey}: {Error}",
+                    "Content Guard index update failed for content {ContentKey}: {Error}. Retrying once.",
+                    content.Key,
+                    result.Error);
+                result = await _index.IndexSourceAsync(content, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!result.Succeeded)
+            {
+                _logger.LogWarning(
+                    "Content Guard index update failed for content {ContentKey} after retry: {Error}. Recover via Content Health rebuild.",
                     content.Key,
                     result.Error);
             }
@@ -63,7 +74,10 @@ public sealed class ContentGuardContentSavedIndexHandler
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Content Guard index handler failed for content {ContentKey}", content.Key);
+            _logger.LogError(
+                ex,
+                "Content Guard index handler failed for content {ContentKey}. Save/publish is not cancelled.",
+                content.Key);
         }
     }
 }
@@ -95,7 +109,16 @@ public sealed class ContentGuardMediaSavedIndexHandler
                 if (!result.Succeeded)
                 {
                     _logger.LogWarning(
-                        "Content Guard index update failed for media {MediaKey}: {Error}",
+                        "Content Guard index update failed for media {MediaKey}: {Error}. Retrying once.",
+                        media.Key,
+                        result.Error);
+                    result = await _index.IndexSourceAsync(media, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (!result.Succeeded)
+                {
+                    _logger.LogWarning(
+                        "Content Guard index update failed for media {MediaKey} after retry: {Error}. Recover via Content Health rebuild.",
                         media.Key,
                         result.Error);
                 }
@@ -106,7 +129,10 @@ public sealed class ContentGuardMediaSavedIndexHandler
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Content Guard index handler failed for media {MediaKey}", media.Key);
+                _logger.LogError(
+                    ex,
+                    "Content Guard index handler failed for media {MediaKey}. Save/publish is not cancelled.",
+                    media.Key);
             }
         }
     }

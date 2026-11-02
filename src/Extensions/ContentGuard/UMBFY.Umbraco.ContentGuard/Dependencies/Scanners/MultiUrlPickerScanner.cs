@@ -236,8 +236,13 @@ public sealed class MultiUrlPickerScanner : IContentDependencyScanner
     /// <summary>
     /// Reads a GUID identity field from persisted Multi URL Picker JSON.
     /// Persisted CMS data is untrusted: missing/null/wrong-type/invalid values return false
-    /// and must never throw (<see cref="JsonElement.TryGetGuid"/> throws on <see cref="JsonValueKind.Null"/>).
+    /// and must never throw.
     /// </summary>
+    /// <remarks>
+    /// Confirmed production failure: <c>JsonElement.GetString()</c> / <c>TryGetGuid()</c> throw
+    /// <see cref="InvalidOperationException"/> when <c>unique</c> is JSON null
+    /// (<c>ValueKind.Null</c>). Always gate on <see cref="JsonValueKind.String"/> first.
+    /// </remarks>
     private static bool TryGetGuidProperty(JsonElement element, string name, out Guid key)
     {
         key = Guid.Empty;

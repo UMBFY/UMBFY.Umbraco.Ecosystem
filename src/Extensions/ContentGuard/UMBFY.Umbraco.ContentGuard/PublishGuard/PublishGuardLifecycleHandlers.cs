@@ -35,9 +35,28 @@ public sealed class PublishGuardLifecycleGuard
         foreach (var (key, name, cultures) in sources)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var allowed = await _publishGuard
-                .CanProceedWithPublishAsync(key, cultures, user, cancellationToken)
-                .ConfigureAwait(false);
+            bool allowed;
+            try
+            {
+                allowed = await _publishGuard
+                    .CanProceedWithPublishAsync(key, cultures, user, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                // Fail closed for unexpected Publish Guard evaluation failures.
+                // Index-maintenance handlers are isolated separately and must not reach here.
+                _logger.LogError(
+                    ex,
+                    "Publish Guard evaluation threw unexpectedly for {SourceKey}; blocking publish (fail-closed).",
+                    key);
+                allowed = false;
+            }
+
             if (!allowed)
                 blocked.Add(string.IsNullOrWhiteSpace(name) ? key.ToString("D") : name);
         }
