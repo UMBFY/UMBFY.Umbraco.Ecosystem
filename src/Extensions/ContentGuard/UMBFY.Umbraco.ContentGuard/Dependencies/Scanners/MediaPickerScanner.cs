@@ -36,31 +36,24 @@ public sealed class MediaPickerScanner : IContentDependencyScanner
         var keys = new List<Guid>();
         switch (value)
         {
-            case string json when json.StartsWith('['):
+            case string json when json.TrimStart().StartsWith('['):
                 try
                 {
                     using var doc = JsonDocument.Parse(json);
-                    foreach (var element in doc.RootElement.EnumerateArray())
-                    {
-                        if (element.TryGetProperty("mediaKey", out var keyProp) &&
-                            keyProp.ValueKind == JsonValueKind.String &&
-                            Guid.TryParse(keyProp.GetString(), out var g))
-                        {
-                            keys.Add(g);
-                        }
-                        else if (element.TryGetProperty("key", out var kProp) &&
-                                 kProp.ValueKind == JsonValueKind.String &&
-                                 Guid.TryParse(kProp.GetString(), out var g2))
-                        {
-                            keys.Add(g2);
-                        }
-                    }
+                    TryAddFromArray(doc.RootElement, keys);
                 }
-                catch (JsonException) { }
+                catch (JsonException)
+                {
+                    // Malformed Media Picker JSON must not fabricate edges.
+                }
                 break;
 
             case string single when Guid.TryParse(single, out var g):
                 keys.Add(g);
+                break;
+
+            case JsonElement element when element.ValueKind == JsonValueKind.Array:
+                TryAddFromArray(element, keys);
                 break;
 
             case IEnumerable<object> items:
@@ -74,5 +67,32 @@ public sealed class MediaPickerScanner : IContentDependencyScanner
                 break;
         }
         return keys;
+    }
+
+    private static void TryAddFromArray(JsonElement array, List<Guid> keys)
+    {
+        foreach (var element in array.EnumerateArray())
+        {
+            if (element.ValueKind != JsonValueKind.Object)
+                continue;
+
+            if (TryGetGuidProperty(element, "mediaKey", out var mediaKey)
+                || TryGetGuidProperty(element, "key", out mediaKey))
+            {
+                keys.Add(mediaKey);
+            }
+        }
+    }
+
+    private static bool TryGetGuidProperty(JsonElement element, string name, out Guid key)
+    {
+        key = Guid.Empty;
+        if (!element.TryGetProperty(name, out var prop) || prop.ValueKind != JsonValueKind.String)
+            return false;
+
+        var value = prop.GetString();
+        return !string.IsNullOrWhiteSpace(value)
+            && Guid.TryParse(value, out key)
+            && key != Guid.Empty;
     }
 }
